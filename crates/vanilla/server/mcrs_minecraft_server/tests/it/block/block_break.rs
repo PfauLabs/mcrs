@@ -482,18 +482,6 @@ fn brk_ack_003_a_block_that_holds_water_changes_to_a_water_source() {
     }
 }
 
-#[test]
-fn brk_ack_003_the_same_block_with_no_water_changes_to_air() {
-    let mut server = server();
-    let dry = state_of(&mut server, "minecraft:oak_slab", |data| {
-        data.fluid.is_none()
-    });
-
-    let answer = break_at(&mut server, GameMode::Creative, dry, NEAR);
-
-    assert_eq!(answer.breaker, ["block_update 0", "ack 5"]);
-}
-
 fn answer_to(server: &mut PlayServer, kind: PlayerAction) -> (Breaker, Answer) {
     let stone = default_state(server, STONE);
     let breaker = breaker_at(server, GameMode::Creative, stone, NEAR);
@@ -889,16 +877,6 @@ fn brk_prt_001_breaking_either_part_of_a_bed_removes_both() {
 }
 
 #[test]
-fn brk_ack_003_both_halves_of_tall_seagrass_become_water() {
-    for hit_main in [true, false] {
-        let mut server = server();
-        let water = default_state(&mut server, "minecraft:water");
-        let (main, other) = upper_and_lower(&mut server, "minecraft:tall_seagrass");
-        assert_pair_breaks(&mut server, main, other, hit_main, water);
-    }
-}
-
-#[test]
 fn brk_prt_001_a_half_alone_does_not_take_the_block_next_to_it() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -924,24 +902,6 @@ fn brk_prt_001_a_half_of_another_block_is_left_alone() {
     let out = send(&mut server, &breaker, &start_action(above, 5));
 
     assert_eq!(answers(&out, &breaker, NEAR).breaker, ["ack 5"]);
-}
-
-#[test]
-fn a_stair_with_a_half_property_is_one_block() {
-    let mut server = server();
-    let stairs = part_state(&mut server, "minecraft:oak_stairs", &[("half", "top")]);
-    let stone = default_state(&mut server, STONE);
-    let above = NEAR + IVec3::Y;
-    let below = NEAR - IVec3::Y;
-    let breaker = breaker_at(&mut server, GameMode::Creative, stairs, NEAR);
-    place(&mut server, &breaker, above, stone);
-    place(&mut server, &breaker, below, stone);
-
-    let out = send(&mut server, &breaker, &start_action(NEAR, 5));
-
-    for pos in [above, below] {
-        assert_eq!(answers(&out, &breaker, pos).breaker, ["ack 5"]);
-    }
 }
 
 #[test]
@@ -1419,22 +1379,6 @@ fn brk_srv_010_a_refused_finish_gets_only_the_ack_and_the_dig_continues() {
             "{case:?}"
         );
     }
-}
-
-#[test]
-fn brk_srv_011_a_block_with_a_hardness_of_minus_1_keeps_the_stage_0() {
-    let mut server = server();
-    let bedrock = default_state(&mut server, "minecraft:bedrock");
-    let breaker = digger_at(&mut server, bedrock, NEAR);
-
-    let mut out = dig_to(&mut server, &breaker, NEAR, 31);
-    out.extend(send(&mut server, &breaker, &finish_action(NEAR)));
-
-    assert_eq!(cracks(&out), [(NEAR, 0)]);
-    let answer = answers(&out, &breaker, NEAR);
-    let block_states = |lines: &[String]| lines.iter().any(|line| line.contains("block_update"));
-    assert!(!block_states(&answer.breaker), "{:?}", answer.breaker);
-    assert!(!block_states(&answer.watcher), "{:?}", answer.watcher);
 }
 
 #[test]

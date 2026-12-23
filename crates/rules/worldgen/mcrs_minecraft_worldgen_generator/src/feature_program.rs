@@ -258,7 +258,7 @@ impl FeatureProgram {
             .and_then(Option::as_ref)
     }
 
-    pub fn rows<'a>(
+    pub(crate) fn rows<'a>(
         &'a self,
         present: &'a [FixedBitSet],
         steps: Range<usize>,

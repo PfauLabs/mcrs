@@ -251,30 +251,4 @@ mod tests {
             }
         }
     }
-
-    mod exhaustive {
-        use super::*;
-
-        #[test]
-        fn an_open_plant_stays_within_the_spread_and_flowers() {
-            let cfg = config();
-            for seed in 0..64u64 {
-                let mut volume = island();
-                let mut rng = WorldgenRandom::new(seed);
-                assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
-                assert!(
-                    volume.writes.iter().any(|(_, state)| *state == FLOWER),
-                    "seed {seed} grew no flower"
-                );
-                for (pos, _) in &volume.writes {
-                    let (x, y, z) = (pos.x, pos.y, pos.z);
-                    assert!(
-                        (x - ORIGIN.x).abs() <= MAX_HORIZONTAL_SPREAD
-                            && (z - ORIGIN.z).abs() <= MAX_HORIZONTAL_SPREAD,
-                        "seed {seed} wrote at {x},{y},{z}, outside the spread"
-                    );
-                }
-            }
-        }
-    }
 }

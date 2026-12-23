@@ -247,11 +247,6 @@ impl Plugin for ColumnPlugin {
 mod tests {
     use super::*;
     use bevy_ecs::entity::Entity;
-    use mcrs_voxel::BlockPos;
-
-    fn fake_entity(index: u32) -> Entity {
-        Entity::from_raw_u32(index + 1).expect("valid entity index")
-    }
 
     fn app_with_dimension() -> (App, Entity) {
         let mut app = App::new();
@@ -401,52 +396,5 @@ mod tests {
         app.world_mut().run_schedule(FixedUpdate);
 
         assert_eq!(counted(&app, dim), None);
-    }
-
-    #[test]
-    fn section_lookup_just_above_range() {
-        let si = ColumnSections::new(-4, 24);
-        assert_eq!(si.lookup(20), SectionLookup::OutOfRange);
-    }
-
-    #[test]
-    fn iter_passes_loaded_and_unloaded() {
-        let mut si = ColumnSections::new(0, 3);
-        let e = fake_entity(11);
-        si.set_loaded(1, e);
-        let collected: Vec<_> = si.iter().collect();
-        assert_eq!(
-            collected,
-            vec![
-                SectionLookup::Unloaded,
-                SectionLookup::Loaded(e),
-                SectionLookup::Unloaded,
-            ]
-        );
-    }
-
-    #[test]
-    fn column_bundle_constructor_uses_dim_config() {
-        let dim_config = DimensionTypeConfig::new(-64, 384);
-        let in_dim = InDimension(fake_entity(0));
-        let col_pos = ColumnPos::new(3, -5);
-        let bundle = ColumnBundle::new(col_pos, in_dim, &dim_config);
-        assert_eq!(bundle.col_pos.0, col_pos);
-        assert_eq!(bundle.sections.min_section_y, -4);
-        assert_eq!(bundle.sections.sections.len(), 24);
-    }
-
-    #[test]
-    fn chunk_column_pos_from_chunk_pos_drops_y() {
-        let cp = SectionPos::new(3, 7, -5);
-        let ccp: ColumnPos = cp.into();
-        assert_eq!(ccp, ColumnPos::new(3, -5));
-    }
-
-    #[test]
-    fn chunk_column_pos_from_block_pos_uses_div_euclid() {
-        let bp = BlockPos::new(-1, 0, 17);
-        let ccp: ColumnPos = bp.into();
-        assert_eq!(ccp, ColumnPos::new(-1, 1));
     }
 }

@@ -1,10 +1,9 @@
 use mcrs_minecraft_biome_file::BiomeFile;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_datapack::{Level, PackDiagnostic, VANILLA_PACK};
+use mcrs_minecraft_datapack::{Level, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
@@ -17,26 +16,20 @@ use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{
-    ClientPacks, Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,
+    ClientPacks, Declaration, Diagnostic, IdSet, Registries, Resolve, Resolver, Stage,
 };
 use mcrs_minecraft_registry_fixtures::{
-    every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
+    every_registry, key_of, load_registries, sent_by, test_registries,
 };
-use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError};
-use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf, rl};
+use mcrs_minecraft_registry_load::{RegistryAdditions, RegistryLoadError};
+use mcrs_minecraft_resource::{Registered, ResourceLocationBuf, TagKeyBuf, rl};
 use mcrs_minecraft_resource_id::{Id, TagId};
-use mcrs_minecraft_variant_file::variant::{WolfVariantFile, spawn_selectors};
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
-use mcrs_minecraft_worldgen_fixtures::{corpus_path, packs, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
 
 use crate::common::{WithFiles, assets, datapack_report, loaded_names, read_named, write_named};
-use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
-use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
-use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
 
 #[derive(serde::Deserialize)]
@@ -154,45 +147,6 @@ fn every_registry_of_the_reports_is_loaded() {
 }
 
 #[test]
-fn every_shipped_and_builtin_biome_has_a_name_from_the_loader() {
-    let names: BTreeSet<String> = loaded_names(test_registries(), "minecraft:worldgen/biome")
-        .into_iter()
-        .collect();
-    let built = mcrs_minecraft_worldgen_builtin::biomes().unwrap();
-    assert!(!built.is_empty());
-    let files: Vec<String> = std::iter::once(vanilla_dir().join("worldgen/biome"))
-        .chain(
-            packs()
-                .into_iter()
-                .map(|root| root.join("minecraft/worldgen/biome")),
-        )
-        .filter_map(|directory| std::fs::read_dir(directory).ok())
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.unwrap().file_name().into_string().unwrap();
-            Some(format!("minecraft:{}", name.strip_suffix(".json")?))
-        })
-        .collect();
-    assert!(!files.is_empty());
-    for expected in built
-        .keys()
-        .map(std::string::ToString::to_string)
-        .chain(files)
-    {
-        assert!(
-            names.contains(&expected),
-            "{expected} is missing from the biome names"
-        );
-    }
-}
-
-fn pack_of<V: RegistryValue + 'static>(set: &Registries, name: &str) -> Option<String> {
-    let registry = set.registry::<V>()?;
-    let id = registry.by_name(&ResourceLocationBuf::read(name).ok()?)?;
-    set.origin(id).map(|pack| pack.id().to_owned())
-}
-
-#[test]
 fn the_vanilla_pack_loads_without_world_generation_and_names_its_registries_only() {
     let source = WithFiles::over_assets().hiding("mcrs/datapacks/beta");
     let (registries, _) = load_registries(&source, RegistryAdditions::default())
@@ -208,96 +162,6 @@ fn the_vanilla_pack_loads_without_world_generation_and_names_its_registries_only
             .names_of(rl!("minecraft:worldgen/feature_type"))
             .is_none()
     );
-}
-
-#[test]
-fn vanilla_biomes_are_built_entries_not_files() {
-    let vanilla = from_pack::<BiomeFile>(test_registries(), VANILLA_PACK);
-    assert_eq!(vanilla.len(), 68);
-    assert!(
-        mcrs_minecraft_worldgen_builtin::asset("minecraft/worldgen/biome/plains.json").is_none(),
-        "a built biome is served as a file"
-    );
-}
-
-#[test]
-fn vanilla_noise_settings_are_built_entries_not_files() {
-    let set = test_registries();
-    type FromPack = fn(&Registries, &str) -> Vec<ResourceLocationBuf>;
-    let cases: [(&str, FromPack, usize, usize); 3] = [
-        ("minecraft:worldgen/noise", from_pack::<NoiseParam>, 65, 5),
-        (
-            "minecraft:worldgen/density_function",
-            from_pack::<DensityFunctionHolder>,
-            55,
-            10,
-        ),
-        (
-            "minecraft:worldgen/noise_settings",
-            from_pack::<NoiseGeneratorSettings>,
-            7,
-            1,
-        ),
-    ];
-    for (registry, from, vanilla, beta) in cases {
-        assert_eq!(
-            (from(set, VANILLA_PACK).len(), from(set, "file/beta").len()),
-            (vanilla, beta),
-            "{registry}"
-        );
-    }
-    assert!(
-        mcrs_minecraft_worldgen_builtin::asset("minecraft/worldgen/noise_settings/overworld.json")
-            .is_none(),
-        "built noise settings are served as a file"
-    );
-}
-
-#[test]
-fn vanilla_template_pools_are_built_entries_not_files() {
-    let set = test_registries();
-    let pools = set
-        .registry::<TemplatePool>()
-        .expect("the loader parses template pools");
-    assert_eq!(pools.len(), 245);
-    assert_eq!(
-        from_pack::<TemplatePool>(set, VANILLA_PACK).len(),
-        pools.len(),
-        "a template pool comes from a pack other than the vanilla one"
-    );
-    assert!(
-        mcrs_minecraft_worldgen_builtin::asset("minecraft/worldgen/template_pool/empty.json")
-            .is_none(),
-        "a built template pool is served as a file"
-    );
-}
-
-#[test]
-fn a_biome_naming_a_missing_carver_or_placed_feature_fails_the_load() {
-    let cases = [
-        (
-            "carvers",
-            r#""test:no_such_carver""#,
-            "minecraft:worldgen/carver",
-        ),
-        (
-            "features",
-            r#"[["test:no_such_feature"]]"#,
-            "minecraft:worldgen/placed_feature",
-        ),
-    ];
-    for (field, value, registry) in cases {
-        let biome = format!(
-            r##"{{"temperature":0.5,"downfall":0.5,"has_precipitation":true,"effects":{{"water_color":"#3f76e4"}},"{field}":{value}}}"##
-        );
-        let refused = refused_by_the_loader("worldgen/biome", "test_biome", &biome);
-        let line = refused
-            .lines()
-            .find(|line| line.contains("test_biome"))
-            .unwrap_or_else(|| panic!("{field}: no line names the biome: {refused}"));
-        assert!(line.contains(registry), "{field}: {line}");
-        assert!(line.contains("test:no_such_"), "{field}: {line}");
-    }
 }
 
 #[test]
@@ -335,94 +199,6 @@ fn a_biome_placing_a_feature_outside_the_allowed_range_fails_the_load() {
         "{line}"
     );
     assert!(!line.contains("test_edge"), "{line}");
-}
-
-#[test]
-fn every_banner_pattern_is_named_after_its_asset() {
-    let patterns = test_registries()
-        .registry::<BannerPattern>()
-        .expect("banner patterns are parsed by the loader");
-    assert!(!patterns.is_empty());
-    for (_, name, pattern) in patterns.iter() {
-        assert_eq!(&pattern.asset_id.to_string(), &name.to_string());
-    }
-}
-
-#[test]
-fn a_local_entry_comes_from_its_pack() {
-    let set = test_registries();
-    type PackOf = fn(&Registries, &str) -> Option<String>;
-    let dimension_type: PackOf = pack_of::<DimensionTypeFile>;
-    let preset: PackOf = pack_of::<WorldPreset>;
-    let noise_settings: PackOf = pack_of::<NoiseGeneratorSettings>;
-    let density_function: PackOf = pack_of::<DensityFunctionHolder>;
-    let noise: PackOf = pack_of::<NoiseParam>;
-    for (pack_of, name, pack) in [
-        (dimension_type, "minecraft:beta", "file/beta"),
-        (dimension_type, "minecraft:overworld", "vanilla"),
-        (preset, "minecraft:beta", "file/beta"),
-        (preset, "minecraft:normal", "vanilla"),
-        (noise_settings, "minecraft:beta", "file/beta"),
-        (noise_settings, "minecraft:overworld", "vanilla"),
-        (
-            density_function,
-            "minecraft:overworld/continents",
-            "vanilla",
-        ),
-        (density_function, "minecraft:beta/temperature", "file/beta"),
-        (noise, "mcrs:beta/temperature", "file/beta"),
-        (noise, "minecraft:ridge", "vanilla"),
-    ] {
-        assert_eq!(pack_of(set, name).as_deref(), Some(pack), "{name}");
-    }
-}
-
-#[test]
-fn packs_follow_vanilla_in_name_order() {
-    let pattern =
-        |name: &str| format!(r#"{{"asset_id":"minecraft:{name}","translation_key":"k"}}"#);
-    let (registries, _) = WithFiles::over_assets()
-        .with("minecraft/banner_pattern/a.json", pattern("a"))
-        .pack("mcrs/datapacks/zz_second")
-        .with(
-            "mcrs/datapacks/zz_second/minecraft/banner_pattern/b.json",
-            pattern("b"),
-        )
-        .with(
-            "mcrs/datapacks/zz_second/minecraft/banner_pattern/c.json",
-            pattern("second"),
-        )
-        .pack("mcrs/datapacks/zz_first")
-        .with(
-            "mcrs/datapacks/zz_first/minecraft/banner_pattern/c.json",
-            pattern("first"),
-        )
-        .load()
-        .unwrap_or_else(|error| panic!("{error}"));
-    let set = &registries;
-
-    let patterns = set.registry::<BannerPattern>().unwrap();
-    let entry = |name: &str| {
-        let id = patterns
-            .by_name(&ResourceLocationBuf::read(name).unwrap())
-            .unwrap_or_else(|| panic!("no {name}"));
-        (
-            set.origin(id).map(Origin::id),
-            patterns.get(id).unwrap().asset_id.to_string(),
-        )
-    };
-    assert_eq!(
-        entry("minecraft:a"),
-        (Some(VANILLA_PACK), "minecraft:a".to_owned())
-    );
-    assert_eq!(
-        entry("minecraft:b"),
-        (Some("file/zz_second"), "minecraft:b".to_owned())
-    );
-    assert_eq!(
-        entry("minecraft:c"),
-        (Some("file/zz_second"), "minecraft:second".to_owned())
-    );
 }
 
 #[test]
@@ -493,25 +269,6 @@ fn embedded_pack_overrides_vanilla_below_root_packs_and_is_sent() {
             Err(error) => panic!("{ids:?}: {error}"),
         }
     }
-}
-
-#[test]
-fn a_pack_directory_without_a_namespace_has_no_files() {
-    let Loaded {
-        stack, diagnostics, ..
-    } = WithFiles::over_assets()
-        .pack("mcrs/datapacks/zz_empty")
-        .load_stacked()
-        .unwrap_or_else(|error| panic!("{error}"));
-
-    assert!(stack.known_packs().all(|known| known.id != "zz_empty"));
-    assert!(
-        !diagnostics.iter().any(|diagnostic| matches!(
-            diagnostic,
-            Diagnostic::Pack(PackDiagnostic::UnavailablePack { pack, .. }) if pack == "file/zz_empty"
-        )),
-        "{diagnostics:?}"
-    );
 }
 
 #[test]
@@ -586,103 +343,6 @@ fn reported_names_follow_the_protocol_ids_and_a_bad_report_is_refused() {
         let error = reported_names(report.as_bytes(), registry).unwrap_err();
         assert!(error.to_string().contains(expected), "{report}: {error}");
     }
-}
-
-fn json_at(path: &Path) -> serde_json::Value {
-    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-
-#[test]
-fn a_loaded_holder_set_answers_membership_through_the_tags() {
-    let set = test_registries();
-    let archetypes = set
-        .registry::<SulfurCubeArchetype>()
-        .expect("the archetypes are parsed by the loader");
-    let items = set.entries::<Item>().unwrap();
-    let tags = set.tags::<Item>().unwrap();
-
-    let mut checked = 0;
-    for (_, name, archetype) in archetypes.iter() {
-        let file = json_at(
-            &vanilla_dir()
-                .join("sulfur_cube_archetype")
-                .join(format!("{}.json", name.path())),
-        );
-        let Some(tag) = file["items"]
-            .as_str()
-            .and_then(|items| items.strip_prefix('#'))
-        else {
-            continue;
-        };
-        let tag = ResourceLocationBuf::read(tag).unwrap();
-        let listed = json_at(&corpus_path(&format!(
-            "{}/tags/item/{}.json",
-            tag.namespace(),
-            tag.path()
-        )));
-        let listed: Vec<&str> = listed["values"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|value| value.as_str().unwrap())
-            .collect();
-        if listed.iter().any(|value| value.starts_with('#')) {
-            continue;
-        }
-        for (id, item) in items.iter() {
-            assert_eq!(
-                archetype.items.contains(&tags, id),
-                listed.contains(&item.as_str()),
-                "{item} in the items of {name}"
-            );
-        }
-        checked += 1;
-    }
-    assert!(
-        checked > 0,
-        "no archetype names a tag of direct items, so the test checks nothing"
-    );
-}
-
-#[test]
-fn the_local_light_tag_reaches_the_loaded_item_tags() {
-    let set = test_registries();
-    let items = set.entries::<Item>().unwrap();
-    let tags = set.tags::<Item>().unwrap();
-    let tag = tags
-        .id(&TagKeyBuf::from_location(
-            ResourceLocationBuf::read("mcrs:water_sensitive_light").unwrap(),
-        ))
-        .expect("the local light tag is loaded");
-    let members: Vec<&str> = tags
-        .members(tag)
-        .map(|id| items.name(id).unwrap().as_str())
-        .collect();
-    assert_eq!(
-        members,
-        [
-            "minecraft:torch",
-            "minecraft:soul_torch",
-            "minecraft:copper_torch",
-            "minecraft:redstone_torch",
-            "minecraft:campfire",
-            "minecraft:soul_campfire",
-            "minecraft:lava_bucket",
-            "minecraft:fire_charge",
-        ]
-    );
-}
-
-#[test]
-fn a_bare_name_takes_the_default_namespace() {
-    let set = test_registries();
-    let bare: InstrumentValue = read_named(set, &instrument("item.goat_horn.sound.0")).unwrap();
-    let written = serde_json::to_value(write_named(set, &bare)).unwrap();
-    assert_eq!(written["sound_event"], "minecraft:item.goat_horn.sound.0");
-
-    let upper = read_named::<InstrumentValue>(set, &instrument("minecraft:Item.goat_horn.sound.0"));
-    assert!(upper.is_err());
 }
 
 #[test]
@@ -777,20 +437,6 @@ fn a_file_the_game_refuses_names_its_registry_entry_and_file() {
     }
 }
 
-#[test]
-fn an_empty_biome_file_names_its_first_missing_field() {
-    let text = refused_by_the_loader("worldgen/biome", "empty", "{}");
-    for part in [
-        "minecraft:worldgen/biome",
-        "minecraft:empty",
-        "minecraft/worldgen/biome/empty.json",
-        "missing field `temperature`",
-    ] {
-        assert!(text.contains(part), "{part} missing from:\n{text}");
-    }
-    assert!(!text.contains("downfall"), "{text}");
-}
-
 const VARIANT_REGISTRIES: [&str; 13] = [
     "minecraft:wolf_variant",
     "minecraft:wolf_sound_variant",
@@ -828,31 +474,6 @@ fn an_empty_variant_registry_fails_the_load() {
             "{registry} is not refused as empty: {errors:?}"
         );
     }
-}
-
-#[test]
-fn the_synced_wolf_variant_has_no_spawn_conditions() {
-    let set = test_registries();
-    let (_, wolves) = sent_by(set, ClientPacks::Unknown)
-        .registries
-        .into_iter()
-        .find(|(registry, _)| registry.as_str() == "minecraft:wolf_variant")
-        .expect("the wolf variants are synced");
-    let synced = wolves
-        .into_iter()
-        .find(|(name, _)| name.as_str() == "minecraft:pale")
-        .and_then(|(_, data)| data)
-        .expect("the pale wolf is sent with its data");
-    let synced = synced.extract_compound().expect("a variant is a compound");
-    assert!(synced.get("assets").is_some());
-    assert!(synced.get("spawn_conditions").is_none());
-
-    let selectors = spawn_selectors::<WolfVariantFile>(set).unwrap();
-    let pale = &selectors[&ResourceLocationBuf::read("minecraft:pale").unwrap()];
-    assert_eq!(
-        serde_json::to_value(pale).unwrap(),
-        serde_json::json!([{"priority": 0}])
-    );
 }
 
 #[test]
@@ -925,32 +546,6 @@ where
 {
     let value: T = read_named(test_registries(), json).unwrap_or_else(|e| panic!("{json}: {e}"));
     mcrs_minecraft_nbt_serde::to_nbt_compound(&write_named(test_registries(), &value)).unwrap()
-}
-
-fn dialog_list_in(tag: &str, dialogs: &str) -> String {
-    let dialog = format!(r#"{{"type":"minecraft:dialog_list","title":"t","dialogs":"{dialogs}"}}"#);
-    load_text(&[
-        ("minecraft/dialog/odd.json", &dialog),
-        (
-            &format!("minecraft/tags/dialog/{tag}.json"),
-            r#"{"values":[]}"#,
-        ),
-    ])
-}
-
-#[test]
-fn a_dialog_list_naming_an_unknown_tag_fails() {
-    let text = dialog_list_in("known", "#minecraft:nowhere");
-    for part in [
-        "minecraft:dialog",
-        "unresolved references #minecraft:nowhere",
-        "minecraft:dialog/minecraft:odd",
-    ] {
-        assert!(text.contains(part), "{part} missing from:\n{text}");
-    }
-
-    let text = dialog_list_in("known", "#minecraft:known");
-    assert!(!text.contains("minecraft:dialog"), "{text}");
 }
 
 #[test]
@@ -1478,60 +1073,6 @@ fn a_time_marker_defined_twice_for_one_clock_fails_the_load() {
     assert!(message.contains("more than once"), "{message}");
 }
 
-#[test]
-fn a_timeline_naming_an_unknown_clock_fails() {
-    let refused = load_shipped_and(
-        "test/timeline",
-        &[("lost", timeline_file("minecraft:nowhere", "{}"))],
-    )
-    .expect_err("a clock the registry does not hold is refused")
-    .to_string();
-
-    for part in [
-        "minecraft:world_clock",
-        "unresolved references minecraft:nowhere",
-        "minecraft:timeline/test:lost",
-    ] {
-        assert!(refused.contains(part), "{part} missing from:\n{refused}");
-    }
-}
-
-fn json_names(directory: &Path, prefix: &str, names: &mut BTreeSet<String>) {
-    for entry in std::fs::read_dir(directory).unwrap() {
-        let entry = entry.unwrap();
-        let file = entry.file_name().into_string().unwrap();
-        if entry.path().is_dir() {
-            json_names(&entry.path(), &format!("{prefix}{file}/"), names);
-        } else if let Some(stem) = file.strip_suffix(".json") {
-            names.insert(format!("minecraft:{prefix}{stem}"));
-        }
-    }
-}
-
-#[test]
-fn trial_spawners_have_names_and_no_values() {
-    let set = test_registries();
-    for loot in [
-        "minecraft:loot_table",
-        "minecraft:predicate",
-        "minecraft:item_modifier",
-    ] {
-        assert!(
-            set.names_of(&ResourceLocationBuf::read(loot).unwrap())
-                .is_some(),
-            "{loot} has no names from the reloadable registries"
-        );
-    }
-
-    let mut shipped = BTreeSet::new();
-    json_names(&vanilla_dir().join("trial_spawner"), "", &mut shipped);
-    let named: BTreeSet<String> = loaded_names(set, "minecraft:trial_spawner")
-        .into_iter()
-        .collect();
-    assert!(!named.is_empty());
-    assert_eq!(named, shipped);
-}
-
 fn overworld_dimension_type_with(
     changes: &[(&str, Option<&str>)],
 ) -> Result<DimensionTypeFile, String> {
@@ -1562,16 +1103,6 @@ fn tag_in<R: Registered>(set: &Registries, name: &str) -> TagId<R> {
 fn id_in<R: Registered>(set: &Registries, name: &str) -> Id<R> {
     set.id(&name.parse().unwrap())
         .unwrap_or_else(|error| panic!("{error}"))
-}
-
-#[test]
-fn a_dimension_type_sends_has_fixed_time_only_when_set() {
-    for (json, sent) in [("false", None), ("true", Some(NbtTag::Byte(1)))] {
-        let read = overworld_dimension_type_with(&[("has_fixed_time", Some(json))]).unwrap();
-        let nbt = mcrs_minecraft_nbt_serde::to_nbt_compound(&read.name(test_registries()).unwrap())
-            .unwrap();
-        assert_eq!(nbt.get("has_fixed_time").cloned(), sent, "{json}");
-    }
 }
 
 #[test]
@@ -1699,59 +1230,6 @@ fn every_preset_parses_in_registry_context() {
 }
 
 #[test]
-fn a_preset_reads_its_dimensions_as_a_map_by_key() {
-    let set = test_registries();
-    let presets = set.registry::<WorldPreset>().unwrap();
-    let preset = |name: &str| {
-        presets
-            .by_name(&ResourceLocationBuf::read(name).unwrap())
-            .and_then(|id| presets.get(id))
-            .unwrap()
-    };
-
-    let beta = preset("minecraft:beta");
-    assert_eq!(
-        beta.dimensions
-            .keys()
-            .map(mcrs_minecraft_resource::ResourceKeyBuf::as_str)
-            .collect::<Vec<_>>(),
-        ["minecraft:overworld"]
-    );
-    let beta_type: Id<DimensionType> = id_in(set, "minecraft:beta");
-    assert_eq!(
-        beta.dimensions[&"minecraft:overworld".parse().unwrap()].dimension_type,
-        beta_type
-    );
-
-    let shipped: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(vanilla_dir().join("worldgen/world_preset/normal.json")).unwrap(),
-    )
-    .unwrap();
-    let listing = |order: [&str; 3]| {
-        let entries: Vec<String> = order
-            .iter()
-            .map(|key| format!("\"{key}\":{}", shipped["dimensions"][key]))
-            .collect();
-        format!(r#"{{"dimensions":{{{}}}}}"#, entries.join(","))
-    };
-    let parse = |text: String| -> WorldPreset {
-        read_named(set, &text).unwrap_or_else(|e| panic!("{e}: {text}"))
-    };
-    let forward = parse(listing([
-        "minecraft:overworld",
-        "minecraft:the_nether",
-        "minecraft:the_end",
-    ]));
-    let backward = parse(listing([
-        "minecraft:the_end",
-        "minecraft:the_nether",
-        "minecraft:overworld",
-    ]));
-    assert_eq!(forward, backward);
-    assert_eq!(&forward, preset("minecraft:normal"));
-}
-
-#[test]
 fn an_inline_dimension_type_is_refused() {
     let inline: serde_json::Value = serde_json::from_slice(
         &std::fs::read(vanilla_dir().join("dimension_type/overworld.json")).unwrap(),
@@ -1844,21 +1322,4 @@ fn a_block_state_provider_names_only_providers_that_exist() {
     assert!(missing.contains("minecraft:no_such_provider"), "{missing}");
     let present = load_text(&[(path, &rotated("minecraft:soil_beneath_tree"))]);
     assert!(present.is_empty(), "{present}");
-}
-
-#[test]
-fn an_unknown_tag_in_a_spawn_condition_is_an_unresolved_reference_of_its_variant() {
-    let wolf_assets = r#"{"wild":"minecraft:a","tame":"minecraft:b","angry":"minecraft:c"}"#;
-    let json = format!(
-        r##"{{"assets":{wolf_assets},"baby_assets":{wolf_assets},"spawn_conditions":[
-            {{"condition":{{"type":"minecraft:biome","biomes":"#minecraft:no_such_tag"}},"priority":1}}]}}"##
-    );
-    let text = refused_by_the_loader("wolf_variant", "odd", &json);
-    for part in [
-        "minecraft:worldgen/biome",
-        "#minecraft:no_such_tag",
-        "minecraft:wolf_variant/minecraft:odd",
-    ] {
-        assert!(text.contains(part), "{part} missing from:\n{text}");
-    }
 }

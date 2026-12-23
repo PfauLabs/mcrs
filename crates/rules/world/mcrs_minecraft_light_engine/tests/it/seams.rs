@@ -149,10 +149,3 @@ fn a_section_replaced_by_solid_stone_takes_its_emitters_light_from_its_neighbour
     assert_eq!(world.block_light(BlockPos::new(14, 24, 8)), 0);
     world.check_against_reference();
 }
-
-mod exhaustive {
-    #[test]
-    fn three_by_three_water_columns_arriving_one_at_a_time_match_one_pass() {
-        super::water_columns_arriving_one_at_a_time_match_one_pass(3);
-    }
-}

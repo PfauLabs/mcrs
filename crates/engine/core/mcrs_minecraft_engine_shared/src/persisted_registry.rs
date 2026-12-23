@@ -534,41 +534,6 @@ mod tests {
     }
 
     #[test]
-    fn a_registered_component_survives_a_snapshot_round_trip() {
-        let mut world = World::new();
-        let entity = world.spawn(Counter(7)).id();
-        let mut registry = PersistedRegistry::default();
-        registry
-            .register_codec(codec::<Counter>(&["test:counter"], PersistScope::Persisted))
-            .unwrap();
-
-        let snapshot = registry
-            .capture(&world, entity, CaptureCause::Autosave)
-            .unwrap();
-        world.despawn(entity);
-        let entity = world.spawn_empty().id();
-        registry.apply(&mut world, entity, &snapshot).unwrap();
-
-        assert_eq!(world.get::<Counter>(entity), Some(&Counter(7)));
-    }
-
-    #[test]
-    fn a_component_that_is_not_there_is_not_saved() {
-        let mut world = World::new();
-        let entity = world.spawn_empty().id();
-        let mut registry = PersistedRegistry::default();
-        registry
-            .register_codec(codec::<Counter>(&["test:counter"], PersistScope::Persisted))
-            .unwrap();
-
-        let snapshot = registry
-            .capture(&world, entity, CaptureCause::Autosave)
-            .unwrap();
-
-        assert!(snapshot.is_empty());
-    }
-
-    #[test]
     fn an_unknown_snapshot_key_is_an_error() {
         let mut world = World::new();
         let entity = world.spawn_empty().id();

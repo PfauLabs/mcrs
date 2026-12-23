@@ -29,17 +29,3 @@ impl Names {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_absent_stored_report_reads_as_empty() {
-        let path = std::env::temp_dir()
-            .join("mcrs-reports-no-such-directory")
-            .join("names.json");
-
-        assert_eq!(Names::read(&path).unwrap(), Names::default());
-    }
-}

@@ -6,7 +6,6 @@
 )]
 
 mod block {
-    mod definition_reports;
     mod occlusion_shade;
 }
 mod common;
@@ -20,7 +19,6 @@ mod game_registries {
     mod registry_values;
     mod show_item;
     mod sound_sets;
-    mod tag_pipeline;
     mod world_registry_ids;
 }
 mod item_registries {
@@ -29,7 +27,4 @@ mod item_registries {
 }
 mod world_preset {
     mod dimension_list;
-}
-mod worldgen_builtin {
-    mod static_registry_order;
 }

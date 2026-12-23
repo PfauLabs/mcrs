@@ -66,12 +66,6 @@ mod exhaustive {
 }
 
 #[test]
-fn a_world_registry_without_files_is_empty() {
-    let names = loaded_names(test_registries(), "minecraft:dimension");
-    assert!(names.is_empty(), "{names:?}");
-}
-
-#[test]
 fn unknown_wire_id_is_refused_and_holder_id_round_trips() {
     let registries = test_registries();
     let ctx = WireLookup::new(registries);

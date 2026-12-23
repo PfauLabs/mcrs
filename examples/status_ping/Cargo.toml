@@ -19,12 +19,3 @@ mcrs_minecraft_protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-
-[dev-dependencies]
-bevy_app.workspace = true
-mcrs_minecraft_network_server.workspace = true
-mcrs_minecraft_engine_connection.workspace = true
-
-[[test]]
-name = "it"
-path = "tests/it/main.rs"

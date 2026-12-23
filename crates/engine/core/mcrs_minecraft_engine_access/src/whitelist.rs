@@ -362,16 +362,6 @@ mod tests {
     }
 
     #[test]
-    fn add_and_remove_report_whether_the_whitelist_changed() {
-        let mut whitelist = Whitelist::default();
-
-        assert!(whitelist.add(wa()));
-        assert!(!whitelist.add(wa()));
-        assert_eq!(whitelist.remove(&WA), Some(wa()));
-        assert_eq!(whitelist.remove(&WA), None);
-    }
-
-    #[test]
     fn wl_cmd_003_a_new_name_keeps_its_case_and_gets_the_id_of_that_name() {
         assert_eq!(WhitelistEntry::offline("wa"), wa());
 

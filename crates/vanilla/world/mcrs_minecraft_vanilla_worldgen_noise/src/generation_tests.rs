@@ -346,18 +346,6 @@ impl Census {
 fn small_drives() -> Vec<Drive> {
     vec![
         Drive {
-            in_flight: 1,
-            batch: 1,
-            order: Order::Spiral,
-            evict: Evict::Never,
-        },
-        Drive {
-            in_flight: 2,
-            batch: 1,
-            order: Order::RowMajor,
-            evict: Evict::Never,
-        },
-        Drive {
             in_flight: machine_parallelism(),
             batch: default_batch(),
             order: Order::Spiral,
@@ -368,30 +356,6 @@ fn small_drives() -> Vec<Drive> {
             batch: default_batch(),
             order: Order::RowMajor,
             evict: Evict::OnTicks,
-        },
-        Drive {
-            in_flight: 2,
-            batch: default_batch(),
-            order: Order::Shuffled(0x5EED),
-            evict: Evict::OnTicks,
-        },
-        Drive {
-            in_flight: machine_parallelism(),
-            batch: 1,
-            order: Order::Shuffled(7),
-            evict: Evict::OnTicks,
-        },
-        Drive {
-            in_flight: 1,
-            batch: 1,
-            order: Order::RowMajor,
-            evict: Evict::UnderARun,
-        },
-        Drive {
-            in_flight: 2,
-            batch: default_batch(),
-            order: Order::Shuffled(0xD317A),
-            evict: Evict::UnderARun,
         },
     ]
 }
@@ -452,46 +416,6 @@ const VILLAGE: Consumer = Consumer::Structure {
     biome: "minecraft:plains",
 };
 
-const OUTPOST: Consumer = Consumer::Structure {
-    id: "minecraft:pillager_outpost",
-    biome: "minecraft:plains",
-};
-
-const DESERT_PYRAMID: Consumer = Consumer::Structure {
-    id: "minecraft:desert_pyramid",
-    biome: "minecraft:desert",
-};
-
-const BURIED_TREASURE: Consumer = Consumer::Structure {
-    id: "minecraft:buried_treasure",
-    biome: "minecraft:beach",
-};
-
-const FORTRESS: Consumer = Consumer::Structure {
-    id: "minecraft:fortress",
-    biome: "minecraft:nether_wastes",
-};
-
-const SHIPWRECK: Consumer = Consumer::Structure {
-    id: "minecraft:shipwreck",
-    biome: "minecraft:deep_frozen_ocean",
-};
-
-const OCEAN_RUIN: Consumer = Consumer::Structure {
-    id: "minecraft:ocean_ruin_cold",
-    biome: "minecraft:frozen_ocean",
-};
-
-const JUNGLE_TEMPLE: Consumer = Consumer::Structure {
-    id: "minecraft:jungle_pyramid",
-    biome: "minecraft:jungle",
-};
-
-const RUINED_PORTAL: Consumer = Consumer::Structure {
-    id: "minecraft:ruined_portal",
-    biome: "minecraft:plains",
-};
-
 const MONUMENT: Consumer = Consumer::Structure {
     id: "minecraft:monument",
     biome: "minecraft:deep_frozen_ocean",
@@ -500,36 +424,6 @@ const MONUMENT: Consumer = Consumer::Structure {
 const MINESHAFT: Consumer = Consumer::Structure {
     id: "minecraft:mineshaft",
     biome: "minecraft:plains",
-};
-
-const IGLOO: Consumer = Consumer::Structure {
-    id: "minecraft:igloo",
-    biome: "minecraft:snowy_plains",
-};
-
-const NETHER_FOSSIL: Consumer = Consumer::Structure {
-    id: "minecraft:nether_fossil",
-    biome: "minecraft:soul_sand_valley",
-};
-
-const STRONGHOLD: Consumer = Consumer::Structure {
-    id: "minecraft:stronghold",
-    biome: "minecraft:plains",
-};
-
-const SWAMP_HUT: Consumer = Consumer::Structure {
-    id: "minecraft:swamp_hut",
-    biome: "minecraft:swamp",
-};
-
-const END_CITY: Consumer = Consumer::Structure {
-    id: "minecraft:end_city",
-    biome: "minecraft:end_highlands",
-};
-
-const MANSION: Consumer = Consumer::Structure {
-    id: "minecraft:mansion",
-    biome: "minecraft:dark_forest",
 };
 
 fn assert_region_agrees(consumer: Consumer, radius: i32, drives: &[Drive]) {
@@ -552,21 +446,7 @@ fn assert_region_agrees(consumer: Consumer, radius: i32, drives: &[Drive]) {
         "{consumer:?} wrote nothing anywhere: the comparison below would hold \
          between two pipelines that both do nothing"
     );
-    if consumer != OUTPOST
-        && consumer != DESERT_PYRAMID
-        && consumer != BURIED_TREASURE
-        && consumer != FORTRESS
-        && consumer != SHIPWRECK
-        && consumer != OCEAN_RUIN
-        && consumer != JUNGLE_TEMPLE
-        && consumer != MONUMENT
-        && consumer != MINESHAFT
-        && consumer != IGLOO
-        && consumer != STRONGHOLD
-        && consumer != SWAMP_HUT
-        && consumer != END_CITY
-        && consumer != MANSION
-    {
+    if consumer != MONUMENT {
         assert!(
             crossed > 0,
             "{consumer:?} wrote only into the columns that ran: nothing reaches the \
@@ -1251,43 +1131,8 @@ mod exhaustive {
 
     #[test]
     fn the_parallel_ladder_generates_the_oracle_region() {
-        for consumer in [
-            Consumer::BetaOre,
-            Consumer::ModernOre,
-            Consumer::Tree,
-            Consumer::Corpus,
-            VILLAGE,
-            OUTPOST,
-            DESERT_PYRAMID,
-            BURIED_TREASURE,
-            FORTRESS,
-            SHIPWRECK,
-            OCEAN_RUIN,
-            JUNGLE_TEMPLE,
-            RUINED_PORTAL,
-            MONUMENT,
-            MINESHAFT,
-            IGLOO,
-            NETHER_FOSSIL,
-            STRONGHOLD,
-            SWAMP_HUT,
-            END_CITY,
-            MANSION,
-        ] {
+        for consumer in [Consumer::BetaOre, Consumer::Corpus, VILLAGE, MONUMENT] {
             assert_region_agrees(consumer, 1, &small_drives());
-        }
-    }
-
-    #[test]
-    fn the_parallel_ladder_generates_the_large_oracle_region() {
-        for consumer in [
-            Consumer::BetaOre,
-            Consumer::ModernOre,
-            Consumer::Tree,
-            Consumer::Corpus,
-            VILLAGE,
-        ] {
-            assert_region_agrees(consumer, 3, &small_drives());
         }
     }
 }

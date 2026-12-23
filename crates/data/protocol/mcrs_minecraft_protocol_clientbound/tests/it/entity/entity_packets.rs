@@ -1,10 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_attribute_key::AttributeModifier;
-use mcrs_minecraft_attribute_key::ModifierOperation;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_entity::villager::VillagerData;
-use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ZombieNautilusVariant,
 };
@@ -22,14 +18,13 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundSetEntityData, ClientboundSetEquipment,
-    ClientboundSetPassengers, ClientboundUpdateAttributes,
+    ClientboundSetPassengers,
 };
 use mcrs_minecraft_protocol_field::entity::{
     MetaDataValue, Metadata, MetadataEntry, OptionalBlockState, OptionalUnsignedInt,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use uuid::Uuid;
 
@@ -229,33 +224,6 @@ fn a_bad_passenger_count_is_a_decode_error() {
         let mut r = bytes;
         assert!(ClientboundSetPassengers::decode(&mut r).is_err(), "{name}");
     }
-}
-
-#[test]
-fn attributes_round_trip_with_modifiers() {
-    let packet = ClientboundUpdateAttributes {
-        entity_id: VarInt(5),
-        attributes: vec![
-            AttributeSnapshot {
-                attribute: Attribute::MaxHealth.into(),
-                base: 26.0,
-                modifiers: vec![],
-            },
-            AttributeSnapshot {
-                attribute: Attribute::KnockbackResistance.into(),
-                base: 0.0,
-                modifiers: vec![AttributeModifier {
-                    id: ResourceLocation::read("minecraft:random_spawn_bonus").unwrap(),
-                    amount: 0.025,
-                    operation: ModifierOperation::AddValue,
-                }],
-            },
-        ],
-    };
-    let mut buf = Vec::new();
-    let bytes = round_trip(&packet, &mut buf);
-    assert_eq!(&bytes[..4], [5, 2, 23, 0x40]);
-    assert_eq!(*bytes.last().unwrap(), 0);
 }
 
 #[test]

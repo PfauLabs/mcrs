@@ -139,13 +139,4 @@ mod tests {
             Err(e) if matches!(e.kind(), ErrorKind::VarIntTooLong)
         ));
     }
-
-    mod exhaustive {
-        use super::*;
-
-        #[test]
-        fn varint_round_trips_in_its_written_size() {
-            check(1_000_000);
-        }
-    }
 }

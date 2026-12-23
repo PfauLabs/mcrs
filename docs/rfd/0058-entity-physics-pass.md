@@ -590,7 +590,8 @@ attribute modifiers of `gravity`, `scale` and `step_height`.
 
 1. The median tick of each scene is at most 10 ms on 8 threads, on an Apple M4 Max.
 2. A test with a counting allocator shows zero allocations in a steady tick of 10,000 mobs.
-3. After 200 ticks, the state of each scene is the same bit for bit on 1 and on 8 threads.
+3. A test runs the spread scene and the pens scene for 200 ticks on 8 threads. The state of each
+   scene matches its golden hash bit for bit.
 
 The state hash holds only truth: `EntityUuid`, `Body`, the input of `Steering`, `Gait`,
 `Orientation`, `NoGravity`, `Travel`, `Age`, and the health components. `Rest`, `StepOutcome` and

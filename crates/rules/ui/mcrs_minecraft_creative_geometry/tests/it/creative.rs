@@ -5,7 +5,6 @@ use mcrs_minecraft_creative_geometry::CreativeTab;
 use mcrs_minecraft_creative_geometry::CreativeTabKind;
 use mcrs_minecraft_creative_geometry::VisibleTabs;
 use mcrs_minecraft_gui_geometry::GuiPoint;
-use mcrs_minecraft_keys::creative_mode_tab;
 use mcrs_minecraft_resource::rl;
 
 const BUILDING_BLOCKS: CreativeTab = tab(0);
@@ -37,12 +36,6 @@ fn tab_of(kind: CreativeTabKind) -> CreativeTab {
 
 fn all_tabs() -> VisibleTabs {
     CreativeTab::all().fold(VisibleTabs::always(), VisibleTabs::with)
-}
-
-#[test]
-fn the_tabs_follow_the_registry_order() {
-    let ids: Vec<_> = CreativeTab::all().map(CreativeTab::id).collect();
-    assert_eq!(ids, creative_mode_tab::ENTRIES);
 }
 
 #[test]

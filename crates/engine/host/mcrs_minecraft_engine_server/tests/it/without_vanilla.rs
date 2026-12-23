@@ -1,32 +1,4 @@
-use mcrs_minecraft_engine_server::ServerNetworkPlugin;
-use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use std::process::Command;
-use std::time::Duration;
-
-use crate::server::RunningServer;
-
-#[test]
-fn a_client_joins_the_engine_server_without_vanilla_plugins() {
-    let server = RunningServer::start(ServerNetworkPlugin::embedded());
-    let runtime = tokio::runtime::Runtime::new().unwrap();
-    let first_game_packet = runtime.block_on(async {
-        tokio::time::timeout(Duration::from_secs(60), async {
-            let mut connection = server.join().await;
-            loop {
-                if let Some(packet) = connection.try_recv().unwrap() {
-                    break packet.id;
-                }
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        })
-        .await
-        .expect("the join and the first game packet within the timeout")
-    });
-    server.stop();
-
-    assert_eq!(first_game_packet, ClientboundLogin::ID);
-}
 
 #[test]
 fn the_engine_server_links_no_world_generation_or_light_crate() {

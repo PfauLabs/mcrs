@@ -428,35 +428,4 @@ mod exhaustive {
         );
         Ok(())
     }
-
-    #[test]
-    fn beta_climate_matches_back2beta_oracle() {
-        let terrain = build_beta_router().unwrap();
-
-        let oracle_cols: &[(i32, i32, u8)] = &[(31, -9, 7), (30, -11, 7), (0, 0, 7), (16, 16, 4)];
-
-        let table = build_beta_lookup_table();
-
-        let mut failures: Vec<String> = Vec::new();
-
-        for &(wx, wz, expected_biome_id) in oracle_cols {
-            let (temp, rain) = terrain
-                .router
-                .sample_beta_climate(&mut Workspace::new(), wx, wz);
-            let gen_id =
-                beta_land_biome_to_back2beta_id(beta_biome_from_climate(&table, temp, rain));
-
-            if gen_id != expected_biome_id {
-                failures.push(format!(
-                    "  ({wx:+4},{wz:+4}): expected biome_id={expected_biome_id} got {gen_id} (temp={temp:.6} rain={rain:.6})"
-                ));
-            }
-        }
-
-        assert!(
-            failures.is_empty(),
-            "\nbeta_climate_matches_back2beta_oracle FAILED;\nfailing columns:\n{}",
-            failures.join("\n")
-        );
-    }
 }

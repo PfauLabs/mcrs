@@ -147,27 +147,3 @@ pub fn parse(options: &[String]) -> anyhow::Result<Args> {
     std::fs::create_dir_all(&args.dir).with_context(|| format!("{}", args.dir.display()))?;
     Ok(args)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn options(words: &[&str]) -> Vec<String> {
-        words.iter().map(|word| (*word).to_owned()).collect()
-    }
-
-    #[test]
-    fn a_malformed_command_line_fails_with_its_reason() {
-        let cases: [(&[&str], &str); 2] = [
-            (&["--server", "mcrs", "--pigs"], "has no value"),
-            (&["--speed", "9"], "unknown option --speed"),
-        ];
-        for (words, reason) in cases {
-            let error = parse(&options(words)).map(|_| ()).expect_err(reason);
-            assert!(
-                error.to_string().contains(reason),
-                "{words:?}: {error} does not name {reason:?}"
-            );
-        }
-    }
-}

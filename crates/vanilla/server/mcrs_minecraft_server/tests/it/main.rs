@@ -85,7 +85,6 @@ mod player {
     mod player_attack;
     mod player_pose;
     mod respawn;
-    mod sprint_attribute;
     mod swing;
 }
 mod runtime {
@@ -100,11 +99,9 @@ mod runtime {
 }
 mod world {
     mod column_store;
-    mod dimension_respawn;
     mod light_engine_e2e;
     pub(crate) mod persistence;
     mod player_file;
-    mod structure_assets;
     mod view_distance;
     pub(crate) mod world_server;
     mod worldgen_y_range_clamp;

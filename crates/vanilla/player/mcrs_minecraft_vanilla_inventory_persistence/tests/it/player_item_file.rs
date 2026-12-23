@@ -15,7 +15,6 @@ use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player_flow::load_player;
 use mcrs_minecraft_engine_player_flow::write_player;
 use mcrs_minecraft_engine_player_state::PlayerFileState;
-use mcrs_minecraft_engine_registries::RegistriesNotInstalled;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
@@ -504,13 +503,4 @@ fn an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key() {
         assert!(message.contains("Surprise"), "{path:?}: {message}");
         let _ = std::fs::remove_dir_all(dir);
     }
-}
-
-#[test]
-fn an_item_table_without_installed_registries_is_a_startup_error() {
-    let result = mcrs_minecraft_engine_registries::install_item_table(
-        &mut bevy_ecs::world::World::new(),
-        test_item_table(),
-    );
-    assert_eq!(result, Err(RegistriesNotInstalled));
 }

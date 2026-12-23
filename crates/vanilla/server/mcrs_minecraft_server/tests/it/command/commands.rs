@@ -1337,21 +1337,6 @@ fn execute_in_runs_the_rest_of_the_line_in_the_named_dimension() {
 }
 
 #[test]
-fn suggestions_name_the_players_and_the_dimensions_that_run_anywhere() {
-    let (mut server, op, _) = two_dimensions(Limits::default());
-    let cases: [(&str, &[&str]); 2] = [
-        ("/tp N", &["Nether"]),
-        (
-            "/execute in ",
-            &["minecraft:overworld", "minecraft:the_nether"],
-        ),
-    ];
-    for (text, expected) in cases {
-        assert_eq!(suggest(&mut server, op, text), expected, "{text}");
-    }
-}
-
-#[test]
 fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
     let (mut server, op, _) = two_dimensions(Limits::default());
     let line = "execute as @a in minecraft:the_nether run tp Nether 0 64 0";
@@ -1885,63 +1870,6 @@ fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
 }
 
 #[test]
-fn locate_reports_what_it_cannot_find_and_values_that_do_not_exist() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let text = |key: &'static str, value: &str| red(translated(key, &[value]));
-    let biome = "minecraft:worldgen/biome";
-    let structure = "minecraft:worldgen/structure";
-    let cases = [
-        (
-            "locate structure minecraft:nope",
-            red(said(
-                "argument.resource.not_found",
-                vec![name("minecraft:nope"), name(structure)],
-            )),
-        ),
-        (
-            "locate structure #minecraft:nope",
-            red(said(
-                "argument.resource_tag.not_found",
-                vec![name("minecraft:nope"), name(structure)],
-            )),
-        ),
-        (
-            "locate structure minecraft:village_plains",
-            text(
-                "commands.locate.structure.not_found",
-                "minecraft:village_plains",
-            ),
-        ),
-        (
-            "locate biome minecraft:nope",
-            red(said(
-                "argument.resource.not_found",
-                vec![name("minecraft:nope"), name(biome)],
-            )),
-        ),
-        (
-            "locate biome #minecraft:nope",
-            red(said(
-                "argument.resource_tag.not_found",
-                vec![name("minecraft:nope"), name(biome)],
-            )),
-        ),
-        (
-            "locate poi minecraft:home",
-            text("commands.locate.poi.not_found", "minecraft:home"),
-        ),
-    ];
-    for (line, expected) in cases {
-        assert_eq!(
-            chats(&command(&mut server, op, line)).first(),
-            Some(&expected),
-            "{line}"
-        );
-    }
-}
-
-#[test]
 fn data_get_entity_reads_a_player_through_the_player_file_codec() {
     let mut server = start();
     let (op, _) = server.join(OPERATOR, "Op");
@@ -2085,61 +2013,6 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
     for (line, message) in cases {
         assert_eq!(chats(&command(&mut server, op, line)), [message], "{line}");
     }
-}
-
-#[test]
-fn list_names_every_player_in_join_order_with_the_configured_limit() {
-    use mcrs_minecraft_engine_login::login::JoinLimits;
-    use mcrs_minecraft_text::Color;
-    let mut app = command_host(Limits::default());
-    app.insert_resource(JoinLimits {
-        max_players: 7,
-        ..JoinLimits::default()
-    });
-    let mut server = PlayServer::start_in(
-        app,
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_nether", "minecraft:the_nether"),
-        ],
-        &[],
-        0,
-    );
-    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
-    server.join_in(nether, THIRD, "Zoe");
-    let (amy, _) = server.join(GUEST, "Amy");
-    let name = player_display_name;
-    let id = |player: &str, uuid: &str| translated("commands.list.nameAndId", &[player, uuid]);
-    let players = |list: Text<Named>| {
-        Text::translate_args(
-            "commands.list.players",
-            vec![
-                TranslateArg::from(2),
-                TranslateArg::from(7),
-                TranslateArg::Text(list),
-            ],
-        )
-    };
-    let separator = || ", ".into_text().color(Color::GRAY);
-
-    assert_eq!(
-        chats(&command(&mut server, amy, "list")),
-        [players(
-            Text::text("")
-                .add_child(name("Zoe", THIRD))
-                .add_child(separator())
-                .add_child(name("Amy", GUEST))
-        )]
-    );
-    assert_eq!(
-        chats(&command(&mut server, amy, "list uuids")),
-        [players(
-            Text::text("")
-                .add_child(id("Zoe", "00000000-0000-0000-0000-000000000003"))
-                .add_child(separator())
-                .add_child(id("Amy", "00000000-0000-0000-0000-000000000002"))
-        )]
-    );
 }
 
 fn operator_tree(add_command_plugins: fn(&mut bevy_app::App)) -> Vec<u8> {

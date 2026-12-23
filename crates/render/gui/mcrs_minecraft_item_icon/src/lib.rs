@@ -11,7 +11,7 @@ pub use gui_vertex::GuiVertex;
 pub use icon_meshes::IconMeshes;
 pub use icon_quad::{IconQuad, icon_quads};
 pub use item_icon::{IconLayer, ItemIcon};
-pub use light_directions::{light_directions, light_factor};
+pub use light_directions::light_factor;
 pub use models_over_caps::models_over_caps;
 pub use resolve::{IconSources, resolve};
 pub use stack_overlay::{Durability, Overlays, StackOverlay};

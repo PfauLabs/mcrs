@@ -339,9 +339,8 @@ file is stamped with the game's data version.
 
 Not regenerated from the current game and outside the fixture table: the Beta
 fixtures (`beta_surface_corpus.json`, `beta_climate.json`,
-`beta_draw_counts.json`), `corpus_ore_bands.txt`, which is a regression band
-recorded from this project's own output, and the two light update fixtures of
-the protocol crate, which are built by hand.
+`beta_draw_counts.json`), and the two light update fixtures of the protocol
+crate, which are built by hand.
 
 ## After an update
 

@@ -32,7 +32,7 @@ impl GameRulePreset {
     }
 
     #[must_use]
-    pub const fn value_of_vanilla(self, rule: GameRule) -> i32 {
+    const fn value_of_vanilla(self, rule: GameRule) -> i32 {
         match self {
             Self::Java => match GameRuleDefinition::of(rule).value {
                 GameRuleValueType::Bool { default } => default as i32,
@@ -52,7 +52,7 @@ impl GameRulePreset {
     }
 
     #[must_use]
-    pub const fn value_of_mcrs(self, rule: McrsGameRule) -> i32 {
+    const fn value_of_mcrs(self, rule: McrsGameRule) -> i32 {
         match self {
             Self::Java => match rule.definition().value {
                 GameRuleValueType::Bool { default } => default as i32,

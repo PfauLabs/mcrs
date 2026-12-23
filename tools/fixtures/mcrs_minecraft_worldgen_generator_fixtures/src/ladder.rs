@@ -60,19 +60,12 @@ pub type Region = BTreeMap<ColumnPos, Column>;
 pub enum Consumer {
     BetaOre,
     ModernOre,
-    Tree,
     Corpus,
     Structure {
         id: &'static str,
         biome: &'static str,
     },
 }
-
-const TREE_BIOME: &str = "minecraft:forest";
-
-const TREE_FEATURE: &str = "minecraft:trees_birch_and_oak_leaf_litter";
-
-const TREE_SEED: u64 = 4242;
 
 const CORPUS_BIOME: &str = "minecraft:plains";
 
@@ -143,10 +136,6 @@ fn feature_dimension(ctx: DimensionWorldgen) -> Dimension {
 pub fn fill_context(consumer: Consumer) -> Dimension {
     let (source, registry, tables) = match consumer {
         Consumer::Structure { id, biome } => return structure_dimension(id, biome),
-        Consumer::Tree => {
-            let (ctx, _) = crate::trees::tree_dimension(TREE_BIOME, TREE_FEATURE, TREE_SEED);
-            return feature_dimension(ctx);
-        }
         Consumer::Corpus => {
             let tables = Arc::new(crate::corpus_generators::every_placed_feature());
             let (ctx, _) = crate::trees::dimension_over(CORPUS_BIOME, tables, CORPUS_SEED);

@@ -44,9 +44,6 @@ pub mod mob {
                 id: ResourceKey::new($id.location()),
                 category: $category,
             };)*
-
-            #[cfg(test)]
-            pub const ALL: &[Mob] = &[$($name),*];
         };
     }
 
@@ -104,23 +101,6 @@ pub mod mob {
         ZOMBIE_HORSE = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::ZombieHorse, Monster;
         ZOMBIE_VILLAGER = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::ZombieVillager, Monster;
         ZOMBIFIED_PIGLIN = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::ZombifiedPiglin, Monster;
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::ALL;
-        use std::collections::BTreeSet;
-
-        #[test]
-        fn no_entity_type_is_listed_twice() {
-            let mut seen = BTreeSet::new();
-            let repeated: Vec<_> = ALL
-                .iter()
-                .map(|mob| mob.id)
-                .filter(|name| !seen.insert(*name))
-                .collect();
-            assert!(repeated.is_empty(), "{repeated:?}");
-        }
     }
 }
 

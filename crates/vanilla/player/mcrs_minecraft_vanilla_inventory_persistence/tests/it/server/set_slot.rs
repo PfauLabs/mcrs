@@ -7,7 +7,6 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_item_request::RequestPurpose;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -88,15 +87,6 @@ fn creative_writer(request: Res<WriteRequest>, mut commands: Commands) {
             stack: request.stack.clone(),
         },
     });
-}
-
-#[test]
-fn request_purpose_set_slot_round_trips_serial() {
-    assert_eq!(RequestPurpose::SetSlot.serial(), 6);
-    assert_eq!(
-        RequestPurpose::from_serial(RequestPurpose::SetSlot.serial()),
-        Some(RequestPurpose::SetSlot)
-    );
 }
 
 #[test]

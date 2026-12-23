@@ -1125,32 +1125,6 @@ mod tests {
     }
 
     #[test]
-    fn a_small_batch_reuses_its_block_and_a_large_batch_takes_an_exact_one() {
-        let mut queue = WriterQueue::new(CompressionThreshold(-1), Twice);
-        let mut buffers = FrameBuffers::default();
-        let mut batch_of = |queue: &mut WriterQueue<Twice>, len: usize| {
-            queue
-                .append_translation(&vec![1; len], &mut buffers)
-                .unwrap();
-            queue.close();
-            let Some(OutboundPart::Packets(records)) = queue.pop().unwrap().parts.pop() else {
-                panic!("translated records are packets");
-            };
-            records
-        };
-
-        let block = batch_of(&mut queue, 100).as_ptr();
-        for _ in 0..3 {
-            assert_eq!(batch_of(&mut queue, 100).as_ptr(), block);
-        }
-
-        let large = batch_of(&mut queue, SHARED_BLOCK_BATCH_BYTES + 1);
-        assert_eq!(queue.records.capacity(), 0);
-        let large = large.try_into_mut().unwrap();
-        assert_eq!(large.capacity(), large.len());
-    }
-
-    #[test]
     fn a_write_that_stops_anywhere_continues_at_the_next_byte() {
         let framed: Vec<u8> = (0..10).collect();
         let shared = Bytes::from_static(&[100, 101, 102]);

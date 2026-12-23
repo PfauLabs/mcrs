@@ -7,7 +7,7 @@ const LIGHT_0: Vec3 = Vec3::new(0.2, 1.0, -0.7);
 const LIGHT_1: Vec3 = Vec3::new(-0.2, 1.0, 0.7);
 
 #[must_use]
-pub fn light_directions(gui_light: GuiLight) -> [Vec3; 2] {
+pub(crate) fn light_directions(gui_light: GuiLight) -> [Vec3; 2] {
     let base = Mat3::from_euler(EulerRot::YXZ, -PI / 8.0, PI * 3.0 / 4.0, 0.0);
     let pose = match gui_light {
         GuiLight::Front => base,

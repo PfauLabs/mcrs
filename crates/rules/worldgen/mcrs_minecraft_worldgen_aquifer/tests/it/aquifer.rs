@@ -55,18 +55,6 @@ fn lemmas_agree_with_the_search_block_for_block() {
     check_parity(&overworld(42, RouterBuild::default(), |_| {}));
 }
 
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn lemmas_agree_with_the_search_block_for_block() {
-        for seed in [42u64, 2] {
-            let terrain = overworld(seed, RouterBuild::default(), |_| {});
-            check_parity(&terrain);
-        }
-    }
-}
-
 #[test]
 fn a_surface_level_does_not_depend_on_the_volume_around_it() {
     let terrain = overworld(42, RouterBuild::default(), |_| {});

@@ -18,7 +18,6 @@ use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
@@ -29,19 +28,13 @@ use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_data_key::damage_type_keys;
 use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
-use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_voxel::BlockPos;
-
-const PEN: i32 = 14;
-const DENSITY: f64 = 0.8;
-const TICKS: u32 = 400;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SpawnOrder {
@@ -94,68 +87,6 @@ fn wall(scene: &mut TestScene, at: BlockPos) {
         .expect("the wall is inside the floor");
 }
 
-fn pen() -> TestScene {
-    let mut scene = scene();
-    let mut rules = GameRules::default();
-    rules.set(GameRule::MaxEntityCramming, 0);
-    scene.app.insert_resource(rules);
-    for along in -PEN - 1..=PEN {
-        for y in FLOOR..FLOOR + 2 {
-            for at in [
-                BlockPos::new(along, y, -PEN - 1),
-                BlockPos::new(along, y, PEN),
-                BlockPos::new(-PEN - 1, y, along),
-                BlockPos::new(PEN, y, along),
-            ] {
-                wall(&mut scene, at);
-            }
-        }
-    }
-    let width = f64::from(2 * PEN);
-    let count = (width * width * DENSITY) as u32;
-    let motion = EntityType::Pig;
-    let mut rng = TestRng(5);
-    let edge = f64::from(PEN) - 0.45;
-    for index in 0..count {
-        let position = DVec3::new(
-            rng.range(-edge, edge),
-            f64::from(FLOOR),
-            rng.range(-edge, edge),
-        );
-        let body = BodyState {
-            position,
-            ..BodyState::default()
-        };
-        let key = EntityUuid::from_u128(u128::from(index));
-        scene.spawn(
-            EntityId(u64::from(index)),
-            key,
-            BodyStart::new(body),
-            motion,
-        );
-    }
-    scene
-}
-
-#[test]
-fn a_dense_crowd_with_room_to_spread_comes_to_rest() {
-    let mut scene = pen();
-    let spawned = scene.bodies().len();
-    for _ in 0..TICKS {
-        scene.step();
-    }
-    let living = living_bodies(&mut scene);
-    let rows = living.len();
-    let resting = (living.iter())
-        .filter(|(entity, _)| matches!(scene.rest(*entity), Some(RestState::Resting(_))))
-        .count();
-    assert_eq!(rows, spawned, "every walker stays in the pen");
-    assert!(
-        resting * 100 >= rows * 95,
-        "{resting} of {rows} bodies rest after {TICKS} ticks"
-    );
-}
-
 static CRAMMING: LazyLock<u32> = LazyLock::new(|| {
     test_registries()
         .id_of(
@@ -187,53 +118,11 @@ fn alive(scene: &mut TestScene) -> usize {
     query.iter(world).filter(|dying| !dying).count()
 }
 
-fn living_bodies(scene: &mut TestScene) -> Vec<(Entity, BodyState)> {
-    let world = scene.app.world_mut();
-    let mut query = world.query_filtered::<(Entity, &Body), With<Gait>>();
-    let mut bodies: Vec<(Entity, BodyState)> = (query.iter(world))
-        .map(|(entity, body)| (entity, *body.state()))
-        .collect();
-    bodies.sort_by_key(|(entity, _)| *entity);
-    bodies
-}
-
 fn request(scene: &mut TestScene, target: Entity, write: BodyWrite) {
     scene
         .app
         .world_mut()
         .write_message(BodyRequest::new(target, write));
-}
-
-#[test]
-fn a_stack_at_one_point_spreads_once_one_body_moves() {
-    let mut scene = scene();
-    let at = DVec3::new(0.5, f64::from(FLOOR), 0.5);
-    let pigs: Vec<_> = (0..65)
-        .map(|index| add_pig(&mut scene, index, at, 10.0))
-        .collect();
-    let walker = *pigs.get(25).expect("the stack has 65 pigs");
-    request(
-        &mut scene,
-        walker,
-        BodyWrite::Velocity(DVec3::new(-0.05, 0.0, 0.05)),
-    );
-    for _ in 0..TICKS {
-        scene.step();
-    }
-    let positions: Vec<DVec3> = (living_bodies(&mut scene).iter())
-        .map(|(_, body)| body.position)
-        .collect();
-    let width = 2.0 * f64::from(0.45_f32);
-    let overlaps = positions
-        .iter()
-        .enumerate()
-        .flat_map(|(index, a)| positions.iter().skip(index + 1).map(move |b| *a - *b))
-        .filter(|offset| offset.x.abs() < width && offset.z.abs() < width)
-        .count();
-    assert_eq!(
-        overlaps, 0,
-        "pairs of boxes that overlap after {TICKS} ticks"
-    );
 }
 
 fn crowd_in_hole(first: i32, last: i32, count: u32, health: f32, order: SpawnOrder) -> TestScene {

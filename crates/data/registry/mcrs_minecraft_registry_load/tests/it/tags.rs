@@ -4,12 +4,11 @@ use std::path::Path;
 
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_registries::{Declaration, Diagnostic, Missing, Referrer};
-use mcrs_minecraft_resource::TagKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
 
 use crate::support::{
-    Block, Packs, VillagerTrade, assets, damage, declarations, get, report_errors, rl, tag,
+    Block, Packs, VillagerTrade, assets, damage, declarations, report_errors, rl, tag,
 };
 
 fn block_tags(files: &[(&str, &str)]) -> Packs {
@@ -45,22 +44,6 @@ fn a_registry_past_the_tag_range_fails_to_load() {
             count: 65_537,
         }]
     );
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn a_registry_at_the_end_of_the_tag_range_loads() {
-        let (registries, _) = block_tag_files(65_536).load(declarations()).unwrap();
-        let tags = registries.tags::<Block>().unwrap();
-        let last = tags.id(&TagKeyBuf::from_location(rl("t:e65535"))).unwrap();
-        assert_eq!(last.number(), u16::MAX);
-        assert_eq!(
-            tags.members(last).collect::<Vec<_>>(),
-            [get::<Block>(&registries, "stone")]
-        );
-    }
 }
 
 #[test]

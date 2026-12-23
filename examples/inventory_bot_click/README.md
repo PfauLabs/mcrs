@@ -37,6 +37,6 @@ gives the bot a stack, runs the script, and checks the final slots and that the 
 sent no correction.
 
 ```sh
-cargo nextest run -p mcrs_minecraft_inventory_bot_click
-cargo nextest run -p xtask
+cargo nextest run -p mcrs_minecraft_inventory_bot_click --profile full
+cargo run -p xtask -- lint
 ```

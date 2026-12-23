@@ -7048,11 +7048,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_worldgen_generator::template_names::pool_templates",
-      "fingerprint": "06fbb7505e8a0b7e"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_worldgen_seed_map::column_biomes::multi_noise_grid",
       "fingerprint": "3d42929df35c5423"
     },

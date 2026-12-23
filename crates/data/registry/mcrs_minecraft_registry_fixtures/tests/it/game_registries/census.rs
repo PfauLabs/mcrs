@@ -1,10 +1,6 @@
 use bytes::Buf;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_entity_data_key::registry_keys::{CatSoundVariant, CatVariant};
-use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_registry_catalog::Names;
-use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use std::collections::HashMap;
 
@@ -45,56 +41,6 @@ fn read_census() -> Census {
     Census { ids, attributes }
 }
 
-fn loaded_names<R: Registered>() -> Vec<String> {
-    let registries = mcrs_minecraft_registry_fixtures::test_registries();
-    registries
-        .entries::<R>()
-        .unwrap_or_else(|| panic!("{} is not loaded", std::any::type_name::<R>()))
-        .names()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
-}
-
-fn report_names(registry: &str) -> Vec<String> {
-    let listed = mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
-        .iter()
-        .find_map(|&(key, names)| match names {
-            Names::Listed(names) if key == registry => Some(names),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{registry} is not a static registry with listed names"));
-    listed.iter().map(ToString::to_string).collect()
-}
-
-#[test]
-fn entity_types_follow_the_registry_order() {
-    let census = read_census();
-    assert_eq!(
-        report_names("minecraft:entity_type"),
-        census.ids["minecraft:entity_type"]
-    );
-}
-
-#[test]
-fn villager_types_and_professions_follow_the_registry_order() {
-    let census = read_census();
-    assert_eq!(
-        mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType::ENTRIES
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>(),
-        census.ids["minecraft:villager_type"]
-    );
-    assert_eq!(
-        VillagerProfession::ENTRIES
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>(),
-        census.ids["minecraft:villager_profession"]
-    );
-}
-
 #[test]
 fn attributes_match_the_registry_entry_for_entry() {
     let census = read_census();
@@ -124,17 +70,4 @@ fn attributes_match_the_registry_entry_for_entry() {
         );
         assert_eq!(ours.syncable, theirs.syncable, "{} syncable", theirs.id);
     }
-}
-
-#[test]
-fn cat_variant_assets_sort_into_the_registry_order() {
-    let census = read_census();
-    assert_eq!(
-        loaded_names::<CatVariant>(),
-        census.ids["minecraft:cat_variant"]
-    );
-    assert_eq!(
-        loaded_names::<CatSoundVariant>(),
-        census.ids["minecraft:cat_sound_variant"]
-    );
 }

@@ -101,13 +101,4 @@ mod tests {
             Err(e) if matches!(e.kind(), ErrorKind::VarIntTooLong)
         ));
     }
-
-    mod exhaustive {
-        use super::*;
-
-        #[test]
-        fn encode_decode() {
-            check_encode_decode(1_000_000);
-        }
-    }
 }

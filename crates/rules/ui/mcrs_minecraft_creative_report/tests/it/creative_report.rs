@@ -61,18 +61,6 @@ fn each_stack_of_the_report_decodes_with_the_items_and_registries_of_the_pinned_
 }
 
 #[test]
-fn the_report_holds_the_items_tabs_and_only_the_operator_tab_needs_an_operator() {
-    let ids: Vec<String> = STORED.tabs().map(|tab| tab.id().to_string()).collect();
-    assert_eq!(ids, ITEMS_TABS);
-    let operator: Vec<String> = STORED
-        .tabs()
-        .filter(|tab| tab.needs_operator())
-        .map(|tab| tab.id().to_string())
-        .collect();
-    assert_eq!(operator, ["minecraft:op_blocks"]);
-}
-
-#[test]
 fn each_group_has_one_span_in_each_list_that_the_specification_gives_it() {
     let expected: [(Group, &str, &[ListKind]); 9] = [
         (

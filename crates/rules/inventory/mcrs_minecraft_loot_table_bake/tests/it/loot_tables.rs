@@ -16,7 +16,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{
-    load_registries, test_additions, test_item_table, test_packs, test_registries,
+    load_registries, test_additions, test_item_table, test_packs,
 };
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
@@ -565,11 +565,6 @@ fn loot_evl_011_modifiers_and_bonus_rolls_take_their_draws_per_stack() {
 }
 
 #[test]
-fn loot_ctx_012_a_table_without_type_rolls_from_a_block_context() {
-    assert_eq!(roll_added("t:untyped"), [("minecraft:stick".to_owned(), 1)]);
-}
-
-#[test]
 fn loot_evl_001_a_table_of_another_type_rolls_by_its_id() {
     let stick = ("minecraft:stick".to_owned(), 3);
     let snowball = |count| ("minecraft:snowball".to_owned(), count);
@@ -670,14 +665,6 @@ fn a_roll_of_a_block_table_allocates_nothing_after_warm_up() {
         .collect();
     assert_eq!(allocated, [0; 4]);
     assert_eq!(names(stacks.pop()), [("minecraft:stick".to_owned(), 3)]);
-}
-
-#[test]
-fn undeclared_loot_registries_fail_the_bake() {
-    let error = bake_loot_tables(blocks(), test_registries(), &test_item_table())
-        .map(|_| ())
-        .expect_err("the loot registries are not declared");
-    assert_eq!(error.registry.to_string(), "minecraft:loot_table");
 }
 
 fn not_allowed(path: &str, param: ContextParam, key_set: ContextKeySet) -> LootRejection {

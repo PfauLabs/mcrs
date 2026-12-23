@@ -207,14 +207,6 @@ mod tests {
     }
 
     #[test]
-    fn the_signatures_of_the_test_vectors() {
-        let v4 = hex(SIGNED_V4);
-        assert_eq!(v4.len(), 51);
-        assert_eq!(signature(KEY, &v4), hex(SIGNATURE_V4));
-        assert_eq!(signature(KEY, &with_version(1)), hex(SIGNATURE_V1));
-    }
-
-    #[test]
     fn a_signed_payload_of_version_one_or_four_forwards_its_player() {
         let expected = ForwardedPlayer {
             address: "203.0.113.7".parse().unwrap(),

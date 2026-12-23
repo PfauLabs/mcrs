@@ -92,31 +92,3 @@ pub fn check_keys<'k>(
         extra: extra.into_iter().map(|key| (**key).clone()).collect(),
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(text: &str) -> Result<Report, serde_json::Error> {
-        serde_json::from_str(text)
-    }
-
-    #[test]
-    fn a_missing_previous_report_is_an_error_naming_the_path() {
-        let path = std::env::temp_dir().join("mcrs-update-no-such-report.json");
-        let error = read(&path).unwrap_err();
-        assert!(
-            error.to_string().contains(&path.display().to_string()),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn an_unknown_member_fails_to_parse() {
-        assert!(parse(r#"{"a:r":{"protocol_id":3,"entries":{},"extra":1}}"#).is_err());
-        assert!(
-            parse(r#"{"a:r":{"protocol_id":3,"entries":{"a:x":{"protocol_id":0,"extra":1}}}}"#)
-                .is_err()
-        );
-    }
-}

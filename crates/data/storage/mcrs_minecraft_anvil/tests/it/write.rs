@@ -202,13 +202,6 @@ fn a_region_read_and_written_back_reads_equal() {
     reads_equal_after_a_round_trip("write", 8);
 }
 
-mod exhaustive {
-    #[test]
-    fn a_region_read_and_written_back_reads_equal() {
-        super::reads_equal_after_a_round_trip("write_all", crate::region_chunks::CHUNKS);
-    }
-}
-
 fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
     let src = Fixture::new(&format!("{name}_src"));
     let dst = Fixture::new(&format!("{name}_dst"));

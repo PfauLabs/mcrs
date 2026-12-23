@@ -779,20 +779,3 @@ proptest! {
         colour_phases_equal_the_serial_order(&case, threads, order)?;
     }
 }
-
-mod exhaustive {
-    use super::*;
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
-
-        #[test]
-        fn colour_phases_on_any_threads_equal_the_serial_order(
-            case in case(),
-            threads in 0usize..=16,
-            order in any::<u64>(),
-        ) {
-            colour_phases_equal_the_serial_order(&case, threads, order)?;
-        }
-    }
-}

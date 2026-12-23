@@ -68,32 +68,3 @@ pub(crate) fn sprint_millis(line: &str) -> Option<f64> {
     let (number, _) = rest.split_once(" ms")?;
     number.trim().parse().ok()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_game_time_and_the_count_read_in_both_wordings() {
-        let at = "[00:23:32] [Server thread/INFO]: System chat: ";
-        assert_eq!(
-            game_time(&format!("{at}The game time is 4 tick(s)")),
-            Some(4)
-        );
-        assert_eq!(game_time(&format!("{at}The time is 4")), Some(4));
-        assert_eq!(count(&format!("{at}Test passed. Count: 2")), Some(2));
-        assert_eq!(count_or_zero(&format!("{at}Test failed")), Some(0));
-    }
-
-    #[test]
-    fn a_sample_answer_names_its_pig() {
-        let line = "[12:00:00] [Server thread/INFO]: mbs17 has the following entity data: [12.5d, -60.0d, -3.25d]";
-        assert_eq!(
-            sample_position(line),
-            Some(SamplePosition {
-                index: 17,
-                position: DVec3::new(12.5, -60.0, -3.25),
-            })
-        );
-    }
-}

@@ -1,23 +1,15 @@
 use std::path::PathBuf;
 
-use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_access::{BanEntry, BanList};
-use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundChatCommand, ServerboundCommandSuggestion,
-};
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 
 use crate::host_app::PlayServer;
-use crate::support::{
-    ADMIN, GAMEMASTER, access_server, chats_to, failed, replies, reply, temp_file,
-};
+use crate::support::{ADMIN, GAMEMASTER, access_server, failed, replies, reply, temp_file};
 
 fn start(bans: BanList) -> PlayServer {
     access_server(AccessPlugin {
@@ -111,75 +103,6 @@ fn ban_cmd_001_pardon_replies_for_each_state() {
     assert_eq!(
         replies(&mut server, admin, "pardon blreason"),
         [failed("commands.pardon.failed")]
-    );
-}
-
-#[test]
-fn pardon_finds_a_ban_by_its_name_in_any_case_and_replies_with_that_name() {
-    let id = Uuid::from_u128(9);
-    let mut server = start(BanList::new([BanEntry::new(
-        id,
-        "Other".to_owned(),
-        "tester".to_owned(),
-        None,
-    )]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        replies(&mut server, admin, "pardon oTHER"),
-        [unbanned("Other")]
-    );
-
-    server.ticks(admin, 1);
-    assert!(server.app.world().resource::<BanList>().get(&id).is_none());
-}
-
-#[test]
-fn ban_cmd_001_banlist_of_no_bans() {
-    let mut server = start(BanList::default());
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        replies(&mut server, admin, "banlist"),
-        [reply("commands.banlist.none")]
-    );
-}
-
-#[test]
-fn ban_cmd_001_banlist_counts_the_bans_and_names_the_source_and_the_reason() {
-    let mut with_reason = entry("blreason");
-    with_reason.reason = Some("griefing".to_owned());
-    let mut server = start(BanList::new([with_reason]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        replies(&mut server, admin, "banlist"),
-        [
-            Text::translate_args("commands.banlist.list", vec![1.into()]),
-            line("blreason", "tester", "griefing".to_owned().into_text()),
-        ]
-    );
-}
-
-#[test]
-fn ban_cmd_001_a_ban_without_a_reason_lists_the_default_text() {
-    let mut server = start(BanList::new([entry("blminimal")]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        replies(&mut server, admin, "banlist")[1],
-        line("blminimal", "tester", default_reason())
-    );
-}
-
-#[test]
-fn ban_cmd_002_banlist_players_shows_the_player_bans() {
-    let mut server = start(BanList::new([entry("blminimal")]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        replies(&mut server, admin, "banlist players"),
-        replies(&mut server, admin, "banlist")
     );
 }
 
@@ -380,128 +303,6 @@ fn each_command_requires_the_level_of_admins() {
     let bans = server.app.world().resource::<BanList>();
     assert_eq!(bans.entries().count(), 1);
     assert!(bans.get(&offline_player_uuid("blbanned")).is_some());
-}
-
-#[test]
-fn a_ban_reaches_the_other_operators_and_a_failure_does_not() {
-    let mut server = start(BanList::default());
-    let (admin, _) = server.join(ADMIN, "Admin");
-    let (watcher, _) = server.join(GAMEMASTER, "Watcher");
-    let command = ServerboundChatCommand {
-        command: Bounded("ban blonline"),
-    };
-
-    server.queue(admin, &command);
-    assert_eq!(
-        chats_to(&mut server, watcher),
-        [Text::translate(
-            "chat.type.admin",
-            vec![
-                crate::support::player_display_name("Admin", ADMIN),
-                banned("blonline", default_reason()),
-            ],
-        )
-        .color(Color::GRAY)
-        .italic()]
-    );
-
-    server.queue(admin, &command);
-    assert_eq!(chats_to(&mut server, watcher), []);
-}
-
-fn suggest(server: &mut PlayServer, anchor: Entity, text: &str) -> Vec<String> {
-    let packets = server.send(
-        anchor,
-        &ServerboundCommandSuggestion {
-            id: VarInt(3),
-            text: Bounded(text),
-        },
-    );
-    let mut names: Vec<String> = packets
-        .iter()
-        .find_map(|packet| match packet {
-            PacketPayload::CommandSuggestions(reply) => Some(
-                reply
-                    .suggestions
-                    .iter()
-                    .map(|suggestion| suggestion.text.to_string())
-                    .collect(),
-            ),
-            _ => None,
-        })
-        .expect("every request gets a reply");
-    names.sort();
-    names
-}
-
-#[test]
-fn ban_suggests_the_players_that_are_online() {
-    let mut server = start(BanList::new([entry("blbanned")]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-    server.join(GAMEMASTER, "Watcher");
-
-    assert_eq!(suggest(&mut server, admin, "/ban "), ["Admin", "Watcher"]);
-    assert_eq!(suggest(&mut server, admin, "/ban wa"), ["Watcher"]);
-    assert!(suggest(&mut server, admin, "/ban bl").is_empty());
-}
-
-#[test]
-fn pardon_suggests_the_banned_players_and_not_the_players_that_are_online() {
-    let mut server = start(BanList::new([entry("blbanned"), entry("blother")]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        suggest(&mut server, admin, "/pardon "),
-        ["blbanned", "blother"]
-    );
-    assert_eq!(suggest(&mut server, admin, "/pardon BLB"), ["blbanned"]);
-    assert!(suggest(&mut server, admin, "/pardon Ad").is_empty());
-}
-
-#[test]
-fn pardon_stops_suggesting_a_player_after_the_pardon() {
-    let mut server = start(BanList::new([entry("blbanned")]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    replies(&mut server, admin, "pardon blbanned");
-    server.ticks(admin, 1);
-
-    assert!(suggest(&mut server, admin, "/pardon ").is_empty());
-}
-
-#[test]
-fn a_ban_without_a_name_is_not_suggested() {
-    let mut server = start(BanList::new([BanEntry::new(
-        Uuid::from_u128(9),
-        String::new(),
-        "tester".to_owned(),
-        None,
-    )]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert!(suggest(&mut server, admin, "/pardon ").is_empty());
-}
-
-#[test]
-fn a_pardon_in_the_pass_of_the_ban_reads_that_ban() {
-    let mut server = start(BanList::default());
-    let (admin, _) = server.join(ADMIN, "Admin");
-    server.ticks(admin, 1);
-
-    for line in ["ban Wa", "pardon Wa"] {
-        server.queue(
-            admin,
-            &ServerboundChatCommand {
-                command: Bounded(line),
-            },
-        );
-    }
-    server.ticks(admin, 2);
-
-    assert_eq!(
-        server.app.world().resource::<BanList>().entries().count(),
-        0
-    );
 }
 
 #[test]

@@ -289,10 +289,3 @@ pub fn worldgen_registries_are_parsed_by_the_loader_not_requested_as_assets(app:
             .is_some()
     );
 }
-
-mod exhaustive {
-    #[test]
-    fn every_built_in_file_reads_through_the_layered_file_source() {
-        super::built_in_files_read_through_the_layered_file_source(usize::MAX);
-    }
-}

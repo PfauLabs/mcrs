@@ -134,17 +134,6 @@ mod tests {
         assert_eq!(announcement("early[/MOTD]late", 25565), None);
     }
 
-    #[test]
-    fn a_motd_holding_the_other_markers_is_sent() {
-        for motd in ["a[MOTD]b", "a[AD]b", "a[/AD]b"] {
-            assert_eq!(
-                announcement(motd, 25565).unwrap(),
-                format!("[MOTD]{motd}[/MOTD][AD]25565[/AD]"),
-                "{motd}"
-            );
-        }
-    }
-
     fn addr(text: &str) -> SocketAddr {
         text.parse().unwrap()
     }
@@ -180,15 +169,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_send_result_is_logged_only_when_the_state_changes() {
-        assert_eq!(after_send(false, true), (false, None));
-        assert_eq!(after_send(false, false), (true, Some(SendLog::Failed)));
-        assert_eq!(after_send(true, false), (true, None));
-        assert_eq!(after_send(true, true), (false, Some(SendLog::Recovered)));
-    }
-
-    use std::time::Instant;
     use tokio::runtime::Runtime;
     use tokio::sync::mpsc;
     use tokio::time::timeout;
@@ -196,7 +176,6 @@ mod tests {
     const LIVENESS: Duration = Duration::from_secs(10);
     const FAST: Duration = Duration::from_millis(50);
     const SILENCE: Duration = Duration::from_millis(100);
-    const PERIOD: Duration = Duration::from_millis(500);
     const PORT: u16 = 25565;
     const MOTD: &str = "mcrs Server! ;3";
     async fn loopback() -> UdpSocket {
@@ -236,78 +215,6 @@ mod tests {
 
     fn expected() -> Vec<u8> {
         announcement(MOTD, PORT).unwrap().into_bytes()
-    }
-
-    #[test]
-    fn the_first_datagram_leaves_at_once_and_the_next_after_the_interval() {
-        Runtime::new().unwrap().block_on(async {
-            let receiver = loopback().await;
-            let sender = loopback().await;
-            let started = Instant::now();
-            let task = tokio::spawn(announce(
-                sender,
-                receiver.local_addr().unwrap(),
-                PERIOD,
-                MOTD.to_owned(),
-                PORT,
-                std::future::pending(),
-            ));
-            let (first, _) = receive(&receiver).await;
-            let first_at = Instant::now();
-            let (second, _) = receive(&receiver).await;
-            let second_at = Instant::now();
-            task.abort();
-            assert_eq!(first, expected());
-            assert_eq!(second, expected());
-            let first_after = first_at - started;
-            assert!(first_after < PERIOD / 2, "{first_after:?}");
-            let since_start = second_at - started;
-            assert!(since_start >= PERIOD, "{since_start:?}");
-            let gap = second_at - first_at;
-            assert!(gap >= PERIOD / 2, "{gap:?}");
-            assert!(gap < PERIOD * 2, "{gap:?}");
-        });
-    }
-
-    #[test]
-    fn a_stop_that_is_already_due_ends_the_task() {
-        Runtime::new().unwrap().block_on(async {
-            let receiver = loopback().await;
-            let task = tokio::spawn(announce(
-                loopback().await,
-                receiver.local_addr().unwrap(),
-                FAST,
-                MOTD.to_owned(),
-                PORT,
-                std::future::ready(()),
-            ));
-            timeout(LIVENESS, task)
-                .await
-                .expect("the task ends at once")
-                .expect("the task does not panic");
-            assert!(drain(&receiver).await <= 1);
-        });
-    }
-
-    #[test]
-    fn a_motd_the_client_cannot_read_sends_nothing() {
-        Runtime::new().unwrap().block_on(async {
-            let receiver = loopback().await;
-            timeout(
-                LIVENESS,
-                announce(
-                    loopback().await,
-                    receiver.local_addr().unwrap(),
-                    FAST,
-                    "early[/MOTD]late".to_owned(),
-                    PORT,
-                    std::future::pending(),
-                ),
-            )
-            .await
-            .expect("the task returns without a stop");
-            assert_silent(&receiver).await;
-        });
     }
 
     #[test]

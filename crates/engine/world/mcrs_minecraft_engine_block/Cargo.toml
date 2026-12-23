@@ -66,6 +66,3 @@ mcrs_minecraft_engine_section.workspace = true
 
 [features]
 world-access = []
-
-[dev-dependencies]
-mcrs_minecraft_registry_fixtures.workspace = true

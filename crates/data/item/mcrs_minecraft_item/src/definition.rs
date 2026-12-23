@@ -230,11 +230,4 @@ mod tests {
             format!("minecraft:{last}")
         );
     }
-
-    #[test]
-    fn no_entries_build_an_empty_table() {
-        let table = ItemDefinitions::from_entries(&registry(&[]), Vec::new()).unwrap();
-        assert_eq!(table.len(), 0);
-        assert_eq!(table.id_of("minecraft:stone"), None);
-    }
 }

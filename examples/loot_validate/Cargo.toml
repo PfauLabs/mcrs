@@ -22,11 +22,3 @@ mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_loot_table_bake.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_registry_load.workspace = true
-
-[dev-dependencies]
-mcrs_minecraft_core.workspace = true
-mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
-
-[[test]]
-name = "it"
-path = "tests/it/main.rs"

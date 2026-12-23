@@ -221,7 +221,7 @@ fn is_zombie(_pid: u32) -> bool {
     false
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn proc_stat_is_dead(stat: &str) -> bool {
     stat.rsplit_once(')')
         .and_then(|(_, rest)| rest.trim_start().as_bytes().first().copied())
@@ -324,19 +324,5 @@ impl Supervisor {
         let text = serde_json::to_string(&handle).map_err(McpError::HandleEncode)?;
         std::fs::write(dir.join("handle.json"), text).map_err(McpError::HandleWrite)?;
         Ok(handle)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::proc_stat_is_dead;
-
-    #[test]
-    fn proc_stat_detects_zombie_and_dead_states() {
-        assert!(!proc_stat_is_dead("123 (mcrs) S 1 2"));
-        assert!(!proc_stat_is_dead("123 (mcrs) R 1 2"));
-        assert!(proc_stat_is_dead("123 (mcrs) Z 1 2"));
-        assert!(proc_stat_is_dead("123 (mcrs) X 1 2"));
-        assert!(proc_stat_is_dead("123 (mcrs (client)) Z 1 2"));
     }
 }

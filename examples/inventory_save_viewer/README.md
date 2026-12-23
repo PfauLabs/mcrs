@@ -16,6 +16,5 @@ without tokio. The item table has the item names only, so a stack whose componen
 patch names an entry of another registry, such as an enchantment, fails the read.
 
 ```sh
-cargo nextest run -p mcrs_minecraft_inventory_save_viewer
-cargo nextest run -p xtask
+cargo run -p xtask -- lint
 ```

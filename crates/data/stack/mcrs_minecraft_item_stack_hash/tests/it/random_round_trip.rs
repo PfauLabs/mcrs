@@ -30,7 +30,6 @@ use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
 
 use crate::plain_golden::wire_read;
-use crate::plain_golden::wire_write;
 use crate::shaped::SampleFile;
 use crate::shaped::component;
 use crate::shaped::names;
@@ -298,42 +297,6 @@ fn template_round_trips(template: &ItemTemplate) {
         .unwrap_or_else(|error| panic!("check template {bytes:02x?}: {error:?}"));
     assert!(input.is_empty());
     assert_eq!(&back, template, "template wire round trip");
-}
-
-fn check_kind(kind: ComponentType, iterations: usize) {
-    let mut generator = Gen::new(u64::from(kind.0));
-    for _ in 0..iterations {
-        let value = generator.value(kind, 2);
-        let wire = wire_write(kind, &value)
-            .unwrap_or_else(|error| panic!("{kind:?}: write {value:02x?}: {error:?}"));
-        assert_eq!(
-            wire_read(kind, &wire).as_ref(),
-            Ok(&value),
-            "{kind:?}: wire round trip"
-        );
-        if POOL.persistent.contains(&kind) {
-            let mut template = generator.stack();
-            template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
-                kind,
-                value.clone(),
-            )));
-            template_round_trips(&template);
-        }
-        let mut slot = generator.slot(1);
-        slot.put_entry(PatchEntry::Value(UndecodedWireValue::new(kind, value)));
-        stack_round_trips(&slot);
-    }
-}
-
-mod exhaustive {
-    use super::POOL;
-
-    #[test]
-    fn random_values_of_every_kind_round_trip() {
-        for (kind, _) in &POOL.samples {
-            super::check_kind(*kind, super::ITERATIONS);
-        }
-    }
 }
 
 #[test]

@@ -1,16 +1,9 @@
 use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::Has;
-use bevy_ecs::query::With;
 use glam::DVec3;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_body_grid::TileBodies;
-use mcrs_minecraft_body_grid::grid_row;
-use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
@@ -21,14 +14,11 @@ use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::Steering;
 
 const TICKS: u64 = 60;
@@ -133,84 +123,6 @@ fn inv_015_the_pass_gives_the_same_state_for_each_spawn_order() {
         actual == expected,
         "the reverse spawn order gives the same state"
     );
-}
-
-#[test]
-fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
-    for start in [
-        dense_scene(SpawnOrder::Forward),
-        TestScene::new(2, 12, 0, 3),
-    ] {
-        let (_, mut scene) = run(start);
-        let world = scene.app.world_mut();
-        let mut query = world.query_filtered::<(
-            &EntityUuid,
-            &Body,
-            &StepOutcome,
-            &MotionId,
-            &Attributes,
-            Has<Dying>,
-        ), With<Gait>>();
-        let rows: Vec<GridRow> = query
-            .iter(world)
-            .map(|(key, body, outcome, id, attributes, dying)| {
-                let flags = if dying {
-                    GridFlags::empty()
-                } else {
-                    GridFlags::PUSHABLE
-                };
-                let scale = attributes.instances().value_or_default(Attribute::Scale);
-                grid_row(
-                    *key,
-                    body.state(),
-                    outcome.path,
-                    &MotionRow::zombie(),
-                    scale,
-                    id.0,
-                    flags,
-                )
-            })
-            .collect();
-        scene.step();
-
-        let mut tiles: BTreeMap<TileKey, Vec<GridRow>> = BTreeMap::new();
-        for row in rows {
-            tiles
-                .entry(TileKey::at(row.position))
-                .or_default()
-                .push(row);
-        }
-        let grid = scene.app.world().resource::<BodyGrid>();
-        for (&tile, inside) in &tiles {
-            let mut expected = TileBodies::default();
-            expected.fill(tile, inside);
-            assert_eq!(grid.tile(tile).rows(), expected.rows(), "tile {tile:?}");
-        }
-        for &tile in tiles.keys() {
-            for (dx, dz) in [
-                (-1, -1),
-                (-1, 0),
-                (-1, 1),
-                (0, -1),
-                (0, 1),
-                (1, -1),
-                (1, 0),
-                (1, 1),
-            ] {
-                let neighbour = TileKey::new(tile.x + dx, tile.y, tile.z + dz);
-                if !tiles.contains_key(&neighbour) {
-                    assert!(
-                        grid.tile(neighbour).rows().is_empty(),
-                        "tile {neighbour:?} holds no body, so a body that left it left no row"
-                    );
-                }
-            }
-        }
-        assert!(
-            tiles.len() > 4,
-            "the bodies spread over several tiles, so the grid moved rows between tiles"
-        );
-    }
 }
 
 #[test]

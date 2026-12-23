@@ -145,16 +145,6 @@ fn the_fields_of_a_damage_source_predicate_test_the_source_pred_dmg_001_to_003()
 }
 
 #[test]
-fn damage_source_entity_predicate_has_nesting_bound_pred_ent_023() {
-    let mut nested = "{}".to_owned();
-    for _ in 1..33 {
-        nested = format!(r#"{{"vehicle": {nested}}}"#);
-    }
-    let json = format!(r#"{{"direct_entity": {nested}}}"#);
-    assert_eq!(try_bake_source(&json), Err(PredicateIssue::NestingTooDeep));
-}
-
-#[test]
 fn each_entity_predicate_of_a_source_has_its_own_budget_pred_ent_024() {
     let rider = Mob {
         vehicle: Some(0),

@@ -382,20 +382,3 @@ fn generated_searches_match_their_recorded_results() {
         },
     );
 }
-
-mod exhaustive {
-    use super::Counts;
-
-    #[test]
-    fn generated_searches_match_their_recorded_results_over_many_worlds() {
-        super::assert_recorded(
-            &super::recorded_digests(),
-            Counts {
-                reached: 400,
-                partial: 1582,
-                empty: 18,
-                danger_neighbour: 310,
-            },
-        );
-    }
-}

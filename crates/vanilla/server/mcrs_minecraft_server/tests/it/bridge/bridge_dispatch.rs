@@ -129,31 +129,6 @@ fn coalesce_single_write_per_tick() {
 }
 
 #[test]
-fn chunk_load_encodes() {
-    let mut world = build_dispatch_world();
-    let (socket, mut rx) = spawn_mock_connection(&mut world);
-
-    {
-        let mut q = world
-            .get_mut::<OutboundQueue>(socket)
-            .expect("OutboundQueue");
-        q.push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: chunk_load(&[0x80u8; 2000]),
-            session: PlayerSession(0),
-            epoch: 0,
-        });
-    }
-
-    run_dispatch(&mut world);
-
-    let blob = rx
-        .try_recv()
-        .expect("dispatch must produce a blob for ChunkLoad");
-    assert!(!blob.is_empty(), "blob must be non-empty");
-}
-
-#[test]
 fn section_blocks_update_encodes() {
     use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;

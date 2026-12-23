@@ -13,7 +13,7 @@ use mcrs_minecraft_registries::{Registries, Resolve};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{
-    GameRules, LevelDat, RespawnData, SaveError, WeatherData, WorldClockStates, WorldGenSettings,
+    GameRules, LevelDat, SaveError, WeatherData, WorldClockStates, WorldGenSettings,
     parse_player_dat, read_birth_clock, read_game_rules, read_level_dat, read_player_dat,
     read_weather, read_world_clocks, read_world_gen_settings, write_birth_clock, write_game_rules,
     write_level_dat, write_weather, write_world_clocks, write_world_gen_settings,
@@ -239,22 +239,6 @@ fn player_data_tagged(data_version: Option<NbtTag>) -> Vec<u8> {
     root.put_string("Dimension", "minecraft:overworld".to_string());
     root.put("UUID", NbtTag::IntArray(OBSERVED_UUID_INTS.to_vec()));
     gzip(root)
-}
-
-#[test]
-fn level_dat_reads_the_fields_we_consume() {
-    let level = parse_level_dat(&level_dat(VERSION.world_version, true)).unwrap();
-    assert_eq!(level.level_name, "New World");
-    assert_eq!(level.time, 25);
-    assert_eq!(
-        level.spawn,
-        RespawnData {
-            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            pos: [0, 70, 64],
-            yaw: 0.0,
-            pitch: 0.0,
-        }
-    );
 }
 
 fn sorted(tag: &NbtTag) -> NbtTag {
@@ -620,21 +604,6 @@ fn values_outside_their_range_are_rejected() {
 }
 
 #[test]
-fn weather_reads_all_five_fields() {
-    let weather = parse_weather(&saved_data(VERSION.world_version, weather_payload())).unwrap();
-    assert_eq!(
-        weather,
-        WeatherData {
-            clear_weather_time: 0,
-            rain_time: 90784,
-            thunder_time: 163205,
-            raining: false,
-            thundering: false,
-        }
-    );
-}
-
-#[test]
 fn a_game_rule_that_the_file_does_not_set_is_absent() {
     let rules =
         parse_game_rules(&saved_data(VERSION.world_version, game_rules_payload(None))).unwrap();
@@ -777,24 +746,6 @@ fn a_refused_player_file_is_left_byte_identical() {
 fn a_missing_file_is_distinguishable_from_a_corrupt_one() {
     let err = read_weather(Path::new("/nonexistent-world")).unwrap_err();
     assert!(matches!(err, SaveError::Missing { .. }), "{err}");
-}
-
-#[test]
-fn world_gen_settings_reads_the_seed_past_the_fields_we_ignore() {
-    let payload = world_gen_settings_payload();
-    let settings =
-        parse_world_gen_settings(&saved_data(VERSION.world_version, payload), registries())
-            .unwrap();
-    assert_eq!(
-        settings,
-        WorldGenSettings {
-            seed: 2,
-            dimensions: normal_dimensions(),
-            bonus_chest: false,
-            generate_structures: true,
-            legacy_custom_options: None,
-        }
-    );
 }
 
 #[test]

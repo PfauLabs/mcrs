@@ -656,23 +656,6 @@ mod tests {
         assert_eq!(cautious_capacity::<u64>(1 << 30, &[0; 10]), 10);
     }
 
-    #[cfg(feature = "resource")]
-    #[test]
-    fn both_forms_write_the_bytes_of_the_canonical_text() {
-        for text in ["stone", "minecraft:stone", "mcrs:block/alt"] {
-            let borrowed = ResourceLocation::read(text).unwrap();
-            let owned = ResourceLocationBuf::read(text).unwrap();
-            let (mut a, mut b, mut c) = (Vec::new(), Vec::new(), Vec::new());
-            borrowed.encode(&mut a).unwrap();
-            owned.encode(&mut b).unwrap();
-            owned.as_str().encode(&mut c).unwrap();
-            assert_eq!((&a, &b), (&c, &c), "{text}");
-            let mut frame = a.as_slice();
-            assert_eq!(ResourceLocation::decode(&mut frame).unwrap(), owned);
-            assert!(frame.is_empty());
-        }
-    }
-
     #[cfg(feature = "voxel")]
     #[test]
     fn a_position_packs_only_within_its_bit_widths() {

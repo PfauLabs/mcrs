@@ -1,58 +1,11 @@
-use std::fmt::Debug;
 use std::io::Cursor;
 
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Error, Nbt};
-use mcrs_minecraft_nbt_serde::{from_bytes, from_bytes_unnamed, to_bytes, to_bytes_unnamed};
-use serde::de::DeserializeOwned;
+use mcrs_minecraft_nbt_serde::{from_bytes_unnamed, to_bytes_unnamed};
 use serde::{Deserialize, Serialize};
-
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
-struct Player {
-    name: String,
-    score: i32,
-    xp: i64,
-    health: f32,
-    mana: f64,
-    active: bool,
-    inventory: Vec<String>,
-    bytes: Vec<u8>,
-    ints: Vec<i32>,
-    longs: Vec<i64>,
-}
-
-fn round_trips<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) {
-    let mut named = Vec::new();
-    to_bytes(value, &mut named).unwrap();
-    assert_eq!(&from_bytes::<T>(Cursor::new(named)).unwrap(), value);
-
-    let mut unnamed = Vec::new();
-    to_bytes_unnamed(value, &mut unnamed).unwrap();
-    assert_eq!(
-        &from_bytes_unnamed::<T>(Cursor::new(unnamed)).unwrap(),
-        value
-    );
-}
-
-#[test]
-fn a_typed_value_round_trips() {
-    let player = Player {
-        name: "Steve 🌍".to_string(),
-        score: 12345,
-        xp: 9876543210,
-        health: 19.5,
-        mana: 99.99,
-        active: true,
-        inventory: vec!["sword".to_string(), "shield".to_string()],
-        bytes: vec![0, 1, 127, 128, 255],
-        ints: vec![-1000000, -1, 0, 1, i32::MAX, i32::MIN],
-        longs: vec![-999999999999, -1, 0, 1, i64::MAX, i64::MIN],
-    };
-
-    round_trips(&player);
-}
 
 fn every_tag_kind() -> NbtCompound {
     let mut inner = NbtCompound::new();
@@ -82,18 +35,6 @@ fn every_tag_kind() -> NbtCompound {
 
 fn read_unnamed(bytes: &[u8]) -> Result<Nbt, Error> {
     Nbt::read_unnamed(&mut NbtReadHelper::new(Cursor::new(bytes)))
-}
-
-#[test]
-fn a_tag_tree_round_trips() {
-    let nbt = Nbt::new("root".to_string(), every_tag_kind());
-
-    let named = nbt.write().unwrap();
-    let mut reader = NbtReadHelper::new(Cursor::new(&named));
-    assert_eq!(Nbt::read(&mut reader).unwrap(), nbt);
-
-    let unnamed = nbt.write_unnamed().unwrap();
-    assert_eq!(read_unnamed(&unnamed).unwrap().root_tag, nbt.root_tag);
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]

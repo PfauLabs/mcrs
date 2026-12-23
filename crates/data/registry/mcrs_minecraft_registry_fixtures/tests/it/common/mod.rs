@@ -6,11 +6,9 @@ use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadEr
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_registries::{Registries, Resolve};
-pub use mcrs_minecraft_registry_fixtures::{
-    assets, datapack_report, loaded_names, read_named, tag_members,
-};
+pub use mcrs_minecraft_registry_fixtures::{assets, datapack_report, loaded_names, read_named};
 use mcrs_minecraft_registry_fixtures::{load_registries, test_additions, test_corpus};
-use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError, load_stacked};
+use mcrs_minecraft_registry_load::{RegistryAdditions, RegistryLoadError};
 
 pub fn write_named<T: Resolve>(set: &Registries, value: &T) -> T::Named {
     value.name(set).unwrap_or_else(|e| panic!("{e}"))
@@ -118,10 +116,6 @@ impl WithFiles {
 
     pub fn load(&self) -> Result<(Registries, Diagnostics), RegistryLoadError> {
         load_registries(self, self.additions())
-    }
-
-    pub fn load_stacked(&self) -> Result<Loaded, RegistryLoadError> {
-        load_stacked(self, self.additions())
     }
 }
 

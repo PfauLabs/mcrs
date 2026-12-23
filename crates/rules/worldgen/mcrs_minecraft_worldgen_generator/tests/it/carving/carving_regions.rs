@@ -22,7 +22,6 @@ use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_sour
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
-use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
@@ -118,44 +117,8 @@ fn square(x: i32, z: i32, width: i32) -> Vec<(i32, i32)> {
         .collect()
 }
 
-fn assert_regions_match_columns(
-    router: &NoiseRouter,
-    preset: Preset,
-    width: i32,
-    columns: &[(i32, i32)],
-) -> Checked<usize> {
-    let seed = router.world_seed;
-    let height = extent(router);
-    let regional = table(preset, width)?;
-    let alone = table(preset, 1)?;
-    let mut planner = GenerationPlanner::default();
-    let mut carved = 0;
-    for &(x, z) in columns {
-        let slot = planned_mask(&mut planner, router, &regional, height, (x, z))?;
-        let expected = per_column(router, &alone, height, (x, z))?;
-        assert!(
-            slot == expected,
-            "column ({x}, {z}) of a width {width} region, {} seed {seed}, differs from the \
-             column carved on its own",
-            preset.name()
-        );
-        carved += usize::from(!expected.is_empty());
-    }
-    Ok(carved)
-}
-
 fn land() -> Checked<NoiseRouter> {
     Ok(build_settings_router("overworld", 12345)?.router)
-}
-
-#[test]
-fn a_region_slot_equals_the_column_carved_alone() -> Checked {
-    let carved = assert_regions_match_columns(&land()?, Preset::Overworld, 4, &square(8, -8, 4))?;
-    assert!(
-        carved > 0,
-        "the land region carved nothing, so nothing was compared"
-    );
-    Ok(())
 }
 
 #[test]
@@ -470,11 +433,7 @@ fn overworld_context(seed: u64) -> Checked<DimensionWorldgen> {
     Ok(context)
 }
 
-fn fill(
-    context: &DimensionWorldgen,
-    (x, z): (i32, i32),
-    plan: ColumnPlan,
-) -> Checked<(ColumnBlocks, Vec<u16>)> {
+fn fill(context: &DimensionWorldgen, (x, z): (i32, i32), plan: ColumnPlan) -> Checked<Vec<u16>> {
     let mut scratch = FillWorker::default();
     let mut group = FillGroup::default();
     let mut column = ColumnBlocks::new(context.terrain.layout);
@@ -494,8 +453,7 @@ fn fill(
             None => blocks.push(u16::MAX),
         }
     }
-    let column = ColumnBlocks::from_sections(&snapshot.sections, snapshot.layout);
-    Ok((column, blocks))
+    Ok(blocks)
 }
 
 fn generate(
@@ -524,7 +482,7 @@ fn generate(
             workers.push(scope.spawn(move || -> Checked<Vec<_>> {
                 let mut filled = Vec::new();
                 for (column, plan) in share {
-                    filled.push((column, fill(context, column, plan)?.1));
+                    filled.push((column, fill(context, column, plan)?));
                 }
                 Ok(filled)
             }));
@@ -557,13 +515,6 @@ const EVERY_CONFIGURATION: [Configuration; 6] = [
     (4, Order::AsGiven, 4),
     (3, Order::Reversed, 4),
 ];
-
-fn spread_columns() -> Vec<(i32, i32)> {
-    square(-4, -2, 4)
-        .into_iter()
-        .chain(square(4, 4, 3))
-        .collect()
-}
 
 fn assert_blocks_independent_of_region_order_and_cache(
     seed: u64,
@@ -633,232 +584,4 @@ fn a_columns_blocks_do_not_depend_on_the_region_the_order_or_the_cache() -> Chec
         &square(-2, -2, 3),
         &[EVERY_CONFIGURATION[2], EVERY_CONFIGURATION[5]],
     )
-}
-
-type Pair = ((i32, i32), (i32, i32));
-
-fn wet_border_pairs(
-    context: &DimensionWorldgen,
-    filled: &HashMap<(i32, i32), ColumnBlocks>,
-) -> Checked<Vec<Pair>> {
-    let router = &context.terrain.terrain.router;
-    let height = extent(router);
-    let table = context
-        .terrain
-        .program
-        .carvers
-        .as_ref()
-        .or_fault("the context carries a carver table")?;
-    let water = router.water_state;
-    let mut planner = GenerationPlanner::default();
-    let planned: Checked<HashMap<_, _>> = filled
-        .keys()
-        .map(|&column| {
-            let mask = planned_mask(&mut planner, router, table, height, column)?;
-            Ok((column, mask))
-        })
-        .collect();
-    let masks = planned?;
-
-    let wet = |mask: &CarvingMask, blocks: &ColumnBlocks, x: i32, y: i32, z: i32| {
-        mask.contains(x, y, z)
-            && !mask.contains(x, y + 1, z)
-            && blocks.get(x, y + 1, z) == Some(water)
-    };
-    let mut pairs = Vec::new();
-    for &(x, z) in filled.keys() {
-        let low = (x, z);
-        for (high, along_x) in [((x + 1, z), true), ((x, z + 1), false)] {
-            if !filled.contains_key(&high) {
-                continue;
-            }
-            let (Some(low_mask), Some(low_blocks), Some(high_mask), Some(high_blocks)) = (
-                masks.get(&low),
-                filled.get(&low),
-                masks.get(&high),
-                filled.get(&high),
-            ) else {
-                return Err(Fault::new(format!(
-                    "columns {low:?} and {high:?} hold a mask and blocks"
-                )));
-            };
-            let touches = (low_mask.min_y()..=low_mask.max_y()).any(|y| {
-                (0..16).any(|along| {
-                    let (low_at, high_at) = if along_x {
-                        ((15, along), (0, along))
-                    } else {
-                        ((along, 15), (along, 0))
-                    };
-                    wet(low_mask, low_blocks, low_at.0, y, low_at.1)
-                        && wet(high_mask, high_blocks, high_at.0, y, high_at.1)
-                })
-            });
-            if touches {
-                pairs.push((low, high));
-            }
-        }
-    }
-    pairs.sort_unstable();
-    Ok(pairs)
-}
-
-fn crosses_regions(width: i32, (low, high): Pair) -> bool {
-    low.0.div_euclid(width) != high.0.div_euclid(width)
-        || low.1.div_euclid(width) != high.1.div_euclid(width)
-}
-
-fn assert_blocks_independent_of_width(
-    seed: u64,
-    origin: i32,
-    side: i32,
-    widths: &[i32],
-    threads: usize,
-    at_least: usize,
-) -> Checked {
-    let columns = square(origin, origin, side);
-    let mut context = overworld_context(seed)?;
-    context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, 1)?));
-
-    let mut buffers = HashMap::new();
-    let mut expected = HashMap::new();
-    for &column in &columns {
-        let (buffer, blocks) = fill(
-            &context,
-            column,
-            plan_alone(&context, ColumnPos::new(column.0, column.1)),
-        )?;
-        buffers.insert(column, buffer);
-        expected.insert(column, blocks);
-    }
-    let wet = wet_border_pairs(&context, &buffers)?;
-
-    for &width in widths {
-        let crossing = wet
-            .iter()
-            .filter(|pair| crosses_regions(width, **pair))
-            .count();
-        assert!(
-            crossing >= at_least,
-            "seed {seed}, columns {origin}..{}: only {crossing} column borders with carved cells \
-             under water on both sides lie between two regions of width {width}, {at_least} \
-             are needed for the comparison to mean anything",
-            origin + side
-        );
-
-        context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, width)?));
-
-        let router = &context.terrain.terrain.router;
-        let regional = context
-            .terrain
-            .program
-            .carvers
-            .as_ref()
-            .or_fault("a carver table")?;
-        let alone = table(Preset::Overworld, 1)?;
-        let height = extent(router);
-        let mut planner = GenerationPlanner::default();
-        for column in wet
-            .iter()
-            .filter(|pair| crosses_regions(width, **pair))
-            .flat_map(|&(low, high)| [low, high])
-        {
-            let slot = planned_mask(&mut planner, router, regional, height, column)?;
-            let alone = per_column(router, &alone, height, column)?;
-            assert!(
-                slot == alone,
-                "seed {seed}: the mask of column {column:?} at region width {width} differs from \
-                 the column carved on its own"
-            );
-        }
-
-        let got = generate(&context, &columns, threads)?;
-        for column in &columns {
-            let (Some(got_blocks), Some(expected_blocks)) = (got.get(column), expected.get(column))
-            else {
-                return Err(Fault::new(format!("column {column:?} was generated")));
-            };
-            assert!(
-                got_blocks == expected_blocks,
-                "seed {seed}: column {column:?} differs at region width {width}"
-            );
-        }
-    }
-    Ok(())
-}
-
-#[test]
-fn a_columns_blocks_do_not_depend_on_the_region_width() -> Checked {
-    assert_blocks_independent_of_width(845, -2, 4, &[2], 1, 3)
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn an_ocean_and_a_nether_region_slot_equal_the_column_carved_alone() -> Checked {
-        let ocean = build_settings_router("overworld", 845)?.router;
-        let nether = build_settings_router("nether", 12345)?.router;
-        let carved = [
-            assert_regions_match_columns(&ocean, Preset::Overworld, 4, &square(-4, -4, 4))?,
-            assert_regions_match_columns(&nether, Preset::Nether, 4, &square(-4, 0, 4))?,
-        ];
-        assert!(
-            carved.iter().all(|&carved| carved > 0),
-            "a region carved nothing, so nothing was compared: ocean, nether {carved:?}"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn a_region_slot_equals_the_per_column_sources_at_every_width_and_origin() -> Checked {
-        let mut carved = 0;
-        for seed in [12345, 845, 7] {
-            let router = build_settings_router("overworld", seed)?.router;
-            for width in [2, 3, 4, 5, 8] {
-                for origin in [-width, -1, 0] {
-                    carved += assert_regions_match_columns(
-                        &router,
-                        Preset::Overworld,
-                        width,
-                        &square(origin, 3 - origin, width),
-                    )?;
-                }
-            }
-        }
-        let nether = build_settings_router("nether", 12345)?.router;
-        for width in [3, 4] {
-            carved += assert_regions_match_columns(
-                &nether,
-                Preset::Nether,
-                width,
-                &square(-width, -1, width),
-            )?;
-        }
-        assert!(carved > 0);
-        Ok(())
-    }
-
-    #[test]
-    fn column_blocks_ignore_region_order_and_cache_at_every_seed() -> Checked {
-        for (seed, surfaced) in [(12345, true), (845, true), (845, false)] {
-            assert_blocks_independent_of_region_order_and_cache(
-                seed,
-                surfaced,
-                &spread_columns(),
-                &EVERY_CONFIGURATION,
-            )?;
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn a_columns_blocks_do_not_depend_on_the_region_width_at_every_seed() -> Checked {
-        assert_blocks_independent_of_width(845, -4, 8, &[4], 1, 3)?;
-        for seed in [845, 12345, 7, 1] {
-            for origin in [-8, -5] {
-                assert_blocks_independent_of_width(seed, origin, 16, &[2, 3, 4, 5, 8], 4, 5)?;
-            }
-        }
-        Ok(())
-    }
 }

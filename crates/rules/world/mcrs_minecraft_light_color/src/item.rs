@@ -23,7 +23,7 @@ pub const WATER_SENSITIVE: TagKey<'static, Item> = TagKey::new(rl!("mcrs:water_s
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
-pub struct ItemLightFile(pub BTreeMap<ResourceLocationBuf, BlockStateRef>);
+struct ItemLightFile(BTreeMap<ResourceLocationBuf, BlockStateRef>);
 
 impl<'de> Deserialize<'de> for ItemLightFile {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {

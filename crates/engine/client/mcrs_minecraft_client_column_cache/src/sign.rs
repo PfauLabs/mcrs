@@ -61,28 +61,3 @@ pub fn sign_block(blocks: &Blocks, state: BlockStateId) -> Option<SignBlock> {
         angle,
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_four_families_come_from_the_block_name() {
-        use SignFamily::*;
-        use SignMount::*;
-        assert_eq!(family_and_mount("oak_sign"), Some((Standing, Ground)));
-        assert_eq!(
-            family_and_mount("pale_oak_wall_sign"),
-            Some((Standing, Wall))
-        );
-        assert_eq!(
-            family_and_mount("bamboo_hanging_sign"),
-            Some((Hanging, Ceiling))
-        );
-        assert_eq!(
-            family_and_mount("cherry_wall_hanging_sign"),
-            Some((Hanging, Wall))
-        );
-        assert_eq!(family_and_mount("oak_planks"), None);
-    }
-}

@@ -21,7 +21,3 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_atomic_file.workspace = true
-
-[[test]]
-name = "it"
-path = "tests/it/main.rs"

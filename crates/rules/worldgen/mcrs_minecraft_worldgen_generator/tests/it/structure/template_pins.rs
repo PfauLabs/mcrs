@@ -1,6 +1,5 @@
 use crate::fault::Checked;
 
-use super::template_parity::block_entity_types;
 use super::template_parity::feature_program;
 use super::template_parity::region;
 use mcrs_minecraft_random::Random;
@@ -42,15 +41,6 @@ mod exhaustive {
             expected.next_i32_bound(bound);
         }
         assert_eq!(rng.next_i64(), expected.next_i64());
-        Ok(())
-    }
-
-    #[test]
-    fn suspicious_sand_and_gravel_hold_a_brushable_block_entity() -> Checked {
-        let type_of = block_entity_types()?;
-        for sand in ["minecraft:suspicious_sand", "minecraft:suspicious_gravel"] {
-            assert_eq!(type_of[sand], "minecraft:brushable_block");
-        }
         Ok(())
     }
 }

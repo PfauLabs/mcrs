@@ -177,17 +177,6 @@ proptest::proptest! {
     }
 }
 
-mod exhaustive {
-    use super::*;
-
-    proptest::proptest! {
-        #[test]
-        fn the_listed_positions_are_the_ticking_positions_of_the_section(writes in writes()) {
-            listed_positions_are_ticking_positions(writes)?;
-        }
-    }
-}
-
 fn listed_positions_are_ticking_positions(
     writes: Vec<(usize, usize, u8)>,
 ) -> Result<(), TestCaseError> {

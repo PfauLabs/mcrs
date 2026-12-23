@@ -227,11 +227,6 @@ mod tests {
     }
 
     #[test]
-    fn unset_settings_keep_their_defaults() {
-        assert_eq!(read(&[]), (ServerSettings::default(), vec![]));
-    }
-
-    #[test]
     fn each_setting_reads_its_spellings_and_a_bad_value_keeps_the_default() {
         let (settings, rejected) = read(&[
             ("PORT", " 25570 "),

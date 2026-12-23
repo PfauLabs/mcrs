@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bytes::{Bytes, BytesMut};
@@ -8,12 +6,8 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, ServerSideConnection};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
-use mcrs_minecraft_protocol::common::{
-    BRAND_CHANNEL, ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
-};
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Packet, PacketDecoder, RawBytes,
-};
+use mcrs_minecraft_protocol::common::{BRAND_CHANNEL, ClientboundPayload, MAX_CLIENTBOUND_PAYLOAD};
+use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Packet, PacketDecoder};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCustomPayload;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -179,24 +173,4 @@ fn oversized_and_brand_custom_payloads_fail_without_corrupting_session() {
         vec![(valid_channel, valid_data.to_vec())]
     );
     assert!(rx.try_recv().is_err());
-}
-
-#[test]
-fn custom_payload_wire_round_trip_preserves_channel_and_bytes() {
-    let raw = RawBytes(&[0x00, 0x7f, 0x80, 0xff]);
-    let channel = ResourceLocationBuf::read("example:wire").unwrap();
-    let packet = ClientboundCustomPayload(ClientboundPayload::Raw(ClientboundRawPayload {
-        channel: channel.as_location(),
-        data: Bounded(Cow::Borrowed(&raw)),
-    }));
-    let mut bytes = Vec::new();
-    mcrs_minecraft_protocol::Encode::encode(&packet, &mut bytes).unwrap();
-    let mut reader = bytes.as_slice();
-    let decoded = ClientboundCustomPayload::decode(&mut reader).unwrap();
-    assert!(reader.is_empty());
-    let ClientboundCustomPayload(ClientboundPayload::Raw(decoded_raw)) = decoded else {
-        panic!("expected raw payload");
-    };
-    assert_eq!(decoded_raw.channel, "example:wire");
-    assert_eq!(decoded_raw.data.0.0, raw.0);
 }

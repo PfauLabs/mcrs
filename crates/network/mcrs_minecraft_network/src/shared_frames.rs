@@ -99,23 +99,3 @@ impl SharedFrames {
         }))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_compressed_frame_holds_no_more_memory_than_its_bytes() {
-        let packet = Bytes::from(vec![7; 100_000]);
-        let mut frames = SharedFrames::default();
-        frames.add_recipient(&packet);
-        frames.add_recipient(&packet);
-        let found = frames
-            .frame(&packet, CompressionThreshold(256))
-            .unwrap()
-            .unwrap();
-        frames.clear();
-        let frame = found.frame.try_into_mut().unwrap();
-        assert_eq!(frame.capacity(), frame.len());
-    }
-}

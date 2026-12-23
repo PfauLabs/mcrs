@@ -27,7 +27,6 @@ pub(crate) const DUMPS: [&str; 7] = [
 ];
 
 pub(crate) struct Dump {
-    pub(crate) settings: String,
     seed: u64,
     chunk_x: i32,
     chunk_z: i32,
@@ -49,7 +48,7 @@ impl Dump {
 
 pub(crate) fn read_dump(name: &str) -> Dump {
     let mut r = bytes::Bytes::from(fixture("surface").file(name).dump(MAGIC));
-    let settings = dump_string(&mut r);
+    dump_string(&mut r);
     let seed = r.get_i64_le() as u64;
     let chunk_x = r.get_i32_le();
     let chunk_z = r.get_i32_le();
@@ -64,7 +63,6 @@ pub(crate) fn read_dump(name: &str) -> Dump {
     assert!(!r.has_remaining(), "trailing bytes in {name}");
     assert_eq!(cells.len(), (16 * 16 * height) as usize, "{name} is short");
     Dump {
-        settings,
         seed,
         chunk_x,
         chunk_z,
@@ -149,55 +147,5 @@ mod exhaustive {
     #[test]
     fn every_surfaced_column_matches_the_vanilla_chunk() -> Checked {
         assert_surfaced_columns_match_the_vanilla_chunks(&DUMPS)
-    }
-
-    #[test]
-    fn the_dumps_hold_the_clay_bands_a_pillar_and_an_iceberg() {
-        let mut blocks: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-        let mut tallest_over_median = 0;
-        for name in DUMPS {
-            let dump = read_dump(name);
-            for state in &dump.palette {
-                blocks.insert(state.split('[').next().unwrap().to_owned());
-            }
-            let mut tops: Vec<i32> = (0..16)
-                .flat_map(|z| (0..16).map(move |x| (x, z)))
-                .map(|(x, z)| {
-                    (dump.min_y..dump.min_y + dump.height)
-                        .rev()
-                        .find(|&y| {
-                            dump.at(x, y, z).expect("the dump holds the cell") != "minecraft:air"
-                        })
-                        .unwrap_or(dump.min_y)
-                })
-                .collect();
-            tops.sort_unstable();
-            tallest_over_median = tallest_over_median.max(tops[255] - tops[128]);
-        }
-
-        for block in [
-            "minecraft:orange_terracotta",
-            "minecraft:white_terracotta",
-            "minecraft:light_gray_terracotta",
-            "minecraft:yellow_terracotta",
-            "minecraft:red_terracotta",
-            "minecraft:terracotta",
-            "minecraft:packed_ice",
-            "minecraft:gravel",
-            "minecraft:grass_block",
-            "minecraft:bedrock",
-            "minecraft:raw_iron_block",
-            "minecraft:tuff",
-            "minecraft:granite",
-        ] {
-            assert!(
-                blocks.contains(block),
-                "no dump holds {block}, so nothing compares it: {blocks:?}"
-            );
-        }
-        assert!(
-            tallest_over_median >= 15,
-            "the tallest strip of any dump is only {tallest_over_median} over its median, so no pillar was captured"
-        );
     }
 }

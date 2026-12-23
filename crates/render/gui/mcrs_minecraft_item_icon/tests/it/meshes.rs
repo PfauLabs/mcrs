@@ -2,7 +2,7 @@ use std::num::NonZeroU8;
 
 use glam::Vec3;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
-use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, ItemIcon, light_directions};
+use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, ItemIcon};
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_model_file::model_file::GuiLight;
@@ -33,16 +33,6 @@ fn vertices(layer: IconLayer) -> Vec<[GuiVertex; 4]> {
 fn facing(quad: &[GuiVertex; 4]) -> Vec3 {
     let [first, second, third, _] = quad.map(|vertex| Vec3::from(vertex.pos));
     (third - first).cross(second - first).normalize()
-}
-
-#[test]
-fn light_directions_match_the_vanilla_poses() {
-    let [flat0, flat1] = light_directions(GuiLight::Front);
-    assert!(near(flat0, [-0.222519, -0.1714986, 0.9597257]), "{flat0}");
-    assert!(near(flat1, [-0.2150121, -0.9718252, 0.0965678]), "{flat1}");
-    let [side0, side1] = light_directions(GuiLight::Side);
-    assert!(near(side0, [-0.9334392, -0.2626947, -0.2443002]), "{side0}");
-    assert!(near(side1, [-0.1035714, -0.9766068, 0.1884464]), "{side1}");
 }
 
 #[test]

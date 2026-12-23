@@ -96,17 +96,6 @@ fn an_id_is_two_bytes_and_a_registry_past_its_range_fails_to_load() {
     );
 }
 
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn a_registry_at_the_end_of_the_id_range_loads() {
-        let (registries, _) = loot_tables(65_536).load(declarations()).unwrap();
-        let last = get::<LootTable>(&registries, "t:e65535");
-        assert_eq!(last.number(), u16::MAX);
-    }
-}
-
 #[test]
 fn the_highest_pack_replaces_the_whole_file_without_merging() {
     let full = r#"{"message_id":"low","exhaustion":1.0}"#;

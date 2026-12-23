@@ -12,7 +12,7 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
-use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_item_table, install_registries};
@@ -257,17 +257,6 @@ pub fn chats(packets: &[PacketPayload]) -> Vec<Text<Named>> {
             _ => None,
         })
         .collect()
-}
-
-pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text<Named>> {
-    let session = server.session_of(anchor).unwrap();
-    let packets: Vec<PacketPayload> = server
-        .ticks_all(2)
-        .into_iter()
-        .filter(|packet| matches!(&packet.target, PacketTarget::PlayerSet(set) if set.contains(&session)))
-        .map(|packet| packet.data)
-        .collect();
-    chats(&packets)
 }
 
 pub fn reply(key: &'static str) -> Text<Named> {

@@ -15,7 +15,7 @@ impl Plugin for WorldgenAssetsPlugin {
 }
 
 #[derive(Asset, TypePath, Debug, Clone)]
-pub struct TemplateAsset {
+pub(crate) struct TemplateAsset {
     pub template: Template,
 }
 
@@ -31,7 +31,7 @@ pub enum TemplateLoaderError {
 }
 
 #[derive(Default, TypePath)]
-pub struct TemplateLoader;
+pub(crate) struct TemplateLoader;
 
 impl AssetLoader for TemplateLoader {
     type Asset = TemplateAsset;
@@ -58,7 +58,7 @@ impl AssetLoader for TemplateLoader {
     }
 }
 
-pub fn template_handle(
+pub(crate) fn template_handle(
     asset_server: &AssetServer,
     id: &ResourceLocationBuf,
 ) -> Option<Handle<TemplateAsset>> {

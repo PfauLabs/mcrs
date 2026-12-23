@@ -165,7 +165,7 @@ pub(crate) fn read_capture(input: &mut impl Read) -> anyhow::Result<Vec<Record>>
     Ok(records)
 }
 
-pub(crate) struct Tee<W: Write> {
+pub(crate) struct Tee {
     client: Inbound,
     server: Inbound,
     state: State,
@@ -173,11 +173,15 @@ pub(crate) struct Tee<W: Write> {
     pending: Option<CompressionThreshold>,
     delayed: bool,
     start: Instant,
-    out: W,
+    out: BufWriter<File>,
 }
 
-impl<W: Write> Tee<W> {
-    pub(crate) fn new(client: TcpStream, server: TcpStream, mut out: W) -> anyhow::Result<Self> {
+impl Tee {
+    pub(crate) fn new(
+        client: TcpStream,
+        server: TcpStream,
+        mut out: BufWriter<File>,
+    ) -> anyhow::Result<Self> {
         for stream in [&client, &server] {
             stream.set_read_timeout(Some(Duration::from_millis(1)))?;
             stream.set_nodelay(true)?;
@@ -194,11 +198,6 @@ impl<W: Write> Tee<W> {
             start: Instant::now(),
             out,
         })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn into_output(self) -> W {
-        self.out
     }
 
     pub(crate) fn poll(&mut self) -> anyhow::Result<bool> {

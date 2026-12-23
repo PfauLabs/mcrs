@@ -66,7 +66,7 @@ pub(crate) fn target_factor(kind: EntityType, pose: Pose) -> f32 {
     }
 }
 
-pub fn target_speed(distance: f32, factor: f32) -> f32 {
+pub(crate) fn target_speed(distance: f32, factor: f32) -> f32 {
     (factor * distance).min(1.0)
 }
 

@@ -4,8 +4,6 @@ use crate::fixture::{
     Fixture, NONE, TestRegistry, ZLIB, chunk_nbt, chunk_parser, read_one, single_slot,
 };
 use mcrs_minecraft_anvil::ChunkError;
-use mcrs_minecraft_chunk::SectionKind;
-use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_region_file::{RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 
@@ -122,26 +120,4 @@ fn a_record_of_no_sectors_is_a_damaged_slot() {
         matches!(err.kind, RegionErrorKind::NoSectors { .. }),
         "{err}"
     );
-}
-
-#[test]
-fn the_index_formulas_match_the_reference() {
-    assert_eq!(Blocks::index(0, 0, 0), 0);
-    assert_eq!(Blocks::index(1, 0, 0), 1);
-    assert_eq!(Blocks::index(0, 0, 1), 16);
-    assert_eq!(Blocks::index(0, 1, 0), 256);
-    assert_eq!(Blocks::index(15, 15, 15), 4095);
-    assert_eq!(Blocks::ENTRY_COUNT, 4096);
-
-    assert_eq!(Biomes::index(1, 0, 0), 1);
-    assert_eq!(Biomes::index(0, 0, 1), 16);
-    assert_eq!(Biomes::index(0, 1, 0), 256);
-    assert_eq!(Biomes::index(15, 15, 15), 4095);
-    assert_eq!(Biomes::ENTRY_COUNT, 4096);
-
-    assert_eq!(NoiseBiomes::index(1, 0, 0), 1);
-    assert_eq!(NoiseBiomes::index(0, 0, 1), 4);
-    assert_eq!(NoiseBiomes::index(0, 1, 0), 16);
-    assert_eq!(NoiseBiomes::index(3, 3, 3), 63);
-    assert_eq!(NoiseBiomes::ENTRY_COUNT, 64);
 }

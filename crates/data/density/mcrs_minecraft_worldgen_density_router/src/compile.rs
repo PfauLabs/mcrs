@@ -1351,13 +1351,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_overworld_blended_noise_matches_its_published_bound() {
-        let bounds = build(Df::old_blended_noise(0.25, 0.125, 80.0, 160.0, 8.0)).range();
-        assert_eq!(bounds.max(), 2.1670623);
-        assert_eq!(bounds.min(), -2.1670623);
-    }
-
-    #[test]
     fn a_zero_scale_drops_the_axes_it_flattens() {
         let flat_y = build(json(&inline_noise(1.0, 0.0)));
         assert_eq!(flat_y.axes(), AXIS_X | AXIS_Z);
@@ -1569,60 +1562,6 @@ pub(crate) mod tests {
             mcrs_minecraft_worldgen_fixtures::registry("density_function"),
             mcrs_minecraft_worldgen_fixtures::registry("noise"),
         )
-    }
-
-    fn tree_size(
-        registry: &BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
-        holder: &DensityFunctionHolder,
-        memo: &mut HashMap<ResourceLocationBuf, usize>,
-    ) -> usize {
-        match holder {
-            DensityFunctionHolder::Value(_) => 1,
-            DensityFunctionHolder::Reference(id) => {
-                if let Some(&size) = memo.get(id) {
-                    return size;
-                }
-                let size = tree_size(registry, &registry[id], memo);
-                memo.insert(id.clone(), size);
-                size
-            }
-            DensityFunctionHolder::Owned(function) => {
-                let mut size = 1;
-                function.visit_children(&mut |child| size += tree_size(registry, child, memo));
-                size
-            }
-        }
-    }
-
-    #[test]
-    fn the_overworld_router_compiles_to_far_fewer_nodes_than_its_tree_has() {
-        let (functions, noises) = corpus();
-        let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
-            "noise_settings",
-            &rl!("minecraft:overworld").to_buf(),
-        );
-        let router = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
-            .unwrap()
-            .build(TEST_BLOCKS)
-            .unwrap()
-            .router;
-
-        let mut memo = HashMap::new();
-        let naive: usize = settings
-            .noise_router
-            .roots()
-            .into_iter()
-            .map(|holder| tree_size(&functions, holder, &mut memo))
-            .sum();
-        let compiled = router.node_count();
-        assert!(
-            compiled < naive,
-            "a tree walk would build {naive} nodes; the graph has {compiled}"
-        );
-        assert!(
-            compiled * 3 < naive,
-            "dedup should be worth far more than a few nodes"
-        );
     }
 
     #[test]

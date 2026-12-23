@@ -8,8 +8,6 @@ mod scenario;
 mod session;
 mod stack_text;
 mod tee;
-#[cfg(test)]
-mod tests;
 
 use mcrs_minecraft_fixtures::workspace_root;
 use std::env;

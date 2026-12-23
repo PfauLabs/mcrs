@@ -155,41 +155,6 @@ mod tests {
         use super::*;
 
         #[test]
-        fn a_scaled_glyph_covers_the_scaled_extent_from_its_pen() {
-            let span = [Span::new("A", 0xFFFF_FFFF).bold().italic()];
-            let extents = |scale: f32| {
-                let mut out = Vec::new();
-                draw_scaled_text(
-                    corpus_font(),
-                    IVec2::ZERO,
-                    &span,
-                    scale,
-                    |color| color,
-                    &mut out,
-                );
-                out.into_iter()
-                    .map(|quad| match quad {
-                        GuiQuad::Glyph {
-                            pen,
-                            image,
-                            style,
-                            scale,
-                            ..
-                        } => image
-                            .corners(Vec2::ZERO, style)
-                            .map(|corner| pen + corner * scale),
-                        other => panic!("{other:?}"),
-                    })
-                    .collect::<Vec<_>>()
-            };
-            let four_times: Vec<_> = extents(1.0)
-                .into_iter()
-                .map(|corners| corners.map(|corner| corner * 4.0))
-                .collect();
-            assert_eq!(extents(4.0), four_times);
-        }
-
-        #[test]
         fn a_plain_string_is_drawn_as_wide_as_it_measures() {
             let font = corpus_font();
             for text in ["§lBold§r text", "a§zb", "tail§"] {

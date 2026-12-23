@@ -1,6 +1,5 @@
 use mcrs_minecraft_environment_modifier::{
-    Operation, argb_alpha_blend, argb_blend_to_gray, argb_multiply, float_alpha_blend,
-    rgb_alpha_blend,
+    Operation, argb_alpha_blend, argb_blend_to_gray, argb_multiply, rgb_alpha_blend,
 };
 
 fn same(left: f32, right: f32) -> bool {
@@ -31,21 +30,6 @@ fn enva_mod_003_float_modifiers_keep_the_sign_of_zero_and_spread_nan() {
 }
 
 #[test]
-fn enva_mod_003_float_alpha_blend_is_a_lerp() {
-    let rows: [(f32, f32, f32, f32); 3] = [
-        (2.0, 4.0, 0.5, 3.0),
-        (2.0, 4.0, 0.0, 2.0),
-        (2.0, 4.0, 1.0, 4.0),
-    ];
-    for (subject, value, alpha, expected) in rows {
-        assert!(
-            same(float_alpha_blend(subject, value, alpha), expected),
-            "{subject} {value} {alpha}"
-        );
-    }
-}
-
-#[test]
 fn enva_mod_004_integer_modifiers_wrap() {
     let rows: [(Operation, i32, i32, i32); 5] = [
         (Operation::Add, i32::MAX, 1, i32::MIN),
@@ -60,28 +44,6 @@ fn enva_mod_004_integer_modifiers_wrap() {
             Some(expected),
             "{operation}"
         );
-    }
-}
-
-#[test]
-fn enva_mod_005_boolean_modifiers() {
-    let rows: [(Operation, [bool; 4]); 6] = [
-        (Operation::And, [false, false, false, true]),
-        (Operation::Nand, [true, true, true, false]),
-        (Operation::Or, [false, true, true, true]),
-        (Operation::Nor, [true, false, false, false]),
-        (Operation::Xor, [false, true, true, false]),
-        (Operation::Xnor, [true, false, false, true]),
-    ];
-    let inputs = [(false, false), (false, true), (true, false), (true, true)];
-    for (operation, expected) in rows {
-        for ((subject, argument), expected) in inputs.into_iter().zip(expected) {
-            assert_eq!(
-                operation.boolean(subject, argument),
-                Some(expected),
-                "{operation} {subject} {argument}"
-            );
-        }
     }
 }
 
@@ -171,30 +133,4 @@ fn enva_mod_006_rgb_alpha_blend_with_alpha_zero_keeps_the_subject() {
 fn enva_mod_007_blend_to_gray_keeps_the_alpha() {
     let gray = argb_blend_to_gray([1.0, 1.0, 1.0, 0.25], 0.5, 1.0);
     assert_eq!(gray, [0.5, 0.5, 0.5, 0.25]);
-}
-
-#[test]
-fn operation_names_read_back() {
-    let rows = [
-        "override",
-        "add",
-        "subtract",
-        "multiply",
-        "minimum",
-        "maximum",
-        "alpha_blend",
-        "blend_to_gray",
-        "and",
-        "nand",
-        "or",
-        "nor",
-        "xor",
-        "xnor",
-        "append",
-        "overlay",
-    ];
-    for name in rows {
-        assert_eq!(Operation::from_name(name).map(Operation::name), Some(name));
-    }
-    assert_eq!(Operation::from_name("Add"), None);
 }

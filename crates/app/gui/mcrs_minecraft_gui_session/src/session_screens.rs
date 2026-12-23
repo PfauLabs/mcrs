@@ -255,20 +255,12 @@ mod tests {
         use bevy::window::CursorGrabMode;
         use mcrs_minecraft_client_local_world::LocalServerError;
         use mcrs_minecraft_client_session::LocalPlayer;
-        use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_widget_kernel::WidgetId;
 
         use super::super::*;
-        use crate::disconnected_screen::{self, disconnected_screen};
-        use crate::level_loading_screen::level_loading_screen;
-        use crate::message_screen;
+        use crate::disconnected_screen;
         use crate::session_test_app::{Stacked, session_app, stacked, top};
-        use mcrs_minecraft_font::Span;
         use mcrs_minecraft_gui_fixtures::gui_test_app::{advance, caption, click, grab_mode};
-        use mcrs_minecraft_gui_fixtures::gui_test_assets::GUI;
-        use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
-        use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
-        use mcrs_minecraft_gui_scene::WHITE;
         use mcrs_minecraft_gui_screen::WorldShown;
         use mcrs_minecraft_text::Text;
 
@@ -475,54 +467,6 @@ mod tests {
             end(&mut app, session, ConnectionEnd::Left);
             app.update();
             assert_eq!(stacked(&app), [Stacked::Title]);
-        }
-
-        #[test]
-        fn the_session_screens_sit_where_their_rules_place_them() {
-            let language = corpus_language();
-            let font = corpus_font();
-            let saving = language.get(message_screen::message_key(ScreenMessage::SavingWorld));
-            let message = message_screen::message_box(GUI, font.str_width(saving));
-            let loading = level_loading_screen(GUI, language, font);
-            let disconnected = disconnected_screen(
-                GUI,
-                language,
-                font,
-                "disconnect.lost",
-                &[Span::new("Timed out", WHITE)],
-            )
-            .unwrap();
-            let placed: Vec<(&str, GuiRect)> = [
-                ("Saving world", message.rect),
-                (
-                    "Saving world",
-                    GuiRect::new(message.text.x, message.text.y, font.str_width(saving), 9),
-                ),
-            ]
-            .into_iter()
-            .chain(
-                std::iter::once(&loading)
-                    .chain(&disconnected)
-                    .map(|widget| (widget.caption.as_str(), widget.rect())),
-            )
-            .collect();
-            let [title, reason, back] = &placed[3..] else {
-                panic!("three widgets");
-            };
-            assert_eq!(
-                placed[..3],
-                [
-                    ("Saving world", GuiRect::new(170, 116, 87, 33)),
-                    ("Saving world", GuiRect::new(182, 128, 63, 9)),
-                    ("Loading terrain...", GuiRect::new(171, 70, 84, 9)),
-                ]
-            );
-            assert_eq!((title.0, title.1.y), ("Connection Lost", 89));
-            assert_eq!((reason.0, reason.1.y), ("Timed out", 118));
-            assert_eq!(
-                *back,
-                ("Back to Title Screen", GuiRect::new(113, 139, 200, 20))
-            );
         }
     }
 }

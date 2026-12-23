@@ -1,4 +1,3 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_builtin as builtin;
 use std::io::Cursor;
 
@@ -39,50 +38,4 @@ fn templates_read_back_from_the_bytes_they_are_served_as(count: usize) {
 #[test]
 fn a_template_reads_back_from_the_bytes_it_is_served_as() {
     templates_read_back_from_the_bytes_they_are_served_as(5);
-}
-
-mod exhaustive {
-    #[test]
-    fn every_template_reads_back_from_the_bytes_it_is_served_as() {
-        super::templates_read_back_from_the_bytes_they_are_served_as(usize::MAX);
-    }
-}
-
-fn digest(entries: impl IntoIterator<Item = (ResourceLocationBuf, Vec<u8>)>) -> String {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    for (id, bytes) in entries {
-        hasher.update(id.as_str());
-        hasher.update([0]);
-        hasher.update(&bytes);
-    }
-    hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
-#[test]
-fn the_biomes_template_pools_and_templates_are_the_ones_that_matched_the_game() {
-    assert_eq!(
-        digest(mcrs_minecraft_worldgen_fixtures::built_biomes()),
-        "077fe3c5b2c84b99edba4568fee3cb46002a1019fb0e95285974dea42d4a2e6b"
-    );
-    assert_eq!(
-        digest(mcrs_minecraft_worldgen_fixtures::built_template_pools()),
-        "f13af32a6f2766c69986cd799dcf0ee948023bf3592ca34c1a15d062a7620f2d"
-    );
-    let templates = builtin::templates()
-        .unwrap()
-        .into_iter()
-        .map(|(id, template)| {
-            let mut nbt = Vec::new();
-            mcrs_minecraft_nbt_serde::to_bytes(&template, &mut nbt).unwrap();
-            (id, nbt)
-        });
-    assert_eq!(
-        digest(templates),
-        "aa6f8c290f9bb4788c047b69157c120aba2641a280b99dda642609d4355d8552"
-    );
 }

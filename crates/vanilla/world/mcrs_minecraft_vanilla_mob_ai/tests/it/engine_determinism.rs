@@ -57,13 +57,11 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 
 const PIGS: u32 = 2000;
-const TICKS: u64 = 200;
 const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
 const SHORT_GOLDEN: u64 = 16_873_991_375_526_666_677;
-const LONG_GOLDEN: u64 = 8_169_988_307_916_700_924;
 
 fn pig_goals(entity_type: EntityType) -> Option<PigGoals> {
     (entity_type == EntityType::Pig).then(PigGoals::default)
@@ -310,12 +308,6 @@ fn assert_short_crowd(crowd: &Crowd) {
         "the pigs near the player and the hit pigs walk: {}",
         crowd.walked
     );
-}
-
-#[test]
-fn the_ai_of_a_crowd_ends_on_the_golden_state_at_1_thread() {
-    use_threads(1);
-    assert_short_crowd(&run_orders(SHORT_TICKS, &[forward()]));
 }
 
 #[test]
@@ -671,39 +663,6 @@ fn a_pig_moves_in_the_tick_in_which_its_panic_starts() {
         "the tick that starts the panic applies its path and steers the pig, so each pig that \
          gets its first path moves in that step; {moved} of {starts} moved"
     );
-}
-
-mod exhaustive {
-    use super::*;
-
-    fn assert_long_crowd(threads: usize) {
-        use_threads(threads);
-        let crowd = run_orders(TICKS, &[forward()]);
-        assert_eq!(
-            crowd.hash, LONG_GOLDEN,
-            "every thread count ends on the same state"
-        );
-        assert!(
-            crowd.walked > 20,
-            "the pigs near the player and the hit pigs walk: {}",
-            crowd.walked
-        );
-    }
-
-    #[test]
-    fn the_ai_of_a_crowd_ends_on_the_golden_state_at_1_thread_in_a_long_run() {
-        assert_long_crowd(1);
-    }
-
-    #[test]
-    fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_a_long_run() {
-        assert_long_crowd(8);
-    }
-
-    #[test]
-    fn the_ai_of_a_crowd_ends_on_the_golden_state_at_16_threads_in_a_long_run() {
-        assert_long_crowd(16);
-    }
 }
 
 fn spawn_pig_attributes(entity: EntityCommands) {

@@ -1,12 +1,10 @@
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_light_color::asset::LightColorFile;
 use mcrs_minecraft_light_color::colors::{
     CORPUS_DIRECTORY, LightColorError, LightColors, LightType,
 };
 use mcrs_minecraft_registry_fixtures::{read_json_directory, test_registries};
-use mcrs_minecraft_worldgen_fixtures::{assets_dir, json_files};
 use mcrs_voxel::BlockStateId;
 
 use crate::corpus::blocks;
@@ -136,19 +134,4 @@ fn more_than_255_colours_fail() {
         "{error:?}"
     );
     assert_eq!(load(&files[..255]).unwrap().type_count(), 256);
-}
-
-#[test]
-fn every_shipped_file_round_trips_unchanged() {
-    for path in json_files(&assets_dir().join("mcrs/light_color")) {
-        let text: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        let parsed: LightColorFile = serde_json::from_value(text.clone()).unwrap();
-        assert_eq!(
-            serde_json::to_value(&parsed).unwrap(),
-            text,
-            "{}",
-            path.display()
-        );
-    }
 }

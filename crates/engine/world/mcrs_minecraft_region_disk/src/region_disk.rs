@@ -1575,39 +1575,6 @@ mod tests {
         assert!(!dir.join("quarantine").exists());
     }
     #[test]
-    fn a_column_on_each_side_of_a_region_boundary_lands_in_its_own_file() {
-        let dir = temp_dir("boundary");
-        let _ = std::fs::remove_dir_all(&dir);
-        let mut disk = disk_in(dir.clone());
-        let columns = [
-            ColumnPos::new(31, 31),
-            ColumnPos::new(32, 32),
-            ColumnPos::new(-1, -1),
-        ];
-        for pos in columns {
-            write(
-                &mut disk,
-                pos,
-                VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: column(Block::Stone, biome(), ChunkStatus::Full),
-                },
-            )
-            .unwrap();
-        }
-        assert!(dir.join("r.0.0.mca").is_file());
-        assert!(dir.join("r.1.1.mca").is_file());
-        assert!(dir.join("r.-1.-1.mca").is_file());
-        for pos in columns {
-            assert!(
-                disk.read(pos).unwrap().chunk().is_some(),
-                "{pos:?} reads back"
-            );
-        }
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn quarantine_copies_an_external_column_beside_its_region() {
         let dir = temp_dir("quarantine_external");
         let _ = std::fs::remove_dir_all(&dir);

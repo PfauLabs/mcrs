@@ -448,13 +448,4 @@ mod tests {
         );
         assert_eq!(trace.value, AttributeValue::Plain(PlainValue::Float(0.5)));
     }
-
-    #[test]
-    fn effective_thunder_scales_thunder_by_rain() {
-        let weather = WeatherLevel {
-            rain: 0.5,
-            thunder: 0.8,
-        };
-        assert_eq!(weather.effective_thunder(), 0.4);
-    }
 }

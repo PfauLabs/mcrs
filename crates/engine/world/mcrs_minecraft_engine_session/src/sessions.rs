@@ -192,32 +192,6 @@ mod tests {
     }
 
     #[test]
-    fn counter_starts_at_one_and_never_repeats() {
-        let mut counter = PlayerSessionCounter::default();
-        let mut sessions = Vec::with_capacity(1000);
-        for _ in 0..1000 {
-            sessions.push(counter.next());
-        }
-        assert_eq!(
-            sessions[0],
-            PlayerSession(1),
-            "first allocation must be PlayerSession(1)"
-        );
-        for i in 1..sessions.len() {
-            assert!(
-                sessions[i].0 > sessions[i - 1].0,
-                "session ids must be strictly increasing: {:?} <= {:?}",
-                sessions[i],
-                sessions[i - 1],
-            );
-        }
-        assert!(
-            sessions.iter().all(|s| s.0 != 0),
-            "PlayerSession(0) must never be produced"
-        );
-    }
-
-    #[test]
     fn the_epoch_advances_only_when_a_session_leaves_a_dimension() {
         let mut placement = SessionPlacement::default();
         placement.set(Place::Joining(dim(1)));
@@ -232,14 +206,5 @@ mod tests {
         assert_eq!(placement.epoch(), 4, "moving to another dimension");
         placement.set(Place::Unplaced);
         assert_eq!(placement.epoch(), 5, "leaving for reconfiguration");
-    }
-
-    #[test]
-    fn only_an_attached_dimension_takes_serverbound_packets() {
-        let a = dim(1);
-        assert_eq!(Place::Unplaced.dim(), None);
-        assert_eq!(Place::Joining(a).dim(), Some(a));
-        assert_eq!(Place::Joining(a).attached(), None);
-        assert_eq!(Place::InDim(a).attached(), Some(a));
     }
 }

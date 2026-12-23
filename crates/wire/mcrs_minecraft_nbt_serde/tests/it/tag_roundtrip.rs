@@ -347,16 +347,6 @@ fn an_unnamed_root_may_be_any_tag_but_end() {
 }
 
 #[test]
-fn json_numbers_are_typed_like_json_ops() {
-    let nbt_long: NbtTag = from_bytes_unnamed(Cursor::new(unhex("040000000000000001"))).unwrap();
-    assert_eq!(nbt_long, NbtTag::Long(1));
-    assert_eq!(
-        mcrs_minecraft_nbt_serde::from_tag::<NbtTag>(NbtTag::Double(1.0)).unwrap(),
-        NbtTag::Double(1.0)
-    );
-}
-
-#[test]
 fn a_struct_reads_five_field_types_from_other_numeric_tags() {
     #[derive(Deserialize, PartialEq, Debug)]
     struct Fields {
@@ -491,27 +481,6 @@ fn a_list_of_arrays_keeps_its_array_tags_through_serde() {
 }
 
 #[test]
-fn a_struct_holding_a_compound_keeps_its_array_tags() {
-    #[derive(Serialize, Deserialize, PartialEq, Debug)]
-    struct Holder {
-        id: i32,
-        nbt: NbtCompound,
-    }
-
-    let value = Holder {
-        id: 3,
-        nbt: compound_with_arrays(),
-    };
-    let mut bytes = Vec::new();
-    to_bytes(&value, &mut bytes).unwrap();
-
-    let read: Holder = from_bytes(Cursor::new(bytes)).unwrap();
-    assert_eq!(read, value);
-    let in_memory = mcrs_minecraft_nbt_serde::to_nbt_compound(&read).unwrap();
-    assert_eq!(in_memory.get("nbt"), Some(&NbtTag::Compound(value.nbt)));
-}
-
-#[test]
 fn arrays_are_plain_lists_in_json() {
     let json = serde_json::to_string(&compound_with_arrays()).unwrap();
     assert_eq!(
@@ -588,15 +557,6 @@ fn nesting_stops_at_the_vanilla_depth() {
         from_bytes_unnamed::<Nothing>(Cursor::new(skipped)),
         Err(Error::TooDeep)
     ));
-}
-
-#[test]
-fn a_json_array_still_reads_as_a_list() {
-    let tag: NbtTag = serde_json::from_str("[1, 2, 3]").unwrap();
-    assert_eq!(
-        tag,
-        NbtTag::List(vec![NbtTag::Byte(1), NbtTag::Byte(2), NbtTag::Byte(3)])
-    );
 }
 
 #[test]

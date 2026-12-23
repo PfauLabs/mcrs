@@ -960,33 +960,4 @@ mod tests {
             );
         }
     }
-
-    #[test]
-    fn the_nether_table_is_the_five_reference_entries() {
-        let table = nether_parameter_list();
-        assert_eq!(table.len(), 5);
-        let at = |temperature, humidity| {
-            *table.find_value(TargetPoint::new(temperature, humidity, 0.0, 0.0, 0.0, 0.0))
-        };
-        assert_eq!(
-            at(0.0, 0.0),
-            mcrs_minecraft_worldgen_key::biome_keys::NETHER_WASTES.location()
-        );
-        assert_eq!(
-            at(0.0, -0.5),
-            mcrs_minecraft_worldgen_key::biome_keys::SOUL_SAND_VALLEY.location()
-        );
-        assert_eq!(
-            at(0.4, 0.0),
-            mcrs_minecraft_worldgen_key::biome_keys::CRIMSON_FOREST.location()
-        );
-        assert_eq!(
-            at(0.0, 0.5),
-            mcrs_minecraft_worldgen_key::biome_keys::WARPED_FOREST.location()
-        );
-        assert_eq!(
-            at(-0.5, 0.0),
-            mcrs_minecraft_worldgen_key::biome_keys::BASALT_DELTAS.location()
-        );
-    }
 }

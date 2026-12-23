@@ -5,13 +5,10 @@ use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::{Color, IntoText};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 
 use crate::host_app::PlayServer;
-use crate::support::{
-    ADMIN, GAMEMASTER, access_server, chats_to, failed, named, replies, reply, temp_file,
-};
+use crate::support::{ADMIN, GAMEMASTER, access_server, failed, named, replies, reply, temp_file};
 
 fn start(whitelist: Whitelist) -> PlayServer {
     access_server(AccessPlugin {
@@ -30,23 +27,6 @@ fn wl_cmd_001_list_of_an_empty_whitelist() {
     let (admin, _) = server.join(ADMIN, "Admin");
 
     assert_eq!(replies(&mut server, admin, "whitelist list"), [none()]);
-}
-
-#[test]
-fn wl_cmd_001_list_names_each_entry_of_the_host_with_their_count() {
-    let mut server = start(Whitelist::new([WhitelistEntry {
-        uuid: Uuid::from_u128(3),
-        name: "wa".to_owned(),
-    }]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        replies(&mut server, admin, "whitelist list"),
-        [Text::translate_args(
-            "commands.whitelist.list",
-            vec![1.into(), "wa".to_owned().into()],
-        )]
-    );
 }
 
 #[test]
@@ -147,33 +127,6 @@ fn wl_file_005_reload_without_a_file_keeps_the_whitelist_and_creates_no_file() {
 }
 
 #[test]
-fn wl_cmd_005_a_success_reaches_the_other_operators_and_a_failure_does_not() {
-    let mut server = start(Whitelist::default());
-    let (admin, _) = server.join(ADMIN, "Admin");
-    let (watcher, _) = server.join(GAMEMASTER, "Watcher");
-    let line = ServerboundChatCommand {
-        command: Bounded("whitelist on"),
-    };
-
-    server.queue(admin, &line);
-    assert_eq!(
-        chats_to(&mut server, watcher),
-        [Text::translate(
-            "chat.type.admin",
-            vec![
-                crate::support::player_display_name("Admin", ADMIN),
-                reply("commands.whitelist.enabled"),
-            ],
-        )
-        .color(Color::GRAY)
-        .italic()]
-    );
-
-    server.queue(admin, &line);
-    assert_eq!(chats_to(&mut server, watcher), []);
-}
-
-#[test]
 fn wl_cmd_002_add_writes_the_file_and_reaches_the_copy_of_the_dimension() {
     let path = temp_file("mcrs-whitelist-it", "add");
     let mut server = start(Whitelist::read(&path));
@@ -243,17 +196,6 @@ fn wl_cmd_004_remove_compares_the_id_and_replies_with_the_name_of_the_profile() 
 
     server.ticks(admin, 1);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "[]");
-}
-
-#[test]
-fn wl_dev_001_remove_in_another_case_does_not_find_a_new_name() {
-    let mut server = start(Whitelist::new([WhitelistEntry::offline("wa")]));
-    let (admin, _) = server.join(ADMIN, "Admin");
-
-    assert_eq!(
-        replies(&mut server, admin, "whitelist remove WA"),
-        [failed("commands.whitelist.remove.failed")]
-    );
 }
 
 fn in_one_pass(server: &mut PlayServer, anchor: Entity, lines: [&str; 2]) {

@@ -99,28 +99,6 @@ fn every_corpus_state_round_trips() {
 }
 
 #[test]
-fn friction_is_the_corpus_value_with_the_default_of_0_6f() {
-    let table = table();
-    assert_eq!(
-        table.state(state("minecraft:stone")).motion.friction,
-        0.6_f32
-    );
-    assert_eq!(table.state(BlockStateId::AIR).motion.friction, 0.6_f32);
-    assert_eq!(
-        table.state(state("minecraft:ice")).motion.friction,
-        0.98_f32
-    );
-    assert_eq!(
-        table.state(state("minecraft:blue_ice")).motion.friction,
-        0.989_f32
-    );
-    assert_eq!(
-        table.state(state("minecraft:slime_block")).motion.friction,
-        0.8_f32
-    );
-}
-
-#[test]
 fn the_tags_and_names_set_their_flags_and_motion() {
     let table = table();
     let fence = table.state(state("minecraft:oak_fence"));

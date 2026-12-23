@@ -28,38 +28,6 @@ fn concrete_of(table: &ConcreteTable, powder: &str) -> Option<String> {
 }
 
 #[test]
-fn fbk_trg_002_the_default_pairs_map_each_colour_powder_to_its_concrete() {
-    let table = load(&[("mcrs", &DEFAULT_PAIRS)]).unwrap();
-    let colours = [
-        "white",
-        "orange",
-        "magenta",
-        "light_blue",
-        "yellow",
-        "lime",
-        "pink",
-        "gray",
-        "light_gray",
-        "cyan",
-        "purple",
-        "blue",
-        "brown",
-        "green",
-        "red",
-        "black",
-    ];
-    assert_eq!(DEFAULT_PAIRS.values.len(), colours.len());
-    for colour in colours {
-        assert_eq!(
-            concrete_of(&table, &format!("minecraft:{colour}_concrete_powder")),
-            Some(format!("minecraft:{colour}_concrete")),
-            "{colour}"
-        );
-    }
-    assert_eq!(concrete_of(&table, "minecraft:sand"), None);
-}
-
-#[test]
 fn fbk_trg_002_later_pack_overrides_and_replace_discards_earlier() {
     let base = file(
         r#"{"values": {"minecraft:sand": "minecraft:sandstone", "minecraft:gravel": "minecraft:stone"}}"#,

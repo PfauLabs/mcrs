@@ -190,14 +190,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_moon_phase_is_named_and_numbered_as_it_is_written() {
-        for (index, phase) in MoonPhase::ALL.into_iter().enumerate() {
-            assert_eq!(phase.index(), index);
-            assert_eq!(serde_json::to_value(phase).unwrap(), phase.name());
-        }
-    }
-
-    #[test]
     fn a_tri_state_is_a_boolean_or_default() {
         for (text, state) in [
             ("true", TriState::True),

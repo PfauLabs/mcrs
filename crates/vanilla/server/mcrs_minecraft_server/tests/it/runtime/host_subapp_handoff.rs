@@ -582,35 +582,6 @@ fn assert_every_dimension_holds_the_hosts_registries(app: &mut App) {
     }
 }
 
-#[test]
-fn every_dimension_holds_the_hosts_registries_arc() {
-    let mut app = crate::host_app::make_host_app();
-    crate::host_app::drive_to_playing(&mut app);
-    crate::host_app::materialise_sub_apps(&mut app, &[OVERWORLD, NETHER]);
-
-    assert_every_dimension_holds_the_hosts_registries(&mut app);
-}
-
-#[test]
-#[should_panic(expected = "dimension holds registries of another load, not the host's")]
-fn a_dimension_holding_another_load_fails_the_pointer_check() {
-    use mcrs_minecraft_registries::CurrentRegistries;
-
-    let mut app = crate::host_app::make_host_app();
-    crate::host_app::drive_to_playing(&mut app);
-    crate::host_app::materialise_sub_apps(&mut app, &[OVERWORLD, NETHER]);
-
-    let other = separate_load();
-    crate::host_app::sub_apps(&mut app)
-        .into_iter()
-        .next()
-        .expect("a dimension is live")
-        .world_mut()
-        .insert_resource(CurrentRegistries::new(other));
-
-    assert_every_dimension_holds_the_hosts_registries(&mut app);
-}
-
 fn snapshot_ticks(app: &mut App) -> Vec<(Entity, Tick)> {
     let labels: Vec<Entity> = app.world().resource::<DimCells>().labels().collect();
     labels

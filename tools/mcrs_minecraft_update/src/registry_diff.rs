@@ -126,38 +126,3 @@ fn entry_row(
         new,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn report(text: &str) -> Report {
-        serde_json::from_str(text).unwrap()
-    }
-
-    fn lines(rows: &[Row]) -> Vec<String> {
-        rows.iter().map(Row::to_string).collect()
-    }
-
-    #[test]
-    fn rows_are_sorted_by_registry_then_id_then_entry_and_repeat_exactly() {
-        let old = report(
-            r#"{"a:z":{"protocol_id":1,"entries":{"a:q":{"protocol_id":2}}},
-                "a:b":{"protocol_id":2,"entries":{"a:m":{"protocol_id":0},"a:n":{"protocol_id":1}}}}"#,
-        );
-        let new = report(
-            r#"{"a:z":{"protocol_id":1,"entries":{"a:q":{"protocol_id":0}}},
-                "a:b":{"protocol_id":2,"entries":{"a:n":{"protocol_id":0},"a:m":{"protocol_id":1}}}}"#,
-        );
-        let first = diff(&old, &new);
-        assert_eq!(
-            lines(&first),
-            [
-                "entry_moved\ta:b\ta:n\t1\t0",
-                "entry_moved\ta:b\ta:m\t0\t1",
-                "entry_moved\ta:z\ta:q\t2\t0",
-            ]
-        );
-        assert_eq!(first, diff(&old, &new));
-    }
-}

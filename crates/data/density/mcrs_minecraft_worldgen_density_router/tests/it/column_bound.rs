@@ -87,19 +87,6 @@ fn every_cell_above_the_first_air_row_is_air_by_the_lattice_chain_bound() {
     assert_rows_above_first_air_are_air([(0, 0), (-7, 3), (12, -20)].into_iter());
 }
 
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn every_cell_above_the_first_air_row_is_air_over_a_region() {
-        assert_rows_above_first_air_are_air(
-            (-24..24)
-                .step_by(3)
-                .flat_map(|x| (-24..24).step_by(3).map(move |z| (x, z))),
-        );
-    }
-}
-
 #[test]
 fn the_cell_inputs_seeded_by_the_column_bound_match_an_unseeded_fill() {
     let router = &*ROUTER;

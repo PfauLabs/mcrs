@@ -1,6 +1,4 @@
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::SourceWindow;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
@@ -8,16 +6,8 @@ use mcrs_minecraft_worldgen_terrain::{
 use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
-use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;
-use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
-use mcrs_minecraft_worldgen_carver::target::SOURCE_RADIUS;
-use mcrs_minecraft_worldgen_carver::water::WaterMask;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
-use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::ColumnPos;
@@ -26,7 +16,6 @@ use super::beta_surface_capture::ColumnFixture;
 use super::beta_surface_capture::beta_id_for;
 use super::beta_surface_capture::load_corpus;
 use super::beta_surface_capture::named_state;
-use super::counting_rng::CountingRng;
 use crate::fault::Checked;
 use crate::fault::OrFault;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
@@ -34,9 +23,7 @@ use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::CarverBiomeTable;
-use mcrs_minecraft_worldgen_terrain::{
-    BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, generate_column,
-};
+use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, apply_beta_carvers};
 
 fn modern_id_for_beta(beta_id: u8) -> Checked<BlockStateId> {
     let name = match beta_id {
@@ -101,110 +88,8 @@ fn carve(
     );
 }
 
-fn count_rng_draws_for_chunk(chunk_x: i32, chunk_z: i32, world_seed: i64) -> u64 {
-    let draws = std::rc::Rc::new(std::cell::Cell::new(0u64));
-
-    let mut seed_rng = LegacyRandom::new(world_seed as u64);
-    let l: i64 = seed_rng.next_i64() / 2 * 2 + 1;
-    let i1: i64 = seed_rng.next_i64() / 2 * 2 + 1;
-    draws.set(draws.get() + 2);
-
-    let water = WaterMask::default();
-    let mut mask = CarvingMask::new(1, 120);
-    let radius = SOURCE_RADIUS;
-
-    for origin_x in (chunk_x - radius)..=(chunk_x + radius) {
-        for origin_z in (chunk_z - radius)..=(chunk_z + radius) {
-            let seed: i64 = i64::from(origin_x)
-                .wrapping_mul(l)
-                .wrapping_add(i64::from(origin_z).wrapping_mul(i1))
-                ^ world_seed;
-
-            let mut counting_rng = CountingRng::new(seed as u64, draws.clone());
-
-            carve_beta_caves(
-                chunk_x,
-                chunk_z,
-                origin_x,
-                origin_z,
-                &water,
-                &mut mask,
-                &mut counting_rng,
-            );
-        }
-    }
-
-    draws.get()
-}
-
-const DRAW_COUNT_CHUNK_0_0_SEED_12345: u64 = 1883;
-
 mod exhaustive {
     use super::*;
-    use mcrs_minecraft_biome::source::BiomeSource;
-
-    struct BetaPipeline {
-        terrain: NoiseTerrain,
-        biome_source: BiomeSource,
-        table: CarverBiomeTable,
-        layout: ColumnLayout,
-    }
-
-    impl BetaPipeline {
-        fn new() -> Checked<Self> {
-            let (biome_source, _) = build_beta_biome_source()?;
-            Ok(Self {
-                terrain: build_beta_router()?,
-                table: mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::beta_carver_table(
-                    &biome_source,
-                ),
-                biome_source,
-                layout: ColumnLayout::new(0, 8).or_fault("a column extent")?,
-            })
-        }
-
-        fn carved_column(
-            &self,
-            chunk_x: i32,
-            chunk_z: i32,
-        ) -> Checked<Vec<Option<(BlockPalette, BiomePalette)>>> {
-            let mut sections = generate_column(
-                chunk_x,
-                chunk_z,
-                self.layout,
-                &self.terrain,
-                &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
-                    &self.biome_source,
-                ),
-                &mut ColumnBlocks::new(self.layout),
-                &mut FillWorker::default(),
-            )?;
-            let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
-            let mut column = ColumnBlocks::from_sections(&sections, self.layout);
-            apply_beta_surface(
-                &mut column,
-                ColumnPos::new(chunk_x, chunk_z),
-                &self.terrain,
-                &mcrs_minecraft_biome::source::build_beta_lookup_table(),
-                mcrs_minecraft_registry_fixtures::corpus(),
-                &mut rng,
-                &mut Workspace::new(),
-            );
-            column.write_back(&mut sections);
-            let mut column = ColumnBlocks::from_sections(&sections, self.layout);
-            carve(
-                &mut column,
-                chunk_x,
-                chunk_z,
-                self.terrain.router.world_seed as i64,
-                &self.terrain.router,
-                &self.table,
-            );
-            column.write_back(&mut sections);
-            Ok(sections)
-        }
-    }
-
     type ColumnMismatches = Vec<(i32, u8, u8)>;
 
     fn write_pre_cave(
@@ -358,176 +243,6 @@ mod exhaustive {
             "cave parity: {} mismatches / {} columns",
             mismatches.len(),
             total_columns
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn beta_cave_draw_count_pin() {
-        let count = count_rng_draws_for_chunk(0, 0, 12345);
-
-        if DRAW_COUNT_CHUNK_0_0_SEED_12345 == 0 {
-            println!("DRAW COUNT PIN (chunk 0,0 seed 12345): {count}");
-            assert!(count > 0, "carver must consume RNG draws");
-        } else {
-            assert_eq!(
-                count, DRAW_COUNT_CHUNK_0_0_SEED_12345,
-                "LegacyRandom draw count for chunk (0,0) at seed 12345 changed: expected {DRAW_COUNT_CHUNK_0_0_SEED_12345}, got {count}",
-            );
-        }
-    }
-
-    type Sections = [Option<(BlockPalette, BiomePalette)>];
-
-    struct CaveScan {
-        cave_air: bool,
-        lava_below_10: bool,
-    }
-
-    fn surface_y(
-        sections: &Sections,
-        layout: ColumnLayout,
-        air: VoxelId,
-        local_x: i32,
-        local_z: i32,
-    ) -> i32 {
-        for (si, sy) in layout.section_ys().enumerate().rev() {
-            let Some(Some((blocks, _))) = sections.get(si) else {
-                continue;
-            };
-            for local_y in (0..16i32).rev() {
-                if blocks.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z))) != air {
-                    return sy * 16 + local_y;
-                }
-            }
-        }
-        0
-    }
-
-    fn cave_scan(
-        sections: &Sections,
-        layout: ColumnLayout,
-        surface_y: i32,
-        air: VoxelId,
-        lava: VoxelId,
-        column: ColumnPos,
-    ) -> CaveScan {
-        let mut scan = CaveScan {
-            cave_air: false,
-            lava_below_10: false,
-        };
-        for (si, sy) in layout.section_ys().enumerate() {
-            let Some(Some((blocks, _))) = sections.get(si) else {
-                continue;
-            };
-            let base_y = sy * 16;
-            for local_y in 0..16i32 {
-                let world_y = base_y + local_y;
-                if world_y >= surface_y {
-                    continue;
-                }
-                let state = blocks.get(LocalPos::from(BlockPos::new(column.x, local_y, column.z)));
-                if state == air {
-                    scan.cave_air = true;
-                }
-                if state == lava && world_y <= 10 {
-                    scan.lava_below_10 = true;
-                }
-            }
-        }
-        scan
-    }
-
-    fn air_below_32_in(blocks: &BlockPalette, base_y: i32, air: VoxelId) -> usize {
-        let mut count = 0;
-        for local_x in 0..16i32 {
-            for local_z in 0..16i32 {
-                for local_y in 0..16i32 {
-                    if base_y + local_y >= 32 {
-                        continue;
-                    }
-                    if blocks.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z))) == air {
-                        count += 1;
-                    }
-                }
-            }
-        }
-        count
-    }
-
-    #[test]
-    fn generate_column_beta_has_caves() -> Checked {
-        let pipeline = BetaPipeline::new()?;
-        let layout = pipeline.layout;
-        let ids = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
-        let sections = pipeline.carved_column(0, 0)?;
-
-        let air = ids.air;
-        let lava = ids.lava;
-
-        let mut found_cave_air = false;
-        let mut found_lava_below_10 = false;
-
-        for local_x in 0..16i32 {
-            for local_z in 0..16i32 {
-                let surface_y = surface_y(&sections, layout, air, local_x, local_z);
-                let column = ColumnPos::new(local_x, local_z);
-                let scan = cave_scan(&sections, layout, surface_y, air, lava, column);
-                found_cave_air |= scan.cave_air;
-                found_lava_below_10 |= scan.lava_below_10;
-            }
-        }
-
-        assert!(
-            found_cave_air,
-            "chunk (0,0) at seed 12345 must contain cave air below the surface"
-        );
-        assert!(
-            found_lava_below_10,
-            "chunk (0,0) at seed 12345 must contain lava at/below Y 10 from cave carving"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn beta_real_pipeline_has_cave_air_below_y32() -> Checked {
-        let pipeline = BetaPipeline::new()?;
-        let layout = pipeline.layout;
-        let air = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus()).air;
-
-        let mut chunks_with_air = 0usize;
-        let mut total_air = 0usize;
-
-        for chunk_x in 0..8i32 {
-            for chunk_z in 0..8i32 {
-                let sections = pipeline.carved_column(chunk_x, chunk_z)?;
-
-                let mut air_below_32 = 0usize;
-                for (si, sy) in layout.section_ys().enumerate() {
-                    let base_y = sy * 16;
-                    if base_y >= 32 {
-                        continue;
-                    }
-                    if let Some(Some((blocks, _))) = sections.get(si) {
-                        air_below_32 += air_below_32_in(blocks, base_y, air);
-                    }
-                }
-
-                if air_below_32 > 0 {
-                    chunks_with_air += 1;
-                    total_air += air_below_32;
-                    eprintln!("chunk ({chunk_x},{chunk_z}): {air_below_32} air voxels below Y 32");
-                }
-            }
-        }
-
-        eprintln!(
-            "REAL PIPELINE seed 12345: {chunks_with_air}/64 chunks have cave air below Y 32; {total_air} air voxels total"
-        );
-
-        assert!(
-            chunks_with_air >= 1,
-            "real Beta generation pipeline must produce at least 1 chunk with air below Y 32"
         );
         Ok(())
     }

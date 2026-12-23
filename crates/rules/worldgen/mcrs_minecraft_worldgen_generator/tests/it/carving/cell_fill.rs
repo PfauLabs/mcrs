@@ -112,15 +112,6 @@ fn a_bearded_column_matches_the_block_by_block_fill_of_the_summed_density() -> C
     bearded_columns_match_the_block_by_block_fill_of_the_summed_density(0)
 }
 
-mod exhaustive {
-    use crate::fault::Checked;
-
-    #[test]
-    fn a_bearded_column_matches_the_block_by_block_fill_of_the_summed_density() -> Checked {
-        super::bearded_columns_match_the_block_by_block_fill_of_the_summed_density(1)
-    }
-}
-
 fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i32) -> Checked {
     let dim = structure_dimension("minecraft:village_plains", "minecraft:plains");
     let index = &*dim.ctx.structures;

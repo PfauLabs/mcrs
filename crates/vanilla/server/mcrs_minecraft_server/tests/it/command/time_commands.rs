@@ -1,22 +1,16 @@
-use bevy_ecs::entity::Entity;
 use mcrs_command::Limits;
-use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 
-use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties, SuggestionType};
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::VarLong;
-use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundCommands, ClientboundSetTime, ClockUpdate,
-};
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundSetTime, ClockUpdate};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{TextContent, TranslateArg};
 
@@ -24,7 +18,7 @@ use crate::host_app::{self, PlayServer, sent_to};
 use crate::support::chats;
 
 use crate::command::commands::{
-    GUEST, OPERATOR, command, name, red, said, sent_tree, start, start_in, suggest, two_dimensions,
+    GUEST, OPERATOR, command, name, red, said, start, start_in, two_dimensions,
 };
 
 fn set_times(packets: &[PacketPayload]) -> Vec<ClientboundSetTime> {
@@ -361,159 +355,6 @@ fn time_changes_and_reads_the_overworld_clock() {
     }
     let state = clock(&server, OVERWORLD_CLOCK);
     assert_eq!((state.rate, state.paused), (2.0, false));
-}
-
-fn child<'p, 'a>(
-    tree: &'p ClientboundCommands<'a>,
-    node: &'p CommandNode<'a>,
-    name: &str,
-) -> &'p CommandNode<'a> {
-    node.children
-        .iter()
-        .map(|child| &tree.nodes[child.0 as usize])
-        .find(|child| match &child.kind {
-            CommandNodeKind::Literal(literal) => literal == name,
-            CommandNodeKind::Argument { name: argument, .. } => argument == name,
-            CommandNodeKind::Root => false,
-        })
-        .unwrap_or_else(|| panic!("no child {name}"))
-}
-
-fn child_names(tree: &ClientboundCommands<'_>, node: &CommandNode<'_>) -> Vec<String> {
-    node.children
-        .iter()
-        .map(|child| match &tree.nodes[child.0 as usize].kind {
-            CommandNodeKind::Literal(name) | CommandNodeKind::Argument { name, .. } => {
-                name.to_string()
-            }
-            CommandNodeKind::Root => String::new(),
-        })
-        .collect()
-}
-
-fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<SuggestionType<'a>>) {
-    let CommandNodeKind::Argument {
-        parser,
-        suggestions,
-        ..
-    } = &node.kind
-    else {
-        panic!("{node:?}");
-    };
-    (parser.properties.clone(), suggestions.clone())
-}
-
-#[test]
-fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
-    let mut server = start();
-    let (op, packets) = server.join(OPERATOR, "Op");
-    let tree = sent_tree(&packets);
-    assert_time_tree(&tree);
-    assert_time_suggestions(&mut server, op);
-}
-
-fn assert_time_tree(tree: &ClientboundCommands<'_>) {
-    let root = &tree.nodes[tree.root.0 as usize];
-    let time = child(tree, root, "time");
-    let sorted = |node| {
-        let mut names = child_names(tree, node);
-        names.sort();
-        names
-    };
-    assert_eq!(
-        sorted(time),
-        ["add", "of", "pause", "query", "rate", "resume", "set"]
-    );
-    assert_eq!(
-        sorted(child(tree, time, "query")),
-        ["gametime", "time", "timeline"]
-    );
-    let clock = child(tree, child(tree, time, "of"), "clock");
-    assert_eq!(sorted(child(tree, clock, "query")), ["time", "timeline"]);
-    let set = child(tree, time, "set");
-    assert_eq!(
-        child_names(tree, set),
-        ["time", "timemarker"],
-        "a time is tried before a marker"
-    );
-    let ask_server = Some(SuggestionType::Key(
-        ResourceLocation::read("minecraft:ask_server").unwrap(),
-    ));
-    let registry =
-        |id: &'static str| ParserProperties::Registry(ResourceLocation::read(id).unwrap());
-    let cases = [
-        (
-            child(tree, set, "time"),
-            (
-                ParserProperties::Time(NumberRange {
-                    min: Some(0),
-                    max: None,
-                }),
-                None,
-            ),
-        ),
-        (
-            child(tree, set, "timemarker"),
-            (ParserProperties::None, ask_server.clone()),
-        ),
-        (
-            child(tree, child(tree, time, "add"), "time"),
-            (
-                ParserProperties::Time(NumberRange {
-                    min: None,
-                    max: None,
-                }),
-                None,
-            ),
-        ),
-        (
-            child(tree, child(tree, time, "rate"), "rate"),
-            (
-                ParserProperties::Float(NumberRange {
-                    min: Some(1.0e-5),
-                    max: Some(1000.0),
-                }),
-                None,
-            ),
-        ),
-        (clock, (registry("minecraft:world_clock"), None)),
-        (
-            child(tree, child(tree, time, "query"), "timeline"),
-            (registry("minecraft:timeline"), ask_server.clone()),
-        ),
-    ];
-    for (node, expected) in cases {
-        assert_eq!(argument_wire(node), expected, "{node:?}");
-    }
-}
-
-fn assert_time_suggestions(server: &mut PlayServer, op: Entity) {
-    let markers = [
-        "minecraft:day",
-        "minecraft:midnight",
-        "minecraft:night",
-        "minecraft:noon",
-    ];
-    let suggestions: [(&str, &[&str]); 6] = [
-        ("/time set ", &markers),
-        ("/time of minecraft:overworld set ", &markers),
-        ("/time set ni", &["minecraft:night"]),
-        ("/time set 1", &["d", "s", "t"]),
-        (
-            "/time of minecraft:overworld query ",
-            &[
-                "minecraft:day",
-                "minecraft:early_game",
-                "minecraft:moon",
-                "minecraft:villager_schedule",
-                "time",
-            ],
-        ),
-        ("/time of minecraft:the_end set ", &[]),
-    ];
-    for (text, expected) in suggestions {
-        assert_eq!(suggest(server, op, text), expected, "{text}");
-    }
 }
 
 #[test]

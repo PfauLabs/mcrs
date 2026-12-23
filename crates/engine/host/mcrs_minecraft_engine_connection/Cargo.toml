@@ -27,7 +27,6 @@ tracing.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
-base64.workspace = true
 bytes.workspace = true
 mcrs_minecraft_core.workspace = true
 serde.workspace = true

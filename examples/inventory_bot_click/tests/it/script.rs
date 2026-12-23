@@ -30,60 +30,64 @@ const FIRST_HOTBAR_ENTRY: u16 = 36;
 const ENTRIES: std::ops::RangeInclusive<u16> = 9..=45;
 const STONE: &str = "minecraft:stone";
 
-#[test]
-fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
-    let folder = std::env::temp_dir().join(format!("mcrs-bot-click-{}", std::process::id()));
-    std::fs::remove_dir_all(&folder).ok();
-    let vanilla =
-        mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed");
-    let assets = std::fs::canonicalize("../..")
-        .unwrap()
-        .join("assets")
-        .display()
-        .to_string();
-    let mut app = bot(vanilla, &assets);
-    open(&mut app, &folder);
-    update_until(&mut app, joined);
-    update_until(&mut app, |app| {
-        creative_player(app.world_mut()).is_some() && has_state_id(app.world_mut())
-    });
-    round_trip(&mut app).unwrap();
-    let viewer = creative_player(app.world_mut()).unwrap();
-    let stone = ItemStack::new(
-        item_kind(app.world(), STONE).unwrap(),
-        Count::new(10).unwrap(),
-    );
-    give(app.world_mut(), viewer, FIRST_HOTBAR_ENTRY, Some(stone)).unwrap();
-    round_trip(&mut app).unwrap();
+mod exhaustive {
+    use super::*;
 
-    *app.world_mut().resource_mut::<ServerAnswers>() = ServerAnswers::default();
-    app.world_mut().init_resource::<ClickScript>();
-    update_until(&mut app, |app| {
-        app.world().resource::<ClickScript>().is_done()
-    });
-    round_trip(&mut app).unwrap();
+    #[test]
+    fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
+        let folder = std::env::temp_dir().join(format!("mcrs-bot-click-{}", std::process::id()));
+        std::fs::remove_dir_all(&folder).ok();
+        let vanilla =
+            mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed");
+        let assets = std::fs::canonicalize("../..")
+            .unwrap()
+            .join("assets")
+            .display()
+            .to_string();
+        let mut app = bot(vanilla, &assets);
+        open(&mut app, &folder);
+        update_until(&mut app, joined);
+        update_until(&mut app, |app| {
+            creative_player(app.world_mut()).is_some() && has_state_id(app.world_mut())
+        });
+        round_trip(&mut app).unwrap();
+        let viewer = creative_player(app.world_mut()).unwrap();
+        let stone = ItemStack::new(
+            item_kind(app.world(), STONE).unwrap(),
+            Count::new(10).unwrap(),
+        );
+        give(app.world_mut(), viewer, FIRST_HOTBAR_ENTRY, Some(stone)).unwrap();
+        round_trip(&mut app).unwrap();
 
-    assert_eq!(
-        *app.world().resource::<ServerAnswers>(),
-        ServerAnswers::default(),
-        "the server sends no slot after a click that the client predicted"
-    );
-    let entries: Vec<(u16, u8)> = ENTRIES
-        .filter_map(|entry| Some((entry, stone_at(app.world(), viewer, player_slot(entry)?)?)))
-        .collect();
-    assert_eq!(
-        entries,
-        [(9, 5), (FIRST_HOTBAR_ENTRY, 5)],
-        "half of the stack stays in entry 9, the other half goes back to the hotbar"
-    );
-    let cursor = app.world().get::<PlayerHolders>(viewer).unwrap().cursor;
-    assert_eq!(stone_at(app.world(), cursor, 0), None, "the cursor");
+        *app.world_mut().resource_mut::<ServerAnswers>() = ServerAnswers::default();
+        app.world_mut().init_resource::<ClickScript>();
+        update_until(&mut app, |app| {
+            app.world().resource::<ClickScript>().is_done()
+        });
+        round_trip(&mut app).unwrap();
 
-    app.world_mut().write_message(AppExit::Success);
-    app.update();
-    let lock = SaveLock::take(&folder).expect("the server released the world");
-    drop(lock);
-    std::fs::remove_dir_all(&folder).ok();
+        assert_eq!(
+            *app.world().resource::<ServerAnswers>(),
+            ServerAnswers::default(),
+            "the server sends no slot after a click that the client predicted"
+        );
+        let entries: Vec<(u16, u8)> = ENTRIES
+            .filter_map(|entry| Some((entry, stone_at(app.world(), viewer, player_slot(entry)?)?)))
+            .collect();
+        assert_eq!(
+            entries,
+            [(9, 5), (FIRST_HOTBAR_ENTRY, 5)],
+            "half of the stack stays in entry 9, the other half goes back to the hotbar"
+        );
+        let cursor = app.world().get::<PlayerHolders>(viewer).unwrap().cursor;
+        assert_eq!(stone_at(app.world(), cursor, 0), None, "the cursor");
+
+        app.world_mut().write_message(AppExit::Success);
+        app.update();
+        let lock = SaveLock::take(&folder).expect("the server released the world");
+        drop(lock);
+        std::fs::remove_dir_all(&folder).ok();
+    }
 }
 
 fn bot(vanilla: &Path, assets: &str) -> App {

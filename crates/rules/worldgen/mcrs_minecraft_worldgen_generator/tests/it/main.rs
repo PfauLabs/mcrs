@@ -39,11 +39,9 @@ mod structure {
 mod terrain {
     mod base_height;
     mod surface_parity;
-    mod surface_pins;
 }
 mod bare_fill;
 mod corpus_generators;
-mod corpus_ores;
 mod fault;
 mod stages;
 mod support;

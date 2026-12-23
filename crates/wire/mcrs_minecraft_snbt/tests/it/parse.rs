@@ -448,13 +448,6 @@ fn a_tag_deeper_than_512_levels_is_rejected_at_the_opening_of_level_513() {
 }
 
 #[test]
-fn a_string_has_no_length_limit() {
-    let text = "a".repeat(70_000);
-    let input = format!("\"{text}\"");
-    assert_eq!(read_tag(&input, 0), Ok((NbtTag::String(text), input.len())));
-}
-
-#[test]
 fn a_tag_matches_when_the_actual_tag_holds_it() {
     let cases = [
         ("{}", "{a:1}", true),

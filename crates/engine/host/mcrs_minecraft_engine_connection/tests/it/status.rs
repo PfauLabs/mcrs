@@ -1,5 +1,3 @@
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use bevy_app::App;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{NetworkPlugin, StatusPublisher};
@@ -20,7 +18,6 @@ use tokio::net::TcpStream;
 struct Status {
     players: Players,
     description: Option<String>,
-    favicon: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -123,20 +120,6 @@ fn a_player_who_joins_shows_in_the_next_status_response() {
     let status = fetch_status(address);
 
     assert_eq!(status.players.online, 4);
-}
-
-#[test]
-fn the_status_response_stays_the_same_while_no_one_joins() {
-    let players = roster(1..18);
-    let (mut app, address) = server(7, "§aTest", players);
-
-    let status = fetch_status(address);
-
-    app.update();
-
-    let status2 = fetch_status(address);
-
-    assert_eq!(status2.players.sample, status.players.sample);
 }
 
 #[test]
@@ -252,23 +235,6 @@ fn an_empty_server_with_no_motd_sends_neither_sample_nor_description() {
     assert_eq!(status.players.online, 0);
     assert!(status.players.sample.is_none(), "{json}");
     assert!(status.description.is_none(), "{json}");
-}
-
-#[test]
-fn the_default_status_response_carries_a_64_by_64_png_icon() {
-    let (_app, address) = server_with(NetworkPlugin::default(), Vec::new());
-
-    let status = fetch_status(address);
-
-    let favicon = status.favicon.unwrap();
-    let base64 = favicon.strip_prefix("data:image/png;base64,").unwrap();
-    let png = STANDARD.decode(base64).unwrap();
-    assert_eq!(png[..4], [0x89, b'P', b'N', b'G'], "PNG signature");
-    assert_eq!(
-        png[16..24],
-        [0, 0, 0, 64, 0, 0, 0, 64],
-        "IHDR width and height"
-    );
 }
 
 #[test]

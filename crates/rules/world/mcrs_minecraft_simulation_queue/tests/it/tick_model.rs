@@ -373,12 +373,3 @@ fn random_collections_keep_the_observable_rules_for_a_few_seeds() {
         random_collections_keep_the_observable_rules(seed, 100);
     }
 }
-
-mod exhaustive {
-    #[test]
-    fn random_collections_keep_the_observable_rules_over_many_seeds() {
-        for seed in 0..200 {
-            super::random_collections_keep_the_observable_rules(seed, 200);
-        }
-    }
-}

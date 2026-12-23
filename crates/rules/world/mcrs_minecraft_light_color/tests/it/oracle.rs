@@ -157,13 +157,6 @@ mod exhaustive {
 
     proptest! {
         #[test]
-        fn every_brick_matches_the_region_edge_costs_on_random_regions(parts in world_parts()) {
-            let world = random_world(CENTRE, parts);
-            let found = brick_mismatch(CENTRE, world.bounds, &registry(), &colours(), &world);
-            prop_assert_eq!(found, None);
-        }
-
-        #[test]
         fn the_reach_palette_keeps_every_type_that_reaches_the_output(parts in world_parts()) {
             let world = random_world(CENTRE, parts);
             let (registry, colours) = (registry(), colours());

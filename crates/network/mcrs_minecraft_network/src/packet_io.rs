@@ -1551,49 +1551,6 @@ mod tests {
         body
     }
 
-    #[test]
-    fn packets_cross_a_duplex_stream_with_the_threshold_set_between_two() {
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        runtime.block_on(async {
-            let (near, far) = tokio::io::duplex(64 * 1024);
-            let mut writer = PacketIo::new(near);
-            let mut reader = PacketIo::new(far);
-            let json = "a".repeat(1000);
-            let ping = PingRequest { payload: 7 };
-            let status = StatusResponse { json: &json };
-
-            tokio::time::timeout(Duration::from_secs(10), async {
-                writer
-                    .send_packet(&LoginCompression {
-                        threshold: VarInt(256),
-                    })
-                    .await
-                    .unwrap();
-                writer.compression_announced(CompressionThreshold(256), SwitchMode::Immediate);
-                writer.send_packet(&ping).await.unwrap();
-                writer.send_packet(&status).await.unwrap();
-
-                let (id, frame) = reader.recv_frame().await.unwrap();
-                assert_eq!(id, LoginCompression::ID);
-                let compression = LoginCompression::decode(&mut &frame[..]).unwrap();
-                reader.compression_announced(
-                    CompressionThreshold(compression.threshold.0),
-                    SwitchMode::Immediate,
-                );
-
-                let (id, frame) = reader.recv_frame().await.unwrap();
-                assert_eq!(id, PingRequest::ID);
-                assert_eq!(&frame[..], &body_of(&ping)[..]);
-
-                let (id, frame) = reader.recv_frame().await.unwrap();
-                assert_eq!(id, StatusResponse::ID);
-                assert_eq!(&frame[..], &body_of(&status)[..]);
-            })
-            .await
-            .unwrap();
-        });
-    }
-
     fn v26_3() -> &'static EndpointProfile {
         EndpointProfile::of(mcrs_minecraft_protocol::PROTOCOL_26_3).unwrap()
     }

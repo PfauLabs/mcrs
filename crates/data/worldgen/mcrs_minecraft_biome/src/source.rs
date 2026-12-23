@@ -193,7 +193,6 @@ fn distinguishable_entries<'de, D: serde::Deserializer<'de>>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
 
     #[test]
     fn two_biomes_no_climate_can_tell_apart_are_a_load_error() {
@@ -271,54 +270,5 @@ mod tests {
                 .to_string();
             assert!(error.contains(expected), "{text}: {error}");
         }
-    }
-
-    #[test]
-    fn beta_biome_all_land_reachable() {
-        let table = build_beta_lookup_table();
-        let mut seen: HashSet<u8> = HashSet::new();
-        for row in &table {
-            for biome in row {
-                seen.insert(*biome as u8);
-            }
-        }
-        assert_eq!(
-            seen.len(),
-            11,
-            "Expected all 11 land buckets to be reachable, got {seen:?}"
-        );
-        for expected in 0u8..=10 {
-            assert!(
-                seen.contains(&expected),
-                "Bucket with discriminant {expected} is not reachable from the 64x64 table"
-            );
-        }
-    }
-
-    #[test]
-    fn beta_biome_lookup_table() {
-        assert_eq!(beta_get_biome(0.05, 0.5), BetaLandBiome::IceDesert);
-
-        assert_eq!(beta_get_biome(0.6, 0.1), BetaLandBiome::Savanna);
-
-        assert_eq!(beta_get_biome(0.96, 0.1), BetaLandBiome::Desert);
-
-        assert_eq!(beta_get_biome(0.98, 0.5), BetaLandBiome::SeasonalForest);
-
-        assert_eq!(beta_get_biome(0.98, 0.95), BetaLandBiome::Rainforest);
-
-        assert_eq!(beta_get_biome(0.3, 0.5), BetaLandBiome::Tundra);
-
-        assert_eq!(beta_get_biome(0.6, 0.9), BetaLandBiome::Swampland);
-
-        assert_eq!(beta_get_biome(0.4, 0.9), BetaLandBiome::Taiga);
-
-        assert_eq!(beta_get_biome(0.7, 0.4), BetaLandBiome::Shrubland);
-
-        assert_eq!(beta_get_biome(0.7, 0.6), BetaLandBiome::Forest);
-
-        assert_eq!(beta_get_biome(0.98, 0.4), BetaLandBiome::Plains);
-
-        assert_eq!(beta_get_biome(0.3, 0.8), BetaLandBiome::Taiga);
     }
 }

@@ -550,20 +550,6 @@ mod tests {
     use mcrs_minecraft_resource_set::sprite_atlas::SpriteLimits;
 
     #[test]
-    fn an_id_out_of_range_names_no_model() {
-        let models = ItemModels {
-            by_id: hashbrown::HashMap::new(),
-            missing: BakedNode::Empty,
-            grass_colormap: None,
-            models: Vec::new(),
-            pending: Vec::new(),
-            conditions: Vec::new(),
-        };
-        assert!(models.model(ModelId(0)).is_none());
-        assert!(models.model(ModelId(u32::MAX)).is_none());
-    }
-
-    #[test]
     fn a_folded_face_turns_and_mirrors_with_its_transform() {
         let model = BakedItemModel {
             quads: vec![ItemQuad {

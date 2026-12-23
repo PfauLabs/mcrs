@@ -5,8 +5,6 @@ mod event;
 mod fields;
 mod recording;
 mod slot_change;
-#[cfg(test)]
-mod tests;
 
 pub use click::ChangedSlot;
 pub use click::Click;

@@ -27,12 +27,6 @@ fn column<T: RegistryValue + Send + Sync + 'static>(
         })
 }
 
-pub fn pool_templates(pool: &TemplatePool) -> BTreeSet<ResourceLocationBuf> {
-    let mut names = TemplateNames::default();
-    names.visit_template_pool(pool);
-    names.0
-}
-
 pub fn named_templates(
     registries: &Registries,
 ) -> Result<BTreeSet<ResourceLocationBuf>, MissingColumn> {

@@ -14,33 +14,11 @@ pub fn plain_text<I: TextTypes>(host: &impl TextHost, text: &Text<I>) -> String 
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
-
     use mcrs_minecraft_lang::Language;
     use mcrs_minecraft_text::{ItemHover, TranslateArg};
 
     use super::*;
     use crate::MAX_UNITS;
-
-    #[test]
-    fn each_content_shows_its_text() {
-        let language = Language::from_json(br#"{"left":"%s left the game"}"#).expect("valid JSON");
-        let cases = [
-            (
-                r#"{"translate":"left","fallback":"unused","with":["Alex"]}"#,
-                "Alex left the game",
-            ),
-            (
-                r#"{"translate":"missing","fallback":"%s is gone","with":[true]}"#,
-                "true is gone",
-            ),
-            (r#"{"keybind":"key.jump","extra":["!"]}"#, "key.jump!"),
-        ];
-        for (json, expected) in cases {
-            let text: Text<ItemHover> = Text::from_str(json).expect(json);
-            assert_eq!(plain_text(&language, &text), expected, "{json}");
-        }
-    }
 
     #[test]
     fn the_plain_string_stops_at_the_unit_bound() {

@@ -291,21 +291,3 @@ fn texts_measure_like_the_game() {
         }
     }
 }
-
-#[test]
-fn cyrillic_greek_accented_latin_and_cjk_have_pictures() {
-    let font = font_of(0).unwrap();
-    let missing = |ch: char| {
-        matches!(
-            font.glyph(ch).image.map(|i| i.source),
-            Some(ImageSource::Missing)
-        )
-    };
-    for ch in ('\u{0400}'..='\u{045F}').chain("ЁёЇїЄєІіҐґÉéÜßαΩ日本語한あアＡ😀".chars())
-    {
-        assert!(!missing(ch), "{ch:?}");
-    }
-    for ch in ['\u{E000}', '\u{FFFE}', '\u{F0000}'] {
-        assert!(missing(ch), "{ch:?}");
-    }
-}

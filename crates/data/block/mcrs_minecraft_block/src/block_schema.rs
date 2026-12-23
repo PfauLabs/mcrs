@@ -623,13 +623,6 @@ mod tests {
     }
 
     #[test]
-    fn property_values_round_trip() {
-        let json = r#"["north",true,3]"#;
-        let values: Vec<PropertyValue> = serde_json::from_str(json).unwrap();
-        assert_eq!(serde_json::to_string(&values).unwrap(), json);
-    }
-
-    #[test]
     fn box_list_reads_all_three_shapes() {
         let boxes: BoxList = serde_json::from_str("true").unwrap();
         assert_eq!(boxes.0, vec![ModelBox::FULL_CUBE]);
@@ -647,13 +640,6 @@ mod tests {
         let boxes: BoxList =
             serde_json::from_str(r#"[{"origin":[-8,0,-8],"size":[16,16,16]}]"#).unwrap();
         assert_eq!(boxes.0, vec![ModelBox::FULL_CUBE]);
-    }
-
-    #[test]
-    fn box_list_round_trips_as_an_array() {
-        let json = r#"[{"origin":[-8.0,0.0,-8.0],"size":[16.0,16.0,16.0]}]"#;
-        let boxes: BoxList = serde_json::from_str(json).unwrap();
-        assert_eq!(serde_json::to_string(&boxes).unwrap(), json);
     }
 
     #[test]

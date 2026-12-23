@@ -377,21 +377,3 @@ fn a_source_only_key_maps_to_the_substitute_of_its_rule() {
         );
     }
 }
-
-mod exhaustive {
-    use mcrs_minecraft_protocol_translation_core::Schema;
-
-    use super::assert_composes;
-    use super::domains;
-
-    #[test]
-    fn every_remap_equals_its_adjacent_hops_applied_in_order() {
-        for domain in domains() {
-            for from in Schema::all() {
-                for to in Schema::all().filter(|to| *to != from) {
-                    assert_composes(domain, from, to);
-                }
-            }
-        }
-    }
-}

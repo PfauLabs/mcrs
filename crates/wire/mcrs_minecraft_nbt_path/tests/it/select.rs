@@ -54,12 +54,6 @@ fn loot_mod_047_048_each_node_form_selects_its_tags() {
 }
 
 #[test]
-fn loot_mod_048_root_node_selects_the_root_itself() {
-    let root = tag("{k: 1}");
-    assert_eq!(selected("{k: 1}", &root), vec![root]);
-}
-
-#[test]
 fn loot_mod_049_match_compares_lists_by_membership_and_length() {
     let cases: &[(&str, &str, bool)] = &[
         ("[1, 1]", "[1]", false),

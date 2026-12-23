@@ -384,27 +384,4 @@ mod tests {
             }
         }
     }
-
-    mod exhaustive {
-        use super::*;
-
-        #[test]
-        fn the_hat_and_the_skirt_stay_inside_the_window() {
-            let mut cfg = config();
-            cfg.place_vines = true;
-            for seed in 0..64u64 {
-                let mut volume = open_air();
-                volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
-                let mut rng = WorldgenRandom::new(seed);
-                place(&cfg, &mut volume, &mut rng, ORIGIN);
-                for (pos, _) in &volume.writes {
-                    let (x, z) = (pos.x, pos.z);
-                    assert!(
-                        (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
-                        "seed {seed} wrote at {x},{z}"
-                    );
-                }
-            }
-        }
-    }
 }

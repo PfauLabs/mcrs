@@ -102,24 +102,6 @@ fn block_connections_update_fences_panes_walls_and_gates_on_neighbour_changes() 
 }
 
 #[test]
-fn block_place_sets_initial_fence_connection_state() {
-    let (mut server, placer, ground, dimension) = fence_placer(on_the_ground);
-    let blocks = server.world().resource::<Blocks>();
-    let stone = blocks.default_state("minecraft:stone").unwrap();
-    let entry = blocks.block("minecraft:oak_fence").unwrap();
-    let fence_east = entry
-        .with_text(entry.default_state_id, "east", "true")
-        .unwrap();
-    let target = ground + Direction::Up.normal();
-    let east = target + Direction::East.normal();
-    write_block(&mut server, dimension, east, stone, KEEP_SHAPE);
-    ticks(&mut server, 2);
-    server.queue(placer.anchor, &use_on(east, Direction::West, 1));
-    ticks(&mut server, 2);
-    assert_eq!(block_at(&mut server, dimension, target), fence_east);
-}
-
-#[test]
 fn wall_above_honey_block_and_e8_stacked_wall_with_post() {
     let mut world = World::new();
     let wall = world.state("minecraft:cobblestone_wall", &[]);

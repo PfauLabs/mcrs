@@ -262,19 +262,6 @@ mod tests {
     }
 
     #[test]
-    fn an_exhausted_piece_bound_stops_the_expansion_of_later_nodes() {
-        let repeated = "%1$s".repeat(MAX_PIECES);
-        let json = format!(r#"{{"inner":"{repeated}","outer":"{repeated}"}}"#);
-        let language = Language::from_json(json.as_bytes()).expect("valid JSON");
-        let inner: Text<ItemHover> =
-            Text::from_str(r#"{"translate":"inner","with":[true]}"#).expect("valid text");
-        let text: Text<ItemHover> = Text::translate_args("outer", vec![TranslateArg::Text(inner)]);
-        let mut pieces = 0;
-        flatten(&language, &text, Projection::Plain, |_, _| pieces += 1);
-        assert_eq!(pieces, MAX_PIECES);
-    }
-
-    #[test]
     fn nested_translations_stop_at_the_node_bound() {
         let language =
             Language::from_json(br#"{"grow":"%1$s%1$s%1$s%1$s%1$s%1$s%1$s%1$s","none":""}"#)

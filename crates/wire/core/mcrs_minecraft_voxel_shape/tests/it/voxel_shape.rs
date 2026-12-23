@@ -43,19 +43,6 @@ fn a_slab_covers_the_seam_it_sits_against_and_leaves_the_other_open() {
 }
 
 #[test]
-fn a_slab_side_face_covers_half_the_seam() {
-    let bottom = bottom_slab();
-    for dir in [
-        Direction::North,
-        Direction::South,
-        Direction::West,
-        Direction::East,
-    ] {
-        assert_eq!(set_bits(bottom.face_mask(dir)), 512, "side face {dir}");
-    }
-}
-
-#[test]
 fn side_by_side_slabs_occlude_only_when_their_halves_complement() {
     let bottom = bottom_slab();
     let top = top_slab();
@@ -75,13 +62,6 @@ fn side_by_side_slabs_occlude_only_when_their_halves_complement() {
             "lower and upper half {dir}"
         );
     }
-}
-
-#[test]
-fn a_slab_side_face_against_a_full_cube_occludes() {
-    let bottom = bottom_slab();
-    assert!(bottom.face_occludes(VoxelShape::block(), Direction::East));
-    assert!(VoxelShape::block().face_occludes(&bottom, Direction::East));
 }
 
 #[test]

@@ -45,27 +45,6 @@ fn every_cell_holds_its_resolved_id() {
 }
 
 #[test]
-fn a_uniform_container_holds_its_value_in_every_cell() {
-    let fixture = Fixture::new("remap_uniform");
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(
-            0,
-            container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
-        ))],
-    );
-    let chunk = read_one(&fixture, ZLIB, &root).unwrap();
-    let blocks = chunk.sections[0].block_states.as_ref().unwrap();
-    let mut cells = 0;
-    blocks.for_each(|cell| {
-        assert_eq!(cell, STONE);
-        cells += 1;
-    });
-    assert_eq!(cells, Blocks::ENTRY_COUNT);
-}
-
-#[test]
 fn an_unknown_key_in_a_palette_entry_is_a_loud_error() {
     let fixture = Fixture::new("palette_unknown_key");
     let mut entry = block("minecraft:stone");

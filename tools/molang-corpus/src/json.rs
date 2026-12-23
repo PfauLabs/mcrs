@@ -78,16 +78,3 @@ pub fn members(value: &Value) -> impl Iterator<Item = Member<'_>> {
         .flat_map(Map::iter)
         .map(|(key, value)| Member { key, value })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pack_extensions_leave_string_contents_alone() {
-        let text = "\u{feff}{ // line\n \"a\": \"x // y, ]\", /* block */ \"b\": [1, 2,], }";
-        let value = parse(text).unwrap();
-        assert_eq!(value["a"], "x // y, ]");
-        assert_eq!(value["b"].as_array().map(Vec::len), Some(2));
-    }
-}

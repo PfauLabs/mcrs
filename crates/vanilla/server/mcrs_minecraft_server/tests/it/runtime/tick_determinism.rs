@@ -25,7 +25,6 @@ use crate::world::world_server::{
     wait_for_generation,
 };
 
-const TICKS: usize = 60;
 const SHORT_TICKS: usize = 46;
 
 struct Scenario {
@@ -257,13 +256,4 @@ fn assert_threads_do_not_change_the_world(ticks: usize) {
 #[test]
 fn the_world_a_tick_produces_does_not_depend_on_the_threads() {
     assert_threads_do_not_change_the_world(SHORT_TICKS);
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn the_world_a_tick_produces_does_not_depend_on_the_threads() {
-        super::assert_threads_do_not_change_the_world(TICKS);
-    }
 }

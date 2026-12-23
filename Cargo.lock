@@ -5289,7 +5289,6 @@ dependencies = [
  "sha1",
  "thiserror 2.0.18",
  "tracing",
- "tracing-subscriber",
  "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -6372,7 +6371,6 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_registries",
- "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_simulation",
@@ -6492,7 +6490,6 @@ dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
- "mcrs_minecraft_entity_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_heightmap",
@@ -6632,7 +6629,6 @@ name = "mcrs_minecraft_engine_connection"
 version = "0.5.8"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
  "bevy_app",
  "bevy_ecs",
  "bytes",
@@ -9055,7 +9051,6 @@ dependencies = [
  "mcrs_minecraft_inventory_file",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_table",
- "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "serde",
  "serde_json",
@@ -9513,15 +9508,11 @@ dependencies = [
 name = "mcrs_minecraft_keys_generator"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_block_key",
- "mcrs_minecraft_client_jar",
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
- "mcrs_minecraft_item_key",
  "mcrs_minecraft_reports",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_wire",
- "mcrs_minecraft_worldgen_key",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
@@ -9807,8 +9798,6 @@ dependencies = [
  "anyhow",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
- "mcrs_minecraft_client_jar",
- "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
@@ -10097,7 +10086,6 @@ dependencies = [
  "mcrs_minecraft_cipher",
  "mcrs_minecraft_core",
  "mcrs_minecraft_key_exchange",
- "mcrs_minecraft_lang",
  "mcrs_minecraft_login_rsa",
  "mcrs_minecraft_login_x25519",
  "mcrs_minecraft_move_validate",
@@ -10105,7 +10093,6 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_session",
  "mcrs_minecraft_text",
- "mcrs_minecraft_text_flatten",
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "rand 0.10.0",
@@ -10244,7 +10231,6 @@ dependencies = [
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_player_motion_state",
  "mcrs_minecraft_pose",
- "mcrs_minecraft_resource",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
 ]
@@ -10929,7 +10915,6 @@ name = "mcrs_minecraft_protocol_translation_core"
 version = "0.5.8"
 dependencies = [
  "glam",
- "mcrs_minecraft_core",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
@@ -11134,13 +11119,10 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_jar",
- "mcrs_minecraft_codec",
- "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_entity",
- "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_environment_key",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_game_registries",
@@ -11156,11 +11138,9 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
- "mcrs_minecraft_noise",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_registries",
- "mcrs_minecraft_registry_catalog",
  "mcrs_minecraft_registry_load",
  "mcrs_minecraft_registry_receive",
  "mcrs_minecraft_resource",
@@ -11168,10 +11148,8 @@ dependencies = [
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_sound",
  "mcrs_minecraft_text",
- "mcrs_minecraft_variant_file",
  "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_builtin",
- "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_key",
@@ -11705,8 +11683,6 @@ dependencies = [
  "mcrs_minecraft_worldgen_builtin",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
- "mcrs_minecraft_worldgen_feature",
- "mcrs_minecraft_worldgen_generator",
  "mcrs_minecraft_worldgen_seed_map",
  "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",
@@ -11846,11 +11822,8 @@ name = "mcrs_minecraft_status_ping"
 version = "0.5.8"
 dependencies = [
  "anyhow",
- "bevy_app",
  "mcrs_minecraft_core",
- "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_network",
- "mcrs_minecraft_network_server",
  "mcrs_minecraft_protocol",
  "serde",
  "serde_json",
@@ -11945,7 +11918,6 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_wire",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -11966,7 +11938,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.18",
- "zip",
 ]
 
 [[package]]
@@ -12449,7 +12420,6 @@ dependencies = [
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_player_swing",
- "mcrs_minecraft_engine_registries",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_slot_gate",
@@ -12798,7 +12768,6 @@ dependencies = [
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
- "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_swing",
  "mcrs_voxel",
@@ -13114,7 +13083,6 @@ dependencies = [
  "mcrs_minecraft_worldgen_surface",
  "serde",
  "serde_json",
- "sha2",
  "thiserror 2.0.18",
 ]
 
@@ -13467,8 +13435,6 @@ dependencies = [
  "mcrs_minecraft_block_support",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",
- "mcrs_minecraft_client_jar",
- "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",

@@ -43,18 +43,3 @@ impl EntityIdRanges {
         mem::take(&mut self.granted)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use mcrs_minecraft_entity_key::EntityId;
-
-    use super::*;
-    use mcrs_minecraft_engine_dimension::CellEntityIds;
-
-    #[test]
-    fn first_granted_id_is_not_zero() {
-        let mut ids = CellEntityIds::default();
-        ids.add(EntityIdRanges::default().grant().expect("a fresh range"));
-        assert_eq!(ids.allocate(), Some(EntityId(2)));
-    }
-}

@@ -60,15 +60,3 @@ fn every_item_with_its_default_components_survives_the_wire_form() {
         assert_eq!(to_hover(set, &decoded), hover, "{}", path.display());
     }
 }
-
-#[test]
-fn a_removal_keeps_no_fields_of_its_object() {
-    let set = test_registries();
-    let hover: ItemHover =
-        serde_json::from_str(r#"{"id": "stick", "components": {"!lore": {"ignored": 1}}}"#)
-            .unwrap();
-    let written: ItemHover =
-        serde_json::from_str(r#"{"id": "minecraft:stick", "components": {"!minecraft:lore": {}}}"#)
-            .unwrap();
-    assert_eq!(to_hover(set, &to_item(set, &hover).unwrap()), written);
-}

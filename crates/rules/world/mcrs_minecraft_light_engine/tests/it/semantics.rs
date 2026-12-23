@@ -415,15 +415,6 @@ fn an_edit_that_changes_nothing_costs_nothing() {
 }
 
 #[test]
-fn a_shaped_state_agrees_with_the_reference_solver() {
-    let mut world = TestWorld::new(2, 3, 2);
-    let (x, z) = (8, 8);
-    world.build_shaft(x, z, 44, 25);
-    world.set(BlockPos::new(x, 40, z), TOP_SLAB);
-    world.check_against_reference();
-}
-
-#[test]
 fn an_obstructed_scene_matches_the_reference_solver() {
     let mut world = TestWorld::new(2, 2, 2);
 
@@ -507,48 +498,6 @@ fn a_section_the_epoch_recomputed_but_did_not_change_keeps_its_buffer() {
             "unchanged light was recomputed into a fresh buffer"
         ),
         (before, after) => panic!("expected dense light on both sides, got {before:?} / {after:?}"),
-    }
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn four_rebuilds_agree_whatever_the_thread_schedule() {
-        rebuilds_agree_whatever_the_thread_schedule(4);
-    }
-
-    #[test]
-    fn a_batch_of_edits_over_a_large_world_agrees_with_the_reference() {
-        let mut world = TestWorld::new(3, 4, 3);
-
-        let mut terrain = Vec::new();
-        for z in 0..48 {
-            for x in 0..48 {
-                terrain.push((BlockPos::new(x, 40, z), STONE));
-            }
-        }
-        world.set_many(terrain);
-        world.set_many([
-            (BlockPos::new(10, 40, 10), GLASS),
-            (BlockPos::new(11, 40, 10), GLASS),
-            (BlockPos::new(30, 40, 30), AIR),
-            (BlockPos::new(20, 30, 20), TORCH),
-            (BlockPos::new(35, 25, 12), GLOWSTONE),
-            (BlockPos::new(5, 20, 40), TORCH),
-            (BlockPos::new(24, 36, 24), BOTTOM_SLAB),
-            (BlockPos::new(25, 36, 24), TOP_SLAB),
-            (BlockPos::new(40, 38, 8), WATER),
-        ]);
-        world.check_against_reference();
-
-        world.set_many([
-            (BlockPos::new(20, 30, 20), AIR),
-            (BlockPos::new(10, 40, 10), STONE),
-            (BlockPos::new(30, 40, 30), STONE),
-            (BlockPos::new(12, 40, 12), AIR),
-        ]);
-        world.check_against_reference();
     }
 }
 

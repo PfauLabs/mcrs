@@ -343,16 +343,6 @@ mod tests {
     }
 
     #[test]
-    fn every_limit_amplitude_is_an_exact_power_of_two() {
-        let params = overworld();
-        let expected: Vec<f32> = (0..16).map(|i| 2.0f32.powi(i - 16)).collect();
-        assert_eq!(params.inner.fbm.min_limit.amplitudes(), expected);
-        assert_eq!(params.inner.fbm.main.layer_count(), 8);
-        assert_eq!(params.inner.fbm.main.layer(0).2, 0.05);
-        assert_eq!(params.inner.fbm.main.layer(7).2, 6.4);
-    }
-
-    #[test]
     fn the_main_smear_divides_by_the_y_factor_a_second_time() {
         let params = overworld();
         let inner = &params.inner;

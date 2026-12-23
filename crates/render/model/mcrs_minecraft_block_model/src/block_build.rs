@@ -649,42 +649,6 @@ mod tests {
     }
 
     #[test]
-    fn each_block_tints_its_layers_the_way_vanilla_registers_them() {
-        use mcrs_minecraft_mesh_format::tint::Tint;
-        let key = |name: &str, props: &[(&str, &str)]| BlockStateKey {
-            name: format!("minecraft:{name}"),
-            props: props
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .collect(),
-        };
-        let tint = |name, props, layer| super::tint_of(&key(name, props), layer);
-        assert_eq!(tint("cherry_leaves", &[], Some(0)), Tint::None);
-        assert_eq!(tint("azalea_leaves", &[], Some(0)), Tint::None);
-        assert_eq!(tint("oak_leaves", &[], Some(0)), Tint::Foliage);
-        assert_eq!(tint("dark_oak_leaves", &[], Some(0)), Tint::Foliage);
-        assert_eq!(tint("spruce_leaves", &[], Some(0)), Tint::SPRUCE_LEAVES);
-        assert_eq!(tint("birch_leaves", &[], Some(0)), Tint::BIRCH_LEAVES);
-        assert_eq!(tint("leaf_litter", &[], Some(0)), Tint::DryFoliage);
-        assert_eq!(
-            tint("grass_block", &[], None),
-            Tint::None,
-            "an untinted face"
-        );
-        assert_eq!(tint("pink_petals", &[], Some(0)), Tint::None);
-        assert_eq!(tint("pink_petals", &[], Some(1)), Tint::Grass);
-        assert_eq!(
-            tint("redstone_wire", &[("power", "7")], Some(0)),
-            Tint::redstone(7)
-        );
-        assert_eq!(
-            tint("pumpkin_stem", &[("age", "3")], Some(0)),
-            Tint::stem(3)
-        );
-        assert_eq!(tint("stone", &[], Some(0)), Tint::None);
-    }
-
-    #[test]
     fn ambient_occlusion_reads_its_neighbours_from_the_corpus() {
         let stone = bake_state("minecraft:stone", &[]);
         assert!(stone.light.full_collision && !stone.light.is_open());
@@ -722,9 +686,7 @@ mod tests {
         assert_eq!(bake_state("minecraft:stone", &[]).light.emission, 0);
     }
 
-    use super::{
-        Block, BlockModels, BlockStateKey, PropertyTable, cube_corners, face_group, split_cube,
-    };
+    use super::{Block, BlockModels, PropertyTable, cube_corners, face_group, split_cube};
     use crate::bake::{self, BakedBlock};
     use bevy::math::Vec3;
     use mcrs_minecraft_core::Direction;

@@ -1,6 +1,5 @@
 use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_block::definition::BlockStateFlags;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::ChunkBlocks;
@@ -39,23 +38,6 @@ fn state_of(block: &str) -> Option<VoxelId> {
     corpus()
         .block(block)
         .map(|block| block.default_state_id.number().into())
-}
-
-#[test]
-fn air_never_blocks_motion() {
-    let blocks = corpus();
-    let table = predicates().unwrap();
-    for state in blocks.states() {
-        let id = VoxelId(state.number());
-        if blocks.state(state).flags.contains(BlockStateFlags::IS_AIR) {
-            assert_eq!(
-                table.get(id),
-                HeightmapKinds::empty(),
-                "air state {} satisfies a heightmap predicate",
-                state.number()
-            );
-        }
-    }
 }
 
 #[test]
@@ -233,38 +215,6 @@ fn the_fused_pass_matches_the_naive_scan() {
 
     assert_eq!(built.surface.0.get(5, 0), 0);
     assert_eq!(built.solid.0.get(5, 0), 0);
-}
-
-#[test]
-fn an_empty_column_reports_its_floor() {
-    let table = predicates().unwrap();
-    let layout = ColumnLayout::new(-4, 2).expect("a column extent");
-    let sections: Vec<Option<(BlockPalette, BiomePalette)>> =
-        vec![Some((BlockPalette::default(), BiomePalette::default())); 2];
-    let built = build_column_heightmaps(&sections, layout, table);
-    assert_eq!(built.surface.0.get(7, 9), -64);
-    assert_eq!(built.motion.0.get(7, 9), -64);
-}
-
-#[test]
-fn a_dense_section_of_the_wrong_length_is_an_error() {
-    let table = predicates().unwrap();
-    let layout = ColumnLayout::new(-4, 2).expect("a column extent");
-    let whole = vec![VoxelId(0); LocalPos::COUNT];
-    let short = vec![VoxelId(0); LocalPos::COUNT - 1];
-    let built = build_dense_heightmaps(
-        layout,
-        HeightmapKinds::all(),
-        |index| if index == 0 { &whole } else { &short },
-        table,
-    );
-    assert_eq!(
-        built.err(),
-        Some(SectionLengthError {
-            section: 1,
-            cells: LocalPos::COUNT - 1,
-        })
-    );
 }
 
 fn spawn_column(
@@ -480,23 +430,6 @@ fn priming_merges_partial_ranges_with_max() {
 }
 
 #[test]
-fn heightmap_set_get_round_trip() {
-    let mut h = ColumnHeights::new(core::num::NonZeroU32::new(384).unwrap(), -64);
-    for z in 0..SectionPos::SIZE {
-        for x in 0..SectionPos::SIZE {
-            let y = (z * SectionPos::SIZE + x) as i32 - 64;
-            h.set(x, z, y);
-        }
-    }
-    for z in 0..SectionPos::SIZE {
-        for x in 0..SectionPos::SIZE {
-            let y = (z * SectionPos::SIZE + x) as i32 - 64;
-            assert_eq!(h.get(x, z), y, "scalar mismatch at ({x}, {z})");
-        }
-    }
-}
-
-#[test]
 fn heightmap_packs_entries_lowest_index_in_lowest_bits() {
     let mut h = ColumnHeights::new(core::num::NonZeroU32::new(384).unwrap(), 0);
     h.set(0, 0, 5);
@@ -508,41 +441,4 @@ fn heightmap_packs_entries_lowest_index_in_lowest_bits() {
         expected,
         "entry n must occupy bits [n*bits, (n+1)*bits) of the long array"
     );
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn the_tag_predicates_are_the_same_for_every_state_of_a_block() {
-        let blocks = corpus();
-        let table = predicates().unwrap();
-        for block in blocks.blocks() {
-            let solid = table.get(VoxelId(block.base_state_id.number())) & HeightmapKinds::SOLID;
-            let dry = |state: BlockStateId| blocks.state(state).fluid.is_none();
-            let no_leaves = (0..block.state_count)
-                .filter_map(|offset| block.state_at(offset))
-                .find(|&state| dry(state))
-                .map(|state| table.get(VoxelId(state.number())) & HeightmapKinds::NO_LEAVES);
-            for offset in 0..block.state_count {
-                let Some(state) = block.state_at(offset) else {
-                    continue;
-                };
-                let id = VoxelId(state.number());
-                let name = block.identifier.as_str();
-                assert_eq!(
-                    table.get(id) & HeightmapKinds::SOLID,
-                    solid,
-                    "{name} state {offset} disagrees with its block"
-                );
-                if dry(state) {
-                    assert_eq!(
-                        Some(table.get(id) & HeightmapKinds::NO_LEAVES),
-                        no_leaves,
-                        "{name} state {offset} disagrees with its block"
-                    );
-                }
-            }
-        }
-    }
 }

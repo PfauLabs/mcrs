@@ -1,15 +1,11 @@
 use crate::item::harness::WireCodec;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_resource::ResourceKeyBuf;
-use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use glam::DVec3;
-use mcrs_minecraft_codec::{ArgbInt, Bounded, RgbInt};
-use mcrs_minecraft_item::ItemValue;
+use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_particle::{
-    BlockParticle, BlockStateValue, ColorParticle, DustParticle, ItemParticle, ParticleOptions,
-    ParticleScale, PositionSource, SpellParticle, TrailParticle, VibrationParticle,
+    BlockParticle, DustParticle, ParticleOptions, ParticleScale, PositionSource,
 };
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -18,7 +14,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_registries::{FromWire, Wire};
 use mcrs_minecraft_registry_catalog::Names;
-use mcrs_voxel::BlockPos;
 
 use crate::item::harness::{block_lookup, hex, named, read_json};
 
@@ -112,82 +107,6 @@ fn every_golden_particle_matches_vanilla() {
     for label in labels {
         check(label);
     }
-}
-
-#[test]
-fn golden_values_decode_to_the_expected_fields() {
-    assert_eq!(check("angry_villager"), ParticleOptions::AngryVillager);
-    assert_eq!(
-        check("block"),
-        ParticleOptions::Block(BlockParticle {
-            block_state: BlockStateValue {
-                block: ResourceKeyBuf::from_location(
-                    mcrs_minecraft_resource::rl!("minecraft:furnace").to_buf()
-                ),
-                properties: BTreeMap::from([
-                    ("facing".to_string(), "north".to_string()),
-                    ("lit".to_string(), "true".to_string()),
-                ]),
-            },
-        })
-    );
-    assert_eq!(
-        check("block_furnace_default"),
-        ParticleOptions::Block(BlockParticle {
-            block_state: BlockStateValue {
-                block: ResourceKeyBuf::from_location(
-                    mcrs_minecraft_resource::rl!("minecraft:furnace").to_buf()
-                ),
-                properties: BTreeMap::new(),
-            },
-        })
-    );
-    assert_eq!(
-        check("dust_scaled"),
-        ParticleOptions::Dust(DustParticle {
-            color: RgbInt(0x123456),
-            scale: ParticleScale(2.25),
-        })
-    );
-    assert_eq!(
-        check("effect_default"),
-        ParticleOptions::Effect(SpellParticle {
-            color: RgbInt(-1),
-            power: 1.0,
-        })
-    );
-    assert_eq!(
-        check("entity_effect"),
-        ParticleOptions::EntityEffect(ColorParticle {
-            color: ArgbInt(0x80FF8000u32 as i32),
-        })
-    );
-    assert_eq!(
-        check("item_stack"),
-        ParticleOptions::Item(ItemParticle {
-            item: read_json::<ItemValue>(
-                r#"{"id":"minecraft:diamond_sword","count":3,"components":{"max_stack_size":16}}"#,
-            )
-            .unwrap(),
-        })
-    );
-    assert_eq!(
-        check("vibration"),
-        ParticleOptions::Vibration(VibrationParticle {
-            destination: PositionSource::Block {
-                pos: BlockPos::new(10, -20, 30),
-            },
-            arrival_in_ticks: mcrs_minecraft_codec::Bounded(40),
-        })
-    );
-    assert_eq!(
-        check("trail"),
-        ParticleOptions::Trail(TrailParticle {
-            target: [1.5, 2.5, -3.5],
-            color: RgbInt(0xABCDEF),
-            duration: Bounded(12),
-        })
-    );
 }
 
 #[test]

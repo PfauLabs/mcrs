@@ -11,7 +11,7 @@ pub fn assets_dir() -> PathBuf {
         .join("assets")
 }
 
-pub fn corpus_path(relative: &str) -> PathBuf {
+pub(crate) fn corpus_path(relative: &str) -> PathBuf {
     match Path::new(relative).strip_prefix("minecraft").ok() {
         Some(below) => vanilla_dir().join(below),
         None => assets_dir().join(relative),

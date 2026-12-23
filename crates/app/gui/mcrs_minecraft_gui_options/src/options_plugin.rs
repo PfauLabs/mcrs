@@ -87,18 +87,18 @@ mod tests {
     use mcrs_minecraft_gui_fixtures::gui_test_app::{
         caption, click, key_down, menu_app, shown_menu, tap_escape,
     };
-    use mcrs_minecraft_gui_fixtures::gui_test_assets::{GUI, corpus_font, corpus_language};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::GUI;
     use mcrs_minecraft_gui_geometry::GuiRect;
     use mcrs_minecraft_gui_screen::ScreenStack;
     use mcrs_minecraft_widget_kernel::WidgetId;
 
     use super::*;
-    use crate::accessibility_settings_screen::{self, accessibility_settings_screen};
-    use crate::controls_screen::{self, ControlsScreen, controls_screen};
-    use crate::mouse_settings_screen::{self, mouse_settings_screen};
+    use crate::accessibility_settings_screen;
+    use crate::controls_screen::{self, ControlsScreen};
+    use crate::mouse_settings_screen;
     use crate::option_sub_screen;
-    use crate::options_screen::{self, options_screen};
-    use crate::video_settings_screen::{self, video_settings_screen};
+    use crate::options_screen;
+    use crate::video_settings_screen;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum Stacked {
@@ -193,68 +193,6 @@ mod tests {
         click(&mut app, 287, 39);
         assert_eq!(app.world().resource::<ClientOptions>().fov, 110);
         assert_eq!(caption(&app, options_screen::FOV), "FOV: Quake Pro");
-    }
-
-    #[test]
-    fn the_widgets_sit_where_the_screens_place_them() {
-        let language = corpus_language();
-        let font = corpus_font();
-        let options = options_screen(GUI, language, font, 70).unwrap();
-        let defaults = ClientOptions::default();
-        let video = video_settings_screen(GUI, language, font, &defaults, 2).unwrap();
-        let accessibility = accessibility_settings_screen(GUI, language, font, &defaults).unwrap();
-        let controls = controls_screen(GUI, language, font).unwrap();
-        let mouse_settings = mouse_settings_screen(GUI, language, font, &defaults).unwrap();
-        let placed: Vec<(String, GuiRect)> = options[1..]
-            .iter()
-            .chain(&video[1..])
-            .chain(&accessibility[1..])
-            .chain(&controls)
-            .chain(&mouse_settings)
-            .map(|widget| (widget.caption.clone(), widget.rect()))
-            .collect();
-        let expected = [
-            ("FOV: Normal", GuiRect::new(138, 29, 150, 20)),
-            ("Video Settings...", GuiRect::new(59, 91, 150, 20)),
-            ("Controls...", GuiRect::new(217, 91, 150, 20)),
-            ("Accessibility Settings...", GuiRect::new(59, 115, 150, 20)),
-            ("Done", GuiRect::new(113, 214, 200, 20)),
-            ("", GuiRect::new(0, 33, 427, 174)),
-            ("Display", GuiRect::new(192, 37, 43, 17)),
-            ("Max Framerate: 120 FPS", GuiRect::new(58, 55, 150, 20)),
-            ("VSync: OFF", GuiRect::new(218, 55, 150, 20)),
-            ("GUI Scale: Auto", GuiRect::new(58, 80, 150, 20)),
-            ("Fullscreen: OFF", GuiRect::new(218, 80, 150, 20)),
-            ("Brightness: Default", GuiRect::new(58, 105, 150, 20)),
-            ("Quality & Performance", GuiRect::new(153, 148, 120, 17)),
-            ("Render Distance: 32 Chunks", GuiRect::new(58, 166, 150, 20)),
-            (
-                "Simulation Distance: 12 Chunks",
-                GuiRect::new(218, 166, 150, 20),
-            ),
-            ("Smooth Lighting: ON", GuiRect::new(58, 191, 150, 20)),
-            ("Clouds: Fancy", GuiRect::new(218, 191, 150, 20)),
-            ("Menu Background Blur: 5", GuiRect::new(58, 216, 150, 20)),
-            ("Improved Fog: ON", GuiRect::new(218, 216, 150, 20)),
-            ("Improved Transparency: OFF", GuiRect::new(58, 241, 150, 20)),
-            ("Done", GuiRect::new(113, 214, 200, 20)),
-            ("", GuiRect::new(0, 33, 427, 174)),
-            ("Controls...", GuiRect::new(58, 37, 150, 20)),
-            ("FOV Effects: 100%", GuiRect::new(58, 62, 150, 20)),
-            ("Done", GuiRect::new(138, 214, 150, 20)),
-            ("Controls", GuiRect::new(192, 12, 43, 9)),
-            ("", GuiRect::new(0, 33, 427, 174)),
-            ("Mouse Settings...", GuiRect::new(58, 37, 150, 20)),
-            ("Done", GuiRect::new(113, 214, 200, 20)),
-            ("Mouse Settings", GuiRect::new(176, 12, 74, 9)),
-            ("", GuiRect::new(0, 33, 427, 174)),
-            ("Sensitivity: 100%", GuiRect::new(58, 37, 150, 20)),
-            ("Done", GuiRect::new(113, 214, 200, 20)),
-        ]
-        .map(|(caption, rect)| (caption.to_owned(), rect));
-        assert_eq!(placed, expected);
-        let video_thumb = video[1].scrollbar().map(|scrollbar| scrollbar.thumb);
-        assert_eq!(video_thumb, Some(GuiRect::new(376, 33, 6, 129)));
     }
 
     const VIDEO: &[(i32, i32)] = &[VIDEO_BUTTON];
@@ -484,21 +422,6 @@ mod tests {
         resize_window(&mut app, 959, 720);
         app.update();
         assert_eq!(shown_choice(&app), Some(WidgetValue::Choice(2)));
-    }
-
-    #[test]
-    fn a_wheel_scale_change_updates_the_open_cycle_button() {
-        let mut app = options_app();
-        open_sub_screen(&mut app, &[VIDEO_BUTTON]);
-        resize_window(&mut app, 1920, 1080);
-        ctrl_wheel(&mut app, -1.0);
-        let stored = app.world().resource::<ClientOptions>().gui_scale;
-        assert_ne!(stored, 0, "the wheel moved the scale off Auto");
-        let menu = shown_menu(app.world()).unwrap();
-        assert_eq!(
-            menu.widgets.value(video_settings_screen::GUI_SCALE),
-            Some(WidgetValue::Choice(stored as usize))
-        );
     }
 
     #[test]

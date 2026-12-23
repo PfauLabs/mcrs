@@ -103,11 +103,6 @@ impl NoiseRouter {
         RouterKey::new(self.build, self.world_seed)
     }
 
-    #[cfg(test)]
-    pub(crate) fn node_count(&self) -> usize {
-        self.program.len()
-    }
-
     #[must_use]
     #[inline]
     pub fn root_cell_bounds(&self, root: usize) -> CellBounds {

@@ -31,6 +31,5 @@ plugins, world generation, rendering, the GPU and window crates, the chat and
 command crates and the game protocol.
 
 ```sh
-cargo nextest run -p mcrs_minecraft_player_attributes
-cargo nextest run -p xtask
+cargo run -p xtask -- lint
 ```

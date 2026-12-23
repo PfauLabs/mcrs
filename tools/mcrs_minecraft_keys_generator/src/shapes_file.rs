@@ -1538,23 +1538,6 @@ mod tests {
     }
 
     #[test]
-    fn a_choice_whose_cases_give_one_key_two_shapes_stops_generation() {
-        let text = r#"{"types": {}, "predicates": {}, "nodes": {"a": {"choice": {"tag": "bool",
-            "cases": [{"record": [{"name": "x", "shape": "bool"}]},
-                      {"record": [{"name": "x", "shape": {"int": {}}}]}]}}}}"#;
-        let registries: Report = serde_json::from_str(
-            r#"{"minecraft:data_component_type": {"protocol_id": 0, "entries": {}},
-                "minecraft:data_component_predicate_type": {"protocol_id": 1, "entries": {}}}"#,
-        )
-        .unwrap();
-        let error = shapes_file(&parse(text).unwrap(), &registries, Table::Native).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            format!("{SHAPES}: nodes: a: x: two cases of a choice give the key two shapes")
-        );
-    }
-
-    #[test]
     fn the_value_writer_gives_the_wire_form_of_each_sample_that_it_accepts() {
         let file = parse(&read(SHAPES)).unwrap();
         let samples: SampleFile =

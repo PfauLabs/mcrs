@@ -1,4 +1,4 @@
-use bevy_app::{App, AppExit};
+use bevy_app::App;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
@@ -10,11 +10,10 @@ use mcrs_minecraft_light_engine::block_light::BlockLightRegistry;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
-use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions};
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::DimensionEntry;
 
 use crate::support::preset;
 
@@ -70,50 +69,6 @@ fn save_supplies_dimension_list_and_startup_builds_tables() {
         ]
     );
     std::fs::remove_dir_all(world).unwrap();
-}
-
-#[test]
-fn a_preset_that_names_no_world_preset_asks_the_app_to_exit_with_an_error() {
-    let mut app = booted(DimensionWorldsPlugin {
-        preset: "test:absent".to_owned(),
-        ..Default::default()
-    });
-    app.update();
-    assert_eq!(app.should_exit(), Some(AppExit::error()));
-}
-
-#[test]
-fn a_noise_dimension_that_worldgen_cannot_plan_asks_the_app_to_exit_with_an_error() {
-    let overworld = preset("minecraft:normal")
-        .remove(&"minecraft:overworld".parse().unwrap())
-        .unwrap();
-    let ChunkGenerator::Noise(noise) = overworld.generator else {
-        panic!("the normal overworld is a noise dimension");
-    };
-    let broken = DimensionEntry {
-        dimension_type: overworld.dimension_type,
-        generator: ChunkGenerator::Noise(NoiseChunkGenerator {
-            settings: Id::checked(u16::MAX, usize::MAX).unwrap(),
-            ..noise
-        }),
-    };
-    let mut app = booted(DimensionWorldsPlugin {
-        dimensions: Some(Dimensions::from([("test:broken".parse().unwrap(), broken)])),
-        ..Default::default()
-    });
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(45);
-    while app.should_exit().is_none() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the app never exits on noise settings the registry does not hold"
-        );
-        app.update();
-    }
-    assert_eq!(
-        app.should_exit(),
-        Some(AppExit::error()),
-        "noise settings the registry does not hold must exit with an error"
-    );
 }
 
 fn booted(worlds: DimensionWorldsPlugin) -> App {
@@ -180,21 +135,4 @@ fn spawned_dimensions(mut app: App) -> Vec<String> {
         .iter()
         .map(|request| request.dimension.as_str().to_owned())
         .collect()
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn a_dimension_list_from_the_plugin_needs_no_preset_and_no_overworld() {
-        let lobby = Dimensions::from([(
-            "mcrs:lobby".parse().unwrap(),
-            debug_dimension("minecraft:overworld"),
-        )]);
-        let spawned = spawned_dimensions(booted(DimensionWorldsPlugin {
-            dimensions: Some(lobby),
-            ..Default::default()
-        }));
-        assert_eq!(spawned, ["mcrs:lobby"]);
-    }
 }

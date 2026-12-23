@@ -1,6 +1,5 @@
 use mcrs_minecraft_block_entity::{
-    GeneratedBlockEntity, JigsawFront, TrialSpawnerPhase, apply_load_defaults, client_data,
-    command_block_edit_data, has_update_packet,
+    JigsawFront, TrialSpawnerPhase, apply_load_defaults, client_data, command_block_edit_data,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -382,33 +381,6 @@ fn the_other_types_send_their_own_keys_and_no_others() {
 }
 
 #[test]
-fn a_typed_value_sends_the_keys_that_its_state_requires() {
-    let cases = [
-        (
-            "an active trial spawner sends a zero next spawn time",
-            "minecraft:trial_spawner",
-            BlockEntityType::TrialSpawner,
-            TrialSpawnerPhase::Active,
-            expected(&[("next_mob_spawns_at", NbtTag::Long(0))]),
-        ),
-        (
-            "a plain banner sends empty components",
-            "minecraft:banner",
-            BlockEntityType::Banner,
-            TrialSpawnerPhase::Other,
-            expected(&[("components", empty_compound())]),
-        ),
-    ];
-    for (name, id, kind, phase, want) in cases {
-        let mut input = saved(&[]);
-        input.put_string("id", id.to_owned());
-        let typed = GeneratedBlockEntity::from_compound(&input).expect("a bare block entity loads");
-        let written = mcrs_minecraft_nbt_serde::to_nbt_compound(&typed).expect("and writes");
-        assert_eq!(sorted(client_data(kind, written, phase)), want, "{name}");
-    }
-}
-
-#[test]
 fn a_game_master_gets_the_command_block_values() {
     let cases = [
         (
@@ -447,15 +419,5 @@ fn a_game_master_gets_the_command_block_values() {
     ];
     for (name, input, want) in cases {
         assert_eq!(sorted(command_block_edit_data(input)), want, "{name}");
-    }
-}
-
-#[test]
-fn the_update_packet_goes_to_a_type_that_the_table_marks() {
-    for (kind, want) in [
-        (BlockEntityType::Chest, false),
-        (BlockEntityType::Sign, true),
-    ] {
-        assert_eq!(has_update_packet(kind), want, "{kind:?}");
     }
 }

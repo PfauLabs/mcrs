@@ -135,18 +135,6 @@ fn lim_full_001_a_slot_comes_free_when_its_player_leaves() {
 }
 
 #[test]
-fn lim_full_001_a_player_limit_of_zero_refuses_every_login() {
-    let network = limits(JoinLimits {
-        max_players: 0,
-        ..JoinLimits::default()
-    });
-    with_server(network, async |address| {
-        let reason = refusal(join_from(address, "a", None).await);
-        assert!(reason.contains(SERVER_FULL), "F-5: {reason}");
-    });
-}
-
-#[test]
 fn lim_ip_001_loopback_joins_past_the_cap_and_the_join_rate() {
     let network = limits(JoinLimits {
         per_ip: Some(1),

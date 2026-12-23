@@ -36,8 +36,7 @@ The executable uses the registry, block, item table and loot table crates withou
 Bevy and without the engine.
 
 ```sh
-cargo nextest run -p mcrs_minecraft_loot_validate
-cargo nextest run -p xtask
+cargo run -p xtask -- lint
 ```
 
 The checks follow LOOT-CTX-013 in `docs/spec/loot.md`.

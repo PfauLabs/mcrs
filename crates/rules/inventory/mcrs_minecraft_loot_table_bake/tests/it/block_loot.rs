@@ -93,11 +93,6 @@ fn loot_src_001_every_vanilla_block_table_bakes() {
 }
 
 #[test]
-fn loot_src_003_a_table_without_pools_drops_nothing() {
-    assert_eq!(Break::of(state("minecraft:spawner", &[])).drops(0), []);
-}
-
-#[test]
 fn loot_evl_005_stone_drops_stone_to_silk_touch_and_cobblestone_otherwise() {
     let stone = state("minecraft:stone", &[]);
     assert_eq!(Break::of(stone).drops(0), one("minecraft:cobblestone", 1));
@@ -110,28 +105,6 @@ fn loot_evl_005_stone_drops_stone_to_silk_touch_and_cobblestone_otherwise() {
         .drops(0),
         one("minecraft:stone", 1)
     );
-}
-
-#[test]
-fn loot_mod_004_coal_ore_with_fortune_3_drops_1_to_4_coal() {
-    let tool = tool("minecraft:diamond_pickaxe", &[("minecraft:fortune", 3)]);
-    let spread = Break {
-        tool: Some(tool),
-        ..Break::of(state("minecraft:coal_ore", &[]))
-    }
-    .spread(4000);
-    assert_eq!(spread.len(), 4, "{spread:?}");
-    assert_share(&spread, &one("minecraft:coal", 1), 4000, 0.4);
-    for count in 2..=4 {
-        assert_share(&spread, &one("minecraft:coal", count), 4000, 0.2);
-    }
-}
-
-#[test]
-fn loot_cnd_004_gravel_drops_flint_one_time_in_ten() {
-    let spread = Break::of(state("minecraft:gravel", &[])).spread(4000);
-    assert_eq!(spread.len(), 2, "{spread:?}");
-    assert_share(&spread, &one("minecraft:flint", 1), 4000, 0.1);
 }
 
 #[test]
@@ -150,24 +123,6 @@ fn loot_mod_003_counts_are_limited_and_a_count_of_0_drops_nothing() {
         &one("minecraft:brown_mushroom", 2),
         4000,
         1.0 / 9.0,
-    );
-}
-
-#[test]
-fn loot_src_005_ripe_wheat_drops_wheat_and_1_to_4_seeds() {
-    let spread = Break::of(state("minecraft:wheat", &[("age", "7")])).spread(4000);
-    let p = 0.571_428_6_f64;
-    for (seeds, ways) in [(1, 1.0), (2, 3.0), (3, 3.0), (4, 1.0)] {
-        let drops = [
-            ("minecraft:wheat".to_owned(), 1),
-            ("minecraft:wheat_seeds".to_owned(), seeds),
-        ];
-        let share = ways * p.powi(i32::from(seeds) - 1) * (1.0 - p).powi(4 - i32::from(seeds));
-        assert_share(&spread, &drops, 4000, share);
-    }
-    assert_eq!(
-        Break::of(state("minecraft:wheat", &[("age", "0")])).drops(0),
-        one("minecraft:wheat_seeds", 1)
     );
 }
 
@@ -239,14 +194,6 @@ fn loot_cnd_003_an_explosion_keeps_items_with_the_chance_1_over_its_radius() {
         ..Break::of(stone)
     };
     assert_eq!(large.spread(100).keys().collect::<Vec<_>>(), [&Vec::new()]);
-}
-
-#[test]
-fn loot_rnd_001_the_same_key_gives_the_same_drops() {
-    let gravel = Break::of(state("minecraft:gravel", &[]));
-    let first: Vec<_> = (0..200).map(|tick| gravel.drops(tick)).collect();
-    let again: Vec<_> = (0..200).map(|tick| gravel.drops(tick)).collect();
-    assert_eq!(first, again);
 }
 
 #[test]

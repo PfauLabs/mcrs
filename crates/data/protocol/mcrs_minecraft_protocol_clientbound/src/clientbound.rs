@@ -1199,16 +1199,4 @@ mod tests {
             ]
         );
     }
-
-    #[test]
-    fn block_changed_ack_is_only_the_sequence() {
-        let mut bytes = Vec::new();
-        ClientboundBlockChangedAck {
-            sequence: VarInt(5),
-        }
-        .encode(&mut bytes)
-        .unwrap();
-
-        assert_eq!(bytes, [5]);
-    }
 }

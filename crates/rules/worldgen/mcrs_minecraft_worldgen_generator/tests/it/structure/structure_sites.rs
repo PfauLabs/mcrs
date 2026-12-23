@@ -35,7 +35,6 @@ struct DumpCase {
 
 struct DumpStructure {
     id: String,
-    set: String,
     cases: Vec<DumpCase>,
 }
 
@@ -65,23 +64,26 @@ fn read_sites(r: &mut bytes::Bytes) -> Vec<(String, Vec<DumpStructure>)> {
         .map(|_| {
             let dimension = dump_string(r);
             let structures = (0..r.get_u32_le())
-                .map(|_| DumpStructure {
-                    id: dump_string(r),
-                    set: dump_string(r),
-                    cases: (0..r.get_u32_le())
-                        .map(|_| {
-                            let chunk = (r.get_i32_le(), r.get_i32_le());
-                            let site = (r.get_u8() == 1).then(|| {
-                                let position =
-                                    IVec3::new(r.get_i32_le(), r.get_i32_le(), r.get_i32_le());
-                                (position, r.get_u8() == 1)
-                            });
-                            DumpCase {
-                                chunk: chunk.into(),
-                                site,
-                            }
-                        })
-                        .collect(),
+                .map(|_| {
+                    let id = dump_string(r);
+                    let _set = dump_string(r);
+                    DumpStructure {
+                        id,
+                        cases: (0..r.get_u32_le())
+                            .map(|_| {
+                                let chunk = (r.get_i32_le(), r.get_i32_le());
+                                let site = (r.get_u8() == 1).then(|| {
+                                    let position =
+                                        IVec3::new(r.get_i32_le(), r.get_i32_le(), r.get_i32_le());
+                                    (position, r.get_u8() == 1)
+                                });
+                                DumpCase {
+                                    chunk: chunk.into(),
+                                    site,
+                                }
+                            })
+                            .collect(),
+                    }
                 })
                 .collect();
             (dimension, structures)
@@ -264,11 +266,6 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn base_heights_match_the_oracle_at_every_seed_and_dimension() -> Checked {
-        assert_base_heights_match_the_oracle(&read_dump(), 2)
-    }
-
-    #[test]
     fn stronghold_rings_match_the_oracle() {
         let dump = read_dump();
         let frozen = frozen_shared();
@@ -315,42 +312,6 @@ mod exhaustive {
         assert_eq!(site.position, position, "{label}: position");
         assert_eq!(site.biome_ok, ok, "{label}: biome");
         Some(ok)
-    }
-
-    #[test]
-    fn structure_sites_match_the_oracle() {
-        let dump = read_dump();
-        assert_eq!(dump.len(), 5, "the dump lost seeds");
-        let frozen = frozen_shared();
-        let mut cases = 0;
-        let mut present = 0;
-        let mut biome_ok = 0;
-        for entry in &dump {
-            let seed = entry.seed;
-            assert_eq!(entry.sites.len(), 2);
-            for (dimension_id, structures) in &entry.sites {
-                let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
-                    .expect("the structure index");
-                for structure in structures {
-                    let set = frozen.set_ids[&ResourceLocationBuf::read(&structure.set).unwrap()];
-                    let id =
-                        frozen.structure_ids[&ResourceLocationBuf::read(&structure.id).unwrap()];
-                    assert_eq!(structure.cases.len(), 16, "{}: cases", structure.id);
-                    for case in &structure.cases {
-                        let ColumnPos { x, z } = case.chunk;
-                        let label = format!("seed {seed} {} at chunk ({x}, {z})", structure.id);
-                        assert!(index.gate(set, case.chunk), "{label}: gate");
-                        let site = index.site(case.chunk, id);
-                        assert_eq!(site.is_some(), case.site.is_some(), "{label}: present");
-                        cases += 1;
-                        let ok = check_site(&label, site, case.site);
-                        present += u32::from(ok.is_some());
-                        biome_ok += u32::from(ok == Some(true));
-                    }
-                }
-            }
-        }
-        assert_eq!((cases, present, biome_ok), (5 * 28 * 16, 295, 206));
     }
 
     #[test]

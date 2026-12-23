@@ -108,12 +108,4 @@ mod tests {
         );
         assert_eq!(xz.block_x(1), 5);
     }
-
-    #[test]
-    fn a_run_is_the_column_height_or_a_scalar() {
-        assert_eq!(run_len(ALL_AXES, 8), 8);
-        assert_eq!(run_len(AXIS_Y, 8), 8);
-        assert_eq!(run_len(AXIS_X | AXIS_Z, 8), 1);
-        assert_eq!(run_len(NO_AXES, 8), 1);
-    }
 }

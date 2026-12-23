@@ -194,7 +194,7 @@ pub struct Nested {
     pub generator: Option<Generator>,
 }
 
-pub struct StepFeature {
+pub(crate) struct StepFeature {
     pub name: String,
     pub nested: Nested,
 }

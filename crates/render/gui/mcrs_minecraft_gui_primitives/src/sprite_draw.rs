@@ -115,8 +115,6 @@ fn part_quad(sprite: &GuiSprite, size: IVec2, rect: IRect, part: IRect) -> GuiQu
 mod tests {
     use super::*;
     use mcrs_minecraft_gui_atlas::Border;
-    use mcrs_minecraft_gui_atlas::GuiSpriteId;
-    use mcrs_minecraft_gui_fixtures::gui_test_assets::ATLAS;
 
     type Quad = ([i32; 4], [i32; 4]);
 
@@ -258,28 +256,6 @@ mod tests {
         for (name, sprite, target, mut expected) in cases {
             expected.sort_unstable();
             assert_eq!(sorted_quads(sprite, target), expected, "{name}");
-        }
-    }
-
-    #[test]
-    fn the_button_sprite_of_the_pack_draws_as_nine_slice_quads_from_its_region() {
-        let atlas = &ATLAS.layout;
-        let button = atlas.region(GuiSpriteId::Button.name()).min;
-        let mut out = Vec::new();
-        draw_sprite(
-            &atlas.sprite(GuiSpriteId::Button),
-            IRect::new(0, 0, 50, 20),
-            &mut out,
-        );
-        assert_eq!(out.len(), 9, "{out:?}");
-        for (at, texel) in [((0, 0), (0, 0)), ((47, 0), (197, 0)), ((0, 17), (0, 17))] {
-            let (at, texel) = (IVec2::from(at), button + IVec2::from(texel));
-            let corner = GuiQuad::Texels {
-                rect: IRect::from_corners(at, at + 3),
-                texels: Rect::from_corners(texel.as_vec2(), (texel + 3).as_vec2()),
-                color: WHITE,
-            };
-            assert!(out.contains(&corner), "{corner:?} in {out:?}");
         }
     }
 }

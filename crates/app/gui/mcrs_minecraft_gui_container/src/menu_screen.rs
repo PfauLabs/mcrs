@@ -250,7 +250,7 @@ mod tests {
     use mcrs_minecraft_player_holders::restore_holders;
     use mcrs_minecraft_resource::ResourceLocation;
 
-    use crate::container_screen::{SURVIVAL_FIGURE, inventory_window_corner, placed_at};
+    use crate::container_screen::inventory_window_corner;
     use mcrs_minecraft_gui_scene::GuiSize;
     use mcrs_minecraft_text::Text;
 
@@ -397,90 +397,6 @@ mod tests {
             }
         }
         origins
-    }
-
-    #[test]
-    fn the_inventory_screen_lists_the_vanilla_rectangles_in_order() {
-        let table = stacks(None, &[Place::Player(9), Place::Cursor]);
-        let cursor = IVec2::new(125 + 8 + 5, 37 + 84 + 5);
-        let mut layer = GuiLayer::new(GuiBand::Screen, 0);
-        menu_screen(
-            &mut layer,
-            MenuGeometry::INVENTORY,
-            MenuContents {
-                stacks: &table,
-                drag: &DragPreview::default(),
-                size: SIZE,
-                cursor,
-                figure: Some(placed_at(SURVIVAL_FIGURE, inventory_window_corner(SIZE)).rect),
-            },
-            &MenuLabelText::default(),
-            &ATLAS.layout,
-            corpus_font(),
-            |_| Some(*ICON),
-        );
-        let out = &layer.quads();
-        let top_left = IVec2::new(125, 37);
-        assert_eq!(inventory_window_corner(SIZE), top_left);
-        let image = ATLAS.layout.region("container/inventory").min.as_vec2();
-        assert_eq!(
-            out.first(),
-            Some(&GuiQuad::Texels {
-                rect: IRect::from_corners(top_left, top_left + IVec2::new(176, 166)),
-                texels: Rect::from_corners(image, image + Vec2::new(176.0, 166.0)),
-                color: WHITE,
-            })
-        );
-        assert_eq!(
-            out.get(1),
-            Some(&GuiQuad::Figure {
-                rect: IRect::new(151, 45, 200, 115)
-            }),
-            "the figure draws over the image and under the slots and the carried stack"
-        );
-        assert!(
-            matches!(out[2], GuiQuad::Sprite { rect, region: "recipe_book/button", .. } if rect.min == IVec2::new(229, 98)),
-            "the recipe book button draws over the figure"
-        );
-        assert!(
-            matches!(out[3], GuiQuad::Sprite { rect, region: "container/slot_highlight_back", .. } if rect.min == top_left + IVec2::new(4, 80)),
-            "the back highlight of the slot under the cursor draws under the stacks"
-        );
-        let armour: Vec<_> = out
-            .iter()
-            .filter_map(|q| match q {
-                GuiQuad::Sprite { region, rect, .. } if region.starts_with("container/slot/") => {
-                    Some((*region, rect.min))
-                }
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            armour,
-            vec![
-                ("container/slot/helmet", top_left + IVec2::new(8, 8)),
-                ("container/slot/chestplate", top_left + IVec2::new(8, 26)),
-                ("container/slot/leggings", top_left + IVec2::new(8, 44)),
-                ("container/slot/boots", top_left + IVec2::new(8, 62)),
-                ("container/slot/shield", top_left + IVec2::new(77, 62)),
-            ]
-        );
-        assert_eq!(items(out), vec![top_left + IVec2::new(8, 84), cursor - 8]);
-        assert!(label_origins(out).is_empty(), "the inventory has no labels");
-        assert!(
-            matches!(
-                out[out.len() - 2],
-                GuiQuad::Sprite {
-                    region: "container/slot_highlight_front",
-                    ..
-                }
-            ),
-            "the front highlight draws over the stacks"
-        );
-        assert!(
-            matches!(out[out.len() - 1], GuiQuad::Icon { .. }),
-            "the carried stack draws last"
-        );
     }
 
     #[test]

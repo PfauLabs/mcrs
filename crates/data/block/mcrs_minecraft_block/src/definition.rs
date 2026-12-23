@@ -128,7 +128,7 @@ pub struct BlockEntry {
 }
 
 impl BlockEntry {
-    pub fn owns(&self, id: BlockStateId) -> bool {
+    fn owns(&self, id: BlockStateId) -> bool {
         id.number() >= self.base_state_id.number()
             && id.number() - self.base_state_id.number() < self.state_count
     }

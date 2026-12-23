@@ -31,7 +31,7 @@ impl Registered for McrsGameRule {
 impl McrsGameRule {
     #[expect(clippy::too_many_lines, reason = "one arm per custom game rule")]
     #[must_use]
-    pub const fn definition(self) -> &'static GameRuleDefinition {
+    pub(crate) const fn definition(self) -> &'static GameRuleDefinition {
         match self {
             Self::QuasiConnectivity => &GameRuleDefinition {
                 category: GameRuleCategory::Updates,

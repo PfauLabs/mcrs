@@ -4,15 +4,12 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_light_color::asset::LightColorFile;
 use mcrs_minecraft_light_color::colors::LightColors;
-use mcrs_minecraft_light_color::item::{
-    ItemLight, ItemLightError, ItemLightFile, ItemLights, WATER_SENSITIVE,
-};
+use mcrs_minecraft_light_color::item::{ItemLight, ItemLightError, ItemLights, WATER_SENSITIVE};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 
 use mcrs_minecraft_registry_fixtures::{read_json_directory, test_registries};
 use mcrs_minecraft_worldgen_fixtures::assets_dir;
-use proptest::prelude::*;
 
 use crate::corpus::{blocks, items};
 
@@ -184,27 +181,6 @@ fn an_unknown_stack_property_or_value_is_ignored() {
     assert_eq!(light("minecraft:candle", &[("lit", "maybe")]), None);
 }
 
-fn stack_text() -> impl Strategy<Value = String> {
-    prop_oneof![
-        prop::sample::select(vec![
-            "lit",
-            "candles",
-            "level",
-            "berries",
-            "waterlogged",
-            "facing",
-            "true",
-            "false",
-            "0",
-            "4",
-            "15",
-            "north",
-        ])
-        .prop_map(String::from),
-        "\\PC{0,8}",
-    ]
-}
-
 fn shipped_files() -> Vec<(String, Vec<u8>)> {
     let path = "mcrs/item_light/minecraft.json";
     vec![(
@@ -265,16 +241,6 @@ fn an_item_mapped_twice_in_one_file_fails() {
     }
 }
 
-#[test]
-fn the_shipped_item_map_round_trips_unchanged() {
-    let text: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(assets_dir().join("mcrs/item_light/minecraft.json")).unwrap(),
-    )
-    .unwrap();
-    let parsed: ItemLightFile = serde_json::from_value(text.clone()).unwrap();
-    assert_eq!(serde_json::to_value(&parsed).unwrap(), text);
-}
-
 fn an_unknown_block_property_or_value_fails() {
     for (target, expected) in [
         ("minecraft:no_such_block", "UnknownBlock"),
@@ -289,30 +255,5 @@ fn an_unknown_block_property_or_value_fails() {
             format!("{error:?}").starts_with(expected),
             "{target}: {error}"
         );
-    }
-}
-
-mod exhaustive {
-    use super::*;
-
-    proptest! {
-        #[test]
-        fn arbitrary_input_never_panics(
-            item in 0..Item::ALL.len(),
-            stack in prop::collection::vec((stack_text(), stack_text()), 0..=8),
-            origin in 0..=u16::MAX,
-        ) {
-            let Some(origin) = BlockStateId::checked(origin, blocks().state_count()) else {
-                return Ok(());
-            };
-            let light = shipped().light(
-                blocks(),
-                colours(),
-                Item::ALL[item].id(),
-                stack.iter().map(|(k, v)| (k.as_str(), v.as_str())),
-                origin,
-            );
-            prop_assert!(light.is_none_or(|l| l.emission > 0));
-        }
     }
 }

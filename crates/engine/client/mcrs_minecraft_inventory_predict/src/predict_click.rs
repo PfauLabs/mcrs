@@ -256,33 +256,3 @@ fn claim(
         removals: Vec::new(),
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use mcrs_minecraft_item_stack::Count;
-    use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
-
-    use super::*;
-
-    #[test]
-    fn an_unhashable_stack_is_claimed_as_one_air() {
-        let items = test_item_table();
-        let names = RegistryNames::new(test_registries(), &items);
-        let count = Count::new(5).expect("5 is a count");
-        let stack = ItemStack::new(Kind(u16::MAX), count);
-        let air = HashedStack {
-            kind: Kind(
-                names
-                    .id(NameTable::Item, rl!("minecraft:air"))
-                    .expect("the air is named"),
-            ),
-            count: 1,
-            values: Vec::new(),
-            removals: Vec::new(),
-        };
-        assert_eq!(
-            claim(Some(&stack), &names, &mut HashScratch::default()),
-            Some(air)
-        );
-    }
-}

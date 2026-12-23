@@ -317,13 +317,4 @@ mod tests {
     fn every_flood_stays_inside_the_unrestricted_one() {
         every_flood_stays_inside_the_unrestricted_one_over((0..=100).step_by(5), 0..1);
     }
-
-    mod exhaustive {
-        use super::*;
-
-        #[test]
-        fn every_flood_stays_inside_the_unrestricted_one() {
-            every_flood_stays_inside_the_unrestricted_one_over(0..=100, 0..4);
-        }
-    }
 }

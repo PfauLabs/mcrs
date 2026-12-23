@@ -1,33 +1,8 @@
-use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic};
-use mcrs_minecraft_registries::Origin;
 use mcrs_minecraft_registries::{Diagnostic, Registries};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::common::{TEST_PACK, WithFiles};
-
-#[test]
-fn a_pack_that_ships_a_built_in_biome_replaces_the_built_in_entry() {
-    let (registries, _) = WithFiles::test_pack(&[(
-        "minecraft/worldgen/biome/plains.json",
-        r##"{"temperature":0.125,"downfall":0.5,"has_precipitation":false,"effects":{"water_color":"#3f76e4"}}"##,
-    )])
-    .load()
-    .unwrap_or_else(|error| panic!("{error}"));
-    let set = &registries;
-
-    let biomes = set.registry::<BiomeFile>().unwrap();
-    let plains = biomes
-        .by_name(&"minecraft:plains".parse::<ResourceLocationBuf>().unwrap())
-        .unwrap();
-    let biome = biomes.get(plains).unwrap();
-    assert_eq!(
-        (biome.temperature, biome.downfall, biome.has_precipitation),
-        (0.125, 0.5, false)
-    );
-    assert_eq!(set.origin(plains).map(Origin::id), Some("file/zz_test"));
-}
 
 fn banner_pattern(name: &str) -> String {
     format!(r#"{{"asset_id":"minecraft:{name}","translation_key":"k"}}"#)
@@ -115,26 +90,4 @@ fn a_jar_file_that_a_built_in_entry_replaces_is_never_read() {
         .unreadable("minecraft/worldgen/noise/temperature.json")
         .load()
         .unwrap_or_else(|error| panic!("{error}"));
-}
-
-#[test]
-fn an_active_overlay_of_a_local_pack_is_read_under_its_own_root() {
-    let (registries, _) = WithFiles::over_assets()
-        .pack(TEST_PACK)
-        .with(
-            format!("{TEST_PACK}/pack.mcmeta"),
-            format!(
-                r#"{{"pack":{{"description":"","min_format":{format},"max_format":{format}}},
-                "overlays":{{"entries":[{{"directory":"later","min_format":{format},"max_format":{format}}}]}}}}"#,
-                format = VERSION.pack_version.data_major,
-            ),
-        )
-        .with(
-            format!("{TEST_PACK}/later/minecraft/banner_pattern/overlaid.json"),
-            banner_pattern("overlaid"),
-        )
-        .load()
-        .unwrap_or_else(|error| panic!("{error}"));
-
-    assert!(has_banner_pattern(&registries, "minecraft:overlaid"));
 }

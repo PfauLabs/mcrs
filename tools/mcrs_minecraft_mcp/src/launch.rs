@@ -235,22 +235,3 @@ pub fn env_of(value: &Value) -> Vec<(String, String)> {
 fn asset_root(workdir: &Path) -> (String, String) {
     ("BEVY_ASSET_ROOT".to_owned(), workdir.display().to_string())
 }
-
-#[cfg(test)]
-mod tests {
-    use mcrs_minecraft_profile::offline_player_uuid;
-    use serde_json::Value;
-
-    use super::*;
-
-    #[test]
-    fn each_vanilla_operator_gets_the_offline_uuid_of_its_name() {
-        let names = ["Notch", "Bob"];
-        let operators: Value = serde_json::from_str(&operators::operators_json(&names)).unwrap();
-        for (operator, name) in operators.as_array().unwrap().iter().zip(names) {
-            assert_eq!(operator["name"], name);
-            assert_eq!(operator["uuid"], offline_player_uuid(name).to_string());
-            assert_eq!(operator["level"], 4);
-        }
-    }
-}

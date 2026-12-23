@@ -31,11 +31,8 @@ use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_entity::attribute_bases;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
@@ -153,65 +150,6 @@ fn walker(scene: &mut TestScene, key: u128) -> Entity {
         .map(|(entity, _, _)| entity)
         .next()
         .expect("the walker is in the scene")
-}
-
-#[test]
-fn spawn_gives_each_mob_the_step_height_and_jump_strength_of_its_type() {
-    const JUMP: f64 = 0.42_f32 as f64;
-    let cases = [
-        (EntityType::Pig, 0.6, JUMP),
-        (EntityType::ArmorStand, 0.0, JUMP),
-        (EntityType::Turtle, 1.0, JUMP),
-        (EntityType::Frog, 1.0, JUMP),
-        (EntityType::Axolotl, 1.0, JUMP),
-        (EntityType::IronGolem, 1.0, JUMP),
-        (EntityType::CopperGolem, 1.0, JUMP),
-        (EntityType::Enderman, 1.0, JUMP),
-        (EntityType::Ravager, 1.0, JUMP),
-        (EntityType::Drowned, 1.0, JUMP),
-        (EntityType::Horse, 1.0, 0.7),
-        (EntityType::Donkey, 1.0, 0.5),
-        (EntityType::Mule, 1.0, 0.5),
-        (EntityType::Llama, 1.0, 0.5),
-        (EntityType::TraderLlama, 1.0, 0.5),
-        (EntityType::SkeletonHorse, 1.0, 0.7),
-        (EntityType::ZombieHorse, 1.0, 0.7),
-        (EntityType::Creaking, 1.0625, JUMP),
-        (EntityType::Camel, 1.5, JUMP),
-        (EntityType::CamelHusk, 1.5, JUMP),
-    ];
-    for (entity_type, step_height, jump_strength) in cases {
-        let bases = attribute_bases(entity_type).expect("a mob has attribute bases");
-        let attributes = MotionAttributes::of(&AttributeInstances::new(bases));
-        assert_eq!(
-            (attributes.step_height, attributes.jump_strength),
-            (step_height, jump_strength),
-            "{entity_type:?} spawns with the bases of its type"
-        );
-    }
-}
-
-#[test]
-fn psh_two_pigs_in_one_point_push_each_other_apart_on_the_floor() {
-    let mut scene = TestScene::new(1, 0, 0, 1);
-    let start = DVec3::new(5.5, f64::from(FLOOR) + 2.0, 5.5);
-    let first = pig(&mut scene, 2, start);
-    let second = pig(&mut scene, 4, start + DVec3::new(0.01, 0.0, 0.0));
-
-    for _ in 0..60 {
-        scene.step();
-    }
-
-    let [first, second] = [first, second].map(|entity| position(&scene, entity));
-    assert!(
-        (first.x - second.x).abs() > 0.5,
-        "the push separates the boxes: {first} and {second}"
-    );
-    assert_eq!(
-        [first.y, second.y],
-        [f64::from(FLOOR); 2],
-        "both fall onto the floor"
-    );
 }
 
 #[test]

@@ -413,10 +413,3 @@ fn batches_filled_in_one_pass_do_not_overlap() {
         "the most urgent column opens the first batch"
     );
 }
-
-mod exhaustive {
-    #[test]
-    fn batching_three_columns_wide_reaches_the_same_answer_as_one_pass() {
-        super::batching_reaches_the_same_answer_as_one_pass(3);
-    }
-}

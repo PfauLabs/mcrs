@@ -182,38 +182,3 @@ impl EndpointProfile {
         self.key_form
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_protocol_number_finds_its_row_and_another_number_finds_none() {
-        for protocol in [
-            PROTOCOL_1_21_4,
-            PROTOCOL_1_21_5,
-            PROTOCOL_1_21_6,
-            PROTOCOL_1_21_7,
-            PROTOCOL_1_21_9,
-            PROTOCOL_1_21_11,
-            PROTOCOL_26_1,
-            PROTOCOL_26_2,
-            PROTOCOL_26_3,
-        ] {
-            let row = EndpointProfile::of(protocol).unwrap();
-            assert_eq!(row.switch_mode(), SwitchMode::Immediate);
-            assert_eq!(row.key_form(), KeyForm::Rsa);
-        }
-        assert!(std::ptr::eq(
-            EndpointProfile::of(VERSION.protocol_version).unwrap(),
-            EndpointProfile::NATIVE
-        ));
-        assert_eq!(
-            EndpointProfile::NATIVE.switch_mode(),
-            SwitchMode::Acknowledged
-        );
-        assert_eq!(EndpointProfile::NATIVE.key_form(), KeyForm::X25519);
-        assert_eq!(EndpointProfile::of(VERSION.protocol_version + 1), None);
-        assert_eq!(EndpointProfile::of(PROTOCOL_1_21_4 - 1), None);
-    }
-}

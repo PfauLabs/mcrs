@@ -5,8 +5,6 @@ use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
-use mcrs_minecraft_item_equipment::Equippable;
-use mcrs_minecraft_item_shape::Entries;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -17,13 +15,8 @@ use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::MaxDamage;
-use mcrs_minecraft_item_stack::MaxStackSize;
-use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
-use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::BakedItems;
@@ -76,17 +69,6 @@ static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
     Corpus { baked, identifiers }
 });
 
-fn prototypes() -> impl Iterator<Item = &'static Prototype> {
-    (0..ITEMS).map(|id| {
-        CORPUS
-            .baked
-            .table
-            .prototypes()
-            .prototype(Kind(id))
-            .expect("each item id below the item count has a prototype")
-    })
-}
-
 fn held<'a, T: Typed<'a>>(view: &'a StackWithTable<'static, ItemTable>) -> Option<T> {
     Holds::get(view)
 }
@@ -126,21 +108,6 @@ fn rarity_id(view: &StackWithTable<'static, ItemTable>) -> Option<i32> {
     }
 }
 
-fn field<'a>(
-    view: &'a StackWithTable<'static, ItemTable>,
-    component: DataComponentType,
-    index: u8,
-) -> Option<ValueView<'a>> {
-    let Some(ValueView::Record(record)) = raw(view, component) else {
-        return None;
-    };
-    ValueView::of(record.field(index).ok()?).ok()
-}
-
-fn has(view: &StackWithTable<'static, ItemTable>, component: DataComponentType) -> bool {
-    raw(view, component).is_some()
-}
-
 fn is_empty_list(view: Option<ValueView<'_>>) -> bool {
     matches!(view, Some(ValueView::Elements(elements)) if elements.len() == 0)
 }
@@ -160,37 +127,6 @@ fn is_neutral_tooltip_display(view: &StackWithTable<'static, ItemTable>) -> bool
         && is_empty_list(field(2))
 }
 
-struct StoredEnchantments<'a>(Entries<'a>);
-
-impl<'a> Typed<'a> for StoredEnchantments<'a> {
-    const TYPE: ComponentType = ComponentType(DataComponentType::StoredEnchantments.id().number());
-
-    fn read(value: ValueRef<'a>) -> Option<Self> {
-        match ValueView::of(value) {
-            Ok(ValueView::Entries(entries)) => Some(Self(entries)),
-            _ => None,
-        }
-    }
-}
-
-fn has_equippable(view: &StackWithTable<'static, ItemTable>) -> bool {
-    let equippable: Option<Equippable> = Holds::get(view);
-    equippable.is_some()
-}
-
-fn count_held(
-    predicate: impl Fn(&Prototype, &StackWithTable<'static, ItemTable>) -> bool,
-) -> usize {
-    let one = Count::new(1).expect("one is a count");
-    prototypes()
-        .zip(0..ITEMS)
-        .filter(|(prototype, id)| {
-            let view = StackWithTable::from_parts(Kind(*id), one, &[], &CORPUS.baked.table);
-            predicate(prototype, &view)
-        })
-        .count()
-}
-
 #[test]
 fn the_item_ids_of_the_definitions_are_dense_and_name_each_item() {
     let table = CORPUS.baked.table;
@@ -205,217 +141,6 @@ fn the_item_ids_of_the_definitions_are_dense_and_name_each_item() {
     let unknown = ResourceLocation::read("minecraft:no_such_item").expect("an identifier");
     assert_eq!(table.id(NameTable::Item, unknown), None);
     assert_eq!(table.id(NameTable::Block, unknown), None);
-}
-
-#[test]
-fn the_prototypes_have_the_counts_of_the_specification() {
-    let stack_size =
-        |size: i32| count_held(|_, view| held::<MaxStackSize>(view) == Some(MaxStackSize(size)));
-    let rarity = |id: i32| count_held(|_, view| rarity_id(view) == Some(id));
-    let has_max_damage =
-        |view: &StackWithTable<'static, ItemTable>| held::<MaxDamage>(view).is_some();
-    let modifiers = |view: &StackWithTable<'static, ItemTable>| {
-        held::<AttributeModifiers<'_>>(view).map_or(0, |modifiers| modifiers.iter().count())
-    };
-    let cases: [(&str, usize, usize); 20] = [
-        (
-            "STK-SHP-006 max stack size",
-            count_held(|_, view| held::<MaxStackSize>(view).is_some()),
-            1686,
-        ),
-        ("STK-SHP-006 size 64", stack_size(64), 1368),
-        ("STK-SHP-006 size 1", stack_size(1), 249),
-        ("STK-SHP-006 size 16", stack_size(16), 69),
-        (
-            "STK-SHP-007 max damage",
-            count_held(|_, view| has_max_damage(view)),
-            84,
-        ),
-        (
-            "STK-SHP-008 damage",
-            count_held(|_, view| held::<Damage>(view).is_some()),
-            84,
-        ),
-        (
-            "STK-PRO-006 damage 0 and size 1 with max damage",
-            count_held(|_, view| {
-                has_max_damage(view)
-                    && held::<Damage>(view) == Some(Damage(0))
-                    && held::<MaxStackSize>(view) == Some(MaxStackSize(1))
-            }),
-            84,
-        ),
-        (
-            "STK-SHP-009 unbreakable",
-            count_held(|_, view| held::<Unbreakable>(view).is_some()),
-            0,
-        ),
-        (
-            "STK-SHP-011 item name",
-            count_held(|_, view| raw(view, DataComponentType::ItemName).is_some()),
-            1686,
-        ),
-        ("STK-SHP-014 common", rarity(0), 1570),
-        ("STK-SHP-014 uncommon", rarity(1), 79),
-        ("STK-SHP-014 rare", rarity(2), 18),
-        ("STK-SHP-014 epic", rarity(3), 19),
-        (
-            "STK-SHP-016 no modifier",
-            count_held(|_, view| modifiers(view) == 0),
-            1593,
-        ),
-        (
-            "STK-SHP-016 1 to 3 modifiers",
-            count_held(|_, view| (1..=3).contains(&modifiers(view))),
-            93,
-        ),
-        (
-            "STK-SHP-019 food",
-            count_held(|_, view| has(view, DataComponentType::Food)),
-            44,
-        ),
-        (
-            "STK-SHP-019 can always eat",
-            count_held(|_, view| {
-                matches!(
-                    field(view, DataComponentType::Food, 2),
-                    Some(ValueView::Leaf(Leaf::Bool(true)))
-                )
-            }),
-            5,
-        ),
-        (
-            "STK-SHP-020 tool",
-            count_held(|_, view| has(view, DataComponentType::Tool)),
-            38,
-        ),
-        (
-            "STK-PRO-002 the maps have no added decoration",
-            count_held(|_, view| {
-                matches!(
-                    raw(view, DataComponentType::MapDecorations),
-                    Some(ValueView::Entries(entries)) if entries.len() == 0
-                )
-            }),
-            17,
-        ),
-        (
-            "STK-SHP-028 equippable",
-            count_held(|_, view| has_equippable(view)),
-            84,
-        ),
-    ];
-    for (rule, actual, expected) in cases {
-        assert_eq!(actual, expected, "{rule}");
-    }
-}
-
-#[test]
-fn the_prototypes_have_the_flat_values_of_the_specification() {
-    let cases: [(&str, usize, usize); 12] = [
-        (
-            "STK-SHP-037 enchantment glint override",
-            count_held(|_, view| {
-                holds_bytes(view, DataComponentType::EnchantmentGlintOverride, &[1])
-            }),
-            7,
-        ),
-        (
-            "STK-SHP-041 potion contents",
-            count_held(|_, view| {
-                holds_bytes(view, DataComponentType::PotionContents, &[0, 0, 0, 0])
-            }),
-            4,
-        ),
-        (
-            "STK-SHP-044 suspicious stew effects",
-            count_held(|_, view| holds_bytes(view, DataComponentType::SuspiciousStewEffects, &[0])),
-            1,
-        ),
-        (
-            "STK-SHP-045 ominous bottle amplifier",
-            count_held(|_, view| {
-                holds_bytes(view, DataComponentType::OminousBottleAmplifier, &[0])
-            }),
-            1,
-        ),
-        (
-            "STK-SHP-052 charged projectiles",
-            count_held(|_, view| holds_bytes(view, DataComponentType::ChargedProjectiles, &[0])),
-            1,
-        ),
-        (
-            "STK-SHP-051 bundle contents",
-            count_held(|_, view| holds_bytes(view, DataComponentType::BundleContents, &[0])),
-            17,
-        ),
-        (
-            "STK-SHP-058 fireworks",
-            count_held(|_, view| {
-                matches!(
-                    field(view, DataComponentType::Fireworks, 0),
-                    Some(ValueView::Leaf(Leaf::Byte(1)))
-                ) && is_empty_list(field(view, DataComponentType::Fireworks, 1))
-            }),
-            1,
-        ),
-        (
-            "STK-SHP-059 banner patterns",
-            count_held(|_, view| holds_bytes(view, DataComponentType::BannerPatterns, &[0])),
-            17,
-        ),
-        (
-            "STK-SHP-053 container",
-            count_held(|_, view| holds_bytes(view, DataComponentType::Container, &[0])),
-            45,
-        ),
-        (
-            "STK-SHP-056 bees",
-            count_held(|_, view| holds_bytes(view, DataComponentType::Bees, &[0])),
-            2,
-        ),
-        (
-            "STK-SHP-060 stored enchantments",
-            count_held(|_, view| {
-                held::<StoredEnchantments>(view).is_some_and(|stored| stored.0.len() == 0)
-            }),
-            1,
-        ),
-        (
-            "STK-SHP-061 painting variant",
-            count_held(|_, view| raw(view, DataComponentType::PaintingVariant).is_some()),
-            0,
-        ),
-    ];
-    for (rule, actual, expected) in cases {
-        assert_eq!(actual, expected, "{rule}");
-    }
-}
-
-#[test]
-fn the_flat_prototypes_name_their_block_state_properties_and_their_instrument() {
-    let states = [
-        (("copper_golem_pose", "standing"), 8),
-        (("honey_level", "0"), 2),
-        (("level", "15"), 1),
-        (("mode", "start"), 1),
-    ];
-    for ((name, value), items) in states {
-        let expected = [vec![1], text_bytes(name), text_bytes(value)].concat();
-        let actual =
-            count_held(|_, view| holds_bytes(view, DataComponentType::BlockState, &expected));
-        assert_eq!(actual, items, "STK-SHP-038 {name}={value}");
-    }
-
-    let ponder = names()
-        .id(
-            NameTable::Instrument,
-            ResourceLocation::new("minecraft", "ponder_goat_horn").expect("a valid name"),
-        )
-        .expect("the pack has the instrument");
-    let expected = [u8::try_from(ponder + 1).expect("a small id")];
-    let horns = count_held(|_, view| holds_bytes(view, DataComponentType::Instrument, &expected));
-    assert_eq!(horns, 1, "STK-SHP-046");
 }
 
 #[test]

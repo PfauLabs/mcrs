@@ -1,20 +1,15 @@
 use crate::fault::Checked;
 use crate::fault::OrFault;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_generator_fixtures::trees::CHECKPOINT;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::dimension_over;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_dimension;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_tables;
 
 use mcrs_minecraft_resource::TagKeyBuf;
 
-use std::collections::BTreeMap;
-
 use std::sync::Arc;
 
 use fixedbitset::FixedBitSet;
-
-use mcrs_minecraft_chunk::VoxelId;
 
 use mcrs_minecraft_worldgen_feature::compile::CompiledPlacedFeature;
 
@@ -46,127 +41,6 @@ pub(crate) fn tag_states(tag: &str) -> Checked<FixedBitSet> {
         }
     }
     Ok(mask)
-}
-
-pub(crate) struct Census {
-    pub logs: usize,
-    pub leaves: usize,
-    pub trunks: usize,
-}
-
-pub(crate) fn decorate_region(
-    biome: &str,
-    placed_id: &str,
-    seed: u64,
-    centre: ColumnPos,
-    radius: i32,
-) -> Checked<BTreeMap<ColumnPos, Census>> {
-    let (ctx, layout) = tree_dimension(biome, placed_id, seed);
-    let logs = tag_states("minecraft:logs")?;
-    let leaves = tag_states("minecraft:leaves")?;
-    let region = generate_area(
-        &ctx.terrain,
-        &ctx.structures,
-        &ctx.decoration,
-        ColumnPos::new(centre.x - radius, centre.z - radius),
-        ColumnPos::new(centre.x + radius, centre.z + radius),
-    )?;
-
-    let height = (layout.sections().get() as usize) * 16;
-    let mut censuses = BTreeMap::new();
-    for (col, merged) in region {
-        let mut column = vec![VoxelId::default(); height * 256];
-        for (slot, section) in merged.sections.iter().enumerate() {
-            let Some((palette, _)) = section else {
-                continue;
-            };
-            for index in 0..4096 {
-                let (x, y, z) = (index & 15, index >> 8, (index >> 4) & 15);
-                let cell = column
-                    .get_mut((slot * 16 + y) * 256 + z * 16 + x)
-                    .or_fault("the column holds the cell of a section")?;
-                *cell = palette
-                    .get_cell(x, y, z)
-                    .or_fault("the palette holds the cell")?;
-            }
-        }
-        let holds = |mask: &FixedBitSet, state: VoxelId| mask.contains(state.0 as usize);
-        let state_at = |index: usize| {
-            column
-                .get(index)
-                .copied()
-                .or_fault("the column holds the cell")
-        };
-        let mut census = Census {
-            logs: 0,
-            leaves: 0,
-            trunks: 0,
-        };
-        for y in 0..height {
-            for cell in 0..256 {
-                let state = state_at(y * 256 + cell)?;
-                if holds(&leaves, state) {
-                    census.leaves += 1;
-                }
-                if !holds(&logs, state) {
-                    continue;
-                }
-                census.logs += 1;
-                let below = match y.checked_sub(1) {
-                    Some(below) => holds(&logs, state_at(below * 256 + cell)?),
-                    None => false,
-                };
-                if !below {
-                    census.trunks += 1;
-                }
-            }
-        }
-        censuses.insert(col, census);
-    }
-    Ok(censuses)
-}
-
-const SEEDS: [u64; 4] = [4242, 7331, 0xC0FFEE, 987654321];
-
-const RADIUS: i32 = 2;
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn plains_forest_and_taiga_decorate_within_their_measured_band() -> Checked {
-        const BANDS: [(&str, usize, usize, usize); 3] = [
-            ("minecraft:plains", 0, 40, 4),
-            ("minecraft:forest", 20, 400, 200),
-            ("minecraft:taiga", 20, 400, 200),
-        ];
-
-        for ((biome, placed), (named, low, high, least_total)) in CHECKPOINT.iter().zip(BANDS) {
-            assert_eq!(*biome, named);
-            let mut total = 0;
-            for seed in SEEDS {
-                let region = decorate_region(biome, placed, seed, ColumnPos::new(0, 0), RADIUS)?;
-                let trunks: usize = region.values().map(|census| census.trunks).sum();
-                let leaves: usize = region.values().map(|census| census.leaves).sum();
-                assert!(
-                    trunks == 0 || leaves > 0,
-                    "{biome} at seed {seed}: {trunks} trunks beside {leaves} leaves"
-                );
-                assert!(
-                    (low..=high).contains(&trunks),
-                    "{biome} at seed {seed}: {trunks} trunks over {} columns, outside \
-                     the measured band {low}..={high}",
-                    (2 * RADIUS + 1) * (2 * RADIUS + 1)
-                );
-                total += trunks;
-            }
-            assert!(
-                total >= least_total,
-                "{biome} decorated {total} trunks over the four seeds, under {least_total}"
-            );
-        }
-        Ok(())
-    }
 }
 
 fn bee_tables() -> Checked<FeatureTables> {

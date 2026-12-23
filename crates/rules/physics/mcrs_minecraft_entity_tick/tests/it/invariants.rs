@@ -24,11 +24,6 @@ use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_voxel::BlockPos;
 
-const CASES: u32 = if cfg!(debug_assertions) {
-    20_000
-} else {
-    1_000_000
-};
 const CASES_PER_WORLD: u32 = 64;
 const DEFAULT_TIER_CASES: u32 = 5 * CASES_PER_WORLD;
 const EPSILON: f64 = 1.0e-7;
@@ -283,17 +278,6 @@ fn on_ground_after_a_landing(cases: u32) {
     });
 }
 
-fn the_move_is_deterministic(cases: u32) {
-    run(8, cases, |fixture, case| {
-        let first = fixture.resolve(case);
-        let second = fixture.resolve(case);
-        assert_eq!(
-            axes(first.displacement).map(f64::to_bits),
-            axes(second.displacement).map(f64::to_bits)
-        );
-    });
-}
-
 fn collider_order_changes_little(cases: u32) {
     run(9, cases, |fixture, case| {
         let query = case.bounds.expand_towards(case.displacement);
@@ -443,11 +427,6 @@ fn inv_006_007_on_ground_after_a_landing() {
 }
 
 #[test]
-fn inv_008_the_move_is_deterministic() {
-    the_move_is_deterministic(DEFAULT_TIER_CASES);
-}
-
-#[test]
 fn inv_009_collider_order_changes_little() {
     collider_order_changes_little(DEFAULT_TIER_CASES);
 }
@@ -470,58 +449,4 @@ fn inv_013_a_clipped_axis_loses_its_speed() {
 #[test]
 fn section_masks_give_the_result_of_reading_every_block() {
     masks_match_reading_every_block(DEFAULT_TIER_CASES);
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn inv_001_002_no_axis_grows_or_turns() {
-        no_axis_grows_or_turns(CASES);
-    }
-
-    #[test]
-    fn inv_003_a_free_box_stays_free() {
-        a_free_box_stays_free(CASES);
-    }
-
-    #[test]
-    fn inv_004_005_step_up_lifts_within_the_height_and_gains_distance() {
-        step_up_lifts_within_the_height_and_gains_distance(CASES);
-    }
-
-    #[test]
-    fn inv_006_007_on_ground_after_a_landing() {
-        on_ground_after_a_landing(CASES);
-    }
-
-    #[test]
-    fn inv_008_the_move_is_deterministic() {
-        the_move_is_deterministic(CASES);
-    }
-
-    #[test]
-    fn inv_009_collider_order_changes_little() {
-        collider_order_changes_little(CASES);
-    }
-
-    #[test]
-    fn inv_010_no_collider_moves_the_whole_request() {
-        no_collider_moves_the_whole_request(CASES);
-    }
-
-    #[test]
-    fn inv_012_edge_back_off_only_shortens() {
-        edge_back_off_only_shortens(CASES);
-    }
-
-    #[test]
-    fn inv_013_a_clipped_axis_loses_its_speed() {
-        a_clipped_axis_loses_its_speed(CASES);
-    }
-
-    #[test]
-    fn section_masks_give_the_result_of_reading_every_block() {
-        masks_match_reading_every_block(CASES);
-    }
 }

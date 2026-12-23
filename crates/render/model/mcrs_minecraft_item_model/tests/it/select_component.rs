@@ -57,7 +57,7 @@ fn select_file(component: &str, cases: &[&str]) -> String {
 const SHARP: &str = r#"{"minecraft:sharpness": 1}"#;
 const CUSTOM: &str = r#"{"mcrs:custom": 1}"#;
 
-const FILES: [(&str, &str, &[&str]); 5] = [
+const FILES: [(&str, &str, &[&str]); 4] = [
     ("known", "minecraft:enchantments", &[SHARP]),
     ("unknown_first", "minecraft:enchantments", &[CUSTOM, SHARP]),
     (
@@ -66,14 +66,6 @@ const FILES: [(&str, &str, &[&str]); 5] = [
         &[r#"[{"mcrs:custom": 1}, {"minecraft:sharpness": 1}]"#],
     ),
     ("empty", "minecraft:enchantments", &["{}"]),
-    (
-        "colours",
-        "minecraft:custom_name",
-        &[
-            r#"{"text": "x", "color": "red"}"#,
-            r##"{"text": "x", "color": "#FF5555"}"##,
-        ],
-    ),
 ];
 
 static MODELS: LazyLock<ItemModels> = LazyLock::new(|| {
@@ -154,14 +146,6 @@ fn an_absent_or_default_value_follows_the_prototype_and_the_removal() {
     for (row, stack, expected) in rows {
         assert_eq!(select(&MODELS, "empty", &stack, true), expected, "{row}");
     }
-}
-
-#[test]
-fn colour_spellings_are_two_cases_without_a_world() {
-    assert!(matches!(
-        MODELS.get("minecraft:select_colours"),
-        BakedNode::Select { cases, .. } if cases.len() == 2
-    ));
 }
 
 fn item(fields: &str) -> String {

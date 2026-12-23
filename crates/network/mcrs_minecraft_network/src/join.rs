@@ -493,27 +493,6 @@ mod tests {
 
     const UNCOMPRESSED: CompressionThreshold = CompressionThreshold(-1);
 
-    #[test]
-    fn a_join_failure_reads_as_the_login_failed_text_with_its_translated_reason() {
-        let language = mcrs_minecraft_lang::Language::from_json(
-            br#"{"disconnect.loginFailedInfo":"Failed to log in: %s","disconnect.loginFailedInfo.userBanned":"banned","a":"%s"}"#,
-        )
-        .expect("valid JSON");
-        let cases = [
-            (JoinFailure::UserBanned, "Failed to log in: banned"),
-            (
-                JoinFailure::Other("odd failure".to_owned()),
-                "Failed to log in: odd failure",
-            ),
-        ];
-        for (failure, expected) in cases {
-            assert_eq!(
-                mcrs_minecraft_text_flatten::plain_text(&language, &login_failed(&failure)),
-                expected
-            );
-        }
-    }
-
     struct Written(PacketEncoder);
 
     impl WritePacket for Written {

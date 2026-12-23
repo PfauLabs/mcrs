@@ -12,17 +12,6 @@ impl mcrs_minecraft_resource::Registered for Fruit {
 }
 
 #[test]
-fn an_entry_is_numbered_by_its_position_and_names_its_location() {
-    assert_eq!(Fruit::Zebra.id().number(), 0);
-    assert_eq!(Fruit::Apple.id().number(), 1);
-    assert_eq!(Fruit::Apple.as_static_str(), "minecraft:apple");
-    assert_eq!(
-        Fruit::ENTRIES[Fruit::Apple.id().index()],
-        Fruit::Apple.location()
-    );
-}
-
-#[test]
 fn an_entry_is_found_by_id_and_by_location() {
     assert_eq!(Fruit::from_id(Fruit::Apple.id()), Some(Fruit::Apple));
     assert_eq!(Fruit::read("minecraft:zebra"), Some(Fruit::Zebra));

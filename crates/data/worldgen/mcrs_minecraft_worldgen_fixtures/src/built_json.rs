@@ -3,11 +3,7 @@ use mcrs_minecraft_worldgen_builtin as builtin;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-pub fn built_template_pools() -> BTreeMap<ResourceLocationBuf, Vec<u8>> {
-    built_json("template_pool")
-}
-
-pub fn built_biomes() -> BTreeMap<ResourceLocationBuf, Vec<u8>> {
+fn built_biomes() -> BTreeMap<ResourceLocationBuf, Vec<u8>> {
     encoded(builtin::biomes().unwrap_or_else(|error| panic!("{error}")))
 }
 

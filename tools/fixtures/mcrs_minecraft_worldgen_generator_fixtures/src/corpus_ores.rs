@@ -19,7 +19,7 @@ use mcrs_minecraft_registry_fixtures::biome_registry;
 
 const BIOME: &str = "minecraft:badlands";
 
-pub fn ore_tables() -> (FeatureTables, Vec<String>) {
+pub(crate) fn ore_tables() -> (FeatureTables, Vec<String>) {
     let corpus = corpus_features();
 
     let mut named: Vec<String> = Vec::new();
@@ -57,13 +57,13 @@ pub(crate) fn one_biome_registry() -> Registries {
     .unwrap()
 }
 
-pub fn ore_biomes() -> mcrs_minecraft_worldgen_seed_map::ColumnBiomes {
+pub(crate) fn ore_biomes() -> mcrs_minecraft_worldgen_seed_map::ColumnBiomes {
     crate::fill_contexts::column_biomes(&mcrs_minecraft_biome::source::BiomeSource::Fixed {
         biome: mcrs_minecraft_registry_fixtures::biome_id(&one_biome_registry(), BIOME).unwrap(),
     })
 }
 
-pub fn ore_program(tables: &FeatureTables) -> FeatureProgram {
+pub(crate) fn ore_program(tables: &FeatureTables) -> FeatureProgram {
     let program = build_program(tables, corpus_features(), &one_biome_registry(), 0);
     assert!(
         program.slot_of(0).is_some(),

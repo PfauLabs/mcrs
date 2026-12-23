@@ -50,16 +50,9 @@ struct Key {
     rule: Rule,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum UpdatePacket {
-    Absent,
-    Present,
-}
-
 #[derive(Clone, Copy)]
 struct Row {
     sent: &'static [Key],
-    update_packet: UpdatePacket,
 }
 
 const fn saved(name: &'static str) -> Key {
@@ -97,14 +90,11 @@ const fn one_of(name: &'static str, choices: Choices) -> Key {
     }
 }
 
-const fn row(sent: &'static [Key], update_packet: UpdatePacket) -> Row {
-    Row {
-        sent,
-        update_packet,
-    }
+const fn row(sent: &'static [Key]) -> Row {
+    Row { sent }
 }
 
-const NONE: Row = row(&[], UpdatePacket::Absent);
+const NONE: Row = row(&[]);
 
 const ROTATIONS: Choices = Choices {
     default: "NONE",
@@ -119,225 +109,171 @@ const STRUCTURE_MODES: Choices = Choices {
     others: &["SAVE", "LOAD", "CORNER"],
 };
 
-const SIGN: Row = row(
-    &[
-        always("front_text", Fill::SignText),
-        always("back_text", Fill::SignText),
-        always("is_waxed", Fill::Byte(0)),
-        saved_true("allow_op_features"),
-    ],
-    UpdatePacket::Present,
-);
+const SIGN: Row = row(&[
+    always("front_text", Fill::SignText),
+    always("back_text", Fill::SignText),
+    always("is_waxed", Fill::Byte(0)),
+    saved_true("allow_op_features"),
+]);
 
 const ROWS: &[(BlockEntityType, Row)] = &[
     (BlockEntityType::Sign, SIGN),
     (BlockEntityType::HangingSign, SIGN),
     (
         BlockEntityType::MobSpawner,
-        row(
-            &[
-                always("Delay", Fill::Short(20)),
-                always("MinSpawnDelay", Fill::ShortOfInt(200)),
-                always("MaxSpawnDelay", Fill::ShortOfInt(800)),
-                always("SpawnCount", Fill::ShortOfInt(4)),
-                always("MaxNearbyEntities", Fill::ShortOfInt(6)),
-                always("RequiredPlayerRange", Fill::ShortOfInt(16)),
-                always("SpawnRange", Fill::ShortOfInt(4)),
-                saved("SpawnData"),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            always("Delay", Fill::Short(20)),
+            always("MinSpawnDelay", Fill::ShortOfInt(200)),
+            always("MaxSpawnDelay", Fill::ShortOfInt(800)),
+            always("SpawnCount", Fill::ShortOfInt(4)),
+            always("MaxNearbyEntities", Fill::ShortOfInt(6)),
+            always("RequiredPlayerRange", Fill::ShortOfInt(16)),
+            always("SpawnRange", Fill::ShortOfInt(4)),
+            saved("SpawnData"),
+        ]),
     ),
-    (
-        BlockEntityType::CreakingHeart,
-        row(&[saved("creaking")], UpdatePacket::Present),
-    ),
+    (BlockEntityType::CreakingHeart, row(&[saved("creaking")])),
     (
         BlockEntityType::Piston,
-        row(
-            &[
-                always("blockState", Fill::AirState),
-                always("facing", Fill::Byte(0)),
-                always("progress", Fill::Float(0.0)),
-                always("extending", Fill::Byte(0)),
-                always("source", Fill::Byte(0)),
-            ],
-            UpdatePacket::Absent,
-        ),
+        row(&[
+            always("blockState", Fill::AirState),
+            always("facing", Fill::Byte(0)),
+            always("progress", Fill::Float(0.0)),
+            always("extending", Fill::Byte(0)),
+            always("source", Fill::Byte(0)),
+        ]),
     ),
     (
         BlockEntityType::Beacon,
-        row(
-            &[
-                Key {
-                    name: "Levels",
-                    rule: Rule::Unread(Fill::Int(0)),
-                },
-                saved("primary_effect"),
-                saved("secondary_effect"),
-                saved("CustomName"),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            Key {
+                name: "Levels",
+                rule: Rule::Unread(Fill::Int(0)),
+            },
+            saved("primary_effect"),
+            saved("secondary_effect"),
+            saved("CustomName"),
+        ]),
     ),
     (
         BlockEntityType::Skull,
-        row(
-            &[
-                saved("profile"),
-                saved("note_block_sound"),
-                saved("custom_name"),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            saved("profile"),
+            saved("note_block_sound"),
+            saved("custom_name"),
+        ]),
     ),
     (
         BlockEntityType::Banner,
-        row(
-            &[
-                always("components", Fill::Compound),
-                saved("patterns"),
-                saved("CustomName"),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            always("components", Fill::Compound),
+            saved("patterns"),
+            saved("CustomName"),
+        ]),
     ),
     (
         BlockEntityType::StructureBlock,
-        row(
-            &[
-                Key {
-                    name: "name",
-                    rule: Rule::Location,
-                },
-                always("author", Fill::Str("")),
-                always("metadata", Fill::Str("")),
-                clamped("posX", -48, 48, 0),
-                clamped("posY", -48, 48, 1),
-                clamped("posZ", -48, 48, 0),
-                clamped("sizeX", 0, 48, 0),
-                clamped("sizeY", 0, 48, 0),
-                clamped("sizeZ", 0, 48, 0),
-                one_of("rotation", ROTATIONS),
-                one_of("mirror", MIRRORS),
-                one_of("mode", STRUCTURE_MODES),
-                always("ignoreEntities", Fill::Byte(1)),
-                always("strict", Fill::Byte(0)),
-                always("powered", Fill::Byte(0)),
-                always("showair", Fill::Byte(0)),
-                always("showboundingbox", Fill::Byte(1)),
-                always("integrity", Fill::Float(1.0)),
-                always("seed", Fill::Long(0)),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            Key {
+                name: "name",
+                rule: Rule::Location,
+            },
+            always("author", Fill::Str("")),
+            always("metadata", Fill::Str("")),
+            clamped("posX", -48, 48, 0),
+            clamped("posY", -48, 48, 1),
+            clamped("posZ", -48, 48, 0),
+            clamped("sizeX", 0, 48, 0),
+            clamped("sizeY", 0, 48, 0),
+            clamped("sizeZ", 0, 48, 0),
+            one_of("rotation", ROTATIONS),
+            one_of("mirror", MIRRORS),
+            one_of("mode", STRUCTURE_MODES),
+            always("ignoreEntities", Fill::Byte(1)),
+            always("strict", Fill::Byte(0)),
+            always("powered", Fill::Byte(0)),
+            always("showair", Fill::Byte(0)),
+            always("showboundingbox", Fill::Byte(1)),
+            always("integrity", Fill::Float(1.0)),
+            always("seed", Fill::Long(0)),
+        ]),
     ),
     (
         BlockEntityType::EndGateway,
-        row(
-            &[
-                always("Age", Fill::Long(0)),
-                saved("exit_portal"),
-                saved_true("ExactTeleport"),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            always("Age", Fill::Long(0)),
+            saved("exit_portal"),
+            saved_true("ExactTeleport"),
+        ]),
     ),
-    (
-        BlockEntityType::Conduit,
-        row(&[saved("Target")], UpdatePacket::Present),
-    ),
+    (BlockEntityType::Conduit, row(&[saved("Target")])),
     (
         BlockEntityType::Jigsaw,
-        row(
-            &[
-                always("name", Fill::Str("minecraft:empty")),
-                always("target", Fill::Str("minecraft:empty")),
-                always("pool", Fill::Str("minecraft:empty")),
-                always("final_state", Fill::Str("minecraft:air")),
-                Key {
-                    name: "joint",
-                    rule: Rule::Joint,
-                },
-                always("placement_priority", Fill::Int(0)),
-                always("selection_priority", Fill::Int(0)),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            always("name", Fill::Str("minecraft:empty")),
+            always("target", Fill::Str("minecraft:empty")),
+            always("pool", Fill::Str("minecraft:empty")),
+            always("final_state", Fill::Str("minecraft:air")),
+            Key {
+                name: "joint",
+                rule: Rule::Joint,
+            },
+            always("placement_priority", Fill::Int(0)),
+            always("selection_priority", Fill::Int(0)),
+        ]),
     ),
     (
         BlockEntityType::Campfire,
-        row(&[always("Items", Fill::List)], UpdatePacket::Present),
+        row(&[always("Items", Fill::List)]),
     ),
     (
         BlockEntityType::Shelf,
-        row(
-            &[
-                always("Items", Fill::List),
-                always("align_items_to_bottom", Fill::Byte(0)),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            always("Items", Fill::List),
+            always("align_items_to_bottom", Fill::Byte(0)),
+        ]),
     ),
     (
         BlockEntityType::BrushableBlock,
-        row(
-            &[
-                Key {
-                    name: "hit_direction",
-                    rule: Rule::HitDirection,
-                },
-                saved("item"),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            Key {
+                name: "hit_direction",
+                rule: Rule::HitDirection,
+            },
+            saved("item"),
+        ]),
     ),
     (
         BlockEntityType::DecoratedPot,
-        row(&[saved("sherds"), saved("item")], UpdatePacket::Present),
+        row(&[saved("sherds"), saved("item")]),
     ),
     (
         BlockEntityType::TrialSpawner,
-        row(
-            &[
-                Key {
-                    name: "next_mob_spawns_at",
-                    rule: Rule::Active(Fill::Long(0)),
-                },
-                saved("spawn_data"),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            Key {
+                name: "next_mob_spawns_at",
+                rule: Rule::Active(Fill::Long(0)),
+            },
+            saved("spawn_data"),
+        ]),
     ),
     (
         BlockEntityType::Vault,
-        row(
-            &[always("shared_data", Fill::Compound)],
-            UpdatePacket::Present,
-        ),
+        row(&[always("shared_data", Fill::Compound)]),
     ),
     (
         BlockEntityType::TestBlock,
-        row(
-            &[
-                always("mode", Fill::Str("fail")),
-                always("message", Fill::Str("")),
-                always("powered", Fill::Byte(0)),
-            ],
-            UpdatePacket::Present,
-        ),
+        row(&[
+            always("mode", Fill::Str("fail")),
+            always("message", Fill::Str("")),
+            always("powered", Fill::Byte(0)),
+        ]),
     ),
     (
         BlockEntityType::TestInstanceBlock,
-        row(
-            &[always("data", Fill::InstanceData), saved("errors")],
-            UpdatePacket::Present,
-        ),
+        row(&[always("data", Fill::InstanceData), saved("errors")]),
     ),
-    (
-        BlockEntityType::CopperGolemStatue,
-        row(&[], UpdatePacket::Present),
-    ),
+    (BlockEntityType::CopperGolemStatue, row(&[])),
 ];
 
 const fn find_row(mut rows: &[(BlockEntityType, Row)], kind: BlockEntityType) -> Row {
@@ -402,11 +338,6 @@ impl JigsawFront {
             JigsawFront::Horizontal
         }
     }
-}
-
-#[must_use]
-pub fn has_update_packet(kind: BlockEntityType) -> bool {
-    row_of(kind).update_packet == UpdatePacket::Present
 }
 
 enum Number {

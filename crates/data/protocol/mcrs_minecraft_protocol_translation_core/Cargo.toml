@@ -21,7 +21,6 @@ glam.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_core.workspace = true
 mcrs_test_alloc.workspace = true
 proptest.workspace = true
 serde.workspace = true

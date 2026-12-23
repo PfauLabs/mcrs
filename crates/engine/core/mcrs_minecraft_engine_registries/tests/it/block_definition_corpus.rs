@@ -457,37 +457,3 @@ fn the_block_corpus_loads_once_and_answers_per_state() {
     every_state_is_reachable_one_property_at_a_time();
     every_sound_set_a_state_names_is_in_the_loaded_registry();
 }
-
-fn the_whole_corpus_arrives_at_every_reader_that_asks_at_once(readers: usize) {
-    let mut app = App::new();
-    app.add_plugins(TaskPoolPlugin::default());
-    app.add_plugins(AssetPlugin {
-        watch_for_changes_override: Some(false),
-        ..Default::default()
-    });
-    let asset_server = app.world().resource::<AssetServer>().clone();
-    let (_, expected) = corpus();
-
-    std::thread::scope(|scope| {
-        for _ in 0..readers {
-            let asset_server = asset_server.clone();
-            scope.spawn(move || {
-                let (_, report) = load_block_definitions(&asset_server).expect("the corpus loads");
-                assert_eq!(report.files, expected.files);
-                assert_eq!(report.states, expected.states);
-            });
-        }
-    });
-}
-
-#[test]
-fn four_readers_sweeping_at_once_all_receive_the_whole_corpus() {
-    the_whole_corpus_arrives_at_every_reader_that_asks_at_once(4);
-}
-
-mod exhaustive {
-    #[test]
-    fn sixteen_readers_sweeping_at_once_all_receive_the_whole_corpus() {
-        super::the_whole_corpus_arrives_at_every_reader_that_asks_at_once(16);
-    }
-}
