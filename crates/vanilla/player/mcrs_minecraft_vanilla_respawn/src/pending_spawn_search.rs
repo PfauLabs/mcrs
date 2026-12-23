@@ -1,9 +1,11 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
+use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_player_flow::TeleportOrdered;
 use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest};
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -35,6 +37,12 @@ pub(crate) fn apply_pending_spawn_search(
         player.insert(PendingSpawnSearch);
     }
     Ok(())
+}
+
+pub(crate) fn cancel_spawn_search(ordered: On<TeleportOrdered>, mut commands: Commands) {
+    if let Ok(mut player) = commands.get_entity(ordered.player) {
+        player.try_remove::<PendingSpawnSearch>();
+    }
 }
 
 pub(crate) fn finish_spawn_searches(

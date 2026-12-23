@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
@@ -50,6 +51,12 @@ impl SwingOrder {
 pub struct TeleportOrder {
     pub to: ResourceKeyBuf<DimensionKey>,
     pub arrival: Arrival,
+}
+
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeleportOrdered {
+    #[event_target]
+    pub player: Entity,
 }
 
 #[derive(Message, Clone, Debug)]
@@ -124,6 +131,7 @@ pub fn teleport(
                 to,
                 arrival,
             });
+        world.trigger(TeleportOrdered { player });
         return Ok(());
     }
     if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
@@ -139,6 +147,7 @@ pub fn teleport(
         return Err(DimensionChangeError::NoArrivalState);
     }
     world.write_message(PlayerRequest::place(player, arrival));
+    world.trigger(TeleportOrdered { player });
     Ok(())
 }
 

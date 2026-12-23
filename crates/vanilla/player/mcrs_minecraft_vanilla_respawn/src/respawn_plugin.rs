@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_player_flow::InboundPlayerSpawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::TickSet;
 
-use crate::pending_spawn_search::{PendingSpawnSearch, finish_spawn_searches};
+use crate::pending_spawn_search::{PendingSpawnSearch, cancel_spawn_search, finish_spawn_searches};
 use crate::prepare_joins::{
     JoinDistance, JoinPreparation, begin_preparations, cancel_preparations, load_preparations,
     place_preparations, release_entered,
@@ -30,6 +30,7 @@ impl Plugin for RespawnPlugin {
             .add_message::<RespawnCommand>()
             .add_message::<RespawnRequest>()
             .add_observer(on_client_command)
+            .add_observer(cancel_spawn_search)
             .add_systems(
                 Update,
                 (
