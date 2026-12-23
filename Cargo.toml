@@ -60,7 +60,7 @@ base64 = "0.22.1"
 bitfield-struct = "0.12.1"
 crc32c = "0.6.8"
 derive_more = "2.0.1"
-flate2 = "1.1.5"
+flate2 = { version = "1.1.5", default-features = false, features = ["zlib-rs"] }
 png = "0.18.1"
 snap = "1.1.1"
 thiserror = "2.0.17"

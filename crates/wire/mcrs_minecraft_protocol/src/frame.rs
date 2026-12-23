@@ -17,7 +17,7 @@ const MIN_INFLATE_STEP: usize = 4096;
 
 const MIN_DEFLATE_STEP: usize = 4096;
 
-const COMPRESSION_LEVEL: u32 = 4;
+const COMPRESSION_LEVEL: u32 = 5;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, From, Into)]
 pub struct CompressionThreshold(pub i32);

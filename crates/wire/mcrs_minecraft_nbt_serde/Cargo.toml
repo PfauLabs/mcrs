@@ -15,7 +15,7 @@ serde.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_wire.workspace = true
 
-flate2 = "1.1"
+flate2.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
