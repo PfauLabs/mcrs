@@ -14,7 +14,7 @@ mod packet_delivery;
 mod tick_wake;
 
 pub use column_views::ColumnViews;
-pub use dim_lifecycle::receive_dim_lifecycle;
+pub use dim_lifecycle::{disconnect_players, receive_dim_lifecycle};
 pub use dim_outputs::{forget_departures, receive_dim_outputs};
 #[cfg(feature = "world-access")]
 pub use muxer_link::TileDeltaLog;

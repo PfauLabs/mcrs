@@ -8,8 +8,9 @@ use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_bridge::{Departing, DisconnectProtocolPlugin};
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_dimension::WorldSave;
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, WorldSave};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
 use mcrs_minecraft_engine_registries::install_item_table;
@@ -87,6 +88,7 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
     install_item_table(app.world_mut(), test_item_table()).unwrap();
     app.add_plugins((
+        DisconnectProtocolPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
@@ -430,4 +432,74 @@ fn pld_dth_006_a_dead_player_picks_up_no_item_entity() {
         .map(|count| count.get())
         .collect();
     assert_eq!(lying, [3]);
+}
+
+#[derive(Clone, Copy, Debug)]
+enum AtClose {
+    Inside,
+    Arriving,
+}
+
+#[test]
+fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
+    for at_close in [AtClose::Inside, AtClose::Arriving] {
+        let mut server = start(&[OVERWORLD, THE_END]);
+        let uuid = Uuid::new_v4();
+        let anchor = join(&mut server, uuid, &file(&[at(0, Item::Stone, 5)]));
+        send(&mut server, anchor, pick_up(36, 0));
+        server.ticks(anchor, 2);
+        server.connect(anchor);
+        let player = server.player(anchor);
+        let world = server.world();
+        assert_eq!(cursor(world, player), [at(0, Item::Stone, 5)]);
+
+        let closing = match at_close {
+            AtClose::Inside => server.dim,
+            AtClose::Arriving => {
+                let transform = *world.get::<Transform>(player).unwrap();
+                world
+                    .resource_mut::<Messages<ChangeDimensionRequest>>()
+                    .write(ChangeDimensionRequest {
+                        player,
+                        to: THE_END.0.parse().unwrap(),
+                        transform,
+                        cause: DimensionChangeCause::Travel,
+                    });
+                label_of(&server.app, THE_END.0)
+            }
+        };
+        let save_dir = std::env::temp_dir().join(format!("mcrs-inventory-close-{uuid}"));
+        std::fs::create_dir_all(&save_dir).unwrap();
+        server
+            .world_in(closing)
+            .insert_resource(WorldSave(save_dir.clone()));
+        server
+            .app
+            .world_mut()
+            .resource_mut::<DimDespawnQueue>()
+            .0
+            .push(closing);
+
+        server.ticks_all(1);
+        let mut departing = server.app.world_mut().query::<&Departing>();
+        assert_eq!(
+            departing.iter(server.app.world()).count(),
+            1,
+            "{at_close:?}: the player is not kept until its file is written"
+        );
+        server.ticks_all(2);
+        assert_eq!(
+            departing.iter(server.app.world()).count(),
+            0,
+            "{at_close:?}"
+        );
+        let saved = read_player_dat(&save_dir, uuid).unwrap();
+        let _ = std::fs::remove_dir_all(save_dir);
+        let saved = saved.unwrap_or_else(|| panic!("{at_close:?}: no player file"));
+        assert_eq!(
+            saved.get("Inventory"),
+            file(&[at(0, Item::Stone, 5)]).get("Inventory"),
+            "{at_close:?}"
+        );
+    }
 }

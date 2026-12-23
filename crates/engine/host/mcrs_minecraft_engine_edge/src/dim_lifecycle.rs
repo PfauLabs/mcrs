@@ -2,7 +2,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 
-use crate::dim_outputs;
 use crate::muxer_link::MuxerLink;
 use crate::packet_delivery;
 use mcrs_minecraft_engine_bridge::DimInputs;
@@ -23,26 +22,29 @@ pub fn receive_dim_lifecycle(world: &mut World) {
         .map(|mut messages| messages.drain().collect())
         .unwrap_or_default();
     for DimClosed { dim } in closed {
-        release_players(world, dim);
         if let Some(mut inputs) = world.get_resource_mut::<DimInputs>() {
             inputs.remove(dim);
         }
         if let Some(mut muxer) = world.get_resource_mut::<MuxerLink>() {
             muxer.close_dim(dim);
         }
-        dim_outputs::forget_departures(world, |departing| departing.dim == dim);
     }
 }
 
-fn release_players(world: &mut World, closed: Entity) {
+pub fn disconnect_players(world: &mut World, closing: &[Entity]) {
+    if closing.is_empty() {
+        return;
+    }
     let mut in_world = Vec::new();
     for (&Session(session), mut placement) in world
         .query::<(&Session, &mut SessionPlacement)>()
         .iter_mut(world)
     {
         match placement.place() {
-            Place::Preparing(dim) if dim == closed => placement.set(Place::Unplaced),
-            Place::Joining(dim) | Place::InDim(dim) if dim == closed => in_world.push(session),
+            Place::Preparing(dim) if closing.contains(&dim) => placement.set(Place::Unplaced),
+            Place::Joining(dim) | Place::InDim(dim) if closing.contains(&dim) => {
+                in_world.push(session);
+            }
             _ => {}
         }
     }

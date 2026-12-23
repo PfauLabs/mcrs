@@ -134,8 +134,14 @@ struct Retiring {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RetireStage {
-    Marked,
+    Leaving,
+    Saving,
     Saved,
+}
+
+pub(crate) struct Retired {
+    pub(crate) label: Entity,
+    pub(crate) cells: Vec<CellId>,
 }
 
 struct Dim {
@@ -381,13 +387,14 @@ impl DimCells {
             label,
             Retiring {
                 dim,
-                stage: RetireStage::Marked,
+                stage: RetireStage::Leaving,
             },
         );
         true
     }
 
-    fn retire_saved(&mut self) {
+    pub(crate) fn retire_saved(&mut self) -> Vec<Retired> {
+        let mut retired = Vec::new();
         let saved = self
             .retiring
             .extract_if(.., |_, retiring| retiring.stage == RetireStage::Saved);
@@ -399,7 +406,7 @@ impl DimCells {
                 pending,
                 ..
             } = retiring.dim;
-            for cell in cells {
+            for &cell in &cells {
                 self.cells.remove(&cell);
                 #[cfg(feature = "world-access")]
                 worlds.lent.remove(&cell);
@@ -411,7 +418,9 @@ impl DimCells {
                 store,
                 pending,
             });
+            retired.push(Retired { label, cells });
         }
+        retired
     }
 
     fn settle_closing(&mut self) {
@@ -594,14 +603,11 @@ impl DimCells {
     }
 
     pub(crate) fn take_outputs(&mut self) -> Vec<DimTicked> {
-        self.retire_saved();
-        let mut outputs = mem::take(&mut self.outputs);
-        let cells = &self.cells;
-        outputs.retain(|ticked| cells.contains_key(&ticked.cell));
-        outputs
+        mem::take(&mut self.outputs)
     }
 
-    pub(crate) fn cells_of(&self, label: Entity) -> impl Iterator<Item = CellId> + '_ {
+    #[cfg(feature = "world-access")]
+    fn cells_of(&self, label: Entity) -> impl Iterator<Item = CellId> + '_ {
         self.dims
             .get(&label)
             .into_iter()
@@ -609,7 +615,10 @@ impl DimCells {
     }
 
     fn owner(&self, label: Entity) -> Option<CellId> {
-        self.dims.get(&label)?.owner()
+        self.dims
+            .get(&label)
+            .or_else(|| self.retiring.get(&label).map(|retiring| &retiring.dim))?
+            .owner()
     }
 
     fn tick(
@@ -618,7 +627,11 @@ impl DimCells {
         mut input: impl FnMut(CellId, Option<SaveRequest>) -> DimInput,
     ) {
         self.settle_closing();
-        let save_all = self.save == SavePhase::Requested;
+        let players_leave = self
+            .retiring
+            .values()
+            .any(|retiring| retiring.stage == RetireStage::Leaving);
+        let save_all = self.save == SavePhase::Requested && !players_leave;
         let request = if save_all {
             Some(SaveRequest::All)
         } else {
@@ -640,10 +653,11 @@ impl DimCells {
         let cells = &mut self.cells;
         let retiring = &self.retiring;
         let ticked = block_on(worlds.cells.tick(self.tick, |cell| {
-            let closing = cells
+            let saves_last = cells
                 .get(&cell)
-                .is_some_and(|place| retiring.contains_key(&place.label));
-            let save = if closing {
+                .and_then(|place| retiring.get(&place.label))
+                .is_some_and(|retiring| retiring.stage != RetireStage::Leaving);
+            let save = if saves_last {
                 Some(SaveRequest::All)
             } else {
                 request
@@ -664,7 +678,10 @@ impl DimCells {
             }
         };
         for retiring in self.retiring.values_mut() {
-            retiring.stage = RetireStage::Saved;
+            retiring.stage = match retiring.stage {
+                RetireStage::Leaving => RetireStage::Saving,
+                RetireStage::Saving | RetireStage::Saved => RetireStage::Saved,
+            };
         }
         for ticked in outputs {
             let Some(cell) = self.cells.get(&ticked.cell) else {

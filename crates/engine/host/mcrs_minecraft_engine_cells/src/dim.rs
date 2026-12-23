@@ -3,14 +3,13 @@ use std::mem;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
-use mcrs_engine_cell::CellId;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 
-use crate::dim_cells::{DimCells, DimTicked};
+use crate::dim_cells::{DimCells, DimTicked, Retired};
 use crate::dim_tick::DimOutput;
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
@@ -72,6 +71,18 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         });
         rest.merge(output);
     }
+    let retired = world
+        .get_resource_mut::<DimCells>()
+        .map(|mut cells| cells.retire_saved())
+        .unwrap_or_default();
+    for Retired { label, cells } in retired {
+        if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
+            for cell in cells {
+                roster.forget(cell);
+            }
+        }
+        world.write_message(DimClosed { dim: label });
+    }
     rest
 }
 
@@ -103,28 +114,19 @@ struct DimMerged {
 #[derive(bevy_ecs::component::Component)]
 pub struct DimSubAppHandle;
 
-pub fn drain_dim_despawn_queue(app: &mut App) {
+#[must_use = "the players of the dimensions that close are still connected"]
+pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
     let Some(mut queue) = app.world_mut().get_resource_mut::<DimDespawnQueue>() else {
-        return;
+        return Vec::new();
     };
-    let entities: Vec<Entity> = std::mem::take(&mut queue.0);
-    for entity in entities {
+    let closing: Vec<Entity> = mem::take(&mut queue.0);
+    for &entity in &closing {
         let world = app.world_mut();
-        let cells: Vec<CellId> = world
-            .get_resource::<DimCells>()
-            .map(|dim_cells| dim_cells.cells_of(entity).collect())
-            .unwrap_or_default();
         let removed = world
             .get_resource_mut::<DimCells>()
             .is_some_and(|mut dim_cells| dim_cells.remove(entity));
         if !removed {
             warn!(?entity, "DimDespawnQueue entry names no dimension world");
-        }
-        world.write_message(DimClosed { dim: entity });
-        if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
-            for cell in cells {
-                roster.forget(cell);
-            }
         }
         if let Some(mut running) = world.get_resource_mut::<RunningDimensions>() {
             running.remove(entity);
@@ -139,4 +141,5 @@ pub fn drain_dim_despawn_queue(app: &mut App) {
             );
         }
     }
+    closing
 }

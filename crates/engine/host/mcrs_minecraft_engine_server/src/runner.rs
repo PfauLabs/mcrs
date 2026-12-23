@@ -36,6 +36,7 @@ pub fn between_ticks(app: &mut App) {
 pub fn take_dim_outputs(world: &mut World) {
     let output = cells::take_dim_outputs(world);
     edge::receive_dim_outputs(world);
+    edge::receive_dim_lifecycle(world);
     cells::apply_dim_edits(world, output);
 }
 
@@ -45,8 +46,8 @@ pub fn drain_dim_spawn_queue(app: &mut App) {
 }
 
 pub fn drain_dim_despawn_queue(app: &mut App) {
-    cells::drain_dim_despawn_queue(app);
-    edge::receive_dim_lifecycle(app.world_mut());
+    let closing = cells::drain_dim_despawn_queue(app);
+    edge::disconnect_players(app.world_mut(), &closing);
 }
 
 pub fn drain_until(app: &mut App, deadline: Instant) {

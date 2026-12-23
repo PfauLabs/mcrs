@@ -1,20 +1,22 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
+use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{Query, ResMut};
 use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_channel::{DimClosed, ToDim};
+use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
-use mcrs_minecraft_engine_edge::receive_dim_lifecycle;
-use mcrs_minecraft_engine_session::Place;
+use mcrs_minecraft_engine_edge::{disconnect_players, forget_departures};
+use mcrs_minecraft_engine_session::{Place, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::Text;
 
 use crate::mock_connection;
-use crate::support::{chats, player_display_name, session_count};
+use crate::support::session_count;
 
 fn build_app(dim: Entity) -> App {
     let mut app = App::new();
@@ -23,6 +25,12 @@ fn build_app(dim: Entity) -> App {
     app.init_resource::<DimInputs>();
     app.init_resource::<DimDespawnQueue>();
     app.add_plugins(DisconnectProtocolPlugin);
+    app.init_resource::<Leaves>();
+    app.add_observer(
+        |leave: On<Leave>, sessions: Query<&Session>, mut leaves: ResMut<Leaves>| {
+            leaves.0.push((leave.profile.id, sessions.iter().len()));
+        },
+    );
     app.world_mut().resource_mut::<DimInputs>().insert(dim);
     app
 }
@@ -42,6 +50,9 @@ fn despawn_count(app: &App, dim: Entity) -> usize {
         .filter(|message| matches!(message, ToDim::Despawn(..)))
         .count()
 }
+
+#[derive(Resource, Debug, Default, PartialEq)]
+struct Leaves(Vec<(Uuid, usize)>);
 
 #[test]
 fn every_disconnect_of_a_mass_disconnect_is_cleaned_up_at_once() {
@@ -72,11 +83,10 @@ fn disconnect_while_joining_despawns_in_dimension_and_loses_session() {
 }
 
 #[test]
-fn a_closed_dimension_disconnects_its_players_with_a_reason_and_announces_the_leave() {
+fn a_dimension_that_closes_disconnects_its_players_and_announces_the_leave_after_the_save() {
     let dim = Entity::from_raw_u32(403).unwrap();
     for place in [Place::Joining(dim), Place::InDim(dim)] {
         let mut app = build_app(dim);
-        app.add_message::<DimClosed>();
         let world = app.world_mut();
         let (mut raw, mut outgoing) = mock_connection::make_mock_raw_connection();
         mock_connection::bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
@@ -92,8 +102,7 @@ fn a_closed_dimension_disconnects_its_players_with_a_reason_and_announces_the_le
         };
         world.entity_mut(anchor).insert(profile);
 
-        world.write_message(DimClosed { dim });
-        receive_dim_lifecycle(world);
+        disconnect_players(world, &[dim]);
 
         assert!(world.get_entity(connection).is_err(), "{place:?}");
         assert_eq!(
@@ -103,18 +112,12 @@ fn a_closed_dimension_disconnects_its_players_with_a_reason_and_announces_the_le
             Text::text("The dimension closed."),
             "{place:?}"
         );
-        let sent: Vec<PacketPayload> = world
-            .resource_mut::<Messages<OutboundPlayerPacket>>()
-            .drain()
-            .map(|packet| packet.data)
-            .collect();
+        assert_eq!(despawn_count(&app, dim), 1, "{place:?}");
+        assert_eq!(app.world().resource::<Leaves>(), &Leaves::default());
+        forget_departures(app.world_mut(), |departing| departing.dim == dim);
         assert_eq!(
-            chats(&sent),
-            [Text::translate(
-                "multiplayer.player.left",
-                vec![player_display_name("leaver", id)]
-            )
-            .color(Color::YELLOW)],
+            app.world().resource::<Leaves>(),
+            &Leaves(vec![(id, 0)]),
             "{place:?}"
         );
     }
