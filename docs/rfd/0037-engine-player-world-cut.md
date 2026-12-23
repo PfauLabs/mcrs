@@ -230,8 +230,8 @@ of its own, and determination 13 of RFD 14 lets such a part pass.
    `ColumnStorePlugin::<ColumnStreams>`. A host that takes `engine_columns` without the streams
    adds `ColumnStorePlugin::<NoHeldColumns>`. This is the shape that `AGENTS.md` gives for a read of
    the world. The call stays at the same place of the system, so the behaviour does not change.
-   Each host also inserts the resource `WallClock` and updates it before each tick, because the
-   plugin reads an unreadable column again after a time in real time.
+   Each host also inserts the resource `WallClock` and updates it before each tick. The plugin
+   needs real time to select when it reads an unreadable column again.
 4. **The order goes through two sets of the remainder.** `ColumnStreamSet` moves into
    `column_store_plugin.rs`, and that plugin configures it. The new set `ColumnProductionSet`
    holds `advance_production`. `ColumnStreamPlugin` puts `report_player_views` before that set
