@@ -264,6 +264,13 @@ impl DiskStore for ColumnDisk {
         }
     }
 
+    fn begin_flush(&mut self) {
+        match self {
+            Self::Memory(disk) => disk.begin_flush(),
+            Self::Region(disk) => disk.begin_flush(),
+        }
+    }
+
     fn force_next(&mut self) -> ForceOutcome<RegionDiskError> {
         match self {
             Self::Memory(disk) => disk.force_next(),

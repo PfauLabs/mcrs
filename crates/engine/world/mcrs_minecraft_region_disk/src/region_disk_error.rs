@@ -43,4 +43,13 @@ pub enum RegionDiskError {
         damage: RegionDamage,
         cause: CopyFailure,
     },
+    #[error(
+        "region {},{} is damaged and waits for a new attempt of its copy to quarantine, the last attempt failed: {cause}",
+        region.x,
+        region.z
+    )]
+    CopyPaused {
+        region: RegionPos,
+        cause: CopyFailure,
+    },
 }

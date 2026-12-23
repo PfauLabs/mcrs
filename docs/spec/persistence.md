@@ -1773,8 +1773,9 @@ quarantine.
 
 If the copy fails, the read returns an unreadable answer (SAVE-QUARANTINE-002). The message of the
 data layer holds the damage and the cause of the failed copy. For 60 seconds after a failed copy, no
-read and no record write makes a new copy of that region. Each message in that time holds the same
-cause.
+read and no record write makes a new copy of that region. Each message in that time holds the
+region and the same cause, and it does not hold the damage. A flush request ends this pause for each
+region of the dimension. Thus a shutdown makes a new copy before it gives up the dirty columns.
 
 A batch of record writes needs the copy only when it destroys the damaged data. There are two cases:
 

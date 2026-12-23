@@ -282,6 +282,11 @@ impl DiskStore for RegionDisk {
         Ok(())
     }
 
+    fn begin_flush(&mut self) {
+        self.copies
+            .retain(|_, copy| matches!(copy, QuarantineCopy::Made));
+    }
+
     fn force_next(&mut self) -> ForceOutcome<Self::Error> {
         let Some(target) = self.unforced.pop() else {
             for target in self.failed_forces.drain(..) {
@@ -423,9 +428,8 @@ impl RegionDisk {
         let copied = match (self.copies.get(&at), self.quarantine.as_deref()) {
             (Some(QuarantineCopy::Made), _) => return Ok(damage),
             (Some(QuarantineCopy::Failed(failed)), _) if failed.at.elapsed() < COPY_RETRY => {
-                return Err(RegionDiskError::Quarantine {
+                return Err(RegionDiskError::CopyPaused {
                     region: at,
-                    damage,
                     cause: failed.cause,
                 });
             }
@@ -1493,10 +1497,10 @@ mod tests {
             disk.read(pos).is_err() && !dir.join("quarantine").exists(),
             "a read soon after a failed copy does not copy the region again"
         );
-        disk.copies.clear();
+        disk.begin_flush();
         assert!(
             disk.read(pos).unwrap().chunk().is_none(),
-            "the first read after the pause copies the region again"
+            "a flush ends the pause of the copy"
         );
         assert!(dir.join("quarantine/r.0.0/attempt-1/r.0.0.mca").is_file());
         let _ = std::fs::remove_dir_all(&dir);

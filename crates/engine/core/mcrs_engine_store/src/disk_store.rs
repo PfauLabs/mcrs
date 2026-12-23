@@ -42,6 +42,8 @@ pub trait DiskStore: Send + 'static {
         records: impl IntoIterator<Item = BatchRecord<'a, Self::Key, Self::Encoded>, IntoIter: Clone>,
     ) -> Result<(), Self::Error>;
 
+    fn begin_flush(&mut self) {}
+
     fn force_next(&mut self) -> ForceOutcome<Self::Error> {
         ForceOutcome::NothingLeft
     }

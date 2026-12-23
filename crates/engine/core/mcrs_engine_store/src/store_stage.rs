@@ -106,6 +106,7 @@ impl<D: DiskStore> StoreStage<D> {
     }
 
     fn request_flush(&mut self) {
+        self.disk.begin_flush();
         let held = mem::take(&mut self.held);
         for (_, keys) in held {
             self.requeue(keys);
