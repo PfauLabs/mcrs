@@ -45,6 +45,9 @@ detection set to error.
 - **`ChangeGameMode` changes the game mode of a player.** A direct write of `PlayerGameMode` sets a
   state, as a load does: the client gets the packets, but no observer of
   `GameModeChanged` runs.
+- **A marker that a plugin writes has no engine writer.** The engine derives its own reason from its
+  own state, and the publisher joins the two. `publish_player_tiles` hides a player for
+  `HiddenPlayer` or for a removed corpse of `Dying`.
 - **A fact that a packet states has no second message.** The code that routes the packet updates
   the state, so the order of the queue is the order of the facts.
 - **Only the Muxer ends the hold of a viewer that stays.** The codec changes its holders on `Hold`,
