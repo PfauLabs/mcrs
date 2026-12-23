@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_columns::{ColumnProduction, ColumnStoreLink};
 use mcrs_minecraft_engine_section::ColumnPosComponent;
@@ -84,14 +86,22 @@ pub(crate) struct DimensionSample {
 }
 
 #[derive(Resource)]
-struct SampleStarted {
-    tick: Option<Instant>,
+pub(crate) struct SampleStarted {
+    at: Instant,
+    runs: bool,
     load: bool,
 }
 
-pub(crate) fn start_sample(world: &mut World, tick: Option<Instant>, measure: Measure) {
+pub(crate) fn mark_run(sample: ResMut<SampleStarted>) {
+    sample
+        .map_unchanged(|sample| &mut sample.runs)
+        .set_if_neq(true);
+}
+
+pub(crate) fn start_sample(world: &mut World, at: Instant, measure: Measure) {
     world.insert_resource(SampleStarted {
-        tick,
+        at,
+        runs: false,
         load: measure == Measure::TickAndLoad,
     });
 }
@@ -99,7 +109,7 @@ pub(crate) fn start_sample(world: &mut World, tick: Option<Instant>, measure: Me
 pub(crate) fn finish_sample(world: &mut World) -> Option<DimensionSample> {
     let started: SampleStarted = world.remove_resource()?;
     Some(DimensionSample {
-        tick: started.tick.map(|tick| tick.elapsed()),
+        tick: started.runs.then(|| started.at.elapsed()),
         load: started.load.then(|| load(world)),
     })
 }

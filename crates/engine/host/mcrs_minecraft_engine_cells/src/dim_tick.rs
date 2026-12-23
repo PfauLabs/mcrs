@@ -1,11 +1,12 @@
 use std::time::Instant;
 
-use bevy_app::SubApp;
+use bevy_app::{First, SubApp};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::ComponentId;
 use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
+use bevy_ecs::schedule::common_conditions::resource_exists;
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_engine_cell::{SubAppWorld, Tick};
@@ -17,7 +18,9 @@ use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use crate::dimension_stats::{DimensionSample, Measure, finish_sample, start_sample};
+use crate::dimension_stats::{
+    DimensionSample, Measure, SampleStarted, finish_sample, mark_run, start_sample,
+};
 use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
@@ -128,7 +131,8 @@ impl DimInbox {
     }
 }
 
-pub(crate) fn dim_world(sub_app: SubApp) -> DimWorld {
+pub(crate) fn dim_world(mut sub_app: SubApp) -> DimWorld {
+    sub_app.add_systems(First, mark_run.run_if(resource_exists::<SampleStarted>));
     SubAppWorld::new(sub_app, apply_input, take_output).with_idle_check(is_idle)
 }
 
@@ -254,9 +258,8 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     {
         store.receive_generated(input.generated_answers);
     }
-    if started.is_some() {
-        let runs = !is_idle(world);
-        start_sample(world, started.filter(|_| runs), input.measure);
+    if let Some(started) = started {
+        start_sample(world, started, input.measure);
     }
 }
 

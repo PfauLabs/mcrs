@@ -30,7 +30,11 @@ impl Page {
     }
 
     fn family<'a>(&'a mut self, name: &'a str, kind: &str, help: &str) -> Family<'a> {
-        let _ = writeln!(self.text, "# HELP {name} {help}\n# TYPE {name} {kind}");
+        let _ = write!(self.text, "# HELP {name} ");
+        for character in help.chars() {
+            push_escaped(&mut self.text, character);
+        }
+        let _ = writeln!(self.text, "\n# TYPE {name} {kind}");
         Family {
             text: &mut self.text,
             name,
@@ -59,7 +63,10 @@ impl Family<'_> {
     }
 
     pub fn buckets<const N: usize>(&mut self, labels: &[(&str, &str)], histogram: &Histogram<N>) {
-        for (bound, count) in histogram.cumulative() {
+        for (bound, count) in histogram
+            .cumulative()
+            .filter(|(bound, _)| bound.is_finite())
+        {
             self.line("_bucket", labels, Some(bound), count);
         }
         self.line("_bucket", labels, Some(f64::INFINITY), histogram.count());
@@ -80,10 +87,8 @@ impl Family<'_> {
             let _ = write!(self.text, "{separator}{name}=\"");
             for character in value.chars() {
                 match character {
-                    '\\' => self.text.push_str("\\\\"),
                     '"' => self.text.push_str("\\\""),
-                    '\n' => self.text.push_str("\\n"),
-                    other => self.text.push(other),
+                    other => push_escaped(self.text, other),
                 }
             }
             self.text.push('"');
@@ -101,6 +106,14 @@ impl Family<'_> {
             self.text.push('}');
         }
         let _ = writeln!(self.text, " {value}");
+    }
+}
+
+fn push_escaped(text: &mut String, character: char) {
+    match character {
+        '\\' => text.push_str("\\\\"),
+        '\n' => text.push_str("\\n"),
+        other => text.push(other),
     }
 }
 

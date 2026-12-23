@@ -125,17 +125,17 @@ fn write_queues(
         ),
         (
             "mcrs_unsent_bytes",
-            "Bytes that wait for a slow socket, over all connections.",
+            "Bytes that wait for a place in the writers of the connections. The few batches that a writer holds do not count.",
             bytes,
         ),
         (
             "mcrs_unsent_bytes_max",
-            "Bytes that wait for the slowest socket. The server closes it at 256 MiB.",
+            "The most bytes that wait for a place in one writer. The server closes the connection at 256 MiB.",
             most,
         ),
         (
             "mcrs_connections_behind",
-            "Connections whose socket does not take the bytes in time.",
+            "Connections whose writer is full, because the socket does not take the bytes in time.",
             behind,
         ),
     ] {

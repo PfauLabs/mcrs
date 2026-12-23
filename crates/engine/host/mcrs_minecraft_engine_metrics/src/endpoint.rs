@@ -18,6 +18,12 @@ const MAX_REQUESTS_AT_ONCE: usize = 16;
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 const ACCEPT_RETRY: Duration = Duration::from_secs(1);
 
+#[derive(Default)]
+struct Snapshot {
+    text: String,
+    taken: Option<Instant>,
+}
+
 pub(crate) fn start(
     address: SocketAddr,
     published: watch::Receiver<String>,
@@ -52,14 +58,13 @@ fn endpoint_runtime(listener: std::net::TcpListener) -> io::Result<(Runtime, Tcp
 }
 
 async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
-    let requests = published.clone();
-    let mut taken = None;
+    let snapshots = watch::Sender::new(Snapshot::default());
     let mut answers = JoinSet::new();
     loop {
         tokio::select! {
             accepted = listener.accept(), if answers.len() < MAX_REQUESTS_AT_ONCE => match accepted {
                 Ok((stream, _)) => {
-                    answers.spawn(timeout(ANSWER_TIMEOUT, answer(stream, requests.clone(), taken)));
+                    answers.spawn(timeout(ANSWER_TIMEOUT, answer(stream, snapshots.subscribe())));
                 }
                 Err(error) => {
                     tracing::warn!("a metrics request was not accepted: {error}");
@@ -76,17 +81,16 @@ async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
                 if changed.is_err() {
                     return;
                 }
-                taken = Some(Instant::now());
+                snapshots.send_modify(|snapshot| {
+                    snapshot.text.clone_from(&published.borrow_and_update());
+                    snapshot.taken = Some(Instant::now());
+                });
             }
         }
     }
 }
 
-async fn answer(
-    mut stream: TcpStream,
-    published: watch::Receiver<String>,
-    taken: Option<Instant>,
-) -> io::Result<()> {
+async fn answer(mut stream: TcpStream, snapshots: watch::Receiver<Snapshot>) -> io::Result<()> {
     let mut request = Vec::new();
     while !request.windows(4).any(|end| end == b"\r\n\r\n") {
         if request.len() >= MAX_REQUEST_BYTES {
@@ -105,21 +109,14 @@ async fn answer(
     if target.split(|&byte| byte == b'?').next() != Some(b"/metrics") {
         return respond(&mut stream, "404 Not Found", &[]).await;
     }
-    let process = process_page(taken).await;
-    let server = published.borrow().clone();
-    respond(
-        &mut stream,
-        "200 OK",
-        &[process.as_bytes(), server.as_bytes()],
-    )
-    .await
-}
-
-async fn process_page(taken: Option<Instant>) -> String {
     let mut page = Page::default();
     if let Err(error) = process_metrics::write(&mut page).await {
         tracing::debug!("the process metrics need /proc: {error}");
     }
+    let (server, taken) = {
+        let snapshot = snapshots.borrow();
+        (snapshot.text.clone(), snapshot.taken)
+    };
     if let Some(taken) = taken {
         page.gauge(
             "mcrs_snapshot_age_seconds",
@@ -127,9 +124,14 @@ async fn process_page(taken: Option<Instant>) -> String {
         )
         .value(taken.elapsed().as_secs_f64());
     }
-    let mut text = String::new();
-    page.finish_into(&mut text);
-    text
+    let mut process = String::new();
+    page.finish_into(&mut process);
+    respond(
+        &mut stream,
+        "200 OK",
+        &[process.as_bytes(), server.as_bytes()],
+    )
+    .await
 }
 
 async fn respond(stream: &mut TcpStream, status: &str, body: &[&[u8]]) -> io::Result<()> {
