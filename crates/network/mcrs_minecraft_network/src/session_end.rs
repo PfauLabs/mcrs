@@ -71,15 +71,6 @@ impl From<mcrs_minecraft_protocol::Error> for SendError {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct WriterReport {
-    pub unchanged: u64,
-    pub translated: u64,
-    pub held: usize,
-    pub last_out: Option<i32>,
-    pub end: Option<EndReason>,
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct ConnectionPackets {
     pub disconnect: DisconnectBodies,

@@ -503,6 +503,7 @@ fn ready_to_write(
             unsent_bytes,
             "kick: the unsent bytes are over the limit"
         );
+        conn.raw.discard_unsent();
         commands.entity(entity).remove::<ServerSideConnection>();
         telemetry.kick_overflow_total += 1;
         return false;

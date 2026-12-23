@@ -12,8 +12,6 @@ const STEP: Duration = Duration::from_secs(1);
 const CHALLENGE_STEPS: u32 = 15;
 const ENTRY_STEPS: u32 = 25;
 
-pub(crate) const STALLED_WRITE: Duration = Duration::from_secs(30);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Challenge {
     payload: i64,

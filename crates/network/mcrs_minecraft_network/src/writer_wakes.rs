@@ -2,11 +2,10 @@ use std::mem;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
-
-use crate::writer_signal::WriterSignal;
+use tokio::sync::Notify;
 
 pub struct WriterWakes {
-    signals: Vec<Arc<WriterSignal>>,
+    signals: Vec<Arc<Notify>>,
     runtime: Option<Handle>,
 }
 
@@ -27,7 +26,7 @@ impl WriterWakes {
         }
     }
 
-    pub(crate) fn push(&mut self, signal: &Arc<WriterSignal>) {
+    pub(crate) fn push(&mut self, signal: &Arc<Notify>) {
         self.signals.push(Arc::clone(signal));
     }
 
@@ -40,13 +39,13 @@ impl WriterWakes {
             Some(runtime) => {
                 runtime.spawn(async move {
                     for signal in signals {
-                        signal.wake();
+                        signal.notify_one();
                     }
                 });
             }
             None => {
                 for signal in signals {
-                    signal.wake();
+                    signal.notify_one();
                 }
             }
         }

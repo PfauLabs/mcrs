@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol::{
 };
 use tracing::warn;
 
-use crate::session_end::{DisconnectBodies, EndReason, WriterReport};
+use crate::session_end::{DisconnectBodies, EndReason};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 
@@ -55,8 +55,6 @@ impl OutboundBatch {
         self.parts.push(part);
     }
 }
-
-const MAX_KEEP_ALIVE_BYTES: usize = 5 + size_of::<i64>();
 
 const DEFERRED_BATCH_BYTES: usize = 64 * 1024;
 
@@ -256,6 +254,12 @@ impl<T> WriterQueue<T> {
         (!batch.parts.is_empty()).then_some(batch)
     }
 
+    pub(crate) fn discard(&mut self) {
+        self.closed.clear();
+        self.deferred.clear();
+        self.deferred_bytes = 0;
+    }
+
     pub(crate) fn take_rest(&mut self) -> VecDeque<OutboundBatch> {
         iter::from_fn(|| self.pop()).collect()
     }
@@ -392,7 +396,6 @@ pub(crate) struct FrameWriter<T = Identity> {
     transform: T,
     scratch: BytesMut,
     closer: Option<Closer>,
-    report: WriterReport,
 }
 
 impl<T: FrameTransform> FrameWriter<T> {
@@ -408,7 +411,6 @@ impl<T: FrameTransform> FrameWriter<T> {
             transform,
             scratch: BytesMut::new(),
             closer: None,
-            report: WriterReport::default(),
         }
     }
 
@@ -434,13 +436,6 @@ impl<T: FrameTransform> FrameWriter<T> {
         self.closer.as_ref().map(|closer| closer.phase)
     }
 
-    pub(crate) fn report(&self, held: usize) -> WriterReport {
-        WriterReport {
-            held,
-            ..self.report
-        }
-    }
-
     pub(crate) fn frame_into(
         &mut self,
         batch: OutboundBatch,
@@ -455,7 +450,6 @@ impl<T: FrameTransform> FrameWriter<T> {
                 OutboundPart::Framed { frame, packet } => {
                     self.take_into(chunks);
                     self.push_chunk(frame, chunks);
-                    self.report.unchanged = self.report.unchanged.saturating_add(1);
                     self.observe(&packet);
                     None
                 }
@@ -495,25 +489,22 @@ impl<T: FrameTransform> FrameWriter<T> {
     pub(crate) fn challenge(&mut self, payload: i64, chunks: &mut Vec<Bytes>) -> Option<Stop> {
         let state = self.phase()?.state()?;
         let keep_alive = KeepAlive { payload };
-        let mut packet = [0; MAX_KEEP_ALIVE_BYTES];
-        let mut rest = &mut packet[..];
+        self.scratch.clear();
         let encoded = match state {
-            ConnectionState::Configuration => {
-                configuration::ClientboundKeepAlive(keep_alive).encode_with_id(&mut rest)
-            }
+            ConnectionState::Configuration => write_record(
+                &mut self.scratch,
+                &configuration::ClientboundKeepAlive(keep_alive),
+            ),
             ConnectionState::Game => {
-                game::ClientboundKeepAlive(keep_alive).encode_with_id(&mut rest)
+                write_record(&mut self.scratch, &game::ClientboundKeepAlive(keep_alive))
             }
             _ => return None,
         };
-        let left = rest.len();
         if let Err(error) = encoded {
             warn!("the keep-alive could not be encoded: {error:#}");
             return None;
         }
-        let native = packet
-            .get(..MAX_KEEP_ALIVE_BYTES.saturating_sub(left))
-            .unwrap_or_default();
+        let native = self.scratch.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
         let packet = self.transform.connection_packet(state, native);
         let stop = match self.encoder.append_encoded(packet, self.compression) {
             Ok(()) => None,
@@ -529,12 +520,8 @@ impl<T: FrameTransform> FrameWriter<T> {
     fn append(&mut self, packet: &[u8]) -> Option<Stop> {
         self.scratch.clear();
         match self.transform.frame(packet, &mut self.scratch) {
-            Ok(Translated::Unchanged) => {
-                self.report.unchanged = self.report.unchanged.saturating_add(1);
-                self.encode(packet, CloseClass::Protocol)
-            }
+            Ok(Translated::Unchanged) => self.encode(packet, CloseClass::Protocol),
             Ok(Translated::Written) => {
-                self.report.translated = self.report.translated.saturating_add(1);
                 let written = mem::take(&mut self.scratch);
                 let stop =
                     packets(&written).find_map(|packet| self.encode(packet, CloseClass::Internal));
@@ -556,11 +543,9 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn observe(&mut self, packet: &[u8]) {
-        let Some(id) = packet_id(packet) else {
-            return;
-        };
-        self.report.last_out = Some(id);
-        if let Some(closer) = &mut self.closer {
+        if let Some(closer) = &mut self.closer
+            && let Some(id) = packet_id(packet)
+        {
             closer.phase = closer.phase.after(id, closer.ids);
         }
     }
@@ -625,14 +610,14 @@ pub struct OutboundReceiver {
     batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
     frames: FrameWriter,
     chunks: Vec<Bytes>,
-    _report: tokio::sync::watch::Sender<WriterReport>,
+    _end: tokio::sync::watch::Sender<Option<EndReason>>,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl OutboundReceiver {
     pub(crate) fn new(
         batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
-        report: tokio::sync::watch::Sender<WriterReport>,
+        end: tokio::sync::watch::Sender<Option<EndReason>>,
     ) -> Self {
         Self {
             batches,
@@ -642,7 +627,7 @@ impl OutboundReceiver {
                 Identity,
             ),
             chunks: Vec::new(),
-            _report: report,
+            _end: end,
         }
     }
 
@@ -905,8 +890,6 @@ mod tests {
             }
         }
         assert_eq!(wire, &expected.take()[..]);
-        let report = writer.report(0);
-        assert_eq!((report.unchanged, report.translated), (0, 10));
     }
 
     #[test]
