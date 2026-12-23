@@ -57,6 +57,11 @@ impl FrameBody {
         self.streams.push(self.own.len());
     }
 
+    fn capacity(&self) -> usize {
+        let streams = self.streams.capacity().saturating_mul(size_of::<usize>());
+        self.own.capacity().saturating_add(streams)
+    }
+
     fn lay_out(
         &mut self,
         hook: FrameHook,
@@ -146,9 +151,7 @@ impl Hooked {
     }
 
     pub(crate) fn capacity(&self) -> usize {
-        self.encoder
-            .capacity()
-            .saturating_add(self.body.own.capacity())
+        self.encoder.capacity().saturating_add(self.body.capacity())
     }
 
     pub(crate) fn release_compressor(&mut self) {
