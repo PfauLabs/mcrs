@@ -1,19 +1,26 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::{Insert, Remove};
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Local, Query, Res, ResMut, Single};
+use bevy_ecs::observer::On;
+use bevy_ecs::prelude::{Commands, Component, Has, Local, Query, Res, ResMut, Single, With};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnLightSettled, ColumnLoading, LightGated,
 };
-use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
-use mcrs_voxel::ColumnPos;
+use mcrs_minecraft_engine_dimension::InDimension;
+use mcrs_minecraft_engine_section::{
+    BlockEntityPos, ColumnIndex, ColumnSections, InSection, SectionIndex, SectionLookup,
+    SectionStage,
+};
+use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
 use crate::section_edits::SectionEdits;
+use crate::stored_column::{CustomBlockEntity, LandedCustomBlockEntity};
 use crate::stored_columns_landing::TakenFromStore;
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -52,6 +59,99 @@ pub(crate) fn mark_changed_sections(
             edits.set_if_neq(SectionEdits::Unsaved);
         }
     }
+}
+
+fn resolve_section(
+    in_section: Option<&InSection>,
+    pos: Option<&BlockEntityPos>,
+    in_dim: Option<&InDimension>,
+    indices: &Query<&SectionIndex>,
+) -> Option<Entity> {
+    if let Some(link) = in_section {
+        return Some(link.0);
+    }
+    let dim = in_dim?.0;
+    let pos = pos?.0;
+    indices.get(dim).ok()?.get(SectionPos::from(pos))
+}
+
+type CustomBlockEntityLink = (
+    Option<&'static InSection>,
+    Option<&'static BlockEntityPos>,
+    Option<&'static InDimension>,
+    Has<LandedCustomBlockEntity>,
+);
+
+fn mark_loaded_section_unsaved(
+    section: Entity,
+    mut sections: Query<(&SectionStage, &mut SectionEdits)>,
+) {
+    if let Ok((stage, mut edits)) = sections.get_mut(section)
+        && *stage == SectionStage::Loaded
+    {
+        edits.set_if_neq(SectionEdits::Unsaved);
+    }
+}
+
+fn mark_section_unsaved(
+    in_section: Option<&InSection>,
+    pos: Option<&BlockEntityPos>,
+    in_dim: Option<&InDimension>,
+    indices: &Query<&SectionIndex>,
+    sections: Query<(&SectionStage, &mut SectionEdits)>,
+) {
+    let Some(section) = resolve_section(in_section, pos, in_dim, indices) else {
+        return;
+    };
+    mark_loaded_section_unsaved(section, sections);
+}
+
+pub(crate) fn mark_custom_block_entity_inserted(
+    event: On<Insert<CustomBlockEntity>>,
+    entities: Query<CustomBlockEntityLink>,
+    indices: Query<&SectionIndex>,
+    mut sections: Query<(&SectionStage, &mut SectionEdits)>,
+    mut commands: Commands,
+) {
+    let Ok((in_section, pos, in_dim, landed)) = entities.get(event.entity) else {
+        return;
+    };
+    if landed {
+        commands
+            .entity(event.entity)
+            .remove::<LandedCustomBlockEntity>();
+        return;
+    }
+    mark_section_unsaved(in_section, pos, in_dim, &indices, sections.reborrow());
+}
+
+pub(crate) fn mark_custom_block_entity_linked(
+    event: On<Insert<InSection>>,
+    links: Query<(&InSection, Has<LandedCustomBlockEntity>), With<CustomBlockEntity>>,
+    mut sections: Query<(&SectionStage, &mut SectionEdits)>,
+) {
+    let Ok((in_section, landed)) = links.get(event.entity) else {
+        return;
+    };
+    if landed {
+        return;
+    }
+    mark_loaded_section_unsaved(in_section.0, sections.reborrow());
+}
+
+pub(crate) fn mark_custom_block_entity_removed(
+    event: On<Remove<CustomBlockEntity>>,
+    entities: Query<CustomBlockEntityLink>,
+    indices: Query<&SectionIndex>,
+    mut sections: Query<(&SectionStage, &mut SectionEdits)>,
+) {
+    let Ok((in_section, pos, in_dim, landed)) = entities.get(event.entity) else {
+        return;
+    };
+    if landed {
+        return;
+    }
+    mark_section_unsaved(in_section, pos, in_dim, &indices, sections.reborrow());
 }
 
 type SectionMarks = (
@@ -171,7 +271,7 @@ fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) 
         reason = "runs only on a save request, and each snapshot moves into the column store"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(11))]
 pub(crate) fn save_dirty_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<ColumnMarks>,
@@ -237,7 +337,7 @@ fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> 
         reason = "runs only on a save request, and each snapshot moves into the column store"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(10))]
 pub(crate) fn save_all_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<&ColumnSections>,
@@ -388,5 +488,347 @@ mod tests {
                 "{request:?} handles the tick of a loaded column the wrong way"
             );
         }
+    }
+
+    fn custom_be_app(stage: SectionStage) -> (App, Entity, Entity, ColumnPos, SectionPos) {
+        let column = ColumnPos::new(1, 2);
+        let pos = SectionPos::new(column.x, 0, column.z);
+        let mut app = App::new();
+        app.add_observer(mark_custom_block_entity_inserted);
+        app.add_observer(mark_custom_block_entity_linked);
+        app.add_observer(mark_custom_block_entity_removed);
+        let mut index = SectionIndex::new();
+        let dim = app.world_mut().spawn_empty().id();
+        let section = app
+            .world_mut()
+            .spawn((stage, SectionEdits::Saved, pos, InDimension(dim)))
+            .id();
+        index.insert(pos, section);
+        app.world_mut().entity_mut(dim).insert((
+            mcrs_minecraft_engine_dimension::Dimension,
+            index,
+            ColumnIndex::default(),
+            mcrs_minecraft_engine_dimension::DimensionTypeConfig::new(0, 16),
+        ));
+        (app, dim, section, column, pos)
+    }
+
+    fn custom_nbt(id: &str, key: &str, value: i32) -> CustomBlockEntity {
+        let mut data = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
+        data.put_int(key, value);
+        CustomBlockEntity {
+            id: id.to_owned(),
+            data,
+        }
+    }
+
+    fn anvil_custom_nbt(
+        id: &str,
+        pos: BlockPos,
+        key: &str,
+        value: i32,
+    ) -> mcrs_minecraft_nbt::nbt_tag::NbtCompound {
+        let mut data = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
+        data.put_int(key, value);
+        data.put_string("id", id.to_owned());
+        data.put_int("x", pos.x);
+        data.put_int("y", pos.y);
+        data.put_int("z", pos.z);
+        data
+    }
+
+    #[test]
+    fn unknown_block_entities_land_as_custom_block_entities_and_round_trip_without_dirtying() {
+        use crate::column_production::ColumnProduction;
+        use crate::heightmap::PendingColumnHeightmaps;
+        use crate::stored_columns_landing::tests::empty_column;
+        use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
+        use bevy_ecs::message::MessageRegistry;
+        use bevy_ecs::system::RunSystemOnce;
+        use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
+        use mcrs_minecraft_anvil::StoredSection;
+        use mcrs_minecraft_chunk::ChunkBlocks;
+        use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+        use mcrs_minecraft_engine_section::{
+            SectionStageChanged, SectionStates, reconcile_columns,
+        };
+        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+        use mcrs_voxel::BlockStateId;
+
+        let (mut app, dim, section, column, _pos) = custom_be_app(SectionStage::Fetching);
+        MessageRegistry::register_message::<SectionStageChanged>(app.world_mut());
+        app.init_resource::<PendingColumnHeightmaps>();
+        app.init_resource::<PendingColumnFacts>();
+        app.init_resource::<ColumnProduction>();
+
+        let mut stored = empty_column();
+        stored.sections = vec![StoredSection::new(
+            ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+            BiomePalette::default(),
+            None,
+            None,
+        )];
+        let custom_pos = BlockPos::new(column.x * 16 + 3, 5, column.z * 16 + 4);
+        let valid_entry = custom_nbt("example:rotor", "rpm", 32);
+        let valid_anvil = anvil_custom_nbt("example:rotor", custom_pos, "rpm", 32);
+        let mut malformed = NbtCompound::new();
+        malformed.put_string("id", "example:partial".to_owned());
+        malformed.put_int("y", 7);
+        let mut missing_id = NbtCompound::new();
+        missing_id.put_int("x", custom_pos.x + 1);
+        missing_id.put_int("y", custom_pos.y);
+        missing_id.put_int("z", custom_pos.z);
+        stored.unknown_block_entities =
+            vec![valid_anvil.clone(), malformed.clone(), missing_id.clone()];
+
+        let mut store = ColumnStoreLink::default();
+        store.take(column, section);
+        store.receive(vec![StoreOutput::Found {
+            key: column,
+            chunk: VersionedChunk {
+                version: ChunkVersion::default(),
+                chunk: stored,
+            },
+        }]);
+        app.insert_resource(store);
+        app.world_mut()
+            .run_system_once(land_stored_columns)
+            .unwrap();
+        app.world_mut().run_system_once(reconcile_columns).unwrap();
+
+        let (be_pos, in_section, custom, landed) = app
+            .world_mut()
+            .query::<(
+                &BlockEntityPos,
+                &InSection,
+                &CustomBlockEntity,
+                Has<LandedCustomBlockEntity>,
+            )>()
+            .single(app.world())
+            .unwrap();
+        assert_eq!(be_pos.0, custom_pos);
+        assert_eq!(in_section.0, section);
+        assert_eq!(custom, &valid_entry);
+        assert_eq!(custom.id, "example:rotor");
+        assert!(!landed);
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
+
+        let col_entity = app.world().get::<ColumnIndex>(dim).unwrap()[&column].entity;
+        let maps = mcrs_minecraft_heightmap::ColumnHeightmapSet::new(
+            mcrs_minecraft_volume::ColumnLayout::new(0, 1).expect("a column extent"),
+        );
+        app.world_mut().entity_mut(col_entity).insert((
+            maps.surface,
+            maps.solid,
+            maps.motion,
+            maps.no_leaves,
+        ));
+        let snapshot = app
+            .world_mut()
+            .run_system_once(move |snapshots: ColumnSnapshots| snapshots.take(col_entity))
+            .unwrap()
+            .expect("the column is whole");
+        assert_eq!(
+            snapshot.unknown_block_entities,
+            vec![valid_anvil, malformed, missing_id]
+        );
+    }
+
+    #[test]
+    fn runtime_custom_block_entity_insert_update_and_remove_mark_section_unsaved() {
+        let (mut app, dim, section, column, _sec_pos) = custom_be_app(SectionStage::Loaded);
+        let pos = BlockPos::new(column.x * 16 + 2, 3, column.z * 16 + 4);
+        let loaded = app
+            .world_mut()
+            .spawn((
+                BlockEntityPos(pos),
+                InDimension(dim),
+                InSection(section),
+                custom_nbt("example:device", "step", 1),
+                LandedCustomBlockEntity,
+            ))
+            .id();
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
+
+        app.world_mut()
+            .entity_mut(loaded)
+            .insert(custom_nbt("example:device", "step", 2));
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Unsaved)
+        );
+
+        app.world_mut()
+            .entity_mut(section)
+            .insert(SectionEdits::Saved);
+        let spawned_pos = BlockPos::new(column.x * 16 + 5, 6, column.z * 16 + 7);
+        let spawned = app
+            .world_mut()
+            .spawn((
+                BlockEntityPos(spawned_pos),
+                InDimension(dim),
+                custom_nbt("example:device", "step", 1),
+            ))
+            .id();
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Unsaved)
+        );
+
+        app.world_mut()
+            .entity_mut(section)
+            .insert(SectionEdits::Saved);
+        app.world_mut().despawn(spawned);
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Unsaved)
+        );
+
+        app.world_mut()
+            .entity_mut(section)
+            .insert(SectionEdits::Saved);
+        let orphan_pos = BlockPos::new(column.x * 16 + 5, 200, column.z * 16 + 7);
+        let orphan = app
+            .world_mut()
+            .spawn((
+                BlockEntityPos(orphan_pos),
+                InDimension(dim),
+                custom_nbt("example:device", "step", 1),
+            ))
+            .id();
+        app.world_mut().despawn(orphan);
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
+    }
+
+    #[test]
+    fn custom_block_entity_landing_and_unloading_keep_section_saved() {
+        let (mut app, dim, section, column, _sec_pos) = custom_be_app(SectionStage::Loaded);
+        let pos = BlockPos::new(column.x * 16 + 2, 3, column.z * 16 + 4);
+        let loaded = app
+            .world_mut()
+            .spawn((
+                BlockEntityPos(pos),
+                InDimension(dim),
+                InSection(section),
+                custom_nbt("example:device", "step", 1),
+                LandedCustomBlockEntity,
+            ))
+            .id();
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
+        assert!(
+            !app.world()
+                .entity(loaded)
+                .contains::<LandedCustomBlockEntity>()
+        );
+
+        app.world_mut()
+            .commands()
+            .queue(move |world: &mut bevy_ecs::world::World| {
+                let mut cmd = world.commands();
+                let entity = cmd
+                    .spawn((
+                        BlockEntityPos(pos),
+                        InDimension(dim),
+                        InSection(section),
+                        custom_nbt("example:device", "step", 10),
+                        LandedCustomBlockEntity,
+                    ))
+                    .id();
+                cmd.entity(entity)
+                    .insert(custom_nbt("example:device", "step", 11));
+            });
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Unsaved)
+        );
+
+        app.world_mut()
+            .entity_mut(section)
+            .insert((SectionEdits::Saved, SectionStage::Unloading));
+        app.world_mut()
+            .entity_mut(loaded)
+            .insert(custom_nbt("example:device", "step", 12));
+        app.world_mut().despawn(loaded);
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
+    }
+
+    #[test]
+    fn late_in_section_link_marks_runtime_custom_block_entity_unsaved_and_keeps_landed_saved() {
+        let (mut app, dim, section, column, _sec_pos) = custom_be_app(SectionStage::Loaded);
+        let runtime_pos = BlockPos::new(column.x * 16 + 1, 2, column.z * 16 + 3);
+        let runtime = app
+            .world_mut()
+            .spawn((
+                BlockEntityPos(runtime_pos),
+                InDimension(dim),
+                custom_nbt("example:device", "step", 1),
+            ))
+            .id();
+        app.world_mut().flush();
+        app.world_mut()
+            .entity_mut(section)
+            .insert(SectionEdits::Saved);
+        app.world_mut()
+            .entity_mut(runtime)
+            .insert(InSection(section));
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Unsaved)
+        );
+
+        let forward_pos = BlockPos::new(column.x * 16 + 2, 3, column.z * 16 + 4);
+        app.world_mut()
+            .entity_mut(section)
+            .insert(SectionEdits::Saved);
+        app.world_mut().spawn((
+            BlockEntityPos(forward_pos),
+            InDimension(dim),
+            InSection(section),
+            custom_nbt("example:device", "step", 2),
+            LandedCustomBlockEntity,
+        ));
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
+
+        let reverse_pos = BlockPos::new(column.x * 16 + 3, 4, column.z * 16 + 5);
+        app.world_mut().spawn((
+            custom_nbt("example:device", "step", 3),
+            LandedCustomBlockEntity,
+            InSection(section),
+            BlockEntityPos(reverse_pos),
+            InDimension(dim),
+        ));
+        app.world_mut().flush();
+        assert_eq!(
+            app.world().get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
     }
 }

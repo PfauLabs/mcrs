@@ -18,6 +18,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
+use mcrs_minecraft_engine_columns::{CustomBlockEntity, SectionEdits};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::{
@@ -33,7 +34,7 @@ use mcrs_minecraft_engine_shared::{
     PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
 };
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_region_disk::{RegionDisk, region_dir};
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -714,5 +715,154 @@ fn a_saved_monument_without_rooms_is_saved_again_with_its_rebuilt_room_graph() {
         assert_eq!(saved.index, generated.index);
         assert_eq!(saved.openings, generated.has_opening.map(i8::from));
     }
+    let _ = std::fs::remove_dir_all(save_dir);
+}
+
+fn section_edits_at(world: &mut World, pos: BlockPos) -> Option<SectionEdits> {
+    let dimension = dimension_of(world);
+    let section = world
+        .get::<SectionIndex>(dimension)?
+        .get(SectionPos::from(pos))?;
+    world.get::<SectionEdits>(section).copied()
+}
+
+fn reopen_with_custom_be(
+    save_dir: &std::path::Path,
+    pos: BlockPos,
+    expected: &CustomBlockEntity,
+) -> (App, Entity) {
+    let mut app = WorldServer {
+        worlds: Placement::Thread,
+        save: Some(save_dir.to_path_buf()),
+        ..WorldServer::default()
+    }
+    .start();
+    let label = label_of(&app, OVERWORLD);
+    viewed(&mut app, label);
+    landed(&mut app, label, pos);
+    tick_until(
+        &mut app,
+        label,
+        "the custom block entity came back",
+        |world| {
+            let dimension = dimension_of(world);
+            world
+                .query::<(&BlockEntityPos, &CustomBlockEntity, &InDimension)>()
+                .iter(world)
+                .any(|(at, entity, held)| held.0 == dimension && at.0 == pos && entity == expected)
+        },
+    );
+    assert_eq!(
+        section_edits_at(dimension_world(&mut app, label), pos),
+        Some(SectionEdits::Saved)
+    );
+    (app, label)
+}
+
+fn custom_be_entity(world: &mut World, pos: BlockPos) -> Entity {
+    let dimension = dimension_of(world);
+    world
+        .query::<(Entity, &BlockEntityPos, &InDimension)>()
+        .iter(world)
+        .find_map(|(entity, at, held)| (held.0 == dimension && at.0 == pos).then_some(entity))
+        .expect("custom block entity is present")
+}
+
+#[test]
+fn a_custom_block_entity_survives_a_save_and_restart_and_saves_in_place_updates() {
+    const CUSTOM_POS: BlockPos = BlockPos::new(10, 64, 9);
+    let save_dir = scratch_world("custom-be-restart");
+    let column = ColumnPos::new(CUSTOM_POS.x >> 4, CUSTOM_POS.z >> 4);
+
+    let mut initial_data = NbtCompound::new();
+    initial_data.put_int("step", 1);
+    let initial = CustomBlockEntity {
+        id: "example:machine".to_owned(),
+        data: initial_data,
+    };
+
+    let mut first = WorldServer {
+        worlds: Placement::Thread,
+        save: Some(save_dir.clone()),
+        ..WorldServer::default()
+    }
+    .start();
+    let label = label_of(&first, OVERWORLD);
+    viewed(&mut first, label);
+    landed(&mut first, label, CUSTOM_POS);
+    {
+        let world = dimension_world(&mut first, label);
+        let dimension = dimension_of(world);
+        world.spawn((
+            BlockEntityPos(CUSTOM_POS),
+            InDimension(dimension),
+            initial.clone(),
+        ));
+    }
+    host_app::tick(&mut first);
+    assert_eq!(
+        section_edits_at(dimension_world(&mut first, label), CUSTOM_POS),
+        Some(SectionEdits::Unsaved)
+    );
+    save(&mut first);
+    drop(first);
+
+    let (mut second, label) = reopen_with_custom_be(&save_dir, CUSTOM_POS, &initial);
+    let mut updated_data = NbtCompound::new();
+    updated_data.put_int("step", 2);
+    let updated = CustomBlockEntity {
+        id: "example:machine".to_owned(),
+        data: updated_data,
+    };
+    {
+        let world = dimension_world(&mut second, label);
+        let entity = custom_be_entity(world, CUSTOM_POS);
+        world.entity_mut(entity).insert(updated.clone());
+    }
+    host_app::tick(&mut second);
+    assert_eq!(
+        section_edits_at(dimension_world(&mut second, label), CUSTOM_POS),
+        Some(SectionEdits::Unsaved)
+    );
+    save(&mut second);
+    let mut disk = overworld_disk(&second, &save_dir);
+    drop(second);
+    let stored = disk
+        .read(column)
+        .unwrap()
+        .chunk()
+        .expect("the column is saved");
+    let mut expected_on_disk = NbtCompound::new();
+    expected_on_disk.put_int("step", 2);
+    expected_on_disk.put_string("id", "example:machine".to_owned());
+    expected_on_disk.put_int("x", CUSTOM_POS.x);
+    expected_on_disk.put_int("y", CUSTOM_POS.y);
+    expected_on_disk.put_int("z", CUSTOM_POS.z);
+    assert_eq!(
+        stored.chunk.unknown_block_entities.as_slice(),
+        std::slice::from_ref(&expected_on_disk)
+    );
+    drop(disk);
+
+    let (mut third, label) = reopen_with_custom_be(&save_dir, CUSTOM_POS, &updated);
+    {
+        let world = dimension_world(&mut third, label);
+        let entity = custom_be_entity(world, CUSTOM_POS);
+        world.despawn(entity);
+    }
+    host_app::tick(&mut third);
+    assert_eq!(
+        section_edits_at(dimension_world(&mut third, label), CUSTOM_POS),
+        Some(SectionEdits::Unsaved)
+    );
+    save(&mut third);
+    let mut disk = overworld_disk(&third, &save_dir);
+    drop(third);
+    let stored = disk
+        .read(column)
+        .unwrap()
+        .chunk()
+        .expect("the column is saved");
+    assert!(stored.chunk.unknown_block_entities.is_empty());
     let _ = std::fs::remove_dir_all(save_dir);
 }

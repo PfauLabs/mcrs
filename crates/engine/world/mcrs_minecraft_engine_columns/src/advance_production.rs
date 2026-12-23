@@ -48,7 +48,7 @@ pub(crate) fn production_has_work(
         reason = "the loaded section data moves on to the column store and the light engine"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
 pub(crate) fn advance_production<H: HeldColumns>(
     mut production: ResMut<ColumnProduction>,
     mut store: ResMut<ColumnStoreLink>,

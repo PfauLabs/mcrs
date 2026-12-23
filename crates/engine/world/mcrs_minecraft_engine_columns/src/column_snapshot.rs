@@ -8,14 +8,15 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_section::{
-    BlockEntity, ColumnSections, SectionBlockEntities, SectionIndex, SectionLookup, SectionStage,
+    BlockEntity, BlockEntityPos, ColumnSections, SectionBlockEntities, SectionIndex, SectionLookup,
+    SectionStage,
 };
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
 use mcrs_voxel::SectionPos;
 
-use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
+use crate::stored_column::{ColumnRecord, ColumnStructures, CustomBlockEntity, RawBlockEntities};
 
 type ColumnContent = (
     &'static ColumnSections,
@@ -46,6 +47,7 @@ pub struct ColumnSnapshots<'w, 's> {
     sections: Query<'w, 's, SectionContent>,
     section_indices: Query<'w, 's, &'static SectionIndex>,
     block_entities: Query<'w, 's, &'static BlockEntity>,
+    custom_block_entities: Query<'w, 's, (&'static BlockEntityPos, &'static CustomBlockEntity)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,12 +108,21 @@ impl ColumnSnapshots<'_, '_> {
                 block_light.filter(|_| light == Light::Keep).cloned(),
                 sky_light.filter(|_| light == Light::Keep).cloned(),
             ));
-            stored.block_entities.extend(
-                held.into_iter()
-                    .flat_map(|held| held.iter())
-                    .filter_map(|entity| self.block_entities.get(*entity).ok())
-                    .map(|BlockEntity(entry)| entry.clone()),
-            );
+            if let Some(held) = held {
+                for &entity in held.iter() {
+                    if let Ok(BlockEntity(entry)) = self.block_entities.get(entity) {
+                        stored.block_entities.push(entry.clone());
+                    }
+                    if let Ok((pos, custom)) = self.custom_block_entities.get(entity) {
+                        let mut compound = custom.data.clone();
+                        compound.put_string("id", custom.id.clone());
+                        compound.put_int("x", pos.0.x);
+                        compound.put_int("y", pos.0.y);
+                        compound.put_int("z", pos.0.z);
+                        stored.unknown_block_entities.push(compound);
+                    }
+                }
+            }
             if let Some(raw) = raw {
                 stored.unknown_block_entities.extend(raw.0.iter().cloned());
             }

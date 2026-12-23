@@ -8,10 +8,11 @@ use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
-    Ticking, spawn_block_entities,
+    BlockEntityPos, ColumnIndex, InSection, RandomTickIndex, SectionIndex, SectionStage,
+    SectionStageChanged, SectionStages, Ticking, spawn_block_entities,
 };
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
 use crate::column_production::ColumnProduction;
@@ -21,7 +22,9 @@ use crate::column_store::{
 };
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
-use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
+use crate::stored_column::{
+    ColumnRecord, ColumnStructures, CustomBlockEntity, LandedCustomBlockEntity, RawBlockEntities,
+};
 
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
@@ -318,23 +321,16 @@ fn land_column(
         .collect();
     let dim = InDimension(landing.dim);
     spawn_block_entities(commands.reborrow(), dim, block_entities);
-    let mut raw_by_row: std::collections::BTreeMap<i32, Vec<_>> = std::collections::BTreeMap::new();
-    for entry in unknown_block_entities {
-        if let Some(y) = entry.get_int("y") {
-            raw_by_row
-                .entry(y >> SectionPos::BITS)
-                .or_default()
-                .push(entry);
-        }
-    }
-    for &section in landing.sections {
-        let Ok(&pos) = positions.get(section) else {
-            continue;
-        };
-        if let Some(raw) = raw_by_row.remove(&pos.y) {
-            commands.entity(section).try_insert(RawBlockEntities(raw));
-        }
-    }
+    land_unknown_block_entities(
+        commands.reborrow(),
+        dim,
+        landing.column,
+        landing.index,
+        &landed_rows,
+        landing.sections,
+        positions,
+        unknown_block_entities,
+    );
     if !landed_rows.is_empty() {
         landing.facts.0.insert(
             (landing.dim, landing.column),
@@ -359,6 +355,69 @@ fn land_column(
         pending_heightmaps
             .0
             .insert((landing.dim, landing.column), heightmaps);
+    }
+}
+
+fn land_unknown_block_entities(
+    mut commands: Commands<'_, '_>,
+    dim: InDimension,
+    column: ColumnPos,
+    index: &SectionIndex,
+    landed_rows: &[i32],
+    sections: &[Entity],
+    positions: &Query<&SectionPos>,
+    entries: Vec<NbtCompound>,
+) {
+    let mut raw_by_row: std::collections::BTreeMap<i32, Vec<_>> = std::collections::BTreeMap::new();
+    for mut entry in entries {
+        if entry.get_string("id").is_some()
+            && let (Some(x), Some(y), Some(z)) =
+                (entry.get_int("x"), entry.get_int("y"), entry.get_int("z"))
+        {
+            let block_pos = BlockPos::new(x, y, z);
+            let section_pos = SectionPos::from(block_pos);
+            if section_pos.x == column.x
+                && section_pos.z == column.z
+                && landed_rows.contains(&section_pos.y)
+                && let Some(section) = index.get(section_pos)
+            {
+                let mut id = None;
+                entry.child_tags.retain_mut(|(key, value)| {
+                    if key == "id"
+                        && id.is_none()
+                        && let NbtTag::String(text) = value
+                    {
+                        id = Some(std::mem::take(text));
+                        return false;
+                    }
+                    !matches!(key.as_str(), "id" | "x" | "y" | "z")
+                });
+                if let Some(id) = id {
+                    commands.spawn((
+                        BlockEntityPos(block_pos),
+                        dim,
+                        InSection(section),
+                        CustomBlockEntity { id, data: entry },
+                        LandedCustomBlockEntity,
+                    ));
+                    continue;
+                }
+            }
+        }
+        if let Some(y) = entry.get_int("y") {
+            raw_by_row
+                .entry(y >> SectionPos::BITS)
+                .or_default()
+                .push(entry);
+        }
+    }
+    for &section in sections {
+        let Ok(&pos) = positions.get(section) else {
+            continue;
+        };
+        if let Some(raw) = raw_by_row.remove(&pos.y) {
+            commands.entity(section).try_insert(RawBlockEntities(raw));
+        }
     }
 }
 

@@ -14,8 +14,9 @@ use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, mark_changed_sections, mark_final_light, report_cold_columns,
-    save_all_loaded_columns, save_dirty_loaded_columns, write_cold_columns,
+    SaveRequest, mark_changed_sections, mark_custom_block_entity_inserted,
+    mark_custom_block_entity_linked, mark_custom_block_entity_removed, mark_final_light,
+    report_cold_columns, save_all_loaded_columns, save_dirty_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
@@ -114,6 +115,9 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                     .in_set(ColumnProductionSet),
             ),
         );
+        app.add_observer(mark_custom_block_entity_inserted);
+        app.add_observer(mark_custom_block_entity_linked);
+        app.add_observer(mark_custom_block_entity_removed);
         app.add_systems(
             Last,
             (
