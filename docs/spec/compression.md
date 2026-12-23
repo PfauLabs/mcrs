@@ -167,6 +167,8 @@ short packet starts with a data length of 0. A large packet, for example
     send fails, and the sender closes the connection.
   - A compressed packet that makes a frame body of more than 2 097 151 bytes also
     fails (FRAME-003).
+  - mcrs writes the disconnect packet of FRAME-012 with a data length of 0, also when `n` is equal
+    to `t` or more. Each receiver accepts such a frame (step 1 of FRAME-007).
   - The game uses the default compression level of zlib. A receiver must not
     depend on the level. Any valid zlib stream is correct.
 
@@ -242,7 +244,10 @@ before the connection closes.
 - **Invariants:**
   - Without a hook, the frame is that of FRAME-005.
   - A hook does not change the zlib stream.
-  - A frame body of 0 bytes, or above the limit of FRAME-003, ends the connection.
+  - A frame body of 0 bytes, or above the limit of FRAME-003, ends the connection. The text of the
+    disconnect packet states an internal server error.
+  - When the writer ends a connection, its disconnect packet has a data length of 0. The hook thus
+    does not get it, and a hook that fails cannot stop the text.
   - A hook does not change the moment of the switch (`login.md`).
 - **Edge cases:**
   - A frame with a data length of 0, and each frame before compression is on, does not change.

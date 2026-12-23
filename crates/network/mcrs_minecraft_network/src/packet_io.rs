@@ -1661,11 +1661,11 @@ mod tests {
         )
     }
 
-    fn login_disconnect() -> ConnectionPackets {
+    fn login_disconnect(class: CloseClass) -> ConnectionPackets {
         ConnectionPackets {
             disconnect: DisconnectBodies::default()
                 .with(
-                    CloseClass::Protocol,
+                    class,
                     &ClientboundLoginDisconnect {
                         reason: Bounded("\"bad\""),
                     },
@@ -1733,7 +1733,7 @@ mod tests {
         for (profile, awaits_acknowledgement, last_id) in cases {
             runtime.block_on(async {
                 let (mut connection, mut peer) =
-                    loopback_with(profile, Some(login_disconnect())).await;
+                    loopback_with(profile, Some(login_disconnect(CloseClass::Internal))).await;
                 if awaits_acknowledgement {
                     connection.finish_login(steve(), Uuid::nil());
                 }
@@ -1770,7 +1770,7 @@ mod tests {
     fn a_dead_socket_ends_the_session_by_io_and_not_by_budget() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, peer) = loopback_with(v26_3(), Some(login_disconnect())).await;
+            let (mut connection, peer) = loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             drop(peer);
             let reason = tokio::time::timeout(Duration::from_secs(10), async {
                 loop {
@@ -1796,7 +1796,7 @@ mod tests {
     fn a_malformed_inbound_frame_gets_the_disconnect_text_before_the_close() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback_with(v26_3(), Some(login_disconnect())).await;
+            let (mut connection, mut peer) = loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             peer.write_all(&[0xFF; 6]).await.unwrap();
 
             assert!(matches!(ended(&mut connection).await, EndReason::Frame(_)));

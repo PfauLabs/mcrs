@@ -581,7 +581,7 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
                     let appended =
                         self.output
                             .append_shared(&mut self.chunks, frame, id, self.compression);
-                    self.framed(appended, Some(id), CloseClass::Internal)
+                    self.framed(appended, Some(id))
                 }
                 OutboundPart::Compression(threshold) => {
                     self.compression = threshold;
@@ -632,16 +632,10 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
         }
         let native = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
         let packet = self.transform.connection_packet(state, native, translation);
-        let stop = match self
+        let appended = self
             .output
-            .append_packet(&mut self.chunks, packet, self.compression)
-        {
-            Ok(()) => None,
-            Err(error) => Some(self.end(
-                EndReason::Budget(Budget::Output(error)),
-                CloseClass::Internal,
-            )),
-        };
+            .append_packet(&mut self.chunks, packet, self.compression);
+        let stop = self.framed(appended, None);
         self.end_batch();
         stop
     }
@@ -653,11 +647,11 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
             &mut self.buffers.translated,
             &mut self.buffers.translation,
         ) {
-            Ok(Translated::Unchanged) => self.encode(packet, CloseClass::Protocol),
+            Ok(Translated::Unchanged) => self.encode(packet),
             Ok(Translated::Written) => {
                 let written = mem::take(&mut self.buffers.translated);
                 let stop = record_packets(&written).find_map(|packet| match packet {
-                    Ok(packet) => self.encode(packet, CloseClass::Internal),
+                    Ok(packet) => self.encode(packet),
                     Err(truncated) => Some(self.refuse(truncated.into())),
                 });
                 self.buffers.translated = written;
@@ -671,19 +665,14 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
         self.end(EndReason::Transform(fault), CloseClass::Internal)
     }
 
-    fn encode(&mut self, packet: &[u8], class: CloseClass) -> Option<Stop> {
+    fn encode(&mut self, packet: &[u8]) -> Option<Stop> {
         let appended = self
             .output
             .append_packet(&mut self.chunks, packet, self.compression);
-        self.framed(appended, packet_id(packet), class)
+        self.framed(appended, packet_id(packet))
     }
 
-    fn framed(
-        &mut self,
-        appended: Result<(), FrameError>,
-        id: Option<i32>,
-        class: CloseClass,
-    ) -> Option<Stop> {
+    fn framed(&mut self, appended: Result<(), FrameError>, id: Option<i32>) -> Option<Stop> {
         match appended {
             Ok(()) => {
                 if let Some(id) = id {
@@ -691,7 +680,10 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
                 }
                 None
             }
-            Err(error) => Some(self.end(EndReason::Budget(Budget::Output(error)), class)),
+            Err(error) => Some(self.end(
+                EndReason::Budget(Budget::Output(error)),
+                CloseClass::Internal,
+            )),
         }
     }
 
@@ -726,9 +718,14 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
         let body = self
             .transform
             .connection_packet(state, native, &mut self.buffers.translation);
+        let not_compressed = if self.compression.0 < 0 {
+            self.compression
+        } else {
+            CompressionThreshold(i32::MAX)
+        };
         if let Err(error) = self
             .output
-            .append_packet(&mut self.chunks, body, self.compression)
+            .append_packet(&mut self.chunks, body, not_compressed)
         {
             warn!("the disconnect could not be framed: {error:#}");
         }
@@ -782,6 +779,7 @@ mod tests {
     use mcrs_test_alloc::{CountingAllocator, allocations};
 
     use super::*;
+    use crate::frame_output::Hooked;
 
     #[global_allocator]
     static GLOBAL: CountingAllocator = CountingAllocator;
@@ -919,6 +917,43 @@ mod tests {
             closed_after_login_finished(true),
             [&login_frame[..], &close_frame[..]].concat()
         );
+    }
+
+    #[test]
+    fn frame_012_a_failed_hook_ends_the_session_with_the_internal_text() {
+        let bodies = DisconnectBodies::default()
+            .with(CloseClass::Internal, &configuration_close())
+            .unwrap();
+        let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(0), Identity)
+            .with_disconnect(Some(bodies), EndpointProfile::NATIVE)
+            .with_output(Hooked::new(|_, _| {}));
+        let mut queue = WriterQueue::<Identity>::default();
+        queue.append_framed(
+            Bytes::from_static(&[2, 0, 0]),
+            login::ClientboundLoginFinished::ID,
+        );
+        queue.login_acknowledged();
+        queue
+            .append(&keep_alive(1), &mut FrameBuffers::default())
+            .unwrap();
+        queue.close();
+
+        let mut stop = None;
+        while let Some(batch) = queue.pop() {
+            stop = stop.or(writer.frame(batch));
+        }
+        let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
+        let mut close = PacketEncoder::new();
+        close
+            .append_packet(&configuration_close(), CompressionThreshold(i32::MAX))
+            .unwrap();
+        assert_eq!(
+            stop,
+            Some(Stop::Ended(EndReason::Budget(Budget::Output(
+                FrameError::ZeroLength
+            ))))
+        );
+        assert_eq!(wire, [&[2, 0, 0], close.framed()].concat());
     }
 
     #[test]
