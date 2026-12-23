@@ -209,17 +209,61 @@ fn an_accepted_teleport_takes_the_position_of_the_next_move() {
             body
         )])
     );
+}
 
+#[test]
+fn an_accepted_teleport_stays_pending_while_other_packets_pass() {
+    let position = vec![4; 24];
+    let between = [
+        (
+            serverbound_v776::play_serverbound::PONG,
+            serverbound_v777::play_serverbound::PONG,
+            vec![0, 0, 0, 7],
+        ),
+        (
+            serverbound_v776::play_serverbound::CLIENT_TICK_END,
+            serverbound_v777::play_serverbound::CLIENT_TICK_END,
+            vec![],
+        ),
+        (
+            serverbound_v776::play_serverbound::MOVE_PLAYER_POS,
+            serverbound_v777::play_serverbound::MOVE_PLAYER_POS,
+            [position, vec![1]].concat(),
+        ),
+        (
+            serverbound_v776::play_serverbound::MOVE_PLAYER_STATUS_ONLY,
+            serverbound_v777::play_serverbound::MOVE_PLAYER_STATUS_ONLY,
+            vec![1],
+        ),
+    ];
+    let placement = vec![1; 32];
     let mut inbound = Inbound::new();
-    inbound
-        .send(
-            serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
-            &var_int(1),
-        )
-        .unwrap();
+    for teleport in [300, 301] {
+        assert_eq!(
+            inbound.send(
+                serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
+                &var_int(teleport)
+            ),
+            Ok(vec![])
+        );
+        for (id, native, body) in &between {
+            assert_eq!(
+                inbound.send(*id, body),
+                Ok(vec![(*native, body.clone())]),
+                "packet {id} after the accept of {teleport}"
+            );
+        }
+    }
     assert_eq!(
-        inbound.send(serverbound_v776::play_serverbound::CLIENT_TICK_END, &[]),
-        Err(TranslateError::Internal)
+        inbound.send(
+            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
+            &[placement.clone(), vec![1]].concat()
+        ),
+        Ok(vec![(
+            serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
+            [var_int(301), placement].concat()
+        )]),
+        "the newest accept takes the position"
     );
 }
 

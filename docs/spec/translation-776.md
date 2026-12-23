@@ -1842,18 +1842,34 @@ medium.
   the id. It sends `move_player_pos_rot` at once after it, with the new position and rotation.
 - **26.3 layout:** `accept_teleportation` has the id, x, y and z Doubles, and yaw and pitch Floats.
   The 26.3 client sends no move after it.
-- **Behavior:** the up hop keeps the `accept_teleportation` of 26.2. It writes one 26.3
+- **Behavior:** the up hop keeps the id of the `accept_teleportation` of 26.2. It writes one 26.3
   `accept_teleportation` from the id and from the position and the rotation of the next
   `move_player_pos_rot`. It drops that move.
-- **Error:** when the next packet is not `move_player_pos_rot`, the server closes the session as an
-  internal close (`login.md`, LOGIN-OTH-005).
+- **Packets between:** each other packet that comes before that move goes through as usual, and the
+  id stays. This includes the other move packets. The teleport is still pending on the server, so
+  the server does not apply their position (`teleport-confirmation.md`, TP-CONFIRM-MOV-001).
+- **Second accept:** the up hop keeps one id. A second `accept_teleportation` before the move
+  replaces the id. The up hop writes nothing for the first one. The next move gives its position to
+  the last id, also when that move answers the first accept.
+- **No confirmation:** the teleport stays pending when the client never sends
+  `move_player_pos_rot`, or when the last accept does not have the newest id. The server sends the
+  teleport again as TP-CONFIRM-RES-006 states.
+- **End of the game state:** the up hop forgets the id when the client acknowledges a new
+  configuration. A later move does not answer a teleport of the old game state.
+- **Respawn:** the up hop keeps the id at a respawn. The server sends a teleport with a new id after
+  each respawn (`player-death.md`, PLD-NET-001; `dimension-change.md`, DIM-CHG-003). Thus the old id
+  has no effect (TP-CONFIRM-ACC-010).
+- **Error:** a `move_player_pos_rot` that does not have 33 bytes is a protocol close (`login.md`,
+  LOGIN-OTH-005).
 - **Experiment:** in the client capture, the 26.2 client sends `move_player_pos_rot` as the next
   packet after each of 12 `accept_teleportation` packets, also in a boat. The 26.3 client sends
   `accept_teleportation` with the position and the rotation, and no move after it.
 
-Provenance: `black_box_confirmed` (client capture) for the layouts and the client order, `design`
-for the merge. Reason: the 26.2 client sends both packets in one step, so no other packet comes
-between them. Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (client capture) for the layouts and the order in the capture,
+`design` for the other statements. Reason: the 26.3 layout needs a position, and the 26.2 client
+sends it only in the move. The protocol lets a client send other packets between the two. A client
+accepts the teleports in the order in which it gets them. Thus the last accept is the one that can
+have the newest id. Kind: wire. Confidence: high.
 
 ### TR776-SB-003: Sign update
 

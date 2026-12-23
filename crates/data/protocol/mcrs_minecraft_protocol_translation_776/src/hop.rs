@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as s
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, NodeChecks, PhaseHook, command_tree, creative_slot_packet, decode_tags,
-    dropped, registry_data, section_blocks_update, suggestion_name, tags,
+    HookRow, Hooks, Hop, NodeChecks, command_tree, creative_slot_packet, decode_tags, dropped,
+    registry_data, section_blocks_update, suggestion_name, tags,
 };
 
 use crate::body::HOVERS;
@@ -22,10 +22,7 @@ pub static HOP: Hop<State> = Hop {
         packets: DOWN,
     },
     up: Hooks {
-        phases: &[PhaseHook {
-            phase: Phase::Game,
-            hook: serverbound::pending_teleport,
-        }],
+        phases: &[],
         packets: UP,
     },
 };
@@ -103,6 +100,10 @@ const UP: &[HookRow<State>] = &[
     HookRow::play(
         upward::ACCEPT_TELEPORTATION,
         serverbound::accept_teleportation_packet,
+    ),
+    HookRow::play(
+        upward::MOVE_PLAYER_POS_ROT,
+        serverbound::move_player_pos_rot,
     ),
     HookRow::play(upward::SWING, serverbound::swing),
     HookRow::play(upward::CLIENT_TICK_END, serverbound::client_tick_end),

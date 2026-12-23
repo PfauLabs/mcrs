@@ -15,8 +15,8 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9,
-    PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
+    Decode, Encode, EndpointProfile, PROTOCOL_1_21_4, PROTOCOL_1_21_6, PROTOCOL_1_21_7,
+    PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundMapItemData,
@@ -30,6 +30,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v769 as serverbound_v769;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
@@ -808,4 +809,95 @@ fn each_sound_packet_reaches_a_1_21_6_client() {
             (old::STOP_SOUND, stop),
         ),
     ]);
+}
+
+struct PendingTeleport {
+    protocol: i32,
+    accept: i32,
+    answer: i32,
+    acknowledge: i32,
+    between: [i32; 5],
+}
+
+#[test]
+fn an_accepted_teleport_waits_for_its_position_until_the_client_leaves_the_game() {
+    let cases = [
+        PendingTeleport {
+            protocol: PROTOCOL_1_21_4,
+            accept: serverbound_v769::play_serverbound::ACCEPT_TELEPORTATION,
+            answer: serverbound_v769::play_serverbound::MOVE_PLAYER_POS_ROT,
+            acknowledge: serverbound_v769::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
+            between: [
+                serverbound_v769::play_serverbound::PONG,
+                serverbound_v769::play_serverbound::CHUNK_BATCH_RECEIVED,
+                serverbound_v769::play_serverbound::CLIENT_TICK_END,
+                serverbound_v769::play_serverbound::KEEP_ALIVE,
+                serverbound_v769::play_serverbound::MOVE_PLAYER_POS,
+            ],
+        },
+        PendingTeleport {
+            protocol: PROTOCOL_1_21_11,
+            accept: serverbound_v774::play_serverbound::ACCEPT_TELEPORTATION,
+            answer: serverbound_v774::play_serverbound::MOVE_PLAYER_POS_ROT,
+            acknowledge: serverbound_v774::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
+            between: [
+                serverbound_v774::play_serverbound::PONG,
+                serverbound_v774::play_serverbound::CHUNK_BATCH_RECEIVED,
+                serverbound_v774::play_serverbound::CLIENT_TICK_END,
+                serverbound_v774::play_serverbound::KEEP_ALIVE,
+                serverbound_v774::play_serverbound::MOVE_PLAYER_POS,
+            ],
+        },
+    ];
+    let passed = [
+        (serverbound_v778::play_serverbound::PONG, vec![0, 0, 0, 7]),
+        (
+            serverbound_v778::play_serverbound::CHUNK_BATCH_RECEIVED,
+            20.0f32.to_be_bytes().to_vec(),
+        ),
+        (serverbound_v778::play_serverbound::CLIENT_TICK_END, vec![]),
+        (serverbound_v778::play_serverbound::KEEP_ALIVE, vec![5; 8]),
+        (
+            serverbound_v778::play_serverbound::MOVE_PLAYER_POS,
+            vec![1; 25],
+        ),
+    ];
+    let placement = vec![2; 32];
+    let answer = [placement.clone(), vec![1]].concat();
+    for case in cases {
+        let protocol = case.protocol;
+        let mut copies = Copies::joined(protocol, <[u8]>::to_vec);
+        assert_eq!(copies.receive(case.accept, &var(1)), Ok(vec![]));
+        for (id, packet) in case.between.into_iter().zip(&passed) {
+            assert_eq!(
+                copies.receive(id, &packet.1),
+                Ok(vec![packet.clone()]),
+                "packet {id} of {protocol}"
+            );
+        }
+        assert_eq!(
+            copies.receive(case.answer, &answer),
+            Ok(vec![(
+                serverbound_v778::play_serverbound::ACCEPT_TELEPORTATION,
+                [var(1), placement.clone()].concat()
+            )]),
+            "{protocol}"
+        );
+
+        assert_eq!(copies.receive(case.accept, &var(2)), Ok(vec![]));
+        copies.send(&packet(
+            clientbound_v778::play_clientbound::START_CONFIGURATION,
+            &[],
+        ));
+        copies.receive(case.acknowledge, &[]).unwrap();
+        copies.configure(<[u8]>::to_vec);
+        assert_eq!(
+            copies.receive(case.answer, &answer),
+            Ok(vec![(
+                serverbound_v778::play_serverbound::MOVE_PLAYER_POS_ROT,
+                answer.clone()
+            )]),
+            "{protocol}: a move after a new configuration answers no older teleport"
+        );
+    }
 }

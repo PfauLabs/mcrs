@@ -5,7 +5,6 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     DROP_ITEM_776, DROP_STACK_776, LAST_ACTION_776, SIGN_BACK_776, SIGN_FRONT_776,
 };
-use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
@@ -23,16 +22,13 @@ const SIGN_LINES: usize = 4;
 const MOVE_BODY_LEN: usize = 33;
 const POSITION_LEN: usize = 8;
 
-pub(crate) fn pending_teleport(
+pub(crate) fn move_player_pos_rot(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let Some(teleport) = c.state.inbound.pending_teleport.take() else {
         return Ok(Handled::Pass);
     };
-    if frame.id != serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT {
-        return Err(TranslateError::Internal);
-    }
     accept_teleportation(teleport, frame.body, &mut c.out)?;
     Ok(Handled::Done)
 }
