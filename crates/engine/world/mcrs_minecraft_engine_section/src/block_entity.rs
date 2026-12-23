@@ -1,6 +1,6 @@
 use bevy_derive::Deref;
 use bevy_ecs::prelude::{Commands, Component, Entity, Query, Without};
-use bevy_ecs::system::Populated;
+use bevy_ecs::system::{Populated, SystemParam};
 use mcrs_voxel::{BlockPos, SectionPos};
 
 use crate::section::SectionIndex;
@@ -20,6 +20,22 @@ pub struct BlockEntityPos(pub BlockPos);
 
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct BlockEntity(pub GeneratedBlockEntity);
+
+#[derive(SystemParam)]
+pub struct BlockEntities<'w, 's> {
+    sections: Query<'w, 's, &'static SectionBlockEntities>,
+    entities: Query<'w, 's, (&'static BlockEntityPos, &'static BlockEntity)>,
+}
+
+impl BlockEntities<'_, '_> {
+    #[must_use]
+    pub fn at(&self, section: Entity, pos: BlockPos) -> Option<(Entity, &GeneratedBlockEntity)> {
+        self.sections.get(section).ok()?.iter().find_map(|&entity| {
+            let (at, block_entity) = self.entities.get(entity).ok()?;
+            (at.0 == pos).then_some((entity, &block_entity.0))
+        })
+    }
+}
 
 pub fn spawn_block_entities(
     mut commands: Commands,

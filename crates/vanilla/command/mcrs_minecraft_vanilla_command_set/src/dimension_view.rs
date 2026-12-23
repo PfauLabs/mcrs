@@ -6,8 +6,7 @@ use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_player_state::MAX_XZ_BLOCKS;
 use mcrs_minecraft_engine_section::{
-    BlockEntity, BlockEntityPos, ColumnIndex, ColumnSections, SectionBlockEntities, SectionIndex,
-    SectionLookup, SectionStage,
+    BlockEntities, ColumnIndex, ColumnSections, SectionIndex, SectionLookup, SectionStage,
 };
 use mcrs_minecraft_heightmap::{
     MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
@@ -47,8 +46,7 @@ pub struct DimensionView<'w, 's> {
         ),
     >,
     stages: Query<'w, 's, &'static SectionStage>,
-    held: Query<'w, 's, &'static SectionBlockEntities>,
-    block_entities: Query<'w, 's, (&'static BlockEntityPos, &'static BlockEntity)>,
+    block_entities: BlockEntities<'w, 's>,
 }
 
 impl DimensionView<'_, '_> {
@@ -114,11 +112,8 @@ impl DimensionView<'_, '_> {
     pub fn block_entity(&self, pos: [i32; 3]) -> Option<&GeneratedBlockEntity> {
         let section = self.section(pos)?;
         let [x, y, z] = pos;
-        let pos = BlockPos::new(x, y, z);
-        self.held.get(section).ok()?.iter().find_map(|entity| {
-            let (at, block_entity) = self.block_entities.get(entity).ok()?;
-            (at.0 == pos).then_some(&block_entity.0)
-        })
+        let (_, block_entity) = self.block_entities.at(section, BlockPos::new(x, y, z))?;
+        Some(block_entity)
     }
 
     pub fn height(&self, heightmap: HeightmapName, x: i32, z: i32) -> Option<i32> {

@@ -5,9 +5,7 @@ use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
-use mcrs_minecraft_block_entity::{
-    BeeOccupant, EndGatewayData, GeneratedBlockEntity, TrialSpawnerPhase,
-};
+use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
 use mcrs_minecraft_engine_column_streams::packet_entry;
@@ -21,7 +19,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BlockStateId, SectionPos};
 
 fn section_pos() -> SectionPos {
     SectionPos::new(2, 4, -1)
@@ -214,7 +212,8 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         entries.push(
             packet_entry(
                 &wire_form(app.world(), *entity),
-                TrialSpawnerPhase::default(),
+                BlockStateId::AIR,
+                mcrs_minecraft_registry_fixtures::blocks(),
             )
             .expect("the wire entry encodes"),
         );

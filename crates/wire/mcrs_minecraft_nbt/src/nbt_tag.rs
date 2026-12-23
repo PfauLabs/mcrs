@@ -103,6 +103,26 @@ impl Hash for NbtTag {
 }
 
 impl NbtTag {
+    fn heap_bytes(&self) -> usize {
+        match self {
+            Self::ByteArray(bytes) => bytes.len(),
+            Self::String(text) => text.len(),
+            Self::List(tags) => {
+                mem::size_of_val(tags.as_slice()) + tags.iter().map(Self::heap_bytes).sum::<usize>()
+            }
+            Self::Compound(compound) => compound.heap_bytes(),
+            Self::IntArray(values) => mem::size_of_val(values.as_slice()),
+            Self::LongArray(values) => mem::size_of_val(values.as_slice()),
+            Self::End
+            | Self::Byte(_)
+            | Self::Short(_)
+            | Self::Int(_)
+            | Self::Long(_)
+            | Self::Float(_)
+            | Self::Double(_) => 0,
+        }
+    }
+
     #[must_use]
     pub fn float(value: f32) -> Self {
         NbtTag::Float(if value == 0.0 { 0.0 } else { value })
@@ -827,6 +847,16 @@ impl NbtCompound {
         NbtCompound {
             child_tags: Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        mem::size_of_val(self.child_tags.as_slice())
+            + self
+                .child_tags
+                .iter()
+                .map(|(name, tag)| name.len() + tag.heap_bytes())
+                .sum::<usize>()
     }
 
     fn is_wrapper(&self) -> bool {

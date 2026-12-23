@@ -24,7 +24,7 @@ use mcrs_minecraft_engine_block_update::{
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_section::{
-    RandomListing, RandomTickIndex, SectionIndex, WorldView, WorldViewMut,
+    BlockEntities, RandomListing, RandomTickIndex, SectionIndex, WorldView, WorldViewMut,
 };
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
 use mcrs_minecraft_item_stack::ItemStack;
@@ -50,7 +50,7 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
-use crate::block_update::{BroadcastMarks, remove_replaced_block_entities};
+use crate::block_update::{BroadcastMarks, StepBlockEntities, remove_replaced_block_entities};
 use crate::cell_volume::CellVolume;
 use crate::pending_writes::PendingWritesPlugin;
 use crate::random_tick_speed::RandomTickSpeed;
@@ -340,6 +340,7 @@ fn run_block_simulation<B, D>(
         ),
         With<Dimension>,
     >,
+    block_entities: BlockEntities,
     mut kernel: Kernel<B>,
     drop_rules: Option<Res<BlockDropRules<D>>>,
     loot: Option<Res<D::Loot>>,
@@ -509,10 +510,17 @@ fn run_block_simulation<B, D>(
             );
             if !paused {
                 mark_client_writes(&mut outlets.marks, &out.writes);
+                let entities = StepBlockEntities {
+                    view: &volume.view,
+                    block_entities: &block_entities,
+                    blocks: definitions,
+                    writes: &out.writes,
+                };
                 outlets.marks.broadcast(
                     &volume.view,
                     streams,
                     ColumnAudience::Everyone,
+                    |pos, state| entities.update(pos, state),
                     &mut outlets.changes,
                 );
                 broadcast_cut = out.writes.len();
@@ -559,10 +567,17 @@ fn run_block_simulation<B, D>(
     for write in silent.chain(unsent) {
         scratch.unheard.mark(write.pos);
     }
+    let entities = StepBlockEntities {
+        view: &volume.view,
+        block_entities: &block_entities,
+        blocks: definitions,
+        writes: &out.writes,
+    };
     scratch.unheard.broadcast(
         &volume.view,
         streams,
         ColumnAudience::Newcomers,
+        |pos, state| entities.update(pos, state),
         &mut outlets.changes,
     );
 

@@ -618,6 +618,10 @@ fn logged_bytes(change: &ColumnChange) -> usize {
     let heap = match &change.payload {
         PacketPayload::LightUpdate(update) => update.light_data.heap_bytes(),
         PacketPayload::SectionBlocksUpdate(update) => mem::size_of_val(&*update.blocks),
+        PacketPayload::BlockEntityData(update) => update
+            .data
+            .as_ref()
+            .map_or(0, |(_, data)| data.heap_bytes()),
         _ => 0,
     };
     mem::size_of::<ColumnChange>().saturating_add(heap)

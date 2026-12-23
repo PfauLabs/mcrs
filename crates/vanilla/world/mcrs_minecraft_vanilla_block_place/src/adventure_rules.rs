@@ -2,9 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Query, Res, SystemParam};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_section::{
-    BlockEntity, BlockEntityPos, SectionBlockEntities, SectionIndex,
-};
+use mcrs_minecraft_engine_section::{BlockEntities, SectionIndex};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -16,8 +14,7 @@ use crate::can_place_on::CanPlaceOn;
 pub(crate) struct AdventureRules<'w, 's> {
     registries: Option<Res<'w, CurrentRegistries>>,
     sections: Query<'w, 's, &'static SectionIndex>,
-    held: Query<'w, 's, &'static SectionBlockEntities>,
-    entities: Query<'w, 's, (&'static BlockEntityPos, &'static BlockEntity)>,
+    block_entities: BlockEntities<'w, 's>,
 }
 
 #[derive(Clone, Copy)]
@@ -67,12 +64,8 @@ impl AdventureRules<'_, '_> {
             .get(dimension)
             .ok()?
             .get(SectionPos::from(pos))?;
-        let held = self.held.get(section).ok()?;
-        let entity = held.iter().find_map(|&entity| {
-            let (at, block_entity) = self.entities.get(entity).ok()?;
-            (at.0 == pos).then_some(block_entity)
-        })?;
-        let mut data = mcrs_minecraft_nbt_serde::to_nbt_compound(&entity.0).ok()?;
+        let (_, block_entity) = self.block_entities.at(section, pos)?;
+        let mut data = mcrs_minecraft_nbt_serde::to_nbt_compound(block_entity).ok()?;
         if data.get("components").is_none() {
             data.put_component("components", NbtCompound::new());
         }
