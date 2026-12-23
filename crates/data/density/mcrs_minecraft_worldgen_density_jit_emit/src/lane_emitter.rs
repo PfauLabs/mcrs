@@ -1,13 +1,15 @@
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::types::{F32, F32X4, I8X16, I32, I32X4, I64};
 use cranelift_codegen::ir::{
-    Block, BlockCall, ConstantData, Endianness, InstBuilder, JumpTable, JumpTableData,
+    Block, BlockArg, BlockCall, ConstantData, Endianness, InstBuilder, JumpTable, JumpTableData,
     MachMemFlags, MemFlagsData, Type, Value,
 };
 use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_frontend::{FuncInstBuilder, FunctionBuilder};
-use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node};
+use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, UnaryOp};
+use mcrs_minecraft_worldgen_density::spline::{Multipoint, SplineValue};
 
+use crate::noise_plane::{Carry, Plane, PlaneKey};
 use crate::skip_guard::{CheapSide, SkipGuard, SkipRule};
 
 pub const LANES: usize = 4;
@@ -28,6 +30,17 @@ pub(crate) struct UniformAxis {
     pub(crate) section: Value,
     pub(crate) local: Value,
     pub(crate) fade: Value,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PlaneAxes {
+    x: Value,
+    x_minus_one: Value,
+    z: Value,
+    z_minus_one: Value,
+    fade_x: Value,
+    fade_z: Value,
+    lanes: [Value; 6],
 }
 
 pub struct LaneEmitter<'f> {
@@ -142,7 +155,7 @@ impl<'f> LaneEmitter<'f> {
         self.ins().bitselect(mask, when_true, when_false)
     }
 
-    pub(crate) fn less(&mut self, a: Value, b: Value) -> Value {
+    fn less(&mut self, a: Value, b: Value) -> Value {
         self.ins().fcmp(FloatCC::LessThan, a, b)
     }
 
@@ -380,6 +393,387 @@ impl<'f> LaneEmitter<'f> {
         let at_zero = self.ins().fcmp(FloatCC::Equal, alpha, zero);
         self.select(at_zero, low, result)
     }
+
+    pub fn pointwise(&mut self, node: &Node, inputs: &[Value]) -> Option<Value> {
+        match (node, inputs) {
+            (Node::Affine { scale, offset, .. }, &[input]) => {
+                let scale = self.splat(*scale);
+                Some(if is_positive_zero(*offset) {
+                    self.mul(input, scale)
+                } else {
+                    let offset = self.splat(*offset);
+                    self.mul_add(input, scale, offset)
+                })
+            }
+            (
+                Node::PiecewiseAffine {
+                    neg_scale,
+                    pos_scale,
+                    offset,
+                    ..
+                },
+                &[input],
+            ) => {
+                let negative_scale = self.splat(*neg_scale);
+                let positive_scale = self.splat(*pos_scale);
+                let (negative, positive) = if is_positive_zero(*offset) {
+                    (
+                        self.mul(input, negative_scale),
+                        self.mul(input, positive_scale),
+                    )
+                } else {
+                    let offset = self.splat(*offset);
+                    (
+                        self.mul_add(input, negative_scale, offset),
+                        self.mul_add(input, positive_scale, offset),
+                    )
+                };
+                let zero = self.splat(0.0);
+                let below = self.less(input, zero);
+                Some(self.select(below, negative, positive))
+            }
+            (Node::Unary { op, .. }, &[input]) => self.unary(*op, input),
+            (Node::Binary { op, .. }, &[a, b]) => self.binary(*op, a, b),
+            (Node::Clamp { min, max, .. }, &[input]) => Some(self.clamp(input, *min, *max)),
+            (Node::Lerp { .. }, &[alpha, first, second]) => {
+                Some(self.alpha_lerp(alpha, first, second))
+            }
+            (
+                Node::RangeChoice {
+                    min_inclusive,
+                    max_exclusive,
+                    ..
+                },
+                &[input, when_in, when_out],
+            ) => {
+                let low = self.splat(*min_inclusive);
+                let high = self.splat(*max_exclusive);
+                let above = self.ins().fcmp(FloatCC::GreaterThanOrEqual, input, low);
+                let below = self.less(input, high);
+                let inside = self.ins().band(above, below);
+                Some(self.select(inside, when_in, when_out))
+            }
+            (Node::IntervalSelect { thresholds, .. }, &[input, ref arms @ ..]) => {
+                self.interval_select(thresholds, input, arms)
+            }
+            (Node::Spline { spline, .. }, coordinates) => self.spline(&spline.root, coordinates),
+            _ => None,
+        }
+    }
+
+    fn unary(&mut self, op: UnaryOp, input: Value) -> Option<Value> {
+        Some(match op {
+            UnaryOp::Abs => self.ins().fabs(input),
+            UnaryOp::Square => self.mul(input, input),
+            UnaryOp::Cube => {
+                let square = self.mul(input, input);
+                self.mul(square, input)
+            }
+            UnaryOp::Negate => self.ins().fneg(input),
+            UnaryOp::Squeeze => {
+                let clamped = self.clamp(input, -1.0, 1.0);
+                let two = self.splat(2.0);
+                let half = self.ins().fdiv(clamped, two);
+                let square = self.mul(clamped, clamped);
+                let cube = self.mul(square, clamped);
+                let twenty_four = self.splat(24.0);
+                let cube_part = self.ins().fdiv(cube, twenty_four);
+                self.sub(half, cube_part)
+            }
+            UnaryOp::Sqrt | UnaryOp::Reciprocal | UnaryOp::Log | UnaryOp::Sign => return None,
+        })
+    }
+
+    fn binary(&mut self, op: BinaryOp, a: Value, b: Value) -> Option<Value> {
+        Some(match op {
+            BinaryOp::Add => self.add(a, b),
+            BinaryOp::Sub => self.sub(a, b),
+            BinaryOp::Mul => self.mul(a, b),
+            BinaryOp::Div => self.ins().fdiv(a, b),
+            BinaryOp::Min => self.min(a, b),
+            BinaryOp::Max => self.max(a, b),
+            BinaryOp::Pow => return None,
+        })
+    }
+
+    fn interval_select(
+        &mut self,
+        thresholds: &[f32],
+        input: Value,
+        arms: &[Value],
+    ) -> Option<Value> {
+        let arm = |emitter: &mut Self, index: usize| match arms.get(index) {
+            Some(&value) => value,
+            None => emitter.splat(0.0),
+        };
+        let mut result = arm(self, arms.len().checked_sub(1)?);
+        for (index, &threshold) in thresholds.iter().enumerate().rev() {
+            let threshold = self.splat(threshold);
+            let below = self.less(input, threshold);
+            let chosen = arm(self, index);
+            result = self.select(below, chosen, result);
+        }
+        Some(result)
+    }
+
+    fn spline(&mut self, spline: &SplineValue, coordinates: &[Value]) -> Option<Value> {
+        match spline {
+            SplineValue::Constant(value) => Some(self.splat(*value)),
+            SplineValue::Multipoint(points) => self.multipoint(points, coordinates),
+        }
+    }
+
+    fn extended(
+        &mut self,
+        points: &Multipoint,
+        input: Value,
+        value: Value,
+        index: usize,
+    ) -> Option<Value> {
+        let derivative = *points.derivatives.get(index)?;
+        if derivative == 0.0 {
+            return Some(value);
+        }
+        let derivative = self.splat(derivative);
+        let location = self.splat(*points.locations.get(index)?);
+        let distance = self.sub(input, location);
+        Some(self.mul_add(derivative, distance, value))
+    }
+
+    fn multipoint(&mut self, points: &Multipoint, coordinates: &[Value]) -> Option<Value> {
+        let input = *coordinates.get(points.coord)?;
+        let values = points
+            .values
+            .iter()
+            .map(|value| self.spline(value, coordinates))
+            .collect::<Option<Vec<Value>>>()?;
+        let at_or_above: Vec<Value> = points
+            .locations
+            .iter()
+            .map(|&location| {
+                let location = self.splat(location);
+                let below = self.less(input, location);
+                self.ins().bnot(below)
+            })
+            .collect();
+        let last = points.locations.len().checked_sub(1)?;
+        let below = self.extended(points, input, *values.first()?, 0)?;
+        let above = self.extended(points, input, *values.get(last)?, last)?;
+        let first_reached = *at_or_above.first()?;
+        if last == 0 {
+            return Some(self.select(first_reached, above, below));
+        }
+        let segment = |emitter: &mut Self, index: usize| -> Option<[Value; 6]> {
+            Some([
+                emitter.splat(*points.locations.get(index)?),
+                emitter.splat(*points.locations.get(index + 1)?),
+                *values.get(index)?,
+                *values.get(index + 1)?,
+                emitter.splat(*points.derivatives.get(index)?),
+                emitter.splat(*points.derivatives.get(index + 1)?),
+            ])
+        };
+        let [mut x1, mut x2, mut y1, mut y2, mut d1, mut d2] = segment(self, 0)?;
+        for index in 1..last {
+            let reached = *at_or_above.get(index)?;
+            let [next_x1, next_x2, next_y1, next_y2, next_d1, next_d2] = segment(self, index)?;
+            x1 = self.select(reached, next_x1, x1);
+            x2 = self.select(reached, next_x2, x2);
+            y1 = self.select(reached, next_y1, y1);
+            y2 = self.select(reached, next_y2, y2);
+            d1 = self.select(reached, next_d1, d1);
+            d2 = self.select(reached, next_d2, d2);
+        }
+        let width = self.sub(x2, x1);
+        let offset = self.sub(input, x1);
+        let t = self.ins().fdiv(offset, width);
+        let rise = self.sub(y2, y1);
+        let falling = self.ins().fneg(rise);
+        let start = self.mul_add(d1, width, falling);
+        let negative_end = self.ins().fneg(d2);
+        let end = self.mul_add(negative_end, width, rise);
+        let one = self.splat(1.0);
+        let rest = self.sub(one, t);
+        let weight = self.mul(t, rest);
+        let bend = self.lerp(t, start, end);
+        let line = self.lerp(t, y1, y2);
+        let inner = self.mul_add(weight, bend, line);
+        let last_reached = *at_or_above.get(last)?;
+        let result = self.select(last_reached, above, inner);
+        Some(self.select(first_reached, result, below))
+    }
+
+    pub(crate) fn plane_axes(&mut self, x: UniformAxis, z: UniformAxis) -> PlaneAxes {
+        let one = self.splat(1.0);
+        let x_minus_one = self.sub(x.local, one);
+        let z_minus_one = self.sub(z.local, one);
+        let lanes = [x.local, x_minus_one, z.local, z_minus_one, x.fade, z.fade];
+        let [x, x_minus_one, z, z_minus_one, fade_x, fade_z] =
+            lanes.map(|lane| self.ins().extractlane(lane, 0));
+        PlaneAxes {
+            x,
+            x_minus_one,
+            z,
+            z_minus_one,
+            fade_x,
+            fade_z,
+            lanes,
+        }
+    }
+
+    fn plane_hashes(&mut self, key: PlaneKey, section: Value) -> [Value; 4] {
+        let low = self.ins().iadd(key.x_low, section);
+        let high = self.ins().iadd(key.x_high, section);
+        let low = self.perm(key.perms, low);
+        let high = self.perm(key.perms, high);
+        let low_near = self.ins().iadd(low, key.z_section);
+        let high_near = self.ins().iadd(high, key.z_section);
+        let low_far = self.ins().iadd_imm_s(low_near, 1);
+        let high_far = self.ins().iadd_imm_s(high_near, 1);
+        [low_near, high_near, low_far, high_far].map(|index| self.perm(key.perms, index))
+    }
+
+    pub(crate) fn plane(&mut self, key: PlaneKey, axes: PlaneAxes, section: Value) -> Plane {
+        let hashes = self.plane_hashes(key, section);
+        let corners = [
+            (axes.x, axes.z),
+            (axes.x_minus_one, axes.z),
+            (axes.x, axes.z_minus_one),
+            (axes.x_minus_one, axes.z_minus_one),
+        ];
+        let flags = self.read_flags();
+        let mut at = [section; 4];
+        let mut slope = [section; 4];
+        for ((at, slope), (hash, (x, z))) in at
+            .iter_mut()
+            .zip(slope.iter_mut())
+            .zip(hashes.into_iter().zip(corners))
+        {
+            let row = self.ins().band_imm_s(hash, 15);
+            let row = self.ins().ishl_imm_s(row, 4);
+            let row = self.ins().uextend(I64, row);
+            let address = self.ins().iadd(key.gradients, row);
+            let gradient_x = self.ins().load(F32, flags, address, 0);
+            *slope = self.ins().load(F32, flags, address, 4);
+            let gradient_z = self.ins().load(F32, flags, address, 8);
+            let along_x = self.ins().fmul(gradient_x, x);
+            *at = self.ins().fma(gradient_z, z, along_x);
+        }
+        Plane {
+            at: self.plane_lerp(axes.fade_x, axes.fade_z, at),
+            slope: self.plane_lerp(axes.fade_x, axes.fade_z, slope),
+        }
+    }
+
+    pub(crate) fn lane_planes(
+        &mut self,
+        key: PlaneKey,
+        axes: PlaneAxes,
+        sections: [Value; LANES],
+    ) -> Plane {
+        let [first, second, third, fourth] =
+            sections.map(|section| self.plane_hashes(key, section));
+        let [x, x_minus_one, z, z_minus_one, fade_x, fade_z] = axes.lanes;
+        let corners = [
+            (x, z),
+            (x_minus_one, z),
+            (x, z_minus_one),
+            (x_minus_one, z_minus_one),
+        ];
+        let hashes = [
+            [first[0], second[0], third[0], fourth[0]],
+            [first[1], second[1], third[1], fourth[1]],
+            [first[2], second[2], third[2], fourth[2]],
+            [first[3], second[3], third[3], fourth[3]],
+        ];
+        let mut at = [x; 4];
+        let mut slope = [x; 4];
+        for ((at, slope), (hashes, (x, z))) in at
+            .iter_mut()
+            .zip(slope.iter_mut())
+            .zip(hashes.into_iter().zip(corners))
+        {
+            let [gradient_x, gradient_y, gradient_z] = self.gradients(key.gradients, hashes);
+            let along_x = self.mul(gradient_x, x);
+            *at = self.ins().fma(gradient_z, z, along_x);
+            *slope = gradient_y;
+        }
+        Plane {
+            at: self.plane_lerp(fade_x, fade_z, at),
+            slope: self.plane_lerp(fade_x, fade_z, slope),
+        }
+    }
+
+    fn plane_lerp(&mut self, fade_x: Value, fade_z: Value, corners: [Value; 4]) -> Value {
+        let [near_low, near_high, far_low, far_high] = corners;
+        let near = self.lerp(fade_x, near_low, near_high);
+        let far = self.lerp(fade_x, far_low, far_high);
+        self.lerp(fade_z, near, far)
+    }
+
+    fn plane_or_carried(
+        &mut self,
+        key: PlaneKey,
+        axes: PlaneAxes,
+        section: Value,
+        carried: &[(Value, Plane)],
+    ) -> Option<Plane> {
+        let done = self.create_block(&[]);
+        self.append_param(done, F32);
+        self.append_param(done, F32);
+        for &(matches, plane) in carried {
+            let next = self.create_block(&[]);
+            let args = [BlockArg::Value(plane.at), BlockArg::Value(plane.slope)];
+            self.ins().brif(matches, done, &args, next, &[]);
+            self.enter(next);
+        }
+        let computed = self.plane(key, axes, section);
+        let args = [
+            BlockArg::Value(computed.at),
+            BlockArg::Value(computed.slope),
+        ];
+        self.ins().jump(done, &args);
+        self.enter(done);
+        Some(Plane {
+            at: self.param(done, 0)?,
+            slope: self.param(done, 1)?,
+        })
+    }
+
+    pub(crate) fn carried_plane(
+        &mut self,
+        key: PlaneKey,
+        axes: PlaneAxes,
+        carry: Carry,
+        section: Value,
+    ) -> Option<Plane> {
+        let is_lower = self.ins().icmp(IntCC::Equal, section, carry.section);
+        let above = self.ins().iadd_imm_s(carry.section, 1);
+        let is_upper = self.ins().icmp(IntCC::Equal, section, above);
+        let carried = [(is_lower, carry.lower), (is_upper, carry.upper)];
+        self.plane_or_carried(key, axes, section, &carried)
+    }
+
+    pub(crate) fn carried_upper(
+        &mut self,
+        key: PlaneKey,
+        axes: PlaneAxes,
+        carry: Carry,
+        lower: Value,
+        upper: Value,
+    ) -> Option<Plane> {
+        let is_upper = self.ins().icmp(IntCC::Equal, lower, carry.section);
+        self.plane_or_carried(key, axes, upper, &[(is_upper, carry.upper)])
+    }
+
+    pub(crate) fn line_sample(&mut self, line: [Value; 4], fudged: Value, fade: Value) -> Value {
+        let [lower_at, lower_slope, upper_at, upper_slope] = line;
+        let lower = self.ins().fma(lower_slope, fudged, lower_at);
+        let one = self.splat(1.0);
+        let fudged_above = self.sub(fudged, one);
+        let upper = self.ins().fma(upper_slope, fudged_above, upper_at);
+        self.lerp(fade, lower, upper)
+    }
 }
 
 impl LaneEmitter<'_> {
@@ -472,4 +866,8 @@ impl LaneEmitter<'_> {
             _ => None,
         }
     }
+}
+
+fn is_positive_zero(value: f32) -> bool {
+    value == 0.0 && value.is_sign_positive()
 }

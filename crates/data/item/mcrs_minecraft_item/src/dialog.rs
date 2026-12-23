@@ -617,5 +617,3 @@ impl<M: Refs> mcrs_minecraft_text::TextTypes for ItemValue<M> {
     type EntityKey = M::Id<mcrs_minecraft_entity_type_key::entity_type_keys::EntityType>;
     type Dialog = DialogRef<M>;
 }
-
-impl mcrs_minecraft_text::TextSerde for ItemValue<Named> {}

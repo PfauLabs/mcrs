@@ -8,7 +8,6 @@ mod lane_emitter;
 mod node_graph;
 mod noise_plane;
 mod octave_kernel;
-mod pointwise;
 mod skip_guard;
 
 pub use cell_frame::CellFrame;

@@ -8,13 +8,20 @@ use mcrs_minecraft_worldgen_feature::template::{
     PaletteState, Template, TemplateBlock, TemplateEntity, transform, zero_position_with_transform,
 };
 
-use crate::cell::{self, Cell};
+use crate::cell::{self, Cell, block, settled, stairs};
 use crate::data::{BlockData, Fields, Tag, chest, compound, layered};
 use crate::machines::Furnace;
+use crate::parts::{Coords, Hinge, Patch, Slopes, top_stairs};
 use crate::rules::{self, BlueprintError, Pos, Settle, World, state};
 use crate::turn::Turn;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DoorState {
+    Closed,
+    Open,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Alignment {
@@ -504,6 +511,224 @@ impl Canvas {
             palettes: None,
             data_version: VERSION.world_version,
         })
+    }
+
+    fn door_half(
+        &mut self,
+        door: &str,
+        at: [i32; 3],
+        facing: Direction,
+        hinge: Hinge,
+        state: DoorState,
+    ) {
+        let hinge = match hinge {
+            Hinge::Left => "left",
+            Hinge::Right => "right",
+        };
+        let lower = block(&format!(
+            "{door}[facing={},half=lower,hinge={hinge},open={},powered=false]",
+            facing.name(),
+            state == DoorState::Open
+        ));
+        self.place(&lower, at[0], at[1], at[2]);
+    }
+
+    pub fn door(&mut self, door: &str, at: [i32; 3], facing: Direction, hinge: Hinge) {
+        self.door_half(door, at, facing, hinge, DoorState::Closed);
+    }
+
+    pub fn open_door(&mut self, door: &str, at: [i32; 3], facing: Direction, hinge: Hinge) {
+        self.door_half(door, at, facing, hinge, DoorState::Open);
+    }
+
+    pub fn bed(&mut self, bed: &str, foot: [i32; 3], facing: Direction) {
+        let foot_part = block(&format!(
+            "{bed}[facing={},occupied=false,part=foot]",
+            facing.name()
+        ));
+        self.place(&foot_part, foot[0], foot[1], foot[2]);
+    }
+
+    pub fn window(&mut self, pane: &Cell, flank: Option<&Cell>, at: [i32; 3], along: Axis) {
+        let [x, y, z] = at;
+        self.place(pane, x, y, z);
+        if let Some(flank) = flank {
+            let (dx, dz) = if along == Axis::X { (1, 0) } else { (0, 1) };
+            self.place(flank, x - dx, y, z - dz);
+            self.place(flank, x + dx, y, z + dz);
+        }
+    }
+
+    pub fn fill(&mut self, block: &Cell, xs: impl Coords, ys: impl Coords, zs: impl Coords) {
+        let (ys, zs) = (ys.values(), zs.values());
+        for x in xs.values() {
+            for &y in &ys {
+                for &z in &zs {
+                    self.place(block, x, y, z);
+                }
+            }
+        }
+    }
+
+    pub fn each(&mut self, block: &Cell, cells: &[[i32; 3]]) {
+        for [x, y, z] in cells {
+            self.place(block, *x, *y, *z);
+        }
+    }
+
+    pub fn boxes(&mut self, block: &Cell, boxes: &[([i32; 3], [i32; 3])]) {
+        for (min, max) in boxes {
+            self.solid(block, *min, *max);
+        }
+    }
+
+    pub fn posts(&mut self, post: &Cell, xs: &[i32], zs: &[i32], y: [i32; 2]) {
+        for &x in xs {
+            for &z in zs {
+                self.solid(post, [x, y[0], z], [x, y[1], z]);
+            }
+        }
+    }
+
+    pub fn torch_post(&mut self, post: &Cell, at: [i32; 3], height: i32) {
+        let [x, y, z] = at;
+        self.solid(post, [x, y, z], [x, y + height - 1, z]);
+        self.place(&block(Block::Torch.as_static_str()), x, y + height, z);
+    }
+
+    pub fn fence_ring(
+        &mut self,
+        fence: &Cell,
+        gate: &Cell,
+        min: [i32; 3],
+        max: [i32; 2],
+        gates: &[[i32; 2]],
+    ) {
+        self.walls(fence, fence, min, [max[0], min[1], max[1]]);
+        for [x, z] in gates {
+            self.place(gate, *x, min[1], *z);
+        }
+    }
+
+    pub fn patch(&mut self, block: &Cell, y: i32, patch: &Patch) {
+        let [width, _, depth] = self.size();
+        for [x, z] in patch.cells() {
+            if (0..width).contains(&x) && (0..depth).contains(&z) {
+                self.place(block, x, y, z);
+            }
+        }
+    }
+
+    pub fn rows(&mut self, block: &Cell, y: i32, z: i32, extents: &[[i32; 2]]) {
+        for (row, [from, to]) in extents.iter().enumerate() {
+            let z = z + row as i32;
+            self.solid(block, [*from, y, z], [*to, y, z]);
+        }
+    }
+
+    pub fn runs(&mut self, block: &Cell, y: i32, runs: &[[i32; 3]]) {
+        for [from, to, z] in runs {
+            self.solid(block, [*from, y, *z], [*to, y, *z]);
+        }
+    }
+
+    pub fn scatter(&mut self, block: &Cell, y: i32, cells: &[[i32; 2]]) {
+        for [x, z] in cells {
+            self.place(block, *x, y, *z);
+        }
+    }
+
+    pub fn roof(&mut self, gable: Gable, stairs_block: &str, ridge: Option<&Cell>, slopes: Slopes) {
+        let (low, high) = if gable.ridge == Axis::Z {
+            (Direction::East, Direction::West)
+        } else {
+            (Direction::South, Direction::North)
+        };
+        let at = |u: i32, y: i32, r: i32| {
+            if gable.ridge == Axis::Z {
+                [u, y, r]
+            } else {
+                [r, y, u]
+            }
+        };
+        let [first, last] = gable.length;
+        let ends: Vec<i32> = [first, last]
+            .into_iter()
+            .zip(slopes.boards)
+            .filter_map(|(end, boarded)| boarded.then_some(end))
+            .collect();
+        for i in 0..gable.levels {
+            let (a, b, y) = (gable.span[0] + i, gable.span[1] - i, gable.y + i);
+            if a >= b {
+                break;
+            }
+            let sides = [
+                (a, a + 1, low, high, slopes.low_from),
+                (b, b - 1, high, low, slopes.high_from),
+            ];
+            for (row, under, facing, board, from) in sides {
+                if i < from {
+                    continue;
+                }
+                self.solid(
+                    &stairs(stairs_block, facing),
+                    at(row, y, first),
+                    at(row, y, last),
+                );
+                if a + 2 < b {
+                    for &end in &ends {
+                        let [x, y, z] = at(under, y, end);
+                        self.place(&top_stairs(stairs_block, board), x, y, z);
+                    }
+                }
+            }
+            if a + 2 == b
+                && let Some(ridge) = ridge
+            {
+                self.solid(ridge, at(a + 1, y, first), at(a + 1, y, last));
+            }
+        }
+    }
+
+    pub fn socket(&mut self, at: [i32; 3], name: &str, pool: &str, final_state: &str) {
+        self.place(&settled(Block::Jigsaw.as_static_str()), at[0], at[1], at[2]);
+        self.jigsaw(at, name, pool, final_state);
+    }
+
+    pub fn socket_facing(
+        &mut self,
+        at: [i32; 3],
+        orientation: &str,
+        name: &str,
+        pool: &str,
+        final_state: &str,
+    ) {
+        let jigsaw = block(&format!("minecraft:jigsaw[orientation={orientation}]"));
+        self.place(&jigsaw, at[0], at[1], at[2]);
+        self.jigsaw(at, name, pool, final_state);
+    }
+
+    pub fn entrance(&mut self, at: [i32; 3], pool: &str, step: &str) {
+        self.socket(at, "minecraft:building_entrance", pool, step);
+    }
+
+    pub fn spot(&mut self, at: [i32; 3], pool: &str, floor: &str) {
+        self.socket_facing(at, "up_north", "minecraft:bottom", pool, floor);
+    }
+
+    pub fn dead_end(&mut self, at: [i32; 3]) {
+        self.socket_facing(
+            at,
+            "east_up",
+            "minecraft:street",
+            "minecraft:empty",
+            Block::StructureVoid.as_static_str(),
+        );
+    }
+
+    pub fn jigsaw_layer(&mut self, y: i32) {
+        let [width, _, depth] = self.size();
+        self.void([0, y, 0], [width - 1, y, depth - 1]);
     }
 }
 

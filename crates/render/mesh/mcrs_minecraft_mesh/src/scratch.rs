@@ -1,9 +1,18 @@
-use crate::quad_sink::axis_mut;
+use crate::cube::set_corners;
+use crate::quad_sink::{Sink, axis_mut};
+use crate::sweep::{FLUID_KEY, PASS_KEY, PASS_KEY_BITS, pack_quad};
+use glam::Vec3;
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::put;
-use mcrs_minecraft_mesh_block::block::{AIR, BlockInfo, face_axes};
-use mcrs_minecraft_mesh_block::smooth_light::{CellLight, LightState, Sample, SmoothLight};
-use mcrs_minecraft_mesh_format::pack::{FACE_NONE, FACE_WORDS, QUAD_WORDS};
+use mcrs_minecraft_mesh_block::block::{AIR, BlockInfo, face_axes, face_direction, face_hidden};
+use mcrs_minecraft_mesh_block::smooth_light::{
+    self, CellLight, LightPath, LightState, Sample, SmoothLight,
+};
+use mcrs_minecraft_mesh_format::face_shade::face_normal;
+use mcrs_minecraft_mesh_format::pack::{
+    FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_UV, FACE_WORDS, MODEL_STEPS, QUAD_WORDS,
+};
 use mcrs_minecraft_mesh_format::pack::{SECTION_SIZE, SECTION_VOLUME};
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_volume::{BlockVolume, LightVolume, SectionBlocks};
@@ -50,10 +59,10 @@ pub struct Scratch {
     pub(super) flat_drop: Box<[u8; SECTION_VOLUME]>,
     pub(super) sloped: Vec<Sloped>,
     pub(super) faces: Box<[u32; GRID]>,
-    pub(super) passes: Box<[u8; GRID]>,
-    pub(super) attrs: Box<[[u32; FACE_WORDS]; GRID]>,
-    pub(super) used: Box<[bool; GRID]>,
-    pub(super) greedy_by_pass: [Vec<[u32; QUAD_WORDS]>; Pass::COUNT],
+    passes: Box<[u8; GRID]>,
+    attrs: Box<[[u32; FACE_WORDS]; GRID]>,
+    used: Box<[bool; GRID]>,
+    greedy_by_pass: [Vec<[u32; QUAD_WORDS]>; Pass::COUNT],
     pub(super) section_faces: Vec<[u32; FACE_WORDS]>,
     pub(super) models_by_pass: [[Vec<u32>; FACE_GROUPS]; Pass::COUNT],
     pub(super) smooth_light: SmoothLight,
@@ -261,13 +270,7 @@ impl Scratch {
         Sample { state, light }
     }
 
-    pub(super) fn visible(
-        &self,
-        columns: Columns,
-        axis: usize,
-        column: usize,
-        n_positive: bool,
-    ) -> u32 {
+    fn visible(&self, columns: Columns, axis: usize, column: usize, n_positive: bool) -> u32 {
         let along = |columns: &[[u32; COLUMNS]; 3]| {
             columns.get(axis).map_or(0, |columns| cell(columns, column))
         };
@@ -299,12 +302,214 @@ impl Scratch {
             _ => None,
         }
     }
+
+    pub(super) fn greedy_cubes(&mut self, catalog: &[BlockInfo], sink: &mut Sink) {
+        for face in 0..6usize {
+            self.sweep(
+                catalog,
+                sink,
+                Columns::Cubes,
+                face,
+                face as u64,
+                Scratch::cube_face,
+            );
+        }
+    }
+
+    fn cube_face(
+        &self,
+        catalog: &[BlockInfo],
+        local: [i32; 3],
+        face: usize,
+    ) -> Option<(u8, [u32; FACE_WORDS])> {
+        let here_index = border_index(local[0], local[1], local[2]);
+        let here = cell(&*self.states, here_index);
+        let info = block_info(catalog, here);
+        let (cube, drop) = info.cube_of(cell(&*self.choices, here_index));
+        let cube = cube?;
+        let lowered_top = drop != 0 && face == Direction::Up as usize;
+        if drop != 0 && face >= 2 {
+            return None;
+        }
+        let normal = face_normal(face);
+        let front = [
+            local[0] + normal[0],
+            local[1] + normal[1],
+            local[2] + normal[2],
+        ];
+        let front_index = border_index(front[0], front[1], front[2]);
+        let front_state = cell(&*self.states, front_index);
+        if !lowered_top && face_hidden(info, block_info(catalog, front_state), face) {
+            return None;
+        }
+        if info.self_culls && front_state == here {
+            return None;
+        }
+
+        let cube = *cube.get(face)?;
+        let height = 1.0 - f32::from(drop) / MODEL_STEPS;
+        let direction = face_direction(face);
+        let positions = smooth_light::corners(direction, Vec3::ZERO, Vec3::new(1.0, height, 1.0));
+        let path = LightPath::choose(self.smooth_light, &info.light, info.ambient_occlusion);
+        let cull = (!lowered_top).then_some(direction);
+        let values = smooth_light::light_quad(path, &positions, direction, cull, |offset| {
+            self.sample(
+                local[0] + offset.x,
+                local[1] + offset.y,
+                local[2] + offset.z,
+            )
+        });
+        let ao = values.occlusion.map(ao_code);
+        let light = values.light.map(|light| light.with_emission(cube.emission));
+
+        let mut words = [0u32; FACE_WORDS];
+        FACE_SPRITE.set(&mut words, u64::from(cube.sprite));
+        FACE_TINT.set(&mut words, u64::from(cube.tint.index()));
+        FACE_UV.set(&mut words, u64::from(cube.uv.bits()));
+        set_corners(&mut words, ao, light);
+        Some((cube.pass | drop << PASS_KEY_BITS, words))
+    }
+
+    pub(super) fn sweep(
+        &mut self,
+        catalog: &[BlockInfo],
+        sink: &mut Sink,
+        columns: Columns,
+        face: usize,
+        group_face: u64,
+        attr: fn(&Scratch, &[BlockInfo], [i32; 3], usize) -> Option<(u8, [u32; FACE_WORDS])>,
+    ) {
+        for quads in &mut self.greedy_by_pass {
+            quads.clear();
+        }
+        let [n_axis, n_positive, ..] = face_axes(face);
+        let n_positive = n_positive == 1;
+
+        let mut occupied = 0u32;
+        for gv in 0..SECTION_SIZE {
+            for gu in 0..SECTION_SIZE {
+                let mut local = [0i32; 3];
+                face_axis(face, &mut local, gu, gv);
+                let column = column_index(n_axis as usize, local[0], local[1], local[2]);
+                let visible = self.visible(columns, n_axis as usize, column, n_positive);
+                if let Some(faces) = self.faces.get_mut(gv * SECTION_SIZE + gu) {
+                    *faces = visible;
+                }
+                occupied |= visible;
+            }
+        }
+
+        for n in 0..SECTION_SIZE {
+            let bit = 1u32 << (n + 1);
+            if occupied & bit == 0 {
+                continue;
+            }
+            let mut any = false;
+            for gv in 0..SECTION_SIZE {
+                for gu in 0..SECTION_SIZE {
+                    let slot = gv * SECTION_SIZE + gu;
+                    let shown = self.faces.get(slot).is_some_and(|faces| faces & bit != 0);
+                    let found = if shown {
+                        let mut local = [0i32; 3];
+                        face_axis(face, &mut local, gu, gv);
+                        *axis_mut(&mut local, n_axis) = n as i32;
+                        attr(self, catalog, local, face)
+                    } else {
+                        None
+                    };
+                    let (Some(used), Some(pass), Some(attrs)) = (
+                        self.used.get_mut(slot),
+                        self.passes.get_mut(slot),
+                        self.attrs.get_mut(slot),
+                    ) else {
+                        continue;
+                    };
+                    match found {
+                        Some((key, packed)) => {
+                            *used = false;
+                            *pass = key;
+                            *attrs = packed;
+                            any = true;
+                        }
+                        None => *used = true,
+                    }
+                }
+            }
+            if any {
+                self.merge_slice(face, n);
+            }
+        }
+
+        for (pass, quads) in Pass::ALL.into_iter().zip(&self.greedy_by_pass) {
+            sink.greedy(pass, group_face, quads);
+        }
+    }
+
+    fn merge_slice(&mut self, face: usize, n: usize) {
+        for gv in 0..SECTION_SIZE {
+            let mut gu = 0usize;
+            while gu < SECTION_SIZE {
+                let slot = gv * SECTION_SIZE + gu;
+                let Some(key) = self.open(slot) else {
+                    gu += 1;
+                    continue;
+                };
+                let mut w = 1;
+                while gu + w < SECTION_SIZE && self.open(slot + w) == Some(key) {
+                    w += 1;
+                }
+                let dropped_side = face >= 2 && (key & !FLUID_KEY) >> PASS_KEY_BITS != 0;
+                let mut h = 1;
+                while !dropped_side
+                    && gv + h < SECTION_SIZE
+                    && (0..w).all(|i| self.open((gv + h) * SECTION_SIZE + gu + i) == Some(key))
+                {
+                    h += 1;
+                }
+                let base = self.section_faces.len() as u32;
+                for dv in 0..h {
+                    let row = (gv + dv) * SECTION_SIZE + gu;
+                    if let (Some(used), Some(attrs)) = (
+                        self.used.get_mut(row..row + w),
+                        self.attrs.get(row..row + w),
+                    ) {
+                        used.fill(true);
+                        self.section_faces.extend_from_slice(attrs);
+                    }
+                }
+                if let Some(quads) = self.greedy_by_pass.get_mut((key & PASS_KEY) as usize) {
+                    quads.push(pack_quad(
+                        face,
+                        n,
+                        gu,
+                        gv,
+                        w,
+                        h,
+                        base,
+                        (key & !FLUID_KEY) >> PASS_KEY_BITS,
+                        key & FLUID_KEY != 0,
+                    ));
+                }
+                gu += w;
+            }
+        }
+    }
 }
 
 impl Default for Scratch {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn ao_code(occlusion: f32) -> u32 {
+    let byte = u32::from(smooth_light::shade_byte(occlusion, 1.0));
+    debug_assert_eq!(
+        (255 - byte) % 51,
+        0,
+        "{occlusion} is a mean of four shades of 0.2 or 1.0"
+    );
+    (255 - byte) / 51
 }
 
 #[inline]
@@ -369,7 +574,7 @@ pub(super) fn grid_to_local(grid: usize, positive: bool) -> i32 {
 }
 
 #[inline]
-pub(super) fn face_axis(face: usize, local: &mut [i32; 3], gu: usize, gv: usize) {
+fn face_axis(face: usize, local: &mut [i32; 3], gu: usize, gv: usize) {
     let [_, _, u_axis, u_positive, v_axis, v_positive] = face_axes(face);
     *axis_mut(local, u_axis) = grid_to_local(gu, u_positive == 1);
     *axis_mut(local, v_axis) = grid_to_local(gv, v_positive == 1);

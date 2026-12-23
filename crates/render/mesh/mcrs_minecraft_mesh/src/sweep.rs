@@ -1,145 +1,14 @@
 use crate::quad_sink::axis_mut;
-use mcrs_minecraft_mesh_block::block::{BlockInfo, face_axes};
+use mcrs_minecraft_mesh_block::block::face_axes;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
-    FACE_WORDS, QUAD_DROP, QUAD_FACE, QUAD_FACE_BASE, QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS,
-    QUAD_X, QUAD_Y, QUAD_Z,
+    QUAD_DROP, QUAD_FACE, QUAD_FACE_BASE, QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS, QUAD_X, QUAD_Y,
+    QUAD_Z,
 };
-use mcrs_minecraft_mesh_format::pass::Pass;
-
-use super::scratch::{Columns, Scratch, column_index, face_axis};
-use crate::quad_sink::Sink;
 
 pub(super) const PASS_KEY_BITS: u8 = 2;
 pub(super) const PASS_KEY: u8 = (1 << PASS_KEY_BITS) - 1;
 pub(super) const FLUID_KEY: u8 = 1 << 7;
-
-impl Scratch {
-    pub(super) fn sweep(
-        &mut self,
-        catalog: &[BlockInfo],
-        sink: &mut Sink,
-        columns: Columns,
-        face: usize,
-        group_face: u64,
-        attr: fn(&Scratch, &[BlockInfo], [i32; 3], usize) -> Option<(u8, [u32; FACE_WORDS])>,
-    ) {
-        for quads in &mut self.greedy_by_pass {
-            quads.clear();
-        }
-        let [n_axis, n_positive, ..] = face_axes(face);
-        let n_positive = n_positive == 1;
-
-        let mut occupied = 0u32;
-        for gv in 0..SECTION_SIZE {
-            for gu in 0..SECTION_SIZE {
-                let mut local = [0i32; 3];
-                face_axis(face, &mut local, gu, gv);
-                let column = column_index(n_axis as usize, local[0], local[1], local[2]);
-                let visible = self.visible(columns, n_axis as usize, column, n_positive);
-                if let Some(faces) = self.faces.get_mut(gv * SECTION_SIZE + gu) {
-                    *faces = visible;
-                }
-                occupied |= visible;
-            }
-        }
-
-        for n in 0..SECTION_SIZE {
-            let bit = 1u32 << (n + 1);
-            if occupied & bit == 0 {
-                continue;
-            }
-            let mut any = false;
-            for gv in 0..SECTION_SIZE {
-                for gu in 0..SECTION_SIZE {
-                    let slot = gv * SECTION_SIZE + gu;
-                    let shown = self.faces.get(slot).is_some_and(|faces| faces & bit != 0);
-                    let found = if shown {
-                        let mut local = [0i32; 3];
-                        face_axis(face, &mut local, gu, gv);
-                        *axis_mut(&mut local, n_axis) = n as i32;
-                        attr(self, catalog, local, face)
-                    } else {
-                        None
-                    };
-                    let (Some(used), Some(pass), Some(attrs)) = (
-                        self.used.get_mut(slot),
-                        self.passes.get_mut(slot),
-                        self.attrs.get_mut(slot),
-                    ) else {
-                        continue;
-                    };
-                    match found {
-                        Some((key, packed)) => {
-                            *used = false;
-                            *pass = key;
-                            *attrs = packed;
-                            any = true;
-                        }
-                        None => *used = true,
-                    }
-                }
-            }
-            if any {
-                self.merge_slice(face, n);
-            }
-        }
-
-        for (pass, quads) in Pass::ALL.into_iter().zip(&self.greedy_by_pass) {
-            sink.greedy(pass, group_face, quads);
-        }
-    }
-
-    fn merge_slice(&mut self, face: usize, n: usize) {
-        for gv in 0..SECTION_SIZE {
-            let mut gu = 0usize;
-            while gu < SECTION_SIZE {
-                let slot = gv * SECTION_SIZE + gu;
-                let Some(key) = self.open(slot) else {
-                    gu += 1;
-                    continue;
-                };
-                let mut w = 1;
-                while gu + w < SECTION_SIZE && self.open(slot + w) == Some(key) {
-                    w += 1;
-                }
-                let dropped_side = face >= 2 && (key & !FLUID_KEY) >> PASS_KEY_BITS != 0;
-                let mut h = 1;
-                while !dropped_side
-                    && gv + h < SECTION_SIZE
-                    && (0..w).all(|i| self.open((gv + h) * SECTION_SIZE + gu + i) == Some(key))
-                {
-                    h += 1;
-                }
-                let base = self.section_faces.len() as u32;
-                for dv in 0..h {
-                    let row = (gv + dv) * SECTION_SIZE + gu;
-                    if let (Some(used), Some(attrs)) = (
-                        self.used.get_mut(row..row + w),
-                        self.attrs.get(row..row + w),
-                    ) {
-                        used.fill(true);
-                        self.section_faces.extend_from_slice(attrs);
-                    }
-                }
-                if let Some(quads) = self.greedy_by_pass.get_mut((key & PASS_KEY) as usize) {
-                    quads.push(pack_quad(
-                        face,
-                        n,
-                        gu,
-                        gv,
-                        w,
-                        h,
-                        base,
-                        (key & !FLUID_KEY) >> PASS_KEY_BITS,
-                        key & FLUID_KEY != 0,
-                    ));
-                }
-                gu += w;
-            }
-        }
-    }
-}
 
 #[inline]
 fn quad_anchor(face: usize, n: usize, gu: usize, gv: usize) -> [i32; 3] {
@@ -167,7 +36,7 @@ fn quad_anchor(face: usize, n: usize, gu: usize, gv: usize) -> [i32; 3] {
     )
 )]
 #[inline]
-fn pack_quad(
+pub(super) fn pack_quad(
     face: usize,
     n: usize,
     gu: usize,

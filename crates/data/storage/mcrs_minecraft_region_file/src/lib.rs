@@ -1,5 +1,4 @@
 mod directory_entry;
-mod held_header;
 mod record_method;
 mod record_payload;
 mod record_read;
@@ -9,12 +8,11 @@ mod region_error;
 mod region_layout;
 mod unforced;
 
-pub use held_header::HeldHeader;
 pub use record_method::{MethodRecovery, RecordCompression, RecordMethod};
 pub use record_payload::RecordPayload;
 pub use record_read::RecordRead;
 pub use record_write::{RegionRecord, SynchronousWrites, WrittenBatch};
-pub use region::{REGION_SIDE, RegionFile};
+pub use region::{HeldHeader, REGION_SIDE, RegionFile};
 pub use region_error::{RegionError, RegionErrorKind};
 pub use region_layout::SECTOR_BYTES;
 pub use unforced::Unforced;

@@ -1,4 +1,4 @@
-use mcrs_minecraft_registries::{Refs, Resolve, Resolved, Wire};
+use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, Wire};
 use mcrs_minecraft_wire::{Decode, Encode, Result};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -22,5 +22,7 @@ impl Decode<'_> for ItemValue<Wire> {
         Decode::decode(r).map(Self)
     }
 }
+
+impl mcrs_minecraft_text::TextSerde for ItemValue<Named> {}
 
 pub type Text<M = Resolved> = mcrs_minecraft_text::Text<ItemValue<M>>;
