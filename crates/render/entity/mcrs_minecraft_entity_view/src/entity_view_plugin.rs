@@ -5,6 +5,7 @@ use mcrs_minecraft_entity_visual::ClientEntityTick;
 use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
 use mcrs_minecraft_server_ticking::{WorldTicks, WorldTicksPlugin};
 
+use crate::entity_assets::EntityAssets;
 use crate::figure_view::FigureView;
 use crate::main_world::{
     EntityClock, EntityVm, add_animation, advance_clock, assign_slots, frame_clock, release_slot,
@@ -46,12 +47,16 @@ impl Plugin for EntityViewPlugin {
                 PostUpdate,
                 (
                     frame_clock,
-                    assign_slots,
                     assign_skins,
-                    update_animations,
-                    write_layers,
-                    write_ticks,
-                    write_inputs,
+                    (
+                        assign_slots,
+                        update_animations,
+                        write_layers,
+                        write_ticks,
+                        write_inputs,
+                    )
+                        .chain()
+                        .run_if(resource_exists::<EntityAssets>),
                 )
                     .chain()
                     .in_set(EntitySlotSystems),

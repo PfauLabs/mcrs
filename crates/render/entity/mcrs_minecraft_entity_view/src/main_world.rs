@@ -86,13 +86,10 @@ pub(crate) fn frame_clock(time: Res<Time<Fixed>>, mut clock: ResMut<EntityClock>
 
 pub(crate) fn assign_slots(
     mut commands: Commands,
-    assets: Option<Res<EntityAssets>>,
+    assets: Res<EntityAssets>,
     mut arena: ResMut<SlotArena>,
     entities: Query<(Entity, &ClientEntity), Without<EntitySlot>>,
 ) {
-    let Some(assets) = assets else {
-        return;
-    };
     let input_values = assets.library.input_values();
     if arena.input_values() != input_values {
         arena.set_input_values(input_values);
@@ -316,13 +313,10 @@ fn write_entity_tick(
 
 pub(crate) fn write_ticks(
     clock: Res<EntityClock>,
-    assets: Option<Res<EntityAssets>>,
+    assets: Res<EntityAssets>,
     mut arena: ResMut<SlotArena>,
     entities: Query<TickInputs, TickChanged>,
 ) {
-    let Some(assets) = assets else {
-        return;
-    };
     for entity in &entities {
         write_entity_tick(*clock, &assets, &mut arena, entity);
     }
@@ -495,7 +489,7 @@ fn write_entity_layers(
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub(crate) fn write_layers(
-    assets: Option<Res<EntityAssets>>,
+    assets: Res<EntityAssets>,
     items: Option<Res<ItemTable>>,
     mut vm: ResMut<EntityVm>,
     mut arena: ResMut<SlotArena>,
@@ -525,9 +519,6 @@ pub(crate) fn write_layers(
     mut animations: Query<(Entity, &mut CpuAnimation)>,
     scripts: Query<&'static mut LayerScripts>,
 ) {
-    let Some(assets) = assets else {
-        return;
-    };
     let rebuilt = *last_generation != Some(assets.generation);
     *last_generation = Some(assets.generation);
     let mut writers = LayerWriters {
@@ -674,7 +665,7 @@ fn update_animation(
 }
 
 pub(crate) fn update_animations(
-    assets: Option<Res<EntityAssets>>,
+    assets: Res<EntityAssets>,
     clock: Res<EntityClock>,
     mut vm: ResMut<EntityVm>,
     mut last_generation: Local<Option<u32>>,
@@ -686,9 +677,6 @@ pub(crate) fn update_animations(
         Query<InputRows, TickPaced>,
     )>,
 ) {
-    let Some(assets) = assets else {
-        return;
-    };
     let rebuilt = *last_generation != Some(assets.generation);
     *last_generation = Some(assets.generation);
     let mut writers = AnimationWriters {
@@ -771,15 +759,12 @@ pub(crate) fn update_animations(
 }
 
 pub(crate) fn write_inputs(
-    assets: Option<Res<EntityAssets>>,
+    assets: Res<EntityAssets>,
     clock: Res<EntityClock>,
     mut vm: ResMut<EntityVm>,
     mut arena: ResMut<SlotArena>,
     mut updated: Query<(&EntitySlot, &mut CpuAnimation, &TickRun, &Age), Changed<CpuAnimation>>,
 ) {
-    let Some(assets) = assets else {
-        return;
-    };
     let EntityVm { vm, pose, record } = &mut *vm;
     for (slot, mut animation, run, age) in &mut updated {
         let definition = usize::from(slot.definition);
