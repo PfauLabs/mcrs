@@ -73,28 +73,13 @@
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_command_graph::usage::impl Graph<A, R, H>",
-      "fingerprint": "67e5a54de72612fe"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_item::dialog::<ItemValue<M> as TextTypes>",
       "fingerprint": "47ea5788761d059e"
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item::dialog::<ItemValue<Named> as TextSerde>",
-      "fingerprint": "fc2e49350e8efeec"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_light_engine::epoch::impl LightWorld",
       "fingerprint": "36d34727e3f62594"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_mesh::cube::impl Scratch",
-      "fingerprint": "3a0f90f3ebfb634e"
     },
     {
       "rule": "impl-away-from-type",
@@ -113,41 +98,6 @@
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_mesh::sweep::impl Scratch",
-      "fingerprint": "646e5465a5d081a9"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_region_file::record_write::impl RegionFile",
-      "fingerprint": "dae073d663dccc00"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_blueprint::parts::impl Canvas",
-      "fingerprint": "cd6c7da133554424"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_density_function::build::impl DensityFunctionHolder",
-      "fingerprint": "993a2369173638ec"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_density_jit_emit::noise_plane::impl LaneEmitter",
-      "fingerprint": "efc054d9f1792594"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_density_jit_emit::octave_kernel::impl CellEmitter",
-      "fingerprint": "0baf1161a58bd8ed"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_density_jit_emit::pointwise::impl LaneEmitter",
-      "fingerprint": "0969261502d99575"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_worldgen_feature::placer::modifier::impl PlacementModifier<Predicate>",
       "fingerprint": "e428eb1ed17a8928"
     },
@@ -158,8 +108,8 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_command_graph::usage::Graph::short_usage",
-      "fingerprint": "cfa36b0d5437e604"
+      "key": "mcrs_command_graph::graph::Graph::short_usage",
+      "fingerprint": "92f86930538e7b6b"
     },
     {
       "rule": "panic-reachable-from-pub",
@@ -170,26 +120,6 @@
       "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_anvil::palette::slice",
       "fingerprint": "532d220a346d50f8"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_anvil::write::PaletteNames::entry",
-      "fingerprint": "2379bb3be994727d"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_anvil::write::PaletteNames::intern",
-      "fingerprint": "e62996b5d6e91e8f"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_anvil::write::PaletteNames::len",
-      "fingerprint": "30bb049fba31c672"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_anvil::write::PaletteNames::list",
-      "fingerprint": "dbea4b694e1b53ab"
     },
     {
       "rule": "panic-reachable-from-pub",
@@ -378,21 +308,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font",
-      "fingerprint": "6463d6e64e580f21"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language",
-      "fingerprint": "758be4d6647137de"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_gui_primitives::gui_test_assets::gui_atlas",
-      "fingerprint": "cc80995981ae7d56"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_gui_primitives::sprite_draw::fill_part",
       "fingerprint": "c5739389c09a7a22"
     },
@@ -475,86 +390,6 @@
       "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_protocol::frame::insert_before_packet",
       "fingerprint": "3c1f2805fe9e0b5a"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::block_state",
-      "fingerprint": "20fc71ac499d479b"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::item_kind",
-      "fingerprint": "9dda1c691221836e"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::loaded_corpus",
-      "fingerprint": "e70ebdacb39adf4e"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::read_json_directory",
-      "fingerprint": "97161688c77a9d7f"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::sword",
-      "fingerprint": "900599232d5133cd"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::datapack_report",
-      "fingerprint": "c2e8d41ca4b7a6b5"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::every_registry",
-      "fingerprint": "ee80ad5ec32616fc"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::from_pack",
-      "fingerprint": "b6aa5afb730b66f1"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::loaded",
-      "fingerprint": "5cebf2e69ff79f82"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::loaded_names",
-      "fingerprint": "89a89c737c9389f5"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::registries_declaring",
-      "fingerprint": "5ba8a5a6d9408696"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::registry_id",
-      "fingerprint": "34435a8cc09d8fd4"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::sent_by",
-      "fingerprint": "13859b030edcf287"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::tag_members",
-      "fingerprint": "d66acc66248a20a5"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::test_additions",
-      "fingerprint": "8918be9cba276691"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::test_packs",
-      "fingerprint": "ba44b14f25f3565e"
     },
     {
       "rule": "panic-reachable-from-pub",
@@ -1288,18 +1123,18 @@
     },
     {
       "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_codec::bounded::NotNonNegative",
+      "fingerprint": "e641922d9929f5b3"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_codec::bounded::NotPositive",
+      "fingerprint": "21d3eb5cd3b1d0c2"
+    },
+    {
+      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_codec::bounded::OutOfRange",
       "fingerprint": "1d5c4118df849aae"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_codec::bounded_string::BoundedString::new",
-      "fingerprint": "a75bae50ce6db66a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_codec::bounded_string::OwnedStringTooLong",
-      "fingerprint": "9d9919ec238885dc"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -1690,6 +1525,16 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_player_state::loaded_client::UnloadedClient::tick",
       "fingerprint": "d6624f970f29dcfa"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_engine_player_state::player_state::NegativeWardenField",
+      "fingerprint": "d11dd4012cd1c110"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_engine_player_state::player_state::RespawnError",
+      "fingerprint": "a5ba4c088fe3ac24"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -2263,6 +2108,11 @@
     },
     {
       "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_light_color::asset::BlockStateRefError",
+      "fingerprint": "3b0c7ea73d884b24"
+    },
+    {
+      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_light_color::layout::MAX_LANES",
       "fingerprint": "57632edfeb2c5ca7"
     },
@@ -2553,6 +2403,11 @@
     },
     {
       "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_loot_condition::attribute_check::AttributeCheckError",
+      "fingerprint": "99ce77fb3858e21c"
+    },
+    {
+      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_loot_condition::context_param::ContextParam::as_str",
       "fingerprint": "27043f267190c3c4"
     },
@@ -2585,6 +2440,11 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_loot_condition::node::ValueCheck::providers",
       "fingerprint": "4030c9bef482694e"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_loot_table_bake::modifier_parts::GenerationOutOfRange",
+      "fingerprint": "5099719dbe35217e"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -2978,6 +2838,11 @@
     },
     {
       "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_profile::player_name::ProfileNameError",
+      "fingerprint": "82618ca3a85293f1"
+    },
+    {
+      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_profile::profile::Profile::named",
       "fingerprint": "ba2ce62f94a362c7"
     },
@@ -3128,18 +2993,18 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_region_file::record_write::RegionFile::directory",
-      "fingerprint": "89261ba14aaa3c98"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_region_file::record_write::RegionFile::external_path",
-      "fingerprint": "8637ef1877a795f8"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_region_file::region::REGION_SIDE",
       "fingerprint": "d6ef0b862348007c"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_region_file::region::RegionFile::directory",
+      "fingerprint": "3229b1191ea059e3"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_region_file::region::RegionFile::external_path",
+      "fingerprint": "36fedfa766c0c67f"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -3440,6 +3305,11 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_value_provider::vertical_anchor::VerticalAnchor::MIN_OFFSET",
       "fingerprint": "581fc5caaaeaff3f"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_value_provider::weighted_distribution::EmptyWeightedList",
+      "fingerprint": "daefc5354f536888"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -4010,6 +3880,11 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_worldgen_feature::sort::build_features_per_step",
       "fingerprint": "4707e66042c9cd69"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_worldgen_feature::template::PaletteStateError",
+      "fingerprint": "2b8287ca94a38924"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -5103,18 +4978,8 @@
     },
     {
       "rule": "shim-reexport",
-      "key": "mcrs_minecraft_registries::BlockStates",
-      "fingerprint": "42e222b79805fb3a"
-    },
-    {
-      "rule": "shim-reexport",
       "key": "mcrs_minecraft_registries::FromWire",
       "fingerprint": "5f714ddd6d25c8be"
-    },
-    {
-      "rule": "shim-reexport",
-      "key": "mcrs_minecraft_registries::MissingRef",
-      "fingerprint": "46e30196a257ac92"
     },
     {
       "rule": "shim-reexport",
@@ -5223,11 +5088,6 @@
     },
     {
       "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_biome::climate::ParameterList::try_map_values<U>",
-      "fingerprint": "0892c35a5ec6eca1"
-    },
-    {
-      "rule": "single-instantiation-generic",
       "key": "mcrs_minecraft_block::definition::Builder::new<S>",
       "fingerprint": "b0b786e5b3dd927d"
     },
@@ -5238,33 +5098,8 @@
     },
     {
       "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_chunk::voxel_palette::SharedVoxelPalette<V>",
-      "fingerprint": "32a2ad022c41f31c"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_client_jar::lock<T>",
-      "fingerprint": "57cdcb2318b78463"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_codec::unique_entries::unique_entries<K>",
-      "fingerprint": "83e85a1afa0cf39a"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_engine_mob_ai::block_goal_world::BlockGoalWorld<V>",
-      "fingerprint": "6d8948132c8de777"
-    },
-    {
-      "rule": "single-instantiation-generic",
       "key": "mcrs_minecraft_environment_attribute::value_text::ModifierText<H>",
       "fingerprint": "c6612aec214b5c4c"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_loot_condition_bake::condition_baker::ConditionBaker<L>",
-      "fingerprint": "3dc61d041771842e"
     },
     {
       "rule": "single-instantiation-generic",
@@ -5305,11 +5140,6 @@
       "rule": "single-instantiation-generic",
       "key": "mcrs_minecraft_mesh_format::pass::Pass::of_mut<T>",
       "fingerprint": "de895df32cf03814"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_resource_id::id::Id::narrow<N>",
-      "fingerprint": "e8527e079cdb1768"
     },
     {
       "rule": "single-instantiation-generic",
@@ -5408,11 +5238,6 @@
     },
     {
       "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_feature::column::scan_column<R>",
-      "fingerprint": "97cfdbd403a35458"
-    },
-    {
-      "rule": "single-instantiation-generic",
       "key": "mcrs_minecraft_worldgen_feature::placement::PlacementModifier::try_map<E>",
       "fingerprint": "35f203c8fff2f786"
     },
@@ -5420,96 +5245,6 @@
       "rule": "single-instantiation-generic",
       "key": "mcrs_minecraft_worldgen_feature::placement::PlacementModifier::try_map<Q>",
       "fingerprint": "35ae03c8ffb92aba"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_feature::placer::modifier::environment_scan<R>",
-      "fingerprint": "d444bf6e8aeb4dd1"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_feature::placer::modifier::on_ground_y<R>",
-      "fingerprint": "a2b51d8bee4b2d33"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_feature::placer::modifier::surface_top<R>",
-      "fingerprint": "7f4cd8795262a8e1"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_feature::placer::predicate::Predicate::test<R>",
-      "fingerprint": "0f55d1d5925cf5c9"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_feature::placer::site::Site::with_rng<Q>",
-      "fingerprint": "c07dcb6969ab1e8e"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_seed_map::end_biomes::EndBiomes::try_map<U>",
-      "fingerprint": "26817cffa8f149da"
-    },
-    {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_worldgen_structure_place::stronghold::turns_left<R>",
-      "fingerprint": "7351e30047216dd1"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_codec::bounded::<NonNegativeFloat as TryFrom<f32>>::try_from",
-      "fingerprint": "c20b0b0243573e45"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_codec::bounded::<PositiveFloat as TryFrom<f32>>::try_from",
-      "fingerprint": "34aa9c9172640dd0"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_engine_player_state::player_state::<Respawn as TryFrom<RawRespawn>>::try_from",
-      "fingerprint": "6c3c98a586e096f8"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_engine_player_state::player_state::<WardenSpawnTracker as TryFrom<RawWardenTracker>>::try_from",
-      "fingerprint": "2eaa663b3adf8ba1"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_fixtures::fixture::<Entry as TryFrom<RawEntry>>::try_from",
-      "fingerprint": "bd53e308263ad7c8"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_light_color::asset::<BlockStateRef as FromStr>::from_str",
-      "fingerprint": "ce8bbbf6272bdec0"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_loot_condition::attribute_check::<AttributeCheck as TryFrom<AttributeCheckFile>>::try_from",
-      "fingerprint": "5c6b684ffbdad8f2"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_loot_table_bake::modifier_parts::<Generation as TryFrom<u8>>::try_from",
-      "fingerprint": "7fe8aeb1c01693b3"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_profile::profile::<Profile as TryFrom<ProfileRepr>>::try_from",
-      "fingerprint": "85604dd4f473c828"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_value_provider::weighted_distribution::<WeightedDistribution<T> as TryFrom<Vec<Weighted<T>, Global>>>::try_from",
-      "fingerprint": "ca9cff03d69fb189"
-    },
-    {
-      "rule": "stringly-error",
-      "key": "mcrs_minecraft_worldgen_feature::template::<PaletteState as FromStr>::from_str",
-      "fingerprint": "67627994e394b7fc"
     },
     {
       "rule": "test-only-api",
@@ -6975,91 +6710,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_registries::tags::Tags::name",
       "fingerprint": "6a8de8e28f6759f9"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::corpus_biomes::biome_tags",
-      "fingerprint": "b51490ff099ce8ef"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::registries_over::preset_ids",
-      "fingerprint": "2a70f23e21d9468b"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::registries_over::registry_numbered_as",
-      "fingerprint": "663431861401cdc8"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::SWORD_TABLE",
-      "fingerprint": "e86b03a87c6bc9f8"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::block_state",
-      "fingerprint": "4564b940ad8b4359"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_corpus::corpus_state_of",
-      "fingerprint": "7d977fb22ace9a58"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::every_registry",
-      "fingerprint": "d885d5098cdc2f7e"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::from_pack",
-      "fingerprint": "37d0a63d100440b3"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::key_of",
-      "fingerprint": "0e6ef403c8777400"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::loaded_names",
-      "fingerprint": "6706402bf9dd56a3"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::read_named",
-      "fingerprint": "0d9d958c6410d6b7"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::registries_declaring",
-      "fingerprint": "009d42e89b05d76c"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::registry_id",
-      "fingerprint": "e152faeacd55de12"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::tag_members",
-      "fingerprint": "67ce0d83093402c3"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::test_known_packs",
-      "fingerprint": "57bedba407580e38"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::test_network",
-      "fingerprint": "1bd2c1ce8765ef78"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_registry_fixtures::test_registries::test_registries_with",
-      "fingerprint": "8b0a05a7d7718bb2"
     },
     {
       "rule": "unwired-code",
