@@ -197,7 +197,7 @@ fn explosion(
         e.bytes(24)?;
     }
     particle::particle(stacks, e)?;
-    let sound = e.span(|e| map_sound(stacks, e))?;
+    let sound = e.span(|e| map_sound(stacks, &[], e))?;
     if play_sound == 0 {
         let empty = hop.older.empty_sound().ok_or(TranslateError::Internal)?;
         let holder =

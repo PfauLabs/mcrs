@@ -24,7 +24,7 @@ use crate::item_packets::{
     ClientStack, CreativeSlot, HiddenWindows, WindowEnd, advancements, clears_creative_slot,
     creative_slot, item_packet, item_route,
 };
-use crate::particles::{sound_holder_field, sound_key_field, sound_source_field};
+use crate::particles::{map_sound, sound_key_field, sound_source_field};
 use crate::stack::{StackRules, Stacks};
 use crate::text::{Hovers, KeySubstitute, same_key};
 use crate::walk::walk;
@@ -324,13 +324,17 @@ pub fn sound<S>(
     source: impl Fn(i32) -> i32,
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
-    let sounds = &c.hop.down.sound_event;
-    c.out
-        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
-            sound_holder_field(sounds, table, e)?;
-            sound_source_field(e, source)
-        })
-        .map(Handled::edited)
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit_changed(edits, target, frame.body, |e| {
+        map_sound(&mut stacks, table, e)?;
+        sound_source_field(e, source)
+    })
+    .map(Handled::edited)
 }
 
 pub fn stop_sound<S>(

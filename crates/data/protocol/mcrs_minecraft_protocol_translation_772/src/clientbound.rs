@@ -109,7 +109,7 @@ pub(crate) fn explosion(
         e.bytes(KNOCKBACK_BYTES)?;
     }
     entity::particle(stacks, e)?;
-    map_sound(stacks, e)?;
+    map_sound(stacks, &[], e)?;
     let list = e.span(|e| {
         let listed = e.read::<VarInt>()?.value().0;
         let rest = e.rest().len();

@@ -117,7 +117,6 @@ pub use particles::map_explosion;
 pub use particles::map_explosion_without_blocks;
 pub use particles::map_particle;
 pub use particles::map_sound;
-pub use particles::sound_holder_field;
 pub use slot_display::slot_display;
 pub use slot_display::source_slot_display;
 pub use slot_display::target_slot_display;

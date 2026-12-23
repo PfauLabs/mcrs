@@ -188,6 +188,7 @@ map. Kind: wire. Confidence: high.
 | `block_entity_data` of a source-only block entity type | `dropped` | TR769-SUB-002 |
 | each source-only block entity in a chunk | `degraded` | TR769-SUB-002 |
 | `update_advancements` with the Boolean `false` | `degraded` | TR769-PLAY-004 |
+| each sound with no substitute in `sound`, `sound_entity` or `explode`, when the direct form replaces its id | `degraded` | TR769-SUB-005 |
 | each variant or sound variant value that the hop removes from entity data | `degraded` | TR769-ENT-003 |
 | each cat or frog variant with no 1.21.4 key | `degraded` | TR769-ENT-004 |
 | a saddle on another mob, in a packet with more entries | `degraded` | TR769-ENT-006 |

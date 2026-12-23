@@ -194,7 +194,8 @@ sets, the counts and the order, `design` for the map. Kind: wire. Confidence: hi
   `translation-777.md`, TR777-GEN-004.
 - **Complete tables:** in each registry of TR771-GEN-002, the source-only key has a substitute or
   a rule of section 3.
-- **Counters:** the down hop adds to no counter of loss for the changes of section 3. The result
+- **Counters:** the down hop adds to no counter of loss for the changes of section 3, with one
+  exception. TR771-SUB-002 states the count of a new sound in a packet. The result
   for a player of each change is in section 9. The counters `translated`, `pruned` and
   `resynced` count as TR777-GEN-004 states.
 
@@ -410,6 +411,9 @@ of TR771-SUB-004. Kind: semantic. Confidence: high.
   - the sound of the packet `explode`;
   - a sound holder in a component of an item stack, at each depth;
   - the sound of a jukebox song in a body (TR771-CFG-003).
+- **Count:** each new sound of the packets `sound`, `sound_entity` and `explode` adds 1 to
+  `degraded`. The count is equal in each hop, because a hop does not know the sound files of the
+  client. The other places add to no counter.
 - **Registered form:** a holder with the id of a sound of both versions is `id + 1` in a packet.
   The id maps by a join by key (TR771-GEN-002).
 - **Experiment, jukebox capture:** the console command that plays a sound gives a `sound` packet

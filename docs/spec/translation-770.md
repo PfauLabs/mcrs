@@ -221,6 +221,7 @@ counts and the order, `design` for the map. Kind: wire. Confidence: high.
 | TR770-SUB-006 | a modifier of a source-only attribute in `minecraft:attribute_modifiers` | `degraded` | each modifier |
 | TR770-CFG-003 | an effect of an enchantment that names a source-only attribute | `degraded` | each effect |
 | TR770-SUB-007 | the entry `minecraft:happy_ghast_one_cm` of `award_stats` | `degraded` | each entry |
+| TR770-SUB-004 | a sound with no substitute in `sound`, `sound_entity` or `explode`, when the direct form replaces its id | `degraded` | each sound |
 | TR770-ENT-003 | `set_entity_data` of a happy ghast with no index that stays, when the hop sends no packet for it | `dropped` | each packet |
 | TR770-ENT-005 | `add_entity` over the limit of kept ids | `dropped` and `entity_cap_reached` | each packet |
 | TR770-TXT-001 | a click event `show_dialog` or `custom` | `degraded` | each click event |
@@ -620,7 +621,9 @@ both fly. Kind: semantic. Confidence: medium.
 
 - **Count of the table:** the table covers the 29 source-only sound keys.
 - **No substitute:** a registered form of such a key becomes the direct form with the 771 key and
-  the Boolean `false`. The client then plays nothing, unless a resource pack has that sound.
+  the Boolean `false`. The client then plays nothing, unless a resource pack has that sound. In the
+  packets `sound`, `sound_entity` and `explode`, each such sound adds 1 to `degraded`
+  (TR777-GEN-004, step 6).
 - **Form:** a registered form with a substitute stays a registered form, with the id of the
   substitute. A direct form keeps its form and its range, and the down hop maps only its key. A
   direct form with a key that has no substitute does not change.

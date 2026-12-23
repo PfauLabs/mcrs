@@ -177,7 +177,7 @@ pub(crate) fn explosion(
     e.remove(&sound_flag)?;
     let sound_present = *sound_flag.value() != 0;
     if sound_present {
-        map_sound(stacks, e)?;
+        map_sound(stacks, &[], e)?;
     } else {
         e.insert(&sound_flag, &empty_sound_holder(down)?)?;
     }

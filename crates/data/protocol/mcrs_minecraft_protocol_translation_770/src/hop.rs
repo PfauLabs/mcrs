@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     HookRow, Hooks, Hop, LevelEvents, NodeChecks, award_stats_merged, block_entity_data,
     command_tree_with, container_click, creative_slot_packet, dropped, explode, item_cooldown,
     level_chunk, level_event, level_particles, map_explosion_without_blocks, map_particle,
-    no_known_packs, section_blocks_update, sound_holder_field, suggestion_name, update_tags,
+    no_known_packs, section_blocks_update, suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -79,9 +79,7 @@ const DOWN: &[HookRow<State>] = &[
     }),
     HookRow::play(source::EXPLODE, |c, f| {
         explode(c, f, |stacks, e| {
-            map_explosion_without_blocks(stacks, e, stack::down, |stacks, e| {
-                sound_holder_field(&stacks.remaps().sound_event, &KEY_SUBSTITUTES, e)
-            })
+            map_explosion_without_blocks(stacks, &KEY_SUBSTITUTES, e, stack::down)
         })
     }),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {

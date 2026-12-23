@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
     EXPLOSION_CENTER_BYTES, EXPLOSION_HEAD_BYTES, KNOCKBACK_BYTES,
 };
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, MALFORMED, Part, Remap, SoundHolder, TranslateError, sound_holder,
+    Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
 
 fn key_of(layouts: &Layouts, id: u32) -> Option<ParticleType> {
@@ -107,13 +107,16 @@ pub(crate) fn map_particle_with(
     options(stacks, e, id)
 }
 
-pub fn map_sound(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+pub fn map_sound(
+    stacks: &mut Stacks<'_>,
+    table: &[KeySubstitute],
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     let holder = e.read::<VarInt>()?;
     if holder.value().0 == 0 {
-        let length = e.length()?;
-        e.bytes(*length.value())?;
+        sound_key_field(table, e)?;
         if e.read::<u8>()?.value() != &0 {
-            e.bytes(4)?;
+            e.bytes(size_of::<f32>())?;
         }
         return Ok(());
     }
@@ -147,7 +150,7 @@ pub fn map_explosion(
         e.bytes(KNOCKBACK_BYTES)?;
     }
     particle(stacks, e)?;
-    map_sound(stacks, e)?;
+    map_sound(stacks, &[], e)?;
     let block_particles = *e.length()?.value();
     for _ in 0..block_particles {
         particle(stacks, e)?;
@@ -156,27 +159,6 @@ pub fn map_explosion(
     }
     if !e.rest().is_empty() {
         return Err(MALFORMED);
-    }
-    Ok(())
-}
-
-pub fn sound_holder_field(
-    sounds: &Remap,
-    table: &[KeySubstitute],
-    e: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let field = e.read::<VarInt>()?;
-    let Some(id) = field.value().0.checked_sub(1).filter(|id| *id >= 0) else {
-        sound_key_field(table, e)?;
-        if e.read::<u8>()?.value() != &0 {
-            e.bytes(size_of::<f32>())?;
-        }
-        return Ok(());
-    };
-    let id = u32::try_from(id).map_err(|_| MALFORMED)?;
-    let mapped = sound_holder(sounds, id)?;
-    if mapped != SoundHolder::Id(field.value().0) {
-        e.replace(&field, &mapped)?;
     }
     Ok(())
 }
@@ -206,16 +188,16 @@ pub(crate) fn sound_source_field(
 
 pub fn map_explosion_without_blocks(
     stacks: &mut Stacks<'_>,
+    table: &[KeySubstitute],
     e: &mut Editor<'_, '_>,
     walk: StackWalk,
-    sound: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
     e.bytes(EXPLOSION_CENTER_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(KNOCKBACK_BYTES)?;
     }
     map_particle(stacks, e, walk)?;
-    sound(stacks, e)?;
+    map_sound(stacks, table, e)?;
     if !e.rest().is_empty() {
         return Err(MALFORMED);
     }
