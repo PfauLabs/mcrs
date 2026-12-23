@@ -25,9 +25,8 @@ except where this file or `AGENTS.md` says otherwise. `AGENTS.md` wins on a conf
   root, or the modules are public and nothing is re-exported. Prefer the first form.
 - A new crate gets `[lints] workspace = true`, `[lib] doctest = false`, an entry in
   `[workspace.dependencies]`, and `#![no_std]` with `alloc`, or a commit message that names the
-  dependency that needs `std`. A crate under `crates/{base,wire,network,data,rules}` is in
-  the no-Bevy check without an edit. A crate elsewhere that must stay free of Bevy goes in
-  `NO_BEVY_OUTSIDE_LAYERS` in `xtask/src/checks.rs`.
+  dependency that needs `std`. A crate under `crates/{base,wire,network,data,rules}` does not
+  require Bevy. No automatic check confirms the Bevy rule or the `no_std` rule.
 - A system function is never `pub` only so that another crate can order against it. Export a
   `SystemSet` and put the system in it. A public system is a promise that a caller can add it
   without the plugin, with every resource and message it reads.

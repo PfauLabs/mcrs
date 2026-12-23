@@ -112,7 +112,7 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 Dependency rules:
 
 - `engine_item` and `player_holders` link no server-only crate: `engine`,
-  `engine_server`, `save` and `server`. The check `layers` of `xtask` fails when one of them does.
+  `engine_server`, `save` and `server`. No automatic check confirms this rule.
 - `vanilla_inventory` depends on `engine` and `vanilla_item_entity`. A client does not take it.
 - `engine_inventory_menu` does not depend on `inventory_click`. Only `engine_inventory_click` links
   the click kernel.

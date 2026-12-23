@@ -24,8 +24,8 @@ frame, an armor stand, a static pig and an interaction.
 [Worldgen preview](worldgen_preview/) draws the terrain of a data pack as PNG maps without
 Bevy, the engine or a server.
 
-Run `cargo nextest run -p xtask` to check the policies. The `portability` trigger
-also checks them in CI. The check reads workspace membership through Cargo
+Run `cargo run -p xtask -- lint` to check the policies. CI runs the same trigger.
+The check reads workspace membership through Cargo
 metadata and resolves each example's normal dependency tree with its own default
 features, across all targets. Build and development dependencies are excluded.
 A failure reports the example and the dependency path to the forbidden crate.

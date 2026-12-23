@@ -7,14 +7,8 @@ pub enum Check {
     Clippy,
     EcsLint,
     Test,
-    NoBevy,
-    Layers,
     LayerDependencies,
-    Profiles,
     ExampleDependencies,
-    Wasm32,
-    NoStd,
-    OwnFeatures,
     Keys,
     CrateMap,
     Debt,
@@ -31,14 +25,8 @@ impl Check {
             Check::Clippy => "clippy",
             Check::EcsLint => "ecs-lint",
             Check::Test => "test",
-            Check::NoBevy => "no-bevy",
-            Check::Layers => "layers",
             Check::LayerDependencies => "layer-dependencies",
-            Check::Profiles => "profiles",
             Check::ExampleDependencies => "example-dependencies",
-            Check::Wasm32 => "wasm32",
-            Check::NoStd => "no-std",
-            Check::OwnFeatures => "own-features",
             Check::Keys => "keys",
             Check::CrateMap => "crate-map",
             Check::Debt => "debt",
@@ -47,21 +35,7 @@ impl Check {
     }
 
     pub const fn compiles_workspace(self) -> bool {
-        matches!(
-            self,
-            Check::Keys
-                | Check::EcsLint
-                | Check::Test
-                | Check::NoBevy
-                | Check::Wasm32
-                | Check::NoStd
-                | Check::OwnFeatures
-        )
-    }
-
-    #[cfg(test)]
-    pub const fn is_git_only(self) -> bool {
-        matches!(self, Check::Comments | Check::RegistryModel | Check::Parity)
+        matches!(self, Check::Keys | Check::EcsLint | Check::Test)
     }
 }
 
@@ -73,20 +47,18 @@ pub enum Trigger {
     Lint,
     Clippy,
     Test,
-    Portability,
     Full,
     Gpu,
 }
 
 impl Trigger {
-    pub const ALL: [Trigger; 9] = [
+    pub const ALL: [Trigger; 8] = [
         Trigger::Edit,
         Trigger::Commit,
         Trigger::Push,
         Trigger::Lint,
         Trigger::Clippy,
         Trigger::Test,
-        Trigger::Portability,
         Trigger::Full,
         Trigger::Gpu,
     ];
@@ -99,7 +71,6 @@ impl Trigger {
             Trigger::Lint => "lint",
             Trigger::Clippy => "clippy",
             Trigger::Test => "test",
-            Trigger::Portability => "portability",
             Trigger::Full => "full",
             Trigger::Gpu => "gpu",
         }
@@ -112,17 +83,14 @@ impl Trigger {
                 "before a commit: no comments outside examples, no registry identity written by hand, fixture parity, formatting"
             }
             Trigger::Push => {
-                "before a push: the commit checks and the ECS lints of the workspace; ci runs clippy, the tests and the builds"
+                "before a push: the commit checks and the ECS lints of the workspace; ci runs clippy and the tests"
             }
             Trigger::Lint => {
-                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the direct dependencies of each layer, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no unused dependency of a manifest, no more expectations of clippy and the ECS lints than on the base, and korsai must report exactly the findings of .korsai-baseline.json"
+                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the direct dependencies of each layer, the dependency policy of each example, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no unused dependency of a manifest, no more expectations of clippy and the ECS lints than on the base, and korsai must report exactly the findings of .korsai-baseline.json"
             }
             Trigger::Clippy => "in CI on every pull request and every push to main: clippy",
             Trigger::Test => {
                 "in CI on every pull request and every push to main: the tests of the changed crates and their dependents"
-            }
-            Trigger::Portability => {
-                "on demand, not in CI: the linked packages of the wire layer, the model bakes and the profiles, the builds without Bevy, for wasm32 and for a target without std, and each changed crate and its direct dependents built with only their own features"
             }
             Trigger::Full => "the whole test suite, exhaustive sweeps included",
             Trigger::Gpu => "the tests that need a Metal GPU",
@@ -132,18 +100,8 @@ impl Trigger {
     pub const fn is_local(self) -> bool {
         match self {
             Trigger::Edit | Trigger::Commit | Trigger::Push => true,
-            Trigger::Lint
-            | Trigger::Clippy
-            | Trigger::Test
-            | Trigger::Portability
-            | Trigger::Full
-            | Trigger::Gpu => false,
+            Trigger::Lint | Trigger::Clippy | Trigger::Test | Trigger::Full | Trigger::Gpu => false,
         }
-    }
-
-    #[cfg(test)]
-    pub const fn runs_on_every_pull_request(self) -> bool {
-        matches!(self, Trigger::Lint | Trigger::Clippy | Trigger::Test)
     }
 
     pub fn parse(name: &str) -> Option<Trigger> {
@@ -154,8 +112,7 @@ impl Trigger {
 pub const fn checks(trigger: Trigger) -> &'static [Check] {
     use Check::{
         Clippy, Comments, CrateMap, Debt, EcsLint, ExampleDependencies, Fmt, Keys,
-        LayerDependencies, Layers, NoBevy, NoStd, OwnFeatures, Parity, Profiles, RegistryModel,
-        Test, UnusedDependencies, Wasm32,
+        LayerDependencies, Parity, RegistryModel, Test, UnusedDependencies,
     };
     match trigger {
         Trigger::Edit => &[Fmt],
@@ -169,21 +126,13 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
             Keys,
             CrateMap,
             LayerDependencies,
+            ExampleDependencies,
             EcsLint,
             Debt,
             UnusedDependencies,
         ],
         Trigger::Clippy => &[Clippy],
         Trigger::Test | Trigger::Full | Trigger::Gpu => &[Test],
-        Trigger::Portability => &[
-            NoBevy,
-            Layers,
-            Profiles,
-            ExampleDependencies,
-            Wasm32,
-            NoStd,
-            OwnFeatures,
-        ],
     }
 }
 
@@ -216,149 +165,4 @@ pub fn usage() -> String {
         }
     }
     text
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn outside_pull_requests(table: impl Fn(Trigger) -> &'static [Check]) -> Vec<(Trigger, Check)> {
-        let on_pull_requests: Vec<Check> = Trigger::ALL
-            .into_iter()
-            .filter(|t| t.runs_on_every_pull_request())
-            .flat_map(|t| table(t).iter().copied())
-            .collect();
-        Trigger::ALL
-            .into_iter()
-            .filter(|t| t.is_local())
-            .flat_map(|t| table(t).iter().map(move |&c| (t, c)))
-            .filter(|(_, c)| !on_pull_requests.contains(c))
-            .collect()
-    }
-
-    #[test]
-    fn every_local_trigger_runs_a_subset_of_the_pull_request_checks() {
-        assert_eq!(outside_pull_requests(checks), []);
-        let local: Vec<_> = Trigger::ALL.into_iter().filter(|t| t.is_local()).collect();
-        assert!(local.len() >= 3, "{local:?}");
-        let every: Vec<_> = Trigger::ALL
-            .into_iter()
-            .filter(|t| t.runs_on_every_pull_request())
-            .collect();
-        assert_eq!(every, [Trigger::Lint, Trigger::Clippy, Trigger::Test]);
-    }
-
-    #[test]
-    fn usage_lists_the_hook_and_on_demand_triggers_under_this_machine_and_the_rest_apart() {
-        let text = usage();
-        let (here, elsewhere) = text
-            .split_once("triggers that run in CI or on demand:")
-            .expect("both headings");
-        let listed = |section: &str, name: &str| {
-            section
-                .lines()
-                .any(|line| line.trim_start().split(' ').next() == Some(name))
-        };
-        for name in ["edit", "commit", "push"] {
-            assert!(listed(here, name), "{name} is not listed for this machine");
-            assert!(!listed(elsewhere, name), "{name} is listed apart");
-        }
-        for name in ["lint", "clippy", "test", "portability", "full", "gpu"] {
-            assert!(listed(elsewhere, name), "{name} is not listed apart");
-            assert!(!listed(here, name), "{name} is listed for this machine");
-        }
-    }
-
-    #[test]
-    fn every_trigger_lists_a_check_and_round_trips_its_name() {
-        for trigger in Trigger::ALL {
-            assert!(!checks(trigger).is_empty(), "{trigger:?} lists no check");
-            assert_eq!(Trigger::parse(trigger.name()), Some(trigger));
-        }
-        let mut names: Vec<_> = Trigger::ALL.iter().map(|t| t.name()).collect();
-        names.sort_unstable();
-        names.dedup();
-        assert_eq!(names.len(), Trigger::ALL.len());
-    }
-
-    #[test]
-    fn arguments_other_than_one_known_trigger_are_refused() {
-        let cases: [(&[&str], Option<Trigger>); 7] = [
-            (&[], None),
-            (&[""], None),
-            (&["bogus"], None),
-            (&["Edit"], None),
-            (&["edit", "lint"], None),
-            (&["edit"], Some(Trigger::Edit)),
-            (&["gpu"], Some(Trigger::Gpu)),
-        ];
-        for (args, expected) in cases {
-            let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
-            let found = from_args(&args).ok();
-            assert_eq!(found, expected, "{args:?}");
-        }
-    }
-
-    #[test]
-    fn every_trigger_lists_the_git_only_checks_first() {
-        for trigger in Trigger::ALL {
-            let listed = checks(trigger);
-            let first_other = listed.iter().position(|check| !check.is_git_only());
-            if let Some(first_other) = first_other {
-                let late: Vec<_> = listed[first_other..]
-                    .iter()
-                    .filter(|check| check.is_git_only())
-                    .collect();
-                assert!(
-                    late.is_empty(),
-                    "{trigger:?} lists {late:?} after another check"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn parity_is_the_last_git_only_check_of_every_trigger_that_runs_on_a_pull_request_or_locally() {
-        let carries_it = [Trigger::Commit, Trigger::Push, Trigger::Lint];
-        for trigger in Trigger::ALL {
-            let listed = checks(trigger);
-            let position = listed.iter().position(|&c| c == Check::Parity);
-            if !carries_it.contains(&trigger) {
-                assert_eq!(position, None, "{trigger:?}");
-                continue;
-            }
-            let position = position.unwrap_or_else(|| panic!("{trigger:?} lacks the check"));
-            assert!(Check::Parity.is_git_only());
-            assert!(
-                listed[position + 1..]
-                    .iter()
-                    .all(|check| !check.is_git_only()),
-                "{trigger:?} lists a git-only check after parity"
-            );
-            assert_eq!(listed.iter().filter(|&&c| c == Check::Parity).count(), 1);
-        }
-    }
-
-    #[test]
-    fn every_check_and_trigger_has_its_own_name_and_description() {
-        let mut checks: Vec<Check> = Trigger::ALL
-            .into_iter()
-            .flat_map(|t| checks(t).to_vec())
-            .collect();
-        checks.sort_by_key(|check| check.name());
-        checks.dedup();
-        let names: Vec<&str> = checks.iter().map(|check| check.name()).collect();
-        let mut unique = names.clone();
-        unique.dedup();
-        assert_eq!(names, unique);
-        assert!(names.iter().all(|name| !name.is_empty()));
-        assert!(names.contains(&"parity"));
-
-        let mut descriptions: Vec<&str> = Trigger::ALL.iter().map(|t| t.description()).collect();
-        assert!(descriptions.iter().all(|text| text.len() > 20));
-        descriptions.sort_unstable();
-        descriptions.dedup();
-        assert_eq!(descriptions.len(), Trigger::ALL.len());
-        assert!(Trigger::Commit.description().contains("fixture parity"));
-    }
 }

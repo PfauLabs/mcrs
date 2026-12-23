@@ -18,14 +18,13 @@ import Status from '~/components/Status.astro';
 |---|---|
 | `commit` | `comments`, `parity`, `fmt` |
 | `push` | `comments`, `parity`, `fmt` |
-| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint`, `debt`, `unused-dependencies` |
+| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `layer-dependencies`, `example-dependencies`, `ecs-lint`, `debt`, `unused-dependencies` |
 | `clippy` | `clippy` |
 | `test` | Тесты измененных крейтов и тех, что от них зависят, а также doctest, если выбраны core, resource или voxel. |
-| `portability` | `no-bevy`, `layers`, `example-dependencies`, `wasm32`, `no-std` |
 
 ## Проверки
 
-`fmt` проверяет форматирование через rustfmt: у измененных файлов при `edit` и у содержимого индекса при `commit`. Для остальных триггеров проверка идет через Cargo по всему workspace. `clippy` проверяет все таргеты workspace дважды: с feature-флагами по умолчанию и с `mcrs_minecraft_client/dev`. Клиент не включает `dev` по умолчанию. Остальные проверки написаны для mcrs, а списки пакетов, по которым они идут, лежат в `xtask/src/checks.rs`.
+`fmt` проверяет форматирование через rustfmt: у измененных файлов при `edit` и у содержимого индекса при `commit`. Для остальных триггеров проверка идет через Cargo по всему workspace. `clippy` проверяет все таргеты workspace дважды: с feature-флагами по умолчанию и с `mcrs_minecraft_client/dev`. Клиент не включает `dev` по умолчанию. Остальные проверки написаны для mcrs.
 
 | Проверка | Что она требует |
 |---|---|
@@ -35,11 +34,8 @@ import Status from '~/components/Status.astro';
 | `unused-dependencies` | `cargo-machete` не должен найти зависимость, которую крейт не использует. Зависимость, нужная раскрытию макроса или фиче, идёт в `[package.metadata.cargo-machete] ignored` её манифеста. CI ставит версию из `CARGO_MACHETE_VERSION` в `xtask/src/checks.rs`. |
 | `ecs-lint` | Собирает драйвер rustc в `lints/`, проверяет его фикстуру, затем проверяет все таргеты workspace: предупреждения запрещены, драйвер выбран явно. |
 | `keys` | Если изменились входные или выходные файлы генератора, сгенерированные исходники ключей реестров должны совпадать с тем, что генератор пишет по сохраненным отчетам. Никогда не правьте сгенерированный файл руками. |
-| `no-bevy` | Пакеты из списка (их {fact('crates_no_bevy')}) должны собираться без Bevy. |
-| `no-std` | Пакеты из списка (их {fact('crates_no_std')}) должны собираться под таргет без std. |
-| `wasm32` | Пакеты из списка (их {fact('crates_wasm32')}) должны собираться под wasm32. |
 | `example-dependencies` | Пакеты в `examples/` соблюдают ограничения обычных зависимостей из `examples/dependencies.json`. Шаблон с префиксом `!` исключает совпавшие имена из остальных шаблонов. При ошибке выводится цепочка зависимостей. |
-| `layers` | Крейты уровней wire и network не должны линковать игровые данные, чтобы прокси или бот могли взять только их. Крейты запекания моделей, значков предметов и рендера сущностей не должны линковать сеть, клиент или сервер, чтобы просмотрщик работал без подключения. Крейт play-пакетов не должен линковать раскладку или правила инвентаря. Крейт игровой логики инвентаря не должен зависеть от пакетной границы. Крейты инвентаря, которыми пользуется клиент (`mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders`, `mcrs_minecraft_inventory_client`, `mcrs_minecraft_inventory_input` и `mcrs_minecraft_inventory_predict`), не должны линковать крейты сервера. |
+| `layer-dependencies` | Крейт из `crates/` не должен зависеть от крейта более высокого слоя, а крейт рендеринга - от крейта слоя сети или движка. Крейт из `crates/` берет крейт вне `crates/` только как dev- или build-зависимость, а `anyhow` - только как dev-зависимость. |
 
 ## Драйвер ECS-линтов
 

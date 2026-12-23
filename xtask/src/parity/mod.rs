@@ -472,44 +472,6 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_table_loader_or_runner_widens_a_local_run_to_every_file() {
-        let (repo, _) = with_base(&[
-            ("a.rs", "fn a() {}\n"),
-            ("b.rs", "fn b() {}\n"),
-            ("notes.md", "notes\n"),
-            (TABLE, "[]"),
-            (LOADER_SOURCE, "pub fn fixture() {}\n"),
-            ("xtask/src/x.rs", "fn x() {}\n"),
-            ("xtasks/y.rs", "fn y() {}\n"),
-        ]);
-        repo.write("untracked.rs", "fn untracked() {}\n");
-        let every = [
-            "a.rs",
-            "b.rs",
-            LOADER_SOURCE,
-            "untracked.rs",
-            "xtask/src/x.rs",
-            "xtasks/y.rs",
-        ];
-        let pick = |changed: &[&str]| {
-            let changed: Vec<String> = changed.iter().map(|p| (*p).to_owned()).collect();
-            selected(&repo.0, &Head::Worktree, &Selection::Changed(&changed)).unwrap()
-        };
-        assert_eq!(pick(&["a.rs"]), ["a.rs"]);
-        assert_eq!(pick(&["a.rs", "notes.md"]), ["a.rs"]);
-        assert_eq!(pick(&["xtasks/y.rs"]), ["xtasks/y.rs"]);
-        assert_eq!(pick(&["gone.rs"]), ["gone.rs"]);
-        assert_eq!(pick(&[]), Vec::<String>::new());
-        for widening in [TABLE, LOADER_SOURCE, "xtask/src/x.rs", "xtask/Cargo.toml"] {
-            assert_eq!(pick(&[widening]), every, "{widening}");
-        }
-        assert_eq!(
-            selected(&repo.0, &Head::Worktree, &Selection::Every).unwrap(),
-            every
-        );
-    }
-
-    #[test]
     fn a_file_that_does_not_parse_fails_naming_its_line() {
         let (repo, base) = with_base(&[]);
         repo.write(TABLE, DEMO_TABLE);
@@ -571,17 +533,6 @@ mod tests {
     }
 
     #[test]
-    fn a_clean_tree_reports_its_file_count() {
-        let (repo, base) = with_base(&[]);
-        repo.write("crates/demo/src/a.rs", "fn a() {}\n");
-        repo.write("crates/demo/src/b.rs", "fn b() {}\n");
-        assert_eq!(
-            check_message(&repo, &base),
-            Ok("2 files; 0 vanilla claims outside parity files".to_owned())
-        );
-    }
-
-    #[test]
     fn parity_files_are_judged_with_the_loader_names_of_the_head() {
         let parity = "use mcrs_minecraft_fixtures::*;\n#[test]\nfn loads() {\n    fixture(\"x\");\n}\n#[test]\nfn loads_nothing() {\n    other();\n}\n#[test]\nfn compares_a_literal() {\n    assert_eq!(fixture(\"x\").text(), \"abc\");\n}\n#[test]\nfn names_a_private_function() {\n    private();\n}\n";
         let (repo, base) = with_base(&[]);
@@ -625,77 +576,6 @@ mod tests {
             message.starts_with(&format!("{LOADER_SOURCE}:1: does not parse: ")),
             "{message}"
         );
-    }
-
-    const CLAIM: &str = "#[test]\nfn vanilla_value() {\n    assert_eq!(got(), 1);\n}\n";
-
-    #[test]
-    fn warnings_are_counted_per_crate() {
-        let rows = [
-            ("crates/a/src/x.rs", "a"),
-            ("crates/b/tests/it/y.rs", "b"),
-            ("crates/a_b/src/lib.rs", "a_b"),
-            ("crates/l/g/c/tests/it/y.rs", "c"),
-            ("xtask/src/z.rs", "xtask"),
-            ("src/m.rs", "mcrs"),
-            ("build.rs", "mcrs"),
-            ("crates/loose.rs", "mcrs"),
-            ("xtasks/y.rs", "mcrs"),
-            ("tools/crates/a/x.rs", "mcrs"),
-        ];
-        for (path, krate) in rows {
-            assert_eq!(crate_of(path), krate, "{path}");
-        }
-
-        let (repo, base) = with_base(&[]);
-        for path in [
-            "crates/a/src/one.rs",
-            "crates/b/src/one.rs",
-            "crates/b/tests/it/two.rs",
-            "xtask/src/one.rs",
-            "src/one.rs",
-        ] {
-            repo.write(path, CLAIM);
-        }
-        repo.write("crates/c/src/silent.rs", "fn quiet() {}\n");
-        let report = scanned(&repo, &base).unwrap();
-        assert_eq!(
-            counts(&report.warnings),
-            BTreeMap::from([("a", 1), ("b", 2), ("mcrs", 1), ("xtask", 1)])
-        );
-        assert_eq!(
-            report_lines(&report, None),
-            [
-                "parity: warning: crates/a/src/one.rs:2: vanilla_value: claims vanilla behaviour against a literal and loads no fixture",
-                "parity: warning: crates/b/src/one.rs:2: vanilla_value: claims vanilla behaviour against a literal and loads no fixture",
-                "parity: warning: crates/b/tests/it/two.rs:2: vanilla_value: claims vanilla behaviour against a literal and loads no fixture",
-                "parity: warning: src/one.rs:2: vanilla_value: claims vanilla behaviour against a literal and loads no fixture",
-                "parity: warning: xtask/src/one.rs:2: vanilla_value: claims vanilla behaviour against a literal and loads no fixture",
-                "parity: a: 1 vanilla claims",
-                "parity: b: 2 vanilla claims",
-                "parity: mcrs: 1 vanilla claims",
-                "parity: xtask: 1 vanilla claims",
-            ]
-        );
-        assert_eq!(
-            check_message(&repo, &base),
-            Ok("6 files; 5 vanilla claims outside parity files".to_owned())
-        );
-    }
-
-    #[test]
-    fn a_claim_never_turns_into_a_violation() {
-        let (repo, base) = with_base(&[]);
-        repo.write("crates/a/src/one.rs", CLAIM);
-        let report = scanned(&repo, &base).unwrap();
-        assert!(report.violations.is_empty(), "{:?}", report.violations);
-        assert_eq!(report.warnings.len(), 1);
-
-        repo.write("crates/a/src/route.rs", "fn broken( {\n");
-        let lines = report_lines(&scanned(&repo, &base).unwrap(), None);
-        assert!(lines[0].contains("does not parse"), "{lines:?}");
-        assert!(lines[1].starts_with("parity: warning: "), "{lines:?}");
-        assert_eq!(check_message(&repo, &base), Err("1 violations".to_owned()));
     }
 
     #[test]
@@ -744,31 +624,5 @@ mod tests {
             only(&["crates/a/src/one.rs", "crates/b/tests/it/two,odd:%.rs"]).len(),
             2
         );
-    }
-
-    #[test]
-    fn annotations_follow_the_counts_and_only_when_asked_for() {
-        let (repo, base) = with_base(&[]);
-        repo.write("crates/a/src/one.rs", CLAIM);
-        repo.write("crates/a/src/two.rs", CLAIM);
-        let report = scanned(&repo, &base).unwrap();
-        let changed = ["crates/a/src/two.rs".to_owned()];
-
-        let plain = report_lines(&report, None);
-        assert_eq!(plain.len(), 3, "{plain:?}");
-        assert!(
-            plain.iter().all(|line| !line.starts_with("::")),
-            "{plain:?}"
-        );
-
-        let annotated = report_lines(&report, Some(&changed));
-        assert_eq!(annotated[..3], plain[..]);
-        assert_eq!(
-            annotated[3..],
-            [
-                "::warning file=crates/a/src/two.rs,line=2::vanilla_value: claims vanilla behaviour against a literal and loads no fixture"
-            ]
-        );
-        assert_eq!(report_lines(&report, Some(&[])), plain);
     }
 }

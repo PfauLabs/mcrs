@@ -600,3 +600,6 @@ The type `Profile` of the profile check gets the variant `anti-cheat` in the sam
 
 2026-12-11, note from RFD 48: the row of `worldgen_structure_place` changes. Determination 26 of
 RFD 14 replaces determination 5 for this crate, and step 4 of RFD 48 gives the cut.
+
+2026-12-23, note: the profile check of `xtask` and `crates/profiles.json` are removed. The
+stand-alone tree of the root crate is the proof of a profile witness, as RFD 51 says.

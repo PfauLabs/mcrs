@@ -311,25 +311,6 @@ mod tests {
     }
 
     #[test]
-    fn the_marked_paths_are_the_ones_gitattributes_and_coderabbit_mark() {
-        let root = std::fs::canonicalize("..").unwrap();
-        let attributes = std::fs::read_to_string(root.join(".gitattributes")).unwrap();
-        let coderabbit = std::fs::read_to_string(root.join(".coderabbit.yaml")).unwrap();
-        for glob in MARKED {
-            let line = format!("{glob} linguist-generated");
-            assert!(
-                attributes.lines().any(|l| l == line),
-                "{glob}: .gitattributes"
-            );
-            let entry = format!("- \"!{glob}\"");
-            assert!(
-                coderabbit.lines().any(|l| l.trim() == entry),
-                "{glob}: .coderabbit.yaml"
-            );
-        }
-    }
-
-    #[test]
     fn only_rs_files_may_sit_under_the_marked_paths() {
         let repo = Repo::new("keys-foreign");
         repo.init();

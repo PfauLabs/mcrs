@@ -11,7 +11,7 @@
     ru: "Совпадение проверено на эталонных сидах и чанках, а не на любом сиде. Сущности из сгенерированных структур не сделаны."
   state: works
   issues: [170, 523, 173, 1009, 299]
-  evidence: "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/it/biome/biome_parity.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs; examples/worldgen_preview/tests/it/main.rs; crates/vanilla/server/mcrs_minecraft_server/benches/worldgen_throughput.rs; tools/fixtures.json"
+  evidence: "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/it/biome/biome_parity.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs; crates/vanilla/server/mcrs_minecraft_server/benches/worldgen_throughput.rs; tools/fixtures.json"
   verified: 2026-11-30
 
 - id: lighting
@@ -159,7 +159,7 @@
     ru: "Перезагрузка датапака на ходу."
   state: works
   issues: [316, 1098]
-  evidence: "crates/data/registry/mcrs_minecraft_datapack/src/root.rs; crates/vanilla/server/mcrs_minecraft_server/src/lib.rs; crates/app/mcrs_minecraft_server_settings/src/server_settings.rs; examples/worldgen_preview/tests/it/main.rs"
+  evidence: "crates/data/registry/mcrs_minecraft_datapack/src/root.rs; crates/vanilla/server/mcrs_minecraft_server/src/lib.rs; crates/app/mcrs_minecraft_server_settings/src/server_settings.rs"
   verified: 2026-11-30
 
 - id: molang
@@ -191,12 +191,12 @@
 - id: library
   title: { en: Crates as a library, ru: Крейты как библиотека }
   works:
-    en: "{crates} crates. CI checks that {crates_no_bevy} packages build without Bevy, {crates_no_std} without std and {crates_wasm32} for wasm32. Seven library examples in examples/, each with a check of its dependency tree, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window. Rule presets are available as a standalone library API."
-    ru: "Крейтов: {crates}. CI проверяет сборку пакетов без Bevy ({crates_no_bevy}), без std ({crates_no_std}) и под wasm32 ({crates_wasm32}). Семь примеров библиотеки в examples/, у каждого проверяется дерево зависимостей, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна. Пресеты правил доступны через отдельный библиотечный API."
+    en: "{crates} crates. Seven library examples in examples/, each with a check of its dependency tree, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window. Rule presets are available as a standalone library API."
+    ru: "Крейтов: {crates}. Семь примеров библиотеки в examples/, у каждого проверяется дерево зависимостей, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна. Пресеты правил доступны через отдельный библиотечный API."
   missing:
     en: "Nothing is published on crates.io, the server, lobby and arena examples are not written, and the API is not stable. Rule presets are not wired into gameplay."
     ru: "На crates.io ничего не опубликовано, примеров сервера, лобби и арены нет, API не стабилен. Пресеты правил не подключены к геймплею."
   state: partial
   issues: [180, 287, 321, 299, 669, 677]
-  evidence: "xtask/src/checks.rs; examples/dependencies.json; examples/worldgen_preview/tests/it/main.rs; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs"
+  evidence: "xtask/src/dependency_tree.rs; examples/dependencies.json; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs"
   verified: 2026-11-30

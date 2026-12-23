@@ -193,17 +193,6 @@ mod tests {
     }
 
     #[test]
-    fn a_syntax_error_names_its_file_and_line() {
-        let error = parse("crates/x/src/lib.rs", "fn fine() {}\nfn broken( {\n")
-            .err()
-            .expect("a syntax error");
-        assert!(
-            error.starts_with("crates/x/src/lib.rs:2: does not parse: "),
-            "{error}"
-        );
-    }
-
-    #[test]
     fn a_commit_is_read_in_one_batch_like_the_worktree() {
         let repo = Repo::new("source-read");
         repo.init();

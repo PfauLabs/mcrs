@@ -45,7 +45,7 @@ cargo nextest run --profile full    # плюс исчерпывающие про
 | `default` | Все, кроме тестов `exhaustive::`, `gpu::`, `online::` и `vanilla_server::`. |
 | `ci` | Тот же фильтр, что у `default`, и прогон не останавливается на первом падении. |
 | `ci-hosted` | Фильтр как у `ci`, для job `test` на машине GitHub. Один тест может идти 5 минут, весь прогон 30 минут. |
-| `full` | Уровень default плюс `exhaustive::` и `online::`. Им пользуются job CI по расписанию и job `worldgen-full`. |
+| `full` | Уровень default плюс `exhaustive::` и `online::`. Им пользуются job CI по расписанию и job `worldgen-full`. Весь прогон может идти 30 минут. |
 | `gpu` | Только тесты `gpu::`. Им нужна машина с Metal GPU. |
 | `vanilla-server` | Только тесты `vanilla_server::`. Они запускаются через [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh). |
 
@@ -83,9 +83,9 @@ Workflow `.github/workflows/checks.yml` запускается на каждом
 
 | Источник | Job |
 |---|---|
-| Ветка этого репозитория | `lint` на машине GitHub `ubuntu-24.04`. Один job `self-hosted` на собственном раннере проекта запускает триггеры `clippy`, `test` и `portability` одновременно. |
-| Форк | `lint`, `clippy`, `test` и `portability`, каждый на машине GitHub `ubuntu-24.04`. Они стартуют с кешей сборки, которые сохраняет каждый push в `main`. |
-| Push в `main` | Оба набора. |
+| Ветка этого репозитория | Два job на собственном раннере проекта. Job `static` запускает триггеры `lint` и `clippy` одновременно, а job `test` запускает триггер `test`. |
+| Форк | `lint`, `clippy` и `test`, каждый на машине GitHub `ubuntu-24.04`. Они стартуют с кешей сборки, которые сохраняет каждый push в `main`. |
+| Push в `main` | Job ветки этого репозитория. |
 
 Если pull request из ветки этого репозитория меняет крейт генерации мира, крейт шума или биомов либо оракул блочных сущностей, запускается еще и job `worldgen-full`. На собственном раннере проекта он гоняет профиль `full` для каждого измененного крейта из этой группы и для крейтов группы, которые от него зависят.
 

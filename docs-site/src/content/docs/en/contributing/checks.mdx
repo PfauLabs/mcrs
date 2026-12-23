@@ -17,6 +17,7 @@ sources:
   - xtask/src/parity/rules.rs
   - xtask/src/parity/claims.rs
   - xtask/src/crate_map.rs
+  - xtask/src/layer_dependencies.rs
   - xtask/src/keys.rs
   - xtask/src/dependency_tree.rs
   - examples/dependencies.json
@@ -56,14 +57,13 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 |---|---|
 | `commit` | `comments`, `parity`, `fmt` |
 | `push` | `comments`, `parity`, `fmt` |
-| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint`, `debt`, `unused-dependencies` |
+| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `layer-dependencies`, `example-dependencies`, `ecs-lint`, `debt`, `unused-dependencies` |
 | `clippy` | `clippy` |
 | `test` | The tests of changed crates and their dependents, plus doctests when core, resource or voxel is selected. |
-| `portability` | `no-bevy`, `layers`, `example-dependencies`, `wasm32`, `no-std` |
 
 ## Checks
 
-`fmt` checks formatting with rustfmt for the changed files on `edit`, the staged contents on `commit`, and Cargo for the whole workspace on other triggers. `clippy` checks all workspace targets twice: once with the default features and once with `mcrs_minecraft_client/dev`. The client does not enable `dev` by default. The other checks are specific to mcrs, and the package lists they use are in `xtask/src/checks.rs`.
+`fmt` checks formatting with rustfmt for the changed files on `edit`, the staged contents on `commit`, and Cargo for the whole workspace on other triggers. `clippy` checks all workspace targets twice: once with the default features and once with `mcrs_minecraft_client/dev`. The client does not enable `dev` by default. The other checks are specific to mcrs.
 
 | Check | What it requires |
 |---|---|
@@ -73,11 +73,8 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 | `unused-dependencies` | `cargo-machete` must find no dependency that a crate does not use. A dependency that a macro expansion or a feature needs goes in `[package.metadata.cargo-machete] ignored` of its manifest. CI installs the version in `CARGO_MACHETE_VERSION` of `xtask/src/checks.rs`. |
 | `ecs-lint` | Build the rustc driver in `lints/`, check its fixture, then check all workspace targets with warnings denied and the driver selected explicitly. |
 | `keys` | When generator inputs or outputs change, the generated registry key sources must match what the generator writes from the stored reports. Never edit a generated file by hand. |
-| `no-bevy` | {fact('crates_no_bevy')} packages must build without Bevy. |
-| `no-std` | {fact('crates_no_std')} packages must build for a target without std. |
-| `wasm32` | {fact('crates_wasm32')} packages must build for wasm32. |
 | `example-dependencies` | Each package under `examples/` obeys its normal dependency policy in `examples/dependencies.json`. A pattern that starts with `!` exempts the names it matches from the other patterns. A failure shows the dependency path. |
-| `layers` | The wire and network crates must not link game data, so a proxy or a bot can use them alone. The model bake, item icon and entity renderer crates must not link the network, a client or a server, so a viewer works with no connection. The play-state packet crate must not link inventory layout or rules. The inventory gameplay crate must not depend on the packet edge. The inventory crates that a client uses (`mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders`, `mcrs_minecraft_inventory_client`, `mcrs_minecraft_inventory_input` and `mcrs_minecraft_inventory_predict`) must not link a crate of the server. |
+| `layer-dependencies` | A crate under `crates/` must not depend on a crate of a higher layer, and a rendering crate must not depend on a crate of the network or engine layer. A crate under `crates/` uses a crate outside `crates/` only as a dev-dependency or a build dependency, and `anyhow` only as a dev-dependency. |
 
 ## ECS lint driver
 

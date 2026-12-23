@@ -839,9 +839,8 @@ after step 10). Modules: `atlas_quad`, `gui_batch`, `gui_batch_build`, `gui_item
   rect and a scale. The set `FigurePlacementSystems` holds the systems that write `ShowsFigure`. Its creative placement goes to `gui_creative`, and its feet and eye points
   stay in `gui_figure`.
 - Dependencies: `bevy_ecs`, `bevy_app`, `bevy_input`, `bevy_math`. It is `#![no_std]`, but no
-  check builds it without `std`. The check of `xtask portability` builds for `wasm32v1-none`,
-  and on that target `bevy_tasks` always takes `std` through `web-task`. So no crate with a
-  dependency on `bevy_ecs` builds there.
+  check builds it without `std`. On the target `wasm32v1-none`, `bevy_tasks` always takes `std`
+  through `web-task`. So no crate with a dependency on `bevy_ecs` builds there.
 
 **`mcrs_minecraft_container_gesture`** (12 files, new). Modules: `gesture_frame` (the kernel
 half), `hover` (becomes the resolved hit), `viewer` (the kernel half), `modifiers`, `last_press`,

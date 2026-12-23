@@ -90,9 +90,8 @@ of `mcrs_minecraft_network` (23) are behind a feature. `mcrs_minecraft_render_fr
 `wide-directory` reports a directory with more than 15 members. Thus the count is a check of the
 commit and of CI today.
 
-`crates/profiles.json` holds the rows of the profile check of RFD 26. The profiles are proxy,
-bot, kernel caller, minigame server, online world map, model and structure viewer, and
-anti-cheat.
+The profiles of RFD 26 are proxy, bot, kernel caller, minigame server, online world map, model
+and structure viewer, and anti-cheat. `xtask` has no check of them.
 
 ## Determination
 
@@ -168,7 +167,7 @@ Each of these, alone, does not justify a crate.
 Proposed. A user that does not exist yet justifies a crate only as a planned user, as section
 "Terms" defines it. A planned user counts for a crate as a user does. The pull request or the RFD
 names it.
-"A proxy could use it" is not a planned user. A row of `crates/profiles.json` is a witness, not
+"A proxy could use it" is not a planned user. A profile row is a witness, not
 a planned user. A planned user does not count for a second mechanism, as "One way to do one
 thing" of RFD 2 says.
 
@@ -380,8 +379,9 @@ These definitions and tests stay from RFD 14 and RFD 26. They are the evidence f
   Its normal dependency tree holds the one part and does not hold the other. A dev-dependency
   does not count. A crate of `tools/` is not a witness. A crate of `examples/` is not a witness,
   but it can be the root crate of a profile row.
-- **A profile** is a kind of program with the costs that it refuses. A profile row of
-  `crates/profiles.json` makes it a witness, as a production crate is.
+- **A profile** is a kind of program with the costs that it refuses. A profile row names a
+  profile, a root crate and the dependencies that the tree of that crate must not hold. The row
+  makes the profile a witness, as a production crate is.
 
 ### The profiles
 
@@ -412,7 +412,8 @@ A part passes the profile test when each of these conditions is true.
 3. The rest holds a cost of the column "It refuses", and the part does not hold it.
 4. Before the cut, a search of the `use` lines of the part shows condition 3. After the cut, the
    stand-alone tree of the part shows it.
-5. The pull request adds one row to `crates/profiles.json`. The row keeps the cut true.
+5. The pull request states the profile row and shows the stand-alone tree of the root crate. No
+   automatic check keeps the cut true.
 
 A difference in a dependency that the table does not refuse does not pass.
 
@@ -454,9 +455,8 @@ These commands stay from RFD 14 and RFD 26.
   `cargo tree -p <crate> -e normal --prefix none --config 'resolver.feature-unification="selected"'`.
   A plain `cargo tree` gives the unified tree of the workspace, because `.cargo/config.toml` sets
   `feature-unification = "workspace"`. The unified tree is not the measure of a cost.
-- The profile check of `xtask` reads `crates/profiles.json`. It fails when the stand-alone tree of
-  the root crate of a row holds a dependency that the row refuses. A crate that cites a profile as
-  its user adds a row.
+- No check of `xtask` reads the profile rows. A crate that cites a profile as its user states the
+  row in the pull request and shows the stand-alone tree.
 
 ## The crates that exist
 
@@ -553,7 +553,7 @@ The other parts of RFD 14 have these results.
 |---|---|---|
 | 1. The cost of a part is measured in the stand-alone tree of the crate that the user takes | Kept | "The checks". |
 | 2. The profile "Kernel caller" is accepted; the profile "Second edge" is refused | Kept | "The profiles". No user of a second network edge exists. |
-| 3. The profile check of `xtask` is the required proof of a profile witness | Kept | |
+| 3. The profile check of `xtask` is the required proof of a profile witness | Removed | `xtask` has no profile check. The stand-alone tree is the proof. |
 | 4. `item_component` gets its own RFD | Record | RFD 30 holds it. |
 | 5. `worldgen_structure_place` is not cut without a refused cost | Record | RFD 48 replaced it. |
 | 6. The Bedrock crates are not wired first | Record | The Bedrock crates left the workspace, as leaf rule 3 says. |
@@ -693,7 +693,7 @@ answer.
 - RFD 20: A builder for `Registries`. `docs/rfd/0020-registries-builder.md`.
 - RFD 26: The cut criteria for a crate that has no witness. `docs/rfd/0026-crate-cut-criteria.md`.
 - RFD 48: The placers and the structure families. `docs/rfd/0048-worldgen-placer-cut.md`.
-- `crates/profiles.json`, `xtask/src/debt.rs`.
+- `xtask/src/debt.rs`.
 
 ## Status
 
@@ -740,3 +740,7 @@ and no inline direction module. Its capability is the wire protocol without game
 uses it. A row of the profile "Proxy" checks that its tree holds no Bevy, no `tokio`, no
 `registries` and no crate of the play packets. A second row checks the same for the example
 `mcrs_minecraft_status_ping`, without the `tokio` rule.
+
+2026-12-23: a note for section "The checks". The `portability` trigger of `xtask`, its profile
+check and the file `crates/profiles.json` are removed. The notes above that name a profile row
+record the state of their date.

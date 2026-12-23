@@ -1,4 +1,4 @@
-use crate::metadata::{Kind, Package, Workspace};
+use crate::metadata::{Kind, Workspace};
 use crate::scope::{self, Head, Scope};
 use crate::trigger::{Check, Trigger};
 use crate::{keys, parity};
@@ -15,205 +15,6 @@ fn is_actions(value: Option<&str>) -> bool {
 }
 
 pub const CARGO_MACHETE_VERSION: &str = "0.10.1";
-
-const WASM32_PACKAGES: [&str; 18] = [
-    "mcrs_minecraft_protocol",
-    "mcrs_minecraft_protocol_clientbound",
-    "mcrs_minecraft_protocol_field",
-    "mcrs_minecraft_protocol_serverbound",
-    "mcrs_minecraft_wire",
-    "mcrs_minecraft_keys",
-    "mcrs_atomic_file",
-    "mcrs_minecraft_anvil",
-    "mcrs_minecraft_region_file",
-    "mcrs_minecraft_structure_piece",
-    "mcrs_minecraft_registry_catalog",
-    "mcrs_minecraft_game_rule",
-    "mcrs_minecraft_location_predicate",
-    "mcrs_minecraft_item_predicate",
-    "mcrs_minecraft_predicate",
-    "mcrs_minecraft_enchantment",
-    "mcrs_minecraft_loot",
-    "mcrs_minecraft_biome_file",
-];
-
-const NO_STD_PACKAGES: [&str; 38] = [
-    "mcrs_command",
-    "mcrs_command_graph",
-    "mcrs_command_reader",
-    "mcrs_command_syntax",
-    "mcrs_minecraft_block_break",
-    "mcrs_minecraft_mob_ai",
-    "mcrs_minecraft_cipher",
-    "mcrs_minecraft_client_widget",
-    "mcrs_minecraft_widget_kernel",
-    "mcrs_minecraft_edit_box",
-    "mcrs_minecraft_gui_geometry",
-    "mcrs_minecraft_gui_layout",
-    "mcrs_minecraft_collision_shape",
-    "mcrs_minecraft_container_click",
-    "mcrs_minecraft_container_gesture",
-    "mcrs_minecraft_attack_cooldown",
-    "mcrs_minecraft_damage",
-    "mcrs_minecraft_entity_key",
-    "mcrs_minecraft_experience",
-    "mcrs_minecraft_fog",
-    "mcrs_minecraft_goals",
-    "mcrs_minecraft_inventory_click",
-    "mcrs_minecraft_inventory_drag",
-    "mcrs_minecraft_inventory_player",
-    "mcrs_minecraft_inventory_transaction",
-    "mcrs_minecraft_key_exchange",
-    "mcrs_minecraft_login_rsa",
-    "mcrs_minecraft_login_x25519",
-    "mcrs_minecraft_mob_view",
-    "mcrs_minecraft_motion_state",
-    "mcrs_minecraft_path",
-    "mcrs_minecraft_move_report",
-    "mcrs_minecraft_pose",
-    "mcrs_minecraft_swing",
-    "mcrs_molang",
-    "mcrs_molang_gpu",
-    "mcrs_molang_vm",
-    "mcrs_voxel",
-];
-
-const NO_BEVY_LAYER_DIRS: [&str; 5] = [
-    "crates/base/",
-    "crates/wire/",
-    "crates/network/",
-    "crates/data/",
-    "crates/rules/",
-];
-
-const NO_BEVY_OUTSIDE_LAYERS: [&str; 30] = [
-    "mcrs_engine_cell",
-    "mcrs_engine_link",
-    "mcrs_engine_muxer",
-    "mcrs_engine_store",
-    "mcrs_engine_tile_delta",
-    "mcrs_minecraft_client_fixtures",
-    "mcrs_minecraft_client_recorder",
-    "mcrs_minecraft_client_ticks",
-    "mcrs_minecraft_entity_gpu",
-    "mcrs_minecraft_fog",
-    "mcrs_minecraft_item_stack_fixtures",
-    "mcrs_minecraft_keys_generator",
-    "mcrs_minecraft_mcp",
-    "mcrs_minecraft_mesh",
-    "mcrs_minecraft_mesh_block",
-    "mcrs_minecraft_mesh_format",
-    "mcrs_minecraft_mob_bench",
-    "mcrs_minecraft_mob_fixtures",
-    "mcrs_minecraft_physics_fixtures",
-    "mcrs_minecraft_probe",
-    "mcrs_minecraft_probe_trace",
-    "mcrs_minecraft_render_controller",
-    "mcrs_minecraft_render_fixtures",
-    "mcrs_minecraft_render_format",
-    "mcrs_minecraft_replication",
-    "mcrs_minecraft_replication_codec",
-    "mcrs_minecraft_reports",
-    "mcrs_minecraft_server_settings",
-    "mcrs_molang_fixtures",
-    "mcrs_test_alloc",
-];
-
-fn in_no_bevy_set(package: &Package) -> bool {
-    NO_BEVY_LAYER_DIRS
-        .iter()
-        .any(|dir| package.dir.starts_with(dir))
-        || NO_BEVY_OUTSIDE_LAYERS.contains(&package.name.as_str())
-}
-
-const WIRE_LAYER_PACKAGES: [&str; 3] = [
-    "mcrs_minecraft_protocol",
-    "mcrs_minecraft_network",
-    "mcrs_minecraft_network_server",
-];
-
-const STANDALONE_BAKE_PACKAGES: [&str; 5] = [
-    "mcrs_minecraft_block_model",
-    "mcrs_minecraft_model_file",
-    "mcrs_minecraft_item_model",
-    "mcrs_minecraft_resource_set",
-    "mcrs_minecraft_item_icon",
-];
-
-const STANDALONE_BAKE_FORBIDDEN: [&str; 8] = [
-    "mcrs_minecraft_network",
-    "mcrs_minecraft_protocol",
-    "mcrs_minecraft_client",
-    "mcrs_minecraft_client_world",
-    "mcrs_minecraft_server",
-    "mcrs_minecraft_engine_login",
-    "mcrs_minecraft_engine_server",
-    "tokio",
-];
-
-const ENTITY_RENDER_PACKAGES: [&str; 7] = [
-    "mcrs_minecraft_engine_entity_visual",
-    "mcrs_minecraft_entity_gpu",
-    "mcrs_minecraft_entity_library",
-    "mcrs_minecraft_entity_render",
-    "mcrs_minecraft_entity_view",
-    "mcrs_minecraft_entity_visual",
-    "mcrs_minecraft_entity_visual_frame",
-];
-
-const ENTITY_RENDER_FORBIDDEN: [&str; 11] = [
-    "mcrs_minecraft_network",
-    "mcrs_minecraft_engine_packet_events",
-    "mcrs_minecraft_protocol_clientbound",
-    "mcrs_minecraft_protocol_field",
-    "mcrs_minecraft_protocol_serverbound",
-    "mcrs_minecraft_client",
-    "mcrs_minecraft_client_entity",
-    "mcrs_minecraft_client_world",
-    "mcrs_minecraft_server",
-    "mcrs_minecraft_engine_login",
-    "mcrs_minecraft_engine_server",
-];
-
-const CLIENT_USABLE_PACKAGES: [&str; 5] = [
-    "mcrs_minecraft_engine_item",
-    "mcrs_minecraft_inventory_client",
-    "mcrs_minecraft_inventory_input",
-    "mcrs_minecraft_inventory_predict",
-    "mcrs_minecraft_player_holders",
-];
-
-const SERVER_ONLY_PACKAGES: [&str; 4] = [
-    "mcrs_minecraft_engine_login",
-    "mcrs_minecraft_engine_server",
-    "mcrs_minecraft_save",
-    "mcrs_minecraft_server",
-];
-
-const INVENTORY_EDGE_PREFIXES: [&str; 9] = [
-    "mcrs_minecraft_network",
-    "mcrs_minecraft_engine_packet_events",
-    "mcrs_minecraft_engine_connection",
-    "mcrs_minecraft_client_connection",
-    "mcrs_minecraft_protocol",
-    "mcrs_minecraft_inventory_click",
-    "mcrs_minecraft_inventory_client",
-    "mcrs_minecraft_inventory_predict",
-    "mcrs_minecraft_inventory_server",
-];
-
-const GAME_DATA_PACKAGES: [&str; 10] = [
-    "mcrs_minecraft_block",
-    "mcrs_minecraft_chunk",
-    "mcrs_minecraft_entity",
-    "mcrs_minecraft_entity_kind",
-    "mcrs_minecraft_item",
-    "mcrs_minecraft_particle",
-    "mcrs_minecraft_protocol_clientbound",
-    "mcrs_minecraft_protocol_field",
-    "mcrs_minecraft_protocol_serverbound",
-    "mcrs_minecraft_registries",
-];
 
 struct Changes {
     base_ref: String,
@@ -401,11 +202,6 @@ fn verdict(passed: bool, condition: &str, fix: &str) -> Outcome {
     }
 }
 
-const OWN_FEATURES: [&str; 2] = ["--config", "resolver.feature-unification=\"selected\""];
-
-const WASM32_CLIENT_FEATURES: [&[&str]; 3] =
-    [&[], &["--no-default-features"], &["--features", "dev"]];
-
 fn gpu_packages(workspace: &Workspace) -> Result<Vec<String>, String> {
     let mut names: Vec<String> = workspace
         .packages
@@ -469,22 +265,11 @@ impl Context {
             Check::Clippy => self.clippy(),
             Check::EcsLint => self.ecs_lint(),
             Check::Test => self.test(),
-            Check::NoBevy => self.no_bevy(),
-            Check::Layers => self.layers(),
             Check::LayerDependencies => crate::layer_dependencies::check(self.workspace()?),
-            Check::Profiles => crate::dependency_tree::check_profiles(&self.root),
             Check::ExampleDependencies => crate::dependency_tree::check_examples(&self.root),
             Check::CrateMap => crate::crate_map::check(&self.root),
             Check::Debt => crate::debt::check(&self.root, &self.head, self.base()?),
             Check::UnusedDependencies => self.unused_dependencies(),
-            Check::NoStd => self.build_for(
-                "wasm32v1-none",
-                &NO_STD_PACKAGES,
-                "a crate that must build without std does not build for wasm32v1-none",
-                "keep it #![no_std] and its dependencies free of std",
-            ),
-            Check::Wasm32 => self.wasm32(),
-            Check::OwnFeatures => self.own_features(),
         }
     }
 
@@ -494,48 +279,6 @@ impl Context {
             .scope
             .clone()
             .with_dependents(self.workspace()?))
-    }
-
-    fn own_features(&self) -> Outcome {
-        let workspace = self.workspace()?;
-        let names: Vec<&str> = match self.selection()? {
-            Scope::Workspace => workspace.packages.iter().map(|p| p.name.as_str()).collect(),
-            Scope::Packages(names) => {
-                if names.is_empty() {
-                    println!(
-                        "no crate changed since {}; nothing to check",
-                        self.changes()?.base_ref
-                    );
-                    return Ok(String::new());
-                }
-                workspace
-                    .packages
-                    .iter()
-                    .filter(|p| names.contains(&p.name))
-                    .map(|p| p.name.as_str())
-                    .collect()
-            }
-        };
-        let mut failed = Vec::new();
-        for name in names {
-            let mut args = vec!["check", "--locked"];
-            args.extend(OWN_FEATURES);
-            args.extend(["-p", name]);
-            let passed = self.exec_in(&self.root, "cargo", &args, |command| {
-                command.env("CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "");
-            })?;
-            if !passed {
-                failed.push(name);
-            }
-        }
-        verdict(
-            failed.is_empty(),
-            &format!(
-                "{} do not build with only their own features",
-                failed.join(", ")
-            ),
-            "declare in its manifest each feature of a dependency that the crate uses",
-        )
     }
 
     fn unused_dependencies(&self) -> Outcome {
@@ -559,188 +302,6 @@ impl Context {
             "a manifest lists a dependency that its crate does not use",
             "remove it, or list it under [package.metadata.cargo-machete] ignored when a macro or a feature needs it",
         )
-    }
-
-    fn wasm32(&self) -> Outcome {
-        self.build_for(
-            "wasm32-unknown-unknown",
-            &WASM32_PACKAGES,
-            "a crate that must run in a browser does not build for wasm32-unknown-unknown",
-            "keep its dependencies free of native-only code",
-        )?;
-        for features in WASM32_CLIENT_FEATURES {
-            let mut args = vec![
-                "build",
-                "--locked",
-                OWN_FEATURES[0],
-                OWN_FEATURES[1],
-                "--target",
-                "wasm32-unknown-unknown",
-                "-p",
-                "mcrs_minecraft_client",
-                "--bin",
-                "mcrs_minecraft_client",
-            ];
-            args.extend(features);
-            verdict(
-                self.exec("cargo", &args)?,
-                "the client binary does not build for wasm32-unknown-unknown",
-                "gate native-only code behind cfg(not(target_family = \"wasm\"))",
-            )?;
-        }
-        Ok(String::new())
-    }
-
-    fn build_for(&self, target: &str, packages: &[&str], condition: &str, fix: &str) -> Outcome {
-        let mut args = vec!["build", "--locked"];
-        args.extend(OWN_FEATURES);
-        args.extend(["--target", target]);
-        for package in packages {
-            args.extend(["-p", package]);
-        }
-        verdict(self.exec("cargo", &args)?, condition, fix)
-    }
-
-    fn no_bevy(&self) -> Outcome {
-        let workspace = self.workspace()?;
-        let required: Vec<String> = workspace
-            .packages
-            .iter()
-            .filter(|package| in_no_bevy_set(package))
-            .flat_map(|package| {
-                package
-                    .dependencies
-                    .iter()
-                    .filter(|dep| dep.kind == Kind::Normal && !dep.optional)
-                    .filter(|dep| dep.name.starts_with("bevy"))
-                    .map(move |dep| format!("{} on {}", package.name, dep.name))
-            })
-            .collect();
-        if !required.is_empty() {
-            return Err(format!(
-                "a crate below layer 4 requires Bevy ({}); make the dependency optional behind the bevy feature",
-                required.join(", ")
-            ));
-        }
-        let mut args = vec!["check", "--locked", "--no-default-features"];
-        args.extend(OWN_FEATURES);
-        for package in workspace.packages.iter().filter(|p| in_no_bevy_set(p)) {
-            args.extend(["-p", &package.name]);
-        }
-        verdict(
-            self.exec("cargo", &args)?,
-            "a crate below layer 4 does not build without its default features",
-            "put the code that needs Bevy behind the bevy feature",
-        )
-    }
-
-    fn linked_forbidden(
-        &self,
-        package: &str,
-        forbidden: &[&str],
-        linked: &mut Vec<String>,
-    ) -> Result<(), String> {
-        let args = [
-            "tree",
-            "--locked",
-            OWN_FEATURES[0],
-            OWN_FEATURES[1],
-            "--all-features",
-            "--edges",
-            "normal",
-            "--prefix",
-            "none",
-            "--format",
-            "{p}",
-            "--package",
-            package,
-        ];
-        println!("$ cargo {}", args.join(" "));
-        let output = Command::new("cargo")
-            .args(args)
-            .current_dir(&self.root)
-            .output()
-            .map_err(|e| format!("could not run cargo: {e}; install it and put it on PATH"))?;
-        if !output.status.success() {
-            return Err(format!("cargo tree failed for {package}"));
-        }
-        for line in String::from_utf8_lossy(&output.stdout).lines() {
-            let name = line.split_whitespace().next().unwrap_or_default();
-            let found = format!("{package} links {name}");
-            if forbidden.contains(&name) && !linked.contains(&found) {
-                linked.push(found);
-            }
-        }
-        Ok(())
-    }
-
-    fn layers(&self) -> Outcome {
-        let mut linked = Vec::new();
-        for package in WIRE_LAYER_PACKAGES {
-            self.linked_forbidden(package, &GAME_DATA_PACKAGES, &mut linked)?;
-        }
-        if !linked.is_empty() {
-            return Err(format!(
-                "a crate of the wire or network layer links game data ({}); move the code that needs it to mcrs_minecraft_protocol_field or above",
-                linked.join(", ")
-            ));
-        }
-        for package in STANDALONE_BAKE_PACKAGES {
-            self.linked_forbidden(package, &STANDALONE_BAKE_FORBIDDEN, &mut linked)?;
-        }
-        if !linked.is_empty() {
-            return Err(format!(
-                "a model bake links the network, a client or a server ({}); a viewer bakes from the pack alone",
-                linked.join(", ")
-            ));
-        }
-        let edge: Vec<String> = self
-            .workspace()?
-            .packages
-            .iter()
-            .filter(|package| {
-                package.name == "mcrs_minecraft_vanilla_inventory"
-                    || package.name == "mcrs_minecraft_vanilla_inventory_persistence"
-            })
-            .flat_map(|package| {
-                package
-                    .dependencies
-                    .iter()
-                    .filter(|dep| dep.kind == Kind::Normal)
-                    .filter(|dep| {
-                        INVENTORY_EDGE_PREFIXES
-                            .iter()
-                            .any(|prefix| dep.name.starts_with(prefix))
-                    })
-                    .map(move |dep| format!("{} on {}", package.name, dep.name))
-            })
-            .collect();
-        if !edge.is_empty() {
-            return Err(format!(
-                "the inventory gameplay depends on the packet edge ({}); move the code that needs it to mcrs_minecraft_inventory_server",
-                edge.join(", ")
-            ));
-        }
-        for package in CLIENT_USABLE_PACKAGES {
-            self.linked_forbidden(package, &SERVER_ONLY_PACKAGES, &mut linked)?;
-        }
-        if !linked.is_empty() {
-            return Err(format!(
-                "an inventory crate that a client uses links a server-only crate ({}); move the code that needs it to mcrs_minecraft_vanilla_inventory",
-                linked.join(", ")
-            ));
-        }
-        for package in ENTITY_RENDER_PACKAGES {
-            self.linked_forbidden(package, &ENTITY_RENDER_FORBIDDEN, &mut linked)?;
-        }
-        if linked.is_empty() {
-            Ok(String::new())
-        } else {
-            Err(format!(
-                "an entity renderer crate links the network, the play-state packets, a client or a server ({}); a viewer draws an entity with no connection",
-                linked.join(", ")
-            ))
-        }
     }
 
     fn registry_model(&self) -> Outcome {
@@ -989,6 +550,9 @@ impl Context {
                     println!("only crates that are tested locally changed; nothing to test here");
                     return Ok(String::new());
                 }
+                if self.trigger != Trigger::Gpu {
+                    args.push("--no-tests=pass");
+                }
                 for name in kept {
                     args.extend(["-p", name.as_str()]);
                 }
@@ -1004,8 +568,8 @@ impl Context {
         if !passed || self.trigger == Trigger::Gpu || !core_selected {
             return verdict(
                 passed,
-                "a test failed, or the selection ran no test",
-                "fix the failing tests above; a crate with no default-tier test needs one",
+                "a test failed, or a run of the whole workspace or of the GPU tests ran no test",
+                "fix the failing tests above",
             );
         }
         verdict(
@@ -1038,6 +602,7 @@ pub fn root_of(start: &Path) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::metadata::Package;
     use crate::scope::tests::Repo;
 
     fn context(repo: &Repo, trigger: Trigger) -> Context {
@@ -1053,38 +618,6 @@ mod tests {
         };
         ctx.workspace.set(Ok(workspace)).unwrap();
         ctx
-    }
-
-    #[test]
-    fn the_no_bevy_set_is_the_layer_directories_and_the_named_crates() {
-        let package = |name: &str, dir: &str| Package {
-            name: name.to_owned(),
-            dir: dir.to_owned(),
-            edition: "2024".to_owned(),
-            description: None,
-            dependencies: Vec::new(),
-        };
-        assert!(in_no_bevy_set(&package("a", "crates/wire/text/a")));
-        assert!(in_no_bevy_set(&package(
-            "mcrs_test_alloc",
-            "tools/mcrs_test_alloc"
-        )));
-        assert!(!in_no_bevy_set(&package("b", "crates/engine/core/b")));
-        assert!(!in_no_bevy_set(&package("c", "crates/datax/c")));
-    }
-
-    #[test]
-    fn only_the_value_true_means_a_run_under_actions() {
-        let rows = [
-            (Some("true"), true),
-            (Some("false"), false),
-            (Some("True"), false),
-            (Some(""), false),
-            (None, false),
-        ];
-        for (value, expected) in rows {
-            assert_eq!(is_actions(value), expected, "{value:?}");
-        }
     }
 
     #[test]

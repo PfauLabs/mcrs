@@ -96,8 +96,8 @@ leak or a file count that a skeleton shows before the logic exists.
   - the systems with their schedules and run conditions;
   - stub functions that already make the calls and the constructions between modules.
     korsai builds its module graph from calls and constructions, not from type names.
-- Run `cargo run -p xtask -- lint` and `cargo run -p xtask -- portability` on the
-  skeleton. The plan is approved when both pass and the owner accepts the skeleton.
+- Run `cargo run -p xtask -- lint` on the skeleton. The plan is approved when it passes and
+  the owner accepts the skeleton.
 - The logic comes after the skeleton passes. A step that must change the skeleton stops
   and reports; the orchestrator changes the skeleton and runs the checks again.
 - A change of a korsai, mcrs_lint or xtask rule reruns these checks on each open branch

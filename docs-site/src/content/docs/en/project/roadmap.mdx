@@ -14,7 +14,6 @@ sources:
   - issue:566
   - issue:437
   - docs/rfd/0002-mission-principles-values.md
-  - xtask/src/checks.rs
   - examples/README.md
   - examples/dependencies.json
   - examples/worldgen_preview/README.md
@@ -42,7 +41,7 @@ The project has no tracking epics in the usual sense. Four open issues with the 
 
 A proxy, a bot, a lobby, a minigame, a world map and a full server need different prefixes of the same layers, and none of them should pay for a layer it does not use.[^180] The [published mission](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0002-mission-principles-values.md) puts developers who depend on those crates first. The issue defines seven layers, and each layer depends only on the layers below it. From the bottom they are data and wire, network, game data, engine, vanilla, rendering and applications. Every `pub` item in layers 1 to 4 is a commitment to users.
 
-Today the repository has {fact('crates')} crates. CI checks {fact('crates_no_bevy')} packages without Bevy, including tools outside `crates/`, {fact('crates_no_std')} without `std` and {fact('crates_wasm32')} for `wasm32`. The lists are in `xtask/src/checks.rs`. The crates are not published yet.[^321] The [`examples/` packages](https://github.com/PfauLabs/mcrs/tree/main/examples) already show standalone library uses, including world-generation previews; minimal server, lobby and arena examples remain planned under `topic:library-examples`.
+Today the repository has {fact('crates')} crates. The crates are not published yet.[^321] The [`examples/` packages](https://github.com/PfauLabs/mcrs/tree/main/examples) already show standalone library uses, including world-generation previews; minimal server, lobby and arena examples remain planned under `topic:library-examples`.
 
 There is no facade or API crate and none is planned. The public surface is the vocabulary crates, the plugins with their system sets, and the components, resources and messages that those plugins own.[^437] A loader for plugins that are not compiled into the server, such as a jar, wasm or scripts, has no decision yet.
 

@@ -75,7 +75,7 @@ A test name carries a tier prefix such as `exhaustive::` or `gpu::`, and each pr
 | `gpu` | Only `gpu::` tests. They need a machine with a Metal GPU. |
 | `vanilla-server` | Only `vanilla_server::` tests. They run through [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh). |
 
-The default profile has a five-minute limit for the whole run and stops a test after four 15-second timeout periods. The `full`, `gpu` and `vanilla-server` profiles allow five 60-second periods per test; `ci-hosted` also allows 30 minutes for the whole run. Put expensive sweeps in `exhaustive::` so ordinary runs skip them.
+The default profile has a five-minute limit for the whole run and stops a test after four 15-second timeout periods. The `full`, `gpu` and `vanilla-server` profiles allow five 60-second periods per test; `full` and `ci-hosted` also allow 30 minutes for the whole run. Put expensive sweeps in `exhaustive::` so ordinary runs skip them.
 
 ## Run the xtask checks before a push
 
@@ -109,9 +109,9 @@ Which Rust jobs run depends on where the pull request comes from.
 
 | Source | Jobs |
 |---|---|
-| A branch of this repository | `lint` on a GitHub-hosted `ubuntu-24.04` machine. One `self-hosted` job on the project's own runner runs the `clippy`, `test` and `portability` triggers at the same time. |
-| A fork | `lint`, `clippy`, `test` and `portability`, each on a GitHub-hosted `ubuntu-24.04` machine. They start from the build caches that each push to `main` saves. |
-| A push to `main` | Both sets. |
+| A branch of this repository | Two jobs on the project's own runner. The job `static` runs the `lint` and `clippy` triggers at the same time, and the job `test` runs the `test` trigger. |
+| A fork | `lint`, `clippy` and `test`, each on a GitHub-hosted `ubuntu-24.04` machine. They start from the build caches that each push to `main` saves. |
+| A push to `main` | The jobs of a branch of this repository. |
 
 When a pull request from a branch of this repository changes a world generation crate, the noise or biome crate or the block entity oracle, the job `worldgen-full` also runs. It runs the `full` profile on the project's own runner for each changed crate of that group and the crates of the group that depend on it.
 

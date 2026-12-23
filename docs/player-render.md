@@ -24,7 +24,7 @@ play-state packets. A skin viewer takes the renderer and the crates below it, an
 
 `mcrs_minecraft_entity_render` loses four dependencies: `mcrs_minecraft_client_entity`,
 `mcrs_minecraft_client_world`, `mcrs_minecraft_protocol_game` and `mcrs_minecraft_profile`.
-The `layers` check of `xtask` holds this state.
+No automatic check confirms this state in full.
 
 ### 1.1 `mcrs_minecraft_entity_visual`
 
