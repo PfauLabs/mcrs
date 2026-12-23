@@ -13,7 +13,12 @@ use crate::{fixtures, release};
 
 const REPOSITORY: &str = "https://github.com/Mojang/bedrock-samples";
 const LIST: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json";
-const ENTITIES: [&str; 3] = ["minecraft:frog", "minecraft:pig", "minecraft:player"];
+const ENTITIES: [&str; 4] = [
+    "minecraft:frog",
+    "minecraft:pig",
+    "minecraft:player",
+    "minecraft:warden",
+];
 const SLIM_GEOMETRY: &str = "geometry.humanoid.customSlim";
 const SLIM_TEXTURE: &str = "textures/entity/alex";
 const DEFINITION_FOLDERS: [&str; 4] = [

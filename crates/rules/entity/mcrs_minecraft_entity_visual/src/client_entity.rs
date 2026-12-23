@@ -1,11 +1,13 @@
 use mcrs_minecraft_entity_kind::{BabyScale, ClientMotion, EntitySize, UpdateInterval, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_pose::{Dimensions, Pose};
 use uuid::Uuid;
 
 use crate::synced_data::{BodyData, SyncedData};
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
+
+const BURIED_WARDEN_HEIGHT: f32 = 1.0;
 
 #[cfg_attr(
     feature = "bevy",
@@ -52,6 +54,11 @@ impl ClientEntity {
             data.pose.player_dimensions()
         } else if has_kind(self.kind) {
             let size = EntitySize::of(self.kind);
+            if self.kind == EntityType::Warden
+                && matches!(data.pose, Pose::Digging | Pose::Emerging)
+            {
+                return Some(Dimensions::fixed(size.width, BURIED_WARDEN_HEIGHT));
+            }
             let scale = if data.baby {
                 BabyScale::of(self.kind).0
             } else {

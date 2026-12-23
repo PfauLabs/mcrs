@@ -200,7 +200,7 @@ each file. The path is `bedrock/` and then the path under `resource_pack`. The r
 file of the pack.
 
 The command makes a sparse checkout of the tag with `git`. It reads the client entity files of the
-frog, the pig and the player. It takes the newest file of each entity. Then it lists:
+frog, the pig, the player and the warden. It takes the newest file of each entity. Then it lists:
 
 - the entity file;
 - each file that defines a geometry, a legacy geometry parent, an animation, an animation

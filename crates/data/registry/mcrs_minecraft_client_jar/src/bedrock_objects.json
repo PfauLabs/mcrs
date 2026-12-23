@@ -22,6 +22,11 @@
       "size": 14900
     },
     {
+      "path": "bedrock/animation_controllers/warden.animation_controllers.json",
+      "sha1": "aea715b90cdb89591932fd8a6ede25c1ce740cec",
+      "size": 1901
+    },
+    {
       "path": "bedrock/animations/frog.animation.json",
       "sha1": "45b914e414c7706b14f44c2dc55ec6e69c5ccf12",
       "size": 12152
@@ -62,6 +67,16 @@
       "size": 695
     },
     {
+      "path": "bedrock/animations/skeleton.animations.v1.0.json",
+      "sha1": "fd80a43fb7760718aacd823ab99076d164254e17",
+      "size": 10314
+    },
+    {
+      "path": "bedrock/animations/warden.animation.json",
+      "sha1": "17aa09a5f75cfaca4b76cdc180750dd49ff2808a",
+      "size": 48937
+    },
+    {
       "path": "bedrock/entity/frog.entity.json",
       "sha1": "39a46a70f97fce7cd004655d66551eb36552536e",
       "size": 1344
@@ -75,6 +90,11 @@
       "path": "bedrock/entity/player.entity.json",
       "sha1": "2153a7b8277b17d9e975e83d828dde7d001bf011",
       "size": 16655
+    },
+    {
+      "path": "bedrock/entity/warden.entity.json",
+      "sha1": "f65e44e377a9dd79d8d090b7f75bdbb65914d0bc",
+      "size": 5968
     },
     {
       "path": "bedrock/models/entity/baby_pig.geo.json",
@@ -95,6 +115,11 @@
       "path": "bedrock/models/entity/pig.v3.geo.json",
       "sha1": "781c3bd02088363324e750e3d8aaeabc87f42657",
       "size": 2646
+    },
+    {
+      "path": "bedrock/models/entity/warden.geo.json",
+      "sha1": "da1098bd2cea4ca648a33333f7eb7fc5214261c7",
+      "size": 2893
     },
     {
       "path": "bedrock/models/mobs.json",
@@ -120,6 +145,11 @@
       "path": "bedrock/render_controllers/saddle.render_controllers.json",
       "sha1": "0d4cdc1032864d0738c48a2f9d9445a8a0e8cefd",
       "size": 327
+    },
+    {
+      "path": "bedrock/render_controllers/warden.render_controllers.json",
+      "sha1": "6c2f1ba2d3289dd0a13312762a2dbe21bc0534bf",
+      "size": 1970
     },
     {
       "path": "bedrock/textures/entity/alex.png",
@@ -190,6 +220,36 @@
       "path": "bedrock/textures/entity/steve.png",
       "sha1": "56b0768b6329095b14f637a225b95571f948a417",
       "size": 1379
+    },
+    {
+      "path": "bedrock/textures/entity/warden/warden.png",
+      "sha1": "d58b0aa119faa46def353d1340d3535c1756a9eb",
+      "size": 2568
+    },
+    {
+      "path": "bedrock/textures/entity/warden/warden_bioluminescent_layer.png",
+      "sha1": "13743f424aea958f5563efaca7a8b82ef6cc414e",
+      "size": 621
+    },
+    {
+      "path": "bedrock/textures/entity/warden/warden_heart.png",
+      "sha1": "493397342058ad0bcf7007b922cfa6ae188f496a",
+      "size": 245
+    },
+    {
+      "path": "bedrock/textures/entity/warden/warden_pulsating_spots_1.png",
+      "sha1": "b6aba566553cb542a57099193046ae8dbca3d991",
+      "size": 247
+    },
+    {
+      "path": "bedrock/textures/entity/warden/warden_pulsating_spots_2.png",
+      "sha1": "c5609c5a5d5e0071f63bebcec63727bf50b78323",
+      "size": 249
+    },
+    {
+      "path": "bedrock/textures/entity/warden/warden_tendrils.png",
+      "sha1": "a69ff4b406cd68d5a61f9a8c94f45719e834d537",
+      "size": 337
     }
   ]
 }

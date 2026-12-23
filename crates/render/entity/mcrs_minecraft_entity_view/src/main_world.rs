@@ -2,6 +2,7 @@ use bevy::ecs::query::QueryItem;
 use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityProperties, Pose, QuerySource};
 use mcrs_minecraft_entity_kind::FireImmune;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks,
     SyncedData, TickRun,
@@ -15,6 +16,7 @@ use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_pose::Pose as DataPose;
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
@@ -68,6 +70,7 @@ pub(crate) struct EntityVm {
 }
 
 const MOVEMENT_MARGIN: f32 = 0.25;
+const BURIED_WARDEN_REACH: Vec3 = Vec3::new(3.25, 5.0, 3.25);
 const NEVER_HURT: f32 = -1.0e9;
 
 pub(crate) fn advance_clock(mut clock: ResMut<EntityClock>) {
@@ -197,6 +200,15 @@ type TickChanged = Or<(
     Added<EntitySlot>,
 )>;
 
+fn extra_culling_radius(kind: EntityType, pose: DataPose) -> f32 {
+    match (kind, pose) {
+        (EntityType::Warden, DataPose::Emerging | DataPose::Digging) => {
+            BURIED_WARDEN_REACH.length()
+        }
+        _ => 0.0,
+    }
+}
+
 fn write_entity_tick(
     clock: EntityClock,
     assets: &EntityAssets,
@@ -254,6 +266,7 @@ fn write_entity_tick(
         .get(usize::from(slot.definition))
         .copied()
         .unwrap_or(1.0)
+        .max(extra_culling_radius(client.kind, data.pose))
         * state.drawn_scale()
         + MOVEMENT_MARGIN;
     let death_time = living.map_or(0, |living| living.death_time);
@@ -811,7 +824,6 @@ mod tests {
     use crate::{EntityPasses, EntityViewPlugin};
     use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
-    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 

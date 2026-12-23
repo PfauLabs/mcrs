@@ -254,6 +254,14 @@ fn compile_layers(
             );
             continue;
         };
+        if source.has_color {
+            compiler.report(
+                DiagnosticKind::Unsupported,
+                &context,
+                "the layer is not drawn, because the client does not apply its `color`",
+            );
+            continue;
+        }
         let resources = match with_arrays(resources, &source.arrays) {
             Ok(resources) => resources,
             Err(error) => {

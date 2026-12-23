@@ -108,6 +108,10 @@ impl QuerySource for FrameQueries<'_> {
             EntityQuery::IsCroaking => Self::flag(frame.pose == Pose::Croaking),
             EntityQuery::IsEatingMob => Self::flag(frame.pose == Pose::UsingTongue),
             EntityQuery::IsJumpGoalJumping => Self::flag(frame.pose == Pose::LongJumping),
+            EntityQuery::IsEmerging => Self::flag(frame.pose == Pose::Emerging),
+            EntityQuery::IsDigging => Self::flag(frame.pose == Pose::Digging),
+            EntityQuery::IsRoaring => Self::flag(frame.pose == Pose::Roaring),
+            EntityQuery::IsSniffing => Self::flag(frame.pose == Pose::Sniffing),
             EntityQuery::Property(id) => self.climate(id).unwrap_or_else(|| {
                 self.properties.map_or_else(
                     || id.default_value(),
@@ -168,6 +172,10 @@ pub(crate) const fn follows_layer_change(query: EntityQuery) -> bool {
             | EntityQuery::IsCroaking
             | EntityQuery::IsEatingMob
             | EntityQuery::IsJumpGoalJumping
+            | EntityQuery::IsEmerging
+            | EntityQuery::IsDigging
+            | EntityQuery::IsRoaring
+            | EntityQuery::IsSniffing
             | EntityQuery::IsRiding
             | EntityQuery::HasRider
             | EntityQuery::Property(_)

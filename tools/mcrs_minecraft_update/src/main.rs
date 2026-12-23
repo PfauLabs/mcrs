@@ -87,7 +87,8 @@ Run it after recapture entity_types.
 
 bedrock checks out the tag of Mojang/bedrock-samples and writes
 crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json: the path, SHA-1 and size of
-each file of the frog, the pig and the player, and of the slim player geometry and texture.";
+each file of the frog, the pig, the player and the warden, and of the slim player geometry and
+texture.";
 
 const VERSION_FILE: &str = "assets/minecraft/version.json";
 const DESCRIPTOR: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/release.json";

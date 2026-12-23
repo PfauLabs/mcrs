@@ -325,7 +325,7 @@ mod tests {
         "bones": [{"name": "head", "parent": "body", "pivot": [0, 1, 0], "cubes": [{"origin": [0, 1, 0], "size": [1, 1, 1], "uv": [0, 0]}]}]}}"#;
 
     #[test]
-    fn the_bedrock_files_of_the_resource_set_give_three_entities() {
+    fn the_bedrock_files_of_the_resource_set_give_the_four_drawn_entities() {
         let pack = EntityPack::read(
             ResourceSet::corpus().unwrap().files(),
             &crate::climate::host_properties().unwrap(),
@@ -337,7 +337,12 @@ mod tests {
             .collect();
         assert_eq!(
             identifiers,
-            ["minecraft:frog", "minecraft:pig", "minecraft:player"]
+            [
+                "minecraft:frog",
+                "minecraft:pig",
+                "minecraft:player",
+                "minecraft:warden",
+            ]
         );
         assert_eq!(
             pack.diagnostics,
@@ -369,8 +374,19 @@ mod tests {
                 "entity/player.entity.json: load warning in animation.player.cape/bones/cape/rotation/x: UnknownQuery `cape_flap_amount`",
                 "entity/player.entity.json: load warning in animation.player.cape/bones/cape/position/y: UnknownQuery `get_root_locator_offset`",
                 "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person_spectator/condition: UnknownQuery `is_spectator`",
+                "entity/player.entity.json: unsupported in minecraft:player/controller.render.player.third_person_spectator: the layer is not drawn, because the client does not apply its `color`",
                 "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/rightArm: UnknownQuery `get_equipped_item_name`",
                 "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/leftArm: UnknownQuery `item_is_charged`",
+                "entity/warden.entity.json: content error in minecraft:warden/animations/hurt: no clip or controller has this identifier: animation.warden.hurt",
+                "entity/warden.entity.json: content error in minecraft:warden/animations/hurt_controller: no clip or controller has this identifier: controller.animation.warden.hurt",
+                "entity/warden.entity.json: load warning in minecraft:warden/scripts/pre_animation: UnknownQuery `time_since_last_vibration_detection`",
+                "entity/warden.entity.json: load warning in minecraft:warden/scripts/pre_animation: UnknownQuery `heartbeat_phase`",
+                "entity/warden.entity.json: load warning in controller.animation.warden.sonic_boom/default/transitions/sonic_attack: UnknownQuery `is_sonic_boom`",
+                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_bioluminescent_layer: the layer is not drawn, because the client does not apply its `color`",
+                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_spots_1: the layer is not drawn, because the client does not apply its `color`",
+                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_spots_2: the layer is not drawn, because the client does not apply its `color`",
+                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_tendrils: the layer is not drawn, because the client does not apply its `color`",
+                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_heart: the layer is not drawn, because the client does not apply its `color`",
             ]
         );
     }

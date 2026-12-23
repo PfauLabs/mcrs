@@ -19,6 +19,7 @@ pub struct ArraySource {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RenderControllerSource {
     pub geometry: Option<Json>,
+    pub has_color: bool,
     pub textures: Vec<Json>,
     pub part_visibility: Vec<(String, Json)>,
     pub arrays: Vec<ArraySource>,
@@ -79,6 +80,7 @@ impl RenderControllerSource {
             .collect();
         Self {
             geometry: object.get("geometry").cloned(),
+            has_color: object.get("color").is_some(),
             textures,
             part_visibility,
             arrays: arrays(object),
