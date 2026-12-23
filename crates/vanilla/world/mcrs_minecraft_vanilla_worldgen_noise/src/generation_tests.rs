@@ -1,17 +1,21 @@
 use crate::generation_input::GenerationInput;
-use crate::generation_stage::{GenerationStage, InFlightStage, top_of_ladder};
+use crate::generation_stage::{GenerationStage, InFlightStage, fill_group_span, top_of_ladder};
 use bevy_tasks::{TaskPool, TaskPoolBuilder, block_on};
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
+use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
 use mcrs_minecraft_engine_session::ChunkTrackingView;
+use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_generator::generate_area;
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
@@ -147,9 +151,8 @@ fn force_eviction(
 
 fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region, usize) {
     let layout = dim.ctx.terrain.layout;
-    let mut stage = GenerationStage::new(pool(drive.threads), layout.section_ys());
+    let mut stage = stage_covering_elsewhere(&dim.ctx, pool(drive.threads));
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
 
     let rungs = dim.ctx.decoration.rung_count();
     let requests = ordered(wanted, drive.order);
@@ -497,6 +500,22 @@ fn view_want(column: ColumnPos) -> GenerationInput {
     }
 }
 
+const ELSEWHERE: ColumnPos = ColumnPos::new(100_000, 100_000);
+
+fn covered(column: ColumnPos) -> GenerationInput {
+    GenerationInput::Views {
+        views: Vec::new(),
+        coverage: vec![ColumnCoverage::Entered(column)],
+    }
+}
+
+fn stage_covering_elsewhere(ctx: &DimensionWorldgen, pool: &'static TaskPool) -> GenerationStage {
+    let mut stage = GenerationStage::new(pool, ctx.terrain.layout.section_ys());
+    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
+    stage.receive(covered(ELSEWHERE));
+    stage
+}
+
 fn generated_rows(link: &mut Link<GenerationStage>) -> BTreeMap<i32, ChunkBlocks> {
     block_on(link.answered());
     let mut rows = BTreeMap::new();
@@ -667,43 +686,51 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
 }
 
 #[test]
-fn a_fill_that_finishes_outside_every_view_is_not_staged() {
+fn a_fill_that_finishes_outside_every_view_stays_staged_only_within_the_bound_of_a_covered_stage() {
     use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
-    let mut stage = GenerationStage::new(pool(1), ctx.terrain.layout.section_ys());
-    stage.bound_releasable(0);
-    let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
-    let col = ColumnPos::new(0, 0);
-    stage.receive(view_want(col));
-    assert_eq!(
-        end.step(&mut stage).count(),
-        0,
-        "no column is generated yet"
-    );
-    assert!(stage.is_in_flight(col), "the fill of the column started");
+    let elsewhere = vec![ColumnCoverage::Entered(ELSEWHERE)];
+    for (case, coverage, bound, kept) in [
+        ("nothing is covered", Vec::new(), None, None),
+        ("over the bound", elsewhere.clone(), Some(0), None),
+        ("within the bound", elsewhere, None, Some(Stage::Delivered)),
+    ] {
+        let mut stage = GenerationStage::new(pool(1), ctx.terrain.layout.section_ys());
+        if let Some(bound) = bound {
+            stage.bound_releasable(bound);
+        }
+        let mut end = InlineEnd::new();
+        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
+        let col = ColumnPos::new(0, 0);
+        stage.receive(view_want(col));
+        assert_eq!(
+            end.step(&mut stage).count(),
+            0,
+            "{case}: no column is generated yet"
+        );
+        assert!(
+            stage.is_in_flight(col),
+            "{case}: the fill of the column started"
+        );
 
-    stage.receive(GenerationInput::Views {
-        views: vec![ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(100, 0, 100),
-            distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
-        }],
-        coverage: Vec::new(),
-    });
-    while !stage.in_flight.is_empty() {
-        end.wait(&mut stage);
-        let _ = end.step(&mut stage).count();
+        stage.receive(GenerationInput::Views {
+            views: vec![ChunkTrackingView {
+                center: mcrs_voxel::SectionPos::new(100, 0, 100),
+                distance: 2,
+                vert_distance: 8,
+                min_section_y: i32::MIN,
+                max_section_y: i32::MAX,
+            }],
+            coverage,
+        });
+        while !stage.in_flight.is_empty() {
+            end.wait(&mut stage);
+            let _ = end.step(&mut stage).count();
+        }
+        assert_eq!(stage.store.stage(col), kept, "{case}");
     }
-    assert_eq!(
-        stage.store.stage(col),
-        None,
-        "the fill of a column that left every view is not staged"
-    );
 }
 
 #[test]
@@ -816,6 +843,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
             }],
             coverage: Vec::new(),
         });
+        stage.receive(GenerationInput::Centres(vec![ColumnPos::new(col.x + 8, 0)]));
         for ask in 0..2 {
             stage.receive(view_want(col));
             let mut answers = Vec::new();
@@ -910,7 +938,7 @@ fn a_column_that_fails_after_a_neighbour_merged_is_generated_after_its_retry() {
 }
 
 #[test]
-fn a_column_answered_after_its_view_jumped_away_leaves_nothing_staged() {
+fn a_stage_that_covers_nothing_is_empty_after_the_answer_of_a_column_whose_view_jumped_away() {
     let dim = fill_context(Consumer::ModernOre);
     let ctx = &dim.ctx;
     assert!(
@@ -964,7 +992,6 @@ fn a_column_answered_after_its_view_jumped_away_leaves_nothing_staged() {
         generated,
         "the column that owed its answer was not answered"
     );
-    stage.bound_releasable(0);
     let _ = end.step(&mut stage).count();
     let staged: Vec<(ColumnPos, Stage)> = stage.store.stages().collect();
     assert!(
@@ -989,9 +1016,8 @@ fn generate_one(stage: &mut GenerationStage, end: &mut InlineEnd<GenerationStage
 #[test]
 fn a_want_beside_an_answered_column_climbs_from_its_staged_neighbours() {
     let dim = fill_context(Consumer::ModernOre);
-    let mut stage = GenerationStage::new(pool(1), dim.ctx.terrain.layout.section_ys());
+    let mut stage = stage_covering_elsewhere(&dim.ctx, pool(1));
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
     let first = dim.centre;
     let beside = ColumnPos::new(first.x + 1, first.z);
     generate_one(&mut stage, &mut end, first);
@@ -1017,9 +1043,8 @@ fn a_want_beside_an_answered_column_climbs_from_its_staged_neighbours() {
 #[test]
 fn a_bound_on_releasable_columns_evicts_the_oldest_first() {
     let dim = fill_context(Consumer::ModernOre);
-    let mut stage = GenerationStage::new(pool(1), dim.ctx.terrain.layout.section_ys());
+    let mut stage = stage_covering_elsewhere(&dim.ctx, pool(1));
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
     let older = dim.centre;
     let newer = ColumnPos::new(older.x + 1_000, older.z);
     generate_one(&mut stage, &mut end, older);
@@ -1042,6 +1067,31 @@ fn a_bound_on_releasable_columns_evicts_the_oldest_first() {
         staged_newer,
         "the newer columns were evicted"
     );
+}
+
+#[test]
+fn the_staged_columns_go_when_the_last_covered_column_leaves() {
+    let dim = fill_context(Consumer::ModernOre);
+    let mut stage = GenerationStage::new(pool(1), dim.ctx.terrain.layout.section_ys());
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    let col = dim.centre;
+    let last = ColumnPos::new(col.x + 1, col.z);
+    stage.receive(covered(col));
+    stage.receive(covered(last));
+    generate_one(&mut stage, &mut end, col);
+    settle(&mut stage, &mut end);
+    let staged = stage.store.len();
+    assert!(staged > 0, "the neighbours of a covered column stay staged");
+
+    for (left, kept) in [(col, staged), (last, 0)] {
+        stage.receive(GenerationInput::Views {
+            views: Vec::new(),
+            coverage: vec![ColumnCoverage::Left(left)],
+        });
+        settle(&mut stage, &mut end);
+        assert_eq!(stage.store.len(), kept, "after {left:?} left");
+    }
 }
 
 #[test]
@@ -1174,17 +1224,18 @@ mod exhaustive {
             assert_region_agrees(consumer, 1, &small_drives());
         }
     }
+
+    #[test]
+    fn each_want_is_answered_over_many_random_histories() {
+        assert_random_wants_are_answered(6..44, 80);
+    }
 }
 
 #[test]
 fn a_generated_monument_keeps_its_start_and_references_on_disk_and_when_asked_again() {
     let dim = fill_context(MONUMENT);
-    let mut stage = GenerationStage::new(
-        pool(machine_parallelism()),
-        dim.ctx.terrain.layout.section_ys(),
-    );
+    let mut stage = stage_covering_elsewhere(&dim.ctx, pool(machine_parallelism()));
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
     let column = dim.centre;
     let mut structures = Vec::new();
     for _ in 0..2 {
@@ -1390,11 +1441,9 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
         ctx.decoration.rung_count() > 0,
         "the neighbours of a column feed it"
     );
-    let layout = ctx.terrain.layout;
     let rungs = ctx.decoration.rung_count();
-    let mut stage = GenerationStage::new(pool, layout.section_ys());
+    let mut stage = stage_covering_elsewhere(ctx, pool);
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let distance = 2;
     let origin = dim.centre;
     let view = |x: i32| ChunkTrackingView {
@@ -1570,4 +1619,258 @@ fn a_started_column_is_delivered_before_the_fills_of_the_columns_wanted_after_it
         unstaged > 0,
         "the first column was delivered only after every column wanted after it started its fill"
     );
+}
+
+fn settle(stage: &mut GenerationStage, end: &mut InlineEnd<GenerationStage>) {
+    loop {
+        let _ = end.step(stage).count();
+        if !stage.has_work() && !end.wait(stage) {
+            return;
+        }
+    }
+}
+
+#[test]
+fn a_column_wanted_again_without_its_blocks_climbs_past_a_gap_in_its_neighbours() {
+    let dim = fill_context(MINESHAFT);
+    assert_eq!(
+        dim.ctx.decoration.rung_count(),
+        2,
+        "a neighbour two columns away has to climb"
+    );
+    let mut stage = stage_covering_elsewhere(&dim.ctx, pool(1));
+    let mut end = InlineEnd::new();
+    let tile = fill_group_span(dim.centre);
+    let along = |x: i32| ColumnPos::new(tile.min_x + x, tile.min_z + 1);
+    let [buried, missing, standing, gap, beyond] = [2, 3, 4, 5, 8].map(along);
+    for col in buried.square(1) {
+        stage.receive(view_want(col));
+    }
+    settle(&mut stage, &mut end);
+    assert_eq!(stage.store.stage(buried), Some(Stage::Delivered));
+    assert!(
+        stage.store.merged(buried).is_none(),
+        "the blocks of a column between delivered neighbours stay staged"
+    );
+
+    stage.evict(missing);
+    stage.evict(standing);
+    settle(&mut stage, &mut end);
+    stage.receive(view_want(beyond));
+    settle(&mut stage, &mut end);
+    stage.evict(gap);
+    settle(&mut stage, &mut end);
+    assert_eq!(
+        [missing, standing, gap].map(|col| stage.store.stage(col)),
+        [None, Some(Stage::Filled), None],
+        "a filled column stands between two missing ones"
+    );
+
+    stage.receive(GenerationInput::Centres(vec![along(20)]));
+    generate_one(&mut stage, &mut end, buried);
+}
+
+const WANTED_REACH: i32 = 2;
+
+struct RandomWants<'a> {
+    seed: u64,
+    dim: &'a Dimension,
+    oracle: &'a Region,
+    random: XoroshiroRandom,
+    stage: GenerationStage,
+    end: InlineEnd<GenerationStage>,
+    outstanding: BTreeMap<ColumnPos, usize>,
+    covered: BTreeSet<ColumnPos>,
+    without_blocks: usize,
+}
+
+impl<'a> RandomWants<'a> {
+    fn new(dim: &'a Dimension, oracle: &'a Region, pool: &'static TaskPool, seed: u64) -> Self {
+        let mut stage = GenerationStage::new(pool, dim.ctx.terrain.layout.section_ys());
+        stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+        Self {
+            seed,
+            dim,
+            oracle,
+            random: XoroshiroRandom::new(seed),
+            stage,
+            end: InlineEnd::new(),
+            outstanding: BTreeMap::new(),
+            covered: BTreeSet::new(),
+            without_blocks: 0,
+        }
+    }
+
+    fn below(&mut self, bound: usize) -> usize {
+        self.random.next_u32_bound(bound as u32) as usize
+    }
+
+    fn column_within(&mut self, reach: i32) -> ColumnPos {
+        let mut offset = || self.random.next_int_between_inclusive(-reach, reach);
+        let (x, z) = (offset(), offset());
+        ColumnPos::new(self.dim.centre.x + x, self.dim.centre.z + z)
+    }
+
+    fn want(&mut self, column: ColumnPos, pin: GenerationPin) {
+        if self.stage.priority_index.contains_key(&column) {
+            return;
+        }
+        *self.outstanding.entry(column).or_default() += 1;
+        self.stage.receive(GenerationInput::Want { column, pin });
+    }
+
+    fn act(&mut self) {
+        match self.below(20) {
+            0..=9 => {
+                let lost = self.dim.centre.square(WANTED_REACH).find(|&col| {
+                    self.stage.store.stage(col) == Some(Stage::Delivered)
+                        && self.stage.store.merged(col).is_none()
+                });
+                let column = match lost.filter(|_| self.below(2) == 0) {
+                    Some(column) => column,
+                    None => self.column_within(WANTED_REACH),
+                };
+                self.without_blocks += usize::from(lost == Some(column));
+                let pin = [GenerationPin::View, GenerationPin::Ticket][self.below(2)];
+                self.want(column, pin);
+            }
+            10 => {
+                let centre = self.column_within(12);
+                self.stage.receive(GenerationInput::Centres(vec![centre]));
+            }
+            11 => {
+                let bound = [0, 1, 3, 9, 40, 120, 400][self.below(7)];
+                self.stage.bound_releasable(bound);
+            }
+            12 | 13 => {
+                let column = self.column_within(WANTED_REACH + self.stage.fill_reach());
+                if self.stage.store.stage(column).is_some() && !self.stage.is_in_flight(column) {
+                    self.stage.evict(column);
+                }
+            }
+            14 => {
+                let column = self.column_within(WANTED_REACH);
+                let change = if self.covered.remove(&column) {
+                    ColumnCoverage::Left(column)
+                } else {
+                    self.covered.insert(column);
+                    ColumnCoverage::Entered(column)
+                };
+                self.stage.receive(GenerationInput::Views {
+                    views: Vec::new(),
+                    coverage: vec![change],
+                });
+            }
+            15..=18 => {
+                let centre = self.column_within(WANTED_REACH - 1);
+                for column in centre.square(1) {
+                    self.want(column, GenerationPin::Ticket);
+                }
+            }
+            _ => {
+                let centre = self.column_within(5);
+                self.stage.receive(GenerationInput::Views {
+                    views: vec![ChunkTrackingView {
+                        center: mcrs_voxel::SectionPos::new(centre.x, 0, centre.z),
+                        distance: 1,
+                        vert_distance: 8,
+                        min_section_y: i32::MIN,
+                        max_section_y: i32::MAX,
+                    }],
+                    coverage: Vec::new(),
+                });
+            }
+        }
+    }
+
+    fn step(&mut self) {
+        if self.stage.workers() == 1 {
+            while self.end.wait(&mut self.stage) {}
+        }
+        let Self {
+            seed,
+            dim,
+            oracle,
+            stage,
+            end,
+            outstanding,
+            ..
+        } = self;
+        for answer in end.step(stage) {
+            let column = answer.column;
+            if let Some(count) = outstanding.get_mut(&column) {
+                *count = count.saturating_sub(1);
+            }
+            match answer.outcome {
+                GenerationOutcome::Missing => continue,
+                GenerationOutcome::Failed => panic!("seed {seed}: {column:?} failed"),
+                GenerationOutcome::Generated(_) => {}
+            }
+            let rows = generated_blocks(answer).expect("a generated column carries its blocks");
+            let generated = BTreeMap::from([(column, rows)]);
+            let got = region_of(dim.ctx.terrain.layout, &[column], &generated);
+            assert!(
+                got[&column] == oracle[&column],
+                "seed {seed}: {column:?} is unlike the column of the area generator"
+            );
+        }
+        assert_eq!(
+            stage.stranded(),
+            None,
+            "seed {seed}: nothing dispatches a column that a wanted one waits for"
+        );
+    }
+
+    fn run(mut self, rounds: usize) -> usize {
+        for _ in 0..rounds {
+            for _ in 0..self.below(4) {
+                self.act();
+            }
+            self.step();
+            for _ in 0..self.below(12) {
+                self.end.wait(&mut self.stage);
+                self.step();
+            }
+        }
+        loop {
+            self.step();
+            if !self.stage.has_work() && !self.end.wait(&mut self.stage) {
+                break;
+            }
+        }
+        let seed = self.seed;
+        let unanswered: Vec<_> = self.outstanding.iter().filter(|(_, n)| **n > 0).collect();
+        assert!(
+            unanswered.is_empty(),
+            "seed {seed}: wanted columns without an answer: {unanswered:?}"
+        );
+        assert!(self.stage.is_idle(), "seed {seed}: the stage is not idle");
+        self.without_blocks
+    }
+}
+
+fn assert_random_wants_are_answered(seeds: std::ops::Range<u64>, rounds: usize) {
+    let dim = fill_context(MINESHAFT);
+    assert!(
+        dim.ctx.decoration.rung_count() > 1,
+        "a neighbour of a neighbour has to climb"
+    );
+    let area: Vec<ColumnPos> = dim.centre.square(WANTED_REACH).collect();
+    let oracle = run_oracle(&dim, &area);
+    let pools = [pool(1), pool(3)];
+    let without_blocks: usize = seeds
+        .map(|seed| {
+            let pool = pools[seed as usize % pools.len()];
+            RandomWants::new(&dim, &oracle, pool, seed).run(rounds)
+        })
+        .sum();
+    assert!(
+        without_blocks > 0,
+        "no history wanted a delivered column again after its blocks went"
+    );
+}
+
+#[test]
+fn each_want_is_answered_whatever_was_evicted_dropped_or_reordered() {
+    assert_random_wants_are_answered(4..6, 80);
 }

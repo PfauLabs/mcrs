@@ -63,7 +63,7 @@ pub(crate) fn build_world_generation(
     if let Some(bound) = releasable {
         stage.bound_releasable(bound.0);
     }
-    stage.supply.name(build.dimension.location().to_string());
+    stage.report_as(build.dimension.location().to_string());
     let mut link = Link::new(stage, Placement::Thread);
     link.send(GenerationInput::Context(Box::new(worldgen)));
     entity.insert(WorldGeneration { link });

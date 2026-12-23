@@ -1,7 +1,7 @@
 use std::mem;
 use std::time::{Duration, Instant};
 
-use tracing::info;
+use tracing::{Level, debug};
 
 const REPORT_EVERY: Duration = Duration::from_secs(1);
 
@@ -138,7 +138,9 @@ impl ColumnSupply {
             if window == Window::Open && interval < REPORT_EVERY {
                 return;
             }
-            self.report(interval, &gauges());
+            if tracing::enabled!(target: "column_supply", Level::DEBUG) {
+                self.report(interval, &gauges());
+            }
         }
         *self = Self {
             dimension: mem::take(&mut self.dimension),
@@ -167,7 +169,7 @@ impl ColumnSupply {
             TaskKind::Pack,
         ]
         .map(|kind| self.tally(kind));
-        info!(
+        debug!(
             target: "column_supply",
             dimension = %self.dimension,
             interval_us = micros(interval),

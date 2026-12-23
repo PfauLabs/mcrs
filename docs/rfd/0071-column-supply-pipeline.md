@@ -443,6 +443,13 @@ seed. The seed gives the same blocks. The generator counts each such fill of a d
 `refills` on its supply line. When a column is filled again, each delivered neighbour that lost
 its data goes back to the ready queue and is made again too (`reopen_around`).
 
+A wanted column can lose its staged data: it was delivered, its data went, and a new want arrives.
+The stage then forgets the column and queues its reach again. Thus this rule holds: each column in
+the reach of a wanted column that owes a step for it has an entry in the ready queue, waits as
+parked, or is in a task. When no column is covered, wanted or in work, the stage releases all its
+entries, so an idle server gives this memory back. A player who leaves and joins again after that
+moment pays for the border columns once more.
+
 `evict_outside_halo` and `outside_halo` are gone. An abandoned column, which a view or a ticket
 left, loses its pin like any other and leaves through the pin count and the bound. The other
 paths that drop data are the tombstone of a delivered column and the drop of a delivered column

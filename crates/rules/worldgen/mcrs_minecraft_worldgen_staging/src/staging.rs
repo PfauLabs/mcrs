@@ -74,13 +74,6 @@ pub enum Stage {
 }
 
 impl Stage {
-    pub fn in_flight(self) -> bool {
-        matches!(
-            self,
-            Stage::Planning | Stage::Filling | Stage::Running(_) | Stage::Merging(_)
-        )
-    }
-
     fn ordinal(self) -> u32 {
         let rung = |rung: u8, phase: u32| 3 + u32::from(rung) * 4 + phase;
         match self {

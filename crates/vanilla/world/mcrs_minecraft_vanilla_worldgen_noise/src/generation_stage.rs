@@ -45,7 +45,7 @@ pub(crate) struct ColumnKey {
     pub(crate) col: ColumnPos,
 }
 
-#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
+#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug, Hash)]
 enum Candidate {
     Column,
     Shell,
@@ -194,7 +194,7 @@ pub(crate) struct GenerationStage {
     woken: Vec<ColumnPos>,
     pub(crate) prefetch: Vec<ColumnKey>,
     pub(crate) pool: &'static TaskPool,
-    pub(crate) supply: ColumnSupply,
+    supply: ColumnSupply,
 }
 
 impl GenerationStage {
@@ -239,6 +239,10 @@ impl GenerationStage {
 
     pub(crate) fn bound_releasable(&mut self, columns: usize) {
         self.releasable_bound = columns;
+    }
+
+    pub(crate) fn report_as(&mut self, dimension: String) {
+        self.supply.name(dimension);
     }
 
     pub(crate) fn workers(&self) -> usize {
@@ -314,13 +318,47 @@ impl GenerationStage {
 
     #[cfg(test)]
     pub(crate) fn is_in_flight(&self, col: ColumnPos) -> bool {
-        self.store.stage(col).is_some_and(Stage::in_flight)
+        matches!(
+            self.store.stage(col),
+            Some(Stage::Planning | Stage::Filling | Stage::Running(_) | Stage::Merging(_))
+        )
     }
 
     #[cfg(test)]
     pub(crate) fn evict(&mut self, col: ColumnPos) {
-        self.forget(col);
-        self.enqueue(col);
+        self.restart(col);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stranded(&self) -> Option<ColumnPos> {
+        let rungs = self.rungs();
+        let queued: FxHashSet<(ColumnPos, Candidate)> = self
+            .ready
+            .iter()
+            .map(|Reverse(ready)| (ready.col, ready.candidate))
+            .collect();
+        let dispatched =
+            |v: ColumnPos| queued.contains(&(v, Candidate::Column)) || self.parked.contains(&v);
+        self.priority_index
+            .keys()
+            .filter(|&&wanted| {
+                !self.packing.contains(&wanted) && !queued.contains(&(wanted, Candidate::Shell))
+            })
+            .find_map(|&wanted| {
+                let climbs = self
+                    .store
+                    .stage(wanted)
+                    .is_none_or(|at| at < top_of_ladder(rungs));
+                let reach = if climbs { self.fill_reach() } else { 0 };
+                wanted.square(reach).find(|&v| {
+                    let waits = match self.store.stage(v) {
+                        Some(Stage::Planning) => true,
+                        _ => owed(&self.store, v, rungs)
+                            .is_some_and(|owed| v.chebyshev_distance(wanted) <= owed.reach(rungs)),
+                    };
+                    waits && !dispatched(v)
+                })
+            })
     }
 
     fn forget(&mut self, col: ColumnPos) {
@@ -336,6 +374,23 @@ impl GenerationStage {
         }
         self.store.forget(col);
         self.releasable.remove(col);
+    }
+
+    fn enqueue_shell(&mut self, key: ColumnKey) {
+        self.ready.push(Reverse(Ready {
+            distance_sq: key.distance_sq,
+            progress: Progress::Fill,
+            col: key.col,
+            candidate: Candidate::Shell,
+        }));
+    }
+
+    fn restart(&mut self, col: ColumnPos) {
+        self.forget(col);
+        self.enqueue(col);
+        if let Some(&key) = self.priority_index.get(&col) {
+            self.enqueue_shell(key);
+        }
     }
 
     fn pinning(&self, col: ColumnPos) -> bool {
@@ -401,8 +456,17 @@ impl GenerationStage {
         }
     }
 
+    fn is_at_rest(&self) -> bool {
+        self.covered.is_empty() && self.ready.is_empty() && mcrs_engine_link::Stage::is_idle(self)
+    }
+
     fn evict_releasable(&mut self) {
-        while self.releasable.len() > self.releasable_bound {
+        let bound = if self.is_at_rest() {
+            0
+        } else {
+            self.releasable_bound
+        };
+        while self.releasable.len() > bound {
             let Some(col) = self.releasable.pop_oldest() else {
                 break;
             };
@@ -453,8 +517,7 @@ impl GenerationStage {
         for near in col.square(1) {
             if self.store.stage(near) == Some(Stage::Delivered) && self.store.merged(near).is_none()
             {
-                self.forget(near);
-                self.enqueue(near);
+                self.restart(near);
             }
         }
     }
@@ -470,12 +533,7 @@ impl GenerationStage {
         let was = self.pinning(col);
         self.priority_index.insert(col, key);
         self.repin(col, was);
-        self.ready.push(Reverse(Ready {
-            distance_sq: key.distance_sq,
-            progress: Progress::Fill,
-            col,
-            candidate: Candidate::Shell,
-        }));
+        self.enqueue_shell(key);
         self.prefetch.push(key);
         self.unscreened.push(col);
     }
@@ -674,7 +732,7 @@ impl GenerationStage {
         let attempts = self.attempts.entry(col).or_default();
         *attempts = attempts.saturating_add(1);
         if *attempts < GENERATION_ATTEMPTS {
-            self.enqueue(col);
+            self.restart(col);
             return;
         }
         self.attempts.remove(&col);
@@ -776,8 +834,7 @@ impl GenerationStage {
             return;
         }
         let Some(merged) = self.store.merged(col).cloned() else {
-            self.forget(col);
-            self.enqueue(col);
+            self.restart(col);
             return;
         };
         let inputs = ctx.terrain.plan_inputs(&ctx.structures);
@@ -1101,8 +1158,8 @@ impl GenerationStage {
             }
             self.answers = answers;
         }
-        self.evict_releasable();
         self.dispatch(step);
+        self.evict_releasable();
         self.retain_plans();
         self.release_attempts();
     }
