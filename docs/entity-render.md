@@ -43,7 +43,7 @@ time, one for each layer of its render controllers (for example the pig body and
 
 | Buffer | Record | Content |
 |---|---|---|
-| `definitions` | 32 B per client entity definition | bone palette size, first palette entry, pose program id, first curve, input count, maximum active bone count |
+| `definitions` | 16 B per client entity definition, at most 4096 | box height, baby scale, lane count of the expand pass |
 | `models` | 64 B per model | bone count, first bone, first cuboid, cuboid count, bound sphere, texture size |
 | `bones` | 48 B per bone | parent index (parents come before children), palette index, pivot, rest rotation, rest scale |
 | `palette_bones` | 16 B per palette entry | channel classes and first channel of the bone in the pose program |
@@ -128,10 +128,8 @@ The CPU writes only the current values, in the tick that changes them.
 | 24 | 4 | walk position, `f32` |
 | 28 | 4 | walk speed, `f32` |
 
-Each page also has an array of 64 `u32` values: the client tick of the tick record of each slot.
-
-The GPU keeps the previous values. It holds a second array of tick records, the previous
-records, with the same layout. The scatter pass of section 4.7 writes each dirty tick record in
+The GPU keeps the previous values. For each slot it holds the current record, the previous record
+and the client tick of the current record, 68 B together. The scatter pass of section 4.7 writes each dirty tick record in
 two steps: it copies the current record of the slot to the previous record, then it writes the
 new current record and its client tick. The CPU never uploads a previous value. The 64 B record
 with both values sent each value twice: 7.7 MB against 3.8 MB per tick for 120,000 moving mobs
@@ -323,19 +321,25 @@ mode. A lane reads the cull record and:
    reservations with a scan and does one `atomicAdd` on the bone arena. A reservation that
    passes the end of the arena or of the visible list makes the mob an impostor when its layers
    have image sets. Else the mob draws nothing;
-8. appends the slot index and the first bone matrix of a full rig to the visible list of its
-   client entity definition, and the slot index of an impostor to the impostor list, each with
-   a scan inside the workgroup.
+8. appends the slot index and the first bone matrix of a full rig to the list of the full rigs,
+   and the slot index of an impostor to the impostor list, each with a scan inside the workgroup.
+   It also counts the full rigs of each client entity definition.
+
+A second pass puts the list of the full rigs in the order of the client entity definitions. The
+start of each definition is the sum of the counts before it. Thus the visible list and the
+instances have the size of the full-rig cap, for any number of definitions.
 
 The pass also writes the dispatch arguments of the next two passes, and the counts of full rigs
 and impostors to a readback buffer.
 
-The height threshold starts at 12 px. The CPU reads the full-rig count back a few frames late,
-from a ring of mapped copies of the counters. When the count is more than the full-rig cap of
-section 6.1, the CPU raises the threshold by the factor `sqrt(count / cap)`, because the
-full-rig count falls with the square of the threshold. When the count is less than 0.8 of the
-cap, the CPU lowers the threshold by the same rule, and never below 12 px. The threshold stops
-at 16384 px, because mobs with the flag `full rig only` can keep the count over the cap.
+The height threshold starts at 12 px. The CPU reads the counters back a few frames late, from a
+ring of mapped copies. The demand is the largest of three ratios: the full rigs to the full-rig
+cap of section 6.1, the bones to the bone arena, and the faces to the face list. The counts
+include the rigs that found no room. When the demand is more than 1, the CPU raises the threshold
+by the factor `sqrt(demand)`, because the full-rig count falls with the square of the threshold.
+When the demand is less than 0.8, the CPU lowers the threshold by the same rule, and never below
+12 px. The threshold stops at 16384 px, because mobs with the flag `full rig only` can keep the
+demand over 1.
 
 The CPU computes the cull radius when a layer, the scale, the script scale or the upside-down
 flag changes. The radius covers the culling volume of `docs/spec/client-entity-render.md`,
@@ -372,9 +376,9 @@ function that `mcrs_molang::wgsl` generates for the definition. A lane:
 7. writes one `mat3x4<f32>` per bone of each active layer (48 B) to the `bone_matrices` buffer,
    from the first bone matrix that the cull reserved.
 
-The bone arena has the size of the full-rig cap, not of the slot count: the cap times the
-largest bone count of a loaded definition with all its layers. For the frog at the native cap,
-that is `75,000 · 16 · 48 B = 58 MB`. With no cap, 300,000 frogs need 230 MB, which is more than
+The bone arena has the size of the full-rig cap, not of the slot count: the cap times 16 bones.
+At the native cap, that is `75,000 · 16 · 48 B = 58 MB`. A rig with more bones takes the share of
+other rigs, so one large model does not lower the cap for all other models. With no cap, 300,000 frogs need 230 MB, which is more than
 the guaranteed binding size of 128 MiB (budget note, section 4.2).
 
 The gbuffer stores no motion today (`gbuffer()` writes zero motion). Thus the pass computes only

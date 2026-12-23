@@ -302,11 +302,11 @@ triangles with edges below 32 px). It needs 64-bit atomics, which the web does n
 
 **Decision.** Each tier has a full-rig cap. The bone arena, the face list and the Compatibility
 bone texture have the size of the cap, not of the slot count. When the full rigs of a frame are
-more than the cap, the cull raises the height threshold of 4.1 for the next frame. The CPU
-computes the threshold from the full-rig count of the last frame, which it reads back a few
-frames late.
+more than the cap, or when they need more bones or faces than the buffers hold, the cull raises
+the height threshold of 4.1 for the next frame. The CPU computes the threshold from the counts of
+the last frame, which it reads back a few frames late.
 
-| Tier | Full-rig cap | Bone arena at the cap, frog, 48 B per bone |
+| Tier | Full-rig cap | Bone arena at the cap, 16 bones for each rig, 48 B per bone |
 |---|---|---|
 | `M` | 75,000 | `75,000 · 16 · 48 = 58 MB` |
 | `D` | 75,000 | 58 MB |
@@ -316,6 +316,10 @@ frames late.
 21,000 for `W`. With no cap, 300,000 frogs need `300,000 · 16 · 48 = 230 MB` of bone matrices.
 That is more than the guaranteed binding size of 128 MiB (S1). A bone texture for the slot count
 in compatibility mode is 4096 × 4096 `rgba32float`, which is 256 MiB.
+
+**Bones for each rig.** The number 16 covers the warden (11 bones), the frog (12) and the pig (14).
+A player has 28 bones, so a crowd of only players gets 42,857 full rigs on `M` and `D`. The arena
+always has room for one rig of the largest size. A large model does not lower the full-rig cap.
 
 **Face list.** The face list is one buffer for all texture arrays. Its size is 96 face records of
 8 B for each full rig of the cap: `75,000 · 96 · 8 = 58 MB` on `M` and `D`, and

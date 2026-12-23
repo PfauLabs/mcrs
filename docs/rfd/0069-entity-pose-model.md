@@ -93,9 +93,8 @@ the log. The game continues.
 - 127 vanilla types need an evaluation in each frame; before, 76 did. A type with a controller that
   changes only on ticks could skip the frames outside a transition. That is not built.
 - The first start needs a connection. Without it the client draws no mob.
-- The memory of the entity instances grows with the number of client entity files. The fourth file
-  added 24.6 MB at 75,000 entities. The change of the entity memory removes this cost.
-- 100,000 pigs show no difference above the noise of the measurement.
+- The GPU time of 100,000 pigs is not known. The first benchmark gave the pigs no animation input,
+  so it did not measure the clips. The original pig has one more cuboid than the old model.
 
 ## Options that we did not take
 
