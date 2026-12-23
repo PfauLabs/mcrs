@@ -15,7 +15,7 @@ use crate::shared_frames::{FrameTarget, SharedAppend, SharedFrame, SharedFrames,
 use crate::traffic::count;
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
-use crate::{Instant, ReceivedPacket, Traffic};
+use crate::{Instant, ReceivedPacket, Traffic, TrafficMeter};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_key_exchange::StreamKeyPair;
@@ -1077,8 +1077,8 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 
     #[must_use]
-    pub fn traffic(&self) -> Traffic {
-        *self.traffic.borrow()
+    pub fn traffic(&self) -> TrafficMeter {
+        TrafficMeter::new(self.traffic.clone())
     }
 
     #[must_use]

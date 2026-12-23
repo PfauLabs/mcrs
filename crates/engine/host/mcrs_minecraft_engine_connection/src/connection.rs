@@ -1,6 +1,8 @@
-use crate::{BridgeTelemetry, DisconnectCause, InboundPacketRate, InboundRateLimit};
+use crate::ended::cause_of;
+use crate::{BridgeTelemetry, InboundPacketRate, InboundRateLimit};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::Bounded;
@@ -58,7 +60,7 @@ impl ServerSideConnection {
         telemetry: &mut BridgeTelemetry,
     ) {
         warn!(conn = ?connection.id(), peer = %self.peer().nearest_addr(), "disconnecting client: {end}");
-        telemetry.disconnects.count(end.into());
+        telemetry.disconnects.count(cause_of(end));
         connection.try_despawn();
     }
 

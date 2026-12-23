@@ -22,6 +22,7 @@ mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_network.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_resource.workspace = true
 tokio.workspace = true

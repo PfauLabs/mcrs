@@ -9,6 +9,24 @@ pub struct Traffic {
     pub framing: Duration,
 }
 
+pub struct TrafficMeter(watch::Receiver<Traffic>);
+
+impl TrafficMeter {
+    pub(crate) fn new(traffic: watch::Receiver<Traffic>) -> Self {
+        Self(traffic)
+    }
+
+    #[must_use]
+    pub fn read(&self) -> Traffic {
+        *self.0.borrow()
+    }
+
+    #[must_use]
+    pub fn is_final(&self) -> bool {
+        self.0.has_changed().is_err()
+    }
+}
+
 pub(crate) fn count(traffic: &watch::Sender<Traffic>, add: impl FnOnce(&mut Traffic)) {
     traffic.send_if_modified(|traffic| {
         add(traffic);

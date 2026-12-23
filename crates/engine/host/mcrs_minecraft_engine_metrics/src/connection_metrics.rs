@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_connection::{Accepting, BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_login::LoginRefusals;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
+use mcrs_minecraft_network::{Traffic, TrafficMeter};
 use mcrs_minecraft_protocol::ConnectionState;
 
 use crate::exporter::CollectMetrics;
@@ -77,11 +78,13 @@ struct Totals {
 }
 
 impl Totals {
-    fn add(&mut self, connection: &ServerSideConnection, queue: Option<&OutboundQueue>) {
-        let traffic = connection.raw.traffic();
+    fn add_traffic(&mut self, traffic: Traffic) {
         self.sent_bytes = self.sent_bytes.saturating_add(traffic.sent_bytes);
         self.received_bytes = self.received_bytes.saturating_add(traffic.received_bytes);
         self.framing = self.framing.saturating_add(traffic.framing);
+    }
+
+    fn add_writing(&mut self, queue: Option<&OutboundQueue>) {
         self.writing = self
             .writing
             .saturating_add(queue.map_or(Duration::ZERO, OutboundQueue::write_time));
@@ -98,7 +101,15 @@ struct VersionRow {
 }
 
 #[derive(Resource, Default)]
-struct ClosedConnections(Vec<VersionRow>);
+struct ClosedConnections {
+    totals: Vec<VersionRow>,
+    closing: Vec<ClosingConnection>,
+}
+
+struct ClosingConnection {
+    version: &'static str,
+    traffic: TrafficMeter,
+}
 
 fn row<'a>(rows: &'a mut Vec<VersionRow>, version: &'static str) -> Option<&'a mut VersionRow> {
     let at = rows
@@ -123,11 +134,17 @@ fn keep_totals(
     connections: Query<(&ServerSideConnection, Option<&OutboundQueue>)>,
     mut closed: ResMut<ClosedConnections>,
 ) {
-    if let Ok((connection, queue)) = connections.get(removed.entity)
-        && let Some(row) = row(&mut closed.0, version(connection))
-    {
-        row.totals.add(connection, queue);
+    let Ok((connection, queue)) = connections.get(removed.entity) else {
+        return;
+    };
+    let version = version(connection);
+    if let Some(row) = row(&mut closed.totals, version) {
+        row.totals.add_writing(queue);
     }
+    closed.closing.push(ClosingConnection {
+        version,
+        traffic: connection.raw.traffic(),
+    });
 }
 
 fn write_connections(
@@ -136,17 +153,31 @@ fn write_connections(
         &ConnectionState,
         Option<&OutboundQueue>,
     )>,
-    closed: Res<ClosedConnections>,
+    mut closed: ResMut<ClosedConnections>,
     mut versions: Local<Vec<VersionRow>>,
     mut page: ResMut<Page>,
 ) {
     versions.clear();
-    versions.extend_from_slice(&closed.0);
+    let ClosedConnections { totals, closing } = &mut *closed;
+    closing.retain(|ended| {
+        let is_final = ended.traffic.is_final();
+        if is_final && let Some(row) = row(totals, ended.version) {
+            row.totals.add_traffic(ended.traffic.read());
+        }
+        !is_final
+    });
+    versions.extend_from_slice(totals);
+    for ended in &*closing {
+        if let Some(row) = row(&mut versions, ended.version) {
+            row.totals.add_traffic(ended.traffic.read());
+        }
+    }
     for (connection, state, queue) in &connections {
         let Some(row) = row(&mut versions, version(connection)) else {
             continue;
         };
-        row.totals.add(connection, queue);
+        row.totals.add_traffic(connection.raw.traffic().read());
+        row.totals.add_writing(queue);
         let count = match state {
             ConnectionState::Game => &mut row.game,
             ConnectionState::Configuration => &mut row.configuration,

@@ -1,5 +1,4 @@
 use mcrs_metrics::labels;
-use mcrs_minecraft_network::EndReason;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DisconnectCause {
@@ -33,19 +32,3 @@ labels!(DisconnectCause {
     IllegalMove => "illegal_move",
     Internal => "internal",
 });
-
-impl From<EndReason> for DisconnectCause {
-    fn from(end: EndReason) -> Self {
-        match end {
-            EndReason::PeerClosed => Self::PeerClosed,
-            EndReason::Io(_) => Self::SocketFailed,
-            EndReason::Frame(_) => Self::MalformedFrame,
-            EndReason::Budget(_) => Self::OverBudget,
-            EndReason::Transform(_) => Self::NotTranslated,
-            EndReason::Timeout => Self::TimedOut,
-            EndReason::UnexpectedKeepAlive => Self::UnexpectedKeepAlive,
-            EndReason::Stalled => Self::Stalled,
-            _ => Self::Internal,
-        }
-    }
-}

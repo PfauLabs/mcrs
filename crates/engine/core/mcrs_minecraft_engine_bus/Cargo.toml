@@ -14,6 +14,7 @@ workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
 bytes.workspace = true
+mcrs_metrics.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_environment.workspace = true
 mcrs_minecraft_environment_key.workspace = true

@@ -51,7 +51,8 @@ pub fn run_pending_flush(world: &mut World) {
 }
 
 use bytes::Bytes;
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, DisconnectCause, PacketKind};
+use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};

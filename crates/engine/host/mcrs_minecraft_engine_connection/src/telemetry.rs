@@ -1,7 +1,7 @@
 use bevy_ecs::resource::Resource;
 use mcrs_metrics::{Tally, labels};
 
-use crate::disconnect_cause::DisconnectCause;
+use mcrs_minecraft_engine_bus::DisconnectCause;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PacketKind {

@@ -15,6 +15,7 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_metrics.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
