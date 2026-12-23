@@ -1238,6 +1238,20 @@ empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not use a save with an unreadable column at the world spawn.
 
+### PLD-DEV-011: A respawn does not wait for the spawn columns
+
+- **Rule:** PLD-RSP-007.
+- **Reference:** the tick of the respawn request waits for the columns.
+- **Behavior:** when the server does not hold the columns of the spawn placement, the respawn
+  completes at the bottom centre of `S`. This is the same in the dimension of the player and in
+  another dimension. The player loads the columns from there. When the columns are ready, the server
+  does the spawn placement and sends a second position to the client.
+- **Reason:** the tick never waits for a column. The spawn placement without the columns puts the
+  player inside the terrain.
+- **Visible to the client:** yes. The client gets two positions.
+- **Bug reference:** `none`.
+- **Test:** a differential test compares the last position of the respawn.
+
 ## 12. Unresolved
 
 

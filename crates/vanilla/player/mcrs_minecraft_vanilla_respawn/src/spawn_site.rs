@@ -86,10 +86,10 @@ impl SpawnSite<'_, '_> {
         let saved = self.saved.as_deref();
         let target = self.respawn_dimension(saved)?;
         let spawn = spawn_block(saved);
-        let (translation, search) = if self.is_own(target) {
-            (self.adjusted(spawn), SpawnSearch::Done)
-        } else {
-            (lower_face_centre(spawn), SpawnSearch::InTarget)
+        let placed = self.is_own(target).then(|| self.placement()).flatten();
+        let (translation, search) = match placed {
+            Some(translation) => (translation, SpawnSearch::Done),
+            None => (lower_face_centre(spawn), SpawnSearch::InTarget),
         };
         Some(Respawn {
             dimension: target.label,
@@ -109,14 +109,13 @@ impl SpawnSite<'_, '_> {
         if !self.is_own(target) {
             return ArrivedSpawn::Elsewhere;
         }
-        if !self.is_loaded() {
-            return ArrivedSpawn::Waiting;
-        }
-        let spawn = spawn_block(saved);
-        ArrivedSpawn::At(Transform {
-            translation: self.adjusted(spawn),
-            rotation: spawn_rotation(saved),
-        })
+        self.placement()
+            .map_or(ArrivedSpawn::Waiting, |translation| {
+                ArrivedSpawn::At(Transform {
+                    translation,
+                    rotation: spawn_rotation(saved),
+                })
+            })
     }
 
     pub(crate) fn join_hold(&self) -> HotTicket {
@@ -151,8 +150,8 @@ impl SpawnSite<'_, '_> {
         }
     }
 
-    pub(crate) fn join_position(&self) -> Option<DVec3> {
-        self.is_loaded()
+    pub(crate) fn placement(&self) -> Option<DVec3> {
+        (self.default_mode() == GameMode::Spectator || self.is_loaded())
             .then(|| self.adjusted(spawn_block(self.saved.as_deref())))
     }
 
@@ -183,10 +182,6 @@ impl SpawnSite<'_, '_> {
             None => found.key == OVERWORLD,
         });
         wanted.or_else(|| running.iter().find(|found| found.key == OVERWORLD))
-    }
-
-    pub(crate) fn join_reads_columns(&self) -> bool {
-        self.default_mode() != GameMode::Spectator
     }
 
     fn default_mode(&self) -> GameMode {

@@ -102,13 +102,13 @@ pub(crate) fn place_preparations(
     distance: Res<JoinDistance>,
     mut tickets: MessageWriter<ColumnTicket>,
 ) {
-    let searches = store.is_some_and(|store| store.generates()) && site.join_reads_columns();
+    let searches = store.is_some_and(|store| store.generates());
     for (mut preparation, mut hold) in &mut preparations {
         let Stage::Placing(rotation) = preparation.stage else {
             continue;
         };
         let found = if searches {
-            site.join_position()
+            site.placement()
         } else {
             Some(site.spawn_centre())
         };

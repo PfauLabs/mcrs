@@ -100,7 +100,9 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
             VanillaRespawnPlugin::default(),
         ));
         let mut server = PlayServer::start(app, &[(PLAYER, 2)], 0);
-        load_stone_column(&mut server);
+        for (x, z) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
+            load_stone_column_at(&mut server, x, z);
+        }
         let (anchor, _) = server.join(PLAYER, "player");
         let _ = server.ticks_all(5);
         let session = server.session_of(anchor).unwrap();
