@@ -10,7 +10,8 @@ use mcrs_minecraft_entity_visual::{
     SyncedData, TickRun,
 };
 use mcrs_minecraft_entity_visual_frame::{
-    ArmSwing, EntityLight, RenderInputs, RenderInputsQuery, SleepingBed, TickVelocity, WardenEvents,
+    ArmSwing, EntityLight, FrameValues, RenderInputs, RenderInputsQuery, SleepingBed, TickVelocity,
+    WardenEvents,
 };
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::Equippable;
@@ -31,7 +32,7 @@ use crate::player_skin::{PlayerModel, SkinSlot};
 use crate::slot_upload::{Freshness, SlotArena};
 use mcrs_minecraft_entity_library::{
     CULL_FULL_RIG_ONLY, CULL_VALID, CullRecord, FrameQueries, InputFrame, MAX_LAYERS, STATE_BABY,
-    STATE_DYING, STATE_STOPPED, TickRecord, f16_up, input_record,
+    STATE_DYING, STATE_STOPPED, TickRecord, VariantInfo, f16_up, input_record,
 };
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
@@ -379,6 +380,21 @@ struct LayerWriters<'a, 'w, 's> {
     written_properties: &'a mut Vec<Option<u64>>,
 }
 
+fn frame_queries<'a>(
+    assets: &EntityAssets,
+    frame: &'a FrameValues,
+    variant: Option<VariantInfo>,
+    properties: TickProperties<'a>,
+) -> FrameQueries<'a> {
+    FrameQueries {
+        frame,
+        variant: variant.map(|variant| variant.entry(frame.baby)),
+        properties: properties.held,
+        climate: assets.pack.climate,
+        age: properties.age,
+    }
+}
+
 fn write_entity_layers(
     writers: &mut LayerWriters<'_, '_, '_>,
     (row, slot, model, skin, properties, run, inputs): QueryItem<'_, '_, LayerInputs>,
@@ -396,15 +412,11 @@ fn write_entity_layers(
     let variant = assets.variant(inputs.entity.kind, data.variant);
     let look = GameLook::of(inputs.entity.kind, variant, model.copied(), skin.copied());
     let frame = inputs.frame(1.0);
-    let source = FrameQueries {
-        frame: &frame,
-        variant: variant.map(|variant| variant.entry(data.baby)),
-        time_of_day: 0.0,
-        in_water: false,
-        properties,
-        climate: assets.pack.climate,
+    let properties = TickProperties {
+        held: properties,
         age: tick_age(run, inputs.age),
     };
+    let source = frame_queries(assets, &frame, variant, properties);
     let vm = &mut *writers.vm;
     let animation = if let Some(animation) = animation {
         animation
@@ -467,10 +479,6 @@ fn write_entity_layers(
         state.input = slot.slot;
     }
     writers.arena.write_state(slot.slot, state);
-    let properties = TickProperties {
-        held: properties,
-        age: tick_age(run, inputs.age),
-    };
     if let Some(read) = assets.layer_properties(slot.definition, properties) {
         let at = slot.slot as usize;
         if writers.written_properties.len() <= at {
@@ -629,30 +637,20 @@ struct AnimationWriters<'a> {
 
 fn update_animation(
     writers: &mut AnimationWriters<'_>,
-    slot: &EntitySlot,
-    animation: &mut CpuAnimation,
-    recorded: Option<&RecordedClips>,
-    run: &TickRun,
-    properties: Option<&EntityProperties>,
-    inputs: RenderInputs<'_>,
+    (_, slot, mut animation, recorded, run, properties, inputs): QueryItem<'_, '_, InputRows>,
 ) {
     let assets = writers.assets;
     let Some(entity) = assets.pack.entities.get(usize::from(slot.definition)) else {
         return;
     };
+    let inputs = RenderInputs::from(inputs);
     let frame = inputs.frame(run.partial_tick(writers.clock.partial_tick));
-    let variant = assets
-        .variant(inputs.entity.kind, inputs.data.variant)
-        .map(|variant| variant.entry(frame.baby));
-    let source = FrameQueries {
-        frame: &frame,
-        variant,
-        time_of_day: 0.0,
-        in_water: false,
-        properties,
-        climate: assets.pack.climate,
+    let variant = assets.variant(inputs.entity.kind, inputs.data.variant);
+    let properties = TickProperties {
+        held: properties,
         age: tick_age(run, inputs.age),
     };
+    let source = frame_queries(assets, &frame, variant, properties);
     animation
         .0
         .update(&entity.rig, writers.vm, frame.clock, &source);
@@ -686,76 +684,33 @@ pub(crate) fn update_animations(
         clock: *clock,
         vm: &mut vm.vm,
     };
-    for (entity, slot, mut animation, recorded, run, properties, inputs) in &mut queries.p0() {
+    for row in &mut queries.p0() {
         if rebuilt
-            || *run == TickRun::Ticks
-            || animation.0.is_unsettled()
-            || dirty_frame.contains(entity)
+            || *row.4 == TickRun::Ticks
+            || row.2.0.is_unsettled()
+            || dirty_frame.contains(row.0)
         {
-            update_animation(
-                &mut writers,
-                slot,
-                &mut animation,
-                recorded,
-                run,
-                properties,
-                RenderInputs::from(inputs),
-            );
+            update_animation(&mut writers, row);
         }
     }
     if rebuilt {
-        for (_, slot, mut animation, recorded, run, properties, inputs) in &mut queries.p2() {
-            update_animation(
-                &mut writers,
-                slot,
-                &mut animation,
-                recorded,
-                run,
-                properties,
-                RenderInputs::from(inputs),
-            );
+        for row in &mut queries.p2() {
+            update_animation(&mut writers, row);
         }
     } else {
-        for (_, slot, mut animation, recorded, run, properties, inputs) in &mut queries.p1() {
-            update_animation(
-                &mut writers,
-                slot,
-                &mut animation,
-                recorded,
-                run,
-                properties,
-                RenderInputs::from(inputs),
-            );
+        for row in &mut queries.p1() {
+            update_animation(&mut writers, row);
         }
     }
     for entity in removed_properties.read() {
-        if let Ok((_, slot, mut animation, recorded, run, properties, inputs)) =
-            queries.p0().get_mut(entity)
-        {
-            if !animation.is_changed() {
-                update_animation(
-                    &mut writers,
-                    slot,
-                    &mut animation,
-                    recorded,
-                    run,
-                    properties,
-                    RenderInputs::from(inputs),
-                );
+        if let Ok(row) = queries.p0().get_mut(entity) {
+            if !row.2.is_changed() {
+                update_animation(&mut writers, row);
             }
-        } else if let Ok((_, slot, mut animation, recorded, run, properties, inputs)) =
-            queries.p2().get_mut(entity)
-            && !animation.is_changed()
+        } else if let Ok(row) = queries.p2().get_mut(entity)
+            && !row.2.is_changed()
         {
-            update_animation(
-                &mut writers,
-                slot,
-                &mut animation,
-                recorded,
-                run,
-                properties,
-                RenderInputs::from(inputs),
-            );
+            update_animation(&mut writers, row);
         }
     }
 }

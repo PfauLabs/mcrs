@@ -18,8 +18,6 @@ pub struct VariantEntry {
 pub struct FrameQueries<'a> {
     pub frame: &'a FrameValues,
     pub variant: Option<VariantEntry>,
-    pub time_of_day: f32,
-    pub in_water: bool,
     pub properties: Option<&'a EntityProperties>,
     pub climate: Option<PropertyId>,
     pub age: Option<u32>,
@@ -46,14 +44,13 @@ impl QuerySource for FrameQueries<'_> {
         let value = match query {
             EntityQuery::LifeTime => Value::Number(frame.clock / TICKS_PER_SECOND),
             EntityQuery::FrameAlpha => Value::Number(frame.partial_tick),
-            EntityQuery::TimeOfDay => Value::Number(self.time_of_day),
             EntityQuery::ModifiedDistanceMoved => Value::Number(frame.walk.position),
             EntityQuery::ModifiedMoveSpeed => Value::Number(frame.walk.speed),
             EntityQuery::GroundSpeed => Value::Number(frame.ground_speed as f32),
             EntityQuery::VerticalSpeed => Value::Number(frame.vertical_speed as f32),
             EntityQuery::IsMoving => Self::flag(frame.moving),
             EntityQuery::IsOnGround => Self::flag(frame.on_ground),
-            EntityQuery::IsInWater => Self::flag(frame.in_water || self.in_water),
+            EntityQuery::IsInWater => Self::flag(frame.in_water),
             EntityQuery::IsRiding => Self::flag(frame.riding),
             EntityQuery::HasRider => Self::flag(frame.has_rider),
             EntityQuery::TargetXRotation | EntityQuery::HeadXRotation(Some(0)) => {
