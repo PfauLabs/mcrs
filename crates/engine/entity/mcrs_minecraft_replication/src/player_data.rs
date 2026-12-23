@@ -23,8 +23,6 @@ pub enum PlayerData {
         recipients: SwingRecipients,
     },
     Signal(MobSignal),
-    Hide,
-    Show,
 }
 
 #[derive(Clone, Debug, PartialEq)]

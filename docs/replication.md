@@ -157,7 +157,7 @@ A cell does not build packets. At the end of a tick, a cell publishes one batch 
 ```rust
 pub struct TileDeltas { pub tick: Tick, pub tiles: Vec<TileDelta> }                      // by TileKey
 pub struct TileDelta { pub tile: TileKey, pub count: u32, pub events: Vec<EntityEvent> } // by EntityId
-pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, Leave { to: TileKey }, Despawn, Effect(..) }
+pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, Leave { to: TileKey }, Hide, Show, Despawn, Effect(..) }
 ```
 
 - The cell publishes only subjects that changed: a new transform, a spawn, a despawn, a move to
@@ -166,7 +166,11 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   entity, so it has no row move and no separate mob path. The publisher derives the tile
   crossing of each entity from its position (`Assigned`, `PublishedTile` and `Departures` of
   `mcrs_minecraft_engine_entity_motion_replication`).
-- `count` is the number of subjects in the tile. The Muxer uses it for the cap and the track
+- `Hide` removes a subject from the ranks of its tile, and `Show` puts it back. Only the Muxer
+  knows which subjects are hidden. A hidden subject has no rank and does not count for the cap.
+  The cell still publishes its moves and its tile crossings, because a hidden player is also a
+  viewer.
+- `count` is the number of subjects in the tile that are not hidden. The Muxer uses it for the cap and the track
   radius, and does not read the events for that.
 - All other entity packets become events of the tile: equipment, animation, sound, passengers,
   damage. An entity packet outside the tile delta brings back the encode for each viewer.

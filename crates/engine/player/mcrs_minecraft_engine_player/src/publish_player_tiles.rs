@@ -172,11 +172,11 @@ fn publish_visibility(
     id: EntityId,
     visibility: Visibility,
 ) {
-    let data = match visibility {
-        Visibility::Shown => PlayerData::Show,
-        Visibility::Hidden => PlayerData::Hide,
+    let event = match visibility {
+        Visibility::Shown => EntityEvent::Show,
+        Visibility::Hidden => EntityEvent::Hide,
     };
-    events.push(tile, id, EntityEvent::Data(data.into()));
+    events.push(tile, id, event);
 }
 
 fn stored_attributes(attributes: &Attributes) -> Vec<AttributeState> {

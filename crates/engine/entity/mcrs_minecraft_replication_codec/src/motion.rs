@@ -71,6 +71,13 @@ impl Motion {
         }
     }
 
+    pub(crate) fn restart(&mut self, tick: u64) {
+        if let Some(latest) = self.latest().copied() {
+            *self = Self::new(&latest, tick);
+            self.refresh();
+        }
+    }
+
     pub(crate) fn encode(
         &mut self,
         id: VarInt,

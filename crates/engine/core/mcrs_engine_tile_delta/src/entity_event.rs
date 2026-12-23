@@ -8,6 +8,8 @@ pub enum EntityEvent<D> {
     Data(D),
     Enter { from: TileKey },
     Leave { to: TileKey },
+    Hide,
+    Show,
     Despawn,
 }
 

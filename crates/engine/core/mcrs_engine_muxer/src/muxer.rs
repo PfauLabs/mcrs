@@ -22,6 +22,7 @@ pub struct Muxer<C> {
     tile_width: NonZeroU32,
     tiles: BTreeMap<TileKey, TileStream>,
     homes: BTreeMap<EntityId, TileKey>,
+    hidden: BTreeSet<EntityId>,
     viewers: BTreeMap<ViewerId, Viewer>,
     loose: Vec<ViewerBytes>,
     owed: Vec<ViewerBytes>,
@@ -64,6 +65,14 @@ struct TileTier {
     tier: Tier,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Passage {
+    Appears,
+    Vanishes,
+    Stays,
+    Unseen,
+}
+
 struct Membership {
     tile: TileKey,
     before: Vec<EntityId>,
@@ -94,6 +103,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             tile_width,
             tiles: BTreeMap::new(),
             homes: BTreeMap::new(),
+            hidden: BTreeSet::new(),
             viewers: BTreeMap::new(),
             loose: Vec::new(),
             owed: Vec::new(),
@@ -248,22 +258,22 @@ impl<C: ReplicationCodec> Muxer<C> {
         let mut planned_events = false;
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
-            let range = match event {
-                EntityEvent::Spawn(_) | EntityEvent::Enter { .. } => {
-                    self.ranges.get(&subject).copied().or_else(|| {
-                        self.codec
-                            .tracking_range(subject)
-                            .map(|range| range.min(MAX_RANGE))
-                    })
-                }
-                EntityEvent::Leave { .. } | EntityEvent::Despawn => stream
+            let passage = passage(&mut self.hidden, subject, event);
+            let range = match passage {
+                Passage::Unseen => continue,
+                Passage::Appears => self.ranges.get(&subject).copied().or_else(|| {
+                    self.codec
+                        .tracking_range(subject)
+                        .map(|range| range.min(MAX_RANGE))
+                }),
+                Passage::Vanishes => stream
                     .range_of(subject)
                     .or_else(|| self.ranges.get(&subject).copied()),
-                EntityEvent::Move(_) | EntityEvent::Data(_) => stream.range_of(subject),
+                Passage::Stays => stream.range_of(subject),
             };
             if let Some(range) = range {
-                match event {
-                    EntityEvent::Spawn(_) | EntityEvent::Enter { .. } => {
+                match passage {
+                    Passage::Appears => {
                         stream.insert_ranged(subject, range);
                         self.homes.insert(subject, tile);
                         self.ranges.insert(subject, range);
@@ -279,7 +289,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                         });
                         touch.crossed.push(subject);
                     }
-                    EntityEvent::Leave { .. } | EntityEvent::Despawn => {
+                    Passage::Vanishes => {
                         stream.remove_ranged(subject);
                         if self.homes.get(&subject) == Some(&tile) {
                             self.homes.remove(&subject);
@@ -289,26 +299,28 @@ impl<C: ReplicationCodec> Muxer<C> {
                         }
                         touch.crossed.push(subject);
                     }
-                    EntityEvent::Move(_) => touch.moved.push(subject),
-                    EntityEvent::Data(_) => {}
+                    Passage::Stays if matches!(event, EntityEvent::Move(_)) => {
+                        touch.moved.push(subject);
+                    }
+                    Passage::Stays | Passage::Unseen => {}
                 }
                 continue;
             }
             planned_events = true;
-            match event {
-                EntityEvent::Spawn(_) | EntityEvent::Enter { .. } => {
+            match passage {
+                Passage::Appears => {
                     before.get_or_insert_with(|| stream.subjects.to_vec());
                     stream.insert(subject);
                     self.homes.insert(subject, tile);
                 }
-                EntityEvent::Leave { .. } | EntityEvent::Despawn => {
+                Passage::Vanishes => {
                     before.get_or_insert_with(|| stream.subjects.to_vec());
                     stream.remove(subject);
                     if self.homes.get(&subject) == Some(&tile) {
                         self.homes.remove(&subject);
                     }
                 }
-                EntityEvent::Move(_) | EntityEvent::Data(_) => continue,
+                Passage::Stays | Passage::Unseen => continue,
             }
             crossed.push(subject);
         }
@@ -638,6 +650,31 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 }
 
+fn passage<D>(
+    hidden: &mut BTreeSet<EntityId>,
+    subject: EntityId,
+    event: &EntityEvent<D>,
+) -> Passage {
+    match event {
+        EntityEvent::Hide => {
+            hidden.insert(subject);
+            Passage::Vanishes
+        }
+        EntityEvent::Show => {
+            hidden.remove(&subject);
+            Passage::Appears
+        }
+        EntityEvent::Despawn => {
+            hidden.remove(&subject);
+            Passage::Vanishes
+        }
+        EntityEvent::Leave { .. } => Passage::Vanishes,
+        _ if hidden.contains(&subject) => Passage::Unseen,
+        EntityEvent::Spawn(_) | EntityEvent::Enter { .. } => Passage::Appears,
+        EntityEvent::Move(_) | EntityEvent::Data(_) => Passage::Stays,
+    }
+}
+
 fn wanted(
     tiles: &BTreeMap<TileKey, TileStream>,
     homes: &BTreeMap<EntityId, TileKey>,
@@ -956,6 +993,59 @@ mod tests {
             moved, 96,
             "the viewer gets the moves of layers 0 and 1 only"
         );
+    }
+
+    #[test]
+    fn hidden_subjects_take_no_place_of_the_visible_ones() {
+        const HIDDEN: u64 = 500;
+        const NEXT: TileKey = TileKey::new(1, 0, 0);
+        let mut muxer = muxer();
+        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
+        let spawns = (1..=HIDDEN)
+            .flat_map(|subject| {
+                [
+                    event(subject, EntityEvent::Spawn(())),
+                    event(subject, EntityEvent::Hide),
+                ]
+            })
+            .chain((501..=520).map(|subject| event(subject, EntityEvent::Spawn(()))))
+            .collect();
+        publish(&mut muxer, 0, at(ORIGIN, spawns));
+        assert_eq!(
+            held_by(&text(&mut muxer)[&1], "bundle "),
+            (501..=520).collect(),
+            "the viewer holds every visible subject and no hidden one"
+        );
+
+        let crossing = vec![
+            TileDelta {
+                tile: ORIGIN,
+                events: vec![event(7, EntityEvent::Leave { to: NEXT })],
+            },
+            TileDelta {
+                tile: NEXT,
+                events: vec![
+                    event(7, EntityEvent::Enter { from: ORIGIN }),
+                    event(7, EntityEvent::Move(())),
+                ],
+            },
+        ];
+        publish(&mut muxer, 2, crossing);
+        assert_eq!(
+            text(&mut muxer),
+            BTreeMap::new(),
+            "a hidden subject stays hidden in the next tile"
+        );
+
+        publish(&mut muxer, 4, at(NEXT, vec![event(7, EntityEvent::Show)]));
+        assert_eq!(
+            held_by(&text(&mut muxer)[&1], "bundle "),
+            BTreeSet::from([7]),
+            "a shown subject spawns in the tile where it stands"
+        );
+
+        publish(&mut muxer, 6, at(NEXT, vec![event(7, EntityEvent::Hide)]));
+        assert_eq!(text(&mut muxer), BTreeMap::from([(1, "remove 7;".into())]));
     }
 
     const RANGE: u32 = 160;
