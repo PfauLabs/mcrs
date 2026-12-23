@@ -29,4 +29,4 @@ pub use crate::upstream::Upstream;
 pub use crate::velocity::{
     EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardingSecret, forwarding_query,
 };
-pub use crate::webtransport::WebTransportListening;
+pub use crate::webtransport::WebTransportEndpoint;

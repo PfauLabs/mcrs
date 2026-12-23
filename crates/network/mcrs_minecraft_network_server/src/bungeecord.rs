@@ -19,14 +19,11 @@ pub enum BungeeCordTrust {
     Unverified,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ForwardedClient {
-    pub(crate) address: IpAddr,
-    pub(crate) identity: ForwardedIdentity,
-}
-
 impl BungeeCordTrust {
-    pub(crate) fn check(&self, host: &str) -> Result<ForwardedClient, ForwardingRefusal> {
+    pub(crate) fn check(
+        &self,
+        host: &str,
+    ) -> Result<(IpAddr, ForwardedIdentity), ForwardingRefusal> {
         let HostFields {
             address,
             id,
@@ -46,10 +43,7 @@ impl BungeeCordTrust {
         let address = read_address(address).ok_or(ForwardingRefusal::Malformed)?;
         let id = read_id(id).ok_or(ForwardingRefusal::Malformed)?;
         check_properties(&properties).map_err(|_| ForwardingRefusal::Malformed)?;
-        Ok(ForwardedClient {
-            address,
-            identity: ForwardedIdentity { id, properties },
-        })
+        Ok((address, ForwardedIdentity { id, properties }))
     }
 }
 
@@ -177,7 +171,7 @@ mod tests {
     const A: &str = "203.0.113.7";
     const I: &str = "11111111222243338444555555555555";
 
-    type Outcome = Result<ForwardedClient, ForwardingRefusal>;
+    type Outcome = Result<(IpAddr, ForwardedIdentity), ForwardingRefusal>;
     const CONNECT: Outcome = Err(ForwardingRefusal::NoForwardedData);
     const UNVERIFIED: Outcome = Err(ForwardingRefusal::Unverified);
     const MALFORMED: Outcome = Err(ForwardingRefusal::Malformed);
@@ -198,11 +192,11 @@ mod tests {
         }
     }
 
-    fn client(address: &str, properties: Vec<Property>) -> ForwardedClient {
-        ForwardedClient {
-            address: address.parse().unwrap(),
-            identity: ForwardedIdentity { id: ID, properties },
-        }
+    fn client(address: &str, properties: Vec<Property>) -> (IpAddr, ForwardedIdentity) {
+        (
+            address.parse().unwrap(),
+            ForwardedIdentity { id: ID, properties },
+        )
     }
 
     fn signed_skin() -> Property {

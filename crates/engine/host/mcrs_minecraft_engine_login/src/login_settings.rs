@@ -29,8 +29,7 @@ impl Default for LoginSettings {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum LoginConfigError {
+pub(crate) enum LoginConfigError {
     ForwardingWithOnlineMode,
 }
 
@@ -49,7 +48,7 @@ impl fmt::Display for LoginConfigError {
 impl core::error::Error for LoginConfigError {}
 
 impl LoginSettings {
-    pub fn check_forwarding(&self, forwarding_on: bool) -> Result<(), LoginConfigError> {
+    pub(crate) fn check_forwarding(&self, forwarding_on: bool) -> Result<(), LoginConfigError> {
         if forwarding_on && self.online_mode {
             return Err(LoginConfigError::ForwardingWithOnlineMode);
         }

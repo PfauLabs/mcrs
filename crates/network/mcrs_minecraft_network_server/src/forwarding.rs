@@ -8,6 +8,7 @@ use crate::bungeecord::BungeeCordTrust;
 use crate::velocity::ForwardingSecret;
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub enum Forwarding {
     Velocity(ForwardingSecret),
     BungeeCord(BungeeCordTrust),
@@ -23,9 +24,8 @@ pub struct ForwardedIdentity {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ForwardedPlayer {
     pub address: IpAddr,
-    pub id: Uuid,
     pub name: String,
-    pub properties: Vec<Property>,
+    pub identity: ForwardedIdentity,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

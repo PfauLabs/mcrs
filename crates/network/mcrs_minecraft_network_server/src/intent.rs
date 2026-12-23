@@ -1,5 +1,5 @@
 use crate::accept_outcome::AcceptOutcome;
-use crate::bungeecord::{BungeeCordTrust, ForwardedClient};
+use crate::bungeecord::BungeeCordTrust;
 use crate::forwarding::ForwardedIdentity;
 use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
@@ -7,12 +7,11 @@ use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
 use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection};
 use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
-use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::PingRequest;
 use mcrs_minecraft_protocol::status::PongResponse;
-use mcrs_minecraft_protocol::{Bounded, ConnectionState, Decode, Packet, PacketSide, VarInt};
+use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol::{EndpointProfile, configuration, game};
 use mcrs_minecraft_text::Text;
 use std::net::SocketAddr;
@@ -136,35 +135,6 @@ async fn close_gracefully<S: ByteStream>(io: PacketIo<S>) {
     }
 }
 
-const BUNGEECORD_HOST_LIMIT: usize = 4096;
-
-#[derive(Debug)]
-struct BungeeCordHandshake<'a> {
-    protocol_version: VarInt,
-    host: Bounded<&'a str, BUNGEECORD_HOST_LIMIT>,
-    intent: Intent,
-}
-
-impl<'a> Decode<'a> for BungeeCordHandshake<'a> {
-    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_protocol::Result<Self> {
-        let protocol_version = VarInt::decode(r)?;
-        let host = Bounded::decode(r)?;
-        let _port = u16::decode(r)?;
-        Ok(Self {
-            protocol_version,
-            host,
-            intent: Intent::decode(r)?,
-        })
-    }
-}
-
-impl Packet for BungeeCordHandshake<'_> {
-    const ID: i32 = ServerboundHandshake::ID;
-    const NAME: &'static str = ServerboundHandshake::NAME;
-    const SIDE: PacketSide = ServerboundHandshake::SIDE;
-    const STATE: ConnectionState = ServerboundHandshake::STATE;
-}
-
 pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
     settings: IntentSettings<X>,
     mut io: PacketIo<S>,
@@ -176,7 +146,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
         let handshake = io.recv_packet::<BungeeCordHandshake>().await?;
         (
             handshake.protocol_version,
-            handshake.host.0,
+            handshake.server_address.0,
             handshake.intent,
         )
     } else {
@@ -225,7 +195,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
             };
             let (peer, identity) = match settings.bungeecord.as_ref().map(|trust| trust.check(host))
             {
-                Some(Ok(ForwardedClient { address, identity })) => (
+                Some(Ok((address, identity))) => (
                     Peer::Known(SocketAddr::new(address, peer.nearest_addr().port())),
                     Some(identity),
                 ),

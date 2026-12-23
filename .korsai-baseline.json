@@ -2768,11 +2768,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_profile::profile_error::MAX_PROPERTIES",
-      "fingerprint": "b83f3dff0c1debee"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_protocol::common::MAX_CLICK_PAYLOAD",
       "fingerprint": "7ab721b8117e1412"
     },
@@ -5685,11 +5680,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_column_lifecycle::trace::forget",
       "fingerprint": "c836dba6bb96289b"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_connection::network_plugin::WebTransportEndpoint::certificate_hash_hex",
-      "fingerprint": "ef619cbb23c94cdc"
     },
     {
       "rule": "unwired-code",

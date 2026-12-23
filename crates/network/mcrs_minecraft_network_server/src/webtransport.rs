@@ -20,9 +20,17 @@ use wtransport::stream::BiStream;
 use wtransport::{Connection, Endpoint, Identity, RecvStream, SendStream, ServerConfig};
 
 #[derive(Clone, Copy, Debug)]
-pub struct WebTransportListening {
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+pub struct WebTransportEndpoint {
     pub address: SocketAddr,
     pub certificate_hash: [u8; 32],
+}
+
+impl WebTransportEndpoint {
+    #[must_use]
+    pub fn certificate_hash_hex(&self) -> String {
+        certificate_hash_to_hex(&self.certificate_hash)
+    }
 }
 
 pub(crate) struct SessionStream<S> {
@@ -76,7 +84,7 @@ impl ByteStream for SessionStream<BiStream> {
 
 pub(crate) fn bind(
     address: SocketAddr,
-) -> Result<(Endpoint<Server>, WebTransportListening), ListenError> {
+) -> Result<(Endpoint<Server>, WebTransportEndpoint), ListenError> {
     let identity = Identity::self_signed(["localhost", "127.0.0.1", "::1"])?;
     let certificate_hash = *identity
         .certificate_chain()
@@ -90,16 +98,16 @@ pub(crate) fn bind(
         .with_identity(identity)
         .build();
     let endpoint = Endpoint::server(config)?;
-    let address = endpoint.local_addr()?;
-    let hex = certificate_hash_to_hex(&certificate_hash);
-    info!("WebTransport listening on {address} (certificate hash {hex})");
-    Ok((
-        endpoint,
-        WebTransportListening {
-            address,
-            certificate_hash,
-        },
-    ))
+    let published = WebTransportEndpoint {
+        address: endpoint.local_addr()?,
+        certificate_hash,
+    };
+    info!(
+        "WebTransport listening on {} (certificate hash {})",
+        published.address,
+        published.certificate_hash_hex()
+    );
+    Ok((endpoint, published))
 }
 
 pub(crate) async fn start_accept_loop<X: TransformSelector>(
@@ -154,4 +162,20 @@ async fn handle_session<X: TransformSelector>(
     let stream = BiStream::join(session.accept_bi().await?);
     let io = PacketIo::new(SessionStream { stream, session });
     handle_intent(intent, io, Peer::Known(remote_addr), None).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcrs_minecraft_network::certificate_hash_from_hex;
+
+    #[test]
+    fn a_published_certificate_hash_round_trips_through_its_hex() {
+        let endpoint = WebTransportEndpoint {
+            address: "127.0.0.1:25565".parse().unwrap(),
+            certificate_hash: std::array::from_fn(|i| (i * 7 + 3) as u8),
+        };
+        let parsed = certificate_hash_from_hex(&endpoint.certificate_hash_hex()).unwrap();
+        assert_eq!(parsed, endpoint.certificate_hash);
+    }
 }

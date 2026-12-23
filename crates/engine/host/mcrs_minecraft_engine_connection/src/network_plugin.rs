@@ -8,10 +8,10 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::{KeepAliveSource, certificate_hash_to_hex};
+use mcrs_minecraft_network::KeepAliveSource;
 use mcrs_minecraft_network_server::{
-    AcceptOutcomes, AcceptedConnection, BungeeCordTrust, DisconnectTexts, ListenError,
-    ListenSettings, Upstream, default_favicon, listen,
+    AcceptOutcomes, AcceptedConnection, DisconnectTexts, Forwarding, ListenError, ListenSettings,
+    Upstream, default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
@@ -31,8 +31,7 @@ pub struct NetworkPlugin {
     pub enable_status: bool,
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
-    pub per_ip_accept_limit: bool,
-    pub bungeecord: Option<BungeeCordTrust>,
+    pub forwarding: Option<Forwarding>,
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
@@ -51,8 +50,7 @@ impl Default for NetworkPlugin {
             enable_status: true,
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
-            per_ip_accept_limit: true,
-            bungeecord: None,
+            forwarding: None,
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
@@ -62,12 +60,6 @@ impl Default for NetworkPlugin {
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct BoundAddress(pub SocketAddr);
-
-#[derive(Resource, Clone, Copy, Debug)]
-pub struct WebTransportEndpoint {
-    pub address: SocketAddr,
-    pub certificate_hash: [u8; 32],
-}
 
 #[derive(Resource)]
 pub struct Accepting(watch::Receiver<AcceptOutcomes>);
@@ -86,12 +78,6 @@ impl NetworkRuntime {
     #[must_use]
     pub fn handle(&self) -> &Handle {
         self.0.handle()
-    }
-}
-
-impl WebTransportEndpoint {
-    pub fn certificate_hash_hex(&self) -> String {
-        certificate_hash_to_hex(&self.certificate_hash)
     }
 }
 
@@ -122,8 +108,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             accepts_transfers: plugin.accepts_transfers,
             hide_online_players: plugin.hide_online_players,
             enable_status: plugin.enable_status,
-            per_ip_accept_limit: plugin.per_ip_accept_limit,
-            bungeecord: plugin.bungeecord.clone(),
+            forwarding: plugin.forwarding.clone(),
             upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
@@ -137,6 +122,9 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     app.insert_resource(BoundAddress(listening.address));
     app.insert_resource(Accepting(listening.outcomes));
     app.insert_resource(plugin.rate_limit);
+    if let Some(forwarding) = plugin.forwarding.clone() {
+        app.insert_resource(forwarding);
+    }
     insert_status(app, listening.status);
     app.add_systems(
         Update,
@@ -145,10 +133,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             .in_set(NetworkSet::RefreshStatus),
     );
     if let Some(webtransport) = listening.webtransport {
-        app.insert_resource(WebTransportEndpoint {
-            address: webtransport.address,
-            certificate_hash: webtransport.certificate_hash,
-        });
+        app.insert_resource(webtransport);
     }
 
     let mut pending = Some(listening.accept);
@@ -210,20 +195,4 @@ fn spawn_new_raw_connections(world: &mut World) {
             }
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use mcrs_minecraft_network::certificate_hash_from_hex;
-
-    #[test]
-    fn a_published_certificate_hash_round_trips_through_its_hex() {
-        let endpoint = WebTransportEndpoint {
-            address: "127.0.0.1:25565".parse().unwrap(),
-            certificate_hash: std::array::from_fn(|i| (i * 7 + 3) as u8),
-        };
-        let parsed = certificate_hash_from_hex(&endpoint.certificate_hash_hex()).unwrap();
-        assert_eq!(parsed, endpoint.certificate_hash);
-    }
 }

@@ -20,11 +20,18 @@ It differs from the game on purpose:
 
 `ListenSettings::upstreams` lists the proxies in front of the server by their exact IP address. `Upstream::any` matches every address, for a server whose port only proxies can reach. `Upstream::with_proxy_header` makes the listener read a PROXY protocol header, as [docs/spec/proxy-protocol.md](../../../docs/spec/proxy-protocol.md) states. PXP-CFG-001 there states which entry applies.
 
-A connection from an upstream that gives no address of the player is `Peer::BehindProxy`. The limits for one address, the loopback rights and the session request then use no address. A PROXY header or Velocity forwarding makes the peer `Peer::Known`.
+A connection from an upstream that gives no address of the player is `Peer::BehindProxy`. The limits for one address, the loopback rights and the session request then use no address. A PROXY header or player forwarding makes the peer `Peer::Known`.
 
 `Upstream::with_frame_hook` takes a function that lays out each compressed frame for a proxy with its own format. [examples/proxy_frames](../../../examples/proxy_frames) is a complete server with such a function.
 
 The listener writes the length of the frame. A shared frame stays one allocation for all recipients when the connection has no cipher. With a cipher, each connection copies the frame, with or without a hook. A frame for one connection is copied once more when that connection has a hook. A connection from another address and a WebTransport session get the frames of the game. The rule is FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md).
+
+## Player forwarding
+
+`ListenSettings::forwarding` names the proxy that forwards the players, as [docs/spec/proxy-forwarding.md](../../../docs/spec/proxy-forwarding.md) states. With either mode the accept limit for one address is off, because every connection comes from the proxy.
+
+- `Forwarding::Velocity` leaves the listener as it is. The login sends `forwarding_query` and gives the answer to `ForwardingSecret::check`.
+- `Forwarding::BungeeCord` makes the listener check the host field of the handshake. `AcceptedConnection::identity` then holds the id and the properties of the player. The listener opens no WebTransport endpoint in this mode, so `Listening::webtransport` is `None`.
 
 ## Transfers
 

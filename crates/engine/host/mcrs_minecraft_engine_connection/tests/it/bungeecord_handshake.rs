@@ -1,9 +1,11 @@
 use bevy_app::App;
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_connection::{BoundAddress, NetworkPlugin, WebTransportEndpoint};
+use mcrs_minecraft_engine_connection::{BoundAddress, NetworkPlugin};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network_server::{BungeeCordTrust, GuardTokens};
+use mcrs_minecraft_network_server::{
+    BungeeCordTrust, Forwarding, GuardTokens, WebTransportEndpoint,
+};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -17,8 +19,8 @@ use std::time::Duration;
 const TOKEN: &str = "example-token";
 const CLIENT: &str = "\x00203.0.113.7\x0011111111222243338444555555555555";
 
-fn bungeecord() -> BungeeCordTrust {
-    BungeeCordTrust::Tokens(GuardTokens::new([TOKEN]).unwrap())
+fn bungeecord() -> Forwarding {
+    Forwarding::BungeeCord(BungeeCordTrust::Tokens(GuardTokens::new([TOKEN]).unwrap()))
 }
 
 fn handshake_frame(protocol_version: i32, host: &str, intent: Intent) -> Vec<u8> {
@@ -72,7 +74,7 @@ fn refusal(address: SocketAddr, protocol_version: i32, host: &str, intent: Inten
 fn fwd_bc_004_each_failed_check_of_a_login_or_a_transfer_gives_its_text() {
     let (_app, address) = crate::support::server(NetworkPlugin {
         accepts_transfers: true,
-        bungeecord: Some(bungeecord()),
+        forwarding: Some(bungeecord()),
         ..Default::default()
     });
     let wrong = r#"[{"name":"bungeeguard-token","value":"example-tokem"}]"#;
@@ -129,7 +131,7 @@ fn fwd_bc_004_each_failed_check_of_a_login_or_a_transfer_gives_its_text() {
 #[test]
 fn fwd_bc_004_a_transfer_that_is_off_is_refused_before_the_forwarded_data() {
     let (_app, address) = crate::support::server(NetworkPlugin {
-        bungeecord: Some(bungeecord()),
+        forwarding: Some(bungeecord()),
         ..Default::default()
     });
     assert_eq!(
@@ -172,10 +174,10 @@ fn fwd_bc_001_004_a_status_ignores_the_forwarded_data_and_the_mode_sets_the_host
             ],
         ),
     ];
-    for (bungeecord, cases) in modes {
-        let mode = format!("{bungeecord:?}");
+    for (forwarding, cases) in modes {
+        let mode = format!("{forwarding:?}");
         let (_app, address) = crate::support::server(NetworkPlugin {
-            bungeecord,
+            forwarding,
             ..Default::default()
         });
         for (host, intent, expected) in cases {
@@ -195,7 +197,7 @@ fn fwd_cfg_003_the_bungeecord_mode_leaves_the_udp_port_free() {
     app.add_plugins(NetworkPlugin {
         address,
         announce_on_lan: false,
-        bungeecord: Some(bungeecord()),
+        forwarding: Some(bungeecord()),
         ..Default::default()
     });
     assert_eq!(app.world().resource::<BoundAddress>().0, address);

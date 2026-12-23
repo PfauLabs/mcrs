@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
-use mcrs_minecraft_engine_login::login::{LoginPlugin, ProxyForwarding};
+use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
@@ -30,7 +30,9 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_network_server::{ForwardedIdentity, ForwardingSecret};
+use mcrs_minecraft_network_server::{
+    BungeeCordTrust, ForwardedIdentity, Forwarding, ForwardingSecret,
+};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
@@ -1297,9 +1299,15 @@ fn owner_server() -> App {
 
 fn forwarding_server() -> App {
     let mut app = owner_server();
-    app.insert_resource(ProxyForwarding(
+    app.insert_resource(Forwarding::Velocity(
         ForwardingSecret::new(crate::connection::proxy_forwarding::SECRET).unwrap(),
     ));
+    app
+}
+
+fn bungeecord_server() -> App {
+    let mut app = owner_server();
+    app.insert_resource(Forwarding::BungeeCord(BungeeCordTrust::Unverified));
     app
 }
 
@@ -1450,7 +1458,7 @@ fn fwd_chk_001_a_refused_forwarding_answer_ends_the_login_with_its_reason() {
 
 #[test]
 fn fwd_bc_006_a_bungeecord_login_takes_the_forwarded_identity_without_a_query() {
-    for mut app in [owner_server(), forwarding_server()] {
+    for mut app in [owner_server(), bungeecord_server()] {
         let mut client = connect_forwarded(&mut app);
         send_hello(&mut app, &client, "Steve", STEVE);
 

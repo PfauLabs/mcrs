@@ -1,7 +1,7 @@
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_connection::PreGamePass;
-use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection, WebTransportEndpoint};
+use mcrs_minecraft_engine_connection::{NetworkPlugin, PreGamePass, ServerSideConnection};
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_network_server::WebTransportEndpoint;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::status::StatusRequest;
