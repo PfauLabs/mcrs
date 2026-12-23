@@ -15,8 +15,6 @@ use mcrs_minecraft_client_entity::EntityDamaged;
 use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_local_server::test_support;
-use mcrs_minecraft_client_player::LocalMotion;
-use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
@@ -34,6 +32,7 @@ struct Controller {
 
 const MAX_TICKS: usize = 2000;
 const MAX_AIMS: usize = 20;
+const ARENA_FLOOR: f64 = -1.0;
 
 impl Controller {
     fn connect(address: &str) -> Self {
@@ -84,14 +83,16 @@ fn record_damage(mut damaged: MessageReader<EntityDamaged>, mut record: ResMut<D
         .extend(damaged.read().map(|damaged| damaged.entity));
 }
 
-fn fly(world: &mut World) {
-    for mut motion in world
-        .query_filtered::<&mut LocalMotion, With<LocalPlayer>>()
-        .iter_mut(world)
-    {
-        motion.0.flight0 = true;
-        motion.0.body.velocity = DVec3::ZERO;
+fn land(control: &mut Controller, app: &mut App) {
+    for _ in 0..MAX_TICKS {
+        let Reply::Player(player) = control.ask(app, "player") else {
+            panic!("player answers with the state of the player");
+        };
+        if player.on_ground && player.y == ARENA_FLOOR {
+            return;
+        }
     }
+    panic!("the player does not stand on the floor of the arena within {MAX_TICKS} ticks");
 }
 
 fn health(app: &App, entity: Entity) -> Option<f32> {
@@ -106,7 +107,6 @@ fn wait_for_hit(app: &mut App, pig: Entity) {
         if damaged && health(app, pig) != Some(10.0) {
             return;
         }
-        fly(app.world_mut());
         std::thread::sleep(Duration::from_millis(5));
         app.update();
     }
@@ -114,7 +114,6 @@ fn wait_for_hit(app: &mut App, pig: Entity) {
 
 fn aim(control: &mut Controller, app: &mut App, network_id: i32) -> bool {
     for _ in 0..MAX_AIMS {
-        fly(app.world_mut());
         assert_eq!(
             control.ask(app, &format!("look_entity {network_id}")),
             Reply::Done
@@ -225,6 +224,7 @@ fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
         ),
         "an unknown network id is an error"
     );
+    land(&mut control, &mut world.app);
     let is_pig =
         |target: &Target| matches!(target, Target::Entity(entity) if entity.id == network_id);
     assert!(
