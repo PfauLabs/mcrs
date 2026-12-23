@@ -46,6 +46,7 @@ setup = 'fetch-client-jar'
 fail-fast = false
 default-filter = "not test(/(^|::)(gpu|vanilla_server)::/)"
 slow-timeout = { period = "60s", terminate-after = 5 }
+global-timeout = "30m"
 
 [[profile.full.scripts]]
 filter = 'all()'
