@@ -451,7 +451,7 @@ mod tests {
         let pack = EntityPack::load(
             [
                 ("entity/mob.entity.json", ENTITY),
-                ("geometry/mob.json", GEOMETRY),
+                ("models/mob.json", GEOMETRY),
                 ("render_controllers/mob.json", CONTROLLERS),
             ],
             &PropertyDeclarations::default(),

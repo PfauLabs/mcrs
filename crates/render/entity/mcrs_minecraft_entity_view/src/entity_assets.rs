@@ -133,7 +133,7 @@ impl EntityAssets {
 #[must_use]
 pub(crate) fn texture_identifier(path: &str) -> String {
     match path.strip_prefix("textures/") {
-        Some(rest) => format!("minecraft:{rest}"),
+        Some(rest) => format!("bedrock:{rest}"),
         None if path.contains(':') => path.to_owned(),
         None => format!("minecraft:{path}"),
     }
@@ -167,7 +167,7 @@ impl EntityAssets {
         array_layers: u32,
         generation: u32,
     ) -> Self {
-        let pack = EntityPack::repository(properties);
+        let pack = EntityPack::read(resources.files(), properties);
         let mut assets = Self {
             generation,
             ..Self::default()

@@ -10,6 +10,7 @@ use crate::bone_pattern::matches_bone;
 use crate::layer_choice::{LayerChoice, MAX_PART_PATTERNS, TextureChoice};
 use crate::render_controller_file::RenderControllerLibrary;
 use crate::render_query::RenderQuery;
+use crate::resource_arrays::with_arrays;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompiledLayer {
@@ -58,13 +59,13 @@ impl RenderControllers {
                 );
                 continue;
             };
-            if source.has_arrays {
-                compiler.report(
-                    DiagnosticKind::Unsupported,
-                    &context,
-                    "`arrays` is not compiled yet",
-                );
-            }
+            let resources = match with_arrays(&resources, &source.arrays) {
+                Ok(resources) => resources,
+                Err(error) => {
+                    compiler.report(DiagnosticKind::LoadError, &context, error.to_string());
+                    continue;
+                }
+            };
             let condition = match &entry.condition {
                 Some(json) => compiler.try_compile(json, &format!("{context}/condition"), None),
                 None => Some(Expression::Constant(Value::Number(1.0))),

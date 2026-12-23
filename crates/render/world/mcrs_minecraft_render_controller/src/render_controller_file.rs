@@ -1,13 +1,27 @@
 use std::collections::HashMap;
 
 use mcrs_minecraft_pack_file::{Json, JsonObject, PackFileError};
+use mcrs_molang::ResourceKind;
+
+const ARRAY_GROUPS: [(&str, ResourceKind); 3] = [
+    ("geometries", ResourceKind::Geometry),
+    ("materials", ResourceKind::Material),
+    ("textures", ResourceKind::Texture),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArraySource {
+    pub kind: ResourceKind,
+    pub name: String,
+    pub elements: Vec<String>,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RenderControllerSource {
     pub geometry: Option<Json>,
     pub textures: Vec<Json>,
     pub part_visibility: Vec<(String, Json)>,
-    pub has_arrays: bool,
+    pub arrays: Vec<ArraySource>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -67,7 +81,29 @@ impl RenderControllerSource {
             geometry: object.get("geometry").cloned(),
             textures,
             part_visibility,
-            has_arrays: object.get("arrays").is_some(),
+            arrays: arrays(object),
         }
     }
+}
+
+fn arrays(object: &JsonObject) -> Vec<ArraySource> {
+    let Some(groups) = object.get("arrays").and_then(Json::as_object) else {
+        return Vec::new();
+    };
+    ARRAY_GROUPS
+        .iter()
+        .filter_map(|(group, kind)| Some((*kind, groups.get(group)?.as_object()?)))
+        .flat_map(|(kind, group)| {
+            group.iter().map(move |(name, elements)| ArraySource {
+                kind,
+                name: name.to_ascii_lowercase(),
+                elements: elements
+                    .as_array()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|element| element.as_str().unwrap_or_default().to_ascii_lowercase())
+                    .collect(),
+            })
+        })
+        .collect()
 }

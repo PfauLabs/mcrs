@@ -213,12 +213,10 @@ fn whole_milliseconds(seconds: f64) -> f32 {
 
 fn geometry_of(case: &PoseCase) -> &'static str {
     match (case.model.as_str(), case.layer.as_str()) {
-        ("minecraft:pig", "main") => "geometry.pig",
-        ("minecraft:cold_pig", "main") => "geometry.pig.cold",
+        ("minecraft:pig" | "minecraft:cold_pig", "main" | "saddle") => "geometry.pig.v3",
         ("minecraft:pig_baby", "main") => "geometry.pig.baby",
-        ("minecraft:pig", "saddle") => "geometry.pig.saddle",
         ("minecraft:frog", "main") => "geometry.frog",
-        ("minecraft:player", "main") => "geometry.player",
+        ("minecraft:player", "main") => "geometry.humanoid.custom",
         (model, layer) => panic!("no geometry for {model} / {layer}"),
     }
 }

@@ -1169,7 +1169,7 @@ mod tests {
         let pack = EntityPack::load(
             [
                 ("entity/many.entity.json", entity.as_str()),
-                ("geometry/many.json", geometry.as_str()),
+                ("models/many.json", geometry.as_str()),
                 ("animations/many.animation.json", animations.as_str()),
             ],
             &PropertyDeclarations::default(),
@@ -1313,7 +1313,7 @@ mod tests {
             let pack = EntityPack::load(
                 [
                     ("entity/spinner.entity.json", entity.as_str()),
-                    ("geometry/spinner.json", GEOMETRY),
+                    ("models/spinner.json", GEOMETRY),
                     ("render_controllers/spinner.json", CONTROLLERS),
                     ("animations/spinner.json", animations.as_str()),
                 ],

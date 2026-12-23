@@ -1,8 +1,3 @@
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test finds the client jar through the environment"
-)]
-
 use crate::support;
 use wgpu::CommandEncoderDescriptor;
 use wgpu::TextureViewDescriptor;
@@ -20,6 +15,8 @@ use mcrs_minecraft_entity_library::{
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_minecraft_render_format::FrameView;
+use mcrs_minecraft_resource_pack::RgbaImage;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
 
@@ -95,113 +92,83 @@ const CASES: [Case; 10] = [
     Case {
         name: "pig temperate",
         entity: "minecraft:pig",
-        layers: &[("geometry.pig", "minecraft:entity/pig/pig_temperate")],
+        layers: &[("geometry.pig.v3", "bedrock:entity/pig/pig_v3")],
         baby: false,
     },
     Case {
         name: "pig warm",
         entity: "minecraft:pig",
-        layers: &[("geometry.pig", "minecraft:entity/pig/pig_warm")],
+        layers: &[("geometry.pig.v3", "bedrock:entity/pig/pig_warm")],
         baby: false,
     },
     Case {
         name: "pig cold",
         entity: "minecraft:pig",
-        layers: &[("geometry.pig.cold", "minecraft:entity/pig/pig_cold")],
+        layers: &[("geometry.pig.v3", "bedrock:entity/pig/pig_cold")],
         baby: false,
     },
     Case {
         name: "pig saddled",
         entity: "minecraft:pig",
         layers: &[
-            ("geometry.pig", "minecraft:entity/pig/pig_temperate"),
-            (
-                "geometry.pig.saddle",
-                "minecraft:entity/equipment/pig_saddle/saddle",
-            ),
+            ("geometry.pig.v3", "bedrock:entity/pig/pig_v3"),
+            ("geometry.pig.v3", "bedrock:entity/saddle_v2"),
         ],
         baby: false,
     },
     Case {
         name: "pig baby temperate",
         entity: "minecraft:pig",
-        layers: &[(
-            "geometry.pig.baby",
-            "minecraft:entity/pig/pig_temperate_baby",
-        )],
+        layers: &[("geometry.pig.baby", "bedrock:entity/pig/pig_temperate_baby")],
         baby: true,
     },
     Case {
         name: "pig baby warm",
         entity: "minecraft:pig",
-        layers: &[("geometry.pig.baby", "minecraft:entity/pig/pig_warm_baby")],
+        layers: &[("geometry.pig.baby", "bedrock:entity/pig/pig_warm_baby")],
         baby: true,
     },
     Case {
         name: "pig baby cold",
         entity: "minecraft:pig",
-        layers: &[("geometry.pig.baby", "minecraft:entity/pig/pig_cold_baby")],
+        layers: &[("geometry.pig.baby", "bedrock:entity/pig/pig_cold_baby")],
         baby: true,
     },
     Case {
         name: "frog temperate",
         entity: "minecraft:frog",
-        layers: &[("geometry.frog", "minecraft:entity/frog/frog_temperate")],
+        layers: &[("geometry.frog", "bedrock:entity/frog/temperate_frog")],
         baby: false,
     },
     Case {
         name: "frog warm",
         entity: "minecraft:frog",
-        layers: &[("geometry.frog", "minecraft:entity/frog/frog_warm")],
+        layers: &[("geometry.frog", "bedrock:entity/frog/warm_frog")],
         baby: false,
     },
     Case {
         name: "frog cold",
         entity: "minecraft:frog",
-        layers: &[("geometry.frog", "minecraft:entity/frog/frog_cold")],
+        layers: &[("geometry.frog", "bedrock:entity/frog/cold_frog")],
         baby: false,
     },
 ];
 
-fn jar_textures() -> Option<Vec<TextureImage>> {
-    let path = std::env::var_os("MCRS_CLIENT_JAR")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            mcrs_minecraft_client_jar::candidates()
-                .into_iter()
-                .find(|path| path.exists())
-        })?;
-    let jar = std::fs::read(&path).ok()?;
-    let directory = mcrs_minecraft_client_jar::Directory::of(&jar).ok()?;
-    let prefix = "assets/minecraft/textures/";
-    let files = directory
-        .read(&jar, |name| {
-            name.starts_with(prefix)
-                && name.ends_with(".png")
-                && [
-                    "entity/pig/",
-                    "entity/frog/",
-                    "entity/equipment/pig_saddle/",
-                ]
-                .iter()
-                .any(|folder| name[prefix.len()..].starts_with(folder))
+fn bedrock_textures() -> Vec<TextureImage> {
+    let files = ResourceSet::corpus().unwrap().files();
+    files
+        .entries("textures", "png")
+        .filter(|(identifier, _)| identifier.starts_with("bedrock:"))
+        .map(|(identifier, bytes)| {
+            let image = RgbaImage::decode_png(bytes).unwrap();
+            TextureImage {
+                identifier,
+                width: std::num::NonZero::new(image.width).unwrap(),
+                height: image.height,
+                rgba: image.rgba,
+            }
         })
-        .ok()?;
-    Some(
-        files
-            .into_iter()
-            .map(|(name, bytes)| {
-                let image = image::load_from_memory(&bytes).unwrap().to_rgba8();
-                let path = &name[prefix.len()..name.len() - ".png".len()];
-                TextureImage {
-                    identifier: format!("minecraft:{path}"),
-                    width: std::num::NonZero::new(image.width()).unwrap(),
-                    height: image.height(),
-                    rgba: image.into_raw(),
-                }
-            })
-            .collect(),
-    )
+        .collect()
 }
 
 struct Placed {
@@ -223,7 +190,7 @@ fn place(case: &Case, pack: &EntityPack, library: &EntityLibrary) -> Placed {
         let variant = *library
             .textures
             .get(*texture)
-            .unwrap_or_else(|| panic!("the jar has {texture}"));
+            .unwrap_or_else(|| panic!("the resource set has {texture}"));
         layers[layer] = [tables.models[short].unwrap(), variant];
     }
     let choices = entity
@@ -233,7 +200,7 @@ fn place(case: &Case, pack: &EntityPack, library: &EntityLibrary) -> Placed {
             _ => None,
         });
     let hidden = choices
-        .first()
+        .last()
         .map_or(0, |choice| tables.hidden_mask(choice));
     let baby = if case.baby { tables.baby_scale } else { 1.0 };
     Placed {
@@ -524,7 +491,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
     let Some(gpu) = support::Gpu::new() else {
         panic!("no adapter");
     };
-    let textures = jar_textures().expect("the client jar of the pinned release");
+    let textures = bedrock_textures();
     let pack = support::pack();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
     let mut entity_gpu = gpu.entity_gpu(&library, Capacities::for_cap(&library, 64), 64);
@@ -611,7 +578,7 @@ fn a_later_layer_wins_on_the_surface_of_an_earlier_one() {
     let Some(gpu) = support::Gpu::new() else {
         panic!("no adapter");
     };
-    let textures = jar_textures().expect("the client jar of the pinned release");
+    let textures = bedrock_textures();
     let pack = support::pack();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
     let mut entity_gpu = gpu.entity_gpu(&library, Capacities::for_cap(&library, 64), 64);
@@ -620,11 +587,8 @@ fn a_later_layer_wins_on_the_surface_of_an_earlier_one() {
         name: "pig cold saddled",
         entity: "minecraft:pig",
         layers: &[
-            ("geometry.pig.cold", "minecraft:entity/pig/pig_cold"),
-            (
-                "geometry.pig.saddle",
-                "minecraft:entity/equipment/pig_saddle/saddle",
-            ),
+            ("geometry.pig.v3", "bedrock:entity/pig/pig_cold"),
+            ("geometry.pig.v3", "bedrock:entity/saddle_v2"),
         ],
         baby: false,
     };

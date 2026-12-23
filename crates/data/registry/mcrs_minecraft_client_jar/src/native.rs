@@ -46,7 +46,7 @@ pub(crate) fn download_dir() -> Result<PathBuf, VanillaDataError> {
         .ok_or(VanillaDataError::NoLauncherDir)
 }
 
-pub fn candidates() -> Vec<PathBuf> {
+pub(crate) fn candidates() -> Vec<PathBuf> {
     let id = RELEASE.id;
     let installed = format!("versions/{id}/{id}.jar");
     let mut paths: Vec<PathBuf> = official_dir()

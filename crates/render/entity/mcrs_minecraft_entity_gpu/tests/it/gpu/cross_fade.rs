@@ -88,7 +88,7 @@ fn the_gpu_pose_agrees_with_the_cpu_at_the_start_and_in_the_middle_of_each_contr
     let pack = EntityPack::load(
         [
             ("entity/fades.entity.json", CROSS_FADE_ENTITY),
-            ("geometry/fades.json", CROSS_FADE_GEOMETRY),
+            ("models/fades.json", CROSS_FADE_GEOMETRY),
             ("animations/fades.animation.json", CROSS_FADE_ANIMATIONS),
             ("animation_controllers/fades.json", CROSS_FADE_CONTROLLERS),
             (

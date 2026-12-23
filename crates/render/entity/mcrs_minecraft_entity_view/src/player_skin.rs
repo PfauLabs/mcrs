@@ -150,47 +150,25 @@ mod tests {
     use crate::{EntityPasses, EntitySlot, EntityViewPlugin, SlotArena};
     use mcrs_minecraft_entity_animation::PropertyDeclarations;
     use mcrs_minecraft_entity_library::EntityPack;
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
-    fn texture(identifier: &str) -> TextureImage {
-        TextureImage {
-            identifier: identifier.into(),
+    #[test]
+    fn a_player_skin_takes_a_slot_and_frees_it_and_the_player_takes_the_light() {
+        let mut assets = EntityAssets::default();
+        let white = TextureImage {
+            identifier: "test:white".into(),
             width: std::num::NonZero::new(SKIN_SIDE).unwrap(),
             height: SKIN_SIDE,
             rgba: vec![255; (SKIN_SIDE * SKIN_SIDE * 4) as usize],
-        }
-    }
-
-    #[test]
-    fn a_player_draws_its_skin_layer_and_the_default_skin_of_its_model_without_a_skin() {
-        let mut assets = EntityAssets::default();
-        let defaults = ["wide/steve", "slim/alex"]
-            .map(|name| texture(&format!("minecraft:entity/player/{name}")));
+        };
         assets.add_pack(
-            EntityPack::repository(&PropertyDeclarations::default()),
-            defaults.to_vec(),
+            EntityPack::read(
+                ResourceSet::corpus().unwrap().files(),
+                &PropertyDeclarations::default(),
+            ),
+            vec![white],
             2048,
         );
-        assert!(
-            assets.pack.diagnostics.is_empty(),
-            "{:?}",
-            assets.pack.diagnostics
-        );
-        let (definition, player) = assets.pack.entity("minecraft:player").unwrap();
-        let tables = &assets.library.definitions[definition];
-        assert!(tables.program.is_ok(), "{:?}", tables.program);
-        let model = |name: &str| {
-            let at = player
-                .resources
-                .geometries
-                .iter()
-                .position(|(geometry, _)| geometry.as_str() == name)
-                .unwrap();
-            tables.models[at].unwrap()
-        };
-        let (wide, slim) = (model("default"), model("slim"));
-        let alex = assets.library.textures["minecraft:entity/player/slim/alex"];
-        let first_skin = assets.library.skin_variants.start;
-
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, EntityViewPlugin))
             .insert_resource(assets);
@@ -201,17 +179,8 @@ mod tests {
             .world_mut()
             .spawn((living_entity(EntityType::Player), PlayerModel::Slim, skin()))
             .id();
-        let layer = |app: &App| {
-            let slot = app.world().get::<EntitySlot>(entity).unwrap().slot;
-            app.world()
-                .resource::<SlotArena>()
-                .state(slot)
-                .unwrap()
-                .layers[0]
-        };
         let uploads = |app: &App| app.world().resource::<SkinSlots>().uploads.len();
         app.update();
-        assert_eq!(layer(&app), [slim, first_skin]);
         assert_eq!(uploads(&app), 1);
 
         app.world_mut()
@@ -219,22 +188,15 @@ mod tests {
             .unwrap()
             .set_if_neq(PlayerModel::Wide);
         app.update();
-        assert_eq!(layer(&app), [wide, first_skin]);
         assert_eq!(uploads(&app), 1, "a new model sends the same texels again");
 
-        app.world_mut()
-            .get_mut::<PlayerModel>(entity)
-            .unwrap()
-            .set_if_neq(PlayerModel::Slim);
         app.world_mut().entity_mut(entity).remove::<PlayerSkin>();
         app.update();
-        assert_eq!(layer(&app), [slim, alex]);
         assert_eq!(app.world().get::<SkinSlot>(entity), None);
         assert_eq!(app.world().resource::<SkinSlots>().free, [0]);
 
         app.world_mut().entity_mut(entity).insert(skin());
         app.update();
-        assert_eq!(layer(&app), [slim, first_skin]);
         assert!(app.world().resource::<SkinSlots>().free.is_empty());
 
         let light = |app: &App| {

@@ -538,6 +538,7 @@ mod tests {
     use mcrs_minecraft_entity_model::{BONE_NEVER_RENDER, BoneRecord, ModelRecord, NO_PARENT};
     use mcrs_minecraft_entity_visual::HURT_TICKS;
     use mcrs_minecraft_mesh_format::face_shade;
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use naga::{Literal, Module, TypeInner};
 
     use super::*;
@@ -697,7 +698,10 @@ mod tests {
 
     #[test]
     fn each_pass_binds_what_its_shader_uses_within_the_limits_of_webgpu() {
-        let pack = EntityPack::repository(&PropertyDeclarations::default());
+        let pack = EntityPack::read(
+            ResourceSet::corpus().unwrap().files(),
+            &PropertyDeclarations::default(),
+        );
         let white = TextureImage {
             identifier: "test:white".into(),
             width: std::num::NonZero::new(16).unwrap(),

@@ -1,6 +1,8 @@
 use core::ops::Range;
 
-use mcrs_minecraft_pack_file::{ClientEntityFile, FieldCompiler, PackDiagnostic, SCALE_FIELDS};
+use mcrs_minecraft_pack_file::{
+    ClientEntityFile, DiagnosticKind, FieldCompiler, PackDiagnostic, SCALE_FIELDS,
+};
 use mcrs_molang::{
     Accesses, Expression, QueryRegistry, QuerySlot, Rate, VariableLayout, VariableSlot,
 };
@@ -77,6 +79,16 @@ impl Rig {
             FieldCompiler::new(&mut registry, &mut layout, diagnostics).with_random_stream();
         let identifier = definition.identifier.as_str();
         let scripts = &definition.scripts;
+        for name in &definition.animations {
+            let target = name.identifier.as_str();
+            if clip_library.get(target).is_none() && controller_library.get(target).is_none() {
+                compiler.report(
+                    DiagnosticKind::ContentError,
+                    &format!("{identifier}/animations/{}", name.short_name),
+                    format!("no clip or controller has this identifier: {target}"),
+                );
+            }
+        }
         let initialize = (!scripts.initialize.is_empty()).then(|| {
             let entries: Vec<&str> = scripts.initialize.iter().map(String::as_str).collect();
             let context = format!("{identifier}/scripts/initialize");
@@ -103,14 +115,7 @@ impl Rig {
             clips,
             animate,
             tree,
-        } = PlayTreeBuilder::new(
-            definition,
-            clip_library,
-            controller_library,
-            &mut compiler,
-            controllers,
-        )
-        .build();
+        } = PlayTreeBuilder::new(definition, clip_library, &mut compiler, controllers).build();
         let pre_animation =
             pre_animation.map(|expression| Script::new(&compiler, vec![expression]));
         let scale = Script::new(&compiler, scale);

@@ -76,7 +76,6 @@ struct CutLimits {
 pub(crate) struct PlayTreeBuilder<'a, 'c> {
     definition: &'a ClientEntityFile,
     clip_library: &'a ClipLibrary,
-    controller_library: &'a ControllerLibrary,
     compiler: &'a mut FieldCompiler<'c>,
     reported: CutLimits,
     bones: Vec<String>,
@@ -114,14 +113,12 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
     pub(crate) fn new(
         definition: &'a ClientEntityFile,
         clip_library: &'a ClipLibrary,
-        controller_library: &'a ControllerLibrary,
         compiler: &'a mut FieldCompiler<'c>,
         controllers: Vec<Controller>,
     ) -> Self {
         Self {
             definition,
             clip_library,
-            controller_library,
             compiler,
             reported: CutLimits::default(),
             bones: Vec::new(),
@@ -315,14 +312,6 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
         {
             return Some(Target::Controller(index));
         }
-        if self.controller_library.get(identifier).is_some() {
-            return None;
-        }
-        self.compiler.report(
-            DiagnosticKind::ContentError,
-            context,
-            format!("no clip or controller has this identifier: {identifier}"),
-        );
         None
     }
 }

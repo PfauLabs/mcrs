@@ -37,6 +37,7 @@ mcrs_molang_vm.workspace = true
 
 [dev-dependencies]
 criterion = { workspace = true }
+mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 
 [[bench]]
 name = "input_record"

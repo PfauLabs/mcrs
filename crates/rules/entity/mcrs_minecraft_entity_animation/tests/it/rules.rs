@@ -46,6 +46,10 @@ impl Fixture {
     pub(crate) fn with_controllers(scripts: &str, animations: &str, controllers: &str) -> Self {
         let names: Vec<String> = ["a", "b", "c", "main", "inner"]
             .iter()
+            .filter(|name| {
+                let key = format!(r#""animation.test.{name}""#);
+                animations.contains(&key) || controllers.contains(&key)
+            })
             .map(|name| format!(r#""{name}": "animation.test.{name}""#))
             .collect();
         let names = format!("{{{}}}", names.join(","));

@@ -1,6 +1,7 @@
 use mcrs_minecraft_entity_animation::PropertyDeclarations;
 use mcrs_minecraft_entity_gpu::{DrawTargets, EntityGpu, RigBuffer};
 use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, EntityPack, TextureImage};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use wgpu::CommandEncoderDescriptor;
 
 pub struct Gpu {
@@ -102,9 +103,10 @@ impl Gpu {
 }
 
 pub fn pack() -> EntityPack {
-    let pack = EntityPack::repository(&PropertyDeclarations::default());
-    assert!(pack.diagnostics.is_empty(), "{:#?}", pack.diagnostics);
-    pack
+    EntityPack::read(
+        ResourceSet::corpus().unwrap().files(),
+        &PropertyDeclarations::default(),
+    )
 }
 
 pub fn white_texture() -> TextureImage {

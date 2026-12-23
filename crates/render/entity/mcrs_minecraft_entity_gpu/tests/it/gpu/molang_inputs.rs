@@ -286,7 +286,7 @@ fn assert_molang_input_case(gpu: &support::Gpu, case: &MolangInputCase) {
     let pack = EntityPack::load(
         [
             ("entity/case.entity.json", case.entity),
-            ("geometry/case.json", case.geometry),
+            ("models/case.json", case.geometry),
             ("animations/case.animation.json", case.animations),
             ("render_controllers/case.json", MOLANG_INPUT_CONTROLLER),
         ],

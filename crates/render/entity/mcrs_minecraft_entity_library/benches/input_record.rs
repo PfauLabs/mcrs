@@ -7,6 +7,7 @@ use mcrs_minecraft_entity_animation::{
 use mcrs_minecraft_entity_library::{
     EntityLibrary, EntityPack, InputFrame, StateRecord, input_record,
 };
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
 
@@ -65,7 +66,7 @@ fn state_pack() -> EntityPack {
     let pack = EntityPack::load(
         [
             ("entity/mob.entity.json", entity),
-            ("geometry/mob.json", geometry.as_str()),
+            ("models/mob.json", geometry.as_str()),
             ("animations/mob.animation.json", animations.as_str()),
             ("render_controllers/mob.json", controller),
         ],
@@ -157,7 +158,10 @@ fn benches(c: &mut Criterion) {
         "test:mob",
         WeightInputs::Held,
     );
-    let shipped = EntityPack::repository(&PropertyDeclarations::default());
+    let Ok(resources) = ResourceSet::corpus() else {
+        return;
+    };
+    let shipped = EntityPack::read(resources.files(), &PropertyDeclarations::default());
     let player = "minecraft:player";
     bench_rig(c, "player", &shipped, player, WeightInputs::Held);
     bench_rig(

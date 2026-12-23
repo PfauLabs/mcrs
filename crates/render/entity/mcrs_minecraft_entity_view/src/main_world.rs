@@ -793,6 +793,7 @@ mod tests {
     use crate::{EntityPasses, EntityViewPlugin};
     use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
     #[test]
     fn the_cull_record_holds_the_views_and_a_frame_posed_entity_writes_fresh_ticks() {
@@ -804,7 +805,10 @@ mod tests {
             rgba: vec![255; 16 * 16 * 4],
         };
         assets.add_pack(
-            EntityPack::repository(&PropertyDeclarations::default()),
+            EntityPack::read(
+                ResourceSet::corpus().unwrap().files(),
+                &PropertyDeclarations::default(),
+            ),
             vec![white],
             2048,
         );
@@ -895,7 +899,7 @@ mod tests {
         let pack = EntityPack::load(
             [
                 ("entity/pig.entity.json", ENTITY),
-                ("geometry/spinner.json", GEOMETRY),
+                ("models/spinner.json", GEOMETRY),
                 ("render_controllers/spinner.json", CONTROLLERS),
                 ("animations/spinner.json", animations.as_str()),
             ],
@@ -925,19 +929,25 @@ mod tests {
 
     #[test]
     fn stopped_frame_animated_entity_evaluates_only_on_change() {
-        let mut app = test_app(EntityPack::repository(&PropertyDeclarations::default()));
+        let mut app = test_app(EntityPack::read(
+            ResourceSet::corpus().unwrap().files(),
+            &PropertyDeclarations::default(),
+        ));
         let entity = app
             .world_mut()
             .spawn((living_entity(EntityType::Frog), TickRun::Stopped))
             .id();
         app.update();
         assert!(app.world().get::<FrameAnimated>(entity).is_some());
-        assert!(!evaluates_in_next_frame(&mut app, entity));
+        let settle = |app: &mut App| [(); 2].map(|()| evaluates_in_next_frame(app, entity));
+        assert_eq!(settle(&mut app), [true, false]);
 
         let mut living = app.world_mut().get_mut::<Living>(entity).unwrap();
         living.walk.speed.current = 0.4;
-        assert!(evaluates_in_next_frame(&mut app, entity));
-        assert!(!evaluates_in_next_frame(&mut app, entity));
+        assert_eq!(
+            [(); 3].map(|()| evaluates_in_next_frame(&mut app, entity)),
+            [true, true, false]
+        );
 
         *app.world_mut().get_mut::<TickRun>(entity).unwrap() = TickRun::Ticks;
         assert!(evaluates_in_next_frame(&mut app, entity));
@@ -966,7 +976,7 @@ mod tests {
         let pack = EntityPack::load(
             [
                 ("entity/pig.entity.json", ENTITY),
-                ("geometry/chain.json", GEOMETRY),
+                ("models/chain.json", GEOMETRY),
                 ("render_controllers/chain.json", RENDER),
                 ("animations/chain.json", ANIMATIONS),
                 ("animation_controllers/chain.json", CONTROLLERS),
@@ -1008,7 +1018,7 @@ mod tests {
         let pack = EntityPack::load(
             [
                 ("entity/pig.entity.json", ENTITY),
-                ("geometry/read.json", GEOMETRY),
+                ("models/read.json", GEOMETRY),
                 ("render_controllers/read.json", RENDER),
             ],
             &declarations,

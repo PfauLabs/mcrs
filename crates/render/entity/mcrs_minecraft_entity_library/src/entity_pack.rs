@@ -5,9 +5,19 @@ use mcrs_minecraft_entity_geometry::{Diagnostic, Geometry, GeometryFile, resolve
 use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_minecraft_render_controller::{RenderControllerLibrary, RenderControllers};
+use mcrs_minecraft_resource_pack::PackFiles;
 
 use crate::entity_library::DefinitionSource;
-include!(concat!(env!("OUT_DIR"), "/repository_pack.rs"));
+
+const NAMESPACE: &str = "bedrock:";
+
+const FOLDERS: [&str; 5] = [
+    "animation_controllers",
+    "animations",
+    "entity",
+    "models",
+    "render_controllers",
+];
 
 pub const DEATH_FLIP: f32 = 90.0;
 
@@ -27,8 +37,27 @@ pub struct EntityPack {
 
 impl EntityPack {
     #[must_use]
-    pub fn repository(properties: &PropertyDeclarations) -> Self {
-        Self::load(REPOSITORY_PACK, properties)
+    pub fn read(files: &PackFiles, properties: &PropertyDeclarations) -> Self {
+        let mut texts = Vec::new();
+        let mut unreadable = Vec::new();
+        for folder in FOLDERS {
+            for (identifier, bytes) in files.entries(folder, "json") {
+                let Some(name) = identifier.strip_prefix(NAMESPACE) else {
+                    continue;
+                };
+                let path = format!("{folder}/{name}.json");
+                match std::str::from_utf8(bytes) {
+                    Ok(text) => texts.push((path, text)),
+                    Err(error) => unreadable.push(format!("{path}: {error}")),
+                }
+            }
+        }
+        let mut pack = Self::load(
+            texts.iter().map(|(path, text)| (path.as_str(), *text)),
+            properties,
+        );
+        pack.diagnostics.extend(unreadable);
+        pack
     }
 
     #[must_use]
@@ -56,7 +85,7 @@ impl EntityPack {
                 if let Err(error) = controllers.add_file(text) {
                     pack.diagnostics.push(format!("{path}: {error}"));
                 }
-            } else if path.starts_with("geometry/") && !path.starts_with("geometry/block/") {
+            } else if path.starts_with("models/") {
                 read_geometry_file(
                     path,
                     text,
@@ -201,6 +230,8 @@ fn bake_geometries(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+
     use super::*;
 
     const PARENT: &str = r#"{"format_version": "1.8.0", "geometry.parent": {
@@ -210,11 +241,82 @@ mod tests {
         "bones": [{"name": "head", "parent": "body", "pivot": [0, 1, 0], "cubes": [{"origin": [0, 1, 0], "size": [1, 1, 1], "uv": [0, 0]}]}]}}"#;
 
     #[test]
+    fn the_bedrock_files_of_the_resource_set_give_three_entities() {
+        let pack = EntityPack::read(
+            ResourceSet::corpus().unwrap().files(),
+            &PropertyDeclarations::default(),
+        );
+        let identifiers: Vec<&str> = pack
+            .entities
+            .iter()
+            .map(|entity| entity.resources.identifier.as_str())
+            .collect();
+        assert_eq!(
+            identifiers,
+            ["minecraft:frog", "minecraft:pig", "minecraft:player"]
+        );
+        assert_eq!(
+            pack.diagnostics,
+            [
+                "models/mobs.json: `bind_pose_rotation` of bone `cape` is ignored",
+                "models/mobs.json: geometry.humanoid.armor1 is rejected: the parent geometry `geometry.zombie` does not exist",
+                "models/mobs.json: geometry.humanoid.armor.helmet is rejected: the parent geometry `geometry.zombie` does not exist",
+                "models/mobs.json: geometry.humanoid.armor.chestplate is rejected: the parent geometry `geometry.zombie` does not exist",
+                "models/mobs.json: geometry.humanoid.armor.leggings is rejected: the parent geometry `geometry.zombie` does not exist",
+                "models/mobs.json: geometry.humanoid.armor.boots is rejected: the parent geometry `geometry.zombie` does not exist",
+                "models/mobs.json: geometry.humanoid.armor2 is rejected: the parent geometry `geometry.zombie` does not exist",
+                "models/mobs.json: geometry.humanoid.custom has no texture size; 16 × 16 is used",
+                "models/mobs.json: geometry.humanoid has no texture size; 16 × 16 is used",
+                "models/mobs.json: geometry.humanoid.custom has no texture size; 16 × 16 is used",
+                "models/mobs.json: geometry.humanoid.customSlim has no texture size; 16 × 16 is used",
+                "models/mobs.json: geometry.quadruped has no texture size; 16 × 16 is used",
+                "entity/frog.entity.json: load warning in controller.animation.frog.general/on_land/transitions/jumping: UnknownQuery `is_jump_goal_jumping`",
+                "entity/frog.entity.json: load warning in controller.animation.frog.croaking/default/transitions/croaking: UnknownQuery `is_croaking`",
+                "entity/frog.entity.json: load warning in controller.animation.frog.croaking/croaking/transitions/default: UnknownQuery `is_eating_mob`",
+                "entity/frog.entity.json: load warning in minecraft:frog/controller.render.frog/part_visibility/croaking_body: UnknownQuery `is_eating_mob`",
+                "entity/pig.entity.json: load warning in minecraft:pig/scripts/pre_animation: UnknownQuery `property('minecraft:climate_variant')`",
+                "entity/player.entity.json: content error in minecraft:player/animations/base_controller: no clip or controller has this identifier: controller.animation.player.base",
+                "entity/player.entity.json: content error in minecraft:player/animations/hudplayer: no clip or controller has this identifier: controller.animation.player.hudplayer",
+                "entity/player.entity.json: content error in minecraft:player/animations/fishing_rod: no clip or controller has this identifier: animation.humanoid.fishing_rod",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `has_head_gear`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `position_delta`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `get_equipped_item_name`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `main_hand_item_use_duration`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `main_hand_item_max_duration`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `is_riding_any_entity_of_type`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `equipped_item_any_tag`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `is_gliding`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `is_crawling`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_delay`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_dismount_duration`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_knockback_duration`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_damage_duration`",
+                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `base_swing_duration`",
+                "entity/player.entity.json: load warning in controller.animation.player.root/first_person/animations/first_person_swap_item: UnknownQuery `blocking`",
+                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/look_at_target: UnknownQuery `is_sleeping`",
+                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/look_at_target: UnknownQuery `is_emoting`",
+                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/charging: UnknownQuery `is_charging`",
+                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/use_item_progress: UnknownQuery `is_item_name_any`",
+                "entity/player.entity.json: load warning in controller.animation.player.crossbow/charge/transitions/default: UnknownQuery `item_remaining_use_duration`",
+                "entity/player.entity.json: load warning in controller.animation.player.crossbow/charge/transitions/default: UnknownQuery `item_is_charged`",
+                "entity/player.entity.json: load warning in animation.player.first_person.base_pose/bones/leftitem/position/y: UnknownQuery `get_default_bone_pivot`",
+                "entity/player.entity.json: load warning in animation.player.first_person.walk/bones/leftarm/position/x: UnknownQuery `walk_distance`",
+                "entity/player.entity.json: load warning in animation.player.cape/bones/cape/rotation/x: UnknownQuery `cape_flap_amount`",
+                "entity/player.entity.json: load warning in animation.player.cape/bones/cape/position/y: UnknownQuery `get_root_locator_offset`",
+                "entity/player.entity.json: load warning in animation.player.sleeping/bones/root/rotation/y: UnknownQuery `sleep_rotation`",
+                "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person_spectator/condition: UnknownQuery `is_spectator`",
+                "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/rightArm: UnknownQuery `get_equipped_item_name`",
+                "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/leftArm: UnknownQuery `item_is_charged`",
+            ]
+        );
+    }
+
+    #[test]
     fn a_legacy_geometry_resolves_a_parent_of_another_file() {
         let pack = EntityPack::load(
             [
-                ("geometry/child.geo.json", CHILD),
-                ("geometry/parent.geo.json", PARENT),
+                ("models/child.geo.json", CHILD),
+                ("models/parent.geo.json", PARENT),
             ],
             &PropertyDeclarations::default(),
         );
