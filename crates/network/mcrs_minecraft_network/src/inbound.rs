@@ -61,6 +61,7 @@ impl InboundSender {
                 return Err(SendError(packet));
             };
             self.queued = self.queued.saturating_sub(credit);
+            self.full.send_replace(true);
         }
         self.packets.send(packet).await?;
         if waits {

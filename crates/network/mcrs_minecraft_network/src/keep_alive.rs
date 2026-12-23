@@ -10,7 +10,7 @@ use crate::session_end::EndReason;
 
 const STEP: Duration = Duration::from_secs(1);
 const CHALLENGE_STEPS: u32 = 15;
-const ENTRY_STEPS: u32 = 30;
+const ENTRY_STEPS: u32 = 25;
 
 pub(crate) const STALLED_WRITE: Duration = Duration::from_secs(30);
 
@@ -96,7 +96,7 @@ impl Heartbeat {
             WirePhase::Configuration | WirePhase::Game => CHALLENGE_STEPS,
             WirePhase::Entry => ENTRY_STEPS,
         };
-        if *self.inbound_full.borrow() {
+        if self.application_stalls() {
             return Beat::Wait;
         }
         self.steps = self.steps.saturating_add(1);
@@ -111,6 +111,11 @@ impl Heartbeat {
         } else {
             Beat::Challenge
         }
+    }
+
+    fn application_stalls(&mut self) -> bool {
+        let full = self.inbound_full.borrow_and_update();
+        *full && !full.has_changed()
     }
 }
 
@@ -162,7 +167,8 @@ mod tests {
     #[derive(Clone, Copy, Debug)]
     enum Event {
         Steps(u32),
-        Full(u32),
+        Stalled(u32),
+        Flooded(u32),
         Enter(WirePhase),
         Answer,
         Wrong,
@@ -175,9 +181,8 @@ mod tests {
         let mut state = ConnectionState::Configuration;
         let mut challenged = Vec::new();
         for &event in events {
-            let (steps, is_full) = match event {
-                Event::Steps(steps) => (steps, false),
-                Event::Full(steps) => (steps, true),
+            let steps = match event {
+                Event::Steps(steps) | Event::Stalled(steps) | Event::Flooded(steps) => steps,
                 Event::Enter(phase) => {
                     heartbeat.follow(phase);
                     if phase == WirePhase::Game {
@@ -196,8 +201,11 @@ mod tests {
                     continue;
                 }
             };
-            full.send_replace(is_full);
+            full.send_replace(!matches!(event, Event::Steps(_)));
             for _ in 0..steps {
+                if matches!(event, Event::Flooded(_)) {
+                    full.send_replace(true);
+                }
                 match heartbeat.step() {
                     Beat::Wait => {}
                     Beat::Challenge => {
@@ -213,16 +221,21 @@ mod tests {
 
     #[test]
     fn a_challenge_goes_out_each_interval_and_none_before_the_entry() {
-        use Event::{Answer, Enter, Full, Steps, Wrong};
+        use Event::{Answer, Enter, Flooded, Stalled, Steps, Wrong};
         use WirePhase::{Acknowledgement, Configuration, Entry, Game};
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let _guard = runtime.enter();
-        let cases: [(&[Event], _); 13] = [
+        let cases: [(&[Event], _); 15] = [
             (&[Enter(Acknowledgement), Steps(100)], Ok(vec![])),
             (&[Steps(14)], Ok(vec![])),
             (&[Steps(29)], Ok(vec![Configuration])),
             (&[Steps(30)], Err(EndReason::Timeout)),
-            (&[Steps(15), Full(100), Steps(14)], Ok(vec![Configuration])),
+            (
+                &[Steps(15), Stalled(100), Steps(13)],
+                Ok(vec![Configuration]),
+            ),
+            (&[Steps(15), Flooded(15)], Err(EndReason::Timeout)),
+            (&[Enter(Entry), Flooded(25)], Err(EndReason::Timeout)),
             (
                 &[Steps(18), Answer, Steps(12)],
                 Ok(vec![Configuration, Configuration]),
@@ -233,21 +246,21 @@ mod tests {
                 &[Steps(15), Answer, Answer],
                 Err(EndReason::UnexpectedKeepAlive),
             ),
-            (&[Steps(14), Enter(Entry), Steps(29)], Ok(vec![])),
-            (&[Enter(Entry), Steps(30)], Err(EndReason::Timeout)),
+            (&[Steps(14), Enter(Entry), Steps(24)], Ok(vec![])),
+            (&[Enter(Entry), Steps(25)], Err(EndReason::Timeout)),
             (
                 &[
                     Steps(15),
                     Enter(Entry),
                     Answer,
-                    Steps(29),
+                    Steps(24),
                     Enter(Game),
                     Steps(14),
                 ],
                 Ok(vec![Configuration]),
             ),
             (
-                &[Enter(Entry), Steps(29), Enter(Game), Steps(15), Answer],
+                &[Enter(Entry), Steps(24), Enter(Game), Steps(15), Answer],
                 Ok(vec![Game]),
             ),
         ];

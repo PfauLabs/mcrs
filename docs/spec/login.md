@@ -1670,7 +1670,8 @@ a column. Kind: semantic. Confidence: medium.
   unspecified. It is at most 20 ticks.
 - **Edge cases:** when the client does not answer `finish_configuration`, the server closes the
   connection. It does this 15 seconds or more after its own `finish_configuration`, and at the
-  latest after 30 seconds. A packet of the server before this close has the kind unspecified.
+  latest after 30 seconds. The time in which the server takes no packet from the full queue of the
+  connection does not count. A packet of the server before this close has the kind unspecified.
 - **Extension:** a dimension of mcrs can close while the server runs. When the prepared dimension
   closes before step 4, the server does the spawn preparation again in another dimension. It does
   not send `finish_configuration` again. A client that gave its answer waits for step 4. The limit
