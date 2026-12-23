@@ -103,12 +103,9 @@ impl ColumnProduction {
         } else if store.origin(column) != ColumnOrigin::Generation {
             store.fetch(column);
             Source::DataLayer(ChunkVersion::default())
-        } else if store.generates() {
+        } else {
             store.fetch(column);
             Source::Generation
-        } else {
-            self.drop_wanted(column, store);
-            return;
         };
         self.fetching.insert(column, source);
     }
@@ -642,7 +639,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dimension_without_generation_drops_a_column_outside_its_loaded_area() {
+    fn a_dimension_without_generation_reads_a_column_outside_its_loaded_area() {
         let column = ColumnPos::new(40, 0);
         let mut store = ColumnStoreLink::default();
         let mut production = ColumnProduction::default();
@@ -653,11 +650,18 @@ mod tests {
         let loading = ColumnLoading::bounded(0..=0);
         production.move_wanted(Some(&loading), &mut store, Lights::No, &mut pending);
 
+        assert!(production.reads_store(column));
+        let mut sent = Vec::new();
+        store.take_sent(&mut sent);
         assert!(
-            production.is_idle(),
-            "a column that nothing can produce leaves no production work"
+            matches!(sent.as_slice(), [crate::column_store::ColumnStoreInput::Get { key }] if *key == column)
         );
-        assert!(store.is_idle(), "the store gets no read for it");
+
+        store.take_read(column);
+        store.push_fetched(column, FetchedAnswer::Unheld);
+        production.take_store_answers(&mut store, Lights::No);
+        assert!(production.is_idle(), "a missing column leaves no work");
+        assert_eq!(production.take_dropped().as_slice(), [column]);
     }
 
     #[derive(Clone, Copy, Debug)]

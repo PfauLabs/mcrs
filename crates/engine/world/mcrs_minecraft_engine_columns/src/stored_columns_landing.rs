@@ -17,7 +17,6 @@ use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
 use crate::column_production::ColumnProduction;
-use crate::column_store::ColumnOrigin;
 use crate::column_store::{ColumnRead, ColumnStoreLink, FetchedAnswer, ReadFrom};
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
@@ -68,8 +67,7 @@ pub(crate) fn fetch_loading_columns(
     let mut stages = stages.p1();
     for change in loading.drain(..) {
         let column = ColumnPos::from(change.pos);
-        if (store.origin(column) == ColumnOrigin::Generation && !store.generates())
-            || stages.get(change.section) != Some(SectionStage::Loading)
+        if stages.get(change.section) != Some(SectionStage::Loading)
             || store.refuses(column, change.section)
         {
             continue;
@@ -156,8 +154,11 @@ fn next_read(
     production: &ColumnProduction,
     stages: &mut SectionStages,
 ) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
-    if let Some(read) = store.next_stored() {
-        return Some(read);
+    while let Some((column, found)) = store.next_stored() {
+        if found.is_some() {
+            return Some((column, found));
+        }
+        refuse_column(store, production, column, stages);
     }
     while let Some(GenerationAnswer { column, outcome }) = store.next_generated() {
         match outcome {
@@ -240,13 +241,9 @@ fn refuse_column(
 }
 
 fn drop_sections(read: &ColumnRead, stages: &mut SectionStages) {
-    let next = match read.from {
-        ReadFrom::Store => SectionStage::Loading,
-        ReadFrom::Generation => SectionStage::Unloading,
-    };
     for &section in &read.sections {
         if stages.get(section) == Some(SectionStage::Fetching) {
-            stages.set(section, next);
+            stages.set(section, SectionStage::Unloading);
         }
     }
 }

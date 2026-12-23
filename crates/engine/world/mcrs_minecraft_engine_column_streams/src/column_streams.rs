@@ -807,12 +807,21 @@ mod tests {
             streams.set(case.column, Pending::Fetching);
             let dim = app
                 .world_mut()
-                .spawn((streams, ColumnLoading::bounded(0..=0)))
+                .spawn((
+                    Dimension,
+                    SectionIndex::new(),
+                    streams,
+                    ColumnLoading::bounded(0..=0),
+                ))
                 .id();
             app.world_mut()
                 .resource_scope(|world, mut production: Mut<ColumnProduction>| {
                     production.want(case.column, world.resource::<ColumnStoreLink>());
                 });
+            app.world_mut().run_schedule(FixedUpdate);
+            app.world_mut()
+                .resource_mut::<ColumnStoreLink>()
+                .receive(vec![StoreOutput::Missing { key: case.column }]);
             app.world_mut().run_schedule(FixedUpdate);
             let unproduced = app.world().resource::<Messages<ColumnUnproduced>>();
             assert!(
@@ -820,7 +829,7 @@ mod tests {
                     .get_cursor()
                     .read(unproduced)
                     .any(|&ColumnUnproduced(column)| column == case.column),
-                "a store that does not generate drops the column"
+                "a store that has no column and does not generate drops it"
             );
             let mut schedule = Schedule::default();
             schedule.add_systems(

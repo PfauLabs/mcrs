@@ -343,9 +343,7 @@ impl ColumnStoreLink {
     pub(crate) fn put(&mut self, column: ColumnPos, chunk: StoredColumn) {
         self.written = self.written.next();
         self.written_columns.insert(column, self.written);
-        if self.generates() {
-            self.written_checks.push(column);
-        }
+        self.written_checks.push(column);
         self.sent.push(StoreInput::Put {
             key: column,
             chunk: VersionedChunk {
@@ -360,7 +358,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn check_written(&mut self, column: ColumnPos) {
-        if self.generates() && self.written_columns.contains_key(&column) {
+        if self.written_columns.contains_key(&column) {
             self.written_checks.push(column);
         }
     }
@@ -395,9 +393,7 @@ impl ColumnStoreLink {
 
     #[must_use]
     pub fn can_land(&self, column: ColumnPos) -> bool {
-        !self.is_refused(column)
-            && !self.is_unreadable(column)
-            && (self.generates() || self.origin(column) == ColumnOrigin::DataLayer)
+        !self.is_refused(column) && !self.is_unreadable(column)
     }
 
     pub fn is_refused(&self, column: ColumnPos) -> bool {

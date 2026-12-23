@@ -263,7 +263,7 @@ fn switch_generation(host: &World, request: &DimSpawnRequest, label: Entity, sub
     if host.get::<GenerationClaim>(label).is_none() {
         error!(
             dimension = request.dimension.as_str(),
-            "no generator claims this dimension; it generates no column"
+            "no generator claims this dimension; only its saved columns load"
         );
         return;
     }

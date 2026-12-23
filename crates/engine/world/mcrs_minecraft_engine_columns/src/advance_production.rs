@@ -133,7 +133,7 @@ mod tests {
     use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
 
     #[test]
-    fn a_generating_world_forgets_the_writes_of_columns_that_nothing_uses() {
+    fn a_world_forgets_the_writes_of_columns_that_nothing_uses() {
         let held = ColumnPos::new(0, 0);
         let left: Vec<ColumnPos> = (1..=8).map(|x| ColumnPos::new(x, -x)).collect();
         for generates in [true, false] {
@@ -164,10 +164,9 @@ mod tests {
                 "a column with a read keeps its write"
             );
             for &column in &left {
-                assert_eq!(
-                    store.last_written(column).is_some(),
-                    !generates,
-                    "only a world that generates can forget a write, generates {generates}"
+                assert!(
+                    store.last_written(column).is_none(),
+                    "the disk has the column, generates {generates}"
                 );
             }
 
@@ -189,12 +188,11 @@ mod tests {
             world
                 .run_system_once(advance_production::<NoHeldColumns>)
                 .unwrap();
-            assert_eq!(
+            assert!(
                 world
                     .resource::<ColumnStoreLink>()
                     .last_written(held)
-                    .is_some(),
-                !generates,
+                    .is_none(),
                 "a write is forgotten once its read lands, generates {generates}"
             );
         }

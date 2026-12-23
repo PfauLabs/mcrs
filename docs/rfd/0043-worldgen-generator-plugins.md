@@ -212,7 +212,8 @@ plugins exists, and the engine names no variant of `ChunkGenerator`.
 pack that changes the type of a dimension changes the plugin that claims it, with no code
 change.
 
-- A dimension that no plugin claims generates no column. `engine_host` calls
+- A dimension that no plugin claims generates no column. Its saved columns load from the disk.
+  A column that the disk does not have stays empty, and no player waits for it. `engine_host` calls
   `generate_through_world` only for a claimed dimension, after the host builders. The engine
   writes one error line with the dimension and the type id.
 - A second claim of one dimension is an invalid configuration. `claim_generation` returns
