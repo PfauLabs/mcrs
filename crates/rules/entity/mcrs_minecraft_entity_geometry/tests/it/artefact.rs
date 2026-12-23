@@ -47,11 +47,4 @@ impl ModelArtefact {
     pub fn parse(text: &str) -> Self {
         serde_json::from_str(&text.replace("NaN", "null")).unwrap()
     }
-
-    pub fn layer_entry(&self, model: &str, layer: &str) -> &LayerRecord {
-        self.layers
-            .iter()
-            .find(|entry| entry.model == model && entry.layer == layer)
-            .unwrap_or_else(|| panic!("the model artefact has no {model} / {layer}"))
-    }
 }

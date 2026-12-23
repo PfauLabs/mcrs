@@ -329,12 +329,6 @@ mod tests {
 
     use super::*;
 
-    const PIG_ENTITY: &str =
-        include_str!("../../../../../assets/mcrs/entity/entity/pig.entity.json");
-    const PIG_CONTROLLERS: &str = include_str!(
-        "../../../../../assets/mcrs/entity/render_controllers/pig.render_controllers.json"
-    );
-
     fn rig(entity: &ClientEntityFile) -> Rig {
         Rig::compile(
             entity,
@@ -343,63 +337,6 @@ mod tests {
             &PropertyDeclarations::default(),
             &mut Vec::new(),
         )
-    }
-
-    fn pig() -> (ClientEntityFile, RenderControllers, EntityAnimation) {
-        let entity = ClientEntityFile::parse(PIG_ENTITY).unwrap();
-        let mut library = RenderControllerLibrary::new();
-        library.add_file(PIG_CONTROLLERS).unwrap();
-        let mut diagnostics = Vec::new();
-        let mut rig = rig(&entity);
-        let controllers = RenderControllers::compile(
-            &entity,
-            &library,
-            &PropertyDeclarations::default(),
-            &mut rig,
-            &mut diagnostics,
-        );
-        assert!(diagnostics.is_empty(), "{diagnostics:#?}");
-        (entity, controllers, EntityAnimation::new(&rig, 0))
-    }
-
-    #[test]
-    fn the_pig_selects_its_geometry_by_age_and_model_and_draws_the_saddle_on_an_adult() {
-        let (entity, controllers, mut animation) = pig();
-        let mut vm = ScalarVm::new();
-        let cases = [
-            (false, "normal", true, "geometry.pig", 2),
-            (false, "cold", false, "geometry.pig.cold", 1),
-            (true, "cold", true, "geometry.pig.baby", 1),
-        ];
-        for (baby, model, saddled, geometry, layers) in cases {
-            let saddle = if saddled {
-                "minecraft:entity/equipment/pig_saddle/saddle"
-            } else {
-                ""
-            };
-            let choices = controllers.evaluate(&mut vm, &mut animation, |query| {
-                Some(match query {
-                    RenderQuery::Entity(EntityQuery::IsBaby) => {
-                        Value::Number(if baby { 1.0 } else { 0.0 })
-                    }
-                    RenderQuery::Entity(EntityQuery::VariantModel) => {
-                        Value::String(string_hash(model))
-                    }
-                    RenderQuery::Entity(EntityQuery::VariantAsset) => {
-                        Value::String(string_hash("minecraft:entity/pig/pig_cold"))
-                    }
-                    RenderQuery::EquipmentTexture { .. } => Value::String(string_hash(saddle)),
-                    RenderQuery::Entity(_) => Value::Number(0.0),
-                })
-            });
-            assert_eq!(choices.len(), layers, "{baby} {model} {saddled}");
-            let body = &choices[0];
-            assert_eq!(entity.geometries[body.geometry].1, geometry);
-            assert_eq!(
-                body.texture,
-                TextureChoice::Identifier(string_hash("minecraft:entity/pig/pig_cold"))
-            );
-        }
     }
 
     struct Baby(f32);

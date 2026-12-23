@@ -406,16 +406,6 @@
     ]
   },
   {
-    "name": "entity_animations",
-    "task": "dumpEntityAnimations",
-    "outputs": [
-      {
-        "file": "entity_animations.json",
-        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
-      }
-    ]
-  },
-  {
     "name": "entity_poses",
     "task": "dumpEntityPoses",
     "outputs": [

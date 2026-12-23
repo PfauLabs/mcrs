@@ -8,8 +8,6 @@ use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
 
-use crate::pack;
-
 const GEOMETRY: &str = r#"{"format_version": "1.16.0", "minecraft:geometry": [{
     "description": {"identifier": "geometry.test", "texture_width": 16, "texture_height": 16},
     "bones": [
@@ -41,7 +39,7 @@ fn posed(rig: &Rig, geometry: &BakedGeometry) -> (PoseBinding, Pose) {
     (binding, pose)
 }
 
-fn scaled_root(scale: &str) -> Rig {
+fn moved_root(channels: &str) -> Rig {
     let definition = ClientEntityFile::parse(
         r#"{"format_version": "1.10.0", "minecraft:client_entity": {"description": {
             "identifier": "test", "animations": {"a": "animation.test.a"},
@@ -52,7 +50,7 @@ fn scaled_root(scale: &str) -> Rig {
     library
         .add_file(&format!(
             r#"{{"format_version": "1.8.0", "animations": {{"animation.test.a":
-                {{"loop": true, "bones": {{"root": {{"scale": {scale}}}}}}}}}}}"#
+                {{"loop": true, "bones": {{"root": {{{channels}}}}}}}}}}}"#
         ))
         .unwrap();
     let mut diagnostics = Vec::new();
@@ -71,21 +69,20 @@ fn scaled_root(scale: &str) -> Rig {
 fn one_posed_bone_or_locator_agrees_with_the_whole_model() {
     let file: GeometryFile = GEOMETRY.parse().unwrap();
     let inline = file.geometries[0].bake(&mut Vec::new()).unwrap();
-    let frog = pack::geometries("frog").remove(0);
-    for (rig, geometry) in [
-        (pack::rig("frog"), &frog),
-        (scaled_root("[2, 3, 4]"), &inline),
+    for channels in [
+        r#""scale": [2, 3, 4]"#,
+        r#""rotation": [30, 20, 10], "position": [1, 2, 3], "scale": [2, 3, 4]"#,
     ] {
-        let (binding, pose) = posed(&rig, geometry);
-        let single: Vec<Option<Affine3A>> = (0..geometry.bones.len())
-            .map(|bone| binding.bone_transform(geometry, &pose, bone))
+        let (binding, pose) = posed(&moved_root(channels), &inline);
+        let single: Vec<Option<Affine3A>> = (0..inline.bones.len())
+            .map(|bone| binding.bone_transform(&inline, &pose, bone))
             .collect();
         let whole: Vec<Option<Affine3A>> = binding
-            .model_transforms(geometry, &pose)
+            .model_transforms(&inline, &pose)
             .into_iter()
             .map(Some)
             .collect();
-        assert_eq!(single, whole, "{}", geometry.identifier);
+        assert_eq!(single, whole, "{channels}");
     }
 
     let hand = inline.locator_index("hand").unwrap();
@@ -96,7 +93,7 @@ fn one_posed_bone_or_locator_agrees_with_the_whole_model() {
         ),
         ("[0, 3, 4]", None),
     ] {
-        let (binding, pose) = posed(&scaled_root(scale), &inline);
+        let (binding, pose) = posed(&moved_root(&format!(r#""scale": {scale}"#)), &inline);
         assert_eq!(
             binding.locator_transform(&inline, &pose, hand),
             expected,

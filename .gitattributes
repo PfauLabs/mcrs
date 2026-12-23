@@ -66,7 +66,6 @@ crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_va
 crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/world_registry_ids.txt linguist-generated
 crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics/*.json linguist-generated
 crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_models.json linguist-generated
-crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_animations.json linguist-generated
 crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_poses.json linguist-generated
 crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json linguist-generated
 crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/block_entity_poses.json linguist-generated

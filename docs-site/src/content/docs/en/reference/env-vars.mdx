@@ -20,8 +20,6 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_access/src/banlist.rs
   - crates/render/mesh/mcrs_minecraft_mesh_format/src/pack.rs
   - crates/render/world/mcrs_minecraft_render_layout/tests/it/shader_layout_emit.rs
-  - crates/rules/entity/mcrs_minecraft_entity_geometry/tests/it/mob_assets.rs
-  - crates/rules/entity/mcrs_minecraft_entity_animation/tests/it/mob_assets.rs
   - crates/render/entity/mcrs_minecraft_entity_gpu/tests/it/gpu/impostor_flip.rs
   - crates/app/mcrs_minecraft_client/tests/scene_frames/main.rs
   - crates/app/mcrs_minecraft_client/tests/scene_frames/run.rs
@@ -101,7 +99,7 @@ The MCP launcher's client workflow is described in [Automate the client](/docs/e
 
 | Variable | Used by | What it does |
 |---|---|---|
-| `MCRS_BLESS` | tests of mesh, render shader layouts, entity model and entity animation | `1` rewrites the generated or expected files. Model and animation tests accept any set value; mesh and shader-layout tests require exactly `1`. Without it, stale files fail the check. |
+| `MCRS_BLESS` | tests of mesh and render shader layouts | `1` rewrites the generated or expected files. The value must be exactly `1`. Without it, stale files fail the check. |
 | `MCRS_JAR_WORKERS` | online download test of the client jar crate | Number of download workers, default 4. This does not set the workers of the client binary. |
 | `MCRS_CLIENT_JAR` | entity render test | Path to the client jar. |
 | `MCRS_VANILLA_SERVER_JAR`, `MCRS_SCENE_CLIENT`, `MCRS_SCENE_ENTITIES` | `scene_frames` test of the client | Server jar, another client binary, and where scene entities come from: `summon`, `record` or `skip` (the default). |

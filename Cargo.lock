@@ -7746,13 +7746,10 @@ dependencies = [
  "glam",
  "mcrs_minecraft_entity_geometry",
  "mcrs_minecraft_entity_model",
- "mcrs_minecraft_fixtures",
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_pack_file",
  "mcrs_molang",
  "mcrs_molang_vm",
- "serde",
- "serde_json",
 ]
 
 [[package]]

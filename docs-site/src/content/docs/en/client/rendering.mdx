@@ -21,7 +21,7 @@ sources:
   - crates/render/world/mcrs_minecraft_render_terrain/src/lib.rs
   - crates/render/world/mcrs_minecraft_render_frame/src/render_path.rs
   - docs/spec/client-player-render.md
-  - assets/mcrs/entity/animations/player.animation.json
+  - crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json
   - issue:330
   - issue:337
   - issue:344
@@ -130,7 +130,7 @@ A mob that is far away does not need its full rig, the set of bones that poses t
 
 <Media src="picture/client-mobs-near-and-far.png" alt="Fifty pigs on a flat world, from a few blocks away to the horizon" caption="Pigs from 8 to 125 blocks away" />
 
-A player draws through the same passes. Its skin is a layer of the entity textures that the renderer writes when the skin arrives, so a new skin needs no rebuild. A player with a skin keeps the full rig at each distance, because a baked view would keep an old skin. The server sends the pose of each player, and the client draws another player sneaking, swimming, crawling, sleeping, gliding or in a spin attack with the animations in `assets/mcrs/entity/animations/player.animation.json`. The camera and the ray that finds the target block follow the eye height of the pose of the local player.[^970] A program with no server, such as a world viewer, adds a player with `host_living_entity` from `mcrs_minecraft_entity_visual`, moves it through its `Motion` component, and gives it a model with the `PlayerModel` component and a skin with the `PlayerSkin` component. The rules are in `docs/spec/client-player-render.md`.
+A player draws through the same passes. Its skin is a layer of the entity textures that the renderer writes when the skin arrives, so a new skin needs no rebuild. A player with a skin keeps the full rig at each distance, because a baked view would keep an old skin. The server sends the pose of each player, and the client draws another player sneaking, swimming, crawling, sleeping, gliding or in a spin attack with the animations of the pinned Bedrock files. The camera and the ray that finds the target block follow the eye height of the pose of the local player.[^970] A program with no server, such as a world viewer, adds a player with `host_living_entity` from `mcrs_minecraft_entity_visual`, moves it through its `Motion` component, and gives it a model with the `PlayerModel` component and a skin with the `PlayerSkin` component. The rules are in `docs/spec/client-player-render.md`.
 
 <div class="mcrs-media-row">
 <Media src="picture/client-player-pose-standing.png" alt="Another player named Alex standing" caption="Another player standing" />

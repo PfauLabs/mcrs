@@ -9,7 +9,7 @@ use mcrs_minecraft_entity_model::{
 use mcrs_minecraft_fixtures::fixture;
 
 use crate::artefact::{self, LayerRecord, ModelArtefact, Part};
-use crate::convert::{self, Frame, ORIGIN_HEIGHT, Rules};
+use crate::convert::{self, Frame, ORIGIN_HEIGHT};
 
 const TOLERANCE: f64 = 1e-4;
 const RECORD_TOLERANCE: f64 = 1.6e-4;
@@ -32,8 +32,8 @@ fn internal_vertex(frame: Frame, vertex: [f64; 3]) -> DVec3 {
     DVec3::new(-x, ORIGIN_HEIGHT - y, z)
 }
 
-fn bake(entry: &LayerRecord, rules: Rules) -> Result<BakedGeometry, String> {
-    let geometry = convert::convert(entry, "geometry.parity", rules)?;
+fn bake(entry: &LayerRecord) -> Result<BakedGeometry, String> {
+    let geometry = convert::convert(entry, "geometry.parity")?;
     let text = convert::to_json(&convert::GeometryFile {
         format_version: "1.12.0",
         geometries: vec![geometry],
@@ -231,45 +231,6 @@ fn check(label: &str, errors: &Errors, position_tolerance: f64) {
 }
 
 #[test]
-fn the_pig_and_the_frog_bake_to_the_faces_of_the_artefact() {
-    let artefact = ModelArtefact::parse(&fixture("entity_models").text());
-    for (model, layer, faces) in [
-        ("minecraft:pig", "main", 42),
-        ("minecraft:pig", "saddle", 42),
-        ("minecraft:cold_pig", "main", 48),
-        ("minecraft:pig_baby", "main", 42),
-        ("minecraft:frog", "main", 96),
-    ] {
-        let entry = artefact.layer_entry(model, layer);
-        let baked = bake(entry, Rules::Mob).unwrap();
-        assert!(
-            CuboidRecords::new(&baked)
-                .unwrap()
-                .explicit_faces
-                .is_empty(),
-            "{model} / {layer} uses only the 32-byte record"
-        );
-        let rebuilt = rebuild_from_records(&baked, &mut Explicit::default());
-        let mut errors = Errors::default();
-        compare_layer(entry, &rebuilt, &mut errors);
-        check(
-            &format!("{model} / {layer}: records"),
-            &errors,
-            RECORD_TOLERANCE,
-        );
-        let mut errors = Errors::default();
-        compare_layer(entry, &baked, &mut errors);
-        assert_eq!(errors.faces, faces, "{model} / {layer}: face count");
-        assert_eq!(
-            baked.faces().count(),
-            faces,
-            "{model} / {layer}: baked face count"
-        );
-        check(&format!("{model} / {layer}"), &errors, TOLERANCE);
-    }
-}
-
-#[test]
 fn convertible_layer_entries_bake_and_rebuild_to_the_artefact() {
     let artefact = ModelArtefact::parse(&fixture("entity_models").text());
     let mut compared = 0;
@@ -279,7 +240,7 @@ fn convertible_layer_entries_bake_and_rebuild_to_the_artefact() {
     let mut explicit = Explicit::default();
     for entry in &artefact.layers {
         let label = format!("{} / {}", entry.model, entry.layer);
-        let baked = match bake(entry, Rules::BlockEntity) {
+        let baked = match bake(entry) {
             Ok(baked) => baked,
             Err(refusal) => {
                 refused.push(format!("{label}: {refusal}"));

@@ -67,13 +67,13 @@ scripts/hooks/run-checks push
 
 ## Перезапишите устаревший blessed-файл через MCRS_BLESS
 
-Некоторые тесты сравнивают сгенерированный файл с копией в репозитории, ее называют blessed-файлом. Так проверяются запеченные ассеты сущностей и сгенерированные раскладки шейдеров. Когда копия устарела, тест падает, а в его сообщении названа переменная окружения. Запустите тест еще раз с этой переменной, и он перезапишет копию:
+Некоторые тесты сравнивают сгенерированный файл с копией в репозитории, ее называют blessed-файлом. Так проверяются формат мешей и сгенерированные раскладки шейдеров. Когда копия устарела, тест падает, а в его сообщении названа переменная окружения. Запустите тест еще раз с этой переменной, и он перезапишет копию:
 
 ```bash
 MCRS_BLESS=1 cargo nextest run -p <crate>
 ```
 
-Перед коммитом прочитайте diff. Если blessed-файл изменился, а вы не можете сказать почему, ошибка в вашем изменении, и тест упал правильно. Переменную читают тесты в `crates/render/mesh/mcrs_minecraft_mesh_format/src/pack.rs`, `crates/render/world/mcrs_minecraft_render_layout/tests/it/shader_layout_emit.rs`, `crates/rules/entity/mcrs_minecraft_entity_geometry/tests/it/mob_assets.rs` и `crates/rules/entity/mcrs_minecraft_entity_animation/tests/it/mob_assets.rs`.
+Перед коммитом прочитайте diff. Если blessed-файл изменился, а вы не можете сказать почему, ошибка в вашем изменении, и тест упал правильно. Переменную читают тесты в `crates/render/mesh/mcrs_minecraft_mesh_format/src/pack.rs` и `crates/render/world/mcrs_minecraft_render_layout/tests/it/shader_layout_emit.rs`.
 
 ## Что CI запускает на вашем pull request
 

@@ -39,19 +39,34 @@ impl QuerySource for PigInputs {
     }
 }
 
-fn read(path: &str) -> String {
-    let pack = std::fs::canonicalize("../../../..")
-        .unwrap()
-        .join("assets/mcrs/entity");
-    std::fs::read_to_string(pack.join(path)).unwrap()
-}
+const CLIENT_ENTITY: &str = r#"{"minecraft:client_entity": {"description": {
+    "identifier": "test:pig",
+    "animations": {"walk": "animation.test.walk", "look": "animation.test.look"},
+    "scripts": {"animate": ["walk", "look"]}}}}"#;
+
+const ANIMATIONS: &str = r#"{"format_version": "1.8.0", "animations": {
+    "animation.test.walk": {"loop": true, "bones": {
+        "leg0": {"rotation": ["math.cos(q.modified_distance_moved * 38.17) * 80 * q.modified_move_speed", 0, 0]},
+        "leg1": {"rotation": ["math.cos(q.modified_distance_moved * 38.17) * -80 * q.modified_move_speed", 0, 0]},
+        "leg2": {"rotation": ["math.cos(q.modified_distance_moved * 38.17) * -80 * q.modified_move_speed", 0, 0]},
+        "leg3": {"rotation": ["math.cos(q.modified_distance_moved * 38.17) * 80 * q.modified_move_speed", 0, 0]}}},
+    "animation.test.look": {"loop": true, "bones": {
+        "head": {"rotation": ["q.target_x_rotation", "q.target_y_rotation", 0]}}}}}"#;
+
+const GEOMETRY: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
+    "description": {"identifier": "geometry.test", "texture_width": 64, "texture_height": 64},
+    "bones": [
+        {"name": "body", "pivot": [0, 13, 2]},
+        {"name": "head", "parent": "body", "pivot": [0, 12, -6]},
+        {"name": "leg0", "parent": "body", "pivot": [-3, 6, 7]},
+        {"name": "leg1", "parent": "body", "pivot": [3, 6, 7]},
+        {"name": "leg2", "parent": "body", "pivot": [-3, 6, -5]},
+        {"name": "leg3", "parent": "body", "pivot": [3, 6, -5]}]}]}"#;
 
 fn bench_pig(c: &mut Criterion) {
-    let definition = ClientEntityFile::parse(&read("entity/pig.entity.json")).unwrap();
+    let definition = ClientEntityFile::parse(CLIENT_ENTITY).unwrap();
     let mut library = ClipLibrary::new();
-    library
-        .add_file(&read("animations/pig.animation.json"))
-        .unwrap();
+    library.add_file(ANIMATIONS).unwrap();
     let rig = Rig::compile(
         &definition,
         &library,
@@ -59,7 +74,7 @@ fn bench_pig(c: &mut Criterion) {
         &PropertyDeclarations::default(),
         &mut Vec::new(),
     );
-    let file: GeometryFile = read("geometry/pig.json").parse().unwrap();
+    let file: GeometryFile = GEOMETRY.parse().unwrap();
     let geometry = file.geometries[0].bake(&mut Vec::new()).unwrap();
     let binding = PoseBinding::new(&rig, &geometry);
 

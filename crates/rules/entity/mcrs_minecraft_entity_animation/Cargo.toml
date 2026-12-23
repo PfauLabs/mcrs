@@ -27,10 +27,7 @@ bevy = ["dep:bevy_ecs"]
 
 [dev-dependencies]
 mcrs_minecraft_entity_geometry.workspace = true
-mcrs_minecraft_fixtures.workspace = true
 criterion = { workspace = true }
-serde.workspace = true
-serde_json.workspace = true
 
 [[bench]]
 name = "pose"

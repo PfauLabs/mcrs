@@ -6,12 +6,6 @@ use crate::artefact::{Cube, LayerRecord, Part};
 
 pub const ORIGIN_HEIGHT: f64 = 24.0;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Rules {
-    Mob,
-    BlockEntity,
-}
-
 #[derive(Serialize)]
 pub struct GeometryFile {
     pub format_version: &'static str,
@@ -76,19 +70,19 @@ fn model_units(value: f64) -> f64 {
     (value * 1e6).round() / 1e6 + 0.0
 }
 
-pub fn convert(entry: &LayerRecord, identifier: &str, rules: Rules) -> Result<Geometry, String> {
+pub fn convert(entry: &LayerRecord, identifier: &str) -> Result<Geometry, String> {
     let root = &entry.root;
     if root.pivot != [0.0; 3] || root.rotation != [0.0; 3] || !root.cubes.is_empty() {
         return Err("the top part is not empty".to_owned());
     }
-    let scale = part_scale(root, rules)?;
+    let scale = part_scale(root)?;
     let mut bones = Vec::new();
     for child in &root.children {
         let frame = Frame {
             pivot: [0.0; 3],
             scale,
         };
-        convert_part(child, None, frame, rules, &mut bones)?;
+        convert_part(child, None, frame, &mut bones)?;
     }
     Ok(Geometry {
         description: Description {
@@ -119,13 +113,10 @@ impl Frame {
     }
 }
 
-fn part_scale(part: &Part, rules: Rules) -> Result<f64, String> {
+fn part_scale(part: &Part) -> Result<f64, String> {
     let [k, k_y, k_z] = part.scale;
     if k == 1.0 && k_y == 1.0 && k_z == 1.0 {
         return Ok(1.0);
-    }
-    if rules == Rules::Mob {
-        return Err(format!("the part {} has a scale", part.name));
     }
     if k != k_y || k != k_z {
         return Err(format!(
@@ -140,16 +131,15 @@ fn convert_part(
     part: &Part,
     parent: Option<&str>,
     parent_frame: Frame,
-    rules: Rules,
     bones: &mut Vec<Bone>,
 ) -> Result<(), String> {
-    part_scale(part, rules)?;
+    part_scale(part)?;
     let frame = parent_frame.child(part);
     let pivot = frame.pivot;
     let cubes = part
         .cubes
         .iter()
-        .map(|cube| convert_cube(cube, frame, rules))
+        .map(|cube| convert_cube(cube, frame))
         .collect::<Result<Vec<_>, _>>()?;
     bones.push(Bone {
         name: part.name.clone(),
@@ -161,12 +151,12 @@ fn convert_part(
         cubes,
     });
     for child in &part.children {
-        convert_part(child, Some(&part.name), frame, rules, bones)?;
+        convert_part(child, Some(&part.name), frame, bones)?;
     }
     Ok(())
 }
 
-fn convert_cube(cube: &Cube, frame: Frame, rules: Rules) -> Result<GeometryCube, String> {
+fn convert_cube(cube: &Cube, frame: Frame) -> Result<GeometryCube, String> {
     let [inflate, inflate_y, inflate_z] = cube.inflate;
     if inflate != inflate_y || inflate != inflate_z {
         return Err("an inflate is not uniform".to_owned());
@@ -177,9 +167,6 @@ fn convert_cube(cube: &Cube, frame: Frame, rules: Rules) -> Result<GeometryCube,
     let whole = frame.scale == 1.0
         && cube.visible_faces.len() == 6
         && cube.size.iter().all(|extent| extent.fract() == 0.0);
-    if !whole && rules == Rules::Mob {
-        return Err("a cube needs the per-face UV".to_owned());
-    }
     let corner = frame.place(cube.corner);
     let size = cube.size.map(|extent| frame.scale * extent);
     let inflate = frame.scale * inflate;
