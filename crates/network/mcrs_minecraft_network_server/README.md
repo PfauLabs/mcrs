@@ -18,21 +18,11 @@ It differs from the game on purpose:
 
 ## Upstreams
 
-`ListenSettings::upstreams` lists the proxies in front of the server by their exact IP address. `Upstream::any` matches every address, for a server whose port only proxies can reach. `Upstream::with_proxy_header` makes the listener read a PROXY protocol header, as [docs/spec/proxy-protocol.md](../../../docs/spec/proxy-protocol.md) states. An entry with the exact address wins over `Upstream::any`. Of two entries with the same address, the first one applies.
+`ListenSettings::upstreams` lists the proxies in front of the server by their exact IP address. `Upstream::any` matches every address, for a server whose port only proxies can reach. `Upstream::with_proxy_header` makes the listener read a PROXY protocol header, as [docs/spec/proxy-protocol.md](../../../docs/spec/proxy-protocol.md) states. PXP-CFG-001 there states which entry applies.
 
 A connection from an upstream that gives no address of the player is `Peer::BehindProxy`. The limits for one address, the loopback rights and the session request then use no address. A PROXY header or Velocity forwarding makes the peer `Peer::Known`.
 
-`Upstream::with_frame_hook` takes a function that lays out each compressed frame for a proxy with its own format. This one puts the packet id in front of the zlib stream:
-
-```rust
-fn id_first(frame: &CompressedFrame<'_>, body: &mut FrameBody) {
-    body.var_int(frame.data_length);
-    body.var_int(frame.id);
-    body.stream();
-}
-
-Upstream::new(proxy).with_frame_hook(id_first)
-```
+`Upstream::with_frame_hook` takes a function that lays out each compressed frame for a proxy with its own format. [examples/proxy_frames](../../../examples/proxy_frames) is a complete server with such a function.
 
 The listener writes the length of the frame. A shared frame stays one allocation for all recipients when the connection has no cipher. With a cipher, each connection copies the frame, with or without a hook. A frame for one connection is copied once more when that connection has a hook. A connection from another address and a WebTransport session get the frames of the game. The rule is FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md).
 

@@ -8,19 +8,18 @@ use mcrs_minecraft_network::{CompressedFrame, FrameBody};
 use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{TransformSelector, decompress};
-use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::{
-    ClientboundLoginFinished, LoginCompression, ServerboundHello, ServerboundLoginAcknowledged,
+    ClientboundLoginFinished, LoginCompression, ServerboundLoginAcknowledged,
 };
-use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, EndpointProfile, PROTOCOL_26_3, Packet, PacketEncoder,
+    CompressionThreshold, Decode, EndpointProfile, PROTOCOL_26_3, Packet, PacketEncoder,
     SwitchMode, VarInt,
 };
 use mcrs_minecraft_protocol_translation::Selector;
 use tokio::net::TcpStream;
 
 use crate::connection_limits::with_server;
+use crate::server::begin_login;
 
 const THRESHOLD: i32 = 1;
 
@@ -51,21 +50,7 @@ fn frame_012_an_upstream_gets_the_layout_of_its_hook_in_both_switch_modes() {
     let oldest = Selector::default().oldest().protocol();
     for protocol_version in [oldest, PROTOCOL_26_3, VERSION.protocol_version] {
         with_server(network(), async |address| {
-            let mut io = PacketIo::connect(address).await.unwrap();
-            io.send_packet(&ServerboundHandshake {
-                protocol_version: VarInt(protocol_version),
-                server_address: Bounded("127.0.0.1"),
-                server_port: address.port(),
-                intent: Intent::Login,
-            })
-            .await
-            .unwrap();
-            io.send_packet(&ServerboundHello {
-                username: Bounded("Steve"),
-                profile_id: Uuid::nil(),
-            })
-            .await
-            .unwrap();
+            let mut io = begin_login(address, protocol_version, "Steve").await;
             assert_eq!(io.recv_frame().await.unwrap().0, LoginCompression::ID);
 
             match EndpointProfile::of(protocol_version).unwrap().switch_mode() {

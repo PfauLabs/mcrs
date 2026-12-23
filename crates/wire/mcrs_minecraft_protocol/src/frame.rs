@@ -22,6 +22,18 @@ const COMPRESSION_LEVEL: u32 = 5;
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, From, Into)]
 pub struct CompressionThreshold(pub i32);
 
+impl CompressionThreshold {
+    #[must_use]
+    pub fn is_on(self) -> bool {
+        self.0 >= 0
+    }
+
+    #[must_use]
+    pub fn compresses(self, packet_len: usize) -> bool {
+        usize::try_from(self.0).is_ok_and(|threshold| packet_len >= threshold)
+    }
+}
+
 impl Default for CompressionThreshold {
     fn default() -> Self {
         Self(-1)
@@ -119,9 +131,8 @@ fn append_frame_at(
         return Err(FrameError::EmptyPacket);
     }
 
-    let compressed = usize::try_from(threshold.0).map(|threshold| len >= threshold);
-    if compressed != Ok(true) {
-        let data_length = compressed.ok().map(|_| 0);
+    if !threshold.compresses(len) {
+        let data_length = threshold.is_on().then_some(0);
         let body = len + data_length.map_or(0, |_| 1);
         check_body(body)?;
         let (prefix, width) = body_prefix(body, data_length);

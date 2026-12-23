@@ -84,7 +84,7 @@ Nobody has run this feature against a real HAProxy or nginx yet. The tests write
 
 ## Change the frames for your own proxy
 
-Some proxies expect their own layout of a compressed frame, such as the packet id in front of the compressed data. An app that embeds the server gives `Upstream` a function with `with_frame_hook`. It applies only to connections from the address of that proxy, and all other players get the frames of the game. If every connection comes from a proxy, `Upstream::any()` matches all addresses, so you do not have to list each proxy. Use it only when nobody else can reach the port: with `with_proxy_header()`, anyone who can connect could claim any address. An entry with an exact address wins over it. The server binary has no variable for it. The [README of the listener](https://github.com/PfauLabs/mcrs/blob/main/crates/network/mcrs_minecraft_network_server/README.md) shows an example.
+Some proxies expect their own layout of a compressed frame, such as the packet id in front of the compressed data. An app that embeds the server gives `Upstream` a function with `with_frame_hook`. It applies only to connections from the address of that proxy, and all other players get the frames of the game. If every connection comes from a proxy, `Upstream::any()` matches all addresses, so you do not have to list each proxy. Use it only when nobody else can reach the port: with `with_proxy_header()`, anyone who can connect could claim any address. An entry with an exact address wins over it. The server binary has no variable for it. The [proxy_frames example](https://github.com/PfauLabs/mcrs/tree/main/examples/proxy_frames) is a complete server.
 
 ## Limit players and logins
 

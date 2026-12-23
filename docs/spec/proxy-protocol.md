@@ -111,7 +111,7 @@ one ban match for each client. Kind: semantic. Confidence: high.
   socket address.
 - **Behavior:** when no entry of PXP-CFG-001 matches the socket address, the per-IP accept limit
   charges the socket address at the accept. This is the behaviour without this feature.
-- **Behavior:** a connection from an upstream that sends no header gets no charge.
+- **Behavior:** PXP-USE-002 states the charge for each other connection.
 
 Provenance: `documentation` (PP 2: the receiver must not guess whether a header is present).
 `design` for the charge, for the reason in PXP-USE-002.

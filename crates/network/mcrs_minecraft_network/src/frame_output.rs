@@ -57,30 +57,27 @@ impl FrameBody {
         self.streams.push(self.own.len());
     }
 
-    fn fill(&mut self, hook: FrameHook, frame: &CompressedFrame<'_>) -> Result<VarInt, FrameError> {
+    fn lay_out(
+        &mut self,
+        hook: FrameHook,
+        frame: &CompressedFrame<'_>,
+        chunks: &mut FrameChunks,
+        append_stream: impl Fn(&mut FrameChunks),
+    ) -> Result<(), FrameError> {
         self.own.clear();
         self.streams.clear();
         hook(frame, self);
+        let end = self.own.len();
         let streams = self.streams.len().saturating_mul(frame.stream.len());
-        let len = self.own.len().saturating_add(streams);
+        let len = end.saturating_add(streams);
         if len == 0 {
             return Err(FrameError::ZeroLength);
         }
-        i32::try_from(len)
+        let length = i32::try_from(len)
             .ok()
             .filter(|_| len <= MAX_FRAME_BODY)
-            .map(VarInt)
-            .ok_or(FrameError::FrameTooLarge { len })
-    }
-
-    fn append_to(
-        &mut self,
-        chunks: &mut FrameChunks,
-        length: VarInt,
-        append_stream: impl Fn(&mut FrameChunks),
-    ) {
-        let end = self.own.len();
-        self.var_int(length);
+            .ok_or(FrameError::FrameTooLarge { len })?;
+        self.var_int(VarInt(length));
         let (own, length) = self.own.split_at_checked(end).unwrap_or_default();
         chunks.append(length);
         let mut start = 0;
@@ -90,6 +87,7 @@ impl FrameBody {
             start = stream;
         }
         chunks.append(own.get(start..).unwrap_or_default());
+        Ok(())
     }
 }
 
@@ -165,21 +163,17 @@ impl FrameOutput for Hooked {
         packet: &[u8],
         compression: CompressionThreshold,
     ) -> Result<(), FrameError> {
-        if compression.0 < 0 {
+        if !compression.compresses(packet.len()) {
             return chunks.encoder.append_encoded(packet, compression);
         }
         self.encoder.clear();
         self.encoder.append_encoded(packet, compression)?;
         let id = packet_id(packet).ok_or(FrameError::MalformedId)?;
-        let encoded = self.encoder.framed();
-        let Some(frame) = CompressedFrame::read(id, encoded) else {
-            chunks.append(encoded);
-            return Ok(());
-        };
-        let length = self.body.fill(self.hook, &frame)?;
-        self.body
-            .append_to(chunks, length, |chunks| chunks.append(frame.stream));
-        Ok(())
+        let frame = CompressedFrame::read(id, self.encoder.framed())
+            .ok_or(FrameError::MalformedDataLength)?;
+        self.body.lay_out(self.hook, &frame, chunks, |chunks| {
+            chunks.append(frame.stream);
+        })
     }
 
     fn append_shared(
@@ -189,18 +183,17 @@ impl FrameOutput for Hooked {
         id: i32,
         compression: CompressionThreshold,
     ) -> Result<(), FrameError> {
-        let compressed = (compression.0 >= 0)
+        let compressed = compression
+            .is_on()
             .then(|| CompressedFrame::read(id, &shared))
             .flatten();
         let Some(frame) = compressed else {
             chunks.push_shared(shared);
             return Ok(());
         };
-        let length = self.body.fill(self.hook, &frame)?;
-        self.body.append_to(chunks, length, |chunks| {
+        self.body.lay_out(self.hook, &frame, chunks, |chunks| {
             chunks.push_shared(shared.slice_ref(frame.stream));
-        });
-        Ok(())
+        })
     }
 
     fn capacity(&self) -> usize {
@@ -344,6 +337,19 @@ impl FrameChunks {
         self.encoder.release_compressor();
     }
 
+    pub(crate) fn append_uncompressed(
+        &mut self,
+        packet: &[u8],
+        compression: CompressionThreshold,
+    ) -> Result<(), FrameError> {
+        let never = if compression.is_on() {
+            CompressionThreshold(i32::MAX)
+        } else {
+            compression
+        };
+        self.encoder.append_encoded(packet, never)
+    }
+
     fn append(&mut self, bytes: &[u8]) {
         self.encoder.append_framed(bytes);
     }
@@ -408,12 +414,10 @@ mod tests {
         VarInt(id).encode(&mut body).unwrap();
         body.extend_from_slice(stream);
         body.extend_from_slice(b"end");
-        let mut wire = Vec::new();
-        VarInt(i32::try_from(body.len()).unwrap())
-            .encode(&mut wire)
+        let mut wire = PacketEncoder::new();
+        wire.append_encoded(&body, CompressionThreshold(-1))
             .unwrap();
-        wire.extend_from_slice(&body);
-        wire
+        wire.take()
     }
 
     #[test]

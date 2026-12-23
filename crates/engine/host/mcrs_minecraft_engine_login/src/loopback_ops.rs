@@ -56,7 +56,7 @@ pub(crate) mod tests {
 
     const LISTED: &str = "Listed";
 
-    fn server(profile: Option<ServerProfile>) -> App {
+    pub(crate) fn server(profile: Option<ServerProfile>) -> App {
         let mut app = App::new();
         app.add_plugins(LoginPlugin::offline());
         app.init_resource::<PlayerSessionCounter>();

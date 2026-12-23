@@ -214,8 +214,7 @@ server describe a similar limit for each address. Kind: semantic. Confidence: hi
 
 - **Behavior:** the per-IP accept limit of PXP-USE-002 stays as it is: a bucket of `5` tokens for
   each address, with `0.5` token back each second. It charges each TCP connection when the server
-  accepts it, or after the PROXY protocol header. It never charges the address of an upstream
-  (PXP-CFG-001). A refused connection closes with no packet.
+  accepts it, or after the PROXY protocol header, as PXP-USE-002 states. A refused connection closes with no packet.
 - **Behavior:** a connection that the accept limit closes never reaches verification. It takes no
   token of the join bucket.
 - **Behavior:** the two buckets are independent. A login that both limits pass takes one token of

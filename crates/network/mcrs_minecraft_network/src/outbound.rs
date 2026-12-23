@@ -718,15 +718,7 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
         let body = self
             .transform
             .connection_packet(state, native, &mut self.buffers.translation);
-        let not_compressed = if self.compression.0 < 0 {
-            self.compression
-        } else {
-            CompressionThreshold(i32::MAX)
-        };
-        if let Err(error) = self
-            .output
-            .append_packet(&mut self.chunks, body, not_compressed)
-        {
+        if let Err(error) = self.chunks.append_uncompressed(body, self.compression) {
             warn!("the disconnect could not be framed: {error:#}");
         }
     }

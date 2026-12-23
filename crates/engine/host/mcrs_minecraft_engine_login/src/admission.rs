@@ -202,11 +202,7 @@ impl Admission<'_, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::login::LoginPlugin;
-    use crate::loopback_ops::tests::hello;
-    use bevy_app::App;
-    use mcrs_minecraft_engine_session::PlayerSessionCounter;
-    use mcrs_minecraft_engine_shared::OpList;
+    use crate::loopback_ops::tests::{hello, server};
 
     #[test]
     fn lim_ip_002_the_players_of_a_proxy_do_not_share_the_limits_of_one_address() {
@@ -220,10 +216,7 @@ mod tests {
                 (Peer::BehindProxy(address), true),
                 (Peer::Known(address), false),
             ] {
-                let mut app = App::new();
-                app.add_plugins(LoginPlugin::offline());
-                app.init_resource::<PlayerSessionCounter>();
-                app.init_resource::<OpList>();
+                let mut app = server(None);
                 app.insert_resource(JoinLimits {
                     per_ip,
                     join_rate,
