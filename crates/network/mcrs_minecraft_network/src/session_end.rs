@@ -20,6 +20,16 @@ pub enum EndReason {
     Internal,
 }
 
+impl EndReason {
+    #[must_use]
+    pub fn socket_lost(self) -> bool {
+        matches!(
+            self,
+            Self::PeerClosed | Self::Io(_) | Self::Stalled | Self::Internal
+        )
+    }
+}
+
 impl fmt::Display for EndReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

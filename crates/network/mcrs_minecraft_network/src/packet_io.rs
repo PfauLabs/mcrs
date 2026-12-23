@@ -33,6 +33,7 @@ use mcrs_minecraft_protocol::{
     PacketEncoder, PacketError, PacketSide, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
+use std::collections::VecDeque;
 use std::io;
 use std::io::ErrorKind;
 use std::mem;
@@ -56,7 +57,7 @@ pub trait MaybeSend {}
 impl<T> MaybeSend for T {}
 
 #[cfg(not(target_family = "wasm"))]
-const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(30);
 
 const HAS_TIMER: bool = cfg!(not(target_family = "wasm"));
 
@@ -287,7 +288,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             inbound::channel(inbound.capacity(), inbound.payload_budget());
         let (outgoing_sender, outgoing_receiver) =
             mpsc::channel::<OutboundBatch>(OUTBOUND_CHANNEL_CAPACITY);
+        let (rest_sender, rest) = oneshot::channel();
         let signal = Arc::new(WriterSignal::default());
+        let from_client = inbound == Inbound::FromClient;
 
         let queue = WriterQueue::new(self.outbound, transform.clone());
         let (report_sender, report) = watch::channel(WriterReport::default());
@@ -306,8 +309,15 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             .then(|| heartbeat(answer_sender, incoming_sender.full()))
             .unzip();
         let writer = WriterTask {
-            batches: outgoing_receiver,
-            sink: writer,
+            batches: Batches {
+                queued: outgoing_receiver,
+                rest,
+                left: VecDeque::new(),
+            },
+            writer: PacedWriter {
+                sink: BufWriter::with_capacity(64 * 1024, writer),
+                stall: (from_client && HAS_TIMER).then_some(STALLED_WRITE),
+            },
             frames: FrameWriter::new(self.enc, self.outbound, transform.clone())
                 .with_cipher(self.outbound_cipher)
                 .with_disconnect(own.map(|own| own.disconnect), profile),
@@ -320,7 +330,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             compression: self.inbound,
             switches,
             transform,
-            state: (inbound == Inbound::FromClient).then_some(ConnectionState::Login),
+            state: from_client.then_some(ConnectionState::Login),
             answers,
         };
         #[cfg(not(target_family = "wasm"))]
@@ -348,6 +358,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
 
         RawConnection {
             outgoing: outgoing_sender,
+            rest: Some(rest_sender),
             recv: incoming_receiver,
             remote_addr,
             profile,
@@ -357,7 +368,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             report,
             reader_end,
             end: None,
-            closes: inbound == Inbound::FromClient,
+            closes: from_client,
             inbound_switch: Some(inbound_switch),
             play_switch: None,
             queue,
@@ -663,9 +674,31 @@ impl InboundState {
     }
 }
 
+struct Batches {
+    queued: mpsc::Receiver<OutboundBatch>,
+    rest: oneshot::Receiver<VecDeque<OutboundBatch>>,
+    left: VecDeque<OutboundBatch>,
+}
+
+impl Batches {
+    fn next(&mut self, closed: bool) -> Result<OutboundBatch, TryRecvError> {
+        if let Some(batch) = self.left.pop_front() {
+            return Ok(batch);
+        }
+        match self.queued.try_recv() {
+            Ok(batch) => Ok(batch),
+            Err(TryRecvError::Empty) if !closed => Err(TryRecvError::Empty),
+            Err(_) => {
+                self.left = self.rest.try_recv().unwrap_or_default();
+                self.left.pop_front().ok_or(TryRecvError::Disconnected)
+            }
+        }
+    }
+}
+
 struct WriterTask<W, T> {
-    batches: mpsc::Receiver<OutboundBatch>,
-    sink: W,
+    batches: Batches,
+    writer: PacedWriter<W>,
     frames: FrameWriter<T>,
     signal: Arc<WriterSignal>,
     heartbeat: Option<Heartbeat>,
@@ -693,16 +726,12 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     report: &watch::Sender<WriterReport>,
 ) {
     let WriterTask {
-        batches: mut rx,
-        sink,
+        mut batches,
+        mut writer,
         mut frames,
         signal,
         mut heartbeat,
     } = task;
-    let mut writer = PacedWriter {
-        sink: BufWriter::with_capacity(64 * 1024, sink),
-        stall: heartbeat.as_ref().map(|_| STALLED_WRITE),
-    };
     let mut chunks = Vec::new();
     let mut idle = false;
     let end = loop {
@@ -733,7 +762,7 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
             }
         }
         idle = false;
-        match rx.try_recv() {
+        match batches.next(closed) {
             Ok(batch) => {
                 let stop = frames.frame_into(batch, &mut chunks);
                 let held = chunks.iter().map(Bytes::len).sum();
@@ -757,15 +786,12 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
                 if let Err(reason) = writer.flush().await {
                     break Some(reason);
                 }
-                if closed {
-                    break None;
-                }
                 idle = true;
             }
             Err(TryRecvError::Disconnected) => break None,
         }
     };
-    drop(rx);
+    drop(batches);
     let last = frames.report(0);
     let publish = |end: Option<EndReason>| {
         report.send_replace(WriterReport { end, ..last });
@@ -773,12 +799,10 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     if end.is_some() {
         publish(end);
     }
-    let end = end.or(writer.flush().await.err());
-    if end.is_some() {
-        publish(end);
+    if end.is_some_and(EndReason::socket_lost) {
+        return;
     }
-    let shut = writer.sink.shutdown().await;
-    publish(end.or_else(|| shut.err().map(|error| EndReason::Io(error.kind()))));
+    publish(end.or(writer.shutdown().await.err()));
 }
 
 async fn next_beat(heartbeat: Option<&mut Heartbeat>, signal: &WriterSignal, idle: bool) -> Beat {
@@ -818,6 +842,10 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
     async fn flush(&mut self) -> Result<(), EndReason> {
         in_time(self.stall, self.sink.flush()).await
     }
+
+    async fn shutdown(&mut self) -> Result<(), EndReason> {
+        in_time(self.stall, self.sink.shutdown()).await
+    }
 }
 
 async fn in_time<V>(
@@ -835,6 +863,7 @@ async fn in_time<V>(
 
 pub struct RawConnection<T = Identity> {
     outgoing: mpsc::Sender<OutboundBatch>,
+    rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
     recv: InboundReceiver,
     pub remote_addr: SocketAddr,
     profile: &'static EndpointProfile,
@@ -890,8 +919,31 @@ fn client_state_after(state: ConnectionState, frame_id: i32) -> ConnectionState 
     }
 }
 
+impl<T> RawConnection<T> {
+    fn hand_over(&mut self) -> HandOver {
+        let mut sent = false;
+        while let Some(batch) = self.queue.pop() {
+            match self.outgoing.try_send(batch) {
+                Ok(()) => sent = true,
+                Err(TrySendError::Full(batch)) => {
+                    self.queue.push_front(batch);
+                    return HandOver { sent, room: false };
+                }
+                Err(TrySendError::Closed(_)) => return HandOver { sent, room: false },
+            }
+        }
+        HandOver { sent, room: true }
+    }
+}
+
 impl<T> Drop for RawConnection<T> {
     fn drop(&mut self) {
+        self.queue.close();
+        if !self.hand_over().room
+            && let Some(rest) = self.rest.take()
+        {
+            let _ = rest.send(self.queue.take_rest());
+        }
         self.signal.close();
     }
 }
@@ -907,6 +959,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
         let (report_sender, report) = watch::channel(WriterReport::default());
         let raw = RawConnection::<T> {
             outgoing: outgoing_tx,
+            rest: None,
             recv: InboundReceiver::from_packets(inbound_rx),
             remote_addr: addr,
             profile: EndpointProfile::NATIVE,
@@ -964,21 +1017,6 @@ impl<T: FrameTransform> RawConnection<T> {
     fn send_unsent(&mut self) -> HandOver {
         self.observe_writer();
         self.hand_over()
-    }
-
-    fn hand_over(&mut self) -> HandOver {
-        let mut sent = false;
-        while let Some(batch) = self.queue.pop() {
-            match self.outgoing.try_send(batch) {
-                Ok(()) => sent = true,
-                Err(TrySendError::Full(batch)) => {
-                    self.queue.push_front(batch);
-                    return HandOver { sent, room: false };
-                }
-                Err(TrySendError::Closed(_)) => return HandOver { sent, room: false },
-            }
-        }
-        HandOver { sent, room: true }
     }
 
     pub fn unsent_bytes(&self) -> usize {
@@ -1111,16 +1149,11 @@ impl<T: FrameTransform> RawConnection<T> {
             return;
         }
         self.end = Some(reason);
-        let class = match reason {
-            EndReason::Frame(_) | EndReason::Budget(_) | EndReason::Transform(_) => {
-                CloseClass::Protocol
-            }
-            EndReason::Timeout | EndReason::UnexpectedKeepAlive => CloseClass::Timeout,
-            EndReason::PeerClosed | EndReason::Io(_) | EndReason::Stalled | EndReason::Internal => {
-                return;
-            }
-        };
-        if self.closes {
+        if self.closes && !reason.socket_lost() {
+            let class = match reason {
+                EndReason::Timeout | EndReason::UnexpectedKeepAlive => CloseClass::Timeout,
+                _ => CloseClass::Protocol,
+            };
             self.queue.end(class);
             if self.hand_over().sent {
                 self.signal.wake();
@@ -1835,6 +1868,32 @@ mod tests {
             let mut rest = Vec::new();
             peer.read_to_end(&mut rest).await.unwrap();
             assert_eq!(rest.len(), 64);
+        });
+    }
+
+    #[test]
+    fn a_dropped_connection_writes_its_whole_queue_and_the_text_of_its_end() {
+        paused_runtime().block_on(async {
+            let (mut connection, mut peer) = beating(64);
+            for _ in 0..3 * OUTBOUND_CHANNEL_CAPACITY {
+                connection.append_records(record_of(1024)).unwrap();
+                connection.flush().unwrap();
+            }
+            assert!(connection.unsent_bytes() > 0, "the writer has no room");
+            connection.append(&PingRequest { payload: 7 }).unwrap();
+            drop(connection);
+
+            let mut rest = Vec::new();
+            peer.read_to_end(&mut rest).await.unwrap();
+            let mut wire = BytesMut::from(&rest[..]);
+            let mut last = None;
+            let mut count = 0;
+            while !wire.is_empty() {
+                last = Some(mcrs_minecraft_protocol::frame::split_frame(&mut wire).unwrap());
+                count += 1;
+            }
+            assert_eq!(count, 3 * OUTBOUND_CHANNEL_CAPACITY + 1);
+            assert_eq!(last.as_ref().map(packet_id_of), Some(PingRequest::ID));
         });
     }
 

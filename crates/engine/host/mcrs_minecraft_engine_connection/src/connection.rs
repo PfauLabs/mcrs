@@ -71,9 +71,3 @@ impl WritePacket for ServerSideConnection {
         self.raw.write_packet_fallible(packet)
     }
 }
-
-impl Drop for ServerSideConnection {
-    fn drop(&mut self) {
-        let _ = self.raw.flush();
-    }
-}

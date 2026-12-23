@@ -256,6 +256,10 @@ impl<T> WriterQueue<T> {
         (!batch.parts.is_empty()).then_some(batch)
     }
 
+    pub(crate) fn take_rest(&mut self) -> VecDeque<OutboundBatch> {
+        iter::from_fn(|| self.pop()).collect()
+    }
+
     pub(crate) fn push_front(&mut self, batch: OutboundBatch) {
         self.closed.push_front(batch);
     }
@@ -329,8 +333,8 @@ impl WirePhase {
             }
             (Self::Acknowledgement, _) => Self::Configuration,
             (Self::Configuration, _) if id == ids.finish_configuration => Self::Entry,
+            (Self::Entry | Self::Game, _) if id == ids.start_configuration => Self::Configuration,
             (Self::Entry, _) => Self::Game,
-            (Self::Game, _) if id == ids.start_configuration => Self::Configuration,
             (phase, _) => phase,
         }
     }

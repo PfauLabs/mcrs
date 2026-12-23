@@ -484,16 +484,12 @@ fn ready_to_write(
 ) -> bool {
     if let Some(end) = conn.raw.end() {
         let peer = conn.remote_addr();
-        conn.raw.send_written();
-        match end {
-            EndReason::PeerClosed | EndReason::Io(_) | EndReason::Stalled | EndReason::Internal => {
-                warn!(conn = ?entity, %peer, "the connection lost the socket: {end}");
-                telemetry.socket_lost_total = telemetry.socket_lost_total.saturating_add(1);
-            }
-            _ => {
-                warn!(conn = ?entity, %peer, "the connection ended the session: {end}");
-                telemetry.session_ended_total = telemetry.session_ended_total.saturating_add(1);
-            }
+        if end.socket_lost() {
+            warn!(conn = ?entity, %peer, "the connection lost the socket: {end}");
+            telemetry.socket_lost_total = telemetry.socket_lost_total.saturating_add(1);
+        } else {
+            warn!(conn = ?entity, %peer, "the connection ended the session: {end}");
+            telemetry.session_ended_total = telemetry.session_ended_total.saturating_add(1);
         }
         commands.entity(entity).remove::<ServerSideConnection>();
         return false;

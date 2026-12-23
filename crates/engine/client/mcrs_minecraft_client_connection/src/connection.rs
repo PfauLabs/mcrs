@@ -78,12 +78,6 @@ impl WritePacket for ClientConnection {
     }
 }
 
-impl Drop for ClientConnection {
-    fn drop(&mut self) {
-        let _ = self.raw.flush();
-    }
-}
-
 const MAX_BUNDLE_PACKETS: usize = 4096;
 
 #[cfg_attr(
