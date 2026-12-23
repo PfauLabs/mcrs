@@ -174,7 +174,7 @@ pub fn copy_biomes(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), Translate
     Ok(())
 }
 
-pub(crate) fn map_block_states(
+pub fn map_block_states(
     input: &mut &[u8],
     out: &mut Vec<u8>,
     states: &Remap,
@@ -182,10 +182,11 @@ pub(crate) fn map_block_states(
     WireContainer::read::<Blocks>(input, DirectWidth::Declared)
         .map_err(|_| MALFORMED)?
         .write_mapped(out, |id| states.map_cell(id))
-        .map_err(translate_error)
+        .map_err(container_error)
 }
 
-fn translate_error(error: MapError<TranslateError>) -> TranslateError {
+#[must_use]
+pub fn container_error(error: MapError<TranslateError>) -> TranslateError {
     match error {
         MapError::Map(error) => error,
         MapError::Container(_) => TranslateError::Internal,

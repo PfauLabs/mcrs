@@ -7,8 +7,8 @@ use mcrs_minecraft_protocol_translation_rules::chunk_sections;
 
 use mcrs_minecraft_chunk::section::Blocks;
 use mcrs_minecraft_chunk::{
-    BIT_SET_WORD_BYTES, BLOCK_ENTITY_HEADER_BYTES, DirectWidth, LIGHT_BIT_SETS, MapError,
-    POSITION_BYTES, SECTION_COUNTS_BYTES, WireContainer, direct_bits,
+    BIT_SET_WORD_BYTES, BLOCK_ENTITY_HEADER_BYTES, DirectWidth, LIGHT_BIT_SETS, POSITION_BYTES,
+    SECTION_COUNTS_BYTES, WireContainer, direct_bits,
 };
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
@@ -18,7 +18,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Frame, HopContext, MALFORMED, Remap, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_protocol_translation_rules::copy_biomes;
+use mcrs_minecraft_protocol_translation_rules::{container_error, copy_biomes};
 
 use crate::block_entity;
 use crate::state::State;
@@ -129,10 +129,7 @@ fn map_block_states_direct(
     WireContainer::read::<Blocks>(input, DirectWidth::Declared)
         .map_err(|_| MALFORMED)?
         .write_mapped_direct(out, direct_bits, |id| states.map_cell(id))
-        .map_err(|error| match error {
-            MapError::Map(error) => error,
-            MapError::Container(_) => TranslateError::Internal,
-        })
+        .map_err(container_error)
 }
 
 fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {

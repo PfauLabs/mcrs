@@ -1,7 +1,5 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_chunk::section::Blocks;
-use mcrs_minecraft_chunk::{DirectWidth, WireContainer};
 use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LONG_ARRAY_ID};
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as target;
@@ -9,7 +7,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Remap, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Handled, block_entities, block_entity_types, copy_biomes,
+    Ctx, Handled, block_entities, block_entity_types, copy_biomes, map_block_states,
 };
 
 use crate::block_entity;
@@ -140,10 +138,7 @@ fn block_states(
     states: &Remap,
 ) -> Result<(), TranslateError> {
     let start = out.len();
-    WireContainer::read::<Blocks>(input, DirectWidth::Declared)
-        .map_err(|_| MALFORMED)?
-        .write_mapped(&mut *out, |id| states.map_cell(id))
-        .map_err(|_| MALFORMED)?;
+    map_block_states(input, out, states)?;
     count_longs(out, start, BLOCK_INDIRECT_BITS)
 }
 
