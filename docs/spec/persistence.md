@@ -1750,7 +1750,9 @@ A column with a status below `minecraft:full` does not cause a quarantine (SAVE-
 The server copies the whole region to
 `<save>/quarantine/<namespace>/<path>/r.<x>.<z>/attempt-<n>/`. It copies each external `.mcc` file
 that the records use and that exists. The attempt number grows until an unused directory is found.
-The file `report.txt` holds the column and the damage that caused the copy.
+The file `report.txt` holds each column that caused the copy, with its damage. A read finds one such
+column. A record write finds each entry of the header that does not refer to a record of the file.
+When the server cannot read a part of the region for the copy, the copy fails.
 
 The data layer reports the path of the copy in a message. It also reports each damaged column of the
 region, with its position and its damage, in a message.
@@ -1763,7 +1765,9 @@ quarantine.
 
 If the copy fails, the read returns an unreadable answer (SAVE-QUARANTINE-002). The message of the
 data layer holds the damage and the cause of the failed copy. For 60 seconds after a failed copy, a
-read of a damaged column in that region makes no new copy and returns an unreadable answer.
+read of a damaged column in that region makes no new copy and returns an unreadable answer. Each
+message in that time holds the same cause. A record write to that region always makes a new attempt
+first. When that attempt fails, the record write fails, and the region file does not change.
 
 Provenance: `design`. Kind: durability. Confidence: high.
 

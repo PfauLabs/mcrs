@@ -1,6 +1,7 @@
 use crate::ColumnEncoder;
 use crate::RegionDiskError;
-use crate::quarantine;
+use crate::column_damage::{ColumnDamage, DamagedColumn, RegionDamage};
+use crate::quarantine::{self, CopyFailure};
 use mcrs_engine_store::{
     BatchRecord, ChunkVersion, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
     RecordDecision, RecordSize, VersionedChunk,
@@ -28,8 +29,8 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_region_file::{
-    HeldHeader, RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile,
-    RegionRecord, SynchronousWrites,
+    HeldHeader, MethodRecovery, RecordCompression, RecordPayload, RegionError, RegionErrorKind,
+    RegionFile, RegionRecord, SynchronousWrites,
 };
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, rl};
@@ -95,10 +96,27 @@ enum ForceTarget {
     Directory,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 enum QuarantineCopy {
     Made,
-    Failed { at: Instant },
+    Failed(FailedCopy),
+}
+
+#[derive(Debug)]
+struct FailedCopy {
+    at: Instant,
+    cause: CopyFailure,
+    damaged: Vec<ColumnPos>,
+}
+
+struct SavedRecord {
+    full: Option<StoredColumn>,
+    recovery: Option<MethodRecovery>,
+}
+
+enum DecodeFailure {
+    Access(RegionDiskError),
+    Damage(ColumnDamage),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -179,73 +197,36 @@ impl DiskStore for RegionDisk {
         let Some(region) = self.take_region(at)? else {
             return Ok(DiskRead::Missing);
         };
-        let Some(biomes) = self.registries.registry::<BiomeFile>() else {
-            self.keep_open(at, region);
-            return Err(RegionDiskError::NoBiomes);
-        };
-        let absent_biome = biomes
-            .by_name(rl!("minecraft:plains"))
-            .and_then(|id| id.narrow().ok())
-            .unwrap_or_default();
-        let read = {
-            let registries = &self.registries;
-            let is_structure = |id: ResourceLocation<'_>| {
-                registries
-                    .id_of(rl!("minecraft:worldgen/structure"), id)
-                    .is_some()
-            };
-            region.read_record(key, |nbt| {
-                let mut blocks = CorpusBlockStates(&self.blocks);
-                let mut biomes = RegistryBiomes(biomes);
-                parse_chunk_in_slot(key, nbt, &mut blocks, &mut biomes, is_structure)
-            })
-        };
-        match read {
-            Ok(Some(read))
-                if read.value.status
-                    == mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full =>
-            {
-                let chunk = match stored(read.value, self.layout, &self.blocks, absent_biome) {
-                    Ok(chunk) => VersionedChunk {
-                        version: self.durable.get(&key).copied().unwrap_or_default(),
-                        chunk,
-                    },
-                    Err(error) => return self.quarantine(key, region, &error),
-                };
-                self.keep_open(at, region);
-                let Some(recovery) = read.recovery else {
-                    return Ok(DiskRead::Found(chunk));
-                };
-                tracing::warn!(
-                    ?key,
-                    stub = ?recovery.stub,
-                    selected = ?recovery.selected,
-                    "an external column file has another compression than its stub, the column loads with the compression of its bytes and is written again"
-                );
-                Ok(DiskRead::Recovered(chunk))
-            }
-            Ok(Some(_)) => {
-                self.keep_open(at, region);
-                self.fates.insert(key, ColumnFate::BelowFull);
-                Ok(DiskRead::Missing)
-            }
-            Ok(None) => {
-                self.keep_open(at, region);
-                Ok(DiskRead::Missing)
-            }
-            Err(RegionError {
-                path,
-                kind: RegionErrorKind::Io(source),
-            }) => {
+        let read = match self.decode(key, &region) {
+            Ok(read) => read,
+            Err(DecodeFailure::Access(error)) => {
                 self.release(at, region);
-                Err(RegionError {
-                    path,
-                    kind: RegionErrorKind::Io(source),
-                }
-                .into())
+                return Err(error);
             }
-            Err(damage) => self.quarantine(key, region, &damage),
-        }
+            Err(DecodeFailure::Damage(damage)) => return self.quarantine(key, region, damage),
+        };
+        self.keep_open(at, region);
+        let Some(read) = read else {
+            return Ok(DiskRead::Missing);
+        };
+        let Some(chunk) = read.full else {
+            self.fates.insert(key, ColumnFate::BelowFull);
+            return Ok(DiskRead::Missing);
+        };
+        let chunk = VersionedChunk {
+            version: self.durable.get(&key).copied().unwrap_or_default(),
+            chunk,
+        };
+        let Some(recovery) = read.recovery else {
+            return Ok(DiskRead::Found(chunk));
+        };
+        tracing::warn!(
+            ?key,
+            stub = ?recovery.stub,
+            selected = ?recovery.selected,
+            "an external column file has another compression than its stub, the column loads with the compression of its bytes and is written again"
+        );
+        Ok(DiskRead::Recovered(chunk))
     }
 
     fn record_decision(
@@ -324,66 +305,163 @@ impl DiskStore for RegionDisk {
 }
 
 impl RegionDisk {
+    fn decode(
+        &self,
+        key: ColumnPos,
+        region: &RegionFile,
+    ) -> Result<Option<SavedRecord>, DecodeFailure> {
+        let Some(biomes) = self.registries.registry::<BiomeFile>() else {
+            return Err(DecodeFailure::Access(RegionDiskError::NoBiomes));
+        };
+        let absent_biome = biomes
+            .by_name(rl!("minecraft:plains"))
+            .and_then(|id| id.narrow().ok())
+            .unwrap_or_default();
+        let is_structure = |id: ResourceLocation<'_>| {
+            self.registries
+                .id_of(rl!("minecraft:worldgen/structure"), id)
+                .is_some()
+        };
+        let read = region.read_record(key, |nbt| {
+            let mut blocks = CorpusBlockStates(&self.blocks);
+            let mut biomes = RegistryBiomes(biomes);
+            parse_chunk_in_slot(key, nbt, &mut blocks, &mut biomes, is_structure)
+        });
+        let read = read.map_err(|RegionError { path, kind }| match kind {
+            RegionErrorKind::Io(source) => {
+                let kind = RegionErrorKind::Io(source);
+                DecodeFailure::Access(RegionError { path, kind }.into())
+            }
+            damage => DecodeFailure::Damage(ColumnDamage::Record(damage)),
+        })?;
+        let Some(read) = read else {
+            return Ok(None);
+        };
+        let full = (read.value.status == ChunkStatus::Full)
+            .then(|| stored(read.value, self.layout, &self.blocks, absent_biome))
+            .transpose()
+            .map_err(|error| DecodeFailure::Damage(ColumnDamage::Content(Box::new(error))))?;
+        Ok(Some(SavedRecord {
+            full,
+            recovery: read.recovery,
+        }))
+    }
+
     fn quarantine(
         &mut self,
         key: ColumnPos,
         region: RegionFile,
-        damage: &impl fmt::Display,
+        damage: ColumnDamage,
     ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
         let at = RegionPos::from(key);
-        let reason = format!("column {}, {}: {damage}", key.x, key.z);
-        let copied = match self.copies.get(&at) {
-            Some(QuarantineCopy::Failed { at: failed }) if failed.elapsed() < COPY_RETRY => {
+        let damage = RegionDamage(vec![DamagedColumn {
+            column: key,
+            damage,
+        }]);
+        let copied = match self.copies.get_mut(&at) {
+            Some(QuarantineCopy::Failed(failed)) if failed.at.elapsed() < COPY_RETRY => {
+                if !failed.damaged.contains(&key) {
+                    failed.damaged.push(key);
+                }
                 Err(RegionDiskError::Quarantine {
-                    x: at.x,
-                    z: at.z,
-                    reason: reason.clone(),
-                    source: std::io::Error::other("the last copy failed less than a minute ago"),
+                    region: at,
+                    damage,
+                    cause: failed.cause.clone(),
                 })
             }
-            _ => self.quarantine_region(at, &region, &reason),
+            _ => self.copy_to_quarantine(at, &region, damage),
         };
         self.release(at, region);
-        copied?;
-        tracing::error!("a damaged column reads as missing, {reason}");
-        self.fates.insert(key, ColumnFate::Quarantined);
+        self.give_up(copied?);
         Ok(DiskRead::Missing)
     }
 
-    fn quarantine_region(
+    fn give_up(&mut self, damage: RegionDamage) {
+        for damaged in damage.0 {
+            tracing::error!(
+                "a damaged column is given up, only the quarantine copy keeps it, {damaged}"
+            );
+            self.fates.insert(damaged.column, ColumnFate::Quarantined);
+        }
+    }
+
+    fn known_damage(
+        &self,
+        at: RegionPos,
+        region: &RegionFile,
+    ) -> Result<RegionDamage, RegionDiskError> {
+        let mut damage: Vec<DamagedColumn> = region
+            .damaged_slots()
+            .filter(|(column, _)| self.fates.get(column) != Some(&ColumnFate::Quarantined))
+            .map(|(column, kind)| DamagedColumn {
+                column,
+                damage: ColumnDamage::Record(kind.widen()),
+            })
+            .collect();
+        if let Some(QuarantineCopy::Failed(failed)) = self.copies.get(&at) {
+            for &column in &failed.damaged {
+                if damage.iter().any(|listed| listed.column == column) {
+                    continue;
+                }
+                match self.decode(column, region) {
+                    Ok(_) => {}
+                    Err(DecodeFailure::Damage(found)) => damage.push(DamagedColumn {
+                        column,
+                        damage: found,
+                    }),
+                    Err(DecodeFailure::Access(error)) => return Err(error),
+                }
+            }
+        }
+        Ok(RegionDamage(damage))
+    }
+
+    fn copy_to_quarantine(
         &mut self,
         at: RegionPos,
         region: &RegionFile,
-        reason: &str,
-    ) -> Result<(), RegionDiskError> {
-        if self.copies.get(&at) == Some(&QuarantineCopy::Made) {
-            return Ok(());
+        damage: RegionDamage,
+    ) -> Result<RegionDamage, RegionDiskError> {
+        if damage.0.is_empty() || matches!(self.copies.get(&at), Some(QuarantineCopy::Made)) {
+            return Ok(damage);
         }
         let copied = match self.quarantine.as_deref() {
-            Some(root) => {
-                let externals = region.external_columns();
-                quarantine::quarantine_region(root, &self.dir, at, &externals, reason)
-            }
-            None => Err(std::io::Error::other("no quarantine directory is set")),
+            Some(root) => region
+                .external_columns()
+                .and_then(|externals| {
+                    quarantine::quarantine_region(root, &self.dir, at, &externals, &damage)
+                })
+                .map_err(CopyFailure::from),
+            None => Err(CopyFailure::NoDirectory),
         };
         match copied {
             Ok(copy) => {
                 tracing::error!(
                     region = ?at,
                     copy = %copy.display(),
-                    "a region is damaged and was copied to quarantine, {reason}"
+                    "a region is damaged and was copied to quarantine, {damage}"
                 );
                 self.copies.insert(at, QuarantineCopy::Made);
-                Ok(())
+                Ok(damage)
             }
-            Err(source) => {
-                let failed = QuarantineCopy::Failed { at: Instant::now() };
-                self.copies.insert(at, failed);
+            Err(cause) => {
+                let mut damaged: Vec<ColumnPos> =
+                    damage.0.iter().map(|damaged| damaged.column).collect();
+                if let Some(QuarantineCopy::Failed(failed)) = self.copies.remove(&at) {
+                    damaged.extend(failed.damaged);
+                    damaged.sort_unstable();
+                    damaged.dedup();
+                }
+                let failed = FailedCopy {
+                    at: Instant::now(),
+                    cause: cause.clone(),
+                    damaged,
+                };
+                self.copies.insert(at, QuarantineCopy::Failed(failed));
                 Err(RegionDiskError::Quarantine {
-                    x: at.x,
-                    z: at.z,
-                    reason: reason.to_owned(),
-                    source,
+                    region: at,
+                    damage,
+                    cause,
                 })
             }
         }
@@ -434,19 +512,17 @@ impl RegionDisk {
         let mut region = self
             .take_region(at)?
             .unwrap_or_else(|| RegionFile::create(at, self.path(at)));
-        let copied = if region.has_damaged_slot() {
-            self.quarantine_region(at, &region, "a slot points outside the region file")
-        } else {
-            Ok(())
-        };
-        let written = copied.and_then(|()| {
+        let copied = self
+            .known_damage(at, &region)
+            .and_then(|damage| self.copy_to_quarantine(at, &region, damage));
+        let written = copied.and_then(|damage| {
             let records = records.clone().map(|record| RegionRecord {
                 pos: record.key,
                 payload: record.encoded,
             });
-            Ok(region.write_batch(records, self.sync)?)
+            Ok((region.write_batch(records, self.sync)?, damage))
         });
-        let written = match written {
+        let (written, damage) = match written {
             Ok(written) => written,
             Err(error) => {
                 self.release(at, region);
@@ -454,6 +530,7 @@ impl RegionDisk {
             }
         };
         self.keep_open(at, region);
+        self.give_up(damage);
         for error in &written.failed_deletes {
             tracing::warn!(%error, "a stale external column file was not deleted, a later record write of its column deletes it");
         }
@@ -1448,40 +1525,40 @@ mod tests {
 
     #[test]
     fn a_damaged_region_with_no_quarantine_directory_is_never_written_over() {
-        let dir = temp_dir("no_quarantine");
-        let _ = std::fs::remove_dir_all(&dir);
-        let pos = ColumnPos::new(0, 0);
-        let mut disk = disk_with_quarantine(&dir);
-        write(
-            &mut disk,
-            pos,
-            VersionedChunk {
-                version: ChunkVersion::default(),
-                chunk: column(Block::Stone, biome(), ChunkStatus::Full),
-            },
-        )
-        .unwrap();
-        let region = dir.join("region/r.0.0.mca");
-        let file = std::fs::OpenOptions::new()
-            .write(true)
-            .open(&region)
-            .unwrap();
-        file.set_len(2 * SECTOR_BYTES as u64).unwrap();
-        drop(file);
+        let cases: [(&str, fn(&mut Vec<u8>)); 2] = [
+            ("a slot outside the file", |bytes| {
+                bytes.truncate(2 * SECTOR_BYTES);
+            }),
+            ("a record that does not decode", |bytes| {
+                let payload = record_at_slot_zero(bytes) + 5;
+                bytes[payload..payload + 16].fill(0xff);
+            }),
+        ];
+        for (name, damage) in cases {
+            let dir = temp_dir("no_quarantine");
+            let _ = std::fs::remove_dir_all(&dir);
+            let pos = ColumnPos::new(0, 0);
+            let mut disk = disk_with_quarantine(&dir);
+            write(&mut disk, pos, versioned(Block::Stone, ChunkStatus::Full)).unwrap();
+            let region = dir.join("region/r.0.0.mca");
+            let mut damaged = std::fs::read(&region).unwrap();
+            damage(&mut damaged);
+            std::fs::write(&region, &damaged).unwrap();
 
-        let mut disk = RegionDisk::new(
-            dir.join("region"),
-            one_section(),
-            test_corpus().0.clone(),
-            test_registries().clone(),
-        );
-        assert!(disk.read(pos).is_err());
-        assert!(write(&mut disk, pos, versioned(Block::Dirt, ChunkStatus::Full)).is_err());
-        assert_eq!(
-            std::fs::metadata(&region).unwrap().len(),
-            2 * SECTOR_BYTES as u64
-        );
-        let _ = std::fs::remove_dir_all(&dir);
+            let mut disk = RegionDisk::new(
+                dir.join("region"),
+                one_section(),
+                test_corpus().0.clone(),
+                test_registries().clone(),
+            );
+            assert!(disk.read(pos).is_err(), "{name}");
+            assert!(
+                write(&mut disk, pos, versioned(Block::Dirt, ChunkStatus::Full)).is_err(),
+                "{name}"
+            );
+            assert!(std::fs::read(&region).unwrap() == damaged, "{name}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

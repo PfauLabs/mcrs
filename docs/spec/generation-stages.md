@@ -298,7 +298,7 @@ the game.
     (`persistence.md`, SAVE-COLUMN-005).
 - A column that is not a saved column can lose its target status. Then the world generator can
   forget its reached status and its stage data. A later demand makes the column again from the
-  seed (`persistence.md`, SAVE-COLUMN-005, item 2).
+  seed (`persistence.md`, SAVE-COLUMN-005).
 
 Results:
 

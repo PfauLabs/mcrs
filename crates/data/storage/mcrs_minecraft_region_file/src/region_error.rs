@@ -70,7 +70,8 @@ impl RegionError {
 }
 
 impl RegionErrorKind {
-    pub(crate) fn widen<E>(self) -> RegionErrorKind<E> {
+    #[must_use]
+    pub fn widen<E>(self) -> RegionErrorKind<E> {
         match self {
             Self::Io(source) => RegionErrorKind::Io(source),
             Self::FileName => RegionErrorKind::FileName,

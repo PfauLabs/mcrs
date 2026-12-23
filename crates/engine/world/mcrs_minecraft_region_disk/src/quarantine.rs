@@ -4,17 +4,39 @@ use std::path::{Path, PathBuf};
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 
+use crate::column_damage::RegionDamage;
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum CopyFailure {
+    #[error("no quarantine directory is set")]
+    NoDirectory,
+    #[error("{message}")]
+    Io {
+        kind: io::ErrorKind,
+        message: String,
+    },
+}
+
+impl From<io::Error> for CopyFailure {
+    fn from(error: io::Error) -> Self {
+        Self::Io {
+            kind: error.kind(),
+            message: error.to_string(),
+        }
+    }
+}
+
 pub(crate) fn quarantine_region(
     root: &Path,
     region_dir: &Path,
     at: RegionPos,
     externals: &[ColumnPos],
-    reason: &str,
+    damage: &RegionDamage,
 ) -> io::Result<PathBuf> {
     let region_root = root.join(format!("r.{}.{}", at.x, at.z));
     std::fs::create_dir_all(&region_root)?;
     let attempt = next_attempt(&region_root)?;
-    let result = fill_attempt(&attempt, region_dir, at, externals, reason);
+    let result = fill_attempt(&attempt, region_dir, at, externals, damage);
     if result.is_err()
         && let Err(error) = std::fs::remove_dir_all(&attempt)
     {
@@ -42,7 +64,7 @@ fn fill_attempt(
     region_dir: &Path,
     at: RegionPos,
     externals: &[ColumnPos],
-    reason: &str,
+    damage: &RegionDamage,
 ) -> io::Result<()> {
     let region_name = format!("r.{}.{}.mca", at.x, at.z);
     copy_durably(&region_dir.join(&region_name), &attempt.join(&region_name))?;
@@ -53,7 +75,12 @@ fn fill_attempt(
             copied => copied?,
         }
     }
-    std::fs::write(attempt.join("report.txt"), format!("{reason}\n"))
+    let report: String = damage
+        .0
+        .iter()
+        .map(|damaged| format!("{damaged}\n"))
+        .collect();
+    std::fs::write(attempt.join("report.txt"), report)
 }
 
 fn copy_durably(from: &Path, to: &Path) -> io::Result<()> {

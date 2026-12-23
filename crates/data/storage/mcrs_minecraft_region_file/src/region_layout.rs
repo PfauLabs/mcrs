@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom};
 
 use mcrs_minecraft_numeric::SortKey;
 use mcrs_voxel::ColumnPos;
@@ -29,12 +29,15 @@ impl SortKey<'_, Record> for BySector {
 }
 
 impl Record {
-    pub(crate) fn read_version(self, mut file: &File) -> Option<u8> {
+    pub(crate) fn read_version(self, mut file: &File) -> io::Result<Option<u8>> {
         let offset = u64::from(self.sector) * SECTOR_BYTES as u64 + 4;
-        file.seek(SeekFrom::Start(offset)).ok()?;
+        file.seek(SeekFrom::Start(offset))?;
         let mut version = [0];
-        file.read_exact(&mut version).ok()?;
-        Some(version[0])
+        match file.read_exact(&mut version) {
+            Ok(()) => Ok(Some(version[0])),
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 }
 

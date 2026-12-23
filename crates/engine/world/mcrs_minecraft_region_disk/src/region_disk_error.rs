@@ -1,5 +1,9 @@
 use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_region_file::{RegionError, RegionErrorKind};
+use mcrs_voxel::RegionPos;
+
+use crate::column_damage::RegionDamage;
+use crate::quarantine::CopyFailure;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegionDiskError {
@@ -29,11 +33,14 @@ pub enum RegionDiskError {
     MissingHeightmaps,
     #[error("the container of a section cannot be built")]
     Container,
-    #[error("region {x},{z} is damaged ({reason}) and its copy to quarantine failed: {source}")]
+    #[error(
+        "region {},{} is damaged ({damage}) and its copy to quarantine failed: {cause}",
+        region.x,
+        region.z
+    )]
     Quarantine {
-        x: i32,
-        z: i32,
-        reason: String,
-        source: std::io::Error,
+        region: RegionPos,
+        damage: RegionDamage,
+        cause: CopyFailure,
     },
 }

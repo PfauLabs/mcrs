@@ -136,23 +136,26 @@ impl RegionFile {
         self.bytes.len()
     }
 
-    pub fn has_damaged_slot(&self) -> bool {
-        self.present().any(|pos| self.record(pos).is_err())
+    pub fn damaged_slots(&self) -> impl Iterator<Item = (ColumnPos, RegionErrorKind)> + '_ {
+        self.present()
+            .filter_map(|pos| self.record(pos).err().map(|damage| (pos, damage)))
     }
 
-    pub fn external_columns(&self) -> Vec<ColumnPos> {
+    pub fn external_columns(&self) -> io::Result<Vec<ColumnPos>> {
+        let mut externals = Vec::new();
         let Some(file) = self.handle.file() else {
-            return Vec::new();
+            return Ok(externals);
         };
-        self.present()
-            .filter(|&pos| {
-                self.record(pos)
-                    .ok()
-                    .flatten()
-                    .and_then(|record| record.read_version(file))
-                    .is_some_and(|version| version & EXTERNAL_STREAM_FLAG != 0)
-            })
-            .collect()
+        for pos in self.present() {
+            let Ok(Some(record)) = self.record(pos) else {
+                continue;
+            };
+            let version = record.read_version(file)?;
+            if version.is_some_and(|version| version & EXTERNAL_STREAM_FLAG != 0) {
+                externals.push(pos);
+            }
+        }
+        Ok(externals)
     }
 
     pub fn present(&self) -> impl Iterator<Item = ColumnPos> + '_ {

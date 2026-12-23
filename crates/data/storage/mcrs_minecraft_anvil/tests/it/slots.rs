@@ -107,7 +107,11 @@ fn a_record_of_no_sectors_is_a_damaged_slot() {
     bytes[..4].copy_from_slice(&(2i32 << 8).to_be_bytes());
     std::fs::write(&path, bytes).unwrap();
     let region = RegionFile::open(&path).unwrap();
-    assert!(region.has_damaged_slot());
+    assert!(
+        region
+            .damaged_slots()
+            .any(|(pos, _)| pos == ColumnPos::new(0, 0))
+    );
     let err = region
         .read_record(
             ColumnPos::new(0, 0),
