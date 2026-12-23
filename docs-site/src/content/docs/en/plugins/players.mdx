@@ -165,7 +165,7 @@ The module `server_side_connection_event` of `mcrs_minecraft_engine_connection` 
 
 | Event | When | What an observer can change |
 |---|---|---|
-| `Auth` | the profile is known, before the server accepts the login | `refusal`: `Some(text)` refuses the player with this text |
+| `Auth` | the profile is known, before the server accepts the login | `refusal`: `Some(LoginRefusal { cause, reason })` refuses the player with the text `reason`; the metrics count the `cause`, which is `DisconnectCause::RefusedByPlugin` for a check of your own |
 | `Login` | the configuration is finished, before the player enters the world; at most once for a connection | `refusal`, as in `Auth` |
 | `Join` | the server has sent the player to a dimension world, which creates the player entity on a later tick | nothing, it reports a fact |
 | `Leave` | the dimension world let the player go, or it is closed, or the server stopped waiting for its save | nothing, it reports a fact |

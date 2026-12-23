@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login};
+use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login, LoginRefusal};
 use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
@@ -230,7 +230,7 @@ pub(crate) fn enter_world(
         .entity(connection)
         .try_remove::<ConfigurationStep>();
     let entered = match refusal {
-        Some(reason) => Err((DisconnectCause::RefusedByPlugin, reason)),
+        Some(refusal) => Err(refusal),
         None => sessions
             .get_mut(anchor)
             .ok()
@@ -266,18 +266,16 @@ pub(crate) fn enter_world(
                 sent
             })
             .then_some(())
-            .ok_or_else(|| {
-                (
-                    DisconnectCause::InvalidPlayerData,
-                    Text::translate("multiplayer.disconnect.invalid_player_data", Vec::new()),
-                )
+            .ok_or_else(|| LoginRefusal {
+                cause: DisconnectCause::InvalidPlayerData,
+                reason: Text::translate("multiplayer.disconnect.invalid_player_data", Vec::new()),
             }),
     };
     match entered {
         Ok(()) => {
             state.set_if_neq(ConnectionState::Game);
         }
-        Err((cause, reason)) => {
+        Err(LoginRefusal { cause, reason }) => {
             tracing::info!(name = %profile.username, "refused at the entry to the world: {reason:?}");
             con.kick(commands.entity(connection), cause, reason);
         }

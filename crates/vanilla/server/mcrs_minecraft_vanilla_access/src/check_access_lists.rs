@@ -3,7 +3,7 @@ use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_access::{BanEntry, BanList, Whitelist};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, Login};
+use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, Login, LoginRefusal};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid;
@@ -48,13 +48,23 @@ impl JoinCheck<'_> {
         self.whitelist.allows(id) || self.ops.get(id).is_some()
     }
 
-    fn refusal_of(&self, connection: Entity, profiles: Query<&GameProfile>) -> Option<Text> {
+    fn refusal_of(
+        &self,
+        connection: Entity,
+        profiles: Query<&GameProfile>,
+    ) -> Option<LoginRefusal> {
         let profile = profiles.get(connection).ok()?;
         if let Some(ban) = self.bans.active(&profile.id) {
-            return Some(banned_reason(ban));
+            return Some(LoginRefusal {
+                cause: DisconnectCause::Banned,
+                reason: banned_reason(ban),
+            });
         }
         if !self.allows(&profile.id) {
-            return Some(not_whitelisted_reason());
+            return Some(LoginRefusal {
+                cause: DisconnectCause::NotWhitelisted,
+                reason: not_whitelisted_reason(),
+            });
         }
         None
     }
@@ -80,13 +90,13 @@ pub(crate) fn not_whitelisted_reason() -> Text {
 }
 
 pub(crate) fn check_auth(mut auth: On<Auth>, profiles: Query<&GameProfile>, check: JoinCheck) {
-    if let Some(reason) = check.refusal_of(auth.entity, profiles) {
-        auth.refusal = Some(reason);
+    if let Some(refusal) = check.refusal_of(auth.entity, profiles) {
+        auth.refusal = Some(refusal);
     }
 }
 
 pub(crate) fn check_login(mut login: On<Login>, profiles: Query<&GameProfile>, check: JoinCheck) {
-    if let Some(reason) = check.refusal_of(login.entity, profiles) {
-        login.refusal = Some(reason);
+    if let Some(refusal) = check.refusal_of(login.entity, profiles) {
+        login.refusal = Some(refusal);
     }
 }
