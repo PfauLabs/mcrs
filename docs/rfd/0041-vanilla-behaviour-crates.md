@@ -689,8 +689,9 @@ exist on this branch. It is a check of step 7.
 
 These are changes of `engine_server` and `engine_host`. RFD 36 owns the cut of those crates.
 It keeps point 4: the value types of the two lists go to `engine_access`, and `ops.rs` stays in
-`engine_shared`. It moves `login.rs` to `engine_login`, so points 1 and 3 name `engine_login`
-and `engine_server` after its step 7. `engine_host` has 8 entries after step 6 of RFD 36 and step
+`engine_shared`. It moves `login.rs` to `engine_login`, and point 3 names `engine_server`
+after its step 7. The events of point 1 are in `engine_connection`.
+`engine_host` has 8 entries after step 6 of RFD 36 and step
 3 of this RFD (measured). Step 7a adds one set type. Step 7 moves two rule systems out of
 `server_state_host_plugin.rs` and changes the load of the rules in `world_state.rs`. The crate
 then has 8 or 9 entries.
@@ -707,7 +708,7 @@ Two witness rows of RFD 36 name `vanilla_command`, and steps 3 and 7 change them
 
 The points for the engine:
 
-1. **A plugin point for the gate at login, in `engine_server`.** The contract:
+1. **A plugin point for the gate at login, in `engine_connection`.** The contract:
    - a gate reads the connection with its `GameProfile` before the engine admits it;
    - a gate refuses the connection with a text, and the engine ends the connection with it;
    - with no gate, the engine admits each profile that passes its own limits;
@@ -810,13 +811,14 @@ count to `engine_bridge`. Thus the two steps run one after the other, in any ord
    packet. The rule decides `op.rs`, and it decides step 3. If a local server registers `ban`,
    `pardon`, `banlist` or `whitelist`, `mcrs_minecraft_server` must add the plugin, the client
    is no witness, and step 3 does not run.
-2. **The plugin point.** Add the two gate events that point 1 of the engine describes. Move the ban check and the whitelist check of `Admission::admit` into one gate
-   observer of the same crate.
-   The gate reads `OpList`: an operator passes the whitelist. `JoinCheck`, `banned_reason` and
+2. **The plugin point.** Add the two gate events that point 1 of the engine describes.
+   Move the ban check and the whitelist check of `Admission::admit` into two gate observers of
+   the same crate: `check_auth` for `Auth` and `check_login` for `Login`.
+   Each gate reads `OpList`: an operator passes the whitelist. `JoinCheck`, `banned_reason` and
    `not_whitelisted_reason` have no caller outside `login.rs`.
    No behaviour changes. Check: `cargo nextest run -p mcrs_minecraft_engine_server` and
    `-p mcrs_minecraft_server`.
-3. **`vanilla_access`.** Create the crate. Move the gate observer and the two enforce observers
+3. **`vanilla_access`.** Create the crate. Move the two gate observers and the two enforce observers
    from `login.rs`. Move `ban_list_host_plugin.rs` and `whitelist_host_plugin.rs` from
    `engine_host`. Move `ban.rs`, `whitelist.rs`, and `op.rs` by the rule of step 1, with their
    effects. Remove the two plugins from `CoordinatorPlugin` and the two fields from

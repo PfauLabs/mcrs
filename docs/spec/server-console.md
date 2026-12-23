@@ -58,9 +58,13 @@ the line of a login or of a lost connection, is out of scope.
      - the result of `random roll` with the announcement to all players.
   4. **Chat broadcast.** The console receives the decoration of the chat type around the
      content, as `command-say.md`, CMD-SAY-010, states it.
+  5. **Audience that names the console** (`design`). A plugin of mcrs sends a message to a set
+     of receivers, and the set names the console. The console receives the message once, also
+     when the set names players.
 - **Postconditions:**
   - A message to one player or to a set of players is not a broadcast to all players. The
-    console does not receive it. Examples: `tellraw`, `title`, the incoming message of `msg`,
+    console does not receive it, unless case 5 applies. Examples: `tellraw`, `title`,
+    the incoming message of `msg`,
     and the feedback of a command that a player runs. When the console runs `msg`, it receives
     only the outgoing message (case 1).
   - When the console runs a command with the broadcast flag, the console receives the feedback
@@ -73,7 +77,9 @@ the line of a login or of a lost connection, is out of scope.
   - A death message that only some players receive, because of the death message visibility
     of a team, does not reach the console.
 
-Provenance: `source_suggested_black_box_confirmed`. The experiment of `commands-packet.md`,
+Provenance: `source_suggested_black_box_confirmed`, except case 5, which is `design`: a plugin
+can then keep a join line or a leave line in the console only.
+The experiment of `commands-packet.md`,
 CMDP-EXEC-004, observes the game rule `send_command_feedback` false in case 1 and
 `log_admin_commands` false in case 2. These parts are `source_suggested`, because no experiment
 observes them:
