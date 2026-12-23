@@ -104,8 +104,9 @@ write the rule checks each rule that the step names against the game, with the t
   are in the tab list of every client. The profile entry comes before the spawn, and a client
   drops a player subject whose profile entry did not arrive first.
 - **PLIST-LAT-001.** The latency update has a period of 600 to 601 ticks, for all players at once.
-- **PLIST-JOIN-001, PLIST-DEP-001.** Join and leave messages go to all players. At a leave, the
-  entity removal comes before the profile removal.
+- **PLIST-JOIN-001, PLIST-DEP-001.** Join and leave messages go to all players.
+- **PLIST-DEP-002.** At a leave, the entity removal and the profile removal can come in either
+  order. When the same UUID joins again, both removals come before the new entry and the new spawn.
 
 These statements about the game are not rules yet and are not checked: the update interval of a
 player subject; an entity that changes dimension gets a new id.
@@ -326,8 +327,9 @@ A client drops a player subject whose profile entry did not arrive first (PLIST-
 connection, the host writes the entry of a new player to every connection at the login, before it
 forwards the first `DimOutput` that holds the spawn of that player (PLIST-JOIN-001). A new
 connection gets the full list at its login, before its first `DimOutput` (PLIST-JOIN-002). At a
-disconnect, the entity removal comes before the profile removal (PLIST-DEP-001). A connection is
-one ordered stream, so the host controls both orders.
+disconnect, the host sends the profile removal at once and does not wait for the entity removal
+(PLIST-DEP-002). A connection sends the packets of the list before the entity packets that wait,
+so an entry never arrives after its spawn.
 
 ### Held columns are a player component
 
@@ -472,7 +474,7 @@ records each difference from the list in the pull request.
    before a spawn, the latency map and its feed through `MuxerLink`, the join and leave messages,
    the nearest-80 policy, the linger, the period of 1200 ticks and the player count in the header.
    Behaviour: the tab list matches the game. Rules: `docs/spec/player-list.md`, PLIST-SCP-001 to
-   PLIST-DEP-001.
+   PLIST-DEP-002.
 3. **All entities in the dimension world.** Mobs, items, falling blocks and players move
    together, so one connection never has entity bytes in two lanes. Add `Viewers`, the last-sent
    component, the entity data entries, the placement epoch, the index, the leave queue, the
