@@ -337,6 +337,7 @@ The implementation today has these values and limits:
 - A player with the component `UnlistedPlayer` is not a candidate of the policy and takes no place
   in the maximum of 80. Its own entry stays listed. A viewer that sees the player gets the profile
   entry with `listed = false`. `HiddenPlayer` alone does not change the list.
+  The two components go with the player to another dimension, and the save does not hold them.
 - The candidates of the policy are the players of the dimension of the viewer. The reference lists
   all players of the server. When a player changes dimension, the viewers of the old dimension
   remove its entry, and it removes their entries. This is `intentional_deviation`.
