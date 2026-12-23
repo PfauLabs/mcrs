@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use mcrs_molang::string_hash;
 
 use crate::entity_assets::{EntityAssets, SKIN_SLOTS, SLIM_SKIN, WIDE_SKIN};
-use mcrs_minecraft_entity_library::{SLIM_GEOMETRY, SkinImage};
+use mcrs_minecraft_entity_library::{PackEntity, SkinImage};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayerModel {
@@ -71,8 +71,10 @@ impl PlayerLook {
         }))
     }
 
-    pub fn geometry(self, short: &str) -> Option<&'static str> {
-        (self.model == PlayerModel::Slim && short == DEFAULT).then_some(SLIM_GEOMETRY)
+    pub fn geometry(self, entity: &PackEntity, short: &str) -> Option<usize> {
+        entity
+            .slim_geometry
+            .filter(|_| self.model == PlayerModel::Slim && short == DEFAULT)
     }
 }
 

@@ -47,13 +47,11 @@ impl GameLook {
         let Some((short, _)) = entity.resources.geometries.get(index) else {
             return index;
         };
-        let identifier = match self {
-            Self::Player(look) => look.geometry(short),
+        let replaced = match self {
+            Self::Player(look) => look.geometry(entity, short),
             Self::Variant(_) | Self::File => None,
         };
-        identifier
-            .and_then(|identifier| entity.geometry(identifier))
-            .unwrap_or(index)
+        replaced.unwrap_or(index)
     }
 }
 

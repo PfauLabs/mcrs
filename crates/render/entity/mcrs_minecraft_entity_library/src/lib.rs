@@ -21,7 +21,7 @@ pub use entity_library::{
     DefinitionSource, DefinitionTables, DrawnBones, EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS,
     NO_PALETTE, TextureArray, TextureImage, VariantRecord,
 };
-pub use entity_pack::{EntityPack, PackEntity, SLIM_GEOMETRY};
+pub use entity_pack::{EntityPack, PackEntity};
 pub use frame_queries::{FrameQueries, VariantEntry, pose_from_name, pose_name};
 pub use impostor_frame::{
     IMPOSTOR_ELEVATIONS, IMPOSTOR_SMALL_HEIGHT, IMPOSTOR_TILE, IMPOSTOR_VIEWS, IMPOSTOR_YAWS,

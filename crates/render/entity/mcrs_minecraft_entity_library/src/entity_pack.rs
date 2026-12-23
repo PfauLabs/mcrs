@@ -25,15 +25,8 @@ const FOLDERS: [&str; 5] = [
 
 pub const DEATH_FLIP: f32 = 90.0;
 
-pub const SLIM_GEOMETRY: &str = "geometry.humanoid.customSlim";
-
-const REPLACEMENT_GEOMETRIES: [(&str, &str); 1] = [("minecraft:player", SLIM_GEOMETRY)];
-
-fn replacement_geometries(entity: &str) -> impl Iterator<Item = &str> {
-    REPLACEMENT_GEOMETRIES
-        .into_iter()
-        .filter(move |(user, _)| *user == entity)
-        .map(|(_, geometry)| geometry)
+fn slim_geometry(entity: &str) -> Option<&'static str> {
+    (entity == "minecraft:player").then_some("geometry.humanoid.customSlim")
 }
 
 #[derive(Clone, Debug)]
@@ -42,6 +35,7 @@ pub struct PackEntity {
     pub rig: Rig,
     pub controllers: RenderControllers,
     pub geometries: Vec<Option<BakedGeometry>>,
+    pub slim_geometry: Option<usize>,
 }
 
 impl PackEntity {
@@ -140,7 +134,7 @@ impl EntityPack {
                 .geometries
                 .iter()
                 .map(|(_, identifier)| identifier.as_str())
-                .chain(replacement_geometries(&resources.identifier))
+                .chain(slim_geometry(&resources.identifier))
         });
         let geometries = read.bake(used, &mut pack.diagnostics);
         for (path, resources) in parsed {
@@ -168,13 +162,12 @@ impl EntityPack {
                     .into_iter()
                     .map(|diagnostic| EntityDiagnostic::file(path, FileProblem::Field(diagnostic))),
             );
-            let replacements = replacement_geometries(&resources.identifier)
-                .map(|identifier| ("replacement", identifier));
+            let slim = slim_geometry(&resources.identifier);
             let geometries = resources
                 .geometries
                 .iter()
                 .map(|(short, identifier)| (short.as_str(), identifier.as_str()))
-                .chain(replacements)
+                .chain(slim.map(|identifier| ("replacement", identifier)))
                 .map(|(short, identifier)| {
                     let found = geometries.get(&identifier.to_ascii_lowercase()).cloned();
                     if found.is_none() {
@@ -187,12 +180,15 @@ impl EntityPack {
                     found
                 })
                 .collect();
-            pack.entities.push(PackEntity {
+            let mut entity = PackEntity {
                 resources,
                 rig,
                 controllers: compiled,
                 geometries,
-            });
+                slim_geometry: None,
+            };
+            entity.slim_geometry = slim.and_then(|identifier| entity.geometry(identifier));
+            pack.entities.push(entity);
         }
         pack
     }
