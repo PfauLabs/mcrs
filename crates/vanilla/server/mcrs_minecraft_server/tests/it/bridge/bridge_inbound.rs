@@ -486,6 +486,8 @@ fn frames_after_configuration_ack_use_the_configuration_table() {
         },
     );
     let (socket, tx) = spawn_ingame_connection(&mut world);
+    let player = register_player(&mut world, Place::Unplaced);
+    attach_anchor(&mut world, socket, player);
     let acknowledged = game::ServerboundConfigurationAcknowledged::ID;
     let keep_alive = configuration::ServerboundKeepAlive::ID;
     tx.try_send(frame(acknowledged, &[])).unwrap();

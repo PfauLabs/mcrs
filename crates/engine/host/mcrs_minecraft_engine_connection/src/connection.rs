@@ -1,4 +1,4 @@
-use crate::InboundPacketRate;
+use crate::{BridgeTelemetry, InboundPacketRate};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_engine_packet_events::Malformed;
@@ -30,8 +30,19 @@ impl ServerSideConnection {
         connection.try_despawn();
     }
 
-    pub fn close(&self, mut connection: EntityCommands, end: EndReason) {
+    pub fn close(
+        &self,
+        mut connection: EntityCommands,
+        end: EndReason,
+        telemetry: &mut BridgeTelemetry,
+    ) {
         warn!(conn = ?connection.id(), peer = %self.remote_addr(), "disconnecting client: {end}");
+        let ended = if end.socket_lost() {
+            &mut telemetry.socket_lost_total
+        } else {
+            &mut telemetry.session_ended_total
+        };
+        *ended = ended.saturating_add(1);
         connection.try_despawn();
     }
 

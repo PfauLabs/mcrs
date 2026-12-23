@@ -38,7 +38,8 @@ The maintainer made each choice in this section.
   send handle, one inbound and one outbound seam, and a login machine without I/O that the engine
   drives at the tick. A proxy and a test use the same login.
 - **Malformed wire data gives a disconnect with a text** (2026-12-15). Overload gives a kick,
-  never a drop.
+  never a drop. A full inbound queue is not an overload: it holds the peer back. Section "Inbound
+  queue" gives the reason.
 - **Plugins do not know versions** (2026-12-15), as RFD 59 says. No send returns an error that
   depends on the version.
 - **The network API can break** (2026-12-15). A cleaner and simpler API is welcome when it adds no
@@ -87,13 +88,28 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
 
+### Inbound queue
+
+- The queue between the reader task and the tick is the only queue of unread packets. It has a
+  limit of packets and a limit of bytes for each connection.
+- The reader task waits when the queue is full. TCP then holds the peer back. The server does not
+  drop a packet and does not end the connection.
+- The bridge does not read the queue while the player joins a dimension. This state ends without a
+  packet of the peer. In each other state the bridge reads the queue, because the next packet can
+  change that state.
+- The reason: a full queue shows that the server is slow or that the player still joins. The peer
+  did nothing wrong, so a kick punishes the wrong side. The packet rate limit ends a flood.
+- A second queue behind this one was tried. It had no limit during the join, and it ended the
+  connection with no text after the join.
+
 ### End of a connection
 
 - The reader task, stage 1 at the append and the writer task each report an end as an
   `EndReason`: the peer closed, an I/O error, a malformed frame, a budget, a transform fault, a
   timeout, an unexpected keep-alive, a stalled socket, or an internal end. The first reason wins.
-- The bridge ends a connection on its end reason, and counts it as a lost socket or an ended
-  session. A send after the end returns `SendError::Ended` with the reason.
+- `ServerSideConnection::close` ends a connection on its end reason, and counts it as a lost socket
+  or an ended session. The login loop and both directions of the bridge call it. A send after the
+  end returns `SendError::Ended` with the reason.
 - `DisconnectTexts` of `mcrs_minecraft_network_server` holds the text of a protocol close, of an
   internal close and of a timeout. An unexpected keep-alive gets the text of a timeout. A stalled
   socket gets no text, because it takes no bytes. A close after the acknowledgement of the login sends the text of the

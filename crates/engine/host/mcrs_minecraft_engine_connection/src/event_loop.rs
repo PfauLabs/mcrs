@@ -61,7 +61,7 @@ pub fn run_event_loop(
                 }
                 Ok(None) => break,
                 Err(end) => {
-                    conn.close(commands.entity(entity), end);
+                    conn.close(commands.entity(entity), end, &mut telemetry);
                     break;
                 }
             }

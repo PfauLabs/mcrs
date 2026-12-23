@@ -482,15 +482,7 @@ fn ready_to_write(
     wakes: &mut WriterWakes,
 ) -> bool {
     if let Some(end) = conn.raw.end() {
-        let peer = conn.remote_addr();
-        if end.socket_lost() {
-            warn!(conn = ?entity, %peer, "the connection lost the socket: {end}");
-            telemetry.socket_lost_total = telemetry.socket_lost_total.saturating_add(1);
-        } else {
-            warn!(conn = ?entity, %peer, "the connection ended the session: {end}");
-            telemetry.session_ended_total = telemetry.session_ended_total.saturating_add(1);
-        }
-        commands.entity(entity).try_despawn();
+        conn.close(commands.entity(entity), end, telemetry);
         return false;
     }
 
@@ -806,12 +798,12 @@ pub fn bridge_inbound(
         if *state != ConnectionState::Game {
             continue;
         }
-        let route = anchor_ref
+        let placed = anchor_ref
             .and_then(|&HostAnchorRef(anchor)| sessions.get(anchor).ok())
-            .map(|(&Session(session), placement)| (session, placement.place().attached()));
-        if let Some((_, None)) = route {
+            .map(|(&Session(session), placement)| (session, placement.place()));
+        if let Some((_, Place::Joining(_))) = placed {
             if let Some(end) = conn.raw.reader_end() {
-                conn.close(commands.entity(entity), end);
+                conn.close(commands.entity(entity), end, &mut telemetry);
             }
             continue;
         }
@@ -866,7 +858,7 @@ pub fn bridge_inbound(
                     let ends_state = dispatcher.ends_state(ConnectionState::Game, pkt.id);
 
                     if trigger.is_some()
-                        && let Some((session, Some(dim))) = route
+                        && let Some((session, Place::InDim(dim))) = placed
                     {
                         dim_inputs.send_serverbound(
                             dim,
@@ -888,7 +880,7 @@ pub fn bridge_inbound(
                 }
                 Ok(None) => break,
                 Err(end) => {
-                    conn.close(commands.entity(entity), end);
+                    conn.close(commands.entity(entity), end, &mut telemetry);
                     break;
                 }
             }

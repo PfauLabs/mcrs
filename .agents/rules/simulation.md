@@ -73,15 +73,18 @@ detection set to error.
 - **A network timer stops only for a fault of the server.** A state that the peer can hold, such as
   a full inbound queue, does not stop it.
 - **A connection ends when its entity despawns.** `ServerSideConnection::kick` sends the reason and
-  despawns. Without a reason, use `try_despawn`. Do not remove
+  despawns. `ServerSideConnection::close` takes the `EndReason` of a connection that ended, and
+  counts it. Without a reason, use `try_despawn`. Do not remove
   `ServerSideConnection`: the entity then stays for the life of the process. The peer or a plugin
   can end a connection at each moment, so a deferred write to its entity uses `try_insert`.
   This is true also for a crate that does not name `ServerSideConnection`: the entity of a
   `Received` packet in the main app is the connection.
 - **The queue of the socket is the only queue of unread packets.** A system that cannot accept a
-  packet does not read it. The full queue then holds the peer back. Such a system calls
-  `RawConnection::reader_end` on each pass, because the end of the stream comes after the unread
-  packets.
+  packet does not read it. The full queue then holds the peer back. Hold a packet only in a state
+  that ends without a packet of the peer, such as `Place::Joining`. Match on the state, not on an
+  `Option` that joins several states: a held packet can be the one that ends the state. Such a
+  system calls `RawConnection::reader_end` on each pass, because the end of the stream comes after
+  the unread packets.
 - **A limit on the packets of a peer belongs to its connection.** A limit that connections share
   lets one peer stop the input of the others.
 - **The type that owns a queue delivers it on drop.** A wrapper does not flush for it.
