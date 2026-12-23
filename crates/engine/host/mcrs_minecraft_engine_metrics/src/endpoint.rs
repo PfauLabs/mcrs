@@ -18,10 +18,9 @@ const MAX_REQUESTS_AT_ONCE: usize = 16;
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 const ACCEPT_RETRY: Duration = Duration::from_secs(1);
 
-#[derive(Default)]
 struct Snapshot {
     text: String,
-    taken: Option<Instant>,
+    taken: Instant,
 }
 
 pub(crate) fn start(
@@ -58,7 +57,10 @@ fn endpoint_runtime(listener: std::net::TcpListener) -> io::Result<(Runtime, Tcp
 }
 
 async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
-    let snapshots = watch::Sender::new(Snapshot::default());
+    let snapshots = watch::Sender::new(Snapshot {
+        text: String::new(),
+        taken: Instant::now(),
+    });
     let mut answers = JoinSet::new();
     loop {
         tokio::select! {
@@ -83,7 +85,7 @@ async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
                 }
                 snapshots.send_modify(|snapshot| {
                     snapshot.text.clone_from(&published.borrow_and_update());
-                    snapshot.taken = Some(Instant::now());
+                    snapshot.taken = Instant::now();
                 });
             }
         }
@@ -110,20 +112,20 @@ async fn answer(mut stream: TcpStream, snapshots: watch::Receiver<Snapshot>) -> 
         return respond(&mut stream, "404 Not Found", &[]).await;
     }
     let mut page = Page::default();
-    if let Err(error) = process_metrics::write(&mut page).await {
-        tracing::debug!("the process metrics need /proc: {error}");
+    if cfg!(target_os = "linux")
+        && let Err(error) = process_metrics::write(&mut page).await
+    {
+        tracing::debug!("the process metrics were not read: {error}");
     }
     let (server, taken) = {
         let snapshot = snapshots.borrow();
         (snapshot.text.clone(), snapshot.taken)
     };
-    if let Some(taken) = taken {
-        page.gauge(
-            "mcrs_snapshot_age_seconds",
-            "Time since the server loop filled this page. It grows when the loop hangs.",
-        )
-        .value(taken.elapsed().as_secs_f64());
-    }
+    page.gauge(
+        "mcrs_snapshot_age_seconds",
+        "Time since the server loop filled this page, or since the start before the first page. It grows when the loop hangs.",
+    )
+    .value(taken.elapsed().as_secs_f64());
     let mut process = String::new();
     page.finish_into(&mut process);
     respond(

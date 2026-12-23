@@ -16,11 +16,14 @@ metric, a counter that production code writes, or a second way to export a value
 
 ## Problem
 
-mcrs runs servers with many short sessions. The defects of such a server were memory that grew with
-each connection, columns that the server translated again for each player, and players that a slow
-socket held back. Each of them was found with a profiler or with a script outside the server. The
-server had counters, but only an example and the tests read them. An operator could not see a
-problem before a player reported it.
+mcrs runs servers with many short sessions. Such a server had three defects:
+
+- The memory grew with each connection.
+- The server translated the same columns again for each player.
+- A slow socket held players back.
+
+A profiler or a script outside the server found each of them. The server had counters, but only an
+example and the tests read them. An operator could not see a problem before a player reported it.
 
 ## Determination
 
@@ -38,7 +41,7 @@ problem before a player reported it.
    `CollectMetrics` of `Last`, and the system writes to the resource `Page`. The engine does not know these
    metrics.
 5. **The endpoint has its own thread.** A server loop that hangs still answers, and
-   `mcrs_snapshot_age_seconds` then grows. The page is a copy that the server loop makes once a
+   `mcrs_snapshot_age_seconds` then grows, also when the first tick hangs. The page is a copy that the server loop makes once a
    second, so a request never reads the world and never waits for a tick.
 6. **A cost that differs by version has the label `version`.** The value is the newest release of
    the protocol of the client. A label never holds a name, a UUID or an address of a player: such a

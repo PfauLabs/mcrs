@@ -30,6 +30,10 @@ impl Plugin for ConnectionMetricsPlugin {
         app.add_observer(keep_totals);
         app.add_systems(
             Last,
+            settle_closed.run_if(has_closing).before(CollectMetrics),
+        );
+        app.add_systems(
+            Last,
             (write_connections, write_sessions, write_latency, write_ends)
                 .in_set(CollectMetrics)
                 .run_if(resource_exists::<Page>),
@@ -150,17 +154,11 @@ fn keep_totals(
     });
 }
 
-fn write_connections(
-    connections: Query<(
-        &ServerSideConnection,
-        &ConnectionState,
-        Option<&OutboundQueue>,
-    )>,
-    mut closed: ResMut<ClosedConnections>,
-    mut versions: Local<Vec<VersionRow>>,
-    mut page: ResMut<Page>,
-) {
-    versions.clear();
+fn has_closing(closed: Res<ClosedConnections>) -> bool {
+    !closed.closing.is_empty()
+}
+
+fn settle_closed(mut closed: ResMut<ClosedConnections>) {
     let ClosedConnections { totals, closing } = &mut *closed;
     closing.retain(|ended| {
         let is_final = ended.traffic.is_final();
@@ -169,8 +167,21 @@ fn write_connections(
         }
         !is_final
     });
-    versions.extend_from_slice(totals);
-    for ended in &*closing {
+}
+
+fn write_connections(
+    connections: Query<(
+        &ServerSideConnection,
+        &ConnectionState,
+        Option<&OutboundQueue>,
+    )>,
+    closed: Res<ClosedConnections>,
+    mut versions: Local<Vec<VersionRow>>,
+    mut page: ResMut<Page>,
+) {
+    versions.clear();
+    versions.extend_from_slice(&closed.totals);
+    for ended in &closed.closing {
         if let Some(row) = row(&mut versions, ended.version) {
             row.totals.add_traffic(ended.traffic.read());
         }
@@ -203,11 +214,17 @@ fn write_connections(
             open.sample(&[("version", row.version), ("state", state)], count);
         }
     }
-    let mut sent = page.counter("mcrs_sent_bytes_total", "Bytes written to the sockets.");
+    let mut sent = page.counter(
+        "mcrs_sent_bytes_total",
+        "Bytes written to the sockets after the handshake. Status requests are not in it.",
+    );
     for row in &*versions {
         sent.sample(&[("version", row.version)], row.totals.sent_bytes);
     }
-    let mut received = page.counter("mcrs_received_bytes_total", "Bytes read from the sockets.");
+    let mut received = page.counter(
+        "mcrs_received_bytes_total",
+        "Bytes read from the sockets after the handshake. Status requests are not in it.",
+    );
     for row in &*versions {
         received.sample(&[("version", row.version)], row.totals.received_bytes);
     }
