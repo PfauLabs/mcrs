@@ -9,6 +9,11 @@ that generate columns must always have work while work exists. No fixed window a
 tick may limit the throughput. The tick still never waits. Read this RFD before you change the
 column store, the column generator, the staging store or the light stage.
 
+The branch of the pull request builds this design, with the exceptions that sections "Migration"
+and "Result" name. Where the design and the code differ, the text of each section states what the
+code does. The sections "Problem", "What is known" and the tables at `db1fd6a684` describe the
+state before the change and stay as history.
+
 The maintainer made the determinations of section "Determination" on 2026-12-16. The maintainer
 gave the goals, the measurements and the constraints too. A choice outside that section that the
 maintainer did not make keeps the mark "Proposed". It is the proposal of the agent that wrote
@@ -25,15 +30,15 @@ This RFD uses each term with one meaning only.
 - **Stage**: the far end of a `Link` of `mcrs_engine_link`. This RFD names three stages.
   - **Store**: `StoreStage` of `mcrs_engine_store` on the thread `ChunkStore`.
   - **Generator**: `GenerationStage` of `mcrs_minecraft_vanilla_worldgen_noise` on the thread
-    `ColumnGen`. Its workers are the pool `ChunkGen`.
+    `ColumnGen`. Its workers are tasks on the shared compute pool.
   - **Light stage**: `LightStage` of `mcrs_minecraft_vanilla_light`.
 - **Level**: a position on the ladder of the generator, from `Planning` to `Delivered`
-  (`staging.rs:62`). A **rung** is one feature pass. Each rung has a run level and a merge level.
+  (`Stage` in `staging.rs`). A **rung** is one feature pass. Each rung has a run level and a merge level.
 - **Task**: one unit of work on a pool, such as a fill, a run, a merge, a pack or a light epoch.
 - **Ready task**: a task whose inputs are all in the staging store.
 - **Window**: a fixed count of requests or tasks that can be open at one time.
 - **Reach square**: the square of columns that the top level of one column reads. Its reach is
-  `2 × rungs` columns on each side (`ladder_reach`, `staging.rs:109`), so its side is
+  `2 × rungs` columns on each side (`ladder_reach` in `staging.rs`), so its side is
   `4 × rungs + 1` columns.
 - **Landing**: the action of a cell that turns an arrived column into section entities.
 - **Tick crossing**: a point where a column waits for the next tick of a cell or of the host.
@@ -42,7 +47,7 @@ This RFD uses each term with one meaning only.
 
 ## Problem
 
-The generator does not get enough work. On the benchmark machine, a forceload of 16 384 columns
+This section describes the baseline before the change. The generator does not get enough work. On the benchmark machine, a forceload of 16 384 columns
 in a fresh world loads 1198 columns each second. The workers are idle for most of the run.
 Another Rust server loads 1778 columns each second on the same CPU set.
 
@@ -88,9 +93,10 @@ The other server is known only by its published description. This text does not 
 Its known idea is one compute pool with an adaptive plan of jobs. It generates into dense 16-bit
 buffers and packs them into palettes once, after light.
 
-### The pipeline at `db1fd6a684`
+### The pipeline before the change, at `db1fd6a684`
 
-Each statement is a read of the code at commit `db1fd6a684`. A path is relative to `crates/`.
+Each statement is a read of the code at commit `db1fd6a684`, before the change. It is history: the
+code of the branch differs. A path is relative to `crates/`.
 The table follows one column of a forceload in a fresh world. The column "Waits" names each
 point where progress waits for a tick, a window or a count.
 
@@ -139,7 +145,8 @@ The limits of light. The paths are in `vanilla/world/mcrs_minecraft_vanilla_ligh
 | An epoch holds at most `cells_per_epoch = 8 << 20` cells | `light_budget.rs:26` |
 | A new epoch must not overlap the area of a running epoch | `light_stage.rs:208`; `rules/world/mcrs_minecraft_light_engine/src/queue.rs:153` |
 
-The staging store is in `rules/worldgen/mcrs_minecraft_worldgen_staging/src/staging.rs`.
+The staging store is in `rules/worldgen/mcrs_minecraft_worldgen_staging/src/staging.rs`. At
+`db1fd6a684`, before the change:
 
 - An entry keeps the filled snapshot, one staged snapshot for each rung and nine deltas for each
   rung (`staging.rs:182`-`:188`).
@@ -157,7 +164,7 @@ The staging store is in `rules/worldgen/mcrs_minecraft_worldgen_staging/src/stag
 - By the dependencies of the ladder, each run that reads a base has ended before the merge of
   that base starts. This is a reading of the code, not a measurement.
 
-The store and existence:
+The store and existence, at `db1fd6a684`, before the change:
 
 - `RegionFile::open` reads the 8 KiB header once and keeps it
   (`data/storage/mcrs_minecraft_region_file/src/region.rs:65`). `read_record` returns nothing for
@@ -171,7 +178,7 @@ The store and existence:
 
 ### What the measurements show, and what they do not show
 
-The first limit is known. The window admits 64 reads, and each read returns one tick later. Thus
+This section states what the baseline showed. The first limit is known. The window admits 64 reads, and each read returns one tick later. Thus
 the rate is at most 64 × 20 = 1280 columns each second. The store is not slow: its thread used
 0.06 s of CPU.
 
@@ -213,7 +220,8 @@ The maintainer decided these points on 2026-12-16.
 3. **A generated column arrives lit, on one condition.** An investigation of the light kernel
    had to confirm an entry that lights one column at the cost of one column. The investigation
    did not confirm it, so the condition failed. Part A of section "5. Light" stays and Part B
-   does not come. Light stays after landing, and its epochs are batched on the one pool.
+   does not come. Light stays after landing and runs on the one pool. The batched epochs of the
+   migration step 7 are decided but not built in the branch. Section "5. Light" gives the reason.
 4. **The build defaults change.** Section "Build defaults" gives the change and its
    measurements. The benchmark builds the default release profile.
 5. **The landing budget is in units of cost.** A system sets it once for each tick from the
@@ -236,23 +244,32 @@ The maintainer decided these points on 2026-12-16.
 The maintainer did not decide yet whether a want can come without the spawn of entities. Section
 "Open questions" gives that question.
 
+The branch meets three determinations in part. Determination 3 gives light after landing on the
+one pool, with no batched epochs (section "5. Light"). Determination 7 holds for a column that
+lands in sections. A column that only a view wants keeps its copies (section "6. The tick side").
+The staging bytes of determination 1 are reported, but no byte budget bounds them (section "3.
+Scheduling: a graph dispatched by readiness").
+
 ## Proposal
 
 ### Overview
 
 Determination 9 names the steps of this design. Its details are proposed unless a determination
-states them. Each stage consumes a queue of ready work. No stage has a window of a fixed count. A
-stage limits new work only by the bytes it holds and by the bytes that wait downstream.
+states them. Each stage consumes a queue of ready work. No stage has a window of a fixed count.
+The cell limits new reads by the bytes of arrived columns that wait for landing. The generator
+limits the work that it holds by pins and by a bound in columns.
 
-1. A cell sends a Get and a conditional generation want together. It does not see a `Missing`
-   answer.
+1. A cell sends a Get and a conditional generation want together. A `Missing` answer turns its
+   read into a wait for the generator, and the cell sends no second request.
 2. The store answers `Missing` from the header in memory. The host sends the want of a missing
    column straight to the generator.
 3. The generator dispatches each ready task at once, in the order of priority. Its dispatch
    thread does only bookkeeping. A pool task does each action on blocks, the pack included.
 4. The generator, the light stage and the store encoder use one compute pool.
-5. The staging store frees each entry when no future task can read it.
-6. A cell lands arrived columns in the order of their positions, within a budget for each tick.
+5. The staging store releases an entry when no pinned column lies within the reach of a fill. A
+   bound in columns limits the released entries that stay.
+6. A cell lands arrived columns within a budget for each tick. The nearest view goes first, then
+   the position of the column.
 
 ### Classification of the state
 
@@ -264,9 +281,10 @@ Proposed. Each value has one owner, as the rules of `bevy-ecs` ask.
 | A Get, a want and a release | temporal fact | the boundary | consumed by the host |
 | A conditional want that waits for the store answer | temporal fact | the host | on the store answer |
 | The existence of a column on disk | materialized: the region header | the store | when the region file closes |
-| A staged snapshot or a delta | materialized: the seed can make it again | the generator | when no future task reads it, or on abandonment |
+| A staged snapshot or a delta | materialized: the seed can make it again | the generator | when no pinned column lies within its reach and the bound of released columns drops it, or when its 3×3 is delivered |
+| The pin count of a column | derived from the wanted, covered and packing columns within reach | the generator | when a pinning column leaves |
 | The ready queue | derived from the levels of the entries | the generator | on each dispatch |
-| The bytes of the staging store | materialized sum | the generator | on each insert and release |
+| The bytes of the staging store | derived; reported on the supply line, bounded by no budget | the generator | at each report |
 | The bytes that a cell has not landed | materialized sum | the cell | on each arrival and landing |
 | An arrived column that waits for landing | temporal fact | the cell | when it lands |
 | The landing time of one unit of cost, as a moving average | materialized from the measured landing time of earlier ticks | the cell (`LandingPace`) | on each tick that lands a unit |
@@ -274,24 +292,25 @@ Proposed. Each value has one owner, as the rules of `bevy-ecs` ask.
 ### 1. Interest: a Get with a conditional want
 
 Determination 9 names this step. Its details are proposed unless a determination states them. A
-cell that wants a column sends the Get and the `GenerationWant` in the same tick. The want goes
-through `DimOutput.generation_asks`, as now. The host keeps the want until the store answers the
-Get. On `Missing`, the host routes the want to the generator in the same pass. On `Found`, the host
-drops it.
+cell that wants a column sends the Get and a conditional want in the same tick. The want goes
+through `DimOutput.generation_asks`. The host keeps the want until the store answers the Get. On
+`Missing`, the host routes the want to the generator in the same pass. On `Found`, the host drops
+it. On `Unreadable`, the host drops it too: a column that the store cannot read is never
+generated, and the retry of the read sends a new Get with a new want.
 
 A later change of the pin (from a view to a ticket) goes through the same field. The generic
 store does not learn about generation, and the pin stays a type of the game.
 
-The cell keeps one read state for the column. The read state does not change between the store
-and the generator. The cell gets the generated column or `Failed`, never `Missing` for a column
-that it can generate.
+The cell keeps one read for the column. A `Missing` answer of the store turns that read into a
+wait for the generator (`read_generated`), and the cell sends no second request. The cell gets
+the generated column or `Failed`.
 
-The window `GET_WINDOW` goes. In its place, the cell counts the bytes of the arrived columns that
-wait for landing. The cell stops sending new Gets when those bytes exceed a budget. It sends
-again when landing frees bytes. A `Missing` answer has no bytes. Thus a fresh world has no limit
-at this point, and a world on disk has a limit in bytes.
-
-Proposed: the cell orders its Gets by the distance to the nearest view or ticket.
+The window `GET_WINDOW` and the queue behind it are gone. In their place, the cell counts the bytes
+of the arrived columns that wait for landing. The budget is 256 MiB. When the bytes exceed it, the
+cell holds each new Get in a queue in the order of the requests. It sends the held Gets in that
+order when landing frees bytes. A `Missing` answer has no bytes. Thus a fresh world has no limit at
+this point, and a world on disk has a limit in bytes. The cell does not order its Gets by distance.
+The landing orders the arrived columns (section "6. The tick side").
 
 `MAX_SPAWNS_PER_TICK` stays in this RFD. This is a deviation from the goal "no count per tick".
 The count admits 4096 sections, which is 170 columns each tick or 3400 columns each second. That
@@ -304,8 +323,9 @@ the spawn of an entity.
 Determination 9 names this step. Its details are proposed unless a determination states them. The
 store keeps the existence knowledge that it has now. It checks the dirty versions, the provisional
 versions and the owner asks first, and the region header last. One change makes a missing column
-cheap. `RegionDisk` keeps the existence of each region file in memory. It then does not call
-`path.is_file()` for each Get.
+cheap. `RegionDisk` keeps the set of the regions that it found absent. It answers `Missing` for
+a column of such a region with no system call. A write that creates the region removes it from the
+set.
 
 The decode of a present record stays on the store thread in this RFD. A world on disk will make
 that thread the next limit, because it parses each record. A later RFD moves the decode to the
@@ -313,7 +333,7 @@ compute pool. The benchmark has no columns on disk, so this RFD does not need it
 
 Tick crossings of a missing column, after the change:
 
-| Crossing | Today | After the change |
+| Crossing | Before the change | After the change |
 |---|---|---|
 | The Get and the want leave the cell | 1 | 1 |
 | The host collects the store answer | 1 | 1 |
@@ -341,90 +361,100 @@ Options not chosen for this part:
 
 Determination 9 names this step. Its details are proposed unless a determination states them. The
 generator keeps its ladder and its rule of readiness: a column can climb one level when its 3×3 has
-reached the level before (`staging.rs:368`). The ladder is the graph. The change is in how the
+reached the level before (`neighbourhood_reached` in `staging.rs`). The ladder is the graph. The change is in how the
 dispatch thread uses it.
 
 - **Readiness from events.** When a task ends, the dispatch thread checks only the 3×3 around its
   column. It puts each column that became ready into the ready queue. The ready queue is ordered
   by priority. The dispatch thread does not walk all wanted columns on each pass.
-- **No count of tasks in flight.** A parked column occupies nothing. `IN_FLIGHT_PER_THREAD`,
-  `max_in_flight` and `max_dispatch_per_pass` go.
+- **No count of columns in flight.** A parked column occupies nothing. `IN_FLIGHT_PER_THREAD`,
+  `max_in_flight` and `max_dispatch_per_pass` are gone. The look-ahead below bounds the tasks on
+  the pool.
 - **One fill group, one task.** A task fills one 4×4 group, so the group keeps its shared climate
   samples and aquifer cells. A task never holds two groups.
 - **The pack is a task.** The pool builds the stored sections from the merged snapshot. The
   dispatch thread does O(1) bookkeeping for each ended task.
-- **Priority.** Proposed: the key is the distance to the nearest view or ticket, then the
-  position. The generator receives the positions of the tickets, as it receives the views now. A
-  column of a forceload with no player then has the distance to its ticket, not 0.
+- **Priority.** The key is the distance to the nearest view or ticket, then the progress of the
+  owed work (pack, merge, run, fill, in this order, a higher rung first), then the position. The
+  progress comes before the position so that the columns that started finish before a new fill
+  starts. At equal distance, a fill of a low column otherwise goes before the run of a high
+  column, and the staged bytes climb. The generator receives the positions of the tickets as
+  `Centres`, and the views and the coverage of the columns that are loaded as `Views`. A column
+  of a forceload with no player has the distance to its ticket, not 0.
 
-**The look-ahead.** Proposed. The pool runs its tasks in the order of submission. If the dispatch
+**The look-ahead.** The pool runs its tasks in the order of submission. If the dispatch
 thread submits all ready tasks, a near task waits behind thousands of far tasks. The dispatch
 thread thus keeps the submitted tasks that have not started at most equal to the thread count of
-the pool. The look-ahead is not a tunable. It follows the size of the pool.
+the pool. The look-ahead is not a tunable. It follows the size of the pool. At most twice the
+thread count of tasks are on the pool: the running tasks and the look-ahead.
 
 The look-ahead cannot starve a worker for two reasons. First, the dispatch thread wakes on each
 ended task (`tasks.rs`, `select`) and refills at once. Second, its bookkeeping is O(1) for each
 task, which is microseconds against milliseconds of a task. A worker that ends a task thus finds
-the next one in the queue of the pool. The limit of today (128 slots for 16 threads) is wider,
-but it counts parked columns and running tasks together. If the measure commit shows H2, the
-look-ahead is safe only after the dispatch thread is fast. The commit of the dispatch by
-readiness makes both changes together.
+the next one in the queue of the pool. The limit before the change (128 slots for 16
+threads) is wider, but it counts parked columns and running tasks together. The look-ahead is
+safe only when the dispatch thread is fast. The commit of the dispatch by readiness makes both
+changes together.
 
-**Backpressure in bytes.** Two quantities stop the dispatch of new fills. They never stop a run,
-a merge or a pack:
+**Backpressure.** The design asked for two byte budgets that stop the dispatch of new fills: one
+for the staging store and one for the generated columns that the cells have not landed. The
+second budget needed a new field of `DimOutput` and a new `GenerationInput`. The branch does not
+build them. These bounds hold in their place:
 
-- the bytes of the staging store above the staging budget;
-- the bytes of generated columns that the cells have not landed, above the delivery budget.
+- The cell holds new Gets when the bytes of its arrived columns exceed 256 MiB (section "1.
+  Interest").
+- The progress order of the ready queue finishes the columns that started before it starts a new
+  fill.
+- The release by pin count and the bound in columns bound the staging store (section "4. Staging
+  lifetime").
 
-Each cell reports its bytes that wait for landing in one new field of `DimOutput`. The host sends
-the sum to the generator as one `GenerationInput`. A new field of `DimOutput` is the mechanism that
-"Crossing a boundary" allows.
+The staging store counts its bytes, and the generator line reports them as `staged_bytes`. No
+budget stops a fill when the bytes are high. Each worker keeps at most one scratch buffer for each
+kind of task.
 
-A run, a merge or a pack frees bytes or moves them downstream, so it continues under pressure. A
-fill adds bytes, so it waits. A fill that completes the reach square of a column in progress goes
-before a fill that starts a new reach square. The nearest wanted column can always reach the top
-when the staging budget holds one reach square. The plugin refuses a budget below that size.
+### 4. Staging lifetime
 
-The budgets are values of the plugin of the generator, in bytes. Proposed: the default staging
-budget is 1 GiB. Each worker keeps at most one scratch buffer for each kind of task.
+Determination 9 names this step. The release rule is not the rule that the first text proposed.
+The first text released an entry when no future task could read it, and it moved the base into
+the merge. The branch releases by pin count and does not move the base.
 
-### 4. Staging lifetime and merge by move
+**Pins.** A column pins in three cases: the generator wants it, a view covers it (`ColumnCoverage`),
+or its pack is in progress. Each pinning column adds one pin to each column within the fill reach
+(`fill_reach`, which is `2 × rungs` columns on each side). The count of an entry is the number of
+pinning columns that reach it. A staged column stays while its count is above zero. A pin that
+returns takes the entry out of the release list.
 
-Determination 9 names this step. Its details are proposed unless a determination states them. An
-entry goes when no future task can read it:
+**The bound.** An entry whose count is zero goes into a list in the order of its release
+(least recently used first). When the list holds more than a bound in columns, the generator
+drops the oldest entry. The bound is `NoiseWorldgenPlugin::releasable_columns`. The default is
+4096 columns. The generator reports each drop as `evicted` on its supply line.
 
-- The base of column `c` at rung `r` has two kinds of readers. The first kind is the run of rung
-  `r` of each column of the 3×3 around `c` that will run rung `r`. The second is the merge of
-  `c` at rung `r`. A column runs rung `r` when it is within the reach of that rung from a wanted
-  column. A column of the outer halo is filled and never runs.
-- The delta of `c` at rung `r` for the target `t` is read by the merge of `t` at rung `r`.
-- The merged top of `c` is read by the pack of `c` and by the runs of the top rung of its
-  neighbours.
+**The delivered column.** When a column is delivered and its 3×3 is delivered, it drops its data
+(`tombstone`). Its level stays `Delivered`, and its snapshots, its staged snapshots and its deltas
+go. The columns that read that data have delivered.
 
-When a task ends, the dispatch thread checks this rule for the entries of the 3×3 around its
-column. The check reads the wanted set, so a halo column goes when the runs of its wanted
-neighbours have ended. A delivered column leaves the store with no view. `evict_outside_halo`
-stays only for abandonment, when a view or a ticket leaves an area.
+**A column that is wanted again.** A column can become wanted after the release of a neighbour
+entry. A player who walks on causes this. The generator then makes the column again from the
+seed. The seed gives the same blocks. The generator counts each such fill of a dropped column as
+`refills` on its supply line. When a column is filled again, each delivered neighbour that lost
+its data goes back to the ready queue and is made again too (`reopen_around`).
 
-A column can become wanted after the release of a neighbour entry. A player who walks on causes
-this. The generator then reads the released neighbour as a column from the store (`insert_saved`,
-`generation_stage.rs:380`). It does the same at the border of a saved area today. If the store
-does not hold it yet, the generator fills it again from the seed. The seed gives the same blocks.
+`evict_outside_halo` and `outside_halo` are gone. An abandoned column, which a view or a ticket
+left, loses its pin like any other and leaves through the pin count and the bound. The other
+paths that drop data are the tombstone of a delivered column and the drop of a delivered column
+that a fill of its neighbour reopens.
 
-The merge takes its base by move. The dispatch thread removes the base from the store when the
-rule shows that only the merge reads it. The two shared holders of today go. An empty rung moves
-the base up one slot. A column from the store keeps one snapshot, not one for each rung. The
-release rule replaces `release_merged_below` in the generator.
+**Merge by move: not built.** The first text moved the base into the merge and removed the two
+shared holders. The code still shares them. `carry_or_take_merge` clones the `Arc` of the base,
+and the store keeps its own until the merged snapshot replaces it. `Arc::unwrap_or_clone` then
+copies the snapshot when the store still holds the base. An empty rung still keeps one `Arc` in
+two slots. The byte count counts such a snapshot once. The generator still does not call
+`release_merged_below`. The reason to keep these is not measured.
 
 The runs of a rung read nine snapshots, and the nine runs around one column run at the same time.
 This is shared read access to immutable data from `'static` tasks. Determination 2 allows it. A
-snapshot is one named type with shared ownership. The release rule of this part is its one
-release rule. The merge moves the base with no copy, because the release rule makes the last
-holder unique. Section "The decided questions" gives the options that the maintainer did not
-take.
-
-The memory of the staging store becomes the band of columns between the first fill and the pack,
-not the whole forceload. At the proposed budget, that is at most 1 GiB, against 8.5 GiB now.
+snapshot is one named type with shared ownership. Section "The decided questions" gives the
+options that the maintainer did not take.
 
 ### 5. Light
 
@@ -434,8 +464,10 @@ Light has two parts.
 the shared compute pool, not on a pool of CPUs / 4 threads. At the measured point light is not a
 limit. With one pool, light can use the CPU that generation leaves, and the fixed partition
 between the two pools goes. The overlap rule of epochs and the gate of the landed 3×3 stay. The
-measure commit records the light backlog and the time to the last lit column, so that a lag of
-light is visible.
+light stage keeps its epochs. The pool of the stage and its setting for the thread count are
+gone. The kernel starts no nested parallel work: the join, the
+read-back, the sky frontiers, the section seeds, the relaxation rounds and the dense spread table
+run in sequence inside the epoch task.
 
 **Part B does not come.** The maintainer took this part in determination 3, on the condition of an
 investigation. The condition failed for three reasons.
@@ -444,14 +476,18 @@ investigation. The condition failed for three reasons.
    fresh 3×3 and keeps the centre costs about 4.1 ms for each column, against 1.0 ms today. A
    column that is lit without its neighbours differs from the correct light in 43 of 64 columns.
 2. The deletion of the provisional path would be partial. Columns from the data layer arrive
-   without light, and hot light stays. The provisional path stays for them.
+   without light, and hot light stays. The provisional path stays for them. The branch deletes
+   the provisional copy only for a generated column that lands in sections (section "6. The tick
+   side").
 3. `docs/spec` has no specification of light propagation. A new entry has no specification to
    follow.
 
-**The light step.** One light epoch over 100 columns costs 0.375 ms for each column, against
-1.0 ms with one epoch for each column. The light step is thus batched epochs on the shared pool.
-The kernel also nests parallel work at `epoch.rs:167`, `:231`, `:292` and `:330` and at
-`relax.rs:83` of `mcrs_minecraft_light_engine`. The step of the one pool removes that nesting.
+**The light step: decided, not built.** One light epoch over 100 columns costs 0.375 ms for each
+column, against 1.0 ms with one epoch for each column. The design batched the epochs over areas of
+about 100 landed columns (migration step 7). A prototype of lit columns and of epochs over such
+areas gave no gain in the throughput and longer ticks. The branch does not build step 7. The light
+stage keeps its epochs of today on the one pool. The light and the batched epochs stay open for a
+later change that has a measurement of its own.
 
 ### 6. The tick side
 
@@ -459,33 +495,47 @@ Determination 9 names this step, and determinations 5 and 7 state its budget and
 other details are proposed. The tick takes only work that is ready, and its cost does not grow with
 the throughput.
 
-- The cell takes the arrived columns at the start of its tick, sorted by position. It lands a
-  prefix of that order within a budget. The rest wait for the next tick. The writes and their
-  order do not depend on the threads; only the tick of a column does. This is choice 3 of
+- The cell takes the arrived columns at the start of its tick. It lands a prefix of them within a
+  budget. The order is the squared distance to the nearest view, then the position of the column,
+  then the order of arrival. The rest wait for the next tick. The writes and their order do not
+  depend on the threads; only the tick of a column does. This is choice 3 of
   `docs/minecraft-bevy-sharding-architecture.md`, section 18, which generation uses now.
-- The budget is in units of cost: sections and block entities. A system sets it once for each
-  tick from the measured landing time of earlier ticks. The landing loop reads no clock, and the
-  value of each tick can be recorded for a replay. The measured time between ticks is the one
-  input from the clock. The maintainer accepted it.
-- Landing moves the column into the sections and copies nothing. The copies at
-  `stored_columns_landing.rs:152` and `:156` and at `column_production.rs:149` and `:266` go.
-- A generated column has one owner at a time (determination 7). The cell owns it
-  while a section of it is loaded, and writes it with its save. The store owns it otherwise. The
-  provisional copy and the second settled copy go. A crash before the save loses the column, and
-  the generator makes the same column again from the seed.
-- Proposed: the pack task builds the landed form off the tick: the sections, the heightmaps and
-  the block entities. Landing only inserts values that are ready.
-- The arrived columns use `DimInput.generated_answers` and `DimInput.store_answers`, as now. The
-  one new field is the byte count of part 3.
+- The budget is in units of cost: the sections of a column plus its block entities. It is the
+  target time divided by the moving average of the nanoseconds for each unit, and it stays between
+  64 and 2^20 units. The target is 10 ms, and `ColumnStorePlugin::with_landing_budget` sets it.
+  The average has the weight 1/4 for each tick that landed a unit, and it starts at 7 µs for each
+  unit. The first column of a tick always lands, so that a column of a cost above the budget
+  lands. The landing loop reads no clock, and the value of each tick can be recorded for a replay.
+  Two systems around the landing read the clock to measure the landing time of the tick. The
+  measured landing time of earlier ticks is the one input from the clock. The maintainer accepted
+  it, and the lint expectation of `mcrs::blocking_in_system` grows by two for these systems.
+- A generated column that lands in its sections moves into the cell with no copy. The cell keeps
+  no provisional copy of it, and the store gets no `Put` at the delivery. A view that wants the
+  same column reads it through the dimension after the column is loaded.
+- A generated column has one owner at a time (determination 7), for a column that lands in
+  sections. The cell owns it while a section of it is loaded. The cell writes it once, when the
+  column cools or when the server stops. When nothing holds the column any more, the store gets
+  it at once. A crash before that write loses the column, and the generator makes the same column
+  again from the seed.
+- A column that only a view wants does not land in sections. This path keeps the copies of the
+  first design. The store gets a `Put` at the delivery with a copy of the column, the settled
+  column is written again with its light after the light, and the cold light gets a copy of the
+  blocks. Determination 7 does not hold for this path.
+- The pack task builds the stored column off the tick: the sections, the heightmaps, the block
+  entities, the structure starts and the scheduled ticks. Landing inserts the values of the
+  stored column into the sections.
+- The arrived columns use `DimInput.generated_answers` and `DimInput.store_answers`, as before.
+  The byte count of section 3 has no field. `DimOutput` has one new field, `coverage`: the
+  columns that tickets and views cover. The generator takes the pins from it.
 
 ### 7. One compute pool
 
 The maintainer took this part in determination 6. The generator, the light stage and the store
 encoder put their tasks on one pool of the CPU count minus one threads. The `ChunkGen` pool and
-the light pool go.
+the light pool are gone.
 
 The one pool is the `AsyncComputeTaskPool` of Bevy. The store encoder already uses it
-(`dim_cells.rs:201`-`:215`), and the generator already spawned on a `bevy_tasks` pool. A pool of
+(`dim_cells.rs`), and the generator already spawned on a `bevy_tasks` pool. A pool of
 `rayon` would need a new owner that an engine crate and two vanilla crates share, so it is not
 taken. `TaskPoolPlugin` creates the pool. `ServerCorePlugin::background_threads` sets its size,
 and `MinecraftServerPlugins::with_thread_budget` sets that field. The default is the CPU count
@@ -504,7 +554,7 @@ The pools were split before for this reason. In #1206, light epochs ran on the g
 pool. Each generation thread woke that pool too, so more than 32 threads spun in `rayon` on 16
 cores. The light pool then became a pool that its stage owns, in place of a pool behind a
 process-wide `OnceLock`. The rule of the paragraph before removes that cause: no task wakes a
-second pool from inside the pool.
+second pool from inside the pool. The light kernel no longer uses `rayon`.
 
 Before the step of the one pool, the process had 16 `ChunkGen` threads, 4 light threads, the
 `ColumnGen` thread, the `ChunkStore` thread and the cell threads on 16 CPUs. The pools competed
@@ -608,6 +658,11 @@ The gate of this RFD is section "Determination", determination 1:
 | Tick gap p99 (A) | at most the value of the baseline |
 | Bytes of the staging store, peak (A) | at most the staging budget |
 
+`genbench` runs scenario A only. It reports the columns each second, the CPU time for each column,
+the busy cores, the peak RSS and the tick time from the tick query, and it checks the status Full
+of each column on disk. Its report does not hold the tick gap p99 of the gate under that name. The
+scenarios and the metrics below are not built.
+
 Proposed: these scenarios and metrics come in addition.
 
 - Scenario B: one player joins a fresh world with a view distance of 32 and does not move.
@@ -661,6 +716,7 @@ contain an idle gap. A time is in microseconds.
 | `workers` | the threads of the shared pool; the look-ahead is equal to this count |
 | `<kind>_tasks`, `<kind>_work_us` | for each kind `plan`, `fill`, `run`, `merge` and `pack`: the pool tasks that started, and the time that the finished tasks ran |
 | `fill_columns`, `fill_columns_max` | the columns of the fill tasks, and the most columns of one fill task |
+| `refills`, `evicted` | the columns that the generator filled again after it dropped their data, and the entries that the bound of released columns dropped |
 | `in_flight` | at the line: the pool tasks that did not end |
 | `queued`, `queued_max` | at the line, and the most at the end of a pass: the pool tasks that wait for a thread, that is `in_flight` minus `workers` |
 | `ready`, `ready_max` | at the line, and the most at the end of a pass: the entries of the ready queue |
@@ -704,58 +760,94 @@ the next sync point. With the feature `trace`, Bevy records that application in 
 
 ## Crate map
 
-Proposed. No new crate. If nothing else in `mcrs_minecraft_vanilla_light` uses `rayon`, the
-dependency goes from that crate.
+The branch adds no crate. `mcrs_minecraft_vanilla_light` keeps `rayon` as a dev-dependency of its
+example only.
 
 | Crate or file | Change |
 |---|---|
 | `tools/genbench` | the benchmark tool, a binary crate; `xtask/src` is at the limit of the check `wide-directory` |
 | `.cargo/config.toml`, workspace `Cargo.toml` | the build defaults |
-| `mcrs_minecraft_region_disk` | keeps the existence of each region file; no `is_file` for each Get |
-| `mcrs_minecraft_engine_columns` | `GET_WINDOW`, `waiting_gets`, `gets_in_flight` and `read_generated` go; the want goes out with the Get; the byte budget of arrived columns; the landing budget; no copies. No new file: `src/` has 15 entries |
-| `mcrs_minecraft_engine_cells` | the field of unlanded bytes in `DimOutput`; the host keeps conditional wants until the store answer |
-| `mcrs_minecraft_engine_generation` | the route takes the wants of missing columns from the host; it forwards the unlanded bytes |
-| `mcrs_minecraft_worldgen_staging` | the release rule, the byte accounting, the merge by move |
-| `mcrs_minecraft_vanilla_worldgen_noise` | the ready queue; the end of the count limits; one task for each fill group; the pack as a task; the priority by ticket; the shared pool; the byte budgets |
-| `mcrs_minecraft_vanilla_light` | the shared pool; the light pool goes |
-| `mcrs_minecraft_light_engine` | no nested parallel work in `epoch.rs` and `relax.rs` |
+| `mcrs_minecraft_region_disk` | keeps the set of the regions found absent; no system call for a column of such a region |
+| `mcrs_minecraft_engine_columns` | `GET_WINDOW`, `waiting_gets` and `gets_in_flight` are gone; the want goes out with the Get; the held Gets and the byte budget of arrived columns; the landing order and the landing budget; a generated column that lands in sections moves and is written once |
+| `mcrs_minecraft_engine_cells` | the host keeps conditional wants until the store answer and routes them on `Missing`; `DimOutput.coverage`; the host writes a generated column that no cell asks for any more |
+| `mcrs_minecraft_engine_generation` | the host gives the coverage of each cell to the generator; the want has a kind, `IfMissing` or `PinRaise`, and a raise reaches only an asker that holds the column |
+| `mcrs_minecraft_engine_column_streams` | follows the kind of the want (`WantKind`) when it answers `Failed` |
+| `mcrs_minecraft_engine_column_lifecycle` | the span `world::section_spawns` |
+| `mcrs_minecraft_engine_world` | `server_loop.rs` sizes the async compute pool from `background_threads` |
+| `mcrs_minecraft_vanilla_worldgen` | `WorldGenPlugin` loses its thread setting |
+| `mcrs_minecraft_worldgen_terrain` | `chunk_lattice.rs` keeps the corner checks of the lattice in range at the world edge |
+| `mcrs_minecraft_worldgen_staging` | the byte accounting (`bytes_held`) and `tombstone` |
+| `mcrs_minecraft_vanilla_worldgen_noise` | the ready queue; the end of the count limits; one task for each fill group; the pack as a task; the priority by ticket and by progress; the shared pool; the pin counts and the bound of released columns (`NoiseWorldgenPlugin::releasable_columns`); the supply lines |
+| `mcrs_minecraft_vanilla_light` | the shared pool; the light pool and its thread settings are gone |
+| `mcrs_minecraft_light_engine` | no nested parallel work in `epoch.rs`, `relax.rs` and `spread_table.rs`; no `rayon` dependency |
+| `mcrs_minecraft_engine_server`, `mcrs_minecraft_server` | `ServerCorePlugin::background_threads` and `MinecraftServerPlugins::with_thread_budget` size the shared pool |
 
-Public names, proposed: `GenerationBudget { staging_bytes, delivery_bytes }` as a field of the
-plugin of the generator, and `LandingBudget` as a field of the column store plugin.
-`SchedulerConfig::max_in_flight` and `max_dispatch_per_pass` go. `mcrs_engine_store` does not
-change.
+Public names: `LandingBudget` is a field of `ColumnStorePlugin`, set with `with_landing_budget`.
+`NoiseWorldgenPlugin::releasable_columns` is the bound of released columns. `GenerationBudget`
+does not exist, because the byte budgets of the generator are not built. `max_in_flight` and
+`max_dispatch_per_pass` are gone. `mcrs_engine_store` does not change.
 
 ## Migration
 
 The maintainer decided the form in determination 9. One branch and one pull request carry this
 RFD and the whole implementation. This is the maintainer's exception to the split of a large
-pull request. Each step is one commit. Each commit deletes the path that it replaces. Each step
-reports the values of `cargo run -p genbench --release` before and after the step. Proposed: the body of
-the commit holds them.
+pull request. Each step is one commit or a few commits. Each commit deletes the path that it
+replaces. Each step reports the values of `cargo run -p genbench --release` before and after the
+step where the step changes the throughput. The state of each step is the state of the branch.
 
-1. **Measure.** Spans and counters in the generator, the staging store and the cell. They record
-   the values of section "Benchmark", the occupied slots split into tasks and parked columns, and
-   a span on `emit_generated`. The commit body says which of H1, H2 and H3 holds. It also says
-   how the tick gap divides between the spawns and the landing. Proposed: this commit also adds
-   `cargo run -p genbench --release` and the build defaults, so that each later commit has a baseline.
-2. **The conditional want, with store existence.** `RegionDisk` keeps the existence of each
-   region file. The want goes out with the Get, and the host routes it on `Missing`.
-   `read_generated`, `GET_WINDOW`, `waiting_gets` and `gets_in_flight` go. The byte budget of
-   arrived columns comes.
-3. **Staging lifetime and merge by move.** The release rule, the byte accounting, the merge by
-   move and the end of the two shared holders. The snapshot is the named type of determination
-   2. `release_merged_below` goes from the generator.
-4. **Dispatch by readiness.** The ready queue and the end of the count limits. One task for each
-   fill group, and the pack as a task. The priority by ticket, the byte budgets and the input of
-   unlanded bytes. `IN_FLIGHT_PER_THREAD`, `max_in_flight` and `max_dispatch_per_pass` go.
-5. **One pool.** The generator and the light stage use the shared pool. The `ChunkGen` pool and
-   the light pool go.
-6. **The landing budget and the end of the copies.** The budget in units of cost, the move into
-   the sections and one owner for each generated column. The provisional copy and the settled
-   copy go.
-7. **Light: batched epochs on the one pool.** The light stage collects the landed columns that
-   are ready and lights them in epochs of about 100 columns. Each epoch is a task of the shared
-   pool, and the kernel starts no nested parallel work.
+1. **Measure. Built.** Spans and counters in the generator, the staging store and the cell, the
+   build defaults and `genbench`. The commit did not decide which of H1, H2 and H3 holds. The
+   commit of the dispatch by readiness found that the generator thread limited the supply (H2):
+   at radius 64 on 16 CPUs its busy share reached 0.78 to 0.87, and the pack of the delivered
+   columns took 51 to 63 % of each interval.
+2. **The conditional want, with store existence. Built.** `RegionDisk` keeps the set of the
+   regions found absent. The want goes out with the Get, and the host routes it on `Missing`.
+   `GET_WINDOW`, `waiting_gets` and `gets_in_flight` are gone. The byte budget of arrived columns
+   holds the Gets. `read_generated` stays as the step that turns a `Missing` answer into a wait
+   for the generator.
+3. **Staging lifetime. Built, with a different rule.** The byte accounting, the pin counts, the
+   bound of released columns and the release of a delivered column with its 3×3. The merge by
+   move and the end of the two shared holders are not built. `release_merged_below` stays unused
+   by the generator.
+4. **Dispatch by readiness. Built, without the byte budgets.** The ready queue and the end of the
+   count limits. One task for each fill group, and the pack as a task. The priority by ticket and
+   by progress. The byte budgets and the input of unlanded bytes are not built.
+   `IN_FLIGHT_PER_THREAD`, `max_in_flight` and `max_dispatch_per_pass` are gone.
+5. **One pool. Built.** The generator and the light stage use the shared pool. The `ChunkGen`
+   pool and the light pool are gone.
+6. **The landing budget and the end of the copies. Built, for the columns that land in
+   sections.** The budget in units of cost, the landing order, the move into the sections and one
+   owner for each generated column that lands in sections. A column that only a view wants keeps
+   its copies.
+7. **Light: batched epochs on the one pool. Not built.** The light stage keeps its epochs on the
+   shared pool. A prototype gave no gain and longer ticks.
+
+## Result
+
+A Linux server ran the scenario A of section "Benchmark" with a fresh world and 16 384 columns
+(radius 64). Each figure is the median of the runs. The column "main" is the build of `main`
+before the branch. The column "branch" is the build of the branch.
+
+| CPUs | Build | Columns/s | CPU ms for each column | Peak memory, MiB |
+|---|---|---|---|---|
+| 16 | main | 1087 | 12.97 | 7499 |
+| 16 | branch | 1834 | 7.54 | 5380 |
+| 4 | main | 398.8 | 9.50 | 6399 |
+| 4 | branch | 494.1 | 6.36 | 3599 |
+
+The branch changes the figures as this table shows.
+
+| CPUs | Columns/s | CPU ms for each column | Peak memory |
+|---|---|---|---|
+| 16 | +69 % | −42 % | −28 % |
+| 4 | +24 % | −33 % | −44 % |
+
+This table has no busy cores and no tick gap p99. The gates on these two metrics in section
+"Determination", determination 1, are not checked here. No byte budget bounds the staging store,
+so the gate on the staging bytes has no budget to check.
+
+The step 7 of the migration is not built. The light stage runs its epochs of before on the one
+pool. A prototype of lit columns and batched epochs gave no gain and made the ticks longer.
 
 ## The decided questions
 
@@ -813,8 +905,9 @@ The options:
 
 - One owner at a time, and a crash before the save loses the column. The maintainer took this
   option (determination 7). The seed makes the same column again.
-- A provisional copy in the store, and a second settled copy after light, as today. Not taken. It
-  costs two deep copies for each column.
+- A provisional copy in the store, and a second settled copy after light, as before the change.
+  Not taken for a column that lands in sections. It costs two deep copies for each column. A
+  column that only a view wants still has these copies.
 
 ## Open questions
 
@@ -864,3 +957,7 @@ changed after `8de506f690`. `docs/cells.md` and `docs/minecraft-bevy-sharding-ar
 changed, but their cited sections still hold. The measurements stay those of the baseline
 `8de506f690`. The state is discussion: the implementation follows on the branch of
 the pull request, and the review pass of RFD 1 has not run.
+
+2026-12-24: the branch builds the design. The staging release uses pin counts and a bound in
+columns, not the release rule of the first text. The merge by move, the byte budgets of the
+generator and the batched light epochs are not built. Section "Result" gives the measurement.
