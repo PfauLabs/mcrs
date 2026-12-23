@@ -31,6 +31,7 @@ mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
@@ -44,7 +45,6 @@ bevy_ecs.workspace = true
 bevy_math.workspace = true
 bevy_tasks.workspace = true
 bevy_state.workspace = true
-bevy_time.workspace = true
 rand.workspace = true
 tokio = { version = "1.48.0", default-features = false, features = ["sync"] }
 tracing.workspace = true

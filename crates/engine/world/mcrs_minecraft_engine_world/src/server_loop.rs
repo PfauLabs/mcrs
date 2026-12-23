@@ -8,6 +8,7 @@ use mcrs_engine_link::Placement;
 use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::{Duration, Instant};
 
+use crate::tick_instant::TickInstant;
 use crate::world_placement::WorldPlacement;
 use mcrs_minecraft_engine_tick::TickPace;
 
@@ -52,6 +53,7 @@ impl Plugin for VoxelServerPlugin {
         }
         app.insert_resource(Time::<Fixed>::from_hz(f64::from(self.tick_rate.get())));
         app.insert_resource(TickPace::new(self.tick_rate.get()));
+        app.insert_resource(TickInstant(Instant::now()));
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut assets = AssetPlugin {
             watch_for_changes_override: Some(false),
@@ -138,6 +140,7 @@ pub fn run_server_loop(
     let mut next = Instant::now();
     loop {
         let start = Instant::now();
+        app.insert_resource(TickInstant(start));
         if let Some(mut pace) = app.world_mut().get_resource_mut::<TickPace>() {
             pace.begin_tick();
         }

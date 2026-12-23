@@ -48,7 +48,7 @@ impl Plugin for ConfigurationStatePlugin {
             bevy_app::FixedPreUpdate,
             start_configuration()
                 .after(mcrs_minecraft_engine_connection::NetworkSet::SpawnConnections)
-                .before(crate::keep_alive::handle_keepalive),
+                .before(crate::keep_alive::send_keepalive),
         );
         app.add_observer(on_known_packs_response);
         app.add_observer(on_configuration_ack);

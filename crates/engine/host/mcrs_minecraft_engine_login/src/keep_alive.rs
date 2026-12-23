@@ -1,5 +1,5 @@
 use crate::session_state::ConfigurationStep;
-use bevy_app::{App, Plugin};
+use bevy_app::{App, FixedPreUpdate, Plugin, Update};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
@@ -8,10 +8,10 @@ use bevy_ecs::prelude::{Commands, Query, Res};
 use bevy_ecs::query::Changed;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Populated;
-use bevy_time::{Real, Time};
 use mcrs_minecraft_engine_bridge::Latency;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_world::TickInstant;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::WritePacket;
@@ -29,9 +29,13 @@ pub struct KeepAlivePlugin;
 impl Plugin for KeepAlivePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
-            bevy_app::FixedPreUpdate,
-            (handle_keepalive, new_connection)
+            FixedPreUpdate,
+            (send_keepalive, new_connection)
                 .after(mcrs_minecraft_engine_connection::NetworkSet::SpawnConnections),
+        );
+        app.add_systems(
+            Update,
+            drop_unanswered.after(mcrs_minecraft_engine_connection::run_event_loop),
         );
         app.add_observer(on_configuration_response);
         app.add_observer(on_game_response);
@@ -40,20 +44,13 @@ impl Plugin for KeepAlivePlugin {
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeepAlive {
-    Idle { since: Duration },
-    Awaiting { challenge: i64, sent: Duration },
+    Idle { since: Instant },
+    Awaiting { challenge: i64, sent: Instant },
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::time_clock_mismatch,
-        reason = "keepalive deadlines measure wall-clock network delay, and the response observers stamp arrivals on the same real clock"
-    )
-)]
 pub fn new_connection(
     query: Populated<(Entity, &ConnectionState), Changed<ConnectionState>>,
-    time: Res<Time<Real>>,
+    tick: Res<TickInstant>,
     mut commands: Commands,
 ) {
     for (entity, state) in query.iter() {
@@ -61,88 +58,100 @@ pub fn new_connection(
             commands.entity(entity).remove::<KeepAlive>();
             continue;
         }
-        commands.entity(entity).insert(KeepAlive::Idle {
-            since: time.elapsed(),
-        });
+        commands
+            .entity(entity)
+            .insert(KeepAlive::Idle { since: tick.0 });
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::time_clock_mismatch,
-        reason = "keepalive deadlines measure wall-clock network delay, and the response observers stamp arrivals on the same real clock"
-    )
-)]
-pub fn handle_keepalive(
+pub fn send_keepalive(
     mut query: Populated<(
-        Entity,
         &mut ServerSideConnection,
         &ConnectionState,
         &mut KeepAlive,
         Option<&ConfigurationStep>,
     )>,
-    time: Res<Time<Real>>,
+    tick: Res<TickInstant>,
+) {
+    let TickInstant(now) = *tick;
+    for (mut con, conn_state, mut state, step) in query.iter_mut() {
+        let KeepAlive::Idle { since } = *state else {
+            continue;
+        };
+        if awaits_acknowledgement(step) || now.saturating_duration_since(since) < KEEPALIVE_INTERVAL
+        {
+            continue;
+        }
+        let challenge = rand::random();
+        debug!(
+            "Sending keepalive to {} with payload {}",
+            con.remote_addr(),
+            challenge
+        );
+        let request = mcrs_minecraft_protocol::common::KeepAlive { payload: challenge };
+        match conn_state {
+            ConnectionState::Configuration => {
+                con.write_packet(&ConfigurationRequest(request));
+            }
+            ConnectionState::Game => con.write_packet(&GameRequest(request)),
+            ConnectionState::Handshaking | ConnectionState::Status | ConnectionState::Login => {
+                continue;
+            }
+        }
+        state.set_if_neq(KeepAlive::Awaiting {
+            challenge,
+            sent: now,
+        });
+    }
+}
+
+pub fn drop_unanswered(
+    query: Populated<(
+        Entity,
+        &ServerSideConnection,
+        &KeepAlive,
+        Option<&ConfigurationStep>,
+    )>,
+    tick: Res<TickInstant>,
     mut commands: Commands,
 ) {
-    let now = time.elapsed();
-    for (entity, mut con, conn_state, mut state, step) in query.iter_mut() {
+    let TickInstant(now) = *tick;
+    for (entity, con, state, step) in query.iter() {
         match *state {
-            KeepAlive::Awaiting { sent, .. } if now.saturating_sub(sent) >= KEEPALIVE_INTERVAL => {
+            KeepAlive::Awaiting { sent, .. }
+                if now.saturating_duration_since(sent) >= KEEPALIVE_INTERVAL =>
+            {
                 warn!("Keepalive timeout for {}", con.remote_addr());
-                commands.entity(entity).remove::<ServerSideConnection>();
             }
             KeepAlive::Idle { since }
-                if matches!(
-                    step,
-                    Some(ConfigurationStep::Finishing | ConfigurationStep::Acknowledged)
-                ) =>
+                if awaits_acknowledgement(step)
+                    && now.saturating_duration_since(since) >= 2 * KEEPALIVE_INTERVAL =>
             {
-                if now.saturating_sub(since) >= 2 * KEEPALIVE_INTERVAL {
-                    warn!(
-                        "{} did not enter the world after the finish of the configuration",
-                        con.remote_addr()
-                    );
-                    commands.entity(entity).remove::<ServerSideConnection>();
-                }
-            }
-            KeepAlive::Idle { since } if now.saturating_sub(since) >= KEEPALIVE_INTERVAL => {
-                let challenge = rand::random();
-                debug!(
-                    "Sending keepalive to {} with payload {}",
-                    con.remote_addr(),
-                    challenge
+                warn!(
+                    "{} did not enter the world after the finish of the configuration",
+                    con.remote_addr()
                 );
-                let request = mcrs_minecraft_protocol::common::KeepAlive { payload: challenge };
-                match conn_state {
-                    ConnectionState::Configuration => {
-                        con.write_packet(&ConfigurationRequest(request));
-                    }
-                    ConnectionState::Game => con.write_packet(&GameRequest(request)),
-                    ConnectionState::Handshaking
-                    | ConnectionState::Status
-                    | ConnectionState::Login => {
-                        continue;
-                    }
-                }
-                state.set_if_neq(KeepAlive::Awaiting {
-                    challenge,
-                    sent: now,
-                });
             }
-            _ => {}
+            _ => continue,
         }
+        commands.entity(entity).remove::<ServerSideConnection>();
     }
+}
+
+fn awaits_acknowledgement(step: Option<&ConfigurationStep>) -> bool {
+    matches!(
+        step,
+        Some(ConfigurationStep::Finishing | ConfigurationStep::Acknowledged)
+    )
 }
 
 fn on_configuration_response(
     event: On<Received<ConfigurationResponse>>,
     query: Query<(&ServerSideConnection, &mut KeepAlive, Option<&Latency>)>,
-    time: Res<Time<Real>>,
     commands: Commands,
 ) {
     if let Some(packet) = event.packet() {
-        let arrived = arrival(event.arrival(), &time);
+        let arrived = event.arrival().unwrap_or_else(Instant::now);
         handle_keepalive_response(event.entity, packet.0, query, arrived, commands);
     }
 }
@@ -150,28 +159,19 @@ fn on_configuration_response(
 fn on_game_response(
     event: On<Received<GameResponse>>,
     query: Query<(&ServerSideConnection, &mut KeepAlive, Option<&Latency>)>,
-    time: Res<Time<Real>>,
     commands: Commands,
 ) {
     if let Some(packet) = event.packet() {
-        let arrived = arrival(event.arrival(), &time);
+        let arrived = event.arrival().unwrap_or_else(Instant::now);
         handle_keepalive_response(event.entity, packet.0, query, arrived, commands);
     }
-}
-
-fn arrival(arrival: Option<Instant>, time: &Time<Real>) -> Duration {
-    arrival
-        .zip(time.first_update())
-        .map_or(time.elapsed(), |(at, first_update)| {
-            at.saturating_duration_since(first_update)
-        })
 }
 
 fn handle_keepalive_response(
     entity: Entity,
     keep_alive: mcrs_minecraft_protocol::common::KeepAlive,
     mut query: Query<(&ServerSideConnection, &mut KeepAlive, Option<&Latency>)>,
-    now: Duration,
+    arrived: Instant,
     mut commands: Commands,
 ) {
     let Ok((con, mut state, latency)) = query.get_mut(entity) else {
@@ -181,8 +181,8 @@ fn handle_keepalive_response(
     match *state {
         KeepAlive::Awaiting { challenge, sent } if keep_alive.payload == challenge => {
             state.set_if_neq(KeepAlive::Idle { since: sent });
-            let round_trip =
-                i32::try_from(now.saturating_sub(sent).as_millis()).unwrap_or(i32::MAX);
+            let round_trip = i32::try_from(arrived.saturating_duration_since(sent).as_millis())
+                .unwrap_or(i32::MAX);
             let sampled = latency.map_or(Latency(round_trip), |latency| latency.sample(round_trip));
             if latency != Some(&sampled) {
                 commands.entity(entity).insert(sampled);
@@ -223,28 +223,20 @@ mod tests {
     fn latency_counts_to_the_arrival_and_is_not_rewritten_when_it_stays() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let _guard = runtime.enter();
-        let startup = Instant::now();
-        let first_update = startup + Duration::from_millis(500);
+        let sent = Instant::now();
+        let arrival = sent + Duration::from_millis(20);
         let mut world = World::new();
-        let mut time = Time::<Real>::new(startup);
-        time.update_with_instant(first_update);
-        time.update_with_instant(first_update + Duration::from_millis(100));
-        world.insert_resource(time);
         world.add_observer(on_game_response);
         let (raw, _outgoing, _inbound) = RawConnection::new_for_test_full(1);
         let awaiting = KeepAlive::Awaiting {
             challenge: CHALLENGE,
-            sent: Duration::from_millis(40),
+            sent,
         };
         let connection = world
             .spawn((ServerSideConnection { raw: Box::new(raw) }, awaiting))
             .id();
 
-        respond(
-            &mut world,
-            connection,
-            first_update + Duration::from_millis(60),
-        );
+        respond(&mut world, connection, arrival);
         assert_eq!(world.get::<Latency>(connection), Some(&Latency(20)));
 
         let changed = |world: &World| {
@@ -256,11 +248,7 @@ mod tests {
         let measured = changed(&world);
         world.increment_change_tick();
         world.entity_mut(connection).insert(awaiting);
-        respond(
-            &mut world,
-            connection,
-            first_update + Duration::from_millis(60),
-        );
+        respond(&mut world, connection, arrival);
         assert_eq!(
             changed(&world),
             measured,
@@ -285,20 +273,15 @@ mod tests {
             (true, 2 * KEEPALIVE_INTERVAL, Outcome::Dropped),
         ];
         for (awaiting_ack, idle, expected) in rows {
-            let startup = Instant::now();
+            let since = Instant::now();
             let mut world = World::new();
-            let mut time = Time::<Real>::new(startup);
-            time.update_with_instant(startup);
-            time.update_with_instant(startup + idle);
-            world.insert_resource(time);
+            world.insert_resource(TickInstant(since + idle));
             let (raw, _outgoing, _inbound) = RawConnection::new_for_test_full(1);
             let connection = world
                 .spawn((
                     ServerSideConnection { raw: Box::new(raw) },
                     ConnectionState::Configuration,
-                    KeepAlive::Idle {
-                        since: Duration::ZERO,
-                    },
+                    KeepAlive::Idle { since },
                 ))
                 .id();
             if awaiting_ack {
@@ -306,7 +289,8 @@ mod tests {
                     .entity_mut(connection)
                     .insert(ConfigurationStep::Finishing);
             }
-            world.run_system_once(handle_keepalive).unwrap();
+            world.run_system_once(send_keepalive).unwrap();
+            world.run_system_once(drop_unanswered).unwrap();
             let outcome = match world.get::<KeepAlive>(connection) {
                 _ if world.get::<ServerSideConnection>(connection).is_none() => Outcome::Dropped,
                 Some(KeepAlive::Awaiting { .. }) => Outcome::Challenged,
