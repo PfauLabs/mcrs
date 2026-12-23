@@ -3,7 +3,7 @@ use std::time::Instant;
 use bevy_app::{First, SubApp};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::ComponentId;
-use bevy_ecs::message::{Message, Messages};
+use bevy_ecs::message::{Message, MessageUpdateSystems, Messages};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleLabel, SystemSet};
@@ -132,7 +132,12 @@ impl DimInbox {
 }
 
 pub(crate) fn dim_world(mut sub_app: SubApp) -> DimWorld {
-    sub_app.add_systems(First, mark_run.run_if(resource_exists::<SampleStarted>));
+    sub_app.add_systems(
+        First,
+        mark_run
+            .run_if(resource_exists::<SampleStarted>)
+            .before(MessageUpdateSystems),
+    );
     SubAppWorld::new(sub_app, apply_input, take_output).with_idle_check(is_idle)
 }
 
