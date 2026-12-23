@@ -8,5 +8,5 @@ mod resource_arrays;
 pub use bone_pattern::matches_bone;
 pub use layer_choice::{LayerChoice, MAX_PART_PATTERNS, TextureChoice};
 pub use render_controller_file::{RenderControllerLibrary, RenderControllerSource};
-pub use render_controllers::{CompiledLayer, RenderControllers};
+pub use render_controllers::RenderControllers;
 pub use render_query::RenderQuery;

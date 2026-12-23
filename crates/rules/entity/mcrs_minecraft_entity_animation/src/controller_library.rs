@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-use mcrs_minecraft_pack_file::{JsonObject, PackFileError};
-
-use crate::clip_library::read_objects;
+use mcrs_minecraft_pack_file::{JsonObject, PackFileError, read_objects};
 
 #[derive(Clone, Debug, Default)]
 pub struct ControllerLibrary {
@@ -16,7 +14,12 @@ impl ControllerLibrary {
     }
 
     pub fn add_file(&mut self, text: &str) -> Result<(), PackFileError> {
-        read_objects(text, "animation_controllers", &mut self.controllers)
+        read_objects(
+            text,
+            "animation_controllers",
+            &mut self.controllers,
+            JsonObject::clone,
+        )
     }
 
     #[must_use]

@@ -16,12 +16,11 @@ use crate::render_query::RenderQuery;
 use crate::resource_arrays::with_arrays;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct CompiledLayer {
-    pub controller: String,
-    pub condition: Expression,
-    pub geometry: Expression,
-    pub texture: Expression,
-    pub part_visibility: Vec<(String, Expression)>,
+struct CompiledLayer {
+    condition: Expression,
+    geometry: Expression,
+    texture: Expression,
+    part_visibility: Vec<(String, Expression)>,
 }
 
 impl CompiledLayer {
@@ -301,7 +300,6 @@ fn compile_layers(
             })
             .collect();
         layers.push(CompiledLayer {
-            controller: entry.identifier.clone(),
             condition,
             geometry,
             texture,
