@@ -1,6 +1,6 @@
 use bevy_ecs::resource::Resource;
 
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EdgeStats {
     pub viewers: usize,
     pub queued_columns: usize,

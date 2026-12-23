@@ -1,11 +1,8 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_columns::{ColumnProduction, ColumnStoreLink};
 use mcrs_minecraft_engine_section::ColumnPosComponent;
@@ -72,7 +69,7 @@ impl DimensionStats {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Measure {
     Nothing,
     Tick,
@@ -85,32 +82,14 @@ pub(crate) struct DimensionSample {
     load: Option<DimensionLoad>,
 }
 
-#[derive(Resource)]
-pub(crate) struct SampleStarted {
-    at: Instant,
-    runs: bool,
-    load: bool,
-}
-
-pub(crate) fn mark_run(sample: ResMut<SampleStarted>) {
-    sample
-        .map_unchanged(|sample| &mut sample.runs)
-        .set_if_neq(true);
-}
-
-pub(crate) fn start_sample(world: &mut World, at: Instant, measure: Measure) {
-    world.insert_resource(SampleStarted {
-        at,
-        runs: false,
-        load: measure == Measure::TickAndLoad,
-    });
-}
-
-pub(crate) fn finish_sample(world: &mut World) -> Option<DimensionSample> {
-    let started: SampleStarted = world.remove_resource()?;
-    Some(DimensionSample {
-        tick: started.runs.then(|| started.at.elapsed()),
-        load: started.load.then(|| load(world)),
+pub(crate) fn take_sample(
+    world: &mut World,
+    ran_since: Option<Instant>,
+) -> Option<DimensionSample> {
+    let measure = *world.get_resource::<Measure>()?;
+    (measure != Measure::Nothing).then(|| DimensionSample {
+        tick: ran_since.map(|started| started.elapsed()),
+        load: (measure == Measure::TickAndLoad).then(|| load(world)),
     })
 }
 
@@ -120,27 +99,17 @@ fn load(world: &mut World) -> DimensionLoad {
         let count: &mut usize = minecraft_entities.entry(entity_type).or_default();
         *count = count.saturating_add(1);
     }
+    let columns = world.query::<&ColumnPosComponent>().iter(world).len();
+    let sections = world.query::<&SectionPos>().iter(world).len();
     let store = world.get_resource::<ColumnStoreLink>();
     let production = world.get_resource::<ColumnProduction>();
     DimensionLoad {
         minecraft_entities,
         ecs_entities: world.entities().count_spawned() as usize,
-        columns: holders::<ColumnPosComponent>(world),
-        sections: holders::<SectionPos>(world),
+        columns,
+        sections,
         store_columns: store.map_or(0, ColumnStoreLink::pending_columns),
         wanted_columns: production.map_or(0, ColumnProduction::pending_columns),
         failed_columns: production.map_or(0, ColumnProduction::failed_columns),
     }
-}
-
-fn holders<C: Component>(world: &World) -> usize {
-    let archetypes = world.archetypes();
-    world
-        .component_id::<C>()
-        .and_then(|id| archetypes.component_index().get(&id))
-        .into_iter()
-        .flat_map(|holding| holding.keys())
-        .filter_map(|&archetype| archetypes.get(archetype))
-        .map(|archetype| archetype.len() as usize)
-        .sum()
 }

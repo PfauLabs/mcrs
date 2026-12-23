@@ -284,23 +284,27 @@ impl ColumnViews {
     }
 
     pub(crate) fn stats(&self) -> EdgeStats {
-        let mut stats = EdgeStats {
+        EdgeStats {
             viewers: self.players.len(),
+            queued_columns: self
+                .players
+                .values()
+                .map(|player| player.queued.len())
+                .sum(),
+            awaited_columns: self
+                .players
+                .values()
+                .map(|player| player.wanted.len())
+                .sum(),
             streams: self.feeds.streams.len(),
+            versions: self
+                .feeds
+                .streams
+                .values()
+                .filter(|feed| feed.stream.version_len() > 0)
+                .count(),
             version_bytes: self.feeds.bytes,
-            ..EdgeStats::default()
-        };
-        for player in self.players.values() {
-            stats.queued_columns = stats.queued_columns.saturating_add(player.queued.len());
-            stats.awaited_columns = stats.awaited_columns.saturating_add(player.wanted.len());
         }
-        stats.versions = self
-            .feeds
-            .streams
-            .values()
-            .filter(|feed| feed.stream.version_len() > 0)
-            .count();
-        stats
     }
 
     pub fn acknowledge_batch(&mut self, session: PlayerSession, desired_columns_per_tick: f32) {

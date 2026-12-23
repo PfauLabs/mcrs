@@ -1,5 +1,3 @@
-use core::time::Duration;
-
 use bevy_ecs::resource::Resource;
 use mcrs_metrics::Histogram;
 
@@ -29,9 +27,7 @@ impl Default for LoopStats {
 }
 
 impl LoopStats {
-    pub fn count_skipped(&mut self, step: Duration, tick: Duration) {
-        let ticks = step.as_nanos().checked_div(tick.as_nanos()).unwrap_or(0);
-        let skipped = u64::try_from(ticks.saturating_sub(1)).unwrap_or(u64::MAX);
-        self.skipped_ticks = self.skipped_ticks.saturating_add(skipped);
+    pub fn count_skipped(&mut self, ticks: u64) {
+        self.skipped_ticks = self.skipped_ticks.saturating_add(ticks);
     }
 }

@@ -11,6 +11,16 @@ pub struct Traffic {
     pub framing: Duration,
 }
 
+impl Traffic {
+    pub fn add(&mut self, other: Self) {
+        self.received_bytes = self.received_bytes.saturating_add(other.received_bytes);
+        self.received_frames = self.received_frames.saturating_add(other.received_frames);
+        self.sent_bytes = self.sent_bytes.saturating_add(other.sent_bytes);
+        self.sent_frames = self.sent_frames.saturating_add(other.sent_frames);
+        self.framing = self.framing.saturating_add(other.framing);
+    }
+}
+
 pub struct TrafficMeter(watch::Receiver<Traffic>);
 
 impl TrafficMeter {

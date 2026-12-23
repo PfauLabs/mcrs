@@ -26,7 +26,9 @@ pub struct MetricsExporterPlugin {
     pub address: SocketAddr,
 }
 
-impl Plugin for MetricsExporterPlugin {
+struct PagePlugin;
+
+impl Plugin for PagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>();
         app.configure_sets(
@@ -34,6 +36,18 @@ impl Plugin for MetricsExporterPlugin {
             SnapshotSet.run_if(resource_exists::<Snapshots>.and_then(snapshot_due)),
         );
         app.configure_sets(Last, CollectMetrics.in_set(SnapshotSet));
+    }
+}
+
+pub(crate) fn add_page(app: &mut App) {
+    if !app.is_plugin_added::<PagePlugin>() {
+        app.add_plugins(PagePlugin);
+    }
+}
+
+impl Plugin for MetricsExporterPlugin {
+    fn build(&self, app: &mut App) {
+        add_page(app);
         app.add_systems(
             Last,
             publish_snapshot.in_set(SnapshotSet).after(CollectMetrics),

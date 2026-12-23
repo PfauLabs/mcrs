@@ -1,12 +1,10 @@
 use std::io;
 use std::net::SocketAddr;
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use mcrs_metrics::Page;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::runtime::Runtime;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout};
@@ -30,22 +28,6 @@ pub(crate) fn start(
     let listener = std::net::TcpListener::bind(address)?;
     listener.set_nonblocking(true)?;
     let bound = listener.local_addr()?;
-    let (started, outcome) = mpsc::channel();
-    std::thread::Builder::new()
-        .name("metrics".to_owned())
-        .spawn(move || match endpoint_runtime(listener) {
-            Ok((runtime, listener)) => {
-                let _ = started.send(Ok(bound));
-                runtime.block_on(serve(listener, published));
-            }
-            Err(error) => {
-                let _ = started.send(Err(error));
-            }
-        })?;
-    outcome.recv().map_err(io::Error::other)?
-}
-
-fn endpoint_runtime(listener: std::net::TcpListener) -> io::Result<(Runtime, TcpListener)> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -53,7 +35,10 @@ fn endpoint_runtime(listener: std::net::TcpListener) -> io::Result<(Runtime, Tcp
         let _guard = runtime.enter();
         TcpListener::from_std(listener)?
     };
-    Ok((runtime, listener))
+    std::thread::Builder::new()
+        .name("metrics".to_owned())
+        .spawn(move || runtime.block_on(serve(listener, published)))?;
+    Ok(bound)
 }
 
 async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
@@ -96,7 +81,7 @@ async fn answer(mut stream: TcpStream, snapshots: watch::Receiver<Snapshot>) -> 
     let mut request = Vec::new();
     while !request.windows(4).any(|end| end == b"\r\n\r\n") {
         if request.len() >= MAX_REQUEST_BYTES {
-            return respond(&mut stream, "431 Request Header Fields Too Large", &[]).await;
+            return respond(&mut stream, "431 Request Header Fields Too Large", "").await;
         }
         if stream.read_buf(&mut request).await? == 0 {
             return Ok(());
@@ -106,10 +91,10 @@ async fn answer(mut stream: TcpStream, snapshots: watch::Receiver<Snapshot>) -> 
     let mut words = line.unwrap_or_default().split(|&byte| byte == b' ');
     let (method, target) = (words.next(), words.next().unwrap_or_default());
     if method != Some(b"GET") {
-        return respond(&mut stream, "405 Method Not Allowed", &[]).await;
+        return respond(&mut stream, "405 Method Not Allowed", "").await;
     }
     if target.split(|&byte| byte == b'?').next() != Some(b"/metrics") {
-        return respond(&mut stream, "404 Not Found", &[]).await;
+        return respond(&mut stream, "404 Not Found", "").await;
     }
     let mut page = Page::default();
     if cfg!(target_os = "linux")
@@ -117,27 +102,22 @@ async fn answer(mut stream: TcpStream, snapshots: watch::Receiver<Snapshot>) -> 
     {
         tracing::debug!("the process metrics were not read: {error}");
     }
-    let (server, taken) = {
+    let mut body = String::new();
+    {
         let snapshot = snapshots.borrow();
-        (snapshot.text.clone(), snapshot.taken)
-    };
-    page.gauge(
-        "mcrs_snapshot_age_seconds",
-        "Time since the server loop filled this page, or since the start before the first page. It grows when the loop hangs.",
-    )
-    .value(taken.elapsed().as_secs_f64());
-    let mut process = String::new();
-    page.finish_into(&mut process);
-    respond(
-        &mut stream,
-        "200 OK",
-        &[process.as_bytes(), server.as_bytes()],
-    )
-    .await
+        page.gauge(
+            "mcrs_snapshot_age_seconds",
+            "Time since the server loop filled this page, or since the start before the first page. It grows when the loop hangs.",
+        )
+        .value(snapshot.taken.elapsed().as_secs_f64());
+        page.finish_into(&mut body);
+        body.push_str(&snapshot.text);
+    }
+    respond(&mut stream, "200 OK", &body).await
 }
 
-async fn respond(stream: &mut TcpStream, status: &str, body: &[&[u8]]) -> io::Result<()> {
-    let length: usize = body.iter().map(|part| part.len()).sum();
+async fn respond(stream: &mut TcpStream, status: &str, body: &str) -> io::Result<()> {
+    let length = body.len();
     let head = format!(
         "HTTP/1.1 {status}\r\n\
          Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n\
@@ -145,8 +125,6 @@ async fn respond(stream: &mut TcpStream, status: &str, body: &[&[u8]]) -> io::Re
          Connection: close\r\n\r\n"
     );
     stream.write_all(head.as_bytes()).await?;
-    for part in body {
-        stream.write_all(part).await?;
-    }
+    stream.write_all(body.as_bytes()).await?;
     stream.shutdown().await
 }

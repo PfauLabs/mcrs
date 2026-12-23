@@ -1,12 +1,11 @@
 use std::time::Instant;
 
-use bevy_app::{First, SubApp};
+use bevy_app::SubApp;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::ComponentId;
-use bevy_ecs::message::{Message, MessageUpdateSystems, Messages};
+use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleLabel, SystemSet};
+use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_engine_cell::{SubAppWorld, Tick};
@@ -18,9 +17,7 @@ use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use crate::dimension_stats::{
-    DimensionSample, Measure, SampleStarted, finish_sample, mark_run, start_sample,
-};
+use crate::dimension_stats::{DimensionSample, Measure, take_sample};
 use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
@@ -131,13 +128,7 @@ impl DimInbox {
     }
 }
 
-pub(crate) fn dim_world(mut sub_app: SubApp) -> DimWorld {
-    sub_app.add_systems(
-        First,
-        mark_run
-            .run_if(resource_exists::<SampleStarted>)
-            .before(MessageUpdateSystems),
-    );
+pub(crate) fn dim_world(sub_app: SubApp) -> DimWorld {
     SubAppWorld::new(sub_app, apply_input, take_output).with_idle_check(is_idle)
 }
 
@@ -180,7 +171,7 @@ fn holds_busy_entity(world: &World) -> bool {
 }
 
 fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
-    let started = (input.measure != Measure::Nothing).then(Instant::now);
+    world.insert_resource(input.measure);
     if let Some(request) = input.save {
         world.insert_resource(request);
     }
@@ -263,12 +254,9 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     {
         store.receive_generated(input.generated_answers);
     }
-    if let Some(started) = started {
-        start_sample(world, started, input.measure);
-    }
 }
 
-fn take_output(world: &mut World) -> DimOutput {
+fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     let mut output = DimOutput::default();
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
@@ -325,7 +313,7 @@ fn take_output(world: &mut World) -> DimOutput {
             .get_resource::<LoadCentres>()
             .map(|centres| centres.columns().to_vec());
     }
-    output.sample = finish_sample(world);
+    output.sample = take_sample(world, ran_since);
     output
 }
 
@@ -427,7 +415,7 @@ mod tests {
         apply_input(&mut world, Tick::default(), input(Some(SaveRequest::Dirty)));
         assert!(world.contains_resource::<SaveRequest>());
 
-        take_output(&mut world);
+        take_output(&mut world, None);
         assert!(!world.contains_resource::<SaveRequest>());
     }
 }

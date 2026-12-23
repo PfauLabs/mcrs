@@ -7,7 +7,6 @@ use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_metrics::{Histogram, Page};
 use mcrs_minecraft_engine_bridge::{Latency, OutboundQueue};
@@ -17,12 +16,13 @@ use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_network::{Traffic, TrafficMeter};
 use mcrs_minecraft_protocol::ConnectionState;
 
-use crate::exporter::CollectMetrics;
+use crate::exporter::{CollectMetrics, add_page};
 
 pub struct ConnectionMetricsPlugin;
 
 impl Plugin for ConnectionMetricsPlugin {
     fn build(&self, app: &mut App) {
+        add_page(app);
         app.init_resource::<ClosedConnections>();
         app.init_resource::<JoinTimes>();
         app.add_observer(start_join_clock);
@@ -34,9 +34,7 @@ impl Plugin for ConnectionMetricsPlugin {
         );
         app.add_systems(
             Last,
-            (write_connections, write_sessions, write_latency, write_ends)
-                .in_set(CollectMetrics)
-                .run_if(resource_exists::<Page>),
+            (write_connections, write_sessions, write_latency, write_ends).in_set(CollectMetrics),
         );
     }
 }
@@ -73,63 +71,70 @@ fn record_join(
 }
 
 #[derive(Clone, Copy, Default)]
-struct Totals {
-    sent_bytes: u64,
-    sent_frames: u64,
-    received_bytes: u64,
-    received_frames: u64,
-    framing: Duration,
-    writing: Duration,
-}
-
-impl Totals {
-    fn add_traffic(&mut self, traffic: Traffic) {
-        self.sent_bytes = self.sent_bytes.saturating_add(traffic.sent_bytes);
-        self.sent_frames = self.sent_frames.saturating_add(traffic.sent_frames);
-        self.received_bytes = self.received_bytes.saturating_add(traffic.received_bytes);
-        self.received_frames = self.received_frames.saturating_add(traffic.received_frames);
-        self.framing = self.framing.saturating_add(traffic.framing);
-    }
-
-    fn add_writing(&mut self, queue: Option<&OutboundQueue>) {
-        self.writing = self
-            .writing
-            .saturating_add(queue.map_or(Duration::ZERO, OutboundQueue::write_time));
-    }
-}
-
-#[derive(Clone, Copy, Default)]
 struct VersionRow {
-    version: &'static str,
-    totals: Totals,
+    traffic: Traffic,
+    writing: Duration,
     login: usize,
     configuration: usize,
     game: usize,
 }
 
+impl VersionRow {
+    fn add_writing(&mut self, queue: Option<&OutboundQueue>) {
+        let spent = queue.map_or(Duration::ZERO, OutboundQueue::write_time);
+        self.writing = self.writing.saturating_add(spent);
+    }
+}
+
+type Count = (&'static str, &'static str, fn(&VersionRow) -> u64);
+
+const COUNTS: [Count; 4] = [
+    (
+        "mcrs_sent_bytes_total",
+        "Bytes written to the sockets after the handshake. Status requests are not in it.",
+        |row| row.traffic.sent_bytes,
+    ),
+    (
+        "mcrs_received_bytes_total",
+        "Bytes read from the sockets after the handshake. Status requests are not in it.",
+        |row| row.traffic.received_bytes,
+    ),
+    (
+        "mcrs_sent_frames_total",
+        "Frames given to the sockets, after the translation to the version of the client.",
+        |row| row.traffic.sent_frames,
+    ),
+    (
+        "mcrs_received_frames_total",
+        "Frames read from the sockets, before the translation from the version of the client.",
+        |row| row.traffic.received_frames,
+    ),
+];
+
+type Time = (&'static str, &'static str, fn(&VersionRow) -> Duration);
+
+const TIMES: [Time; 2] = [
+    (
+        "mcrs_packet_write_seconds_total",
+        "Time of the server loop to encode and translate the packets of the connections.",
+        |row| row.writing,
+    ),
+    (
+        "mcrs_framing_seconds_total",
+        "Time of the network tasks to translate, compress and encrypt the packets of the connections.",
+        |row| row.traffic.framing,
+    ),
+];
+
 #[derive(Resource, Default)]
 struct ClosedConnections {
-    totals: Vec<VersionRow>,
+    totals: BTreeMap<&'static str, VersionRow>,
     closing: Vec<ClosingConnection>,
 }
 
 struct ClosingConnection {
     version: &'static str,
     traffic: TrafficMeter,
-}
-
-fn row<'a>(rows: &'a mut Vec<VersionRow>, version: &'static str) -> Option<&'a mut VersionRow> {
-    let at = rows
-        .iter()
-        .position(|row| row.version == version)
-        .unwrap_or_else(|| {
-            rows.push(VersionRow {
-                version,
-                ..VersionRow::default()
-            });
-            rows.len().saturating_sub(1)
-        });
-    rows.get_mut(at)
 }
 
 fn version(connection: &ServerSideConnection) -> &'static str {
@@ -145,9 +150,7 @@ fn keep_totals(
         return;
     };
     let version = version(connection);
-    if let Some(row) = row(&mut closed.totals, version) {
-        row.totals.add_writing(queue);
-    }
+    closed.totals.entry(version).or_default().add_writing(queue);
     closed.closing.push(ClosingConnection {
         version,
         traffic: connection.raw.traffic(),
@@ -162,8 +165,9 @@ fn settle_closed(mut closed: ResMut<ClosedConnections>) {
     let ClosedConnections { totals, closing } = &mut *closed;
     closing.retain(|ended| {
         let is_final = ended.traffic.is_final();
-        if is_final && let Some(row) = row(totals, ended.version) {
-            row.totals.add_traffic(ended.traffic.read());
+        if is_final {
+            let row = totals.entry(ended.version).or_default();
+            row.traffic.add(ended.traffic.read());
         }
         !is_final
     });
@@ -176,22 +180,21 @@ fn write_connections(
         Option<&OutboundQueue>,
     )>,
     closed: Res<ClosedConnections>,
-    mut versions: Local<Vec<VersionRow>>,
+    mut versions: Local<BTreeMap<&'static str, VersionRow>>,
     mut page: ResMut<Page>,
 ) {
-    versions.clear();
-    versions.extend_from_slice(&closed.totals);
+    for row in versions.values_mut() {
+        *row = VersionRow::default();
+    }
+    versions.extend(&closed.totals);
     for ended in &closed.closing {
-        if let Some(row) = row(&mut versions, ended.version) {
-            row.totals.add_traffic(ended.traffic.read());
-        }
+        let row = versions.entry(ended.version).or_default();
+        row.traffic.add(ended.traffic.read());
     }
     for (connection, state, queue) in &connections {
-        let Some(row) = row(&mut versions, version(connection)) else {
-            continue;
-        };
-        row.totals.add_traffic(connection.raw.traffic().read());
-        row.totals.add_writing(queue);
+        let row = versions.entry(version(connection)).or_default();
+        row.traffic.add(connection.raw.traffic().read());
+        row.add_writing(queue);
         let count = match state {
             ConnectionState::Game => &mut row.game,
             ConnectionState::Configuration => &mut row.configuration,
@@ -205,62 +208,26 @@ fn write_connections(
         "mcrs_connections",
         "Open connections by the newest release of the protocol and by state.",
     );
-    for row in &*versions {
+    for (version, row) in &*versions {
         for (state, count) in [
             ("login", row.login),
             ("configuration", row.configuration),
             ("game", row.game),
         ] {
-            open.sample(&[("version", row.version), ("state", state)], count);
+            open.sample(&[("version", version), ("state", state)], count);
         }
     }
-    let mut sent = page.counter(
-        "mcrs_sent_bytes_total",
-        "Bytes written to the sockets after the handshake. Status requests are not in it.",
-    );
-    for row in &*versions {
-        sent.sample(&[("version", row.version)], row.totals.sent_bytes);
+    for (name, help, value) in COUNTS {
+        let mut family = page.counter(name, help);
+        for (version, row) in &*versions {
+            family.sample(&[("version", version)], value(row));
+        }
     }
-    let mut received = page.counter(
-        "mcrs_received_bytes_total",
-        "Bytes read from the sockets after the handshake. Status requests are not in it.",
-    );
-    for row in &*versions {
-        received.sample(&[("version", row.version)], row.totals.received_bytes);
-    }
-    let mut sent = page.counter(
-        "mcrs_sent_frames_total",
-        "Frames given to the sockets, after the translation to the version of the client.",
-    );
-    for row in &*versions {
-        sent.sample(&[("version", row.version)], row.totals.sent_frames);
-    }
-    let mut received = page.counter(
-        "mcrs_received_frames_total",
-        "Frames read from the sockets, before the translation from the version of the client.",
-    );
-    for row in &*versions {
-        received.sample(&[("version", row.version)], row.totals.received_frames);
-    }
-    let mut writing = page.counter(
-        "mcrs_packet_write_seconds_total",
-        "Time of the server loop to encode and translate the packets of the connections.",
-    );
-    for row in &*versions {
-        writing.sample(
-            &[("version", row.version)],
-            row.totals.writing.as_secs_f64(),
-        );
-    }
-    let mut framing = page.counter(
-        "mcrs_framing_seconds_total",
-        "Time of the network tasks to translate, compress and encrypt the packets of the connections.",
-    );
-    for row in &*versions {
-        framing.sample(
-            &[("version", row.version)],
-            row.totals.framing.as_secs_f64(),
-        );
+    for (name, help, value) in TIMES {
+        let mut family = page.counter(name, help);
+        for (version, row) in &*versions {
+            family.sample(&[("version", version)], value(row).as_secs_f64());
+        }
     }
 }
 
