@@ -667,10 +667,12 @@ The line does not name the dimension.
 |---|---|
 | `passes` | the passes of the landing system |
 | `reads` | at the line: the open column reads |
-| `gets_in_flight`, `waiting_gets` | at the line: the Gets in the window, and the Gets that wait for it |
-| `waiting_max` | the most waiting Gets at the end of a pass |
+| `held_gets` | at the line: the Gets that wait because the arrived bytes are over the budget |
+| `waiting_max` | the most held Gets at the end of a pass |
+| `arrived_bytes`, `arrived_bytes_max` | at the line: the bytes of the arrived columns that did not land, and the most such bytes |
+| `budget_bytes` | the budget of the arrived bytes |
 | `store_answers` | the answers of the store |
-| `asks` | the generation requests that the cell sent |
+| `asks` | the generation wants that the cell sent with a Get, and the pin raises |
 | `generated` | the answers of the generator |
 | `landed`, `landed_max` | the landed columns, and the most columns that landed in one pass |
 

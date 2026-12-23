@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::collections::hash_map::Entry;
 use std::mem;
 use std::pin::pin;
 
@@ -18,7 +19,7 @@ use mcrs_engine_store::{
     BatchRecord, ChunkVersion, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, MemoryDisk,
     RecordDecision, RecordSize, VersionedChunk,
 };
-use mcrs_engine_store::{SharedStore, StoreInput};
+use mcrs_engine_store::{SharedStore, StoreInput, StoreOutput};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_core::{Versioned, WorldDifficulty};
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
@@ -40,7 +41,7 @@ use mcrs_minecraft_engine_channel::{
 };
 use mcrs_minecraft_engine_columns::{
     ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
-    SaveRequest,
+    SaveRequest, WantKind,
 };
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
@@ -86,6 +87,8 @@ pub struct DimCells {
     cells: BTreeMap<CellId, Cell>,
     tick: Tick,
     outputs: Vec<DimTicked>,
+    wants: FxHashMap<(CellId, ColumnPos), GenerationAsk>,
+    routed: Vec<GenerationAsk>,
     save: SavePhase,
     save_failed: bool,
 }
@@ -304,6 +307,8 @@ impl Default for DimCells {
             cells: BTreeMap::new(),
             tick: Tick::default(),
             outputs: Vec::new(),
+            wants: FxHashMap::default(),
+            routed: Vec::new(),
             save: SavePhase::Idle,
             save_failed: false,
         }
@@ -411,6 +416,7 @@ impl DimCells {
             } = retiring.dim;
             for &cell in &cells {
                 self.cells.remove(&cell);
+                self.wants.retain(|&(held, _), _| held != cell);
                 #[cfg(feature = "world-access")]
                 worlds.lent.remove(&cell);
                 block_on(worlds.cells.remove(cell));
@@ -537,7 +543,9 @@ impl DimCells {
         &mut self,
         label: Entity,
     ) -> impl Iterator<Item = GenerationAsk> + '_ {
-        self.outputs
+        let routed = self.routed.extract_if(.., move |ask| ask.label == label);
+        let raised = self
+            .outputs
             .iter_mut()
             .filter(move |ticked| ticked.label == label)
             .flat_map(move |ticked| {
@@ -551,8 +559,10 @@ impl DimCells {
                         cell,
                         column: want.column,
                         pin: want.pin,
+                        kind: want.kind,
                     })
-            })
+            });
+        routed.chain(raised)
     }
 
     pub fn take_load_centres(
@@ -633,6 +643,23 @@ impl DimCells {
             .owner()
     }
 
+    fn route_store_answers(&mut self) {
+        self.routed.clear();
+        let retiring = self.retiring.values_mut().map(|retiring| &mut retiring.dim);
+        for dim in self.dims.values_mut().chain(retiring) {
+            for answer in dim.store.answers() {
+                let key = *answer.output.key();
+                let held = self.wants.remove(&(answer.to, key));
+                if let (StoreOutput::Missing { .. }, Some(want)) = (&answer.output, held) {
+                    self.routed.push(want);
+                }
+                if let Some(cell) = self.cells.get_mut(&answer.to) {
+                    cell.store_answers.push(answer.output);
+                }
+            }
+        }
+    }
+
     fn tick(
         &mut self,
         autosave: bool,
@@ -650,14 +677,7 @@ impl DimCells {
         } else {
             autosave.then_some(SaveRequest::Dirty)
         };
-        let retiring = self.retiring.values_mut().map(|retiring| &mut retiring.dim);
-        for dim in self.dims.values_mut().chain(retiring) {
-            for answer in dim.store.answers() {
-                if let Some(cell) = self.cells.get_mut(&answer.to) {
-                    cell.store_answers.push(answer.output);
-                }
-            }
-        }
+        self.route_store_answers();
         let worlds = self.worlds.get();
         #[cfg(feature = "world-access")]
         for (_, lent) in mem::take(&mut worlds.lent) {
@@ -696,10 +716,11 @@ impl DimCells {
                 RetireStage::Saving | RetireStage::Saved => RetireStage::Saved,
             };
         }
-        for ticked in outputs {
+        for mut ticked in outputs {
             let Some(cell) = self.cells.get(&ticked.cell) else {
                 continue;
             };
+            hold_wants(&mut self.wants, cell.label, ticked.cell, &mut ticked.output);
             self.outputs.push(DimTicked {
                 label: cell.label,
                 cell: ticked.cell,
@@ -767,6 +788,34 @@ impl DimCells {
             }
         }
     }
+}
+
+fn hold_wants(
+    wants: &mut FxHashMap<(CellId, ColumnPos), GenerationAsk>,
+    label: Entity,
+    cell: CellId,
+    output: &mut DimOutput,
+) {
+    output
+        .generation_asks
+        .retain(|want| match (want.kind, wants.entry((cell, want.column))) {
+            (_, Entry::Occupied(mut held)) => {
+                let held = held.get_mut();
+                held.pin = held.pin.max(want.pin);
+                false
+            }
+            (WantKind::IfMissing, Entry::Vacant(vacant)) => {
+                vacant.insert(GenerationAsk {
+                    label,
+                    cell,
+                    column: want.column,
+                    pin: want.pin,
+                    kind: want.kind,
+                });
+                false
+            }
+            (WantKind::PinRaise, Entry::Vacant(_)) => true,
+        });
 }
 
 fn dim_mut<'a>(
@@ -996,6 +1045,7 @@ mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+    use mcrs_minecraft_engine_columns::{ColumnWant, GenerationPin};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 
     #[test]
@@ -1256,5 +1306,95 @@ mod tests {
         );
         column.inhabited_time = inhabited_time;
         column
+    }
+
+    #[test]
+    fn a_want_held_with_a_get_goes_to_the_generator_only_when_the_store_misses_the_column() {
+        let label = Entity::PLACEHOLDER;
+        let mut cells = DimCells::default();
+        let cell = cells.add(label, SubApp::new(), Placement::Inline);
+        let missing = ColumnPos::new(0, 0);
+        let stored = ColumnPos::new(1, 0);
+        let unheld = ColumnPos::new(2, 0);
+        let mut output = DimOutput::default();
+        output.store_inputs.push(StoreInput::Put {
+            key: stored,
+            chunk: VersionedChunk {
+                version: ChunkVersion(1),
+                chunk: column(0),
+            },
+        });
+        cells.outputs.push(DimTicked {
+            label,
+            cell,
+            output,
+        });
+        cells.send_to_stores();
+        cells.outputs.clear();
+
+        let want = |column, pin, kind| ColumnWant { column, pin, kind };
+        let mut output = DimOutput {
+            generation_asks: vec![
+                want(missing, GenerationPin::View, WantKind::IfMissing),
+                want(stored, GenerationPin::View, WantKind::IfMissing),
+                want(missing, GenerationPin::Ticket, WantKind::PinRaise),
+                want(unheld, GenerationPin::Ticket, WantKind::PinRaise),
+            ],
+            ..DimOutput::default()
+        };
+        hold_wants(&mut cells.wants, label, cell, &mut output);
+        assert_eq!(
+            output.generation_asks,
+            [want(unheld, GenerationPin::Ticket, WantKind::PinRaise)],
+            "a held want absorbs its raise, and a raise of nothing held goes on to the generator"
+        );
+
+        let Some(dim) = cells.dims.get_mut(&label) else {
+            panic!("the dimension has no entry");
+        };
+        for key in [missing, stored] {
+            dim.send(cell, StoreInput::Get { key });
+        }
+        block_on(dim.store.answered());
+        cells.route_store_answers();
+
+        let routed: Vec<(ColumnPos, GenerationPin, WantKind)> = cells
+            .take_generation_asks(label)
+            .map(|ask| (ask.column, ask.pin, ask.kind))
+            .collect();
+        assert_eq!(
+            routed,
+            [(missing, GenerationPin::Ticket, WantKind::IfMissing)],
+            "only the missing column goes to the generator, with its raised pin"
+        );
+        assert!(
+            cells.wants.is_empty(),
+            "an answer of the store ends the want of its column"
+        );
+        let delivered: Vec<ColumnPos> = cells
+            .cells
+            .get(&cell)
+            .map(|place| {
+                place
+                    .store_answers
+                    .iter()
+                    .filter_map(|answer| match answer {
+                        StoreOutput::Found { key, .. } => Some(*key),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        assert_eq!(
+            (
+                delivered,
+                cells
+                    .cells
+                    .get(&cell)
+                    .map(|place| place.store_answers.len())
+            ),
+            (vec![stored], Some(2)),
+            "the cell gets each answer of the store, the routed miss too"
+        );
     }
 }

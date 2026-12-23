@@ -38,7 +38,7 @@ use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use mcrs_voxel::{LocalPos, RegionPos};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
@@ -78,6 +78,7 @@ pub struct RegionDisk {
     blocks: Blocks,
     registries: Registries,
     open: FxHashMap<RegionPos, RegionFile>,
+    absent: FxHashSet<RegionPos>,
     held: FxHashMap<RegionPos, HeldHeader>,
     durable: FxHashMap<ColumnPos, ChunkVersion>,
     quarantine: Option<PathBuf>,
@@ -127,6 +128,7 @@ impl RegionDisk {
             blocks,
             registries,
             open: FxHashMap::default(),
+            absent: FxHashSet::default(),
             held: FxHashMap::default(),
             durable: FxHashMap::default(),
             quarantine: None,
@@ -482,13 +484,19 @@ impl RegionDisk {
         if let Some(region) = self.open.remove(&at) {
             return Ok(region.exists().then_some(region));
         }
+        if self.absent.contains(&at) && !self.held.contains_key(&at) {
+            return Ok(None);
+        }
         let opened = match self.held.get(&at) {
             Some(held) => held.reopen(),
             None => RegionFile::open(self.path(at)),
         };
         let region = match opened {
             Ok(region) => Some(region),
-            Err(error) if error.is_not_found() => None,
+            Err(error) if error.is_not_found() => {
+                self.absent.insert(at);
+                None
+            }
             Err(error) => return Err(error),
         };
         self.held.remove(&at);
@@ -504,9 +512,12 @@ impl RegionDisk {
             path: self.dir.clone(),
             kind: RegionErrorKind::Io(source),
         })?;
-        let mut region = self
-            .take_region(at)?
-            .unwrap_or_else(|| RegionFile::create(at, self.path(at)));
+        let mut region = if let Some(region) = self.take_region(at)? {
+            region
+        } else {
+            self.absent.remove(&at);
+            RegionFile::create(at, self.path(at))
+        };
         let copied = self
             .overwritten_damage(&region, records.clone().map(|record| record.key))
             .and_then(|damage| self.copy_to_quarantine(at, &region, damage));
@@ -1557,6 +1568,35 @@ mod tests {
         assert!(disk.read(ColumnPos::new(0, 0)).unwrap().chunk().is_none());
         assert!(!dir.join("quarantine").exists());
     }
+
+    #[test]
+    fn a_region_read_as_absent_finds_a_column_written_to_it_later() {
+        let dir = temp_dir("absent_then_written");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut disk = disk_with_quarantine(&dir);
+        let key = ColumnPos::new(3, 4);
+        assert!(disk.read(key).unwrap().chunk().is_none());
+        let others =
+            (1..=i32::try_from(OPEN_REGIONS).unwrap()).map(|region| ColumnPos::new(32 * region, 0));
+        for written in std::iter::once(key).chain(others) {
+            write(
+                &mut disk,
+                written,
+                VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk: column(Block::Stone, biome(), ChunkStatus::Full),
+                },
+            )
+            .unwrap();
+        }
+        assert!(
+            disk.read(key).unwrap().chunk().is_some(),
+            "a region that the disk created is present after its handle closes"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn quarantine_copies_an_external_column_beside_its_region() {
         let dir = temp_dir("quarantine_external");
         let _ = std::fs::remove_dir_all(&dir);

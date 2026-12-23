@@ -737,7 +737,7 @@ mod tests {
     use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
     use mcrs_minecraft_engine_columns::{
         ColumnStorePlugin, GenerationAnswer, GenerationOutcome, PendingColumnHeightmaps,
-        StoredColumnLandSet,
+        StoredColumnLandSet, WantKind,
     };
     use mcrs_minecraft_engine_dimension::Dimension;
     use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot, SectionIndex, SectionStates};
@@ -952,11 +952,13 @@ mod tests {
             }
             store.take_generation_asks(&mut asks);
             for ask in asks.drain(..) {
-                *asked.entry(ask.column).or_default() += 1;
-                generated.push(GenerationAnswer {
-                    column: ask.column,
-                    outcome: GenerationOutcome::Failed,
-                });
+                if ask.kind == WantKind::IfMissing && outside.contains(&ask.column) {
+                    *asked.entry(ask.column).or_default() += 1;
+                    generated.push(GenerationAnswer {
+                        column: ask.column,
+                        outcome: GenerationOutcome::Failed,
+                    });
+                }
             }
             store.receive(answers);
             store.receive_generated(generated);

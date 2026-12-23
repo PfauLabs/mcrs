@@ -16,7 +16,8 @@ mod stored_columns_landing;
 pub use advance_production::{ForeignViews, HeldColumns, NoHeldColumns};
 pub use cold_columns::SaveRequest;
 pub use column_generation::{
-    GenerationAnswer, GenerationAsk, GenerationOutcome, GenerationPin, GenerationWant,
+    ColumnWant, GenerationAnswer, GenerationAsk, GenerationOutcome, GenerationPin, GenerationWant,
+    WantKind,
 };
 pub use column_light::{ColumnLight, LitSection};
 pub use column_production::{ColdLightEdit, ColumnProduction};

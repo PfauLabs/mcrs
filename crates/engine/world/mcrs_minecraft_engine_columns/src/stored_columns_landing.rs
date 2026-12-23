@@ -148,7 +148,8 @@ pub(crate) fn land_stored_columns(
                 ReadFrom::Generation => FetchedAnswer::Generated(chunk.chunk),
             })
         } else {
-            (Some(chunk.clone()), Some(chunk.chunk))
+            drop_sections(&read, from, &mut stages);
+            Some(FetchedAnswer::Unheld)
         };
         if let Some(stored) = landed {
             let landing = Landing {
@@ -270,8 +271,17 @@ fn give_up_column(
     if reason == NoColumn::Refused {
         store.refuse(column, read.sections);
     }
-    if production.reads_store(column) {
-        store.push_fetched(column, Err(reason));
+}
+
+fn drop_sections(read: &ColumnRead, from: ReadFrom, stages: &mut SectionStages) {
+    let next = match from {
+        ReadFrom::Store => SectionStage::Loading,
+        ReadFrom::Generation => SectionStage::Unloading,
+    };
+    for &section in &read.sections {
+        if stages.get(section) == Some(SectionStage::Fetching) {
+            stages.set(section, next);
+        }
     }
 }
 
@@ -410,7 +420,7 @@ pub(crate) mod tests {
 
     use mcrs_minecraft_resource::ResourceLocationBuf;
 
-    use crate::column_generation::{GenerationPin, GenerationWant};
+    use crate::column_generation::{ColumnWant, GenerationPin, WantKind};
     use bevy_ecs::message::{MessageRegistry, Messages};
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
@@ -643,21 +653,27 @@ pub(crate) mod tests {
         world.init_resource::<ColumnProduction>();
 
         move_section(&mut world, first, SectionStage::Loading);
-        world
-            .resource_mut::<ColumnStoreLink>()
-            .receive(vec![StoreOutput::Missing { key: column }]);
-        world.run_system_once(land_stored_columns).unwrap();
         let mut asks = Vec::new();
         world
             .resource_mut::<ColumnStoreLink>()
             .take_generation_asks(&mut asks);
         assert_eq!(
             asks,
-            [GenerationWant {
+            [ColumnWant {
                 column,
-                pin: GenerationPin::Ticket
+                pin: GenerationPin::Ticket,
+                kind: WantKind::IfMissing,
             }],
-            "a column read for its sections goes to the world generator pinned by its ticket"
+            "a column read for its sections wants the world generator pinned by its ticket"
+        );
+        world
+            .resource_mut::<ColumnStoreLink>()
+            .receive(vec![StoreOutput::Missing { key: column }]);
+        world.run_system_once(land_stored_columns).unwrap();
+        assert_eq!(
+            world.get::<SectionStage>(first),
+            Some(&SectionStage::Fetching),
+            "a missing answer leaves the column to the generator that its want reached"
         );
 
         world
@@ -723,6 +739,7 @@ pub(crate) mod tests {
             StoreOutput::Unreadable { key: column },
         ]);
         store.take_sent(&mut Vec::new());
+        store.take_generation_asks(&mut Vec::new());
         world.insert_resource(store);
         world.insert_resource(WallClock { unix_millis: 5_000 });
 
@@ -749,36 +766,14 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_slow_store_keeps_its_reads_in_the_window_and_every_column_lands() {
+    fn a_slow_store_sends_no_get_while_arrived_bytes_exceed_the_budget_and_every_column_lands() {
         use std::collections::VecDeque;
 
-        use crate::column_store::GET_WINDOW;
-
-        let columns: Vec<ColumnPos> = (0..i32::try_from(GET_WINDOW * 3).unwrap())
-            .map(|x| ColumnPos::new(x, 0))
-            .collect();
+        const COLUMNS: i32 = 24;
         let mut world = World::new();
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
-        let mut index = SectionIndex::new();
-        let dim = world.spawn_empty().id();
-        let mut store = ColumnStoreLink::default();
-        let sections: Vec<Entity> = columns
-            .iter()
-            .map(|column| {
-                let pos = SectionPos::new(column.x, 0, column.z);
-                let section = world
-                    .spawn((SectionStage::Fetching, pos, InDimension(dim)))
-                    .id();
-                index.insert(pos, section);
-                store.take(*column, section);
-                section
-            })
-            .collect();
-        world.entity_mut(dim).insert((Dimension, index));
-        world.insert_resource(store);
-        world.init_resource::<ColumnProduction>();
         let mut stored = empty_column();
         stored.sections = vec![StoredSection::new(
             mcrs_minecraft_chunk::ChunkBlocks::new(
@@ -790,22 +785,34 @@ pub(crate) mod tests {
             None,
             None,
         )];
+        let budget = crate::column_store::tests::bytes_of(&stored);
+        let dim = world.spawn_empty().id();
+        let sections: Vec<Entity> = (0..COLUMNS)
+            .map(|x| {
+                world
+                    .spawn((
+                        SectionStage::Fetching,
+                        SectionPos::new(x, 0, 0),
+                        InDimension(dim),
+                    ))
+                    .id()
+            })
+            .collect();
+        let mut index = SectionIndex::new();
+        for (x, &section) in (0..COLUMNS).zip(&sections) {
+            index.insert(SectionPos::new(x, 0, 0), section);
+        }
+        world.entity_mut(dim).insert((Dimension, index));
+        world.insert_resource(ColumnStoreLink::default().with_arrived_budget(budget));
+        world.init_resource::<ColumnProduction>();
 
         let mut disk: VecDeque<ColumnPos> = VecDeque::new();
         let mut sent = Vec::new();
-        for _ in 0..columns.len() {
-            world.resource_mut::<ColumnStoreLink>().take_sent(&mut sent);
-            disk.extend(sent.drain(..).filter_map(|input| match input {
-                StoreInput::Get { key } => Some(key),
-                _ => None,
-            }));
-            assert!(
-                disk.len() <= GET_WINDOW,
-                "{} reads wait in the store, over the window of {GET_WINDOW}",
-                disk.len()
-            );
+        let mut waiting = sections.iter().zip(0..COLUMNS);
+        let mut held_while_over = 0;
+        for _ in 0..COLUMNS * 4 {
             let answers: Vec<_> = disk
-                .drain(..disk.len().min(2))
+                .drain(..disk.len().min(3))
                 .map(|key| StoreOutput::Found {
                     key,
                     chunk: VersionedChunk {
@@ -814,13 +821,32 @@ pub(crate) mod tests {
                     },
                 })
                 .collect();
-            if answers.is_empty() {
-                break;
+            let mut store = world.resource_mut::<ColumnStoreLink>();
+            store.receive(answers);
+            for (&section, x) in waiting.by_ref().take(2) {
+                store.take(ColumnPos::new(x, 0), section);
             }
-            world.resource_mut::<ColumnStoreLink>().receive(answers);
+            store.take_sent(&mut sent);
+            let over = store.arrived_bytes() > budget;
+            let gets = sent
+                .drain(..)
+                .filter_map(|input| match input {
+                    StoreInput::Get { key } => Some(key),
+                    _ => None,
+                })
+                .inspect(|key| disk.push_back(*key))
+                .count();
+            if over {
+                assert_eq!(
+                    gets, 0,
+                    "a Get left while the arrived bytes exceed the budget"
+                );
+                held_while_over += 1;
+            }
             world.run_system_once(land_stored_columns).unwrap();
         }
 
+        assert!(held_while_over > 0, "the budget never held a Get");
         for section in sections {
             assert_eq!(
                 world.get::<SectionStage>(section),

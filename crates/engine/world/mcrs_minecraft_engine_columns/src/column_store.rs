@@ -8,19 +8,26 @@ use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
 use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
 
-use crate::column_generation::{GenerationAnswer, GenerationPin, GenerationWant};
+use crate::column_generation::{
+    ColumnWant, GenerationAnswer, GenerationOutcome, GenerationPin, WantKind,
+};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
-use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
-use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-use mcrs_minecraft_engine_section::air_section;
-use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_chunk::{LightStorage, PalettedContainer};
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 
 pub type ColumnStoreOutput = StoreOutput<ColumnPos, StoredColumn>;
 
-pub(crate) const GET_WINDOW: usize = 64;
+const ARRIVED_BYTES_BUDGET: usize = 256 << 20;
+
+#[derive(Clone, Copy, Debug)]
+struct ArrivedBudget(usize);
+
+impl Default for ArrivedBudget {
+    fn default() -> Self {
+        Self(ARRIVED_BYTES_BUDGET)
+    }
+}
 
 const SUPPLY_REPORT_PASSES: u64 = 20;
 
@@ -34,6 +41,7 @@ struct SupplyTally {
     landed_in_pass: u64,
     landed_max: u64,
     waiting_max: usize,
+    arrived_bytes_max: usize,
 }
 
 fn count(items: usize) -> u64 {
@@ -45,18 +53,19 @@ pub struct ColumnStoreLink {
     sent: Vec<ColumnStoreInput>,
     answers: VecDeque<ColumnStoreOutput>,
     generated: VecDeque<GenerationAnswer>,
+    arrived_bytes: usize,
+    arrived_budget: ArrivedBudget,
     written: ChunkVersion,
     pub(crate) reads: FxHashMap<ColumnPos, ColumnRead>,
     pub(crate) viewed: Vec<ViewedColumn>,
     pub(crate) fetched: VecDeque<FetchedColumn>,
     written_columns: FxHashMap<ColumnPos, ChunkVersion>,
     generation: Generation,
-    generation_asks: Vec<GenerationWant>,
+    generation_asks: Vec<ColumnWant>,
     refused: FxHashMap<ColumnPos, Vec<Entity>>,
     written_checks: Vec<ColumnPos>,
-    waiting_gets: VecDeque<ColumnPos>,
+    held_gets: VecDeque<ColumnPos>,
     gets_by_column: FxHashMap<ColumnPos, u32>,
-    gets_in_flight: usize,
     supply: SupplyTally,
 }
 
@@ -74,6 +83,7 @@ enum Generation {
 pub(crate) struct ColumnRead {
     pub(crate) sections: Vec<Entity>,
     pub(crate) from: ReadFrom,
+    want: Option<GenerationPin>,
     get: GetTurn,
     saved: SavedColumn,
     last_probe: u64,
@@ -82,8 +92,14 @@ pub(crate) struct ColumnRead {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GetTurn {
     Sent,
-    Waiting,
+    Held,
     Answered,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReadOpened {
+    New,
+    Open,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,11 +114,58 @@ impl ColumnRead {
         Self {
             sections: Vec::new(),
             from: ReadFrom::Store,
+            want: None,
             get: GetTurn::Sent,
             saved: SavedColumn::Unknown,
             last_probe: 0,
         }
     }
+}
+
+fn stored_bytes(answer: &ColumnStoreOutput) -> usize {
+    match answer {
+        StoreOutput::Found { chunk, .. } => column_bytes(&chunk.chunk),
+        StoreOutput::Missing { .. } | StoreOutput::Unreadable { .. } => 0,
+    }
+}
+
+fn generated_bytes(answer: &GenerationAnswer) -> usize {
+    match &answer.outcome {
+        GenerationOutcome::Generated(column) => column_bytes(column),
+        GenerationOutcome::Missing | GenerationOutcome::Failed => 0,
+    }
+}
+
+fn column_bytes(column: &StoredColumn) -> usize {
+    column
+        .sections
+        .iter()
+        .map(section_bytes)
+        .fold(size_of::<StoredColumn>(), usize::saturating_add)
+}
+
+fn section_bytes(section: &StoredSection) -> usize {
+    let blocks = match &section.blocks.0.0 {
+        PalettedContainer::Homogeneous(_) => 0,
+        PalettedContainer::Heterogeneous(data) => size_of_val(&**data),
+    };
+    let biomes = match &section.biomes.0 {
+        PalettedContainer::Homogeneous(_) => 0,
+        PalettedContainer::Heterogeneous(data) => size_of_val(&**data),
+    };
+    let light = [
+        section.block_light.as_ref().map(|light| &light.0),
+        section.sky_light.as_ref().map(|light| &light.0),
+    ]
+    .into_iter()
+    .map(|light| match light {
+        Some(LightStorage::Dense(nibbles)) => size_of_val(&**nibbles),
+        _ => 0,
+    })
+    .fold(0, usize::saturating_add);
+    [size_of::<StoredSection>(), blocks, biomes, light]
+        .into_iter()
+        .fold(0, usize::saturating_add)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,7 +224,18 @@ impl ColumnStoreLink {
         self.generation == Generation::World
     }
 
-    pub fn take_generation_asks(&mut self, out: &mut Vec<GenerationWant>) {
+    #[cfg(test)]
+    pub(crate) fn with_arrived_budget(mut self, bytes: usize) -> Self {
+        self.arrived_budget = ArrivedBudget(bytes);
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn arrived_bytes(&self) -> usize {
+        self.arrived_bytes
+    }
+
+    pub fn take_generation_asks(&mut self, out: &mut Vec<ColumnWant>) {
         self.supply.asks = self
             .supply
             .asks
@@ -169,21 +243,15 @@ impl ColumnStoreLink {
         out.append(&mut self.generation_asks);
     }
 
-    pub(crate) fn read_generated(&mut self, column: ColumnPos) -> bool {
-        if !self.generates() {
-            return false;
-        }
+    fn read_generated(&mut self, column: ColumnPos) -> bool {
         let Some(read) = self.reads.get_mut(&column) else {
             return false;
         };
+        if read.want.is_none() {
+            return false;
+        }
         read.from = ReadFrom::Generation;
         read.saved = SavedColumn::Unknown;
-        let pin = if read.sections.is_empty() {
-            GenerationPin::View
-        } else {
-            GenerationPin::Ticket
-        };
-        self.generation_asks.push(GenerationWant { column, pin });
         true
     }
 
@@ -226,21 +294,36 @@ impl ColumnStoreLink {
             .supply
             .store_answers
             .saturating_add(count(answers.len()));
-        self.answers.extend(answers);
+        for answer in answers {
+            self.arrive(stored_bytes(&answer));
+            self.answers.push_back(answer);
+        }
     }
 
     pub fn receive_generated(&mut self, answers: Vec<GenerationAnswer>) {
         self.supply.generated = self.supply.generated.saturating_add(count(answers.len()));
-        self.generated.extend(answers);
+        for answer in answers {
+            self.arrive(generated_bytes(&answer));
+            self.generated.push_back(answer);
+        }
+    }
+
+    fn arrive(&mut self, bytes: usize) {
+        self.arrived_bytes = self.arrived_bytes.saturating_add(bytes);
+        self.supply.arrived_bytes_max = self.supply.arrived_bytes_max.max(self.arrived_bytes);
+    }
+
+    fn drain(&mut self, bytes: usize) {
+        self.arrived_bytes = self.arrived_bytes.saturating_sub(bytes);
     }
 
     pub(crate) fn next_stored(
         &mut self,
     ) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
         while let Some(answer) = self.answers.pop_front() {
+            self.drain(stored_bytes(&answer));
             let column = *answer.key();
             self.note_answered(column);
-            self.send_waiting_gets();
             if !self.awaits_store(column) {
                 continue;
             }
@@ -262,6 +345,7 @@ impl ColumnStoreLink {
 
     pub(crate) fn next_generated(&mut self) -> Option<GenerationAnswer> {
         while let Some(answer) = self.generated.pop_front() {
+            self.drain(generated_bytes(&answer));
             let awaited = self
                 .reads
                 .get(&answer.column)
@@ -285,6 +369,7 @@ impl ColumnStoreLink {
         if let Some(read) = self.reads.get_mut(&column) {
             read.get = GetTurn::Answered;
             read.saved = SavedColumn::Unreadable;
+            read.want = None;
         }
     }
 
@@ -351,7 +436,9 @@ impl ColumnStoreLink {
         supply.landed = supply.landed.saturating_add(supply.landed_in_pass);
         supply.landed_max = supply.landed_max.max(supply.landed_in_pass);
         supply.landed_in_pass = 0;
-        supply.waiting_max = supply.waiting_max.max(self.waiting_gets.len());
+        self.send_held_gets();
+        let supply = &mut self.supply;
+        supply.waiting_max = supply.waiting_max.max(self.held_gets.len());
         if supply.passes < SUPPLY_REPORT_PASSES && !self.is_idle() {
             return;
         }
@@ -366,9 +453,11 @@ impl ColumnStoreLink {
                 target: "column_supply",
                 passes = supply.passes,
                 reads = self.reads.len(),
-                gets_in_flight = self.gets_in_flight,
-                waiting_gets = self.waiting_gets.len(),
+                held_gets = self.held_gets.len(),
                 waiting_max = supply.waiting_max,
+                arrived_bytes = self.arrived_bytes,
+                arrived_bytes_max = supply.arrived_bytes_max,
+                budget_bytes = self.arrived_budget.0,
                 store_answers = supply.store_answers,
                 asks = supply.asks,
                 generated = supply.generated,
@@ -388,45 +477,60 @@ impl ColumnStoreLink {
         if *gets == 0 {
             self.gets_by_column.remove(&column);
         }
-        self.gets_in_flight = self.gets_in_flight.saturating_sub(1);
     }
 
     fn get_from_store(&mut self, column: ColumnPos) {
-        if self
-            .reads
-            .get(&column)
-            .is_some_and(|read| read.get == GetTurn::Waiting)
-        {
+        let over_budget = self.arrived_bytes > self.arrived_budget.0;
+        let Some(read) = self.reads.get_mut(&column) else {
+            return;
+        };
+        if read.get == GetTurn::Held {
             return;
         }
-        let turn = if self.gets_in_flight < GET_WINDOW {
-            self.send_get(column);
-            GetTurn::Sent
-        } else {
-            self.waiting_gets.push_back(column);
-            GetTurn::Waiting
-        };
-        if let Some(read) = self.reads.get_mut(&column) {
-            read.get = turn;
+        if over_budget {
+            read.get = GetTurn::Held;
+            self.held_gets.push_back(column);
+            return;
         }
+        read.get = GetTurn::Sent;
+        self.send_get(column);
     }
 
     fn send_get(&mut self, column: ColumnPos) {
         self.sent.push(StoreInput::Get { key: column });
         let gets = self.gets_by_column.entry(column).or_default();
         *gets = gets.saturating_add(1);
-        self.gets_in_flight = self.gets_in_flight.saturating_add(1);
+        if !self.generates() || self.written_columns.contains_key(&column) {
+            return;
+        }
+        let Some(read) = self.reads.get_mut(&column) else {
+            return;
+        };
+        if read.want.is_some() {
+            return;
+        }
+        let pin = if read.sections.is_empty() {
+            GenerationPin::View
+        } else {
+            GenerationPin::Ticket
+        };
+        read.want = Some(pin);
+        self.generation_asks.push(ColumnWant {
+            column,
+            pin,
+            kind: WantKind::IfMissing,
+        });
     }
 
-    fn send_waiting_gets(&mut self) {
-        while self.gets_in_flight < GET_WINDOW {
-            let Some(column) = self.waiting_gets.pop_front() else {
+    fn send_held_gets(&mut self) {
+        while self.arrived_bytes <= self.arrived_budget.0 {
+            let Some(column) = self.held_gets.pop_front() else {
                 return;
             };
             let Some(read) = self.reads.get_mut(&column) else {
                 continue;
             };
-            if read.get != GetTurn::Waiting {
+            if read.get != GetTurn::Held {
                 continue;
             }
             read.get = GetTurn::Sent;
@@ -516,28 +620,34 @@ impl ColumnStoreLink {
         held.is_empty() && self.refused.remove(&column).is_some()
     }
 
-    fn read(&mut self, column: ColumnPos) -> &mut ColumnRead {
-        if let Entry::Vacant(vacant) = self.reads.entry(column) {
-            vacant.insert(ColumnRead::new());
-            self.get_from_store(column);
+    fn open_read(&mut self, column: ColumnPos) -> (&mut ColumnRead, ReadOpened) {
+        match self.reads.entry(column) {
+            Entry::Vacant(vacant) => (vacant.insert(ColumnRead::new()), ReadOpened::New),
+            Entry::Occupied(occupied) => (occupied.into_mut(), ReadOpened::Open),
         }
-        self.reads.entry(column).or_insert_with(ColumnRead::new)
     }
 
     pub(crate) fn take(&mut self, column: ColumnPos, section: Entity) {
-        let read = self.read(column);
-        let pins = read.from == ReadFrom::Generation && read.sections.is_empty();
+        let (read, opened) = self.open_read(column);
         read.sections.push(section);
-        if pins {
-            self.generation_asks.push(GenerationWant {
+        let raises = opened == ReadOpened::Open && read.want == Some(GenerationPin::View);
+        if raises {
+            read.want = Some(GenerationPin::Ticket);
+            self.generation_asks.push(ColumnWant {
                 column,
                 pin: GenerationPin::Ticket,
+                kind: WantKind::PinRaise,
             });
+        }
+        if opened == ReadOpened::New {
+            self.get_from_store(column);
         }
     }
 
     pub(crate) fn fetch(&mut self, column: ColumnPos) {
-        self.read(column);
+        if self.open_read(column).1 == ReadOpened::New {
+            self.get_from_store(column);
+        }
     }
 
     pub(crate) fn view(&mut self, column: ColumnPos, stored: StoredColumn, delivery: Delivery) {
@@ -572,13 +682,14 @@ impl ColumnStoreLink {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use crate::column_generation::GenerationOutcome;
     use bevy_ecs::entity::Entity;
 
+    use crate::stored_columns_landing::tests::empty_column;
+
     #[test]
-    fn a_column_never_written_here_asks_the_disk_before_the_world_generator() {
+    fn a_column_never_written_here_sends_its_get_with_a_want_for_a_missing_answer() {
         let mut link = ColumnStoreLink::default();
         link.generate_through_world();
         let column = ColumnPos::new(3, 4);
@@ -586,11 +697,26 @@ mod tests {
 
         let mut asks = Vec::new();
         link.take_generation_asks(&mut asks);
-        assert!(asks.is_empty(), "the generator waits for a missing answer");
-        assert!(
-            matches!(link.sent.first(), Some(StoreInput::Get { key }) if *key == column),
-            "the data layer is asked first"
+        assert_eq!(
+            asks,
+            [ColumnWant {
+                column,
+                pin: GenerationPin::Ticket,
+                kind: WantKind::IfMissing,
+            }],
+            "the want leaves with the Get and applies only to a missing answer"
         );
+        assert!(
+            matches!(link.sent.as_slice(), [StoreInput::Get { key }] if *key == column),
+            "the data layer is asked in the same tick"
+        );
+
+        asks.clear();
+        let written = ColumnPos::new(5, 6);
+        link.put(written, empty_column());
+        link.take(written, Entity::PLACEHOLDER);
+        link.take_generation_asks(&mut asks);
+        assert!(asks.is_empty(), "a column written here is never generated");
     }
 
     #[test]
@@ -599,18 +725,16 @@ mod tests {
         let mut link = ColumnStoreLink::default();
         link.generate_through_world();
         link.fetch(column);
-        assert!(
-            link.read_generated(column),
-            "the view read goes to generation"
-        );
         let mut asks = Vec::new();
         link.take_generation_asks(&mut asks);
         assert_eq!(
             asks,
-            [GenerationWant {
+            [ColumnWant {
                 column,
-                pin: GenerationPin::View
-            }]
+                pin: GenerationPin::View,
+                kind: WantKind::IfMissing,
+            }],
+            "a view read wants the column pinned by the view"
         );
 
         asks.clear();
@@ -619,45 +743,64 @@ mod tests {
         link.take_generation_asks(&mut asks);
         assert_eq!(
             asks,
-            [GenerationWant {
+            [ColumnWant {
                 column,
-                pin: GenerationPin::Ticket
+                pin: GenerationPin::Ticket,
+                kind: WantKind::PinRaise,
             }],
             "the first section raises the pin once"
         );
     }
 
-    #[test]
-    fn a_generated_answer_frees_no_disk_read_slot() {
-        let mut link = ColumnStoreLink::default();
-        let columns: Vec<ColumnPos> = (0..=i32::try_from(GET_WINDOW).expect("a small window"))
-            .map(|x| ColumnPos::new(x, 0))
-            .collect();
-        for &column in &columns {
-            link.take(column, Entity::PLACEHOLDER);
-        }
+    pub(crate) fn bytes_of(column: &StoredColumn) -> usize {
+        column_bytes(column)
+    }
+
+    fn gets(link: &mut ColumnStoreLink) -> Vec<ColumnPos> {
         let mut sent = Vec::new();
         link.take_sent(&mut sent);
-        assert_eq!(sent.len(), GET_WINDOW, "the last read waits for a slot");
+        sent.into_iter()
+            .filter_map(|input| match input {
+                StoreInput::Get { key } => Some(key),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn drain_arrived(link: &mut ColumnStoreLink) {
+        while link.next_stored().is_some() {}
+        while link.next_generated().is_some() {}
+        link.close_supply_pass();
+    }
+
+    #[test]
+    fn arrived_columns_over_the_budget_hold_new_gets_until_they_are_drained() {
+        let [first, second, third, fourth] = [0, 1, 2, 3].map(|x| ColumnPos::new(x, 0));
+        let mut link = ColumnStoreLink::default().with_arrived_budget(0);
+        link.take(first, Entity::PLACEHOLDER);
+        assert_eq!(gets(&mut link), [first]);
+
+        link.receive(vec![StoreOutput::Missing { key: first }]);
+        link.take(second, Entity::PLACEHOLDER);
+        assert_eq!(gets(&mut link), [second], "a missing answer has no bytes");
 
         link.receive_generated(vec![GenerationAnswer {
-            column: columns[0],
-            outcome: GenerationOutcome::Abandoned,
+            column: second,
+            outcome: GenerationOutcome::Generated(Box::new(empty_column())),
         }]);
-        assert!(link.next_generated().is_none());
-        sent.clear();
-        link.take_sent(&mut sent);
+        link.take(third, Entity::PLACEHOLDER);
+        link.fetch(fourth);
         assert!(
-            sent.is_empty(),
-            "the disk read of the column is still in flight"
+            gets(&mut link).is_empty(),
+            "a generated column waits for landing with its bytes"
         );
 
-        link.receive(vec![StoreOutput::Missing { key: columns[0] }]);
-        assert!(link.next_stored().is_some());
-        link.take_sent(&mut sent);
-        assert!(
-            matches!(sent.as_slice(), [StoreInput::Get { key }] if Some(key) == columns.last()),
-            "the disk answer frees the slot for the waiting read"
+        drain_arrived(&mut link);
+        assert_eq!(link.arrived_bytes(), 0);
+        assert_eq!(
+            gets(&mut link),
+            [third, fourth],
+            "the drained bytes free the held Gets in their order"
         );
     }
 }

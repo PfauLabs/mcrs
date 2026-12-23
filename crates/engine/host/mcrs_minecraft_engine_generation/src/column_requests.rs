@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
+use std::collections::hash_map::Entry;
 use std::mem;
 use std::vec::Drain;
 
 use bevy_ecs::component::Component;
 use mcrs_engine_cell::CellId;
 use mcrs_minecraft_engine_bus::PlayerView;
-use mcrs_minecraft_engine_columns::{ForeignViews, GenerationPin, GenerationWant};
+use mcrs_minecraft_engine_columns::{ForeignViews, GenerationPin, GenerationWant, WantKind};
 use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
@@ -39,11 +40,25 @@ impl ColumnRequests {
         mem::take(&mut self.centres_changed).then(|| self.centres.values().flatten().copied())
     }
 
-    pub(crate) fn ask(&mut self, cell: CellId, column: ColumnPos, pin: GenerationPin) {
-        let askers = self.askers.entry(column).or_insert(Askers {
-            cells: Vec::new(),
-            pin,
-        });
+    pub(crate) fn ask(
+        &mut self,
+        cell: CellId,
+        column: ColumnPos,
+        pin: GenerationPin,
+        kind: WantKind,
+    ) {
+        let askers = match (kind, self.askers.entry(column)) {
+            (WantKind::IfMissing, entry) => entry.or_insert(Askers {
+                cells: Vec::new(),
+                pin,
+            }),
+            (WantKind::PinRaise, Entry::Occupied(occupied))
+                if occupied.get().cells.contains(&cell) =>
+            {
+                occupied.into_mut()
+            }
+            (WantKind::PinRaise, _) => return,
+        };
         if askers.cells.is_empty() || pin > askers.pin {
             askers.pin = askers.pin.max(pin);
             self.wanted.push(GenerationWant { column, pin });
