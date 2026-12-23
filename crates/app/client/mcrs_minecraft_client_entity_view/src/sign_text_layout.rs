@@ -345,7 +345,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_client_column_cache::yaw_of;
     use mcrs_minecraft_font::{GlyphStyle, Slant, Weight};
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{corpus_font, corpus_language};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::{corpus_font, corpus_language};
     use serde::Deserialize;
 
     #[derive(Deserialize)]

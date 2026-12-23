@@ -24,4 +24,4 @@ mcrs_minecraft_gui_screen.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_gui_fixtures.workspace = true

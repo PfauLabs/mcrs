@@ -148,8 +148,8 @@ pub fn draw_centered_text(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gui_test_assets::corpus_font;
     use mcrs_minecraft_font::Slant;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
 
     mod jar {
         use super::*;

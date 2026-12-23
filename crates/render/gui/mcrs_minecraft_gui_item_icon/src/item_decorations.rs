@@ -83,7 +83,7 @@ impl Decorated {
 mod tests {
     use super::*;
     use bevy::math::Vec2;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
 
     #[test]
     fn bar_width_and_hue_follow_the_damage() {

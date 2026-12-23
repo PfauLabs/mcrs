@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::PermissionLevel;
-use mcrs_minecraft_gui_primitives::gui_test_assets::TABLE;
+use mcrs_minecraft_gui_fixtures::gui_test_assets::TABLE;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
 
@@ -38,7 +38,7 @@ use mcrs_minecraft_gui_creative::creative_search_index::CreativeSearchIndex;
 use mcrs_minecraft_gui_creative::creative_tab_content::CreativeInputs;
 use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_gui_creative::loaded_creative_report::LoadedCreativeReport;
-use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
+use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
 use mcrs_minecraft_gui_scene::GuiSize;
 
 const BUILDING_BLOCKS: CreativeTab = tab(0);

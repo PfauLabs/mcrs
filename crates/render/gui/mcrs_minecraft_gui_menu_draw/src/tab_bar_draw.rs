@@ -142,8 +142,8 @@ mod tests {
         use super::*;
         use crate::menu_draw::draw_menu;
         use bevy::math::UVec2;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::ATLAS;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
         use mcrs_minecraft_gui_scene::GuiSize;
         use mcrs_minecraft_gui_screen::WorldShown;
 

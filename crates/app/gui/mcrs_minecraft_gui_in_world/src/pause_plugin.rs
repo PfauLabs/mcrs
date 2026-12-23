@@ -239,7 +239,7 @@ mod tests {
         use mcrs_minecraft_gui_fixtures::gui_test_app::{
             caption, click, grab_mode, hold, release, shown_menu, tap_escape,
         };
-        use mcrs_minecraft_gui_primitives::gui_test_assets::{GUI, corpus_font, corpus_language};
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::{GUI, corpus_font, corpus_language};
 
         fn modifier_used(app: &mut App) -> bool {
             app.world_mut().resource_mut::<DebugModifier>().take_used()

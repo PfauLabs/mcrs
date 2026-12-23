@@ -15,7 +15,7 @@ use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_state::CreativeScreenState;
 use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
-use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
+use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction, MenuInput};

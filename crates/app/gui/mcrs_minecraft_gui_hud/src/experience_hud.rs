@@ -218,7 +218,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
 
     fn gui_size(width: i32, height: i32) -> GuiSize {
         GuiSize {

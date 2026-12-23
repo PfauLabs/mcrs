@@ -230,8 +230,8 @@ mod tests {
     use mcrs_minecraft_engine_item::ItemPlugin;
     use mcrs_minecraft_engine_item::StackCommandsExt;
     use mcrs_minecraft_engine_slots::Slots;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
     use mcrs_minecraft_inventory_drag::DragEntry;
     use mcrs_minecraft_inventory_drag::DragKind;
     use mcrs_minecraft_inventory_drag::DragSplit;
@@ -256,7 +256,7 @@ mod tests {
 
     use super::*;
     use crate::menu_label_text::LABEL_COLOR;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::{MODELS, TABLE};
     use mcrs_minecraft_gui_scene::GuiBand;
 
     const SIZE: GuiSize = GuiSize {

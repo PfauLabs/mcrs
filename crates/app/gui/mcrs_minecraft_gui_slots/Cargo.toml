@@ -34,7 +34,7 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 bevy = { version = "0.20.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_gui_fixtures.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_model_file.workspace = true

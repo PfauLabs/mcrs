@@ -379,7 +379,7 @@ mod tests {
     use crate::item_tooltip_plugin::ItemTooltipPlugin;
     use crate::menu_screen_kind::ContainerScreen;
     use mcrs_minecraft_font::Slant;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{GUI, corpus_language};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::{GUI, corpus_language};
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 
     fn stack(items: &ItemTable, item: &str) -> ItemStack {

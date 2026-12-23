@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_gui_atlas::GuiAtlasParts;
 use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
-use mcrs_minecraft_gui_primitives::gui_test_assets::{self, atlas_for};
+use mcrs_minecraft_gui_fixtures::gui_test_assets::{self, atlas_for};
 
 pub(crate) static ATLAS: LazyLock<GuiAtlasParts> =
     LazyLock::new(|| atlas_for((InventoryClicksPlugin, CreativeScreenPlugin)));

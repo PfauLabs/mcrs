@@ -17,7 +17,7 @@ use mcrs_minecraft_gui_scene::{GuiConfig, GuiLayer, GuiPointer, GuiQuad, GuiSize
 use mcrs_minecraft_gui_screen::{GuiScreenPlugin, TopScreen, WorldShown};
 use mcrs_minecraft_widget_kernel::WidgetId;
 
-use mcrs_minecraft_gui_primitives::gui_test_assets::{self, ATLAS, GUI};
+use crate::gui_test_assets::{self, ATLAS, GUI};
 
 pub fn menu_app() -> App {
     let mut app = menu_app_without_assets();

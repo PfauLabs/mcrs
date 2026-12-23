@@ -136,7 +136,7 @@ pub(crate) fn lay_out_title_screen(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::GUI;
     use mcrs_minecraft_gui_scene::GuiSize;
 
     use super::*;

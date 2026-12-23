@@ -434,7 +434,7 @@ mod tests {
     use mcrs_minecraft_resource::ResourceLocation;
     use std::ops::Range;
 
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{ATLAS, MODELS, TABLE, corpus_font};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::{ATLAS, MODELS, TABLE, corpus_font};
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_gui_screen::ScreenEntry;
     use mcrs_minecraft_item_icon::StackOverlay;

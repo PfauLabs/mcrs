@@ -148,7 +148,7 @@ impl ExtractResource<RenderApp, GuiRenderPlugin> for GuiImages {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::MODELS;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::MODELS;
     use mcrs_minecraft_item_model::item_model_asset::TintSource;
     use mcrs_minecraft_item_model::item_model_bake::BakedNode;
     use mcrs_minecraft_resource::ResourceLocationBuf;

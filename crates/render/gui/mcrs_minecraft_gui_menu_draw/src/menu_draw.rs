@@ -167,10 +167,10 @@ mod tests {
     use mcrs_minecraft_edit_box::{EditBox, EditBoxLook};
     use mcrs_minecraft_font::Span;
     use mcrs_minecraft_gui_atlas::GuiSpriteId;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
     use mcrs_minecraft_gui_menu::WidgetTooltip;
     use mcrs_minecraft_gui_primitives::draw_sprite;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_primitives::shadow_color;
     use mcrs_minecraft_gui_scene::GuiQuad;
     use mcrs_minecraft_gui_scene::WHITE;
@@ -194,7 +194,7 @@ mod tests {
 
     mod jar {
 
-        use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::ATLAS;
 
         use super::*;
 

@@ -5,7 +5,7 @@ use mcrs_minecraft_creative_content::BuiltCreativeContent;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
-use mcrs_minecraft_gui_primitives::gui_test_assets::MODELS;
+use mcrs_minecraft_gui_fixtures::gui_test_assets::MODELS;
 use mcrs_minecraft_item_icon::{IconMeshes, IconSources, ItemIcon, resolve};
 use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;

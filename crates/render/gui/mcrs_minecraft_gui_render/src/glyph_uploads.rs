@@ -59,7 +59,7 @@ mod tests {
     use bevy::asset::AssetId;
 
     use super::*;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
 
     const GLYPHS: [char; 3] = ['\u{4E00}', '\u{4E01}', '\u{4E8C}'];
 

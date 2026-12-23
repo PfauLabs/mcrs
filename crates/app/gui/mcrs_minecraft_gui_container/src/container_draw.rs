@@ -107,7 +107,7 @@ mod tests {
     use bevy::prelude::{ButtonInput, KeyCode, UVec2};
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{self, MODELS, TABLE};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::{self, MODELS, TABLE};
     use mcrs_minecraft_gui_scene::SceneIcon;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_gui_slots::SlotIconPlugin;

@@ -145,8 +145,8 @@ mod tests {
     use bevy::math::{IRect, UVec2};
     use bevy::prelude::{App, World};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::{self, ATLAS, MODELS, TABLE, corpus_font};
     use mcrs_minecraft_gui_item_icon::SlotIcon;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{self, ATLAS, MODELS, TABLE, corpus_font};
     use mcrs_minecraft_gui_scene::{GuiQuad, GuiSize, SceneIcon, WHITE};
     use mcrs_minecraft_gui_slots::SlotIconPlugin;
     use mcrs_minecraft_inventory_file::PlayerItems;

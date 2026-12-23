@@ -143,7 +143,7 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocation;
 
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE};
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::{MODELS, TABLE};
     use mcrs_minecraft_item_icon::resolve;
     use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
     use mcrs_minecraft_item_model::item_model_context::ItemModelContext;

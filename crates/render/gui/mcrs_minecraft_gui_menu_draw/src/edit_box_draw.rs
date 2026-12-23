@@ -185,7 +185,7 @@ fn draw_run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
 
     #[test]
     fn runs_split_the_visible_text_and_clip_to_it() {

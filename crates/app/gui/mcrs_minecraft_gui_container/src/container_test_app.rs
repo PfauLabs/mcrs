@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use bevy::prelude::*;
 use mcrs_minecraft_gui_atlas::GuiAtlasParts;
-use mcrs_minecraft_gui_primitives::gui_test_assets::{self, atlas_for};
+use mcrs_minecraft_gui_fixtures::gui_test_assets::{self, atlas_for};
 
 use crate::inventory_clicks::InventoryClicksPlugin;
 

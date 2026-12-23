@@ -126,7 +126,7 @@ pub fn project_backdrop(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::ATLAS;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_gui_screen::ScreenEntry;
 

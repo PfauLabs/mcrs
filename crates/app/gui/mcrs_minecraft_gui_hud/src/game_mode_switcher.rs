@@ -436,7 +436,7 @@ mod tests {
         use mcrs_minecraft_resource::ResourceLocation;
 
         use super::*;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::{
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::{
             ATLAS, MODELS, TABLE, corpus_font, corpus_language,
         };
         use mcrs_minecraft_gui_scene::GuiQuad;

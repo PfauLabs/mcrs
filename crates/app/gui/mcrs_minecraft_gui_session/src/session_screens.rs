@@ -265,9 +265,9 @@ mod tests {
         use crate::session_test_app::{Stacked, session_app, stacked, top};
         use mcrs_minecraft_font::Span;
         use mcrs_minecraft_gui_fixtures::gui_test_app::{advance, caption, click, grab_mode};
-        use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::GUI;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_scene::WHITE;
         use mcrs_minecraft_gui_screen::WorldShown;
         use mcrs_minecraft_text::Text;

@@ -434,8 +434,8 @@ mod tests {
     use super::*;
     use mcrs_minecraft_font::{GlyphStyle, row_texts};
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
-    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
 
     #[test]
     fn a_closed_chat_redraws_only_on_the_ticks_where_a_line_fades() {
@@ -522,7 +522,7 @@ mod tests {
 
         #[test]
         fn the_closed_chat_hides_under_a_screen_that_hides_the_hud_chb_hud_003() {
-            use mcrs_minecraft_gui_primitives::gui_test_assets::{self, ATLAS};
+            use mcrs_minecraft_gui_fixtures::gui_test_assets::{self, ATLAS};
 
             let mut chat = Chat::default();
             chat.log.push(Text::text("hi"), 0, None);
@@ -585,8 +585,8 @@ mod tests {
 
         #[test]
         fn chat_log_003_and_chat_recv_005_the_hidden_hud_hides_the_closed_chat_and_the_overlay() {
+            use mcrs_minecraft_gui_fixtures::gui_test_assets::ATLAS;
             use mcrs_minecraft_gui_hud::HudVisibilityPlugin;
-            use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
 
             let mut chat = Chat::default();
             chat.log.push(Text::text("hi"), 0, None);

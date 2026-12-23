@@ -557,10 +557,10 @@ mod tests {
         use crate::world_entry::world_entry;
         use crate::world_list_error_screen::world_list_error_screen;
         use crate::worlds_test_app::{world, world_types};
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::GUI;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_menu::widgets_of;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
 
         #[test]
         #[expect(

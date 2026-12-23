@@ -3,7 +3,7 @@ use mcrs_minecraft_item_model::item_model_asset::{ConditionProperty, TintSource}
 use mcrs_minecraft_item_model::item_model_bake::BakedNode;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use mcrs_minecraft_gui_primitives::gui_test_assets::MODELS;
+use mcrs_minecraft_gui_fixtures::gui_test_assets::MODELS;
 
 #[test]
 fn no_vanilla_item_model_exceeds_the_caps_of_an_icon() {
