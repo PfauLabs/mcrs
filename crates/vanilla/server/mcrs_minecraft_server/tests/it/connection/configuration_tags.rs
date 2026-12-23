@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_protocol::configuration::ClientboundUpdateTags;
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registries::{ClientPacks, Registries};
 use mcrs_minecraft_registry_fixtures::{test_network, test_registries};
 
 use crate::connection::configuration_registries::{json_files, sent_update_tags, shipped_packs};
@@ -167,7 +167,8 @@ fn the_server_sends_tag_members_in_tag_order() {
 #[test]
 fn the_tags_packet_follows_the_static_registry_order() {
     let packet = sent_update_tags(test_network());
-    let data = crate::connection::configuration_registries::sent(test_network(), false);
+    let data =
+        crate::connection::configuration_registries::sent(test_network(), ClientPacks::Unknown);
     let synced: Vec<String> = data
         .iter()
         .map(|packet| packet.registry.to_string())
@@ -225,7 +226,8 @@ fn every_static_and_synced_registry_with_tags_is_sent_and_no_other() {
         "a registry is sent twice: {sent:?}"
     );
 
-    let data = crate::connection::configuration_registries::sent(test_network(), false);
+    let data =
+        crate::connection::configuration_registries::sent(test_network(), ClientPacks::Unknown);
     let synced: Vec<String> = data.iter().map(|p| p.registry.to_string()).collect();
     let has_tags = |registry: &str| {
         registries

@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::SET
 use mcrs_minecraft_protocol_translation_769::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Edits, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
-    Settings, TranslateError, next_record,
+    Settings, TranslateError, record_frames,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 use mcrs_minecraft_resource::ResourceLocation;
@@ -188,11 +188,10 @@ impl Run {
         if translated == Translated::Unchanged {
             return Ok(vec![(packet, body.to_vec())]);
         }
-        let mut rest = buf.as_slice();
-        let mut sent = Vec::new();
-        while let Some(record) = next_record(&mut rest).unwrap() {
-            sent.push((record.id, record.body.to_vec()));
-        }
+        let sent = record_frames(&buf)
+            .map(|record| record.unwrap())
+            .map(|record| (record.id, record.body.to_vec()))
+            .collect();
         Ok(sent)
     }
 }

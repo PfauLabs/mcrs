@@ -15,7 +15,7 @@ const TEAM_CHANGE: u8 = 2;
 const NO_COLOUR: i32 = 21;
 
 pub(crate) fn login(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    c.session.dimensions.enter_login(frame.body)?;
+    c.session.enter_login(frame.body)?;
     let head = frame.body.len().checked_sub(2).ok_or(MALFORMED)?;
     c.out
         .edit(target::LOGIN, frame.body, |e| {
@@ -27,7 +27,7 @@ pub(crate) fn login(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, Tr
 }
 
 pub(crate) fn respawn(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    c.session.dimensions.enter_respawn(frame.body)?;
+    c.session.enter_respawn(frame.body)?;
     Ok(Handled::Pass)
 }
 

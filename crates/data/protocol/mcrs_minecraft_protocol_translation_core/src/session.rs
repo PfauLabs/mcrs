@@ -1,15 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
+use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide};
 
-use crate::facts::{ReaderFacts, Tracked, WriterFacts};
+use crate::facts::{RegistryFacts, Tracked, finish};
 use crate::head::{EntityHead, removed_entities};
 use crate::plan::Plan;
 use crate::remap::{Remap, Remaps};
@@ -24,10 +22,6 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v778::{
 };
 
 const DEFAULT_ENTITY_CAP: usize = 4096;
-
-const DIMENSION_TYPE: &str = "minecraft:dimension_type";
-const MIN_Y: &str = "min_y";
-const HEIGHT: &str = "height";
 
 const NATIVE_LOGIN_FINISHED: i32 = login_clientbound::LOGIN_FINISHED;
 const NATIVE_FINISH_CONFIGURATION: i32 = configuration_clientbound::FINISH_CONFIGURATION;
@@ -87,6 +81,22 @@ pub struct Counters {
     pub emulated: u64,
     pub entity_cap_reached: u64,
     pub resynced: u64,
+}
+
+impl Counters {
+    pub fn add(&mut self, other: Self) {
+        for (total, count) in [
+            (&mut self.translated, other.translated),
+            (&mut self.dropped, other.dropped),
+            (&mut self.degraded, other.degraded),
+            (&mut self.pruned, other.pruned),
+            (&mut self.emulated, other.emulated),
+            (&mut self.entity_cap_reached, other.entity_cap_reached),
+            (&mut self.resynced, other.resynced),
+        ] {
+            *total = total.saturating_add(count);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -261,53 +271,6 @@ impl Passage {
     }
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Dimensions {
-    pub min_y: Vec<Option<i32>>,
-    pub height: Vec<Option<i32>>,
-    pub biome_count: Option<usize>,
-    pub level_min_y: Option<i32>,
-    pub level_height: Option<i32>,
-}
-
-impl Dimensions {
-    pub(crate) fn enter(&mut self, dimension_type: i32) {
-        let id = usize::try_from(dimension_type).ok();
-        self.level_min_y = id.and_then(|id| self.min_y.get(id).copied().flatten());
-        self.level_height = id.and_then(|id| self.height.get(id).copied().flatten());
-    }
-
-    pub fn enter_login(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        self.enter_respawn(split_login(body)?.spawn_info)
-    }
-
-    pub fn enter_respawn(&mut self, mut body: &[u8]) -> Result<(), TranslateError> {
-        self.enter(SpawnInfo::read(&mut body)?.dimension_type);
-        Ok(())
-    }
-
-    pub fn read_dimension_types(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let mut name = body;
-        if <&str>::decode(&mut name).map_err(|_| MALFORMED)? != DIMENSION_TYPE {
-            return Ok(());
-        }
-        let mut input = body;
-        let data = ClientboundRegistryData::decode(&mut input).map_err(|_| MALFORMED)?;
-        let int = |key| {
-            data.entries
-                .iter()
-                .map(|entry| {
-                    let tag = entry.data.as_deref().ok_or(MALFORMED)?;
-                    Ok(NbtTag::extract_compound(tag).and_then(|body| body.get_int(key)))
-                })
-                .collect::<Result<_, TranslateError>>()
-        };
-        self.min_y = int(MIN_Y)?;
-        self.height = int(HEIGHT)?;
-        Ok(())
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RegistryHold {
     Held,
@@ -315,7 +278,7 @@ pub enum RegistryHold {
     Absent,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionState {
     pub hashed_seed: Option<i64>,
     pub entity_cap: usize,
@@ -323,13 +286,13 @@ pub struct SessionState {
     pub target_down: Transitions,
     pub target_up: Transitions,
     pub phase: Phase,
-    pub dimensions: Dimensions,
+    pub level_min_y: Option<i32>,
+    pub level_height: Option<i32>,
+    pub registries: RegistryFacts,
+    pub spectator: Tracked<bool>,
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
-    pub reader_facts: Tracked<ReaderFacts>,
-    pub writer_facts: Tracked<WriterFacts>,
-    pub synced_registries: HashMap<i32, HashSet<String>>,
     pub counters: Counters,
 }
 
@@ -343,15 +306,49 @@ impl SessionState {
             target_down: Transitions::new(target, PacketSide::Clientbound)?,
             target_up: Transitions::new(target, PacketSide::Serverbound)?,
             phase: Phase::Login,
-            dimensions: Dimensions::default(),
+            level_min_y: None,
+            level_height: None,
+            registries: RegistryFacts::default(),
+            spectator: Tracked::default(),
             player: None,
             level: None,
             entities: HashMap::new(),
-            reader_facts: Tracked::default(),
-            writer_facts: Tracked::default(),
-            synced_registries: HashMap::new(),
             counters: Counters::default(),
         })
+    }
+
+    pub fn enter_login(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+        self.enter_respawn(split_login(body)?.spawn_info)
+    }
+
+    pub fn enter_respawn(&mut self, mut body: &[u8]) -> Result<(), TranslateError> {
+        let id = usize::try_from(SpawnInfo::read(&mut body)?.dimension_type).ok();
+        let of = |values: &[Option<i32>]| id.and_then(|id| values.get(id).copied().flatten());
+        self.level_min_y = of(&self.registries.min_y);
+        self.level_height = of(&self.registries.height);
+        Ok(())
+    }
+
+    pub fn take_reader_facts(&mut self) -> Option<Result<Bytes, TranslateError>> {
+        let keys = &mut self.registries.keys;
+        if keys.is_published() && self.spectator.is_published() {
+            return None;
+        }
+        let mut out = BytesMut::new();
+        let facts = (keys.mark_published(), self.spectator.mark_published());
+        let written = facts.encode((&mut out).writer());
+        Some(
+            written
+                .map(|()| out.freeze())
+                .map_err(|_| TranslateError::Internal),
+        )
+    }
+
+    pub fn read_reader_facts(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+        let mut input = body;
+        self.registries.keys.decode_from(&mut input)?;
+        self.spectator.decode_from(&mut input)?;
+        finish(input)
     }
 
     pub fn track_entities(
@@ -440,7 +437,7 @@ impl SessionState {
     }
 
     pub fn note_synced_registry(&mut self, target: Schema, registry: &str) {
-        let synced = self.synced_registries.entry(target.protocol()).or_default();
+        let synced = self.registries.synced.entry(target.protocol()).or_default();
         if !synced.contains(registry) {
             synced.insert(registry.to_owned());
         }
@@ -449,7 +446,8 @@ impl SessionState {
     #[must_use]
     pub fn registry_hold(&self, target: Schema, registry: &str) -> RegistryHold {
         let synced = self
-            .synced_registries
+            .registries
+            .synced
             .get(&target.protocol())
             .is_some_and(|names| names.contains(registry));
         if synced || target.holds_static_registry(registry) {

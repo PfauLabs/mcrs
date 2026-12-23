@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub(crate) decorated_pot_patterns: Vec<Option<u16>>,
     pub(crate) inbound: InboundState,

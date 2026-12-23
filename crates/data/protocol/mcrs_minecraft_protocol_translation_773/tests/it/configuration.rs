@@ -28,19 +28,6 @@ const CONFIGURATION: u8 = 3;
 const BIOME: &str = "minecraft:worldgen/biome";
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
 
-fn records_of(buf: &[u8]) -> Packets {
-    let mut rest = buf;
-    let mut packets = Vec::new();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let (packet, tail) = tail
-            .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-            .unwrap();
-        rest = tail;
-        packets.push(split(packet));
-    }
-    packets
-}
-
 fn newer_configuration() -> Packets {
     let path = format!(
         "{}/{CAPTURE}",
@@ -85,7 +72,7 @@ fn newer_configuration() -> Packets {
             let plan = hop.plans.down(Phase::Configuration).unwrap();
             packets.push((plan.renumber(id).unwrap(), body));
         } else {
-            packets.extend(records_of(&buf));
+            packets.extend(crate::harness::packets(&buf));
         }
     }
     packets

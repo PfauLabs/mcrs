@@ -71,7 +71,7 @@ pub(crate) fn before(
     packet: &ClientboundRegistryData<'_>,
 ) -> Result<(), TranslateError> {
     if packet.registry == WORLD_CLOCK {
-        c.session.writer_facts.edit().clock = session_clock(&packet.entries);
+        c.session.registries.writer.edit().clock = session_clock(&packet.entries);
     }
     if KEYED_REGISTRIES
         .iter()
@@ -101,7 +101,7 @@ fn session_clock(entries: &[Entry<'_>]) -> i32 {
 }
 
 fn record_keys(session: &mut SessionState, registry: String, entries: &[Entry<'_>]) {
-    let registry_keys = &mut session.reader_facts.edit().registry_keys;
+    let registry_keys = session.registries.keys.edit();
     registry_keys.retain(|keys| keys.registry != registry);
     registry_keys.push(RegistryKeys {
         registry,

@@ -24,7 +24,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
 
-use crate::capture::{Record, capture, split};
+use crate::capture::{Record, capture, packets, split};
 
 const MAGIC: &[u8] = b"MCRSCAP\x01";
 const HEADER: usize = 18;
@@ -611,8 +611,8 @@ fn every_stack_of_a_26_2_session_goes_down_and_every_stack_of_a_26_1_session_goe
     let hop = hop();
     let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
     let mut down_found = Found::default();
-    let packets = play_clientbound("776-items.cap");
-    for (id, body) in &packets {
+    let captured = play_clientbound("776-items.cap");
+    for (id, body) in &captured {
         let mut buf = Vec::new();
         let frame = Frame { id: *id, body };
         let translated = down(
@@ -627,13 +627,7 @@ fn every_stack_of_a_26_2_session_goes_down_and_every_stack_of_a_26_1_session_goe
         )
         .unwrap();
         assert!(matches!(translated, Translated::Written), "packet {id}");
-        let mut rest = buf.as_slice();
-        while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-            let (packet, tail) = tail
-                .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-                .unwrap();
-            rest = tail;
-            let (id, body) = split(packet);
+        for (id, body) in packets(&buf) {
             locate_packet(775, id, &body, &mut down_found);
         }
     }
@@ -653,25 +647,12 @@ fn every_stack_of_a_26_2_session_goes_down_and_every_stack_of_a_26_1_session_goe
     }
     println!(
         "down {} packets ({} without a layout) with {} stacks and {} templates, up {} stacks",
-        packets.len(),
+        captured.len(),
         down_found.undescribed,
         down_found.stacks.len(),
         down_found.templates,
         up_found.stacks.len()
     );
-}
-
-fn packets(buf: &[u8]) -> Vec<(i32, Vec<u8>)> {
-    let mut rest = buf;
-    let mut packets = Vec::new();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let (packet, tail) = tail
-            .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-            .unwrap();
-        rest = tail;
-        packets.push(split(packet));
-    }
-    packets
 }
 
 fn translate(

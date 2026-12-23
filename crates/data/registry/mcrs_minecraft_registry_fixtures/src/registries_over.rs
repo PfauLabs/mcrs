@@ -1,10 +1,10 @@
 use std::sync::OnceLock;
 
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registries::{ClientPacks, Registries};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::corpus_error::CorpusError;
-use crate::test_registries::{ClientPacks, test_registries};
+use crate::test_registries::test_registries;
 
 pub fn registries_over(leading: &[&str]) -> Result<Registries, CorpusError> {
     use std::collections::HashMap;

@@ -9,7 +9,7 @@ pub(crate) struct Anger {
     pub(crate) end: i64,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub(crate) game_time: i64,
     pub(crate) angers: Vec<Anger>,

@@ -168,6 +168,8 @@ materialization one owner. See the skill `bevy-ecs`.
   a defect. `mcrs_minecraft_inventory_client` follows this rule with `Slots`.
 - A component or a resource that wraps a type of a lower crate shows that the
   lower crate lacks its `bevy` feature. Add the derive behind that feature instead.
+- A check that can refuse the start of the server runs in `Plugin::finish`. A system of
+  `PreStartup` already opens the world.
 - A plugin registers only the messages that it reads. A writer does not register
   the message of another plugin: a missing consumer must be an error.
 - A message or a field that production code writes has a reader in production.

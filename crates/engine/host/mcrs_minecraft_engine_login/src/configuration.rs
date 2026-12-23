@@ -1,12 +1,15 @@
 use crate::admission_request::request_entry;
 use crate::join_sources::{PreparedJoin, place_joins, request_joins};
+use crate::login::NetworkCompressionThreshold;
+use crate::registry_records::RegistryRecords;
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
-use bevy_app::{App, Plugin, Update};
+use bevy_app::{App, AppExit, Plugin, Update};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
-    Changed, Commands, Entity, Mut, On, Query, Resource, Without, on_message, resource_exists,
+    Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, Without, on_message,
+    resource_exists,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::ScheduleSystem;
@@ -19,32 +22,33 @@ use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks, SyncedRegistries};
+use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks};
 use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::identity;
-use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundCustomPayload, ClientboundFinishConfiguration, ClientboundRegistryData,
+    ClientboundCustomPayload, ClientboundFinishConfiguration,
 };
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures, ClientboundUpdateTags,
+    ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
 };
 use mcrs_minecraft_protocol::configuration::{
     ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::{EncodedBody, WritePacket};
+use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, WritePacket};
+use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
-use tracing::debug;
+use tracing::{debug, error};
 
 pub struct ConfigurationStatePlugin;
 
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<NetworkCompressionThreshold>();
         app.add_systems(
             bevy_app::FixedPreUpdate,
             start_configuration()
@@ -61,6 +65,24 @@ impl Plugin for ConfigurationStatePlugin {
                 .before(HostNoticeSystems::OnlineCount)
                 .before(crate::shutdown::shutdown_system),
         );
+    }
+
+    fn finish(&self, app: &mut App) {
+        let world = app.world_mut();
+        let threshold = CompressionThreshold(world.resource::<NetworkCompressionThreshold>().0);
+        let records = world
+            .get_resource::<CurrentRegistries>()
+            .ok_or_else(|| "no plugin that finished before this one loaded them".to_owned())
+            .and_then(|registries| RegistryRecords::new(registries, threshold));
+        match records {
+            Ok(records) => {
+                world.insert_resource(records);
+            }
+            Err(error) => {
+                error!("the registries cannot be sent to a client: {error}");
+                world.write_message(AppExit::error());
+            }
+        }
     }
 }
 
@@ -86,13 +108,20 @@ pub fn offered_pack(pack: &mcrs_minecraft_datapack::KnownPack) -> KnownPack<'_> 
     }
 }
 
-pub fn negotiated(offered: &[mcrs_minecraft_datapack::KnownPack], reply: &[KnownPack]) -> bool {
-    !offered.is_empty()
-        && offered.len() == reply.len()
+pub fn negotiated(
+    offered: &[mcrs_minecraft_datapack::KnownPack],
+    reply: &[KnownPack],
+) -> ClientPacks {
+    let repeated = offered.len() == reply.len()
         && offered
             .iter()
             .zip(reply)
-            .all(|(offered, replied)| offered_pack(offered) == *replied)
+            .all(|(offered, replied)| offered_pack(offered) == *replied);
+    if repeated && !offered.is_empty() {
+        ClientPacks::Known
+    } else {
+        ClientPacks::Unknown
+    }
 }
 
 fn on_configuration_enter(
@@ -135,11 +164,10 @@ fn on_configuration_enter(
     }
 }
 
-pub fn on_known_packs_response(
+fn on_known_packs_response(
     event: On<Received<ServerboundSelectKnownPacks<'static>>>,
     mut connections: Query<(&mut ServerSideConnection, Option<&mut ConfigurationStep>)>,
-    synced: Res<SyncedRegistries>,
-    mut buffers: Local<ConnectionBuffers>,
+    mut registries: ResMut<RegistryRecords>,
     mut commands: Commands,
 ) {
     let Ok((mut con, step)) = connections.get_mut(event.entity) else {
@@ -162,13 +190,14 @@ pub fn on_known_packs_response(
         "Received KnownPacks response"
     );
 
-    let network = &synced.0;
-    let known = negotiated(offered, &packs_response.known_packs);
-    let mut writer = con.raw.writer(&mut buffers);
-    for body in network.registry_data(known) {
-        writer.write_packet(&EncodedBody::<ClientboundRegistryData>::new(body));
+    let packs = negotiated(offered, &packs_response.known_packs);
+    let sent = con
+        .raw
+        .append_prepared(|transform| registries.install(transform, packs));
+    if let Err(error) = sent {
+        debug!("the registries are not sent: {error}");
+        return;
     }
-    writer.write_packet(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()));
 
     step.set_if_neq(ConfigurationStep::Preparing);
 }

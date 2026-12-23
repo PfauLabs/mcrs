@@ -118,6 +118,12 @@ loaded module exists in it. The table that maps ids for a version is a public po
 converter for an older save is a separate offline tool. The load path of the server never contains
 it.
 
+**The registries and tags are prepared once for each version** (2026-12-23). The registries do not
+change after the start, so each client of one version gets the same bytes. The server translates
+them once for each version, not once for each join. The native form is ready at the start. The form
+of an older version is made at the first join of that version, because many versions are supported
+and some are never used. Each form stays until the server stops.
+
 **Disconnect texts** (2026-12-15). A close uses a translatable key of the game where one exists. It
 uses a short English text for a case of its own. The text for an unsupported version names the
 supported range.
@@ -144,6 +150,48 @@ supported range.
    runs at a close, and the transform does not use the close class.
 
 A native connection uses the variant `Native` of the transform. Its frames pass unchanged.
+
+### The prepared configuration
+
+`PreparedConfiguration` of the top crate holds the native records of the registries and the tags, and
+their translation for each version. It takes the native records as bytes, so the crate does not depend
+on the registries.
+
+`ConfigurationStatePlugin` owns the resource `RegistryRecords`. It makes the resource from
+`CurrentRegistries` when the plugin finishes. The plugin that loads the registries must finish before it.
+If the registries are absent at that moment, the server stops before the first tick.
+
+It frames each native packet with the compression threshold of the server, as the writer task does. If a
+packet does not fit in a frame, the server stops before the first tick, so it writes no world. The check
+does not cover the packets of an older version. A connection whose translated packet does not fit is closed.
+
+1. The native records have two forms: with all data, and with the entries of the known packs by
+   reference. The answer of the client to the known packs selects the form. The first hop empties the
+   answer of a translated client. So a translated client gets all data, which the translation reads.
+2. The entry of an older version comes from stage 1 of the transform. A copy of the
+   first session that joins translates each native packet, so the settings of the server apply. This
+   translation runs in the tick of the first join of that version. The entry keeps the records and that
+   copy. All sessions of one server have the same settings.
+3. A join calls `RawConnection::append_prepared`. The queue copy gets a copy of the facts and the hop
+   states. The queue gets the records with no copy of the bytes. The fact records are part of the
+   records, so the writer copy reads them as before. The connection then sends the facts of the reader
+   copy.
+4. A failed translation is kept as the entry, with its counters. Each client of that version is
+   closed with that error, and its session reports those counters.
+
+The entry is correct only for a session that starts as the session of point 2 did. So a session gets the
+entry only when its registry facts and its hop states have the default values. Another session translates
+the native records itself, also in the tick.
+
+Two cases exist: a plugin sent a registry before the known packs answer, or
+a host sends the registries again in a second configuration phase. `ConfigurationStatePlugin` refuses the
+acknowledgement of a second configuration phase, so only another host reaches the second case.
+
+A hop can thus keep a fact of the registries in its own state (RFD 65, Amendment 8). A test compares the
+records and the session for each case with the translation of each packet, on each compiled route.
+
+A connection that does not use `append_prepared` translates each packet as before. A proxy needs this
+path, because it gets the registries from another server.
 
 ### Crates
 
@@ -245,7 +293,7 @@ today:
 | holder ids of the default patches | 775 | queue, `registry_data` | writer, container slots and entity data | a `music_disc_bounce` in a container has no `jukebox_playable`, so the client plays the song 13 |
 | id of the session clock | 774 | queue, `registry_data` | writer, `set_time` | the clock with the id 0 sets the day time; the key order of the server hides it |
 | keys of three synchronized registries | 774 | queue, `registry_data` | reader, `set_creative_mode_slot` | a holder by key is malformed, and the session closes |
-| game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | correct: the fact is `ReaderFacts::spectator` |
+| game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | correct: the fact is `SessionState::spectator` |
 
 The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
 connection does. They show each result of the table.
@@ -320,8 +368,9 @@ this design accepts the difference.
 - **Path.** The fact moves on the switch channel of the reader, which is the only path from the
   connection to the reader task. The connection holds its sender: `inbound_switch` before
   `finish_login`, then `play_switch`. The queue copy is in the same connection.
-- **Value.** The core holds the facts for the reader copy as a second value type, with its own
-  version. The core encodes it with the same codec as rule 1. The fact moves as owned `Bytes`, so
+- **Value.** The facts for the reader copy are the registry keys in `RegistryFacts` and the spectator
+  mode in `SessionState`. Each has its own version. When one of the versions changes, the core encodes
+  both as one pair with the same codec as rule 1. The fact moves as owned `Bytes`, so
   no state is shared.
 - **Trait change.** `FrameTransform` gets two methods with default bodies:
   - `take_inbound_fact(&mut self) -> Option<Bytes>`. The queue copy returns the encoded facts
@@ -484,7 +533,12 @@ The work landed in this order. Each step kept the native client working.
   owned values on each hop, and need a schema corpus that we would write.
 - **Typed packets encoded once for each version.** Each game system would need a form for each
   version, and the engine would know versions.
-- **Translation in the tick.** It is serial on the tick and needs a mark for a translated frame.
+- **Translation in the tick.** It is serial on the tick and needs a mark for a translated frame. The
+  section "The prepared configuration" states when a configuration is translated in the tick.
+- **A cache of translated packets by their content.** It hashes each packet of each join to find a
+  result that is known from the version. It needs a lock between the connections. It also lists by
+  hand what each hop reads and changes, and a new hop makes that list wrong without a compile error.
+- **Each version prepared at the start.** The start then pays for versions that no client uses.
 - **A refusal at the sender with a typed error.** A producer cannot act on an error that depends
   on the version. Superseded on 2026-12-15 by "plugins do not know versions".
 - **One crate with every version.** A user would compile all hops. Replaced on 2026-12-16 by one

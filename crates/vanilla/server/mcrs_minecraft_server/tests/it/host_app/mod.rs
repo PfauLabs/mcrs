@@ -55,7 +55,7 @@ use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_text::Text;
@@ -569,16 +569,12 @@ pub fn replicated(packets: &[PacketPayload]) -> Vec<(i32, Vec<u8>)> {
             continue;
         };
         for chunk in chunks {
-            let mut rest: &[u8] = chunk;
-            while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-                let (mut packet, tail) = tail
-                    .split_at_checked(u32::from_be_bytes(*length) as usize)
-                    .expect("a record holds its whole length");
+            for packet in record_packets(chunk) {
+                let mut packet = packet.expect("a record holds its whole length");
                 let id = VarInt::decode(&mut packet)
                     .expect("a record starts with its id")
                     .0;
                 out.push((id, packet.to_vec()));
-                rest = tail;
             }
         }
     }

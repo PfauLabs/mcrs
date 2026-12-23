@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
@@ -60,14 +60,7 @@ pub(crate) fn split(packet: &[u8]) -> (i32, &[u8]) {
 }
 
 pub(crate) fn records_of(records: &[u8]) -> Vec<&[u8]> {
-    let mut rest = records;
-    let mut packets = Vec::new();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let (packet, tail) = tail.split_at(u32::from_be_bytes(*length) as usize);
-        packets.push(packet);
-        rest = tail;
-    }
-    packets
+    record_packets(records).map(Result::unwrap).collect()
 }
 
 struct Replay {
@@ -125,13 +118,8 @@ fn replay() -> Replay {
             }
         }
     }
-    let (queued, written) = (queue.shared.counters, writer.shared.counters);
-    result.counters = Counters {
-        dropped: queued.dropped + written.dropped,
-        degraded: queued.degraded + written.degraded,
-        pruned: queued.pruned + written.pruned,
-        ..Counters::default()
-    };
+    result.counters = queue.shared.counters;
+    result.counters.add(writer.shared.counters);
     result
 }
 

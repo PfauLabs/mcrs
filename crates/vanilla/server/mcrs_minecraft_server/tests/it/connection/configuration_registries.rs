@@ -1,18 +1,16 @@
 use crate::mock_connection;
 use crate::support::known_packs;
-use bevy_app::{App, Update};
-use bevy_state::app::{AppExtStates, StatesPlugin};
+use bevy_app::{App, AppExit};
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{VANILLA_PACK, VANILLA_ROOT};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::configuration::{
-    KnownPackOffer, known_pack_offer, negotiated, offered_pack, on_known_packs_response,
-    start_configuration,
+    ConfigurationStatePlugin, KnownPackOffer, known_pack_offer, negotiated, offered_pack,
 };
+use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_registries::{EnabledFeatures, SyncedRegistries};
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -20,8 +18,10 @@ use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::{Decode, Encode, Packet};
-use mcrs_minecraft_registries::{CurrentRegistries, NetworkSnapshot, Origin, Registries};
-use mcrs_minecraft_registry_fixtures::{test_network, test_registries};
+use mcrs_minecraft_registries::{
+    ClientPacks, CurrentRegistries, NetworkSnapshot, Origin, Registries,
+};
+use mcrs_minecraft_registry_fixtures::{test_network, test_registries, test_registries_with};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
@@ -45,17 +45,17 @@ fn served(root: &Path, local_pack: &str) -> (Registries, NetworkSnapshot) {
     app.finish();
     app.cleanup();
     let registries = Registries::clone(app.world().resource::<CurrentRegistries>());
-    let synced = app
-        .world_mut()
-        .remove_resource::<SyncedRegistries>()
-        .unwrap();
-    (registries, synced.0)
+    let network = NetworkSnapshot::new(&registries).unwrap();
+    (registries, network)
 }
 
-pub(crate) fn sent(network: &NetworkSnapshot, known: bool) -> Vec<ClientboundRegistryData<'_>> {
+pub(crate) fn sent(
+    network: &NetworkSnapshot,
+    packs: ClientPacks,
+) -> Vec<ClientboundRegistryData<'_>> {
     network
-        .registry_data(known)
-        .map(|body| {
+        .registry_data(packs)
+        .map(|(_, body)| {
             let mut r = body;
             let packet = ClientboundRegistryData::decode(&mut r).unwrap();
             assert!(r.is_empty(), "{} trailing bytes", r.len());
@@ -145,7 +145,7 @@ fn a_pack_replacing_a_shipped_damage_type_is_what_the_server_uses_and_sends() {
         Some("file/zz_override")
     );
 
-    let packets = sent(&network, true);
+    let packets = sent(&network, ClientPacks::Known);
     let sent = sent_entry(&packets, registry, "minecraft:arrow")
         .data
         .as_deref()
@@ -254,8 +254,8 @@ fn shipped_entries(registry: &str) -> Vec<(String, String)> {
 
 #[test]
 fn the_registry_packets_list_the_entries_the_packs_ship() {
-    for known in [false, true] {
-        for packet in sent(test_network(), known) {
+    for packs in [ClientPacks::Unknown, ClientPacks::Known] {
+        for packet in sent(test_network(), packs) {
             let registry = packet.registry.to_string();
             let shipped = shipped_entries(&registry);
             let sent: Vec<String> = packet
@@ -267,13 +267,13 @@ fn the_registry_packets_list_the_entries_the_packs_ship() {
             assert_eq!(
                 sent.iter().collect::<Vec<_>>(),
                 expected,
-                "{registry}, known packs negotiated: {known}"
+                "{registry}, known packs: {packs:?}"
             );
             for (entry, (name, pack)) in packet.entries.iter().zip(&shipped) {
                 assert_eq!(
                     entry.data.is_none(),
-                    known && pack == VANILLA_PACK,
-                    "{registry}/{name} from {pack}, known packs negotiated: {known}"
+                    packs == ClientPacks::Known && pack == VANILLA_PACK,
+                    "{registry}/{name} from {pack}, known packs: {packs:?}"
                 );
             }
         }
@@ -283,7 +283,7 @@ fn the_registry_packets_list_the_entries_the_packs_ship() {
 #[test]
 fn the_registry_packets_carry_each_synced_registry_in_id_order() {
     let registries = test_registries();
-    let packets = sent(test_network(), false);
+    let packets = sent(test_network(), ClientPacks::Unknown);
 
     let sent: Vec<String> = packets
         .iter()
@@ -312,7 +312,10 @@ fn the_registry_packets_carry_each_synced_registry_in_id_order() {
         );
     }
 
-    let bytes: usize = test_network().registry_data(false).map(<[u8]>::len).sum();
+    let bytes: usize = test_network()
+        .registry_data(ClientPacks::Unknown)
+        .map(|(_, body)| body.len())
+        .sum();
     println!(
         "the {} registry packets encode to {bytes} bytes",
         packets.len()
@@ -328,7 +331,7 @@ const OTHER_PACK: KnownPack<'static> = KnownPack {
 #[test]
 fn an_entry_of_a_negotiated_pack_is_sent_without_its_data() {
     let mut from_other_packs = 0;
-    for packet in sent(test_network(), true) {
+    for packet in sent(test_network(), ClientPacks::Known) {
         let registry = packet.registry;
         let shipped: BTreeMap<String, String> =
             shipped_entries(&registry.to_string()).into_iter().collect();
@@ -349,7 +352,7 @@ fn an_entry_of_a_negotiated_pack_is_sent_without_its_data() {
         "no entry comes from another pack, so the test cannot tell the skip from sending nothing"
     );
     assert!(
-        sent(test_network(), false)
+        sent(test_network(), ClientPacks::Unknown)
             .iter()
             .flat_map(|packet| &packet.entries)
             .all(|entry| entry.data.is_some())
@@ -365,17 +368,17 @@ fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
         id: "core",
         version,
     };
-    let cases: [(&[_], Vec<KnownPack>, bool); 6] = [
-        (&offer, exactly.clone(), true),
+    let cases: [(&[_], Vec<KnownPack>, ClientPacks); 6] = [
+        (&offer, exactly.clone(), ClientPacks::Known),
         (
             &offer,
             exactly.iter().cloned().chain([OTHER_PACK]).collect(),
-            false,
+            ClientPacks::Unknown,
         ),
-        (&offer, vec![core("0")], false),
-        (&offer, Vec::new(), false),
-        (&offer, vec![OTHER_PACK], false),
-        (&[], Vec::new(), false),
+        (&offer, vec![core("0")], ClientPacks::Unknown),
+        (&offer, Vec::new(), ClientPacks::Unknown),
+        (&offer, vec![OTHER_PACK], ClientPacks::Unknown),
+        (&[], Vec::new(), ClientPacks::Unknown),
     ];
     for (offered, reply, expected) in cases {
         assert_eq!(
@@ -400,18 +403,10 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
     );
     assert!(known_pack_offer(false, &known_packs()).is_empty());
 
-    let mut app = App::new();
-    app.add_plugins(StatesPlugin)
-        .init_state::<AppState>()
-        .insert_resource(CurrentRegistries::new(test_registries().clone()))
-        .insert_resource(SyncedRegistries(
-            NetworkSnapshot::new(test_registries()).unwrap(),
-        ))
-        .insert_resource(known_packs())
-        .init_resource::<EnabledFeatures>()
-        .insert_resource(KnownPackOffer(true))
-        .add_systems(Update, start_configuration())
-        .add_observer(on_known_packs_response);
+    let mut app = crate::host_app::make_host_app();
+    app.insert_resource(KnownPackOffer(true))
+        .add_plugins(ConfigurationStatePlugin);
+    app.finish();
     let (raw, mut outgoing) = mock_connection::make_mock_raw_connection();
     let connection = app
         .world_mut()
@@ -467,16 +462,9 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
 
 #[test]
 fn every_join_writes_the_registry_bytes_the_load_encoded() {
-    let registries = test_registries();
-    let mut app = App::new();
-    app.add_plugins(StatesPlugin)
-        .init_state::<AppState>()
-        .insert_resource(CurrentRegistries::new(registries.clone()))
-        .insert_resource(known_packs())
-        .init_resource::<EnabledFeatures>()
-        .insert_resource(SyncedRegistries(NetworkSnapshot::new(registries).unwrap()))
-        .add_systems(Update, start_configuration())
-        .add_observer(on_known_packs_response);
+    let mut app = crate::host_app::make_host_app();
+    app.add_plugins(ConfigurationStatePlugin);
+    app.finish();
     let offer = known_pack_offer(true, &known_packs());
     let replies: [Vec<KnownPack>; 3] = [
         offer.iter().map(offered_pack).collect(),
@@ -504,7 +492,11 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
     app.update();
 
     for ((connection, mut outgoing), reply) in connections.into_iter().zip(replies) {
-        let known = !reply.is_empty();
+        let packs = if reply.is_empty() {
+            ClientPacks::Unknown
+        } else {
+            ClientPacks::Known
+        };
         let mut body = Vec::new();
         ServerboundSelectKnownPacks { known_packs: reply }
             .encode(&mut body)
@@ -523,18 +515,45 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
             .unwrap();
 
         let frames = crate::mock_connection::received_frames(&mut outgoing);
-        let registry_data: Vec<&[u8]> = frames
+        let sent: Vec<(i32, &[u8])> = frames
             .iter()
-            .filter(|frame| frame.id == ClientboundRegistryData::ID)
-            .map(|frame| &frame.body[..])
+            .map(|frame| (frame.id, &frame.body[..]))
+            .filter(|(id, _)| [ClientboundRegistryData::ID, ClientboundUpdateTags::ID].contains(id))
             .collect();
-        let baked: Vec<&[u8]> = test_network().registry_data(known).collect();
-        assert_eq!(registry_data, baked, "known packs negotiated: {known}");
-        let tags: Vec<&[u8]> = frames
-            .iter()
-            .filter(|frame| frame.id == ClientboundUpdateTags::ID)
-            .map(|frame| &frame.body[..])
+        let baked: Vec<(i32, &[u8])> = test_network()
+            .registry_data(packs)
+            .map(|(_, body)| (ClientboundRegistryData::ID, body))
+            .chain([(ClientboundUpdateTags::ID, test_network().tags())])
             .collect();
-        assert_eq!(tags, [test_network().tags()]);
+        assert_eq!(sent, baked, "known packs: {packs:?}");
     }
+}
+
+#[test]
+fn a_registry_too_large_for_a_frame_stops_the_server_before_the_first_tick() {
+    let registries = test_registries_with(|additions| {
+        for number in 0..40 {
+            let message = "m".repeat(60_000);
+            additions.files.insert(
+                "large",
+                format!("data/t/damage_type/{number}.json"),
+                format!(r#"{{"message_id":"{message}","scaling":"never","exhaustion":0.0}}"#),
+            );
+        }
+        additions.embedded_packs.push("large".to_owned());
+    });
+    let mut app = crate::host_app::make_host_app();
+    app.insert_resource(CurrentRegistries::new(registries))
+        .insert_resource(NetworkCompressionThreshold(-1))
+        .add_plugins(ConfigurationStatePlugin);
+    app.finish();
+    assert_eq!(app.should_exit(), Some(AppExit::error()));
+}
+
+#[test]
+fn a_server_without_registries_stops_before_the_first_tick() {
+    let mut app = App::new();
+    app.add_plugins(ConfigurationStatePlugin);
+    app.finish();
+    assert_eq!(app.should_exit(), Some(AppExit::error()));
 }

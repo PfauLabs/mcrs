@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide, record_packets};
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::SHAPES_776;
@@ -142,14 +142,10 @@ fn layout_776(name: &str, id: i32) -> Option<&'static Layout> {
 
 fn records(buf: &[u8]) -> Vec<(i32, &[u8])> {
     let mut found = Vec::new();
-    let mut rest = buf;
-    while !rest.is_empty() {
-        let (length, tail) = rest.split_at(4);
-        let length = usize::try_from(be(length)).unwrap();
-        let (mut packet, tail) = tail.split_at(length);
+    for packet in record_packets(buf) {
+        let mut packet = packet.unwrap();
         let id = i32::try_from(var_int(&mut packet)).unwrap();
         found.push((id, packet));
-        rest = tail;
     }
     found
 }

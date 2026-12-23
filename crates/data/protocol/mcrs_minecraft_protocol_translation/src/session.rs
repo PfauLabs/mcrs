@@ -1,7 +1,9 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
-use mcrs_minecraft_protocol_translation_core::{Edits, HopContext, Passage, SessionState};
+use mcrs_minecraft_protocol_translation_core::{
+    Edits, HopContext, Passage, RegistryFacts, SessionState,
+};
 
 #[derive(Debug, Default)]
 pub struct TranslationBuffers {
@@ -39,7 +41,7 @@ pub struct Session {
     pub hops: Vec<HopContext>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct HopStates {
     #[cfg(feature = "oldest-777")]
     pub(crate) v777: mcrs_minecraft_protocol_translation_777::State,
@@ -84,6 +86,10 @@ impl Session {
             states: HopStates::default(),
             hops,
         }
+    }
+
+    pub(crate) fn is_unconfigured(&self) -> bool {
+        self.shared.registries == RegistryFacts::default() && self.states == HopStates::default()
     }
 
     pub(crate) fn pass(&mut self, passage: Passage) {

@@ -3,7 +3,7 @@ use mcrs_minecraft_item_shape::{SHAPES_777, ShapeTable};
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
@@ -118,16 +118,9 @@ impl Driver {
     }
 
     pub fn counters(&self) -> Counters {
-        let (queue, writer) = (self.queue.shared.counters, self.writer.shared.counters);
-        Counters {
-            translated: queue.translated + writer.translated,
-            dropped: queue.dropped + writer.dropped,
-            degraded: queue.degraded + writer.degraded,
-            pruned: queue.pruned + writer.pruned,
-            emulated: queue.emulated + writer.emulated,
-            entity_cap_reached: queue.entity_cap_reached + writer.entity_cap_reached,
-            resynced: queue.resynced + writer.resynced,
-        }
+        let mut counters = self.queue.shared.counters;
+        counters.add(self.writer.shared.counters);
+        counters
     }
 
     pub fn send(&mut self, packet: &[u8]) -> Result<Vec<Packet>, TranslateError> {
@@ -209,16 +202,9 @@ fn split(packet: &[u8]) -> Packet {
 }
 
 fn split_records(records: &[u8]) -> Vec<Vec<u8>> {
-    let mut rest = records;
-    let mut packets = Vec::new();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let (packet, tail) = tail
-            .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-            .unwrap();
-        packets.push(packet.to_vec());
-        rest = tail;
-    }
-    packets
+    record_packets(records)
+        .map(|packet| packet.unwrap().to_vec())
+        .collect()
 }
 
 pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {

@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Settings,
 };
 
-use crate::capture::{Record, capture, records, split};
+use crate::capture::{Record, capture, packets, records};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_source;
 
@@ -58,18 +58,7 @@ impl Session {
         .unwrap();
         match translated {
             Translated::Unchanged => vec![(id, body.to_vec())],
-            Translated::Written => {
-                let mut rest = buf.as_slice();
-                let mut packets = Vec::new();
-                while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-                    let (packet, tail) = tail
-                        .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-                        .unwrap();
-                    rest = tail;
-                    packets.push(split(packet));
-                }
-                packets
-            }
+            Translated::Written => packets(&buf),
         }
     }
 
@@ -86,7 +75,7 @@ impl Session {
             }
         }
         session.state.counters = Counters::default();
-        assert_eq!(session.state.dimensions.level_min_y, Some(OVERWORLD_MIN_Y));
+        assert_eq!(session.state.level_min_y, Some(OVERWORLD_MIN_Y));
         session
     }
 

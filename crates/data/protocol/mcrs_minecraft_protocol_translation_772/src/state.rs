@@ -75,7 +75,7 @@ impl Npcs {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub(crate) player_rotation: PlayerRotation,
     pub(crate) npcs: Npcs,

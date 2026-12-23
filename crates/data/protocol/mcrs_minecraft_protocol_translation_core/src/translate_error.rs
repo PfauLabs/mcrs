@@ -2,6 +2,7 @@ use core::fmt;
 
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_stack_wire::WireError;
+use mcrs_minecraft_protocol::TruncatedRecord;
 use mcrs_minecraft_protocol::frame::FaultKind;
 
 use crate::schema::Domain;
@@ -77,6 +78,12 @@ impl From<WireError> for TranslateError {
             WireError::TooDeep => Self::Budget(BudgetKind::Nesting),
             _ => Self::Malformed(Malformed::Stack),
         }
+    }
+}
+
+impl From<TruncatedRecord> for TranslateError {
+    fn from(_: TruncatedRecord) -> Self {
+        Self::Internal
     }
 }
 

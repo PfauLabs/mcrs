@@ -18,7 +18,7 @@ pub(crate) struct InteractAt {
     pub(crate) hand: i32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub(crate) world_clock: WorldClock,
     pub(crate) interact_at: Option<InteractAt>,

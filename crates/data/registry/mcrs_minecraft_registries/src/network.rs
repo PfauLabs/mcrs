@@ -15,8 +15,15 @@ pub struct NetworkSnapshot {
 
 #[derive(Debug)]
 struct SyncedRegistry {
+    key: ResourceLocationBuf,
     full: Box<[u8]>,
     by_reference: Box<[u8]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClientPacks {
+    Known,
+    Unknown,
 }
 
 impl NetworkSnapshot {
@@ -55,13 +62,16 @@ impl NetworkSnapshot {
         })
     }
 
-    pub fn registry_data(&self, known: bool) -> impl Iterator<Item = &[u8]> {
+    pub fn registry_data(
+        &self,
+        packs: ClientPacks,
+    ) -> impl Iterator<Item = (&ResourceLocationBuf, &[u8])> {
         self.registries.iter().map(move |registry| {
-            if known {
-                &*registry.by_reference
-            } else {
-                &*registry.full
-            }
+            let body = match packs {
+                ClientPacks::Known => &registry.by_reference,
+                ClientPacks::Unknown => &registry.full,
+            };
+            (&registry.key, &**body)
         })
     }
 
@@ -98,13 +108,13 @@ fn registry_data(
         let origin = table.names.origin(number).and_then(|at| origins.get(at));
         entries.push((name, data, origin.is_some_and(Origin::known)));
     }
-    let body = |known: bool| {
+    let body = |packs: ClientPacks| {
         let mut out = Vec::new();
         string(&mut out, table.key.as_str());
         var_int(&mut out, entries.len());
         for (name, data, from_known_pack) in &entries {
             string(&mut out, name.as_str());
-            let present = !(known && *from_known_pack);
+            let present = !(packs == ClientPacks::Known && *from_known_pack);
             out.push(u8::from(present));
             if present {
                 out.extend_from_slice(data);
@@ -113,8 +123,9 @@ fn registry_data(
         out.into_boxed_slice()
     };
     Some(SyncedRegistry {
-        full: body(false),
-        by_reference: body(true),
+        key: table.key.clone(),
+        full: body(ClientPacks::Unknown),
+        by_reference: body(ClientPacks::Known),
     })
 }
 

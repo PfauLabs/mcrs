@@ -471,11 +471,16 @@ fn lost_components() -> Vec<Down> {
 fn a_stack_loses_what_the_older_release_lacks() {
     for row in hidden_tooltips().into_iter().chain(lost_components()) {
         let mut run = Run::new();
-        run.session.writer_facts.edit().holder_ids.push(HolderId {
-            registry: "minecraft:instrument".to_string(),
-            key: "minecraft:ponder_goat_horn".to_string(),
-            id: 4,
-        });
+        run.session
+            .registries
+            .writer
+            .edit()
+            .holder_ids
+            .push(HolderId {
+                registry: "minecraft:instrument".to_string(),
+                key: "minecraft:ponder_goat_horn".to_string(),
+                id: 4,
+            });
         assert_eq!(
             run.send(
                 false,

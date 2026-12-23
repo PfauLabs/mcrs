@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::capture::{Record, capture, split};
+use crate::capture::{Record, capture, packets};
 use crate::play::{id, var_int};
 
 fn login_finished(protocol: i32) -> Vec<u8> {
@@ -21,18 +21,6 @@ fn login_finished(protocol: i32) -> Vec<u8> {
         })
         .map(|Record { body, .. }| body)
         .unwrap()
-}
-
-fn records(records: &[u8]) -> Vec<(i32, Vec<u8>)> {
-    let mut rest = records;
-    let mut packets = Vec::new();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let length = usize::try_from(u32::from_be_bytes(*length)).unwrap();
-        let (packet, tail) = tail.split_at_checked(length).unwrap();
-        packets.push(split(packet));
-        rest = tail;
-    }
-    packets
 }
 
 #[test]
@@ -52,7 +40,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
         Translated::Written
     );
     assert_eq!(
-        records(&out),
+        packets(&out),
         [(
             clientbound_v775::login_clientbound::LOGIN_FINISHED,
             login_finished(775)
@@ -76,7 +64,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
     tags.encode(&mut packet).unwrap();
     let mut out = BytesMut::new();
     down(route, &mut session, &packet, &mut out, &mut buffers).unwrap();
-    let [(id, body)] = &records(&out)[..] else {
+    let [(id, body)] = &packets(&out)[..] else {
         panic!("one update_tags record");
     };
     assert_eq!(
@@ -104,11 +92,11 @@ fn deliver(session: &mut Session, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
         return vec![(id, body.to_vec())];
     }
     let mut delivered = Vec::new();
-    for (marked, body) in records(&out) {
+    for (marked, body) in packets(&out) {
         let packet = [var_int(marked), body].concat();
         let mut out = BytesMut::new();
         session_down(route, session, &packet, &mut out, &mut buffers).unwrap();
-        delivered.extend(records(&out));
+        delivered.extend(packets(&out));
     }
     delivered
 }

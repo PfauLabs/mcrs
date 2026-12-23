@@ -34,11 +34,18 @@ all hops share, live once.
 - **The session owns the kept entities.** The session keeps the type of each entity id, with one
   limit and one count. A hop asks `entity_ref` for the type, and it refuses an entity that the
   session does not keep. A hop keeps only the values that it adds for a kept id.
+- **A configuration rule reads only the configuration packets.** The server translates the
+  registries once for each version, in a copy of the first session of that version. It then copies the
+  records and the state to each session that has no registries yet. The rule for a registry or a tags
+  packet never reads the level or the player, because those differ between sessions.
 - **State of a menu is keyed by its container id.** The server can close or replace a menu without a
   packet of the client. A flag that only `container_close` resets stays set in the next menu.
 - **The walker owns the bounds of an entry.** A sink that removes an entry returns `Patch::Drop`.
   A hop never computes the start of an entry from the offset of a field in it.
 - **An up hop writes only what the newer decoder accepts.** It calls the check of the crate that
   owns the decoder, for example `is_web_uri` of the text crate. It holds no copy of that check.
+- **One iterator reads a block of records.** Read the records only through `record_packets` of
+  `mcrs_minecraft_protocol`, in tests too. It returns an error for a truncated record.
+  `record_frames` of the core crate splits the packet id from each of them.
 - **A new hop joins the allocation test.** Add it to `HOPS` in `tests/it/allocation.rs` of the top
   crate.

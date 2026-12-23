@@ -1,10 +1,13 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{HopRules, Session, down, session_down};
+use mcrs_minecraft_protocol_translation_core::put_raw;
+
+use crate::capture::{records_of, split};
 
 pub const PLAYER: i32 = 7;
 pub const ZOMBIE: i32 = 3;
@@ -128,9 +131,8 @@ impl<'a> Pipeline<'a> {
         match down(route, queue, packet, queued, buffers).unwrap() {
             Translated::Unchanged => stage_two(route, writer, packet, sent, buffers),
             Translated::Written => {
-                let mut rest = &queued[..];
-                while let Some(packet) = next(&mut rest) {
-                    stage_two(route, writer, packet, sent, buffers);
+                for packet in record_packets(queued) {
+                    stage_two(route, writer, packet.unwrap(), sent, buffers);
                 }
             }
         }
@@ -157,24 +159,14 @@ fn stage_two(
     buffers: &mut TranslationBuffers,
 ) {
     if session_down(route, writer, packet, sent, buffers).unwrap() == Translated::Unchanged {
-        sent.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
-        sent.extend_from_slice(packet);
+        put_raw(sent, packet).unwrap();
     }
-}
-
-fn next<'b>(rest: &mut &'b [u8]) -> Option<&'b [u8]> {
-    let (length, tail) = rest.split_first_chunk::<4>()?;
-    let (packet, tail) = tail.split_at(usize::try_from(u32::from_be_bytes(*length)).unwrap());
-    *rest = tail;
-    Some(packet)
 }
 
 fn packets(records: &[u8]) -> Vec<Packet> {
-    let mut rest = records;
-    let mut packets = Vec::new();
-    while let Some(mut packet) = next(&mut rest) {
-        let id = VarInt::decode(&mut packet).unwrap().0;
-        packets.push((id, packet.to_vec()));
-    }
-    packets
+    records_of(records)
+        .into_iter()
+        .map(split)
+        .map(|(id, body)| (id, body.to_vec()))
+        .collect()
 }

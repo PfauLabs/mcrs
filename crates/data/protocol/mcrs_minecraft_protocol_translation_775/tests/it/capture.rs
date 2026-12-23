@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Clientboun
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
@@ -40,6 +40,12 @@ pub fn split(packet: &[u8]) -> (i32, Vec<u8>) {
     let mut input = packet;
     let id = VarInt::decode(&mut input).unwrap().0;
     (id, input.to_vec())
+}
+
+pub fn packets(records: &[u8]) -> Vec<(i32, Vec<u8>)> {
+    record_packets(records)
+        .map(|packet| split(packet.unwrap()))
+        .collect()
 }
 
 pub fn capture(protocol: i32) -> Vec<Record> {
@@ -96,15 +102,8 @@ fn translated() -> Vec<Record> {
         {
             Translated::Unchanged => records.push(Record { phase, id, body }),
             Translated::Written => {
-                let mut rest = buf.as_slice();
-                while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-                    let (packet, tail) = tail
-                        .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-                        .unwrap();
-                    rest = tail;
-                    let (id, body) = split(packet);
-                    records.push(Record { phase, id, body });
-                }
+                let translated = packets(&buf).into_iter();
+                records.extend(translated.map(|(id, body)| Record { phase, id, body }));
             }
         }
     }

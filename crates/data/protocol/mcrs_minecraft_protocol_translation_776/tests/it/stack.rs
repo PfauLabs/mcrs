@@ -2,7 +2,7 @@ use crate::components::{newer_id, older_id, retired};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
 };
-use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide, record_packets};
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
@@ -115,11 +115,9 @@ fn walked(
     }
     let written = match translated? {
         Translated::Written => {
-            let (length, mut packet) = buf.split_first_chunk::<4>().unwrap();
-            assert_eq!(
-                usize::try_from(u32::from_be_bytes(*length)).unwrap(),
-                packet.len()
-            );
+            let mut records = record_packets(&buf);
+            let mut packet = records.next().unwrap().unwrap();
+            assert_eq!(records.next(), None);
             VarInt::decode(&mut packet).unwrap();
             packet.to_vec()
         }

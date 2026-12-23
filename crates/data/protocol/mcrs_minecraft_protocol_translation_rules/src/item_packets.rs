@@ -385,7 +385,7 @@ pub enum WindowEnd {
     Closes,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HiddenWindows {
     windows: Vec<i32>,
 }

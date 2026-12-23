@@ -8,9 +8,11 @@ use mcrs_minecraft_assets::asset::read_whole;
 use mcrs_minecraft_assets::packs::{PackLayers, layered_file_source, layered_reader};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_datapack::VANILLA_PACK;
-use mcrs_minecraft_engine_registries::{KnownPacks, SyncedRegistries};
+use mcrs_minecraft_engine_registries::KnownPacks;
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::{CurrentRegistries, Declaration, NetworkSnapshot, Registries};
+use mcrs_minecraft_registries::{
+    ClientPacks, CurrentRegistries, Declaration, NetworkSnapshot, Registries,
+};
 use mcrs_minecraft_registry_fixtures::{
     every_registry, from_pack, key_of, loaded_names, tag_members, test_known_packs, test_network,
     test_registries,
@@ -135,11 +137,14 @@ fn the_plugin_and_the_directory_reader_load_equal_sets() {
             "{registry}"
         );
     }
-    let through_plugin_sent = &app.world().resource::<SyncedRegistries>().0;
+    let through_plugin_sent = NetworkSnapshot::new(through_plugin).unwrap();
     let sent = |network: &NetworkSnapshot| -> Vec<Vec<u8>> {
-        network.registry_data(false).map(<[u8]>::to_vec).collect()
+        network
+            .registry_data(ClientPacks::Unknown)
+            .map(|(_, body)| body.to_vec())
+            .collect()
     };
-    assert_eq!(sent(through_plugin_sent), sent(test_network()));
+    assert_eq!(sent(&through_plugin_sent), sent(test_network()));
     assert_eq!(through_plugin_sent.tags(), test_network().tags());
     assert_eq!(app.world().resource::<KnownPacks>().0, test_known_packs());
 }
@@ -197,11 +202,11 @@ fn plugin_registry_loads_from_embedded_pack_client_view_unchanged() {
         );
     }
 
-    let sent = &app.world().resource::<SyncedRegistries>().0;
-    for known in [false, true] {
+    let sent = NetworkSnapshot::new(loaded).unwrap();
+    for packs in [ClientPacks::Unknown, ClientPacks::Known] {
         assert!(
-            (sent.registry_data(known)).eq(test_network().registry_data(known)),
-            "registry data, known: {known}"
+            (sent.registry_data(packs)).eq(test_network().registry_data(packs)),
+            "registry data, packs: {packs:?}"
         );
     }
     assert_eq!(sent.tags(), test_network().tags());

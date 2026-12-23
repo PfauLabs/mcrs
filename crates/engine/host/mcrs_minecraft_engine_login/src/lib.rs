@@ -10,6 +10,7 @@ mod login_clock;
 mod login_settings;
 mod loopback_ops;
 mod online_login;
+mod registry_records;
 mod session_state;
 mod shutdown;
 mod singleplayer_profile;

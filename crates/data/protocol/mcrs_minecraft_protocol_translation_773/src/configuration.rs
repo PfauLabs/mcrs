@@ -7,9 +7,10 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::{Frame, next_raw, put_raw};
+use mcrs_minecraft_protocol_translation_core::{Frame, put_raw};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Outcome, RegistryEntry};
 use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags};
 use mcrs_minecraft_protocol_translation_rules::{drop_source_only_effects, translate_registry};
@@ -75,9 +76,8 @@ pub(crate) fn play_update_tags(
 fn release(c: &mut Ctx<'_, State>, tags: &[RegistryTags<'_>]) -> Result<(), TranslateError> {
     let held = core::mem::take(&mut c.state.held_registry_data);
     let mut packets = Vec::new();
-    let mut rest = held.as_slice();
-    while let Some(body) = next_raw(&mut rest)? {
-        packets.push(decode_registry_data(body)?);
+    for body in record_packets(&held) {
+        packets.push(decode_registry_data(body?)?);
     }
     let climates = climates(&packets)?;
     c.state.closer_water_fog.clear();

@@ -4,7 +4,7 @@ use mcrs_minecraft_item_shape::{SHAPES_773, SHAPES_774, ShapeTable};
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_translation_773::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
@@ -131,16 +131,7 @@ impl Session {
             };
             return vec![(plan.unwrap().renumber(id).unwrap(), body.to_vec())];
         }
-        let mut rest = buf;
-        let mut packets = Vec::new();
-        while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-            let (packet, tail) = tail
-                .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-                .unwrap();
-            rest = tail;
-            packets.push(split(packet));
-        }
-        packets
+        packets(buf)
     }
 
     pub fn counters(&self) -> Counters {
@@ -154,6 +145,12 @@ impl Session {
         let newer = u32::try_from(id(774, "minecraft:entity_type", key)).unwrap();
         native.get(newer).unwrap()
     }
+}
+
+pub fn packets(records: &[u8]) -> Packets {
+    record_packets(records)
+        .map(|packet| split(packet.unwrap()))
+        .collect()
 }
 
 pub fn split(packet: &[u8]) -> (i32, Vec<u8>) {

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
@@ -38,9 +38,9 @@ fn translate(id: i32, body: &[u8]) -> (i32, Vec<u8>) {
         &mut Vec::new(),
     )
     .unwrap();
-    let length = u32::from_be_bytes(buf[..4].try_into().unwrap()) as usize;
-    assert_eq!(buf.len(), 4 + length, "one record");
-    let mut packet = &buf[4..];
+    let mut records = record_packets(&buf);
+    let mut packet = records.next().unwrap().unwrap();
+    assert_eq!(records.next(), None, "one record");
     let id = VarInt::decode(&mut packet).unwrap().0;
     (id, packet.to_vec())
 }

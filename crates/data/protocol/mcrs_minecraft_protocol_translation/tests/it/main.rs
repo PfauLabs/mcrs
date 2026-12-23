@@ -8,6 +8,7 @@ mod chain;
 mod copies;
 mod manifest;
 mod pipeline;
+mod prepared;
 mod selector;
 #[path = "../../../mcrs_minecraft_protocol_translation_core/tests/it/wire_names.rs"]
 mod wire_names;

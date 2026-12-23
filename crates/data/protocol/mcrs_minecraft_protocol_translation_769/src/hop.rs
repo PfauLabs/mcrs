@@ -58,11 +58,11 @@ const DOWN: &[HookRow<State>] = &[
         update_tags(c, f, &configuration::ADDED_TAGS)
     }),
     HookRow::play(newer::LOGIN, |c, f| {
-        c.session.dimensions.enter_login(f.body)?;
+        c.session.enter_login(f.body)?;
         Ok(Handled::Pass)
     }),
     HookRow::play(newer::RESPAWN, |c, f| {
-        c.session.dimensions.enter_respawn(f.body)?;
+        c.session.enter_respawn(f.body)?;
         Ok(Handled::Pass)
     }),
     HookRow::play(newer::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk),

@@ -2,6 +2,7 @@ extern crate alloc;
 
 mod chain;
 mod hop;
+mod prepared;
 mod selector;
 mod session;
 mod transform;
@@ -13,6 +14,7 @@ pub use chain::down;
 pub use chain::session_down;
 pub use chain::up;
 pub use hop::Hop;
+pub use prepared::PreparedConfiguration;
 pub use selector::Selector;
 pub use session::HopStates;
 pub use session::Session;

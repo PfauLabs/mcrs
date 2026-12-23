@@ -378,9 +378,9 @@ mod tests {
     use mcrs_minecraft_item_stack::Prototypes;
     use mcrs_minecraft_item_stack_fixtures::report_names;
     use mcrs_minecraft_item_table::ItemTable;
-    use mcrs_minecraft_registries::{Diagnostics, Registries};
+    use mcrs_minecraft_registries::{ClientPacks, Diagnostics, Registries};
     use mcrs_minecraft_registry_fixtures::{
-        ClientPacks, load_received, sent_by, test_item_table, test_registries,
+        load_received, sent_by, test_item_table, test_registries,
     };
 
     use super::{

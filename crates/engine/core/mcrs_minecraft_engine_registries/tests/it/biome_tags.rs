@@ -1,6 +1,6 @@
 use bevy_app::App;
-use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::{ClientPacks, sent_by, tag_members};
+use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
+use mcrs_minecraft_registry_fixtures::{sent_by, tag_members};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 

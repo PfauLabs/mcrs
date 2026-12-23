@@ -193,7 +193,7 @@ pub fn filter_entity_data(
     let mut degraded = 0u64;
     let mut stacks = Stacks::new(
         &hop.down,
-        &session.writer_facts.get().holder_ids,
+        &session.registries.writer.get().holder_ids,
         &mut degraded,
     );
     let start = out.buf.len();

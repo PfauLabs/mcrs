@@ -68,10 +68,7 @@ pub(crate) fn chunks_biomes(
 }
 
 fn sections(session: &SessionState) -> Result<usize, TranslateError> {
-    let height = session
-        .dimensions
-        .level_height
-        .ok_or(TranslateError::Internal)?;
+    let height = session.level_height.ok_or(TranslateError::Internal)?;
     usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)
 }
 

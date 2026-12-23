@@ -2,6 +2,7 @@ use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_core::Schema;
@@ -15,7 +16,7 @@ use crate::state::State;
 
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, next_raw, put_raw};
+use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::decode_registry_data;
@@ -219,12 +220,12 @@ fn release(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let held = core::mem::take(pending);
-    let mut rest = held.as_slice();
-    while let Some(packet) = next_raw(&mut rest)? {
+    for packet in record_packets(&held) {
+        let packet = packet?;
         if only.is_none_or(|name| held_registry(packet) == Some(name)) {
             out.raw(packet)?;
         } else {
-            put_raw(pending, packet)?;
+            put_raw(&mut *pending, packet)?;
         }
     }
     Ok(())

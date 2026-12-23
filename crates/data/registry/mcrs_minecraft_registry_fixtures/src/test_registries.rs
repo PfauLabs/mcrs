@@ -9,7 +9,7 @@ use mcrs_minecraft_datapack::{
 };
 use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_registries::{
-    Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
+    ClientPacks, Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
 };
 use mcrs_minecraft_registry_load::{
     ErrorChain, RegistryAdditions, RegistryLoadError, load, load_stacked,
@@ -109,12 +109,6 @@ pub fn test_network() -> &'static mcrs_minecraft_registries::NetworkSnapshot {
     &TEST_NETWORK
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClientPacks {
-    Known,
-    Unknown,
-}
-
 pub fn sent_by(registries: &Registries, packs: ClientPacks) -> Received {
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
@@ -122,8 +116,8 @@ pub fn sent_by(registries: &Registries, packs: ClientPacks) -> Received {
     let network = mcrs_minecraft_registries::NetworkSnapshot::new(registries)
         .unwrap_or_else(|error| panic!("the registries cannot be sent:\n{error}"));
     let registries = network
-        .registry_data(packs == ClientPacks::Known)
-        .map(|body| {
+        .registry_data(packs)
+        .map(|(_, body)| {
             let packet = ClientboundRegistryData::decode(&mut &body[..])
                 .expect("the load encodes registry data it can read");
             let entries = packet

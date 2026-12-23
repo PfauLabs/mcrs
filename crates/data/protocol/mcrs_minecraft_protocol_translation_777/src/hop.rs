@@ -68,7 +68,7 @@ const DOWN: &[HookRow<State>] = &[
         Phase::Configuration,
         configuration_source::REGISTRY_DATA,
         |c, f| {
-            chunk::configure(&mut c.session.dimensions, f.body)?;
+            chunk::configure(&mut c.session.registries, f.body)?;
             configuration::registry_data(c, f.body).map(|()| Handled::Done)
         },
     ),
@@ -95,11 +95,11 @@ const DOWN: &[HookRow<State>] = &[
         },
     ),
     HookRow::play(source::LOGIN, |c, f| {
-        c.session.dimensions.enter_login(f.body)?;
+        c.session.enter_login(f.body)?;
         clientbound::login(c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::RESPAWN, |c, f| {
-        c.session.dimensions.enter_respawn(f.body)?;
+        c.session.enter_respawn(f.body)?;
         clientbound::respawn(c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),

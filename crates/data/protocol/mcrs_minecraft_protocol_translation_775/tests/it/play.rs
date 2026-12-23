@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_translation_core::{
 
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::capture::{Record, records, split};
+use crate::capture::{Record, packets, records};
 
 const TRANSLATED: [&str; 8] = [
     "minecraft:add_entity",
@@ -88,18 +88,9 @@ fn run(state: &mut SessionState, hop: &HopContext, phase: Phase, id: i32, body: 
         },
     )
     .unwrap();
-    let mut records = Vec::new();
-    let mut rest = buf.as_slice();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let (packet, tail) = tail
-            .split_at_checked(u32::from_be_bytes(*length) as usize)
-            .unwrap();
-        records.push(split(packet));
-        rest = tail;
-    }
     Run {
         translated,
-        records,
+        records: packets(&buf),
         counters: state.counters,
     }
 }

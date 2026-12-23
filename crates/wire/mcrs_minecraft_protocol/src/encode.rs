@@ -1,13 +1,14 @@
-use bytes::{BufMut, BytesMut};
+use bytes::{BufMut, Bytes, BytesMut};
 use flate2::Compress;
+use thiserror::Error;
 use tracing::warn;
 
 use std::fmt::Display;
-use std::mem;
 use std::ops::Range;
+use std::{iter, mem};
 
-use crate::frame::{FrameError, append_frame};
-use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, Result};
+use crate::frame::{FaultKind, FrameError, TransformFault, Translated, append_frame};
+use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -101,7 +102,7 @@ pub trait WritePacket {
 
 pub const RECORD_LENGTH_BYTES: usize = size_of::<u32>();
 
-pub fn write_record<P: Packet + Encode>(records: &mut BytesMut, packet: &P) -> Result<()> {
+pub fn write_record<P: Packet + Encode>(records: &mut BytesMut, packet: &P) -> crate::Result<()> {
     let start = records.len();
     records.put_u32(0);
     if let Err(error) = packet.encode_with_id(records.writer()) {
@@ -123,11 +124,63 @@ pub fn write_record<P: Packet + Encode>(records: &mut BytesMut, packet: &P) -> R
     Ok(())
 }
 
+pub fn translate_records(
+    records: Bytes,
+    translated: &mut BytesMut,
+    mut translate: impl FnMut(&[u8], &mut BytesMut) -> Result<Translated, TransformFault>,
+) -> Result<Bytes, TransformFault> {
+    let mut rebuilt: Option<BytesMut> = None;
+    let mut start = 0;
+    for packet in record_packets(&records) {
+        let packet = packet?;
+        let end = start + RECORD_LENGTH_BYTES + packet.len();
+        translated.clear();
+        match translate(packet, translated)? {
+            Translated::Unchanged => {
+                if let Some(rebuilt) = &mut rebuilt {
+                    rebuilt.extend_from_slice(records.get(start..end).unwrap_or_default());
+                }
+            }
+            Translated::Written => rebuilt
+                .get_or_insert_with(|| BytesMut::from(records.get(..start).unwrap_or_default()))
+                .extend_from_slice(translated),
+        }
+        start = end;
+    }
+    Ok(rebuilt.map_or(records, BytesMut::freeze))
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
+#[error("a record does not hold its whole length")]
+pub struct TruncatedRecord;
+
+impl From<TruncatedRecord> for TransformFault {
+    fn from(_: TruncatedRecord) -> Self {
+        Self {
+            id: -1,
+            kind: FaultKind::Internal,
+        }
+    }
+}
+
+pub fn record_packets(records: &[u8]) -> impl Iterator<Item = Result<&[u8], TruncatedRecord>> {
+    let mut rest = records;
+    iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let split = rest
+            .split_first_chunk::<RECORD_LENGTH_BYTES>()
+            .and_then(|(length, tail)| tail.split_at_checked(u32::from_be_bytes(*length) as usize));
+        let (packet, tail) = split.unzip();
+        rest = tail.unwrap_or_default();
+        Some(packet.ok_or(TruncatedRecord))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Write;
-
-    use bytes::Bytes;
 
     use super::*;
     use crate::frame::{FrameError, MAX_FRAME_BODY, MAX_UNCOMPRESSED_PACKET};

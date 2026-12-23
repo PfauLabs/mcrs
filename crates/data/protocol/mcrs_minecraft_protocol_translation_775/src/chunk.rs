@@ -29,10 +29,7 @@ pub(crate) fn level_chunk(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let min_y = session
-        .dimensions
-        .level_min_y
-        .ok_or(TranslateError::Internal)?;
+    let min_y = session.level_min_y.ok_or(TranslateError::Internal)?;
     let types = block_entity_types(hop)?;
     let bed = block_entity::bed_type(hop)?;
     let degraded = &mut session.counters.degraded;

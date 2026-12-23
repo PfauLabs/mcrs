@@ -34,7 +34,10 @@ pub mod status;
 pub mod table;
 
 pub use decode::PacketDecoder;
-pub use encode::{PacketEncoder, RECORD_LENGTH_BYTES, WritePacket, write_record};
+pub use encode::{
+    PacketEncoder, RECORD_LENGTH_BYTES, TruncatedRecord, WritePacket, record_packets,
+    translate_records, write_record,
+};
 pub use endpoint_profile::{
     EndpointProfile, KeyForm, PROTOCOL_1_21_4, PROTOCOL_1_21_5, PROTOCOL_1_21_6, PROTOCOL_1_21_7,
     PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, PROTOCOL_26_2, PROTOCOL_26_3, SwitchMode,

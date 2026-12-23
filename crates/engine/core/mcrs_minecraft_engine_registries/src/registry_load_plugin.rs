@@ -10,11 +10,8 @@ use bevy_state::prelude::*;
 use mcrs_minecraft_assets::packs::PACK_FILES;
 use mcrs_minecraft_assets::{AppState, LoadedRegistryAssets};
 use mcrs_minecraft_datapack::Level;
-use mcrs_minecraft_registries::{Diagnostics, NetworkSnapshot};
+use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_registry_load::{ErrorChain, Loaded, load_stacked};
-
-#[derive(Resource)]
-pub struct SyncedRegistries(pub NetworkSnapshot);
 
 pub struct RegistryLoadPlugin;
 
@@ -71,7 +68,6 @@ fn install(world: &mut World) -> Result<(), String> {
     world.insert_resource(EnabledFeatures(stack.enabled_features().to_vec()));
     log_diagnostics(&diagnostics);
     tracing::info!(elapsed = ?started.elapsed(), "loaded registries");
-    let synced = NetworkSnapshot::new(&registries).map_err(|error| error.to_string())?;
 
     let (definitions, report) =
         crate::load_block_definitions(&asset_server).map_err(|error| error.to_string())?;
@@ -99,7 +95,6 @@ fn install(world: &mut World) -> Result<(), String> {
     let (items, item_table) = (loaded.definitions, loaded.table);
     tracing::info!(items = items.len(), "loaded item definitions");
     world.insert_resource(sound_sets);
-    world.insert_resource(SyncedRegistries(synced));
     install_registries(
         world,
         registries,

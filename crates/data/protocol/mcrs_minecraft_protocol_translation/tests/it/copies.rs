@@ -46,8 +46,8 @@ use crate::pipeline::{registry_id, spawn};
 
 type Packet = (i32, Vec<u8>);
 
-const LOGIN: usize = 2;
-const CONFIGURATION: usize = 3;
+pub(crate) const LOGIN: usize = 2;
+pub(crate) const CONFIGURATION: usize = 3;
 const PLAY: usize = 4;
 
 struct Copies {

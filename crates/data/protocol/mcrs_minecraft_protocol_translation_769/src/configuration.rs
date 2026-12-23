@@ -34,7 +34,7 @@ pub(crate) fn registry(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    c.session.dimensions.read_dimension_types(frame.body)?;
+    c.session.registries.read_dimension_types(frame.body)?;
     registry_data(c, frame, record_holders, entry)
 }
 
@@ -48,7 +48,7 @@ fn record_holders(
     else {
         return Ok(());
     };
-    let holders = &mut c.session.writer_facts.edit().holder_ids;
+    let holders = &mut c.session.registries.writer.edit().holder_ids;
     holders.retain(|holder| holder.registry != registry);
     for (id, entry) in (0..).zip(&packet.entries) {
         holders.push(HolderId {

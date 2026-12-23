@@ -17,10 +17,10 @@ use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{
-    Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,
+    ClientPacks, Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,
 };
 use mcrs_minecraft_registry_fixtures::{
-    ClientPacks, every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
+    every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
 };
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf, rl};

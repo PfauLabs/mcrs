@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as target_configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as configuration;
@@ -105,13 +105,10 @@ impl Run {
     }
 }
 
-fn records(mut rest: &[u8]) -> Vec<(i32, Vec<u8>)> {
+fn records(records: &[u8]) -> Vec<(i32, Vec<u8>)> {
     let mut packets = Vec::new();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let (mut packet, tail) = tail
-            .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-            .unwrap();
-        rest = tail;
+    for packet in record_packets(records) {
+        let mut packet = packet.unwrap();
         let id = VarInt::decode(&mut packet).unwrap().0;
         packets.push((id, packet.to_vec()));
     }

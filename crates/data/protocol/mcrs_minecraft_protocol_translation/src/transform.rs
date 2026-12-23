@@ -66,6 +66,17 @@ impl Drop for Transform {
     }
 }
 
+pub(crate) fn queued(
+    hop: Hop,
+    session: &mut Session,
+    packet: &[u8],
+    records: &mut BytesMut,
+    buffers: &mut TranslationBuffers,
+) -> Result<Translated, TransformFault> {
+    chain::down(hop.route(), session, packet, records, buffers)
+        .map_err(|error| fault_of(packet, error))
+}
+
 fn fault_of(packet: &[u8], error: TranslateError) -> TransformFault {
     let id = split_id(packet).map_or(-1, |frame| frame.id);
     TransformFault {
@@ -114,8 +125,7 @@ impl FrameTransform for Transform {
             Self::Native => Ok(Translated::Unchanged),
             Self::Translated(hop, session, role) => {
                 *role = Some(Role::Queue);
-                chain::down(hop.route(), session, packet, records, buffers)
-                    .map_err(|error| fault_of(packet, error))
+                queued(*hop, session, packet, records, buffers)
             }
         }
     }
@@ -145,7 +155,7 @@ impl FrameTransform for Transform {
     fn take_inbound_fact(&mut self) -> Option<Bytes> {
         match self {
             Self::Native => None,
-            Self::Translated(_, session, _) => match session.shared.reader_facts.take()? {
+            Self::Translated(_, session, _) => match session.shared.take_reader_facts()? {
                 Ok(fact) => Some(fact),
                 Err(error) => {
                     tracing::warn!("the facts for the reader copy do not encode: {error:?}");
@@ -161,8 +171,7 @@ impl FrameTransform for Transform {
             Self::Translated(_, session, _) => {
                 session
                     .shared
-                    .reader_facts
-                    .read(fact)
+                    .read_reader_facts(fact)
                     .map_err(|error| TransformFault {
                         id: FACT_RECORD,
                         kind: error.into(),

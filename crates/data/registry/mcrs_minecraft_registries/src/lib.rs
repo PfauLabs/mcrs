@@ -27,7 +27,7 @@ pub use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 pub use mcrs_minecraft_static_registry as static_key;
 pub use mcrs_minecraft_static_registry::{StaticEntry, static_registry};
 pub use mcrs_minecraft_wire::{FromWire, WireId, WireNames, wire_as_named};
-pub use network::NetworkSnapshot;
+pub use network::{ClientPacks, NetworkSnapshot};
 pub use origin::Origin;
 pub use refs::{Checked, IdSet, Inline, KeySet, Named, Ref, Refs, Resolved, Wire, WireSet};
 pub use registries::{Holding, Registries, Stage};

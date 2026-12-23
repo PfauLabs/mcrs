@@ -1,5 +1,5 @@
 use mcrs_minecraft_registries::{
-    Declaration, Diagnostic, Namer, NetworkSnapshot, Resolve, ResolveError, Resolver,
+    ClientPacks, Declaration, Diagnostic, Namer, NetworkSnapshot, Resolve, ResolveError, Resolver,
 };
 
 use crate::support::{Damage, Packs, damage, declarations_with, report_errors, rl};
@@ -70,7 +70,7 @@ fn only_synced_registries_have_registry_data() {
     let registry_data = |declarations: Vec<Declaration>| {
         let (registries, _) = packs().load(declarations).unwrap();
         let snapshot = NetworkSnapshot::new(&registries).unwrap();
-        snapshot.registry_data(false).count()
+        snapshot.registry_data(ClientPacks::Unknown).count()
     };
     assert_eq!(registry_data(synced_damage()), 1);
     assert_eq!(

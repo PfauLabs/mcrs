@@ -26,7 +26,7 @@ use mcrs_minecraft_protocol_translation_rules as rules;
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Hop {
     #[cfg(feature = "oldest-777")]

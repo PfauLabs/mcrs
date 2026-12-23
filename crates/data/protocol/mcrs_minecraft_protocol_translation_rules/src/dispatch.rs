@@ -77,7 +77,7 @@ impl<'c, S> Ctx<'c, S> {
         DownWalk {
             stacks: Stacks::new(
                 &self.hop.down,
-                &session.writer_facts.get().holder_ids,
+                &session.registries.writer.get().holder_ids,
                 &mut session.counters.degraded,
             ),
             rebuilt: &mut *self.rebuilt,
@@ -269,7 +269,7 @@ fn creative_stack<S>(
     let target = c.target()?;
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
-        .with_registry_keys(&session.reader_facts.get().registry_keys);
+        .with_registry_keys(session.registries.keys.get());
     creative_slot(
         rules,
         &mut stacks,

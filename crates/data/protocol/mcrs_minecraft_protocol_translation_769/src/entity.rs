@@ -410,7 +410,7 @@ pub(crate) fn set_equipment(
     let mut seen = Seen::default();
     let mut degraded = 0u64;
     let session = &mut *c.session;
-    let holders = &session.writer_facts.get().holder_ids;
+    let holders = &session.registries.writer.get().holder_ids;
     c.out.edit(target, frame.body, |e| {
         e.read::<VarInt>()?;
         let mut last_kept = None;

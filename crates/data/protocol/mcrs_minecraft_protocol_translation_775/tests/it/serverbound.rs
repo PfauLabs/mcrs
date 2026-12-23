@@ -17,7 +17,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Malformed, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
 
-use crate::capture::split;
+use crate::capture::{packets, split};
 use crate::stack::{item, lengthed, stack_of, typed_nbt, unlengthed};
 use mcrs_minecraft_item_shape::SHAPES_775;
 
@@ -83,15 +83,7 @@ impl Inbound {
                 },
             )]);
         }
-        let mut rest = buf.as_slice();
-        let mut packets = Vec::new();
-        while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-            let (packet, tail) = tail
-                .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-                .unwrap();
-            rest = tail;
-            packets.push(split(packet));
-        }
+        let mut packets = packets(&buf);
         if creative {
             for (_, body) in &mut packets {
                 *body = unlengthed(body);

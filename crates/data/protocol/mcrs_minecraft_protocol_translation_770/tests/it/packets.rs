@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as n
 use mcrs_minecraft_protocol_translation_770::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Edits, Frame, HopContext, Phase, Records, Registry, Remap, Schema,
-    SessionState, Settings, next_record,
+    SessionState, Settings, record_frames,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, direct_sound};
 use serde::Deserialize;
@@ -62,12 +62,10 @@ impl Link {
         if translated == Translated::Unchanged {
             return vec![(packet, body.to_vec())];
         }
-        let mut rest = buf.as_slice();
-        let mut sent = Vec::new();
-        while let Some(record) = next_record(&mut rest).unwrap() {
-            sent.push((record.id, record.body.to_vec()));
-        }
-        sent
+        record_frames(&buf)
+            .map(|record| record.unwrap())
+            .map(|record| (record.id, record.body.to_vec()))
+            .collect()
     }
 
     fn play(&mut self, packet: i32, body: &[u8]) -> Sent {

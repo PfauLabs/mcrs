@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    FACT_RECORD, Frame, HopContext, Phase, Records, SessionState, TranslateError, next_record,
-    put_record, renumber, split_id,
+    FACT_RECORD, Frame, HopContext, Phase, Records, SessionState, TranslateError, put_record,
+    record_frames, renumber, split_id,
 };
 
 use crate::session::{HopStates, Session, TranslationBuffers};
@@ -133,13 +133,13 @@ fn publish_facts(
     records: &mut BytesMut,
     written: Translated,
 ) -> Result<Translated, TranslateError> {
-    if state.writer_facts.is_published() {
+    if state.registries.writer.is_published() {
         return Ok(written);
     }
     if written == Translated::Unchanged {
         put_record(records, id, body)?;
     }
-    state.writer_facts.publish(records)?;
+    state.registries.writer.publish(records)?;
     Ok(Translated::Written)
 }
 
@@ -152,7 +152,7 @@ pub fn session_down(
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
     if id == FACT_RECORD {
-        session.shared.writer_facts.read(body)?;
+        session.shared.registries.writer.read(body)?;
         return Ok(Translated::Written);
     }
     let phase = session.shared.phase;
@@ -288,8 +288,8 @@ pub fn up(
             Ok(Translated::Written)
         }
         Ran::Records(side) => {
-            let mut rest = buffer(&buffers.hop_output, side);
-            while let Some(record) = next_record(&mut rest)? {
+            for record in record_frames(buffer(&buffers.hop_output, side)) {
+                let record = record?;
                 let body = if record.body.len() > BODY_ARENA {
                     Bytes::copy_from_slice(record.body)
                 } else {
@@ -408,8 +408,8 @@ fn run<'a, 'f>(
             Ran::Records(side) => {
                 let (input, out) = split(hop_output, side);
                 out.clear();
-                let mut rest = input.as_slice();
-                while let Some(record) = next_record(&mut rest)? {
+                for record in record_frames(input) {
+                    let record = record?;
                     let records = Records { buf: out, edits };
                     match leg.step(shared, states, record, records, rebuilt)? {
                         Step::Renumbered(id) => put_record(out, id, record.body)?,

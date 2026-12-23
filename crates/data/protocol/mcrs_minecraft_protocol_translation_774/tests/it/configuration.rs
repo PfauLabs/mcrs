@@ -91,7 +91,7 @@ fn a_26_1_configuration_loses_only_the_source_only_registries() {
     expected.sort();
     assert_eq!(sent, expected);
     let clock = i32::try_from(clock.unwrap()).unwrap();
-    assert_eq!(session.state.writer_facts.get().clock, clock);
+    assert_eq!(session.state.registries.writer.get().clock, clock);
     assert_eq!(session.counters().dropped, 0);
 }
 

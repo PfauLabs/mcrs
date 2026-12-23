@@ -426,7 +426,8 @@ mod tests {
     use mcrs_minecraft_biome_file::BiomeFile;
     use mcrs_minecraft_client_column::Columns;
     use mcrs_minecraft_client_session::LastConfiguration;
-    use mcrs_minecraft_registry_fixtures::{ClientPacks, sent_by, test_registries};
+    use mcrs_minecraft_registries::ClientPacks;
+    use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
     use mcrs_minecraft_registry_receive::Received;
     use mcrs_minecraft_render_sprites::SpriteBudget;
     use mcrs_minecraft_render_terrain::Upload;

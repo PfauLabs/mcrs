@@ -60,7 +60,7 @@ pub(crate) fn item_packets(
     };
     let mut stacks = Stacks::new(
         &hop.down,
-        &session.writer_facts.get().holder_ids,
+        &session.registries.writer.get().holder_ids,
         &mut session.counters.degraded,
     );
     item_packet(&RULES, route, &mut stacks, rebuilt, body, out).map(|()| true)

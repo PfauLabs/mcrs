@@ -1,3 +1,4 @@
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
@@ -86,12 +87,9 @@ impl Inbound {
             };
             return Ok(vec![(renumbered, body)]);
         }
-        let mut rest = buf.as_slice();
         let mut packets = Vec::new();
-        while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-            let (mut packet, tail) =
-                tail.split_at(usize::try_from(u32::from_be_bytes(*length)).unwrap());
-            rest = tail;
+        for packet in record_packets(&buf) {
+            let mut packet = packet.unwrap();
             let id = VarInt::decode(&mut packet).unwrap().0;
             let body =
                 if creative && id == serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT {

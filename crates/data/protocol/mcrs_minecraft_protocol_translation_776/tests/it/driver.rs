@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
@@ -149,16 +149,9 @@ fn split(packet: &[u8]) -> Packet {
 }
 
 fn split_records(records: &[u8]) -> Vec<Vec<u8>> {
-    let mut rest = records;
-    let mut packets = Vec::new();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let (packet, tail) = tail
-            .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
-            .unwrap();
-        packets.push(packet.to_vec());
-        rest = tail;
-    }
-    packets
+    record_packets(records)
+        .map(|packet| packet.unwrap().to_vec())
+        .collect()
 }
 
 pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {

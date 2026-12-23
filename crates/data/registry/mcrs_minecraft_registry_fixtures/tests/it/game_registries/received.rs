@@ -3,10 +3,8 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_datapack::PackSource;
 use mcrs_minecraft_game_registries::registries::Reports;
-use mcrs_minecraft_registries::{NetworkSnapshot, Registries};
-use mcrs_minecraft_registry_fixtures::{
-    ClientPacks, load_received, sent_by, test_packs, test_registries,
-};
+use mcrs_minecraft_registries::{ClientPacks, NetworkSnapshot, Registries};
+use mcrs_minecraft_registry_fixtures::{load_received, sent_by, test_packs, test_registries};
 
 const REPORTS: Reports<'static> = Reports {
     datapack: include_bytes!("../../../../../../../assets/mcrs/reports/datapack.json"),
@@ -71,7 +69,10 @@ fn files_stand_for_the_data_sent(left_out: impl Fn(&ResourceLocationBuf) -> bool
     }
     let resent = |client: &Registries| -> Vec<Vec<u8>> {
         let snapshot = NetworkSnapshot::new(client).unwrap();
-        snapshot.registry_data(false).map(<[u8]>::to_vec).collect()
+        snapshot
+            .registry_data(ClientPacks::Unknown)
+            .map(|(_, body)| body.to_vec())
+            .collect()
     };
     let packs = test_packs();
     let (from_files, _) = load_received(REPORTS, &without, Some(&packs)).unwrap();

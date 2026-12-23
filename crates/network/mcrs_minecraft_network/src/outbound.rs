@@ -11,7 +11,8 @@ use mcrs_minecraft_protocol::frame::{
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, Packet, PacketEncoder,
-    RECORD_LENGTH_BYTES, SwitchMode, VarInt, configuration, game, login, login_26_3, write_record,
+    RECORD_LENGTH_BYTES, SwitchMode, VarInt, configuration, game, login, login_26_3,
+    record_packets, translate_records, write_record,
 };
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tracing::warn;
@@ -202,10 +203,20 @@ impl<T: FrameTransform> WriterQueue<T> {
         if records.is_empty() {
             return Ok(0);
         }
-        let count = packets(&records).count();
+        let count = record_packets(&records).count();
         self.close_records();
         self.push(OutboundPart::Packets(records));
         Ok(count)
+    }
+
+    pub(crate) fn append_prepared(
+        &mut self,
+        prepare: impl FnOnce(&mut T) -> Result<Bytes, TransformFault>,
+    ) -> Result<(), TransformFault> {
+        let records = prepare(&mut self.transform)?;
+        self.close_records();
+        self.push(OutboundPart::Packets(records));
+        Ok(())
     }
 
     pub(crate) fn append_framed(&mut self, frame: Bytes, packet: Bytes) {
@@ -222,7 +233,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         if records.is_empty() {
             return Ok(0);
         }
-        let count = packets(&records).count();
+        let count = record_packets(&records).count();
         self.deferred_bytes = self.deferred_bytes.saturating_add(records.len());
         self.deferred.push_back(OutboundPart::Packets(records));
         Ok(count)
@@ -243,26 +254,9 @@ impl<T: FrameTransform> WriterQueue<T> {
             translated,
             translation,
         } = buffers;
-        let mut rebuilt: Option<BytesMut> = None;
-        let mut offset = 0;
-        for record in record_slices(&records) {
-            translated.clear();
-            let encoded = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
-            match self.transform.outbound(encoded, translated, translation)? {
-                Translated::Unchanged => {
-                    if let Some(rebuilt) = &mut rebuilt {
-                        rebuilt.extend_from_slice(record);
-                    }
-                }
-                Translated::Written => rebuilt
-                    .get_or_insert_with(|| {
-                        BytesMut::from(records.get(..offset).unwrap_or_default())
-                    })
-                    .extend_from_slice(translated),
-            }
-            offset = offset.saturating_add(record.len());
-        }
-        Ok(rebuilt.map_or(records, BytesMut::freeze))
+        translate_records(records, translated, |packet, out| {
+            self.transform.outbound(packet, out, translation)
+        })
     }
 }
 
@@ -361,21 +355,6 @@ impl<T> WriterQueue<T> {
         }
         self.open.push(part);
     }
-}
-
-fn record_slices(records: &[u8]) -> impl Iterator<Item = &[u8]> {
-    let mut rest = records;
-    iter::from_fn(move || {
-        let (length, _) = rest.split_first_chunk::<RECORD_LENGTH_BYTES>()?;
-        let end = RECORD_LENGTH_BYTES.checked_add(u32::from_be_bytes(*length) as usize)?;
-        let (record, tail) = rest.split_at_checked(end)?;
-        rest = tail;
-        Some(record)
-    })
-}
-
-fn packets(records: &[u8]) -> impl Iterator<Item = &[u8]> {
-    record_slices(records).filter_map(|record| record.get(RECORD_LENGTH_BYTES..))
 }
 
 fn packet_id(packet: &[u8]) -> Option<i32> {
@@ -621,7 +600,10 @@ impl<T: FrameTransform> FrameWriter<T> {
         for part in batch.parts {
             let stop = match part {
                 OutboundPart::Packets(records) => {
-                    packets(&records).find_map(|packet| self.append(packet))
+                    record_packets(&records).find_map(|packet| match packet {
+                        Ok(packet) => self.append(packet),
+                        Err(truncated) => Some(self.refuse(truncated.into())),
+                    })
                 }
                 OutboundPart::Shared(packet) => self.append(&packet),
                 OutboundPart::Framed { frame, packet } => {
@@ -702,13 +684,19 @@ impl<T: FrameTransform> FrameWriter<T> {
             Ok(Translated::Unchanged) => self.encode(packet, CloseClass::Protocol),
             Ok(Translated::Written) => {
                 let written = mem::take(&mut self.buffers.translated);
-                let stop =
-                    packets(&written).find_map(|packet| self.encode(packet, CloseClass::Internal));
+                let stop = record_packets(&written).find_map(|packet| match packet {
+                    Ok(packet) => self.encode(packet, CloseClass::Internal),
+                    Err(truncated) => Some(self.refuse(truncated.into())),
+                });
                 self.buffers.translated = written;
                 stop
             }
-            Err(fault) => Some(self.end(EndReason::Transform(fault), CloseClass::Internal)),
+            Err(fault) => Some(self.refuse(fault)),
         }
+    }
+
+    fn refuse(&mut self, fault: TransformFault) -> Stop {
+        self.end(EndReason::Transform(fault), CloseClass::Internal)
     }
 
     fn encode(&mut self, packet: &[u8], class: CloseClass) -> Option<Stop> {

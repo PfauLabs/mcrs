@@ -20,7 +20,8 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, TransformFault,
+    Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -1152,10 +1153,7 @@ impl<T: FrameTransform> RawConnection<T> {
         }
     }
 
-    fn end_by_transform(
-        &mut self,
-        fault: mcrs_minecraft_protocol::frame::TransformFault,
-    ) -> SendError {
+    fn end_by_transform(&mut self, fault: TransformFault) -> SendError {
         warn!("the queue ends the session: {fault}");
         let reason = *self.end.get_or_insert(EndReason::Transform(fault));
         self.close(CloseClass::Internal);
@@ -1213,6 +1211,16 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<usize, SendError> {
         self.open()?;
         let appended = self.queue.append_records(records, buffers);
+        self.forward_inbound_fact();
+        appended.map_err(|fault| self.end_by_transform(fault))
+    }
+
+    pub fn append_prepared(
+        &mut self,
+        prepare: impl FnOnce(&mut T) -> Result<Bytes, TransformFault>,
+    ) -> Result<(), SendError> {
+        self.open()?;
+        let appended = self.queue.append_prepared(prepare);
         self.forward_inbound_fact();
         appended.map_err(|fault| self.end_by_transform(fault))
     }

@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_770::{HOP, State};
@@ -100,7 +100,9 @@ impl Run {
         if translated == Translated::Unchanged {
             return body.to_vec();
         }
-        let mut record = &buf[4..];
+        let mut records = record_packets(&buf);
+        let mut record = records.next().unwrap().unwrap();
+        assert_eq!(records.next(), None, "one record");
         VarInt::decode(&mut record).unwrap();
         record.to_vec()
     }

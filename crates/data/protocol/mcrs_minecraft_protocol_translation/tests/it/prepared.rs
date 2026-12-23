@@ -1,0 +1,147 @@
+use std::iter;
+
+use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
+use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
+use mcrs_minecraft_protocol::frame::{FrameTransform, TransformSelector, Translated};
+use mcrs_minecraft_protocol::{EncodedBody, EndpointProfile, Packet, write_record};
+use mcrs_minecraft_protocol_translation::{
+    HopStates, PreparedConfiguration, Selector, Transform, TranslationBuffers,
+};
+use mcrs_minecraft_protocol_translation_core::{SessionState, put_raw};
+use mcrs_minecraft_registries::ClientPacks;
+use mcrs_minecraft_registry_fixtures::test_network;
+use mcrs_minecraft_resource::rl;
+
+use crate::capture::{CAPTURE, records_of, split};
+use crate::copies::{CONFIGURATION, LOGIN};
+
+#[derive(Debug, PartialEq)]
+struct Configured {
+    records: Vec<Vec<u8>>,
+    shared: SessionState,
+    states: HopStates,
+    inbound_fact: Option<Bytes>,
+}
+
+fn configured(mut transform: Transform, records: &[u8]) -> Configured {
+    let inbound_fact = transform.take_inbound_fact();
+    let Transform::Translated(_, session, _) = &transform else {
+        panic!("an older version is translated");
+    };
+    Configured {
+        records: records_of(records)
+            .into_iter()
+            .map(<[u8]>::to_vec)
+            .collect(),
+        shared: session.shared.clone(),
+        states: session.states.clone(),
+        inbound_fact,
+    }
+}
+
+fn send(transform: &mut Transform, packets: &[u8]) -> BytesMut {
+    let mut buffers = TranslationBuffers::default();
+    let mut records = BytesMut::new();
+    for packet in records_of(packets) {
+        let written = transform.outbound(packet, &mut records, &mut buffers);
+        if written.unwrap() == Translated::Unchanged {
+            put_raw(&mut records, packet).unwrap();
+        }
+    }
+    records
+}
+
+fn native_records() -> Bytes {
+    let mut records = BytesMut::new();
+    for (_, body) in test_network().registry_data(ClientPacks::Unknown) {
+        write_record(
+            &mut records,
+            &EncodedBody::<ClientboundRegistryData>::new(body),
+        )
+        .unwrap();
+    }
+    let tags = EncodedBody::<ClientboundUpdateTags>::new(test_network().tags());
+    write_record(&mut records, &tags).unwrap();
+    records.freeze()
+}
+
+fn custom_registry() -> BytesMut {
+    let mut records = BytesMut::new();
+    let packet = ClientboundRegistryData {
+        registry: rl!("plugin:kit"),
+        entries: Vec::new(),
+    };
+    write_record(&mut records, &packet).unwrap();
+    records
+}
+
+fn older_profiles() -> impl Iterator<Item = &'static EndpointProfile> {
+    EndpointProfile::rows()
+        .iter()
+        .filter(|profile| profile.protocol() != EndpointProfile::NATIVE.protocol())
+}
+
+fn joining(profile: &'static EndpointProfile) -> Transform {
+    let mut joining = Selector::default().select(profile).unwrap();
+    let login = CAPTURE
+        .iter()
+        .find(|record| record.clientbound && record.state == LOGIN)
+        .unwrap();
+    let before_the_registries = CAPTURE
+        .iter()
+        .filter(|record| record.clientbound && record.state == CONFIGURATION)
+        .take_while(|record| split(&record.packet).0 != ClientboundRegistryData::ID);
+    for record in iter::once(login).chain(before_the_registries) {
+        joining
+            .outbound(
+                &record.packet,
+                &mut BytesMut::new(),
+                &mut TranslationBuffers::default(),
+            )
+            .unwrap();
+    }
+    joining
+}
+
+#[test]
+fn a_prepared_configuration_is_what_each_packet_translates_to() {
+    let native = native_records();
+    let mut prepared = PreparedConfiguration::new(native.clone());
+
+    for profile in older_profiles() {
+        let joining = joining(profile);
+        let mut after_a_registry = joining.clone();
+        send(&mut after_a_registry, &custom_registry());
+        let mut configured_before = joining.clone();
+        send(&mut configured_before, &native);
+        for (join, start) in [
+            ("first", &joining),
+            ("second", &joining),
+            ("after a registry of a plugin", &after_a_registry),
+            ("repeated", &configured_before),
+        ] {
+            let mut by_packet = start.clone();
+            let records = send(&mut by_packet, &native);
+            let expected = configured(by_packet, &records);
+            let mut installed = start.clone();
+            let records = prepared.install(&mut installed).unwrap();
+            assert!(
+                configured(installed, &records) == expected,
+                "{} join of protocol {}",
+                join,
+                profile.protocol()
+            );
+        }
+    }
+}
+
+#[test]
+fn two_joins_of_one_version_share_the_prepared_records() {
+    let mut prepared = PreparedConfiguration::new(native_records());
+    for profile in older_profiles() {
+        let joining = joining(profile);
+        let [first, second] =
+            [(); 2].map(|()| prepared.install(&mut joining.clone()).unwrap().as_ptr());
+        assert_eq!(first, second, "protocol {}", profile.protocol());
+    }
+}

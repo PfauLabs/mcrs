@@ -1,6 +1,6 @@
 use alloc::collections::BTreeMap;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub(crate) mounts: BTreeMap<i32, Mount>,
     pub(crate) carts: BTreeMap<i32, i32>,
@@ -8,13 +8,13 @@ pub struct State {
     pub(crate) uncertain_cursor: Option<i32>,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Mount {
     pub(crate) flags: u8,
     pub(crate) saddled: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct HeldOrb {
     pub(crate) entity: i32,
     pub(crate) position: [u8; 24],

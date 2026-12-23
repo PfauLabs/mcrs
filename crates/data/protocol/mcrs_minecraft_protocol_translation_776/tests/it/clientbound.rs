@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
@@ -59,14 +59,10 @@ fn translate_on(
     )
     .unwrap();
     let mut records = Vec::new();
-    let mut rest = buf.as_slice();
-    while !rest.is_empty() {
-        let (length, tail) = rest.split_at(4);
-        let length = u32::from_be_bytes(length.try_into().unwrap()) as usize;
-        let (mut packet, tail) = tail.split_at(length);
+    for packet in record_packets(&buf) {
+        let mut packet = packet.unwrap();
         let id = VarInt::decode(&mut packet).unwrap().0;
         records.push((id, packet.to_vec()));
-        rest = tail;
     }
     (translated, records)
 }

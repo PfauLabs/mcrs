@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_protocol::{Encode, VarInt};
-use mcrs_minecraft_registries::{CurrentRegistries, Registries};
-use mcrs_minecraft_registry_fixtures::{ClientPacks, sent_by, test_packs, test_registries};
+use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries, Registries};
+use mcrs_minecraft_registry_fixtures::{sent_by, test_packs, test_registries};
 use mcrs_minecraft_registry_receive::Received;
 use mcrs_minecraft_resource::{RegistryValue, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;

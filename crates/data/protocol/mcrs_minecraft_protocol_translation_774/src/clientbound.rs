@@ -69,9 +69,9 @@ pub(crate) fn add_entity_packet(
 }
 
 fn note_spectator(c: &mut Ctx<'_, State>, spectator: bool) {
-    let facts = &mut c.session.reader_facts;
-    if facts.get().spectator != spectator {
-        facts.edit().spectator = spectator;
+    let known = &mut c.session.spectator;
+    if *known.get() != spectator {
+        *known.edit() = spectator;
     }
 }
 
@@ -94,7 +94,7 @@ pub(crate) fn set_time(
     let mut input = frame.body;
     let game_time = i64::decode(&mut input).map_err(|_| MALFORMED)?;
     let clocks = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let session_clock = session.writer_facts.get().clock;
+    let session_clock = session.registries.writer.get().clock;
     let clock = &mut c.state.world_clock;
     for _ in 0..clocks {
         let id = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;

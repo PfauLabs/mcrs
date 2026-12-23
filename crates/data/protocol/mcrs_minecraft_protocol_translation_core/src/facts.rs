@@ -1,17 +1,24 @@
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
+use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
+use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode, Error, VarInt};
 
 use crate::records::seal;
-use crate::translate_error::TranslateError;
+use crate::translate_error::{MALFORMED, TranslateError};
 
 pub const FACT_RECORD: i32 = i32::MIN;
 
-#[derive(Clone, Debug, Default)]
+const DIMENSION_TYPE: &str = "minecraft:dimension_type";
+const MIN_Y: &str = "min_y";
+const HEIGHT: &str = "height";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tracked<T> {
     value: T,
     version: u32,
@@ -34,18 +41,28 @@ impl<T> Tracked<T> {
         self.published == self.version
     }
 
-    fn unpublished(&mut self) -> Option<&T> {
-        if self.published == self.version {
+    pub(crate) fn unpublished(&mut self) -> Option<&T> {
+        if self.is_published() {
             return None;
         }
+        Some(self.mark_published())
+    }
+
+    pub(crate) fn mark_published(&mut self) -> &T {
         self.published = self.version;
-        Some(&self.value)
+        &self.value
     }
 }
 
 impl<T: for<'a> Decode<'a>> Tracked<T> {
     pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        self.value = decoded(body)?;
+        let mut input = body;
+        self.decode_from(&mut input)?;
+        finish(input)
+    }
+
+    pub(crate) fn decode_from(&mut self, input: &mut &[u8]) -> Result<(), TranslateError> {
+        self.value = T::decode(input).map_err(|_| TranslateError::Internal)?;
         Ok(())
     }
 }
@@ -70,9 +87,36 @@ pub struct WriterFacts {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ReaderFacts {
-    pub registry_keys: Vec<RegistryKeys>,
-    pub spectator: bool,
+pub struct RegistryFacts {
+    pub min_y: Vec<Option<i32>>,
+    pub height: Vec<Option<i32>>,
+    pub biome_count: Option<usize>,
+    pub synced: HashMap<i32, HashSet<String>>,
+    pub writer: Tracked<WriterFacts>,
+    pub keys: Tracked<Vec<RegistryKeys>>,
+}
+
+impl RegistryFacts {
+    pub fn read_dimension_types(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+        let mut name = body;
+        if <&str>::decode(&mut name).map_err(|_| MALFORMED)? != DIMENSION_TYPE {
+            return Ok(());
+        }
+        let mut input = body;
+        let data = ClientboundRegistryData::decode(&mut input).map_err(|_| MALFORMED)?;
+        let int = |key| {
+            data.entries
+                .iter()
+                .map(|entry| {
+                    let tag = entry.data.as_deref().ok_or(MALFORMED)?;
+                    Ok(NbtTag::extract_compound(tag).and_then(|body| body.get_int(key)))
+                })
+                .collect::<Result<_, TranslateError>>()
+        };
+        self.min_y = int(MIN_Y)?;
+        self.height = int(HEIGHT)?;
+        Ok(())
+    }
 }
 
 impl Tracked<WriterFacts> {
@@ -94,26 +138,12 @@ impl Tracked<WriterFacts> {
     }
 }
 
-impl Tracked<ReaderFacts> {
-    pub fn take(&mut self) -> Option<Result<Bytes, TranslateError>> {
-        let facts = self.unpublished()?;
-        let mut out = BytesMut::new();
-        Some(
-            facts
-                .encode((&mut out).writer())
-                .map(|()| out.freeze())
-                .map_err(|_| TranslateError::Internal),
-        )
+pub(crate) fn finish(input: &[u8]) -> Result<(), TranslateError> {
+    if input.is_empty() {
+        Ok(())
+    } else {
+        Err(TranslateError::Internal)
     }
-}
-
-fn decoded<T: for<'a> Decode<'a>>(body: &[u8]) -> Result<T, TranslateError> {
-    let mut input = body;
-    let value = T::decode(&mut input).map_err(|_| TranslateError::Internal)?;
-    if !input.is_empty() {
-        return Err(TranslateError::Internal);
-    }
-    Ok(value)
 }
 
 const HOLDER_ID_RANGE: &str = "a holder id is out of the VarInt range";
@@ -170,22 +200,6 @@ impl Decode<'_> for WriterFacts {
         Ok(Self {
             holder_ids: Vec::decode(r)?,
             clock: VarInt::decode(r)?.0,
-        })
-    }
-}
-
-impl Encode for ReaderFacts {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.registry_keys.encode(&mut w)?;
-        self.spectator.encode(w)
-    }
-}
-
-impl Decode<'_> for ReaderFacts {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
-        Ok(Self {
-            registry_keys: Vec::decode(r)?,
-            spectator: bool::decode(r)?,
         })
     }
 }
