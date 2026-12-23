@@ -409,7 +409,14 @@ pub(crate) fn land_viewed_columns(
             }
         }
     }
-    encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
+    encode_ready(
+        &mut taken,
+        direct_bits,
+        &blocks,
+        light,
+        &mut streams,
+        &mut versions,
+    );
 }
 
 fn take_unproduced_columns(
@@ -619,6 +626,7 @@ fn encode_ready(
     direct_bits: DirectBits,
     blocks: &Blocks,
     light: StoredLight,
+    streams: &mut ColumnStreams,
     versions: &mut MessageWriter<ColumnVersion>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
@@ -641,13 +649,18 @@ fn encode_ready(
         }
         None => encode_all(0, columns),
     }
-    versions.write_batch(ready.drain(..).filter_map(|ready| {
-        Some(ColumnVersion {
-            column: ready.column,
-            subscription: ready.subscription,
-            packet: ready.packet?,
-        })
-    }));
+    for ready in ready.drain(..) {
+        match ready.packet {
+            Some(packet) => {
+                versions.write(ColumnVersion {
+                    column: ready.column,
+                    subscription: ready.subscription,
+                    packet,
+                });
+            }
+            None => streams.set(ready.column, Pending::Unavailable),
+        }
+    }
 }
 
 #[cfg_attr(
@@ -698,7 +711,14 @@ fn publish_ready_columns(
             column_trace::mark(traces.as_deref(), column, ColumnStage::Sent);
             taken.extend(streams.send(column, stored, light, &mut changes));
         }
-        encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
+        encode_ready(
+            &mut taken,
+            direct_bits,
+            &blocks,
+            light,
+            &mut streams,
+            &mut versions,
+        );
     }
 }
 

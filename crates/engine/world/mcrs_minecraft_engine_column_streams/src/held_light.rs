@@ -15,8 +15,8 @@ pub(crate) struct HeldLight {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct HeldRow {
-    block: Option<LightStorage>,
-    sky: Option<LightStorage>,
+    block: LightStorage,
+    sky: LightStorage,
 }
 
 impl HeldLight {
@@ -27,8 +27,16 @@ impl HeldLight {
                 .sections
                 .iter()
                 .map(|section| HeldRow {
-                    block: section.block_light.as_ref().map(|light| light.0.clone()),
-                    sky: section.sky_light.as_ref().map(|light| light.0.clone()),
+                    block: section
+                        .block_light
+                        .as_ref()
+                        .map(|light| light.0.clone())
+                        .unwrap_or_default(),
+                    sky: section
+                        .sky_light
+                        .as_ref()
+                        .map(|light| light.0.clone())
+                        .unwrap_or_default(),
                 })
                 .collect(),
         }
@@ -47,10 +55,10 @@ impl HeldLight {
             LightLayer::Block => &mut row.block,
             LightLayer::Sky => &mut row.sky,
         };
-        if held.as_ref() == Some(light) {
+        if held == light {
             return false;
         }
-        *held = Some(light.clone());
+        *held = light.clone();
         true
     }
 }
