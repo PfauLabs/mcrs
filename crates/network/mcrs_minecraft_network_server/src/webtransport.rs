@@ -95,7 +95,7 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
     endpoint: Endpoint<Server>,
     outcomes: watch::Sender<AcceptOutcomes>,
 ) {
-    let gate = AcceptGate::new();
+    let mut gate = AcceptGate::new();
 
     loop {
         let Some(slot) = gate.handshake_slot().await else {

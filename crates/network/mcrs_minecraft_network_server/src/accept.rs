@@ -8,12 +8,12 @@ use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::SockRef;
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::io::AsyncRead;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
-use tokio::time::timeout;
+use tokio::task::JoinSet;
+use tokio::time::timeout_at;
 use tracing::{error, info, warn};
 
 pub(crate) const SEND_BUFFER_BYTES: usize = 512 * 1024;
@@ -62,22 +62,16 @@ pub(crate) struct AcceptSettings {
 }
 
 pub(crate) struct AcceptGate {
-    buckets: Mutex<Buckets>,
-    handshakes: Arc<Semaphore>,
-}
-
-struct Buckets {
     per_ip: HashMap<IpAddr, TokenBucket>,
     last_sweep: Instant,
+    handshakes: Arc<Semaphore>,
 }
 
 impl AcceptGate {
     pub(crate) fn new() -> Self {
         Self {
-            buckets: Mutex::new(Buckets {
-                per_ip: HashMap::new(),
-                last_sweep: Instant::now(),
-            }),
+            per_ip: HashMap::new(),
+            last_sweep: Instant::now(),
             handshakes: Arc::new(Semaphore::new(GLOBAL_HANDSHAKE_CAP)),
         }
     }
@@ -86,21 +80,19 @@ impl AcceptGate {
         self.handshakes.clone().acquire_owned().await.ok()
     }
 
-    pub(crate) fn admit(&self, ip: IpAddr) -> bool {
-        let mut buckets = self.buckets.lock().unwrap_or_else(PoisonError::into_inner);
-        if buckets.last_sweep.elapsed() >= BUCKET_REFILL_PERIOD {
-            buckets
-                .per_ip
+    pub(crate) fn admit(&mut self, ip: IpAddr) -> bool {
+        if self.last_sweep.elapsed() >= BUCKET_REFILL_PERIOD {
+            self.per_ip
                 .retain(|_, bucket| !bucket.is_full(ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC));
-            if buckets.per_ip.capacity() > 4 * buckets.per_ip.len() {
-                buckets.per_ip.shrink_to_fit();
+            if self.per_ip.capacity() > 4 * self.per_ip.len() {
+                self.per_ip.shrink_to_fit();
             }
-            buckets.last_sweep = Instant::now();
+            self.last_sweep = Instant::now();
         }
         if ip.is_loopback() {
             return true;
         }
-        let bucket = buckets
+        let bucket = self
             .per_ip
             .entry(ip)
             .or_insert_with(|| TokenBucket::new(ACCEPT_BUCKET_CAP));
@@ -111,6 +103,16 @@ impl AcceptGate {
         admitted
     }
 }
+
+struct Arrival {
+    socket: TcpStream,
+    address: SocketAddr,
+    upstream: Option<Upstream>,
+    slot: OwnedSemaphorePermit,
+    deadline: tokio::time::Instant,
+}
+
+type ProxyHeader = Result<Option<SocketAddr>, AcceptOutcome>;
 
 pub(crate) async fn start_accept_loop<X: TransformSelector>(
     accept: AcceptSettings,
@@ -123,80 +125,140 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
         Err(e) => error!("Failed to read the listener address: {}", e),
     }
 
-    let gate = Arc::new(AcceptGate::new());
-    let per_ip_limit = accept.per_ip_limit;
+    let mut gate = AcceptGate::new();
+    let mut headers: JoinSet<(Arrival, ProxyHeader)> = JoinSet::new();
 
     loop {
-        let Some(slot) = gate.handshake_slot().await else {
-            return;
-        };
-        match listener.accept().await {
-            Ok((mut socket, socket_addr)) => {
-                let upstream = Upstream::of(socket_addr.ip(), &accept.upstreams).copied();
-                if upstream.is_none() && per_ip_limit && !gate.admit(socket_addr.ip()) {
-                    count(&outcomes, AcceptOutcome::RateLimited);
+        let (arrival, client) = tokio::select! {
+            accepted = next_arrival(&gate, &listener, &accept.upstreams) => match accepted {
+                Some(Ok(arrival)) => {
+                    let address = arrival.address;
+                    let client = match arrival.upstream {
+                        Some(upstream) if upstream.proxy_header => {
+                            headers.spawn(read_client(arrival));
+                            continue;
+                        }
+                        Some(_) => Ok(Peer::BehindProxy(address)),
+                        None => known_client(&mut gate, address, accept.per_ip_limit),
+                    };
+                    (arrival, client)
+                }
+                Some(Err(e)) => {
+                    error!("Failed to accept connection: {}", e);
+                    count(&outcomes, AcceptOutcome::NotAccepted);
+                    tokio::time::sleep(Duration::from_secs(1)).await;
                     continue;
                 }
-                let intent = intent.clone();
-                let gate = gate.clone();
-                let outcomes = outcomes.clone();
-                tokio::spawn(async move {
-                    let _slot = slot;
-                    let connection = async {
-                        let peer = match upstream {
-                            None => Ok(Peer::Known(socket_addr)),
-                            Some(upstream) if upstream.proxy_header => {
-                                client_behind_proxy(&mut socket, socket_addr, &gate, per_ip_limit)
-                                    .await
-                            }
-                            Some(_) => Ok(Peer::BehindProxy(socket_addr)),
-                        };
-                        let hook = upstream.and_then(|upstream| upstream.frame_hook);
-                        match peer {
-                            Ok(peer) => handle_connection(intent, socket, peer, hook).await,
-                            Err(outcome) => outcome,
-                        }
-                    };
-                    let outcome = timeout(HANDLE_CONNECTION_TIMEOUT, connection)
-                        .await
-                        .unwrap_or_else(|e| {
-                            warn!("{} Failed to handle connection: {}", socket_addr, e);
-                            AcceptOutcome::TimedOut
-                        });
-                    count(&outcomes, outcome);
-                });
+                None => return,
+            },
+            Some(read) = headers.join_next() => match read {
+                Ok((arrival, header)) => {
+                    let client = client_of(&mut gate, arrival.address, header, accept.per_ip_limit);
+                    (arrival, client)
+                }
+                Err(e) => {
+                    error!("The read of a PROXY header stopped: {}", e);
+                    count(&outcomes, AcceptOutcome::Failed);
+                    continue;
+                }
+            },
+        };
+        match client {
+            Ok(client) => {
+                tokio::spawn(shake_hands(
+                    intent.clone(),
+                    arrival,
+                    client,
+                    outcomes.clone(),
+                ));
             }
-            Err(e) => {
-                error!("Failed to accept connection: {}", e);
-                count(&outcomes, AcceptOutcome::NotAccepted);
-                tokio::time::sleep(Duration::from_secs(1)).await;
-            }
+            Err(outcome) => count(&outcomes, outcome),
         }
     }
 }
 
-async fn client_behind_proxy<R: AsyncRead + Unpin>(
-    socket: &mut R,
-    socket_addr: SocketAddr,
+async fn next_arrival(
     gate: &AcceptGate,
-    per_ip_limit: bool,
-) -> Result<Peer, AcceptOutcome> {
-    match read_proxy_header(socket).await {
-        Ok(None) => Ok(Peer::BehindProxy(socket_addr)),
-        Ok(Some(client)) if per_ip_limit && !gate.admit(client.ip()) => {
-            Err(AcceptOutcome::RateLimited)
-        }
-        Ok(Some(client)) => Ok(Peer::Known(client)),
-        Err(e) => {
-            warn!("{socket_addr} sent no valid PROXY header: {e}");
+    listener: &TcpListener,
+    upstreams: &[Upstream],
+) -> Option<std::io::Result<Arrival>> {
+    let slot = gate.handshake_slot().await?;
+    let accepted = listener.accept().await;
+    Some(accepted.map(|(socket, address)| Arrival {
+        socket,
+        address,
+        upstream: Upstream::of(address.ip(), upstreams).copied(),
+        slot,
+        deadline: tokio::time::Instant::now() + HANDLE_CONNECTION_TIMEOUT,
+    }))
+}
+
+async fn read_client(mut arrival: Arrival) -> (Arrival, ProxyHeader) {
+    let read = read_proxy_header(&mut arrival.socket);
+    let header = match timeout_at(arrival.deadline, read).await {
+        Ok(Ok(client)) => Ok(client),
+        Ok(Err(e)) => {
+            warn!("{} sent no valid PROXY header: {e}", arrival.address);
             Err(AcceptOutcome::BadProxyHeader)
         }
+        Err(e) => {
+            warn!("{} sent no PROXY header in time: {e}", arrival.address);
+            Err(AcceptOutcome::TimedOut)
+        }
+    };
+    (arrival, header)
+}
+
+fn client_of(
+    gate: &mut AcceptGate,
+    proxy: SocketAddr,
+    header: ProxyHeader,
+    per_ip_limit: bool,
+) -> Result<Peer, AcceptOutcome> {
+    match header? {
+        None => Ok(Peer::BehindProxy(proxy)),
+        Some(client) => known_client(gate, client, per_ip_limit),
     }
+}
+
+fn known_client(
+    gate: &mut AcceptGate,
+    client: SocketAddr,
+    per_ip_limit: bool,
+) -> Result<Peer, AcceptOutcome> {
+    if per_ip_limit && !gate.admit(client.ip()) {
+        return Err(AcceptOutcome::RateLimited);
+    }
+    Ok(Peer::Known(client))
+}
+
+async fn shake_hands<X: TransformSelector>(
+    intent: IntentSettings<X>,
+    arrival: Arrival,
+    client: Peer,
+    outcomes: watch::Sender<AcceptOutcomes>,
+) {
+    let Arrival {
+        socket,
+        address,
+        upstream,
+        slot,
+        deadline,
+    } = arrival;
+    let hook = upstream.and_then(|upstream| upstream.frame_hook);
+    let outcome = timeout_at(deadline, handle_connection(intent, socket, client, hook))
+        .await
+        .unwrap_or_else(|e| {
+            warn!("{} Failed to handle connection: {}", address, e);
+            AcceptOutcome::TimedOut
+        });
+    count(&outcomes, outcome);
+    drop(slot);
 }
 
 async fn handle_connection<X: TransformSelector>(
     intent: IntentSettings<X>,
-    stream: tokio::net::TcpStream,
+    stream: TcpStream,
     peer: Peer,
     frame_hook: Option<FrameHook>,
 ) -> AcceptOutcome {
@@ -224,34 +286,24 @@ mod tests {
 
     #[test]
     fn buckets_full_again_are_dropped_after_a_refill_period() {
-        let gate = AcceptGate::new();
+        let mut gate = AcceptGate::new();
         for i in 0..100 {
             gate.admit(IpAddr::V4(Ipv4Addr::new(10, 0, 0, i)));
         }
-        assert_eq!(gate.buckets.lock().unwrap().per_ip.len(), 100);
+        assert_eq!(gate.per_ip.len(), 100);
 
         let earlier = Instant::now() - BUCKET_REFILL_PERIOD;
         let drained = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 0));
-        {
-            let mut buckets = gate.buckets.lock().unwrap();
-            buckets.last_sweep = earlier;
-            for bucket in buckets.per_ip.values_mut() {
-                bucket.last_refill = earlier;
-            }
-            let bucket = buckets.per_ip.get_mut(&drained).unwrap();
-            bucket.tokens = 0.0;
-            bucket.last_refill = Instant::now();
+        gate.last_sweep = earlier;
+        for bucket in gate.per_ip.values_mut() {
+            bucket.last_refill = earlier;
         }
+        let bucket = gate.per_ip.get_mut(&drained).unwrap();
+        bucket.tokens = 0.0;
+        bucket.last_refill = Instant::now();
 
         gate.admit(IpAddr::V4(Ipv4Addr::new(10, 0, 1, 0)));
-        let mut kept: Vec<_> = gate
-            .buckets
-            .lock()
-            .unwrap()
-            .per_ip
-            .keys()
-            .copied()
-            .collect();
+        let mut kept: Vec<_> = gate.per_ip.keys().copied().collect();
         kept.sort();
         assert_eq!(kept, [drained, IpAddr::V4(Ipv4Addr::new(10, 0, 1, 0))]);
     }
@@ -261,20 +313,18 @@ mod tests {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .unwrap();
-        let client = |header: &[u8], gate: &AcceptGate, per_ip_limit: bool| {
+        let client = |header: &[u8], gate: &mut AcceptGate, per_ip_limit: bool| {
             let upstream = "198.51.100.1:40000".parse().unwrap();
-            runtime.block_on(client_behind_proxy(
-                &mut &header[..],
-                upstream,
-                gate,
-                per_ip_limit,
-            ))
+            let header = runtime
+                .block_on(read_proxy_header(&mut &header[..]))
+                .unwrap();
+            client_of(gate, upstream, Ok(header), per_ip_limit)
         };
         let header =
             |source: &str| format!("PROXY TCP4 {source} 192.0.2.10 51234 25565\r\n").into_bytes();
-        let gate = AcceptGate::new();
+        let mut gate = AcceptGate::new();
         let drained: IpAddr = "203.0.113.7".parse().unwrap();
-        gate.buckets.lock().unwrap().per_ip.insert(
+        gate.per_ip.insert(
             drained,
             TokenBucket {
                 tokens: 0.0,
@@ -283,29 +333,22 @@ mod tests {
         );
 
         assert_eq!(
-            client(&header("203.0.113.7"), &gate, true),
+            client(&header("203.0.113.7"), &mut gate, true),
             Err(AcceptOutcome::RateLimited)
         );
         assert_eq!(
-            client(&header("203.0.113.7"), &gate, false),
+            client(&header("203.0.113.7"), &mut gate, false),
             Ok(Peer::Known("203.0.113.7:51234".parse().unwrap()))
         );
         assert_eq!(
-            client(&header("203.0.113.8"), &gate, true),
+            client(&header("203.0.113.8"), &mut gate, true),
             Ok(Peer::Known("203.0.113.8:51234".parse().unwrap()))
         );
         assert_eq!(
-            client(b"\r\n\r\n\0\r\nQUIT\n\x20\x00\x00\x00", &gate, true),
+            client(b"\r\n\r\n\0\r\nQUIT\n\x20\x00\x00\x00", &mut gate, true),
             Ok(Peer::BehindProxy("198.51.100.1:40000".parse().unwrap()))
         );
-        let mut charged: Vec<_> = gate
-            .buckets
-            .lock()
-            .unwrap()
-            .per_ip
-            .keys()
-            .copied()
-            .collect();
+        let mut charged: Vec<_> = gate.per_ip.keys().copied().collect();
         charged.sort();
         assert_eq!(charged, [drained, "203.0.113.8".parse::<IpAddr>().unwrap()]);
     }
