@@ -8,6 +8,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut};
+use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network_server::{ForwardingRefusal, ForwardingSecret, forwarding_query};
@@ -327,12 +328,13 @@ pub(crate) fn on_login_accepted(
         return;
     }
 
-    let host_anchor = commands
-        .spawn((profile.clone(), SessionBundle::new(session_counter.next())))
-        .id();
+    let session = (profile.clone(), SessionBundle::new(session_counter.next()));
     commands
         .entity(connection_entity)
-        .insert(HostAnchorRef(host_anchor));
+        .queue_silenced(move |mut connection: EntityWorldMut| {
+            let host_anchor = connection.world_scope(|world| world.spawn(session).id());
+            connection.insert(HostAnchorRef(host_anchor));
+        });
 }
 
 #[cfg(test)]
