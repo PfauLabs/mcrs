@@ -4,9 +4,7 @@ use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::native::{
-    Download, FIRST_BACKOFF, candidates, download_dir, home, locate, read_counting,
-};
+use crate::native::{Download, FIRST_BACKOFF, candidates, download_dir, locate, read_counting};
 use crate::schedule::WORKERS;
 use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, lock, verify};
 use mcrs_minecraft_lang::{EN_US, Language};
@@ -52,14 +50,14 @@ pub fn vanilla_data(
 )]
 fn cache_dir() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
-    return home().map(|home| home.join("Library/Caches/mcrs"));
+    return std::env::home_dir().map(|home| home.join("Library/Caches/mcrs"));
     #[cfg(windows)]
     return std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("mcrs"));
     #[cfg(not(any(target_os = "macos", windows)))]
     return std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .filter(|dir| dir.is_absolute())
-        .or_else(|| home().map(|home| home.join(".cache")))
+        .or_else(|| std::env::home_dir().map(|home| home.join(".cache")))
         .map(|dir| dir.join("mcrs"));
 }
 

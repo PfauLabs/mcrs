@@ -20,10 +20,6 @@ const OBJECT_ATTEMPTS: u32 = 4;
 const MIN_BODY_RATE: u64 = 128 << 10;
 const MIN_BODY_TIMEOUT: Duration = Duration::from_secs(30);
 
-pub(crate) fn home() -> Option<PathBuf> {
-    std::env::home_dir()
-}
-
 #[cfg_attr(
     windows,
     expect(
@@ -33,11 +29,11 @@ pub(crate) fn home() -> Option<PathBuf> {
 )]
 pub fn official_dir() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
-    return home().map(|home| home.join("Library/Application Support/minecraft"));
+    return std::env::home_dir().map(|home| home.join("Library/Application Support/minecraft"));
     #[cfg(windows)]
     return std::env::var_os("APPDATA").map(|data| PathBuf::from(data).join(".minecraft"));
     #[cfg(not(any(target_os = "macos", windows)))]
-    return home().map(|home| home.join(".minecraft"));
+    return std::env::home_dir().map(|home| home.join(".minecraft"));
 }
 
 pub(crate) fn download_dir() -> Result<PathBuf, VanillaDataError> {
@@ -59,7 +55,7 @@ pub fn candidates() -> Vec<PathBuf> {
 
 #[cfg(target_os = "macos")]
 fn third_party_launcher_jars(id: &str, installed: &str) -> Vec<PathBuf> {
-    let Some(home) = home() else {
+    let Some(home) = std::env::home_dir() else {
         return Vec::new();
     };
     let support = home.join("Library/Application Support");
@@ -761,7 +757,7 @@ fn write_at(file: &File, mut bytes: &[u8], mut at: u64) -> std::io::Result<()> {
     use std::os::windows::fs::FileExt;
     while !bytes.is_empty() {
         let written = file.seek_write(bytes, at)?;
-        bytes = &bytes[written..];
+        bytes = bytes.get(written..).unwrap_or_default();
         at += written as u64;
     }
     Ok(())
@@ -775,7 +771,9 @@ fn read_at(file: &File, mut bytes: &mut [u8], mut at: u64) -> std::io::Result<()
         if read == 0 {
             return Err(std::io::ErrorKind::UnexpectedEof.into());
         }
-        bytes = &mut bytes[read..];
+        bytes = std::mem::take(&mut bytes)
+            .get_mut(read..)
+            .unwrap_or_default();
         at += read as u64;
     }
     Ok(())
