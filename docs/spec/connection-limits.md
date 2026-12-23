@@ -25,7 +25,8 @@ can see. It does not prescribe an architecture.
   address is the IPv4 address in its last 32 bits (PXP-CFG-002).
 - **Loopback address**: an address in `127.0.0.0/8`, or `::1`.
 - **Verification**: step 1 of `login.md`, LOGIN-SEQ-002. The server knows the profile and the
-  client address of the login. It has not sent `login_finished`.
+  client address of the login. It has not sent `login_finished`. LOGIN-SEQ-007 states the moment
+  of verification. It can be between two ticks.
 - **Joined connection**: a connection that passed each check of verification. It stays a joined
   connection until it closes. This includes a connection that waits for the departure of an older
   session (LOGIN-SEQ-002, step 3), a connection in CONFIGURATION and a connection in PLAY.
@@ -106,11 +107,15 @@ refusal with its reason. A login that passes all checks continues with step 2 of
 - **Behavior:** the checks use the client address after the forwarding answer. A forwarded login
   thus gets the checks with the address of the player, not the address of the proxy.
 - **Behavior:** the checks of rows 2 to 4 apply also to a login with the transfer intent.
+- **Behavior:** the checks and their results are one unit (`login.md`, LOGIN-SEQ-007). The results
+  are the token that row 4 takes and the start of the joined connection. The server thus verifies
+  one login at a time.
 
 Provenance: `black_box_confirmed` for the whitelist before the player limit (`whitelist.md`,
 WL-JOIN-006). `design` for the address ban before the player limit: a ban reason tells
 the player more than a full server. `design` for rows 3 and 4: a limit that protects the server
-comes after the checks that tell the player why the player cannot join. Kind: semantic.
+comes after the checks that tell the player why the player cannot join. `design` for the unit: two
+logins must not both take the last slot or the last token. Kind: semantic.
 Confidence: high.
 
 ## 3. The player limit
@@ -131,7 +136,7 @@ Confidence: high.
   address has no exception.
 - **Behavior:** a player limit of `0` refuses each login.
 - **Postconditions:** the number of joined connections is never more than `M` after the check.
-  Two logins that the server verifies in the same tick count in the order of their verification.
+  Two logins that arrive together count in the order of their verification (LIM-JOIN-001).
 
 Provenance: `black_box_confirmed` for the key and the packet and for the English text (`assets/minecraft/lang/en_us.json` in the client jar). `design` for the
 count of joined connections and for the exception of the same profile id: see section 7. Kind:

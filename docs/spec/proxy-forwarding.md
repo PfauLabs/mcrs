@@ -336,14 +336,15 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 | 8 | serverbound | `login_acknowledged` | |
 
 - **Behavior:** after step 5, the backend continues with the verification of `login.md`,
-  LOGIN-SEQ-002, at its next tick.
+  LOGIN-SEQ-002. LOGIN-SEQ-007 of that document states the moment of each step.
 - **Behavior:** the cipher layer stays off. In 26.4, the backend sends no `apply_options`.
   The options of `login_finished` are as LOGIN-PKT-004 states for a login without the cipher
   layer.
 - **Behavior:** rows 1 to 6 are plain, uncompressed frames. The compression of rows 7 and 8 is
   as `login.md`, LOGIN-SEQ-003, states.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+Provenance: `source_suggested`, `design` for the moment of the verification (LOGIN-SEQ-007). Kind:
+wire. Confidence: medium.
 
 ## 8. Intentional deviations
 

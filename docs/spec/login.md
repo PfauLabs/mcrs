@@ -123,6 +123,9 @@ This document states only what a client, a server or a packet capture can see.
 - **Online player**: as `command-list.md` defines it.
 - **Tick**: one step of the server game loop. A server that is not overloaded runs
   20 ticks in one second.
+- **Unit**: a group of actions that the server does with no other action between them. No tick, no
+  command, no change of a list and no step of another connection comes inside a unit
+  (LOGIN-SEQ-007).
 
 ### 0.2 Wire types
 
@@ -662,8 +665,8 @@ Confidence: high.
 
 ### LOGIN-SEQ-002: Verification and the end of LOGIN
 
-- **Behavior:** after the server knows the profile, it does these steps at its
-  next tick:
+- **Behavior:** after the server knows the profile, it does these steps in this order.
+  LOGIN-SEQ-007 states the moment of each step:
   1. It checks whether the player can join: ban lists, the whitelist and the
      player limit. On a failure, it sends `login_disconnect` with the reason of
      that check, and closes the connection.
@@ -677,7 +680,9 @@ Confidence: high.
 - **Invariants:** the compression packet comes before `login_finished`. Step 3
   can put a delay between them.
 
-Provenance: `source_suggested`. Confidence: high.
+Provenance: `source_suggested` for the steps and their order, `design` for the moment
+(LOGIN-SEQ-007). Kind: wire for the order of the packets, semantic for the other lines.
+Confidence: high.
 
 ### LOGIN-SEQ-003: Offline login
 
@@ -782,6 +787,61 @@ Provenance: `documentation`, `source_suggested`. Confidence: high.
   verification of LOGIN-SEQ-002.
 
 Provenance: `source_suggested`. Confidence: high.
+
+### LOGIN-SEQ-007: Moment of the steps before the entry
+
+- **Observer:** the client, through the time between its packet and the answer. No client can see
+  whether a step occurs in a tick or between two ticks. A user of the library that adds a check to
+  a login or to an entry gets the call at the moment of the step.
+- **Behavior:** a step is ready when the step before it has ended and the server has its input. The
+  input is a packet that the server took from the connection, the answer to a has-joined request or
+  a result of a tick.
+- **Behavior:** the server can do a step that is ready at each moment, also between two ticks. It
+  starts the step at the latest in the next tick. This permission covers these steps:
+  - the forwarding query and the checks of its answer (`proxy-forwarding.md`, FWD-USE-003);
+  - the key exchange, the start of the has-joined request and the use of its answer;
+  - the steps 1 to 4 of LOGIN-SEQ-002, and the change to CONFIGURATION at `login_acknowledged`;
+  - the steps 1 to 4 of LOGIN-JOIN-001;
+  - the start of the spawn preparation and the read of the player file (LOGIN-JOIN-002, step 1);
+  - the steps 1 to 3 of LOGIN-JOIN-004, and the read of the player file for step 4.
+- **Behavior:** the permission also covers the answers of the STATUS state. `status.md` states no
+  tick for them.
+- **Behavior:** these actions must occur in a tick:
+  - the departure of the older player of LOGIN-SEQ-002, step 3, from the world. The `disconnect`
+    packet to that player and the close of its connection can come before that tick;
+  - the spawn placement (LOGIN-JOIN-002, step 2);
+  - each change of a column: the server adds a column to the world, applies its light and releases
+    it only in a tick. The read and the generation of the column data can run at each moment;
+  - the steps 4 and 5 of LOGIN-JOIN-004;
+  - the disconnect of the login timeout (LOGIN-OTH-004).
+- **Invariants:** the permission changes no order. The server handles the packets of one connection
+  in the order of their arrival. The order of the steps and the switch points of section 6 stay
+  exact.
+- **Invariants:** each of these groups of actions is one unit:
+  1. The checks of LOGIN-SEQ-002, step 1. On a success, the connection becomes a joined connection
+     (`connection-limits.md`, section 0.1), and an older player gets the disconnect of step 3. The
+     wait of step 3 and step 4 are not a part of the unit.
+  2. The checks of LOGIN-JOIN-006 and the decision that the player enters.
+- **Invariants:** between two ticks, a check reads the state after the last completed tick, with the
+  changes of each unit and each close of a connection after that tick. Two logins that arrive
+  together thus cannot take the same last slot or the same last token.
+- **Postconditions:** step 4 of LOGIN-JOIN-004 can come after unit 2, in a later tick. From the end of
+  unit 2, these events handle the player as an online player:
+  - a login or an entry with the same profile id;
+  - a ban;
+  - a change of the whitelist.
+- **Edge cases:** when such an event disconnects the player before step 4 of LOGIN-JOIN-004, the
+  packet is the `disconnect` of PLAY. LOGIN-JOIN-008 states the other results.
+- **Edge cases:** two logins with the same profile id can both pass unit 1 when no such player is
+  online. LOGIN-JOIN-006, row 1, refuses the second entry.
+- **Conformance:** a test must not depend on the moment of a step, or on the number of ticks between
+  two packets of a login. A parity test does not compare them.
+
+Provenance: `design`. Reason: a login is a sequence of answers, and a wait for a tick at each answer
+makes the join longer with no result for the player. The world changes only in a tick, so the world
+does not depend on the moment at which a result arrives. The vanilla server does the steps of
+LOGIN-SEQ-002 in its tick (`source_suggested`). No client can see this difference, so section 13 has
+no entry for it. Kind: unspecified for the moment, semantic for the other lines. Confidence: high.
 
 ## 6. Switch points
 
@@ -1580,6 +1640,8 @@ order of the steps, the wait and the entry to PLAY.
 - **Behavior:** the server can start the spawn preparation before the end of steps 1 to 4. No
   observer can see this start, so its time has the kind unspecified. The server sends
   `finish_configuration` only after the end of all the steps 1 to 5.
+- **Behavior:** LOGIN-SEQ-007 states the moment of each step. The server does not need to wait for a
+  tick before it sends the packets of a step.
 - **Behavior:** the server sends `keep_alive` in each step before step 6 (LOGIN-JOIN-005).
 
 Provenance: `source_suggested_black_box_confirmed` for the order: experiments LOGIN-JOIN-E1 and
@@ -1651,13 +1713,15 @@ a column. Kind: semantic. Confidence: medium.
   4. The server puts the player into the world, at the prepared position, dimension and rotation.
   5. The server sends `login` as the first PLAY packet. The other packets of a join follow it.
 - **Behavior:** no PLAY packet comes before `login`, with one exception: the `disconnect` packet
-  of LOGIN-JOIN-006, LOGIN-JOIN-007 or LOGIN-JOIN-008, or of a dimension that closes. A packet for all the players, for example a
-  chat message or a `player_info_update`, does not go to a connection before its `login`.
+  of LOGIN-SEQ-007, LOGIN-JOIN-006, LOGIN-JOIN-007 or LOGIN-JOIN-008, or of a dimension that
+  closes. A packet for all the players, for example a chat message or a `player_info_update`, does
+  not go to a connection before its `login`.
 - **Behavior:** the first `player_position` after `login` holds the prepared position.
 - **Behavior:** the other data of the player, for example the inventory, is the content of the
-  player file at step 4, not at the spawn preparation. Another connection of the same player can
-  enter and leave between the two. A stale inventory would then double the items. The prepared
-  position, dimension and rotation replace those of the player file.
+  player file after the checks of step 3, not at the spawn preparation. Another connection of the
+  same player can enter and leave between the spawn preparation and step 3. A stale inventory would
+  then double the items. After step 3, no other session of the same player can write the file before
+  step 4. The prepared position, dimension and rotation replace those of the player file.
 - **Behavior:** the player becomes an online player in step 4. Before step 4, the player list, the
   join message, the player count of the status and the selectors do not include it.
 - **Behavior:** the server does not find the position again in step 4. A change of these values
@@ -1717,7 +1781,8 @@ timer in the spawn preparation. Kind: semantic. Confidence: high.
 - **Observer:** a player, through the text of the disconnect screen.
 - **Behavior:** LOGIN-SEQ-002 does the checks of a login. CONFIGURATION can be long, and the lists
   can change in that time. The server thus does these checks again after it receives
-  `finish_configuration` from the client. The first check that fails refuses the player.
+  `finish_configuration` from the client. The first check that fails refuses the player. The checks
+  are a part of unit 2 of LOGIN-SEQ-007.
 
 | # | The player is refused when | Reason |
 |---|----------------------------|--------|
