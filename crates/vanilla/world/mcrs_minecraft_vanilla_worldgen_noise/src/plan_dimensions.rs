@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use bevy_app::AppExit;
-use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, Resource};
+use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, ResMut, Resource};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -25,13 +25,18 @@ pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionWorldgen>);
 pub(crate) fn build_dimension_plans(
     mut commands: Commands,
     (dimensions, list): (Res<DimensionGenerators>, Res<DimensionList>),
-    templates: Res<WorldgenTemplates>,
+    templates: Option<ResMut<WorldgenTemplates>>,
     seed: Res<WorldSeed>,
     (blocks, predicates): (Res<Blocks>, Option<Res<BlockHeightmapPredicates>>),
     registries: Res<CurrentRegistries>,
     mut exit: MessageWriter<AppExit>,
     mut next_build: Local<RouterBuild>,
 ) {
+    let Some(mut templates) = templates else {
+        error!("the structure templates were already handed to an earlier build of the plans");
+        exit.write(AppExit::error());
+        return;
+    };
     let Some(predicates) = predicates else {
         for key in list.keys().iter() {
             error!(dimension = %key.location(), "no heightmap predicates for this dimension; it will generate nothing");
@@ -39,10 +44,12 @@ pub(crate) fn build_dimension_plans(
         commands.insert_resource(DimensionPlans::default());
         return;
     };
+    let templates = std::mem::take(&mut templates.0);
+    commands.remove_resource::<WorldgenTemplates>();
     let tables = match WorldTables::build(WorldgenInputs {
         registries: &registries,
         blocks: &blocks,
-        templates: templates.0.clone(),
+        templates,
     }) {
         Ok(tables) => tables,
         Err(error) => {
