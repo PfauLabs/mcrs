@@ -24,7 +24,8 @@ use mcrs_minecraft_engine_channel::{
 };
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
-    ColumnProduction, ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput, GenerationWant,
+    ColumnProduction, ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput, GenerationAnswer,
+    GenerationWant,
 };
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange, GameRules};
 use mcrs_minecraft_engine_dimension::{DimensionLabel, RunningDimensions};
@@ -72,7 +73,7 @@ pub struct DimInput {
     pub(crate) entity_id_grant: Option<EntityIdRange>,
     pub(crate) column_requests: Vec<ColumnRequest>,
     pub(crate) store_answers: Vec<ColumnStoreOutput>,
-    pub(crate) generated_answers: Vec<ColumnStoreOutput>,
+    pub(crate) generated_answers: Vec<GenerationAnswer>,
 }
 
 #[derive(Default)]

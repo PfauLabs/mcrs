@@ -3,7 +3,7 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
     Commands, Component, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
-use mcrs_engine_store::StoreOutput;
+use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_section::{
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
+use crate::column_generation::{GenerationAnswer, GenerationOutcome};
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnOrigin;
 use crate::column_store::{ColumnRead, ColumnStoreLink, FetchedAnswer, ReadFrom};
@@ -99,24 +100,7 @@ pub(crate) fn land_stored_columns(
 ) {
     let (dim, section_index, simulation) = dim.into_inner();
     let section_index = section_index.into_inner();
-    while let Some(answer) = store.next_answer() {
-        let (column, found) = match answer {
-            StoreOutput::Found { key, chunk } => (key, Some(chunk)),
-            StoreOutput::Missing { key } => {
-                if store.read_generated(key) {
-                    continue;
-                }
-                (key, None)
-            }
-            StoreOutput::Unreadable { key } => {
-                store.await_retry(key);
-                continue;
-            }
-            StoreOutput::Failed { key } => {
-                refuse_column(&mut store, &production, key, &mut stages);
-                continue;
-            }
-        };
+    while let Some((column, found)) = next_read(&mut store, &production, &mut stages) {
         let Some(read) = store.take_read(column) else {
             continue;
         };
@@ -166,6 +150,38 @@ pub(crate) fn land_stored_columns(
     }
 }
 
+fn next_read(
+    store: &mut ColumnStoreLink,
+    production: &ColumnProduction,
+    stages: &mut SectionStages,
+) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
+    while let Some(answer) = store.next_stored() {
+        match answer {
+            StoreOutput::Found { key, chunk } => return Some((key, Some(chunk))),
+            StoreOutput::Missing { key } => {
+                if !store.read_generated(key) {
+                    return Some((key, None));
+                }
+            }
+            StoreOutput::Unreadable { key } => store.await_retry(key),
+        }
+    }
+    while let Some(GenerationAnswer { column, outcome }) = store.next_generated() {
+        match outcome {
+            GenerationOutcome::Generated(chunk) => {
+                let chunk = VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk: *chunk,
+                };
+                return Some((column, Some(chunk)));
+            }
+            GenerationOutcome::Missing => return Some((column, None)),
+            GenerationOutcome::Failed => refuse_column(store, production, column, stages),
+        }
+    }
+    None
+}
+
 const READ_RETRY_TICKS: u32 = 100;
 
 pub(crate) fn read_retry_due(mut ticks: Local<u32>) -> bool {
@@ -175,7 +191,7 @@ pub(crate) fn read_retry_due(mut ticks: Local<u32>) -> bool {
 
 pub(crate) fn retry_unreadable_columns(
     mut store: ResMut<ColumnStoreLink>,
-    production: Res<ColumnProduction>,
+    mut production: ResMut<ColumnProduction>,
     stages: Query<&SectionStage>,
     mut unreadable: Local<Vec<ColumnPos>>,
 ) {
@@ -191,9 +207,7 @@ pub(crate) fn retry_unreadable_columns(
         }
         store.take_read(column);
         store.check_written(column);
-        if production.reads_store(column) {
-            store.push_fetched(column, FetchedAnswer::Unheld);
-        }
+        production.stop_fetching(column);
     }
 }
 
@@ -373,7 +387,7 @@ pub(crate) mod tests {
     use bevy_ecs::message::{MessageRegistry, Messages};
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
-    use mcrs_engine_store::{ChunkVersion, StoreInput, VersionedChunk};
+    use mcrs_engine_store::StoreInput;
 
     pub(crate) fn empty_column() -> StoredColumn {
         StoredColumn::new(
@@ -531,12 +545,9 @@ pub(crate) mod tests {
         world.run_system_once(land_stored_columns).unwrap();
         world
             .resource_mut::<ColumnStoreLink>()
-            .receive_generated(vec![StoreOutput::Found {
-                key: column,
-                chunk: VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: stored,
-                },
+            .receive_generated(vec![GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Generated(Box::new(stored)),
             }]);
         world.run_system_once(land_stored_columns).unwrap();
 
@@ -617,7 +628,10 @@ pub(crate) mod tests {
 
         world
             .resource_mut::<ColumnStoreLink>()
-            .receive_generated(vec![StoreOutput::Failed { key: column }]);
+            .receive_generated(vec![GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Failed,
+            }]);
         world.run_system_once(land_stored_columns).unwrap();
         assert_eq!(
             world.get::<SectionStage>(first),
@@ -680,6 +694,10 @@ pub(crate) mod tests {
         world.run_system_once(land_stored_columns).unwrap();
         world.run_system_once(retry_unreadable_columns).unwrap();
         let mut store = world.resource_mut::<ColumnStoreLink>();
+        assert!(
+            store.is_withheld(column),
+            "a column stays withheld while its next read is on the way"
+        );
         let mut asks = Vec::new();
         store.take_generation_asks(&mut asks);
         assert!(asks.is_empty());

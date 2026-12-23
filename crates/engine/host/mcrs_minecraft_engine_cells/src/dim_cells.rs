@@ -275,7 +275,7 @@ impl DiskStore for ColumnDisk {
 struct Cell {
     label: Entity,
     store_answers: Vec<ColumnStoreOutput>,
-    generated: Vec<ColumnStoreOutput>,
+    generated: Vec<GenerationAnswer>,
 }
 
 impl Default for DimCells {
@@ -578,11 +578,11 @@ impl DimCells {
         };
         for asker in rest {
             if let Some(cell) = self.cells.get_mut(asker) {
-                cell.generated.push(answer.clone().into());
+                cell.generated.push(answer.clone());
             }
         }
         if let Some(cell) = self.cells.get_mut(last) {
-            cell.generated.push(answer.into());
+            cell.generated.push(answer);
         }
     }
 

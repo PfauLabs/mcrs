@@ -1867,7 +1867,9 @@ return, so section 14 has no experiment for it.
 - **Reference:** a failure to load an entry column ends the connection with
   `multiplayer.disconnect.configuration_error`.
 - **Behavior:** the spawn preparation does not wait for a column whose saved data the server refuses
-  to read. The player enters, and the client gets no data for that column.
+  to read, also while the server reads the column again. The player enters, and the client gets no
+  data for that column. PLD-DEV-010 states the position of a player whose spawn column is such a
+  column.
 - **Reason:** the server never replaces a column that it cannot read (`persistence.md`,
   SAVE-QUARANTINE-002), so the failure can stay until an operator repairs the save. A disconnect
   would lock the player out of the server for that time.

@@ -159,6 +159,12 @@ impl ColumnProduction {
         )
     }
 
+    pub(crate) fn stop_fetching(&mut self, column: ColumnPos) {
+        if self.reads_store(column) {
+            self.fetching.remove(&column);
+        }
+    }
+
     pub(crate) fn is_viewed(&self, column: ColumnPos) -> bool {
         self.views.iter().any(|view| view.reaches(column, 1))
     }

@@ -119,14 +119,14 @@ mod tests {
     use bevy_ecs::message::MessageRegistry;
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
-    use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
+    use mcrs_engine_store::{StoreOutput, VersionedChunk};
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_dimension::Dimension;
     use mcrs_minecraft_engine_section::{SectionIndex, SectionStageChanged};
     use mcrs_voxel::SectionPos;
 
     use super::*;
-    use crate::column_store::ReadFrom;
+    use crate::column_generation::{GenerationAnswer, GenerationOutcome};
     use crate::heightmap::PendingColumnHeightmaps;
     use crate::stored_columns_landing::tests::empty_column;
     use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
@@ -226,24 +226,27 @@ mod tests {
             .run_system_once(advance_production::<NoHeldColumns>)
             .unwrap();
         let answers = [
-            (ReadFrom::Store, StoreOutput::Missing { key: waiting }),
+            (vec![StoreOutput::Missing { key: waiting }], vec![]),
             (
-                ReadFrom::Generation,
-                StoreOutput::Found {
-                    key: waiting,
-                    chunk: VersionedChunk {
-                        version: ChunkVersion::default(),
-                        chunk: empty_column(),
-                    },
-                },
+                vec![],
+                vec![GenerationAnswer {
+                    column: waiting,
+                    outcome: GenerationOutcome::Generated(Box::new(empty_column())),
+                }],
             ),
-            (ReadFrom::Store, StoreOutput::Missing { key: failed }),
-            (ReadFrom::Generation, StoreOutput::Failed { key: failed }),
+            (vec![StoreOutput::Missing { key: failed }], vec![]),
+            (
+                vec![],
+                vec![GenerationAnswer {
+                    column: failed,
+                    outcome: GenerationOutcome::Failed,
+                }],
+            ),
         ];
-        for (from, answer) in answers {
-            world
-                .resource_mut::<ColumnStoreLink>()
-                .queue_answers(from, vec![answer]);
+        for (stored, generated) in answers {
+            let mut store = world.resource_mut::<ColumnStoreLink>();
+            store.receive(stored);
+            store.receive_generated(generated);
             world.run_system_once(land_stored_columns).unwrap();
             world
                 .run_system_once(advance_production::<NoHeldColumns>)
@@ -295,22 +298,28 @@ mod tests {
         };
         let answers = [
             (
-                ReadFrom::Store,
-                StoreOutput::Found {
+                vec![StoreOutput::Found {
                     key: waiting,
                     chunk: VersionedChunk {
                         version,
                         chunk: empty_column(),
                     },
-                },
+                }],
+                vec![],
             ),
-            (ReadFrom::Store, StoreOutput::Missing { key: failed }),
-            (ReadFrom::Generation, StoreOutput::Failed { key: failed }),
+            (vec![StoreOutput::Missing { key: failed }], vec![]),
+            (
+                vec![],
+                vec![GenerationAnswer {
+                    column: failed,
+                    outcome: GenerationOutcome::Failed,
+                }],
+            ),
         ];
-        for (from, answer) in answers {
-            world
-                .resource_mut::<ColumnStoreLink>()
-                .queue_answers(from, vec![answer]);
+        for (stored, generated) in answers {
+            let mut store = world.resource_mut::<ColumnStoreLink>();
+            store.receive(stored);
+            store.receive_generated(generated);
             world.run_system_once(land_stored_columns).unwrap();
             world
                 .run_system_once(advance_production::<NoHeldColumns>)
