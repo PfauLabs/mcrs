@@ -60,6 +60,7 @@ pub(crate) enum ShutdownPhase {
     #[default]
     Running,
     Draining,
+    SavingLast,
     WritingHostState {
         failed: bool,
     },
@@ -98,16 +99,22 @@ pub(crate) fn shutdown_system(
         }
         *phase = ShutdownPhase::Draining;
     }
-    if matches!(*phase, ShutdownPhase::Draining) {
-        for (entity, mut side_connection) in connections.iter_mut() {
-            side_connection.kick(
-                commands.entity(entity),
-                Text::translate("multiplayer.disconnect.server_shutdown", Vec::new()),
-            );
+    for (entity, mut side_connection) in connections.iter_mut() {
+        side_connection.kick(
+            commands.entity(entity),
+            Text::translate("multiplayer.disconnect.server_shutdown", Vec::new()),
+        );
+    }
+    if matches!(*phase, ShutdownPhase::Draining) && connections.is_empty() && departing.is_empty() {
+        if let Some(cells) = &mut cells {
+            cells.request_last_save();
         }
+        *phase = ShutdownPhase::SavingLast;
+    }
+    if matches!(*phase, ShutdownPhase::SavingLast) {
         let failed = cells.as_ref().is_some_and(|cells| cells.save_failed());
         let saved = cells.as_ref().is_none_or(|cells| cells.save_complete());
-        if connections.is_empty() && departing.is_empty() && (saved || failed) {
+        if saved {
             if let Some(write) = sources.snapshot() {
                 writer.submit(write);
             }

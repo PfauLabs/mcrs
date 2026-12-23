@@ -237,13 +237,13 @@ fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> 
         reason = "runs only on a save request, and each snapshot moves into the column store"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 pub(crate) fn save_all_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<&ColumnSections>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    scheduled: Option<Res<ScheduledTicks>>,
     time: Res<GameTime>,
     mut commands: Commands,
     request: Option<Res<SaveRequest>>,
@@ -261,11 +261,11 @@ pub(crate) fn save_all_loaded_columns(
             let Some(rows) = columns.get(slot.entity).ok().and_then(section_rows) else {
                 continue;
             };
-            let taken = scheduled
-                .as_deref_mut()
-                .map(|scheduled| scheduled.take_column(column, rows, now));
+            let copied = scheduled
+                .as_deref()
+                .map(|scheduled| scheduled.copy_column(column, rows, now));
             if let Some(stored) = snapshots.take_unlit(slot.entity) {
-                store.put(column, restamp(stored, taken, now));
+                store.put(column, restamp(stored, copied, now));
             }
         }
     }
@@ -304,12 +304,19 @@ fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin
 mod tests {
     use super::*;
     use bevy_app::App;
+    use mcrs_engine_store::StoreInput;
+    use mcrs_minecraft_anvil::StoredTick;
     use mcrs_minecraft_block_key::block_keys::Block;
-    use mcrs_minecraft_engine_section::ColumnSlot;
+    use mcrs_minecraft_chunk::ChunkBlocks;
+    use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+    use mcrs_minecraft_engine_dimension::InDimension;
+    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, SectionStates, Ticking};
+    use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_random_tick::{SubTick, TickKey};
     use mcrs_minecraft_scheduled_tick::TickUrgency;
     use mcrs_minecraft_simulation_queue::PositionedTick;
-    use mcrs_voxel::{BlockPos, ColumnPos};
+    use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
     #[derive(Resource, Default)]
     struct Dirty(Vec<Entity>);
@@ -350,10 +357,12 @@ mod tests {
     }
 
     #[test]
-    fn a_dirty_save_copies_ticks_and_a_full_save_takes_them() {
+    fn each_save_writes_the_scheduled_ticks_and_keeps_them_in_the_queue() {
         let pos = BlockPos::new(1, 2, 3);
         let kind = Block::Stone.id();
-        for (request, kept) in [(SaveRequest::Dirty, true), (SaveRequest::All, false)] {
+        let column = ColumnPos::new(0, 0);
+        let section_pos = SectionPos::from(pos);
+        for request in [SaveRequest::Dirty, SaveRequest::All] {
             let mut scheduled = ScheduledTicks::default();
             scheduled.block_ticks.schedule(PositionedTick {
                 pos,
@@ -365,7 +374,6 @@ mod tests {
                 },
             });
             let mut app = App::new();
-            app.insert_resource(request);
             app.insert_resource(scheduled);
             app.insert_resource(GameTime(1));
             app.insert_resource(ColumnStoreLink::default());
@@ -373,20 +381,61 @@ mod tests {
                 bevy_app::Update,
                 (save_dirty_loaded_columns, save_all_loaded_columns),
             );
-            let column = ColumnPos::new(0, 0);
-            let entity = app.world_mut().spawn(ColumnSections::new(0, 1)).id();
+            let dim = app.world_mut().spawn_empty().id();
+            let section = app
+                .world_mut()
+                .spawn((
+                    SectionStage::Loaded,
+                    section_pos,
+                    InDimension(dim),
+                    BiomePalette::default(),
+                ))
+                .id();
+            let mut sections = SectionIndex::new();
+            sections.insert(section_pos, section);
+            assert!(sections.land(
+                section_pos,
+                section,
+                ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                None,
+                Ticking::Static,
+            ));
+            let mut column_sections = ColumnSections::new(0, 1);
+            column_sections.set_loaded(0, section);
+            let heightmaps =
+                ColumnHeightmapSet::new(ColumnLayout::new(0, 1).expect("a column extent"));
+            let entity = app.world_mut().spawn((column_sections, heightmaps)).id();
             let loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
             let mut index = ColumnIndex::default();
             index.insert(column, ColumnSlot { entity });
-            app.world_mut().spawn((loading, index));
-            app.update();
+            app.world_mut()
+                .entity_mut(dim)
+                .insert((loading, index, sections));
 
-            let scheduled = app.world().resource::<ScheduledTicks>();
-            assert_eq!(
-                scheduled.block_ticks.contains(pos, kind),
-                kept,
-                "{request:?} handles the tick of a loaded column the wrong way"
-            );
+            for save in ["first", "second"] {
+                app.insert_resource(request);
+                app.update();
+                let mut sent = Vec::new();
+                app.world_mut()
+                    .resource_mut::<ColumnStoreLink>()
+                    .take_sent(&mut sent);
+                let [StoreInput::Put { key, chunk }] = sent.as_slice() else {
+                    panic!("the {save} {request:?} save sends {} inputs", sent.len());
+                };
+                assert_eq!(*key, column);
+                assert_eq!(
+                    chunk.chunk.ticks.block,
+                    [StoredTick::new(pos, kind, 9, TickUrgency::Normal)],
+                    "the ticks that the {save} {request:?} save writes"
+                );
+                assert!(
+                    app.world()
+                        .resource::<ScheduledTicks>()
+                        .block_ticks
+                        .contains(pos, kind),
+                    "the {save} {request:?} save removes the tick from the queue"
+                );
+            }
         }
     }
 }

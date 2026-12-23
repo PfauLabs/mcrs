@@ -94,6 +94,8 @@ enum SavePhase {
     Idle,
     Requested,
     Complete,
+    LastRequested,
+    Closed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -512,9 +514,17 @@ impl DimCells {
         self.save_failed = false;
     }
 
+    pub fn request_last_save(&mut self) {
+        self.save = SavePhase::LastRequested;
+    }
+
     #[must_use]
     pub fn save_complete(&self) -> bool {
-        matches!(self.save, SavePhase::Idle | SavePhase::Complete) && self.retiring.is_empty()
+        matches!(
+            self.save,
+            SavePhase::Idle | SavePhase::Complete | SavePhase::Closed
+        ) && self.retiring.is_empty()
+            && self.closing.is_empty()
     }
 
     #[must_use]
@@ -574,7 +584,8 @@ impl DimCells {
         answer: GenerationAnswer,
         askers: &[CellId],
     ) {
-        if let GenerationOutcome::Generated(stored) = &answer.outcome
+        if self.save != SavePhase::Closed
+            && let GenerationOutcome::Generated(stored) = &answer.outcome
             && let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label)
             && let Some(owner) = dim.owner()
         {
@@ -631,7 +642,8 @@ impl DimCells {
             .retiring
             .values()
             .any(|retiring| retiring.stage == RetireStage::Leaving);
-        let save_all = self.save == SavePhase::Requested && !players_leave;
+        let save_all =
+            matches!(self.save, SavePhase::Requested | SavePhase::LastRequested) && !players_leave;
         let request = if save_all {
             Some(SaveRequest::All)
         } else {
@@ -722,11 +734,17 @@ impl DimCells {
         for dim in self.dims.values_mut() {
             ok &= block_on(dim.store.flushed());
         }
-        self.save = SavePhase::Complete;
+        self.save = match self.save {
+            SavePhase::LastRequested => SavePhase::Closed,
+            _ => SavePhase::Complete,
+        };
         self.save_failed |= !ok;
     }
 
     fn send_to_stores(&mut self) {
+        if self.save == SavePhase::Closed {
+            return;
+        }
         for ticked in &mut self.outputs {
             let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, ticked.label) else {
                 continue;
