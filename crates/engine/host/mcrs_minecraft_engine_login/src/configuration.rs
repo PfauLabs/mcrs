@@ -1,3 +1,4 @@
+use crate::admission::{LoginRefusal, LoginRefusals};
 use crate::admission_request::request_entry;
 use crate::join_sources::{PreparedJoin, place_joins, request_joins};
 use crate::login::NetworkCompressionThreshold;
@@ -48,6 +49,7 @@ pub struct ConfigurationStatePlugin;
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<NetworkCompressionThreshold>();
+        app.init_resource::<LoginRefusals>();
         app.add_systems(
             bevy_app::FixedPreUpdate,
             start_configuration()
@@ -165,6 +167,7 @@ fn on_known_packs_response(
     event: On<Received<ServerboundSelectKnownPacks<'static>>>,
     mut connections: Query<(&mut ServerSideConnection, Option<&mut ConfigurationStep>)>,
     mut registries: ResMut<RegistryRecords>,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let Ok((mut con, step)) = connections.get_mut(event.entity) else {
@@ -174,11 +177,11 @@ fn on_known_packs_response(
         return;
     };
     let Some(mut step) = step else {
-        refuse_out_of_step(commands, event.entity, &mut con);
+        refuse_out_of_step(commands, event.entity, &mut con, &mut refusals);
         return;
     };
     let ConfigurationStep::KnownPacks(offered) = &*step else {
-        refuse_out_of_step(commands.reborrow(), event.entity, &mut con);
+        refuse_out_of_step(commands.reborrow(), event.entity, &mut con, &mut refusals);
         return;
     };
 
@@ -241,7 +244,13 @@ fn finish_prepared_joins(
     }
 }
 
-fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut ServerSideConnection) {
+fn refuse_out_of_step(
+    mut commands: Commands,
+    connection: Entity,
+    con: &mut ServerSideConnection,
+    refusals: &mut LoginRefusals,
+) {
+    refusals.0.count(LoginRefusal::UnexpectedPacket);
     con.kick(
         commands.entity(connection),
         Text::translate("disconnect.packetError", Vec::new()),
@@ -257,6 +266,7 @@ struct EntryDue {
 fn on_configuration_ack(
     event: On<Received<ServerboundFinishConfiguration>>,
     mut connections: Query<(&mut ServerSideConnection, Option<&mut ConfigurationStep>)>,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let Ok((mut con, step)) = connections.get_mut(event.entity) else {
@@ -269,7 +279,7 @@ fn on_configuration_ack(
                 connection: event.entity,
             });
         }
-        _ => refuse_out_of_step(commands, event.entity, &mut con),
+        _ => refuse_out_of_step(commands, event.entity, &mut con, &mut refusals),
     }
 }
 
@@ -284,6 +294,7 @@ fn begin_entry(
     )>,
     joins: Query<(&SessionPlacement, Option<&PreparedJoin>)>,
     sessions: SessionsById,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let Ok((profile, &HostAnchorRef(own), mut con, step)) = connections.get_mut(due.connection)
@@ -298,6 +309,7 @@ fn begin_entry(
     }
     let in_play = |connection| states.get(connection) == Ok(&ConnectionState::Game);
     if sessions.in_world(profile.id, Some(own), in_play) {
+        refusals.0.count(LoginRefusal::Duplicate);
         con.kick(commands.entity(due.connection), duplicate_login_reason());
         return;
     }
@@ -307,10 +319,11 @@ fn begin_entry(
 fn refuse_configuration_ack(
     event: On<Received<ServerboundConfigurationAcknowledged>>,
     mut connections: Query<&mut ServerSideConnection>,
+    mut refusals: ResMut<LoginRefusals>,
     commands: Commands,
 ) {
     if let Ok(mut con) = connections.get_mut(event.entity) {
-        refuse_out_of_step(commands, event.entity, &mut con);
+        refuse_out_of_step(commands, event.entity, &mut con, &mut refusals);
     }
 }
 

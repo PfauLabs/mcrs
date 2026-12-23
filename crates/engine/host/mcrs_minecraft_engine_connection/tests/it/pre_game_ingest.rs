@@ -4,9 +4,9 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, IntoSystem, Query, ResMut, System};
 use bevy_ecs::world::World;
 use bytes::Bytes;
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, DisconnectCause};
 use mcrs_minecraft_engine_connection::{PRE_GAME_FRAMES_PER_PASS, run_event_loop};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -150,7 +150,13 @@ fn a_pass_reads_its_budget_and_leaves_the_rest_queued_in_order() {
     }
 
     assert!(world.entity(connection).contains::<ServerSideConnection>());
-    assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 0);
+    assert_eq!(
+        world
+            .resource::<BridgeTelemetry>()
+            .disconnects
+            .get(DisconnectCause::Flood),
+        0
+    );
     assert_eq!(counted_faults(&world), Vec::<String>::new());
 }
 
@@ -174,7 +180,13 @@ fn a_rate_above_the_limit_before_the_game_state_is_cut_off_like_one_in_it() {
     }
 
     assert!(world.get_entity(connection).is_err());
-    assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 1);
+    assert_eq!(
+        world
+            .resource::<BridgeTelemetry>()
+            .disconnects
+            .get(DisconnectCause::Flood),
+        1
+    );
     assert_eq!(
         world.resource::<KeepAlives>().0,
         (0..300).collect::<Vec<_>>(),
@@ -293,7 +305,13 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
         world.get::<ConnectionState>(connection),
         Some(&ConnectionState::Game)
     );
-    assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 0);
+    assert_eq!(
+        world
+            .resource::<BridgeTelemetry>()
+            .disconnects
+            .get(DisconnectCause::Flood),
+        0
+    );
     assert_eq!(counted_faults(&world), Vec::<String>::new());
     let mut connection = world.get_mut::<ServerSideConnection>(connection).unwrap();
     let queued = connection.raw.try_recv().unwrap().unwrap();

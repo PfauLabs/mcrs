@@ -1,3 +1,4 @@
+use crate::accept_outcome::{AcceptOutcome, AcceptOutcomes};
 use crate::intent::{IntentSettings, handle_intent};
 use crate::proxy_header::read_proxy_header;
 use crate::upstream::Upstream;
@@ -11,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::io::AsyncRead;
 use tokio::net::TcpListener;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::time::timeout;
 use tracing::{error, info, warn};
 
@@ -63,6 +64,7 @@ pub(crate) struct AcceptSettings {
 pub(crate) struct AcceptGate {
     buckets: Mutex<Buckets>,
     handshakes: Arc<Semaphore>,
+    outcomes: watch::Sender<AcceptOutcomes>,
 }
 
 struct Buckets {
@@ -71,14 +73,20 @@ struct Buckets {
 }
 
 impl AcceptGate {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(outcomes: watch::Sender<AcceptOutcomes>) -> Self {
         Self {
             buckets: Mutex::new(Buckets {
                 per_ip: HashMap::new(),
                 last_sweep: Instant::now(),
             }),
             handshakes: Arc::new(Semaphore::new(GLOBAL_HANDSHAKE_CAP)),
+            outcomes,
         }
+    }
+
+    pub(crate) fn count(&self, outcome: AcceptOutcome) {
+        self.outcomes
+            .send_modify(|outcomes| outcomes.count(outcome));
     }
 
     pub(crate) async fn handshake_slot(&self) -> Option<OwnedSemaphorePermit> {
@@ -106,6 +114,7 @@ impl AcceptGate {
         let admitted = bucket.consume(ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC);
         if !admitted {
             warn!("accept-rate limit exceeded for {ip}");
+            self.count(AcceptOutcome::RateLimited);
         }
         admitted
     }
@@ -115,13 +124,14 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
     accept: AcceptSettings,
     intent: IntentSettings<X>,
     listener: TcpListener,
+    outcomes: watch::Sender<AcceptOutcomes>,
 ) {
     match listener.local_addr() {
         Ok(address) => info!("Listening on {}", address),
         Err(e) => error!("Failed to read the listener address: {}", e),
     }
 
-    let gate = Arc::new(AcceptGate::new());
+    let gate = Arc::new(AcceptGate::new(outcomes));
     let per_ip_limit = accept.per_ip_limit;
 
     loop {
@@ -149,16 +159,18 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
                         };
                         if let Some(peer) = peer {
                             let hook = upstream.and_then(|upstream| upstream.frame_hook);
-                            handle_connection(intent, socket, peer, hook).await;
+                            gate.count(handle_connection(intent, socket, peer, hook).await);
                         }
                     };
                     if let Err(e) = timeout(HANDLE_CONNECTION_TIMEOUT, connection).await {
                         warn!("{} Failed to handle connection: {}", socket_addr, e);
+                        gate.count(AcceptOutcome::TimedOut);
                     }
                 });
             }
             Err(e) => {
                 error!("Failed to accept connection: {}", e);
+                gate.count(AcceptOutcome::NotAccepted);
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
         }
@@ -178,6 +190,7 @@ async fn client_behind_proxy<R: AsyncRead + Unpin>(
         }
         Err(e) => {
             warn!("{socket_addr} sent no valid PROXY header: {e}");
+            gate.count(AcceptOutcome::BadProxyHeader);
             None
         }
     }
@@ -188,7 +201,7 @@ async fn handle_connection<X: TransformSelector>(
     stream: tokio::net::TcpStream,
     peer: Peer,
     frame_hook: Option<FrameHook>,
-) {
+) -> AcceptOutcome {
     let remote_addr = peer.nearest_addr();
     if let Err(e) = stream.set_nodelay(true) {
         warn!("Failed to set nodelay on {}: {}", remote_addr, e);
@@ -197,8 +210,12 @@ async fn handle_connection<X: TransformSelector>(
         warn!("Failed to set the send buffer on {}: {}", remote_addr, e);
     }
     let io = PacketIo::new(stream);
-    if let Err(e) = handle_intent(intent, io, peer, frame_hook).await {
-        warn!("Error during handshake with {}: {}", remote_addr, e);
+    match handle_intent(intent, io, peer, frame_hook).await {
+        Ok(outcome) => outcome,
+        Err(e) => {
+            warn!("Error during handshake with {}: {}", remote_addr, e);
+            AcceptOutcome::Failed
+        }
     }
 }
 
@@ -209,7 +226,7 @@ mod tests {
 
     #[test]
     fn buckets_full_again_are_dropped_after_a_refill_period() {
-        let gate = AcceptGate::new();
+        let gate = AcceptGate::new(<_>::default());
         for i in 0..100 {
             gate.admit(IpAddr::V4(Ipv4Addr::new(10, 0, 0, i)));
         }
@@ -257,7 +274,7 @@ mod tests {
         };
         let header =
             |source: &str| format!("PROXY TCP4 {source} 192.0.2.10 51234 25565\r\n").into_bytes();
-        let gate = AcceptGate::new();
+        let gate = AcceptGate::new(<_>::default());
         let drained: IpAddr = "203.0.113.7".parse().unwrap();
         gate.buckets.lock().unwrap().per_ip.insert(
             drained,

@@ -51,7 +51,7 @@ pub fn run_pending_flush(world: &mut World) {
 }
 
 use bytes::Bytes;
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, DisconnectCause, PacketKind};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
@@ -436,6 +436,7 @@ fn dispatch_listed(
         else {
             continue;
         };
+        let started = Instant::now();
         let layer_one = probes
             .filter(|_| {
                 anchor
@@ -444,13 +445,14 @@ fn dispatch_listed(
             })
             .map(|probes| LayerOne {
                 probes: probes.into_inner(),
-                at: Instant::now(),
+                at: started,
                 flush,
             });
         if let Some(layer_one) = &layer_one
             && layer_one.probes.overdue()
         {
             let reason = Text::translate("disconnect.timeout", []);
+            telemetry.disconnects.count(DisconnectCause::TimedOut);
             conn.kick(commands.entity(entity), reason);
             continue;
         }
@@ -463,6 +465,7 @@ fn dispatch_listed(
             buffers,
             layer_one,
         );
+        queue.count_write(started.elapsed());
         conn.raw.send_written_deferred(wakes);
         if conn.raw.unsent_bytes() > 0 {
             left_behind.push(entity);
@@ -506,7 +509,7 @@ fn ready_to_write(
         );
         conn.raw.discard_unsent();
         commands.entity(entity).try_despawn();
-        telemetry.kick_overflow_total += 1;
+        telemetry.disconnects.count(DisconnectCause::Overflow);
         return false;
     }
     true
@@ -537,6 +540,7 @@ fn write_queue(
     let OutboundQueue {
         packets,
         chat_index,
+        ..
     } = queue;
     for queued in packets.drain(..) {
         trace!(
@@ -828,7 +832,7 @@ pub fn bridge_inbound(
             let trigger = match dispatcher.dispatch(ConnectionState::Game, pkt.id, &pkt.payload) {
                 Ok(trigger) => trigger,
                 Err(malformed) => {
-                    conn.reject(commands.entity(entity), &malformed);
+                    conn.reject(commands.entity(entity), &malformed, &mut telemetry);
                     break;
                 }
             };
@@ -847,6 +851,7 @@ pub fn bridge_inbound(
             if let Action::Disconnect(refused) = action {
                 match refused.translation_key() {
                     Some(key) => {
+                        telemetry.disconnects.count(DisconnectCause::IllegalMove);
                         conn.kick(commands.entity(entity), Text::translate(key, []));
                     }
                     None => conn.reject(
@@ -855,6 +860,7 @@ pub fn bridge_inbound(
                             cause: refused.to_string(),
                             log: None,
                         },
+                        &mut telemetry,
                     ),
                 }
                 break;

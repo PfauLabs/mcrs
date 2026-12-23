@@ -9,7 +9,7 @@ use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::{Duration, Instant};
 
 use crate::world_placement::WorldPlacement;
-use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_engine_tick::{LoopStats, TickPace};
 
 pub struct VoxelServerPlugin {
     pub tick_rate: NonZeroU32,
@@ -142,6 +142,7 @@ pub fn run_server_loop(
             pace.begin_tick();
         }
         app.update();
+        let updated = start.elapsed();
         between_ticks(&mut app);
         let elapsed = start.elapsed();
         tracing::trace!(target: "mcrs_tick", micros = elapsed.as_micros() as u64);
@@ -158,7 +159,17 @@ pub fn run_server_loop(
                         Duration::from_nanos(pace.state().target_nanos()),
                     )
                 });
-        next = next_deadline(next, target, at_once, Instant::now());
+        let previous = next;
+        next = next_deadline(previous, target, at_once, Instant::now());
+        if let Some(mut stats) = app.world_mut().get_resource_mut::<LoopStats>() {
+            stats.update.observe(updated.as_secs_f64());
+            stats
+                .after_update
+                .observe(elapsed.saturating_sub(updated).as_secs_f64());
+            if !at_once {
+                stats.count_skipped(next.saturating_duration_since(previous), target);
+            }
+        }
         until(&mut app, next);
     }
 }

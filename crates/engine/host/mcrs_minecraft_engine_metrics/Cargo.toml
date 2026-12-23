@@ -1,0 +1,28 @@
+[package]
+name = "mcrs_minecraft_engine_metrics"
+description = "The metrics of a running server: the endpoint that Prometheus reads, the schedule that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_metrics = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_bridge.workspace = true
+mcrs_minecraft_engine_cells.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
+mcrs_minecraft_engine_edge.workspace = true
+mcrs_minecraft_engine_login.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_resource.workspace = true
+tokio.workspace = true
+tracing.workspace = true

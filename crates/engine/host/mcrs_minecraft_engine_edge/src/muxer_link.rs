@@ -84,6 +84,10 @@ impl MuxerLink {
         self.entities.send_backlog(&mut self.link, session, backlog);
     }
 
+    pub fn measure(&mut self) {
+        self.link.send(MuxerCall::Measure);
+    }
+
     fn take_dim(&mut self, dim: Entity, columns: DimColumns) {
         for view in &columns.views {
             match view.view {
@@ -166,6 +170,7 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                     PlayerSession(viewer.0),
                     PacketPayload::Replication(chunks),
                 )),
+                MuxerOutput::Stats(stats) => world.insert_resource(stats),
             }
         }
         if !packets.is_empty() {

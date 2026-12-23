@@ -29,6 +29,14 @@ pub enum SharedAppend {
     FrameFailed,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SharedFramesSize {
+    pub packets: usize,
+    pub packet_bytes: usize,
+    pub frames: usize,
+    pub frame_bytes: usize,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct PacketKey {
     address: usize,
@@ -127,6 +135,20 @@ impl<T: FrameTransform> SharedFrames<T> {
                 made: None,
             }),
         }
+    }
+
+    #[must_use]
+    pub fn size(&self) -> SharedFramesSize {
+        let mut size = SharedFramesSize::default();
+        for entry in self.packets.values() {
+            size.packets = size.packets.saturating_add(1);
+            size.packet_bytes = size.packet_bytes.saturating_add(entry.packet.len());
+            for made in entry.forms.iter().filter_map(|form| form.made.as_ref()) {
+                size.frames = size.frames.saturating_add(1);
+                size.frame_bytes = size.frame_bytes.saturating_add(made.frame.len());
+            }
+        }
+        size
     }
 
     #[must_use]

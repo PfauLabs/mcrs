@@ -4301,6 +4301,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_log",
  "bevy_state",
+ "mcrs_metrics",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block_key",
@@ -4311,6 +4312,7 @@ dependencies = [
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_console",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_access",
@@ -4319,6 +4321,7 @@ dependencies = [
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_login",
+ "mcrs_minecraft_engine_metrics",
  "mcrs_minecraft_engine_server",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_lang",
@@ -4422,6 +4425,13 @@ version = "0.5.8"
 dependencies = [
  "bytes",
  "mcrs_minecraft_entity_key",
+]
+
+[[package]]
+name = "mcrs_metrics"
+version = "0.5.8"
+dependencies = [
+ "bevy_ecs",
 ]
 
 [[package]]
@@ -6632,6 +6642,7 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bytes",
+ "mcrs_metrics",
  "mcrs_minecraft_core",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_shared",
@@ -7037,6 +7048,7 @@ dependencies = [
  "bevy_tasks",
  "bytes",
  "mcrs_engine_link",
+ "mcrs_metrics",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
@@ -7068,6 +7080,27 @@ dependencies = [
  "mcrs_minecraft_session",
  "mcrs_minecraft_text",
  "rand 0.10.0",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_engine_metrics"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "mcrs_metrics",
+ "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_engine_bridge",
+ "mcrs_minecraft_engine_cells",
+ "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_edge",
+ "mcrs_minecraft_engine_login",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_resource",
  "tokio",
  "tracing",
 ]
@@ -7692,6 +7725,7 @@ name = "mcrs_minecraft_engine_tick"
 version = "0.5.8"
 dependencies = [
  "bevy_ecs",
+ "mcrs_metrics",
  "mcrs_minecraft_server_ticking",
 ]
 
@@ -10113,6 +10147,7 @@ dependencies = [
  "bytes",
  "glam",
  "hmac",
+ "mcrs_metrics",
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_move_report",
@@ -11525,6 +11560,7 @@ dependencies = [
  "mcrs_command_syntax",
  "mcrs_engine_link",
  "mcrs_engine_store",
+ "mcrs_metrics",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_attack_cooldown",

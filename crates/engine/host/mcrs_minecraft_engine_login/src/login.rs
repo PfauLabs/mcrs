@@ -22,7 +22,7 @@ use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
 use std::net::SocketAddr;
 
-use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
+use crate::admission::{ChatSessionId, JoinBuckets, LoginRefusal, LoginRefusals, LoginReplies};
 pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
 use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
@@ -68,6 +68,7 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
+        app.init_resource::<LoginRefusals>();
         if self.settings.online_mode {
             app.insert_resource(OnlineKeys::generate());
             app.insert_resource(HasJoinedLink::new(
@@ -136,6 +137,7 @@ pub(crate) fn handle_hello_packet(
     forwarding: Option<Res<ProxyForwarding>>,
     mut online: OnlineStart,
     host: Option<Res<WorldHost>>,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let (Ok(mut con), Some(pkt)) = (query.get_mut(event.entity), event.packet()) else {
@@ -143,6 +145,7 @@ pub(crate) fn handle_hello_packet(
     };
     if !is_valid_player_name(&pkt.username) {
         tracing::info!(name = ?pkt.username.0, "login refused: invalid characters in username");
+        refusals.0.count(LoginRefusal::InvalidName);
         con.kick(commands.entity(event.entity), invalid_player_name_reason());
         return;
     }
@@ -160,13 +163,19 @@ pub(crate) fn handle_hello_packet(
             Ok(started) => {
                 commands.entity(event.entity).try_insert(started);
             }
-            Err(reason) => con.kick(commands.entity(event.entity), reason),
+            Err(reason) => {
+                refusals.0.count(LoginRefusal::Internal);
+                con.kick(commands.entity(event.entity), reason);
+            }
         }
         return;
     }
     match hello_profile(&pkt.username, host, peer) {
         Ok(profile) => request_auth(commands, event.entity, profile),
-        Err(reason) => con.kick(commands.entity(event.entity), reason),
+        Err(reason) => {
+            refusals.0.count(LoginRefusal::NotVerified);
+            con.kick(commands.entity(event.entity), reason);
+        }
     }
 }
 
@@ -174,6 +183,7 @@ pub(crate) fn handle_custom_query_answer(
     event: On<Received<ServerboundCustomQueryAnswer<'static>>>,
     mut query: Query<(&mut ServerSideConnection, Has<AwaitingForwarding>)>,
     forwarding: Option<Res<ProxyForwarding>>,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let connection = event.entity;
@@ -188,6 +198,7 @@ pub(crate) fn handle_custom_query_answer(
         Ok(player) => player,
         Err(refusal) => {
             tracing::info!(?refusal, "login refused: forwarding answer");
+            refusals.0.count(LoginRefusal::Forwarding);
             con.kick(commands.entity(connection), refusal.reason());
             return;
         }
@@ -229,6 +240,7 @@ fn end_slow_logins(
     )>,
     departing: Query<(Entity, &Departing)>,
     clock: Res<BirthClock>,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     for (connection, mut con, &state, started, login, profile) in &mut logins {
@@ -236,6 +248,7 @@ fn end_slow_logins(
             continue;
         }
         tracing::info!(name = ?profile.map(|profile| &profile.username), "login timed out");
+        refusals.0.count(LoginRefusal::TimedOut);
         con.kick(commands.entity(connection), slow_login_reason());
         let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
             continue;
@@ -280,6 +293,7 @@ pub(crate) fn handle_login_acknowledged(
         &ConnectionState,
         Option<&LoginState>,
     )>,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let Ok((mut con, &state, login)) = query.get_mut(event.entity) else {
@@ -289,6 +303,7 @@ pub(crate) fn handle_login_acknowledged(
         return;
     }
     if login != Some(&LoginState::Accepted) {
+        refusals.0.count(LoginRefusal::UnexpectedPacket);
         con.kick(
             commands.entity(event.entity),
             premature_acknowledgement_reason(),

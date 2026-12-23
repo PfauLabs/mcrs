@@ -3,6 +3,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::run_pending_flush;
 use mcrs_minecraft_engine_cells as cells;
 use mcrs_minecraft_engine_edge::{self as edge, Answers, TickWake, deliver_answers};
+use mcrs_minecraft_engine_tick::LoopStats;
 use std::num::NonZeroU32;
 use std::time::Instant;
 
@@ -52,7 +53,11 @@ pub fn drain_dim_despawn_queue(app: &mut App) {
 
 pub fn drain_until(app: &mut App, deadline: Instant) {
     loop {
+        let started = Instant::now();
         drain(app);
+        if let Some(mut stats) = app.world_mut().get_resource_mut::<LoopStats>() {
+            stats.between_ticks.observe(started.elapsed().as_secs_f64());
+        }
         let woken = app
             .world_mut()
             .get_resource_or_init::<TickWake>()

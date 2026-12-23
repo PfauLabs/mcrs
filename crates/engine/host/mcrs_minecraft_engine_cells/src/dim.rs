@@ -11,6 +11,7 @@ use tracing::{debug, warn};
 
 use crate::dim_cells::{DimCells, DimTicked, Retired};
 use crate::dim_tick::DimOutput;
+use crate::dimension_stats::DimensionStats;
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
@@ -34,6 +35,11 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
             && let Some(dimension) = world.get::<ResourceKeyBuf<DimensionKey>>(label)
         {
             sink.send(dimension.as_str(), mem::take(&mut output.traces));
+        }
+        if let Some(sample) = output.sample.take()
+            && let Some(mut stats) = world.get_resource_mut::<DimensionStats>()
+        {
+            stats.record(label, sample);
         }
         if output.wants_entity_ids
             && let Some(mut ranges) = world.get_resource_mut::<EntityIdRanges>()
@@ -80,6 +86,9 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
             for cell in cells {
                 roster.forget(cell);
             }
+        }
+        if let Some(mut stats) = world.get_resource_mut::<DimensionStats>() {
+            stats.forget(label);
         }
         world.write_message(DimClosed { dim: label });
     }

@@ -1,4 +1,5 @@
 mod accept;
+mod accept_outcome;
 mod forwarding_secret;
 mod intent;
 mod lan;
@@ -15,6 +16,7 @@ mod webtransport;
 pub use crate::accept::{
     ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC, GLOBAL_HANDSHAKE_CAP, TokenBucket,
 };
+pub use crate::accept_outcome::{AcceptOutcome, AcceptOutcomes};
 pub use crate::forwarding_secret::{
     EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardedPlayer, ForwardingRefusal,
     ForwardingSecret, forwarding_query,

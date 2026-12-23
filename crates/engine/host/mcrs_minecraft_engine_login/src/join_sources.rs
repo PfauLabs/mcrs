@@ -25,6 +25,7 @@ use mcrs_minecraft_save::{RespawnData, player_dat_path, read_player_dat};
 use mcrs_minecraft_text::Text;
 use std::sync::Arc;
 
+use crate::admission::{LoginRefusal, LoginRefusals};
 use crate::session_state::ConfigurationStep;
 
 #[derive(SystemParam)]
@@ -215,6 +216,7 @@ pub(crate) fn enter_world(
     mut dim_inputs: ResMut<DimInputs>,
     dimension_list: Option<Res<DimensionList>>,
     sources: JoinSources,
+    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let Ok((profile, &HostAnchorRef(anchor), mut state, mut con, info)) =
@@ -229,7 +231,7 @@ pub(crate) fn enter_world(
         .entity(connection)
         .try_remove::<ConfigurationStep>();
     let entered = match refusal {
-        Some(reason) => Err(reason),
+        Some(reason) => Err((LoginRefusal::Plugin, reason)),
         None => sessions
             .get_mut(anchor)
             .ok()
@@ -266,14 +268,18 @@ pub(crate) fn enter_world(
             })
             .then_some(())
             .ok_or_else(|| {
-                Text::translate("multiplayer.disconnect.invalid_player_data", Vec::new())
+                (
+                    LoginRefusal::InvalidPlayerData,
+                    Text::translate("multiplayer.disconnect.invalid_player_data", Vec::new()),
+                )
             }),
     };
     match entered {
         Ok(()) => {
             state.set_if_neq(ConnectionState::Game);
         }
-        Err(reason) => {
+        Err((refusal, reason)) => {
+            refusals.0.count(refusal);
             tracing::info!(name = %profile.username, "refused at the entry to the world: {reason:?}");
             con.kick(commands.entity(connection), reason);
         }

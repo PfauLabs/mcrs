@@ -513,6 +513,10 @@ impl<T: FrameTransform> FrameWriter<T> {
         self.chunks.iter()
     }
 
+    pub(crate) fn unsent_bytes(&self) -> u64 {
+        self.chunks().map(|chunk| chunk.len() as u64).sum()
+    }
+
     pub(crate) fn clear(&mut self) {
         self.chunks.clear();
     }

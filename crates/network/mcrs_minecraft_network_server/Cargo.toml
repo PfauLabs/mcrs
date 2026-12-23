@@ -17,6 +17,7 @@ base64.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 bytes.workspace = true
 hmac.workspace = true
+mcrs_metrics.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_network.workspace = true
 mcrs_minecraft_protocol.workspace = true

@@ -52,7 +52,7 @@ pub fn run_event_loop(
                 }
                 Ok(None) => {}
                 Err(malformed) => {
-                    conn.reject(commands.entity(entity), &malformed);
+                    conn.reject(commands.entity(entity), &malformed, &mut telemetry);
                     break;
                 }
             }

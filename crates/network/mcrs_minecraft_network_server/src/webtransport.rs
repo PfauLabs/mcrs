@@ -1,4 +1,5 @@
 use crate::accept::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
+use crate::accept_outcome::{AcceptOutcome, AcceptOutcomes};
 use crate::intent::{IntentSettings, handle_intent};
 use crate::listen_error::ListenError;
 use crate::session_error::SessionError;
@@ -8,8 +9,10 @@ use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use std::net::SocketAddr;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::sync::watch;
 use tokio::time::timeout;
 use tracing::{info, warn};
 use wtransport::endpoint::IncomingSession;
@@ -91,8 +94,9 @@ pub(crate) fn bind(
 pub(crate) async fn start_accept_loop<X: TransformSelector>(
     intent: IntentSettings<X>,
     endpoint: Endpoint<Server>,
+    outcomes: watch::Sender<AcceptOutcomes>,
 ) {
-    let gate = AcceptGate::new();
+    let gate = Arc::new(AcceptGate::new(outcomes));
 
     loop {
         let Some(slot) = gate.handshake_slot().await else {
@@ -105,18 +109,25 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
             continue;
         }
         let intent = intent.clone();
+        let gate = Arc::clone(&gate);
         tokio::spawn(async move {
             let _slot = slot;
-            match timeout(
+            let handled = timeout(
                 HANDLE_CONNECTION_TIMEOUT,
                 handle_session(intent, incoming, remote_addr),
             )
-            .await
-            {
-                Ok(Ok(())) => {}
-                Ok(Err(e)) => warn!("{} WebTransport session failed: {}", remote_addr, e),
-                Err(e) => warn!("{} WebTransport handshake timed out: {}", remote_addr, e),
-            }
+            .await;
+            gate.count(match handled {
+                Ok(Ok(outcome)) => outcome,
+                Ok(Err(e)) => {
+                    warn!("{} WebTransport session failed: {}", remote_addr, e);
+                    AcceptOutcome::Failed
+                }
+                Err(e) => {
+                    warn!("{} WebTransport handshake timed out: {}", remote_addr, e);
+                    AcceptOutcome::TimedOut
+                }
+            });
         });
     }
 }
@@ -125,7 +136,7 @@ async fn handle_session<X: TransformSelector>(
     intent: IntentSettings<X>,
     incoming: IncomingSession,
     remote_addr: SocketAddr,
-) -> Result<(), SessionError> {
+) -> Result<AcceptOutcome, SessionError> {
     let session = incoming.await?.accept().await?;
     let stream = BiStream::join(session.accept_bi().await?);
     let io = PacketIo::new(SessionStream { stream, session });

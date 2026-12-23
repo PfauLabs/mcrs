@@ -1,7 +1,7 @@
 use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::net::IpAddr;
+use core::net::{IpAddr, SocketAddr};
 use core::num::NonZeroUsize;
 
 use mcrs_minecraft_core::Difficulty;
@@ -33,6 +33,7 @@ pub struct ServerSettings {
     pub local_packs: Vec<String>,
     pub spawn: Option<[f64; 3]>,
     pub join_distance: Option<u8>,
+    pub metrics_address: Option<SocketAddr>,
 }
 
 impl Default for ServerSettings {
@@ -59,6 +60,7 @@ impl Default for ServerSettings {
             local_packs: Vec::new(),
             spawn: None,
             join_distance: None,
+            metrics_address: None,
         }
     }
 }
@@ -148,6 +150,9 @@ impl ServerSettings {
             }),
             join_distance: reader.read("JOIN_DISTANCE", "columns from 0 to 32", |raw| {
                 raw.parse().ok().filter(|columns| *columns <= 32)
+            }),
+            metrics_address: reader.read("METRICS_ADDRESS", "an IP address with a port", |raw| {
+                raw.parse().ok()
             }),
         }
     }
@@ -248,6 +253,7 @@ mod tests {
             ("LOCAL_PACKS", " worldgen, ,probe "),
             ("SPAWN", " 1.5, 70 ,-3 "),
             ("JOIN_DISTANCE", " 0 "),
+            ("METRICS_ADDRESS", " 127.0.0.1:9100 "),
         ]);
         assert_eq!(
             settings,
@@ -273,6 +279,7 @@ mod tests {
                 local_packs: vec!["worldgen".to_owned(), "probe".to_owned()],
                 spawn: Some([1.5, 70.0, -3.0]),
                 join_distance: Some(0),
+                metrics_address: Some(([127, 0, 0, 1], 9100).into()),
             }
         );
         assert_eq!(rejected, ["ENABLE_STATUS"]);
@@ -294,6 +301,7 @@ mod tests {
             ("LOCAL_PACKS", "worldgen,../mcrs"),
             ("SPAWN", "1,2"),
             ("JOIN_DISTANCE", "33"),
+            ("METRICS_ADDRESS", "9100"),
         ]);
         assert_eq!(settings.world_seed, u64::MAX, "an unsigned seed reads");
         assert_eq!(
@@ -320,7 +328,8 @@ mod tests {
                 "PROXY_UPSTREAMS",
                 "LOCAL_PACKS",
                 "SPAWN",
-                "JOIN_DISTANCE"
+                "JOIN_DISTANCE",
+                "METRICS_ADDRESS"
             ]
         );
     }

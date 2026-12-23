@@ -1,3 +1,4 @@
+use crate::accept_outcome::AcceptOutcome;
 use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
@@ -130,7 +131,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
     mut io: PacketIo<S>,
     peer: Peer,
     frame_hook: Option<FrameHook>,
-) -> Result<(), SessionError> {
+) -> Result<AcceptOutcome, SessionError> {
     debug!("Handling intent from {}", peer.nearest_addr());
     let handshake = io.recv_packet::<ServerboundHandshake>().await?;
     let intent = handshake.intent;
@@ -140,7 +141,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
         Intent::Status => {
             if !settings.enable_status {
                 close_gracefully(io).await;
-                return Ok(());
+                return Ok(AcceptOutcome::Refused);
             }
             let _request = io
                 .recv_packet::<mcrs_minecraft_protocol::status::StatusRequest>()
@@ -156,17 +157,20 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 })
                 .await?;
             }
+            Ok(AcceptOutcome::Status)
         }
         Intent::Transfer if !settings.accepts_transfers => {
             let reason = Text::translate("multiplayer.disconnect.transfers_disabled", vec![]);
             refuse_login(io, &reason).await?;
+            Ok(AcceptOutcome::Refused)
         }
         Intent::Login | Intent::Transfer => {
             let Some((profile, transform)) = EndpointProfile::of(protocol_version)
                 .and_then(|profile| Some((profile, settings.selector.select(profile)?)))
             else {
                 let reason = unsupported_version_reason(&settings.selector, protocol_version);
-                return refuse_login(io, &reason).await;
+                refuse_login(io, &reason).await?;
+                return Ok(AcceptOutcome::Refused);
             };
             let raw_connection = io.into_raw_connection(
                 peer,
@@ -181,7 +185,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 .send(Box::new(raw_connection))
                 .await
                 .map_err(|_| SessionError::ReceiverClosed)?;
+            Ok(AcceptOutcome::Login)
         }
     }
-    Ok(())
 }

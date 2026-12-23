@@ -9,8 +9,8 @@ use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{DimInputs, OutboundQueue, bridge_inbound};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::run_event_loop;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, DisconnectCause};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
@@ -142,7 +142,13 @@ fn a_burst_of_100_packets_after_a_stall_of_3_seconds_keeps_the_connection() {
             world.get::<ServerSideConnection>(socket).is_some(),
             "MVC-INV-008: {limit:?}"
         );
-        assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 0);
+        assert_eq!(
+            world
+                .resource::<BridgeTelemetry>()
+                .disconnects
+                .get(DisconnectCause::Flood),
+            0
+        );
     }
 }
 
@@ -163,7 +169,13 @@ fn a_rate_above_the_limit_ends_the_connection() {
         world.get_entity(socket).is_err(),
         "MVC-VAN-019: the average of the third second is 57.8"
     );
-    assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 1);
+    assert_eq!(
+        world
+            .resource::<BridgeTelemetry>()
+            .disconnects
+            .get(DisconnectCause::Flood),
+        1
+    );
 }
 
 fn delivered_payloads(world: &World, dim: Entity) -> Vec<bytes::Bytes> {

@@ -155,9 +155,11 @@ mcrs_minecraft_engine_generation = { path = "crates/engine/host/mcrs_minecraft_e
 mcrs_minecraft_engine_bridge = { path = "crates/engine/host/mcrs_minecraft_engine_bridge" }
 mcrs_minecraft_engine_connection = { path = "crates/engine/host/mcrs_minecraft_engine_connection" }
 mcrs_minecraft_engine_edge = { path = "crates/engine/host/mcrs_minecraft_engine_edge" }
+mcrs_minecraft_engine_metrics = { path = "crates/engine/host/mcrs_minecraft_engine_metrics" }
 mcrs_minecraft_engine_login = { path = "crates/engine/host/mcrs_minecraft_engine_login" }
 mcrs_minecraft_engine_server = { path = "crates/engine/host/mcrs_minecraft_engine_server", default-features = false }
 mcrs_voxel = { path = "crates/base/vocab/mcrs_voxel" }
+mcrs_metrics = { path = "crates/base/vocab/mcrs_metrics" }
 mcrs_minecraft_entity_key = { path = "crates/data/entity/mcrs_minecraft_entity_key" }
 mcrs_minecraft_collision_shape = { path = "crates/rules/physics/mcrs_minecraft_collision_shape" }
 mcrs_minecraft_collision_query = { path = "crates/rules/physics/mcrs_minecraft_collision_query" }
@@ -571,6 +573,9 @@ mcrs_minecraft_protocol_translation.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_login.workspace = true
+mcrs_minecraft_engine_metrics.workspace = true
+mcrs_metrics.workspace = true
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true

@@ -13,12 +13,17 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_log::{Level, LogPlugin, tracing_subscriber};
+use mcrs_metrics::Page;
 use mcrs_minecraft_client_jar::{ClientJar, Progress};
 use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_metrics::{
+    CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
+    PacketMetricsPlugin, TickMetricsPlugin,
+};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
@@ -144,8 +149,32 @@ fn serve() -> AppExit {
             answers: ConsoleAnswers::Log(english()),
         },
     ));
+    if let Some(address) = settings.metrics_address {
+        app.add_plugins((
+            MetricsExporterPlugin { address },
+            TickMetricsPlugin,
+            ConnectionMetricsPlugin,
+            PacketMetricsPlugin,
+            DimensionMetricsPlugin,
+        ));
+        app.add_systems(CollectMetrics, write_build);
+    }
     forward_shutdown_signal(&mut app);
     mcrs_minecraft_engine_server::run_server_loop_with(app, log_console_answers)
+}
+
+fn write_build(mut page: ResMut<Page>) {
+    page.gauge(
+        "mcrs_build_info",
+        "The release of the server and of the game.",
+    )
+    .sample(
+        &[
+            ("version", env!("CARGO_PKG_VERSION")),
+            ("minecraft", mcrs_minecraft_core::VERSION.name),
+        ],
+        1,
+    );
 }
 
 #[derive(Resource)]

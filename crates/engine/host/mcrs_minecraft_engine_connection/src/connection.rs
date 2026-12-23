@@ -1,4 +1,4 @@
-use crate::{BridgeTelemetry, InboundPacketRate, InboundRateLimit};
+use crate::{BridgeTelemetry, DisconnectCause, InboundPacketRate, InboundRateLimit};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_engine_packet_events::Malformed;
@@ -40,7 +40,7 @@ impl ServerSideConnection {
             Ok(Some(packet)) if rate.count(packet.timestamp, limit) => Some(packet),
             Ok(Some(_)) => {
                 self.kick(connection, InboundRateLimit::reason());
-                telemetry.kick_flood_total += 1;
+                telemetry.disconnects.count(DisconnectCause::Flood);
                 None
             }
             Ok(None) => None,
@@ -58,12 +58,7 @@ impl ServerSideConnection {
         telemetry: &mut BridgeTelemetry,
     ) {
         warn!(conn = ?connection.id(), peer = %self.peer().nearest_addr(), "disconnecting client: {end}");
-        let ended = if end.socket_lost() {
-            &mut telemetry.socket_lost_total
-        } else {
-            &mut telemetry.session_ended_total
-        };
-        *ended = ended.saturating_add(1);
+        telemetry.disconnects.count(end.into());
         connection.try_despawn();
     }
 
@@ -104,7 +99,15 @@ impl ServerSideConnection {
         }
     }
 
-    pub fn reject(&mut self, connection: EntityCommands, malformed: &Malformed) {
+    pub fn reject(
+        &mut self,
+        connection: EntityCommands,
+        malformed: &Malformed,
+        telemetry: &mut BridgeTelemetry,
+    ) {
+        telemetry
+            .disconnects
+            .count(DisconnectCause::MalformedPacket);
         if let Some(line) = &malformed.log {
             warn!("{line}");
         }

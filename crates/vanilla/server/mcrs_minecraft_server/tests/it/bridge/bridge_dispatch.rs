@@ -8,8 +8,8 @@ use bevy_ecs::world::World;
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, DisconnectCause};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::frame::PacketLife;
@@ -68,7 +68,10 @@ fn deep_queue_is_not_kicked() {
     let mut world = build_bridge_world();
     let (socket, _rx) = spawn_mock_connection(&mut world);
 
-    let before_kick = world.resource::<BridgeTelemetry>().kick_overflow_total;
+    let before_kick = world
+        .resource::<BridgeTelemetry>()
+        .disconnects
+        .get(DisconnectCause::Overflow);
 
     for _ in 0..8 {
         enqueue(&mut world, socket, 512);
@@ -76,7 +79,10 @@ fn deep_queue_is_not_kicked() {
     }
 
     assert_eq!(
-        world.resource::<BridgeTelemetry>().kick_overflow_total,
+        world
+            .resource::<BridgeTelemetry>()
+            .disconnects
+            .get(DisconnectCause::Overflow),
         before_kick,
         "a deep queue must not count as an overflow kick"
     );

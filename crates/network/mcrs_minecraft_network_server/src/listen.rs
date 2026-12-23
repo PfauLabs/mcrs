@@ -1,4 +1,5 @@
 use crate::accept::{self, AcceptSettings};
+use crate::accept_outcome::AcceptOutcomes;
 use crate::intent::{DisconnectTexts, IntentSettings};
 use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
@@ -39,6 +40,7 @@ pub struct Listening<S: TransformSelector> {
     pub certificate_hash: [u8; 32],
     pub connections: Receiver<Box<RawConnection<S::Transform>>>,
     pub status: StatusFrames,
+    pub outcomes: watch::Receiver<AcceptOutcomes>,
     pub accept: PendingAccept<S>,
 }
 
@@ -52,6 +54,7 @@ pub struct PendingAccept<S: TransformSelector> {
     announce_on_lan: bool,
     motd: String,
     connections: Sender<Box<RawConnection<S::Transform>>>,
+    outcomes: watch::Sender<AcceptOutcomes>,
 }
 
 impl<S: TransformSelector> PendingAccept<S> {
@@ -60,6 +63,7 @@ impl<S: TransformSelector> PendingAccept<S> {
         tokio::spawn(webtransport::start_accept_loop(
             self.intent.clone(),
             self.endpoint,
+            self.outcomes.clone(),
         ));
         let bound = self.bound;
         match lan::announce_port(bound, self.announce_on_lan) {
@@ -86,6 +90,7 @@ impl<S: TransformSelector> PendingAccept<S> {
             self.accept,
             self.intent,
             self.listener,
+            self.outcomes,
         ));
     }
 }
@@ -116,6 +121,7 @@ pub fn listen<S: TransformSelector>(
     };
 
     let (connections_send, connections) = channel(128);
+    let (outcomes_send, outcomes) = watch::channel(AcceptOutcomes::default());
     let (status_send, status_recv) = watch::channel(Bytes::new());
 
     let status = StatusFrames {
@@ -155,6 +161,7 @@ pub fn listen<S: TransformSelector>(
         certificate_hash,
         connections,
         status,
+        outcomes,
         accept: PendingAccept {
             runtime: runtime.clone(),
             listener,
@@ -165,6 +172,7 @@ pub fn listen<S: TransformSelector>(
             announce_on_lan: settings.announce_on_lan,
             motd: settings.motd,
             connections: connections_send,
+            outcomes: outcomes_send,
         },
     })
 }

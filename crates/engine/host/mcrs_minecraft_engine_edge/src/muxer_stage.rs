@@ -10,6 +10,7 @@ use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
 
 use crate::column_views::{ColumnViews, DimColumns, DimRequests};
+use crate::edge_stats::EdgeStats;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 
 pub enum MuxerCall {
@@ -28,6 +29,7 @@ pub enum MuxerCall {
         blocked: FxHashSet<PlayerSession>,
     },
     Flush,
+    Measure,
     Entities(MuxerInput<EntityCodec>),
 }
 
@@ -35,6 +37,7 @@ pub enum MuxerOutput {
     Packets(Vec<OutboundPlayerPacket>),
     Requests(DimRequests),
     Entities(ViewerBytes),
+    Stats(EdgeStats),
 }
 
 #[derive(Default)]
@@ -74,6 +77,7 @@ impl MuxerStage {
                 }
             }
             MuxerCall::Flush => self.flush_outputs(step),
+            MuxerCall::Measure => step.emit(MuxerOutput::Stats(self.views.stats())),
             MuxerCall::Entities(input) => self.entities.apply(input),
         }
     }

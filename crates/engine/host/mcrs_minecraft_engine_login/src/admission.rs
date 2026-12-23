@@ -7,6 +7,7 @@ use bevy_ecs::prelude::Query;
 use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, In, Res, ResMut, SystemParam};
+use mcrs_metrics::{Label, Tally};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
 use mcrs_minecraft_engine_shared::GameProfile;
@@ -67,6 +68,65 @@ pub struct JoinRate {
     pub period: Duration,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginRefusal {
+    ServerFull,
+    TooManyConnections,
+    TooManyLogins,
+    Plugin,
+    InvalidName,
+    Forwarding,
+    KeyExchange,
+    SessionServerUnavailable,
+    NotVerified,
+    TimedOut,
+    InvalidPlayerData,
+    Duplicate,
+    UnexpectedPacket,
+    Internal,
+}
+
+impl Label<14> for LoginRefusal {
+    const ALL: [Self; 14] = [
+        Self::ServerFull,
+        Self::TooManyConnections,
+        Self::TooManyLogins,
+        Self::Plugin,
+        Self::InvalidName,
+        Self::Forwarding,
+        Self::KeyExchange,
+        Self::SessionServerUnavailable,
+        Self::NotVerified,
+        Self::TimedOut,
+        Self::InvalidPlayerData,
+        Self::Duplicate,
+        Self::UnexpectedPacket,
+        Self::Internal,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::ServerFull => "server_full",
+            Self::TooManyConnections => "too_many_connections",
+            Self::TooManyLogins => "too_many_logins",
+            Self::Plugin => "plugin",
+            Self::InvalidName => "invalid_name",
+            Self::Forwarding => "forwarding",
+            Self::KeyExchange => "key_exchange",
+            Self::SessionServerUnavailable => "session_server_unavailable",
+            Self::NotVerified => "not_verified",
+            Self::TimedOut => "timed_out",
+            Self::InvalidPlayerData => "invalid_player_data",
+            Self::Duplicate => "duplicate",
+            Self::UnexpectedPacket => "unexpected_packet",
+            Self::Internal => "internal",
+        }
+    }
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LoginRefusals(pub Tally<LoginRefusal, 14>);
+
 #[derive(Resource, Default)]
 pub(crate) struct JoinBuckets(HashMap<IpAddr, TokenBucket>);
 
@@ -81,8 +141,11 @@ pub(crate) fn admit_login(
     let Ok((mut con, profile)) = logins.get_mut(connection) else {
         return;
     };
-    let refusal = refusal.or_else(|| admission.limit_refusal(con.peer(), profile.id));
-    if let Some(reason) = refusal {
+    let refusal = refusal
+        .map(|reason| (LoginRefusal::Plugin, reason))
+        .or_else(|| admission.limit_refusal(con.peer(), profile.id));
+    if let Some((refusal, reason)) = refusal {
+        admission.refusals.0.count(refusal);
         tracing::info!(name = %profile.username, "login refused: {reason:?}");
         con.kick(admission.commands.entity(connection), reason);
         return;
@@ -125,18 +188,19 @@ pub(crate) struct Admission<'w, 's> {
     replies: LoginReplies<'w>,
     limits: Res<'w, JoinLimits>,
     join_buckets: ResMut<'w, JoinBuckets>,
+    refusals: ResMut<'w, LoginRefusals>,
     commands: Commands<'w, 's>,
 }
 
 impl Admission<'_, '_> {
-    fn limit_refusal(&mut self, peer: Peer, id: uuid::Uuid) -> Option<Text> {
+    fn limit_refusal(&mut self, peer: Peer, id: uuid::Uuid) -> Option<(LoginRefusal, Text)> {
         let joined = || {
             self.session_connections
                 .iter()
                 .filter(|(.., profile)| profile.id != id)
         };
         if joined().count() >= self.limits.max_players as usize {
-            return Some(server_full_reason());
+            return Some((LoginRefusal::ServerFull, server_full_reason()));
         }
         let ip = peer.known_ip().filter(|ip| !ip.is_loopback())?;
         if let Some(cap) = self.limits.per_ip {
@@ -144,7 +208,10 @@ impl Admission<'_, '_> {
                 .filter(|(con, ..)| con.peer().known_ip() == Some(ip))
                 .count();
             if from_ip >= cap as usize {
-                return Some(too_many_connections_reason());
+                return Some((
+                    LoginRefusal::TooManyConnections,
+                    too_many_connections_reason(),
+                ));
             }
         }
         if let Some(rate) = self.limits.join_rate {
@@ -158,7 +225,7 @@ impl Admission<'_, '_> {
                 .entry(ip)
                 .or_insert_with(|| TokenBucket::new(rate.capacity));
             if !bucket.consume(rate.capacity, refill) {
-                return Some(too_many_logins_reason());
+                return Some((LoginRefusal::TooManyLogins, too_many_logins_reason()));
             }
         }
         None

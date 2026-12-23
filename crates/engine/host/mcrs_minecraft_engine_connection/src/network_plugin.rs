@@ -9,13 +9,14 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::{KeepAliveSource, RawConnection, certificate_hash_to_hex};
 use mcrs_minecraft_network_server::{
-    DisconnectTexts, ListenError, ListenSettings, Upstream, default_favicon, listen,
+    AcceptOutcomes, DisconnectTexts, ListenError, ListenSettings, Upstream, default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
+use tokio::sync::watch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, SystemSet)]
 pub enum NetworkSet {
@@ -71,6 +72,16 @@ pub struct WebTransportEndpoint {
 }
 
 #[derive(Resource)]
+pub struct Accepting(watch::Receiver<AcceptOutcomes>);
+
+impl Accepting {
+    #[must_use]
+    pub fn outcomes(&self) -> AcceptOutcomes {
+        *self.0.borrow()
+    }
+}
+
+#[derive(Resource)]
 pub struct NetworkRuntime(Runtime);
 
 impl NetworkRuntime {
@@ -118,6 +129,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
 
     app.insert_resource(NetworkRuntime(runtime));
     app.insert_resource(BoundAddress(listening.address));
+    app.insert_resource(Accepting(listening.outcomes));
     app.insert_resource(plugin.rate_limit);
     insert_status(app, listening.status);
     app.add_systems(

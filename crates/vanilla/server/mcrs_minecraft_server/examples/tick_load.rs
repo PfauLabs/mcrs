@@ -30,8 +30,9 @@ use std::time::{Duration, Instant};
 use bevy_app::{App, PluginGroup};
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
+use mcrs_metrics::Label;
 use mcrs_minecraft_engine_cells::DimCells;
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
@@ -246,10 +247,11 @@ fn report_traffic(measured: &[TickTimes]) {
         since(total.shared_frames_total, earlier.shared_frames_total),
         since(total.framed_appends_total, earlier.framed_appends_total),
     );
-    let kinds: Vec<String> = PacketKind::ALL
+    let kinds: Vec<String> = total
+        .packets
         .iter()
-        .map(|&kind| {
-            let count = since(total.packets.get(kind), earlier.packets.get(kind));
+        .map(|(kind, count)| {
+            let count = since(count, earlier.packets.get(kind));
             format!("{} {count:.1}", kind.name())
         })
         .collect();
