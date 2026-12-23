@@ -1553,11 +1553,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_server::runner::DEFAULT_TPS",
-      "fingerprint": "e3c341fcc90a0ece"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_slot_gate::gate::GateFn",
       "fingerprint": "136cd67f244d0628"
     },
