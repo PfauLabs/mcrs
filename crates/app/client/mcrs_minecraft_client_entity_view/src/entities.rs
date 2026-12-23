@@ -38,6 +38,10 @@ impl Plugin for ClientEntityRenderPlugin {
                     .run_if(session_boundary),
                 build_entity_assets
                     .after(SessionSet::Clear)
+                    .run_if(
+                        resource_exists_and_changed::<CurrentRegistries>
+                            .or_else(not(resource_exists::<EntityAssets>)),
+                    )
                     .run_if(resource_exists::<CurrentRegistries>)
                     .run_if(resource_exists::<ActiveResourceSet>)
                     .run_if(entity_passes),
@@ -77,43 +81,24 @@ fn clear_entity_assets(mut commands: Commands) {
     commands.remove_resource::<EntityAssets>();
 }
 
-#[derive(Default)]
-struct Built {
-    registries: Option<bevy::ecs::change_detection::Tick>,
-    generation: u32,
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "builds the entity assets once for each change of the registries and returns early on every other run"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(254))]
 fn build_entity_assets(
     mut commands: Commands,
     resources: Res<ActiveResourceSet>,
     registries: Res<CurrentRegistries>,
     properties: Res<PropertyDeclarations>,
     device: Option<Res<RenderDevice>>,
-    mut built: Local<Built>,
+    mut generation: Local<u32>,
 ) {
-    let changed = registries.last_changed();
-    if built.registries == Some(changed) {
-        return;
-    }
-    built.registries = Some(changed);
     let array_layers = device.map_or(WgpuLimits::default().max_texture_array_layers, |device| {
         device.limits().max_texture_array_layers
     });
-    built.generation = built.generation.wrapping_add(1);
+    *generation = generation.wrapping_add(1);
     let entity_assets = EntityAssets::build(
         &resources,
         &registries,
         &properties,
         array_layers,
-        built.generation,
+        *generation,
     );
     entity_assets.log_built();
     commands.insert_resource(entity_assets);
