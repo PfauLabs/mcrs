@@ -5,13 +5,14 @@ use bevy_ecs::prelude::{
 };
 use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_engine_bus::WallClock;
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
     Ticking, spawn_block_entities,
 };
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_voxel::{ColumnPos, RegionPos, SectionPos};
 use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
@@ -182,11 +183,14 @@ fn next_read(
     None
 }
 
-const READ_RETRY_TICKS: u32 = 100;
+const READ_RETRY_MILLIS: u64 = 5_000;
 
-pub(crate) fn read_retry_due(mut ticks: Local<u32>) -> bool {
-    *ticks = (*ticks + 1) % READ_RETRY_TICKS;
-    *ticks == 0
+pub(crate) fn read_retry_due(clock: Res<WallClock>, mut last: Local<u64>) -> bool {
+    let due = clock.unix_millis.saturating_sub(*last) >= READ_RETRY_MILLIS;
+    if due {
+        *last = clock.unix_millis;
+    }
+    due
 }
 
 pub(crate) fn retry_unreadable_columns(
@@ -194,21 +198,39 @@ pub(crate) fn retry_unreadable_columns(
     mut production: ResMut<ColumnProduction>,
     stages: Query<&SectionStage>,
     mut unreadable: Local<Vec<ColumnPos>>,
+    mut attempt: Local<usize>,
 ) {
     unreadable.extend(store.unreadable_columns());
-    unreadable.sort_unstable();
-    for column in unreadable.drain(..) {
+    unreadable.retain(|&column| {
         let sections = store.retain_sections(column, |section| {
             stages.get(section) == Ok(&SectionStage::Fetching)
         });
-        if sections > 0 || production.is_viewed(column) {
-            store.get_from_store(column);
-            continue;
+        let needed = sections > 0 || production.is_viewed(column);
+        if !needed {
+            store.take_read(column);
+            store.check_written(column);
+            production.stop_fetching(column);
         }
-        store.take_read(column);
-        store.check_written(column);
-        production.stop_fetching(column);
+        needed
+    });
+    unreadable.sort_unstable_by_key(|&column| {
+        let region = RegionPos::from(column);
+        (region.x, region.z, column)
+    });
+    for region in unreadable.chunk_by(|&a, &b| RegionPos::from(a) == RegionPos::from(b)) {
+        if let Some(&probe) = region.get(*attempt % region.len()) {
+            store.get_from_store(probe);
+        }
     }
+    unreadable.clear();
+    *attempt = attempt.wrapping_add(1);
+}
+
+pub(crate) fn read_recovered_regions(
+    mut store: ResMut<ColumnStoreLink>,
+    mut columns: Local<Vec<ColumnPos>>,
+) {
+    store.read_recovered_regions(&mut columns);
 }
 
 fn refuse_column(

@@ -3,9 +3,9 @@ use std::collections::hash_map::Entry;
 use std::vec;
 
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::Resource;
+use bevy_ecs::prelude::{Res, Resource};
 use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationPin, GenerationWant};
@@ -34,6 +34,7 @@ pub struct ColumnStoreLink {
     waiting_gets: VecDeque<ColumnPos>,
     gets_by_column: FxHashMap<ColumnPos, u32>,
     gets_in_flight: usize,
+    recovered: Vec<RegionPos>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -107,6 +108,10 @@ pub(crate) enum FetchedAnswer {
     Stored(VersionedChunk<StoredColumn>),
     Generated(StoredColumn),
     Unheld,
+}
+
+pub(crate) fn regions_recovered(store: Res<ColumnStoreLink>) -> bool {
+    !store.recovered.is_empty()
 }
 
 impl ColumnStoreLink {
@@ -186,6 +191,9 @@ impl ColumnStoreLink {
             self.note_answered(column);
             self.send_waiting_gets();
             if self.awaits(column, ReadFrom::Store) {
+                if !matches!(answer, StoreOutput::Unreadable { .. }) {
+                    self.note_readable(column);
+                }
                 return Some(answer);
             }
         }
@@ -217,6 +225,25 @@ impl ColumnStoreLink {
         if let Some(read) = self.reads.get_mut(&column) {
             read.get = GetTurn::Answered;
             read.saved = SavedColumn::Unreadable;
+        }
+    }
+
+    fn note_readable(&mut self, column: ColumnPos) {
+        let region = RegionPos::from(column);
+        if self.is_unreadable(column) && !self.recovered.contains(&region) {
+            self.recovered.push(region);
+        }
+    }
+
+    pub(crate) fn read_recovered_regions(&mut self, columns: &mut Vec<ColumnPos>) {
+        columns.extend(
+            self.unreadable_columns()
+                .filter(|&column| self.recovered.contains(&RegionPos::from(column))),
+        );
+        self.recovered.clear();
+        columns.sort_unstable();
+        for column in columns.drain(..) {
+            self.get_from_store(column);
         }
     }
 
@@ -359,11 +386,13 @@ impl ColumnStoreLink {
 
     #[must_use]
     pub fn is_withheld(&self, column: ColumnPos) -> bool {
-        self.is_refused(column)
-            || self
-                .reads
-                .get(&column)
-                .is_some_and(|read| read.saved == SavedColumn::Unreadable)
+        self.is_refused(column) || self.is_unreadable(column)
+    }
+
+    fn is_unreadable(&self, column: ColumnPos) -> bool {
+        self.reads
+            .get(&column)
+            .is_some_and(|read| read.saved == SavedColumn::Unreadable)
     }
 
     pub(crate) fn release_refused(&mut self, column: ColumnPos, section: Entity) {

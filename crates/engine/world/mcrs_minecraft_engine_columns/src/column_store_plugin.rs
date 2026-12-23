@@ -18,13 +18,13 @@ use crate::cold_columns::{
     save_all_loaded_columns, save_dirty_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
-use crate::column_store::ColumnStoreLink;
+use crate::column_store::{ColumnStoreLink, regions_recovered};
 use crate::column_unproduced::ColumnUnproduced;
 use crate::heightmap::update_column_heightmaps;
 use crate::section_edits::SectionEdits;
 use crate::stored_columns_landing::{
     PendingColumnFacts, attach_column_facts, column_facts_pending, fetch_loading_columns,
-    land_stored_columns, read_retry_due, retry_unreadable_columns,
+    land_stored_columns, read_recovered_regions, read_retry_due, retry_unreadable_columns,
 };
 
 pub struct ColumnStorePlugin<H> {
@@ -83,6 +83,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
             (
                 (
                     land_stored_columns,
+                    read_recovered_regions.run_if(regions_recovered),
                     retry_unreadable_columns.run_if(read_retry_due),
                 )
                     .chain()

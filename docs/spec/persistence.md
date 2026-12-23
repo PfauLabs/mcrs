@@ -1789,9 +1789,11 @@ A client also gets no data for the eight columns around an unreadable column. Th
 needs the blocks of these neighbours.
 
 The data layer does not remember an unreadable answer. Each later read request of the position opens
-and reads the file again. The world sends that request every 100 ticks while a ticket or a view needs
-the column. When a read succeeds, the column loads and the client gets it. A restart is not
-necessary.
+and reads the file again. While a ticket or a view needs unreadable columns of a region, the world
+sends one read request for the region every 5 seconds of real time. Each request is for the next of
+these columns, so one column that stays unreadable does not block the others. When such a read
+succeeds, the world immediately sends a request for each other unreadable column of the region. A
+column that loads goes to the client. A restart is not necessary.
 
 Provenance: `design`. Reason: a generated column in the place of a saved column hides the failure
 from the players, and a later write of it destroys the saved column. Kind: durability. Confidence:

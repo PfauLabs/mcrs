@@ -678,6 +678,7 @@ mod tests {
     use bevy_ecs::world::Mut;
     use mcrs_engine_store::{StoreInput, StoreOutput};
     use mcrs_minecraft_engine_block_update::BlockPlaced;
+    use mcrs_minecraft_engine_bus::WallClock;
     use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
     use mcrs_minecraft_engine_columns::{
         ColumnStorePlugin, GenerationAnswer, GenerationOutcome, PendingColumnHeightmaps,
@@ -698,6 +699,7 @@ mod tests {
         app.add_message::<SectionStageChanged>();
         app.add_message::<ColumnLightSettled>();
         app.init_resource::<PendingColumnHeightmaps>();
+        app.insert_resource(WallClock { unix_millis: 0 });
         app
     }
 
