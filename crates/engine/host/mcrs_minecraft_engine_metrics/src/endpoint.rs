@@ -7,7 +7,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
-use tokio::time::{sleep, timeout};
+use tokio::time::{sleep_until, timeout};
 
 use crate::process_metrics;
 
@@ -47,15 +47,16 @@ async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
         taken: Instant::now(),
     });
     let mut answers = JoinSet::new();
+    let mut accept_from = tokio::time::Instant::now();
     loop {
         tokio::select! {
-            accepted = listener.accept(), if answers.len() < MAX_REQUESTS_AT_ONCE => match accepted {
+            accepted = next_request(&listener, accept_from), if answers.len() < MAX_REQUESTS_AT_ONCE => match accepted {
                 Ok((stream, _)) => {
                     answers.spawn(timeout(ANSWER_TIMEOUT, answer(stream, snapshots.subscribe())));
                 }
                 Err(error) => {
                     tracing::warn!("a metrics request was not accepted: {error}");
-                    sleep(ACCEPT_RETRY).await;
+                    accept_from = tokio::time::Instant::now() + ACCEPT_RETRY;
                 }
             },
             Some(answered) = answers.join_next() => match answered {
@@ -75,6 +76,14 @@ async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
             }
         }
     }
+}
+
+async fn next_request(
+    listener: &TcpListener,
+    accept_from: tokio::time::Instant,
+) -> io::Result<(TcpStream, SocketAddr)> {
+    sleep_until(accept_from).await;
+    listener.accept().await
 }
 
 async fn answer(mut stream: TcpStream, snapshots: watch::Receiver<Snapshot>) -> io::Result<()> {

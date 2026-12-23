@@ -86,8 +86,9 @@ detection set to error.
   them at a wall-clock moment makes the starting world depend on thread timing.
 - **Syncing an unchanged inventory costs at most 3 us per player.** The sync compares slots in
   place and builds a stack value only to send it.
-- **A period in seconds uses `Instant`, not a count of ticks.** `/tick rate` and `/tick sprint`
-  change the length of a tick.
+- **A period of real time uses `Instant`, not a count of ticks.** `/tick rate` and `/tick sprint`
+  change the length of a tick. A duration of the game, such as the duration of an effect, stays a
+  count of ticks, also when a command takes it in seconds.
 - **Do not call `Entities::count_spawned` in each tick.** It reads every entity slot. Count when a
   reader asks for the number.
 - **A deadline that measures the network belongs to the tasks of the connection.** Do not measure
