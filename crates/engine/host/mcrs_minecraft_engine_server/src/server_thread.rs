@@ -1,9 +1,10 @@
 use std::net::SocketAddr;
 use std::thread::JoinHandle;
 
-use bevy_app::{App, AppExit, First};
+use bevy_app::{App, AppExit, First, PostStartup};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::{not, on_message};
 use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::BoundAddress;
@@ -72,7 +73,16 @@ impl<E: Send + 'static> ServerThread<E> {
                 app.add_systems(First, forward_pause.run_if(pause_signalled));
                 let (failed_send, mut failed) = oneshot::channel();
                 app.insert_resource(FailedStartSender(failed_send));
-                bound_send.send(address).ok();
+                let mut bound_send = Some(bound_send);
+                let publish_address = move || {
+                    if let Some(bound_send) = bound_send.take() {
+                        bound_send.send(address).ok();
+                    }
+                };
+                app.add_systems(
+                    PostStartup,
+                    publish_address.run_if(not(on_message::<AppExit>)),
+                );
                 let exit = run_server_loop_with(app, forward_failed_start);
                 match failed.try_recv() {
                     Ok(error) => Err(ServerThreadError::World(error)),
