@@ -340,6 +340,15 @@ impl JigsawFront {
     }
 }
 
+#[must_use]
+pub fn has_update_packet(kind: BlockEntityType) -> bool {
+    match kind {
+        BlockEntityType::Piston => false,
+        BlockEntityType::CopperGolemStatue => true,
+        _ => !row_of(kind).sent.is_empty(),
+    }
+}
+
 enum Number {
     Whole(i64),
     Fraction(f64),

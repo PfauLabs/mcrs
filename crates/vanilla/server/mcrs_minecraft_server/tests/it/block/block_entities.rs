@@ -1,12 +1,14 @@
 use std::borrow::Cow;
 
-use crate::support::saved_block_entities;
+use crate::block::block_break::{breaker_at, default_state, part_state, server};
+use crate::support::{Out, saved_block_entities, ticks, write_block};
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
 use mcrs_minecraft_engine_column_streams::packet_entry;
 use mcrs_minecraft_engine_dimension::InDimension;
@@ -14,11 +16,13 @@ use mcrs_minecraft_engine_section::{
     BlockEntity, InSection, SectionBlockEntities, SectionIndex, SectionStage, SectionStageChanged,
     reconcile_block_entities, spawn_block_entities,
 };
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
 fn section_pos() -> SectionPos {
@@ -328,5 +332,97 @@ fn a_saved_occupant_names_the_entity_it_holds() {
             entity_data.get("id"),
             Some(&NbtTag::String("minecraft:bee".to_owned()))
         );
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Sent {
+    Block(u16),
+    Data(NbtCompound),
+}
+
+#[test]
+fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
+    const SPAWNER: &str = "minecraft:trial_spawner";
+    const CHEST: &str = "minecraft:chest";
+    let pos = generated_nest().position();
+    let mut server = server();
+    let mut spawner = |state| part_state(&mut server, SPAWNER, &[("trial_spawner_state", state)]);
+    let [waiting, active] = ["waiting_for_players", "active"].map(&mut spawner);
+    let chest = default_state(&mut server, CHEST);
+    let turned = part_state(&mut server, CHEST, &[("facing", "south")]);
+    let stone = default_state(&mut server, "minecraft:stone");
+    let breaker = breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
+
+    let mut spawns = NbtCompound::new();
+    spawns.put_long("next_mob_spawns_at", 0);
+    let everyone = ColumnAudience::Everyone;
+    let newcomers = ColumnAudience::Newcomers;
+    let clients = BlockUpdateFlags::CLIENTS;
+    let silent = BlockUpdateFlags::empty();
+    let cases = [
+        (
+            SPAWNER,
+            waiting,
+            active,
+            clients,
+            everyone,
+            Some(spawns.clone()),
+        ),
+        (
+            SPAWNER,
+            active,
+            waiting,
+            clients,
+            everyone,
+            Some(NbtCompound::new()),
+        ),
+        (SPAWNER, waiting, active, silent, newcomers, Some(spawns)),
+        (SPAWNER, active, stone, clients, everyone, None),
+        (CHEST, chest, turned, clients, everyone, None),
+    ];
+    for (id, from, to, flags, audience, data) in cases {
+        write_block(&mut server, breaker.dimension, pos, from, clients);
+        ticks(&mut server, 2);
+        let saved = saved_block_entities(&saved_column(vec![positioned(id)])).unwrap();
+        spawn_block_entities(
+            server.world().commands(),
+            InDimension(breaker.dimension),
+            saved,
+        );
+        server.world().flush();
+        ticks(&mut server, 2);
+
+        write_block(&mut server, breaker.dimension, pos, to, flags);
+        let sent: Vec<(ColumnAudience, Sent)> = ticks(&mut server, 2)
+            .into_iter()
+            .filter_map(|out| match out {
+                Out::Change(change) => Some((change.audience, change.payload)),
+                _ => None,
+            })
+            .filter_map(|(audience, payload)| match payload {
+                PacketPayload::BlockUpdate(update) if update.block_pos == pos => {
+                    Some((audience, Sent::Block(update.block_state_id.0)))
+                }
+                PacketPayload::BlockEntityData(update) if update.pos == pos => {
+                    Some((audience, Sent::Data(update.data?.1)))
+                }
+                _ => None,
+            })
+            .collect();
+        let expected: Vec<(ColumnAudience, Sent)> = [Sent::Block(to.number())]
+            .into_iter()
+            .chain(data.map(Sent::Data))
+            .map(|sent| (audience, sent))
+            .collect();
+        assert_eq!(sent, expected, "{id} {from:?} -> {to:?} {flags:?}");
+        write_block(
+            &mut server,
+            breaker.dimension,
+            pos,
+            BlockStateId::AIR,
+            clients,
+        );
+        ticks(&mut server, 2);
     }
 }

@@ -1,7 +1,9 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::{GeneratedBlockEntity, TrialSpawnerPhase, client_data};
+use mcrs_minecraft_block_entity::{
+    GeneratedBlockEntity, TrialSpawnerPhase, client_data, has_update_packet,
+};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -24,11 +26,18 @@ pub fn packet_entry(
 }
 
 pub fn block_entity_update(
-    _entry: &GeneratedBlockEntity,
-    _state: BlockStateId,
-    _blocks: &Blocks,
+    entry: &GeneratedBlockEntity,
+    state: BlockStateId,
+    blocks: &Blocks,
 ) -> Result<Option<ClientboundBlockEntityData>, mcrs_minecraft_nbt::Error> {
-    Ok(None)
+    let kind = entry.kind();
+    if !has_update_packet(kind) {
+        return Ok(None);
+    }
+    Ok(Some(ClientboundBlockEntityData {
+        pos: entry.position(),
+        data: Some((kind, data_for_client(entry, state, blocks)?)),
+    }))
 }
 
 fn data_for_client(

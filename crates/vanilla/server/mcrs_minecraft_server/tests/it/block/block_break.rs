@@ -56,10 +56,10 @@ enum Client {
     Watcher,
 }
 
-struct Breaker {
+pub(super) struct Breaker {
     anchor: Entity,
     session: PlayerSession,
-    dimension: Entity,
+    pub(super) dimension: Entity,
 }
 
 fn start(app: App) -> PlayServer {
@@ -71,7 +71,7 @@ fn start(app: App) -> PlayServer {
     server
 }
 
-fn server() -> PlayServer {
+pub(super) fn server() -> PlayServer {
     start(host_app::make_host_app())
 }
 
@@ -88,7 +88,7 @@ fn action(action: PlayerAction, pos: BlockPos, sequence: i32) -> ServerboundPlay
     }
 }
 
-fn default_state(server: &mut PlayServer, block: &str) -> BlockStateId {
+pub(super) fn default_state(server: &mut PlayServer, block: &str) -> BlockStateId {
     server
         .world()
         .resource::<Blocks>()
@@ -110,7 +110,11 @@ fn state_of(
         .unwrap()
 }
 
-fn part_state(server: &mut PlayServer, block: &str, values: &[(&str, &str)]) -> BlockStateId {
+pub(super) fn part_state(
+    server: &mut PlayServer,
+    block: &str,
+    values: &[(&str, &str)],
+) -> BlockStateId {
     let blocks = server.world().resource::<Blocks>();
     let entry = blocks.block(block).unwrap();
     values.iter().fold(
@@ -181,7 +185,7 @@ fn place(
     ticks(server, 2)
 }
 
-fn breaker_at(
+pub(super) fn breaker_at(
     server: &mut PlayServer,
     mode: GameMode,
     state: BlockStateId,
