@@ -1,236 +1,254 @@
-use std::sync::Arc;
 use std::time::Duration;
 
-use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::login::ServerboundLoginAcknowledged;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Packet, common, configuration, game};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::watch;
 use tokio::time::{Interval, MissedTickBehavior, interval_at};
 
 use crate::Instant;
+use crate::outbound::WirePhase;
 use crate::session_end::EndReason;
-use crate::writer_signal::WriterSignal;
 
-const STEPS: u32 = 15;
+const STEP: Duration = Duration::from_secs(1);
+const CHALLENGE_STEPS: u32 = 15;
+const ENTRY_STEPS: u32 = 30;
+
+pub(crate) const STALLED_WRITE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Challenge {
-    pub(crate) state: ConnectionState,
-    pub(crate) payload: i64,
+    payload: i64,
+    sent: Instant,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Step {
+pub(crate) struct Answer {
+    payload: i64,
+    pub(crate) round_trip: Duration,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Beat {
     Wait,
-    Send,
+    Challenge,
     TimedOut,
 }
 
-#[derive(Debug)]
-struct KeepAlive {
-    state: ConnectionState,
-    steps: u32,
-    awaited: Option<(i64, Instant)>,
-}
-
-impl KeepAlive {
-    fn new() -> Self {
-        Self::entering(ConnectionState::Login)
-    }
-
-    fn entering(state: ConnectionState) -> Self {
-        Self {
-            state,
-            steps: 0,
-            awaited: None,
-        }
-    }
-
-    fn step(&mut self) -> Step {
-        if self.state == ConnectionState::Login {
-            return Step::Wait;
-        }
-        self.steps = self.steps.saturating_add(1);
-        if self.steps < STEPS {
-            return Step::Wait;
-        }
-        self.steps = 0;
-        if self.awaited.is_some() {
-            Step::TimedOut
-        } else {
-            Step::Send
-        }
-    }
-
-    fn sent(&mut self, payload: i64, at: Instant) -> Challenge {
-        self.awaited = Some((payload, at));
-        Challenge {
-            state: self.state,
-            payload,
-        }
-    }
-
-    fn received(
-        &mut self,
-        id: i32,
-        body: &[u8],
-        at: Instant,
-    ) -> Result<Option<Duration>, EndReason> {
-        let answer = match self.state {
-            ConnectionState::Login if id == ServerboundLoginAcknowledged::ID => {
-                *self = Self::entering(ConnectionState::Configuration);
-                return Ok(None);
-            }
-            ConnectionState::Configuration if id == ServerboundFinishConfiguration::ID => {
-                *self = Self::entering(ConnectionState::Game);
-                return Ok(None);
-            }
-            ConnectionState::Game if id == ServerboundConfigurationAcknowledged::ID => {
-                *self = Self::entering(ConnectionState::Configuration);
-                return Ok(None);
-            }
-            ConnectionState::Configuration => id == configuration::ServerboundKeepAlive::ID,
-            ConnectionState::Game => id == game::ServerboundKeepAlive::ID,
-            _ => false,
-        };
-        if !answer {
-            return Ok(None);
-        }
-        let mut rest = body;
-        let Ok(common::KeepAlive { payload }) = common::KeepAlive::decode(&mut rest) else {
-            return Ok(None);
-        };
-        match self.awaited.take() {
-            Some((awaited, sent)) if awaited == payload => {
-                Ok(Some(at.saturating_duration_since(sent)))
-            }
-            _ => Err(EndReason::Timeout),
-        }
-    }
-}
-
 pub(crate) struct Heartbeat {
-    keep_alive: KeepAlive,
+    phase: WirePhase,
+    steps: u32,
     timer: Interval,
-    challenges: mpsc::Sender<Challenge>,
-    writer: Arc<WriterSignal>,
-    round_trip: watch::Sender<Option<Duration>>,
+    challenge: watch::Sender<Option<Challenge>>,
+    answer: watch::Receiver<Option<Answer>>,
+    inbound_full: watch::Receiver<bool>,
+}
+
+pub(crate) struct AnswerCheck {
+    challenge: watch::Receiver<Option<Challenge>>,
+    answer: watch::Sender<Option<Answer>>,
+}
+
+pub(crate) fn heartbeat(
+    answer: watch::Sender<Option<Answer>>,
+    inbound_full: watch::Receiver<bool>,
+) -> (Heartbeat, AnswerCheck) {
+    let (challenge_sender, challenge) = watch::channel(None);
+    let mut timer = interval_at(tokio::time::Instant::now() + STEP, STEP);
+    timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    (
+        Heartbeat {
+            phase: WirePhase::Login,
+            steps: 0,
+            timer,
+            challenge: challenge_sender,
+            answer: answer.subscribe(),
+            inbound_full,
+        },
+        AnswerCheck { challenge, answer },
+    )
 }
 
 impl Heartbeat {
-    pub(crate) fn new(
-        interval: Duration,
-        challenges: mpsc::Sender<Challenge>,
-        writer: Arc<WriterSignal>,
-        round_trip: watch::Sender<Option<Duration>>,
-    ) -> Self {
-        let step = (interval / STEPS).max(Duration::from_millis(1));
-        let mut timer = interval_at(tokio::time::Instant::now() + step, step);
-        timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        Self {
-            keep_alive: KeepAlive::new(),
-            timer,
-            challenges,
-            writer,
-            round_trip,
-        }
-    }
-
-    pub(crate) async fn beat(&mut self) -> Result<(), EndReason> {
-        self.timer.tick().await;
-        match self.keep_alive.step() {
-            Step::Wait => {}
-            Step::Send => {
-                let challenge = self.keep_alive.sent(rand::random(), Instant::now());
-                let _ = self.challenges.try_send(challenge);
-                self.writer.wake();
-            }
-            Step::TimedOut => return Err(EndReason::Timeout),
-        }
-        Ok(())
-    }
-
-    pub(crate) fn received(&mut self, id: i32, body: &[u8], at: Instant) -> Result<(), EndReason> {
-        let state = self.keep_alive.state;
-        if let Some(round_trip) = self.keep_alive.received(id, body, at)? {
-            self.round_trip.send_replace(Some(round_trip));
-        }
-        if self.keep_alive.state != state {
+    pub(crate) fn follow(&mut self, phase: WirePhase) {
+        if self.phase != phase {
+            self.phase = phase;
+            self.steps = 0;
             self.timer.reset();
         }
-        Ok(())
+    }
+
+    pub(crate) async fn beat(&mut self) -> Beat {
+        self.timer.tick().await;
+        self.step()
+    }
+
+    pub(crate) fn challenge(&mut self) -> i64 {
+        let payload = rand::random();
+        self.challenge.send_replace(Some(Challenge {
+            payload,
+            sent: Instant::now(),
+        }));
+        payload
+    }
+
+    fn step(&mut self) -> Beat {
+        let limit = match self.phase {
+            WirePhase::Login | WirePhase::Acknowledgement => return Beat::Wait,
+            WirePhase::Configuration | WirePhase::Game => CHALLENGE_STEPS,
+            WirePhase::Entry => ENTRY_STEPS,
+        };
+        if *self.inbound_full.borrow() {
+            return Beat::Wait;
+        }
+        self.steps = self.steps.saturating_add(1);
+        if self.steps < limit {
+            return Beat::Wait;
+        }
+        self.steps = 0;
+        let challenged = self.challenge.borrow().map(|challenge| challenge.payload);
+        let answered = self.answer.borrow().map(|answer| answer.payload);
+        if self.phase == WirePhase::Entry || challenged != answered {
+            Beat::TimedOut
+        } else {
+            Beat::Challenge
+        }
+    }
+}
+
+impl AnswerCheck {
+    pub(crate) fn received(
+        &self,
+        state: ConnectionState,
+        id: i32,
+        body: &[u8],
+        at: Instant,
+    ) -> Result<(), EndReason> {
+        let answers = match state {
+            ConnectionState::Configuration => id == configuration::ServerboundKeepAlive::ID,
+            ConnectionState::Game => id == game::ServerboundKeepAlive::ID,
+            ConnectionState::Handshaking | ConnectionState::Status | ConnectionState::Login => {
+                false
+            }
+        };
+        if !answers {
+            return Ok(());
+        }
+        let mut rest = body;
+        let Ok(common::KeepAlive { payload }) = common::KeepAlive::decode(&mut rest) else {
+            return Ok(());
+        };
+        let last = self.answer.borrow().map(|answer| answer.payload);
+        let awaited = self
+            .challenge
+            .borrow()
+            .filter(|challenge| Some(challenge.payload) != last);
+        match awaited {
+            Some(challenge) if challenge.payload == payload => {
+                self.answer.send_replace(Some(Answer {
+                    payload,
+                    round_trip: at.saturating_duration_since(challenge.sent),
+                }));
+                Ok(())
+            }
+            _ => Err(EndReason::UnexpectedKeepAlive),
+        }
     }
 }
 
 #[cfg(test)]
+#[cfg(not(target_family = "wasm"))]
 mod tests {
     use super::*;
-
-    const ANSWER: i64 = 7;
-    const LATE: Duration = Duration::from_millis(20);
 
     #[derive(Clone, Copy, Debug)]
     enum Event {
         Steps(u32),
-        Answer(i64),
-        Finished,
+        Full(u32),
+        Enter(WirePhase),
+        Answer,
+        Wrong,
     }
 
-    fn run(events: &[Event]) -> Result<(Vec<ConnectionState>, Option<Duration>), EndReason> {
-        let sent = Instant::now();
-        let mut keep_alive = KeepAlive::entering(ConnectionState::Configuration);
+    fn run(events: &[Event]) -> Result<Vec<WirePhase>, EndReason> {
+        let (full, inbound_full) = watch::channel(false);
+        let (mut heartbeat, check) = heartbeat(watch::channel(None).0, inbound_full);
+        heartbeat.follow(WirePhase::Configuration);
+        let mut state = ConnectionState::Configuration;
         let mut challenged = Vec::new();
-        let mut round_trip = None;
         for &event in events {
-            match event {
-                Event::Steps(steps) => {
-                    for _ in 0..steps {
-                        match keep_alive.step() {
-                            Step::Wait => {}
-                            Step::Send => challenged.push(keep_alive.sent(ANSWER, sent).state),
-                            Step::TimedOut => return Err(EndReason::Timeout),
-                        }
+            let (steps, is_full) = match event {
+                Event::Steps(steps) => (steps, false),
+                Event::Full(steps) => (steps, true),
+                Event::Enter(phase) => {
+                    heartbeat.follow(phase);
+                    if phase == WirePhase::Game {
+                        state = ConnectionState::Game;
                     }
+                    continue;
                 }
-                Event::Answer(payload) => {
-                    let id = match keep_alive.state {
+                Event::Answer | Event::Wrong => {
+                    let last = heartbeat.challenge.borrow().map_or(0, |last| last.payload);
+                    let payload = last ^ i64::from(matches!(event, Event::Wrong));
+                    let id = match state {
                         ConnectionState::Game => game::ServerboundKeepAlive::ID,
                         _ => configuration::ServerboundKeepAlive::ID,
                     };
-                    let body = payload.to_be_bytes();
-                    round_trip = keep_alive.received(id, &body, sent + LATE)?.or(round_trip);
+                    check.received(state, id, &payload.to_be_bytes(), Instant::now())?;
+                    continue;
                 }
-                Event::Finished => {
-                    keep_alive.received(ServerboundFinishConfiguration::ID, &[], sent)?;
+            };
+            full.send_replace(is_full);
+            for _ in 0..steps {
+                match heartbeat.step() {
+                    Beat::Wait => {}
+                    Beat::Challenge => {
+                        heartbeat.challenge();
+                        challenged.push(heartbeat.phase);
+                    }
+                    Beat::TimedOut => return Err(EndReason::Timeout),
                 }
             }
         }
-        Ok((challenged, round_trip))
+        Ok(challenged)
     }
 
     #[test]
-    fn a_challenge_goes_out_each_interval_and_its_answer_is_due_in_the_next() {
-        use ConnectionState::{Configuration, Game};
-        use Event::{Answer, Finished, Steps};
-        let timeout = Err(EndReason::Timeout);
-        let cases: [(&[Event], _); 8] = [
-            (&[Steps(STEPS - 1)], Ok((vec![], None))),
-            (&[Steps(2 * STEPS - 1)], Ok((vec![Configuration], None))),
-            (&[Steps(2 * STEPS)], timeout.clone()),
+    fn a_challenge_goes_out_each_interval_and_none_before_the_entry() {
+        use Event::{Answer, Enter, Full, Steps, Wrong};
+        use WirePhase::{Acknowledgement, Configuration, Entry, Game};
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let _guard = runtime.enter();
+        let cases: [(&[Event], _); 13] = [
+            (&[Enter(Acknowledgement), Steps(100)], Ok(vec![])),
+            (&[Steps(14)], Ok(vec![])),
+            (&[Steps(29)], Ok(vec![Configuration])),
+            (&[Steps(30)], Err(EndReason::Timeout)),
+            (&[Steps(15), Full(100), Steps(14)], Ok(vec![Configuration])),
             (
-                &[Steps(STEPS + 3), Answer(ANSWER), Steps(STEPS - 3)],
-                Ok((vec![Configuration; 2], Some(LATE))),
+                &[Steps(18), Answer, Steps(12)],
+                Ok(vec![Configuration, Configuration]),
             ),
-            (&[Steps(STEPS), Answer(ANSWER + 1)], timeout.clone()),
-            (&[Answer(ANSWER)], timeout),
+            (&[Steps(15), Wrong], Err(EndReason::UnexpectedKeepAlive)),
+            (&[Answer], Err(EndReason::UnexpectedKeepAlive)),
             (
-                &[Steps(STEPS - 1), Finished, Steps(STEPS - 1)],
-                Ok((vec![], None)),
+                &[Steps(15), Answer, Answer],
+                Err(EndReason::UnexpectedKeepAlive),
+            ),
+            (&[Steps(14), Enter(Entry), Steps(29)], Ok(vec![])),
+            (&[Enter(Entry), Steps(30)], Err(EndReason::Timeout)),
+            (
+                &[
+                    Steps(15),
+                    Enter(Entry),
+                    Answer,
+                    Steps(29),
+                    Enter(Game),
+                    Steps(14),
+                ],
+                Ok(vec![Configuration]),
             ),
             (
-                &[Steps(STEPS - 1), Finished, Steps(STEPS), Answer(ANSWER)],
-                Ok((vec![Game], Some(LATE))),
+                &[Enter(Entry), Steps(29), Enter(Game), Steps(15), Answer],
+                Ok(vec![Game]),
             ),
         ];
         for (events, expected) in cases {

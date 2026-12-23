@@ -7,7 +7,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::{RawConnection, certificate_hash_to_hex};
+use mcrs_minecraft_network::{KeepAliveSource, RawConnection, certificate_hash_to_hex};
 use mcrs_minecraft_network_server::{
     DisconnectTexts, ListenError, ListenSettings, default_favicon, listen,
 };
@@ -110,6 +110,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             per_ip_accept_limit: plugin.per_ip_accept_limit,
             proxy_upstreams: plugin.proxy_upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
+            keep_alive: KeepAliveSource::Connection,
             selector: plugin.selector,
         },
         runtime.handle(),

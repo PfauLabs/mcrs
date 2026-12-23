@@ -57,6 +57,9 @@ web-sys = { version = "0.3", features = [
 [dev-dependencies]
 mcrs_test_alloc.workspace = true
 
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
 [features]
 default = []
 bevy = [

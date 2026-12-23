@@ -488,14 +488,15 @@ fn ready_to_write(
     wakes: &mut WriterWakes,
 ) -> bool {
     if let Some(end) = conn.raw.end() {
+        let peer = conn.remote_addr();
         conn.raw.send_written();
         match end {
-            EndReason::PeerClosed | EndReason::Io(_) | EndReason::Internal => {
-                warn!(conn = ?entity, "the writer lost the socket: {end}");
+            EndReason::PeerClosed | EndReason::Io(_) | EndReason::Stalled | EndReason::Internal => {
+                warn!(conn = ?entity, %peer, "the connection lost the socket: {end}");
                 telemetry.socket_lost_total = telemetry.socket_lost_total.saturating_add(1);
             }
             _ => {
-                warn!(conn = ?entity, "the writer ended the session: {end}");
+                warn!(conn = ?entity, %peer, "the connection ended the session: {end}");
                 telemetry.session_ended_total = telemetry.session_ended_total.saturating_add(1);
             }
         }
@@ -965,7 +966,8 @@ pub fn bridge_inbound(
                 }
                 Ok(None) => break,
                 Err(_) => {
-                    warn!(entity = ?entity, "bridge_inbound: connection channel disconnected");
+                    let end = conn.raw.end().unwrap_or(EndReason::Internal);
+                    warn!(conn = ?entity, peer = %conn.remote_addr(), "disconnecting client: {end}");
                     commands.entity(entity).remove::<ServerSideConnection>();
                     break;
                 }

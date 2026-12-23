@@ -1,6 +1,6 @@
-use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::SendError;
 use tokio::sync::mpsc::error::TryRecvError;
+use tokio::sync::{mpsc, watch};
 
 use crate::ReceivedPacket;
 
@@ -9,6 +9,7 @@ pub(crate) struct InboundSender {
     credits: mpsc::Receiver<usize>,
     queued: usize,
     limit: usize,
+    full: watch::Sender<bool>,
 }
 
 pub(crate) struct InboundReceiver {
@@ -25,6 +26,7 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
             credits: credit_receiver,
             queued: 0,
             limit,
+            full: watch::channel(false).0,
         },
         InboundReceiver {
             packets: packet_receiver,
@@ -34,6 +36,14 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
 }
 
 impl InboundSender {
+    pub(crate) fn full(&self) -> watch::Receiver<bool> {
+        self.full.subscribe()
+    }
+
+    fn fits(&self, bytes: usize) -> bool {
+        self.queued == 0 || self.queued.saturating_add(bytes) <= self.limit
+    }
+
     pub(crate) async fn send(
         &mut self,
         packet: ReceivedPacket,
@@ -42,13 +52,20 @@ impl InboundSender {
             self.queued = self.queued.saturating_sub(credit);
         }
         let bytes = packet.payload.len();
-        while self.queued > 0 && self.queued.saturating_add(bytes) > self.limit {
+        let waits = !self.fits(bytes) || self.packets.capacity() == 0;
+        if waits {
+            self.full.send_replace(true);
+        }
+        while !self.fits(bytes) {
             let Some(credit) = self.credits.recv().await else {
                 return Err(SendError(packet));
             };
             self.queued = self.queued.saturating_sub(credit);
         }
         self.packets.send(packet).await?;
+        if waits {
+            self.full.send_replace(false);
+        }
         self.queued = self.queued.saturating_add(bytes);
         Ok(())
     }

@@ -90,12 +90,13 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 ### End of a connection
 
 - The reader task, stage 1 at the append and the writer task each report an end as an
-  `EndReason`: the peer closed, an I/O error, a malformed frame, a budget, a transform fault, or an
-  internal end. The first reason wins.
+  `EndReason`: the peer closed, an I/O error, a malformed frame, a budget, a transform fault, a
+  timeout, an unexpected keep-alive, a stalled socket, or an internal end. The first reason wins.
 - The bridge ends a connection on its end reason, and counts it as a lost socket or an ended
   session. A send after the end returns `SendError::Ended` with the reason.
-- `DisconnectTexts` of `mcrs_minecraft_network_server` holds the text of a protocol close and of an
-  internal close. A close after the acknowledgement of the login sends the text of the
+- `DisconnectTexts` of `mcrs_minecraft_network_server` holds the text of a protocol close, of an
+  internal close and of a timeout. An unexpected keep-alive gets the text of a timeout. A stalled
+  socket gets no text, because it takes no bytes. A close after the acknowledgement of the login sends the text of the
   configuration phase.
 - The bridge sends a broadcast only to connections in play.
 

@@ -14,7 +14,6 @@ use mcrs_minecraft_protocol::{
 use tracing::warn;
 
 use crate::Instant;
-use crate::keep_alive::Challenge;
 use crate::session_end::{DisconnectBodies, EndReason, WriterReport};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -312,6 +311,7 @@ pub(crate) enum WirePhase {
     Login,
     Acknowledgement,
     Configuration,
+    Entry,
     Game,
 }
 
@@ -329,7 +329,8 @@ impl WirePhase {
                 Self::Acknowledgement
             }
             (Self::Acknowledgement, _) => Self::Configuration,
-            (Self::Configuration, _) if id == ids.finish_configuration => Self::Game,
+            (Self::Configuration, _) if id == ids.finish_configuration => Self::Entry,
+            (Self::Entry, _) => Self::Game,
             (Self::Game, _) if id == ids.start_configuration => Self::Configuration,
             (phase, _) => phase,
         }
@@ -340,7 +341,7 @@ impl WirePhase {
             Self::Login => Some(ConnectionState::Login),
             Self::Acknowledgement => None,
             Self::Configuration => Some(ConnectionState::Configuration),
-            Self::Game => Some(ConnectionState::Game),
+            Self::Entry | Self::Game => Some(ConnectionState::Game),
         }
     }
 }
@@ -426,6 +427,10 @@ impl<T: FrameTransform> FrameWriter<T> {
         self
     }
 
+    pub(crate) fn phase(&self) -> Option<WirePhase> {
+        self.closer.as_ref().map(|closer| closer.phase)
+    }
+
     pub(crate) fn report(&self, held: usize) -> WriterReport {
         WriterReport {
             held,
@@ -489,21 +494,12 @@ impl<T: FrameTransform> FrameWriter<T> {
         None
     }
 
-    pub(crate) fn challenge(
-        &mut self,
-        challenge: Challenge,
-        chunks: &mut Vec<Bytes>,
-    ) -> Option<Stop> {
-        let phase = self.closer.as_ref().and_then(|closer| closer.phase.state());
-        if phase != Some(challenge.state) {
-            return None;
-        }
-        let keep_alive = KeepAlive {
-            payload: challenge.payload,
-        };
+    pub(crate) fn challenge(&mut self, payload: i64, chunks: &mut Vec<Bytes>) -> Option<Stop> {
+        let state = self.phase()?.state()?;
+        let keep_alive = KeepAlive { payload };
         let mut packet = [0; MAX_KEEP_ALIVE_BYTES];
         let mut rest = &mut packet[..];
-        let encoded = match challenge.state {
+        let encoded = match state {
             ConnectionState::Configuration => {
                 configuration::ClientboundKeepAlive(keep_alive).encode_with_id(&mut rest)
             }
@@ -521,7 +517,7 @@ impl<T: FrameTransform> FrameWriter<T> {
             .get(..MAX_KEEP_ALIVE_BYTES.saturating_sub(left))
             .unwrap_or_default();
         self.report.busy_since = Some(Instant::now());
-        let packet = self.transform.connection_packet(challenge.state, native);
+        let packet = self.transform.connection_packet(state, native);
         let stop = match self.encoder.append_encoded(packet, self.compression) {
             Ok(()) => None,
             Err(error) => Some(self.end(
@@ -576,6 +572,12 @@ impl<T: FrameTransform> FrameWriter<T> {
         warn!("the writer ends the session: {reason}");
         self.disconnect(class);
         Stop::Ended(reason)
+    }
+
+    pub(crate) fn time_out(&mut self, chunks: &mut Vec<Bytes>) -> Stop {
+        let stop = self.end(EndReason::Timeout, CloseClass::Timeout);
+        self.take_into(chunks);
+        stop
     }
 
     fn disconnect(&mut self, class: CloseClass) {
