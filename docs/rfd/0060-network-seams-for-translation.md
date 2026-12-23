@@ -107,6 +107,35 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 - A second queue behind this one was tried. It had no limit during the join, and it ended the
   connection with no text after the join.
 
+### Lifetime of a column version
+
+Status on 2026-12-23: built.
+
+The edge holds one version of a column for each dimension. The version is the column packet and the
+log of the changes after it. The frames of the packet live as long as the edge holds the packet.
+
+A column stream lives while a player holds the column or waits for it. A version that no player
+waits for is a kept version. A later player gets the packet and then the logged changes.
+
+The age of a version counts from its publication. A use does not make it younger. The edge removes
+a kept version in these cases:
+
+- It is 600 ticks (30 seconds) old.
+- All versions of the edge are larger than 64 MiB. The edge removes the oldest publication first.
+- Its log needs more than 32 changes.
+
+The edge does not remove a version that a player waits for because of its age or its size. An old
+version goes as soon as no player waits for it. A waited version has a limit of 256 changes. Over
+that limit, the edge asks the dimension for a new version. A removed version sends no request. The
+next player who needs the column causes one.
+
+The log holds only changes that the dimension sends as packets. A change with no packet reaches a
+late player only after the edge removes the version. That is at most 30 seconds, or longer while
+players wait for the version. No code in the repository makes such a change today. A new packet for
+block entity data must go through `ColumnChange`.
+
+The 64 MiB limit counts the column packets. It does not count the frames or the logged changes.
+
 ### End of a connection
 
 - The reader task, stage 1 at the append and the writer task each report an end as an
