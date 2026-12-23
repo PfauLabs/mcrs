@@ -1053,11 +1053,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_client_jar::asset_object::AssetObject::url",
-      "fingerprint": "72de407eb08834c4"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_client_jar::asset_object::INDEX_OBJECTS",
       "fingerprint": "baa18d080adc978b"
     },

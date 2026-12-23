@@ -225,7 +225,7 @@ fn definitions(pack: &Path) -> Result<BTreeMap<String, Vec<Definition>>, UpdateE
     let mut index: BTreeMap<String, Vec<Definition>> = BTreeMap::new();
     for folder in DEFINITION_FOLDERS {
         for file in json_files(pack, folder)? {
-            let held: Definitions = read(pack, &file)?;
+            let held: Definitions = json(&file, &text(pack, &file)?)?;
             let named = held
                 .animations
                 .into_keys()
@@ -272,10 +272,6 @@ fn json_files(pack: &Path, folder: &str) -> Result<Vec<String>, UpdateError> {
     }
     files.sort_unstable();
     Ok(files)
-}
-
-fn read<T: DeserializeOwned>(pack: &Path, file: &str) -> Result<T, UpdateError> {
-    json(file, &text(pack, file)?)
 }
 
 fn text(pack: &Path, file: &str) -> Result<String, UpdateError> {
