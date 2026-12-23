@@ -10,9 +10,9 @@ use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule, any_uuid,
-    apply_block_rules, full_key, substitute_entry, substitute_key,
+    apply_block_rules, substitute_entry, substitute_key,
 };
-use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
+use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use crate::component_form;
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -137,13 +137,9 @@ fn is_stack(compound: &NbtCompound) -> bool {
         compound.get(COUNT),
         Some(NbtTag::Byte(_) | NbtTag::Short(_) | NbtTag::Int(_) | NbtTag::Long(_))
     );
-    let items = PAIR.and_then(|pair| pair.newer.items);
     let patched = matches!(compound.get(COMPONENTS), Some(NbtTag::Compound(_)));
     (counted || patched)
-        && compound
-            .get_string(ID)
-            .zip(items)
-            .is_some_and(|(id, items)| items.id_of(&full_key(id)).is_some())
+        && PAIR.is_some_and(|pair| component_form::item_id(pair.newer, compound).is_some())
 }
 
 pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {

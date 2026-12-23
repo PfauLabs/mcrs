@@ -7,7 +7,9 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{child_mut, filter_debug_stick, same_key};
+use mcrs_minecraft_protocol_translation_rules::{
+    child_mut, filter_debug_stick, full_key, same_key,
+};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
 use crate::data::{HIDDEN_DEFAULTS, KEY_SUBSTITUTES, TRIM_INGREDIENTS};
@@ -90,6 +92,10 @@ fn number_of(layouts: &Layouts, component: DataComponentType) -> Option<u32> {
     layouts.data_component_types?.id(component)
 }
 
+pub(crate) fn item_id(layouts: &Layouts, stack: &NbtCompound) -> Option<u32> {
+    layouts.items?.id_of(&full_key(stack.get_string(ID)?))
+}
+
 fn is_true(tag: &NbtTag) -> bool {
     !matches!(tag, NbtTag::Byte(0))
 }
@@ -152,9 +158,7 @@ impl Forms {
     }
 
     fn stack(&mut self, stack: &mut NbtCompound) {
-        let item = stack
-            .get_string(ID)
-            .and_then(|item| self.pair.older.items?.id_of(item));
+        let item = item_id(self.pair.older, stack);
         if let Some(NbtTag::Compound(components)) = child_mut(stack, COMPONENTS) {
             self.components(components, item);
         }
