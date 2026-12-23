@@ -24,6 +24,14 @@ struct Link {
     seed: u64,
 }
 
+impl Link {
+    fn pings_in_flight(self) -> usize {
+        let round_trip_ms =
+            self.down_ms + self.up_ms + 2 * self.jitter_ms + self.frame_ms + self.stall_ms;
+        usize::try_from(round_trip_ms / SERVER_TICK_MS).unwrap() + 2
+    }
+}
+
 struct Draws(u64);
 
 impl Draws {
@@ -103,7 +111,9 @@ fn position_move() -> Serverbound {
 fn simulate(link: Link) -> Log {
     let mut draws = Draws(link.seed);
     let mut guard = MoveGuard::new();
-    let mut pings = PlayPings::new(PingLimits::default());
+    let mut pings = PlayPings::new(PingLimits {
+        max_unanswered: link.pings_in_flight(),
+    });
     let mut log = Log::default();
     let mut queue = Queue::default();
     let stall = ms(link.stall_at_ms)..ms(link.stall_at_ms + link.stall_ms);

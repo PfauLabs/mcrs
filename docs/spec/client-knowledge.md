@@ -255,8 +255,9 @@ Provenance: `design`, third-party. Kind: semantic. Confidence: medium.
 
 ### CK-BRK-008: The bound in probes
 
-At most `max_pending_probes` probes of one connection wait for an answer. The default of 2400 is
-two probes for each server tick during 60 seconds at 20 server ticks each second. When a new probe
+At most `max_pending_probes` probes of one connection wait for an answer. The default is 2400. At
+20 server ticks each second, a client that answers no probe gets to it after 60 seconds or more. It
+takes 60 seconds with two probes in each server tick, and 120 seconds with one. When a new probe
 passes the bound, the server disconnects the client, as MVC-LAT-012 states.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
