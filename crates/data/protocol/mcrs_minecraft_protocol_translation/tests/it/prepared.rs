@@ -75,7 +75,7 @@ fn custom_registry() -> BytesMut {
     records
 }
 
-fn older_profiles() -> impl Iterator<Item = &'static EndpointProfile> {
+pub(crate) fn older_profiles() -> impl Iterator<Item = &'static EndpointProfile> {
     EndpointProfile::rows()
         .iter()
         .filter(|profile| profile.protocol() != EndpointProfile::NATIVE.protocol())

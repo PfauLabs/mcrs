@@ -2,30 +2,14 @@ use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{FrameTransform, TransformSelector, Translated};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
-use mcrs_minecraft_protocol_translation::{
-    Hop, Selector, SharedForm, Transform, TranslationBuffers,
-};
+use mcrs_minecraft_protocol_translation::{Selector, SharedForm, Transform, TranslationBuffers};
 use mcrs_minecraft_protocol_translation_core::Counters;
 
 use crate::capture::{CAPTURE, split};
-
-const LOGIN: usize = 2;
-const CONFIGURATION: usize = 3;
-const PLAY: usize = 4;
+use crate::copies::{CONFIGURATION, LOGIN, PLAY};
+use crate::prepared::older_profiles;
 
 const SEED: i64 = -4_172_144_997_902_289_642;
-
-const HOPS: [Hop; 9] = [
-    Hop::V777,
-    Hop::V776,
-    Hop::V775,
-    Hop::V774,
-    Hop::V773,
-    Hop::V772,
-    Hop::V771,
-    Hop::V770,
-    Hop::V769,
-];
 
 fn chunk() -> &'static [u8] {
     CAPTURE
@@ -96,26 +80,26 @@ fn a_form_covers_each_input_of_a_shared_chunk_frame() {
         },
     ];
     let mut forms = Vec::new();
-    for hop in HOPS {
-        let profile = hop.profile().unwrap();
+    for profile in older_profiles() {
+        let protocol = profile.protocol();
         let mut first = joined(profile, 1);
         let mut second = joined(profile, usize::MAX);
         let form = first.shared_form(chunk()).unwrap();
-        assert_eq!(second.shared_form(chunk()), Some(form), "{hop:?}");
-        assert!(!forms.contains(&form), "{hop:?}");
+        assert_eq!(second.shared_form(chunk()), Some(form), "{protocol:?}");
+        assert!(!forms.contains(&form), "{protocol:?}");
         forms.push(form);
         for edit in edits {
             let other = edited(&first, edit);
-            assert!(other.is_some_and(|other| other != form), "{hop:?}");
+            assert!(other.is_some_and(|other| other != form), "{protocol:?}");
         }
 
         let mut reusing = second.clone();
         let before = first.tally();
         let frame = outbound(&mut first, chunk());
         let change = first.tally_since(&before);
-        assert_eq!(outbound(&mut second, chunk()), frame, "{hop:?}");
+        assert_eq!(outbound(&mut second, chunk()), frame, "{protocol:?}");
         reusing.add_tally(&change);
-        assert_eq!(reusing.counters(), second.counters(), "{hop:?}");
-        assert_ne!(change, Counters::default(), "{hop:?}");
+        assert_eq!(reusing.counters(), second.counters(), "{protocol:?}");
+        assert_ne!(change, Counters::default(), "{protocol:?}");
     }
 }

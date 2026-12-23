@@ -48,7 +48,7 @@ type Packet = (i32, Vec<u8>);
 
 pub(crate) const LOGIN: usize = 2;
 pub(crate) const CONFIGURATION: usize = 3;
-const PLAY: usize = 4;
+pub(crate) const PLAY: usize = 4;
 
 struct Copies {
     queue: Transform,

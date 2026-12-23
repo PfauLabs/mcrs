@@ -1,9 +1,8 @@
-use crate::mock_connection::{self, spawn_mock_connection};
+use crate::mock_connection::{self, build_bridge_world, spawn_mock_connection};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
 
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bytes::{Bytes, BytesMut};
@@ -20,15 +19,6 @@ use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
-
-fn build_dispatch_world() -> World {
-    let mut world = World::new();
-    MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
-    world.init_resource::<BridgeTelemetry>();
-    world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
-    world.init_resource::<mcrs_minecraft_engine_bridge::BridgeFrames>();
-    world
-}
 
 fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     let column = ColumnPos::new(0, 0);
@@ -73,7 +63,7 @@ fn run_dispatch(world: &mut World) {
 
 #[test]
 fn deep_queue_is_not_kicked() {
-    let mut world = build_dispatch_world();
+    let mut world = build_bridge_world();
     let (socket, _rx) = spawn_mock_connection(&mut world);
 
     let before_kick = world.resource::<BridgeTelemetry>().kick_overflow_total;
@@ -99,7 +89,7 @@ fn coalesce_single_write_per_tick() {
     use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_voxel::BlockPos;
 
-    let mut world = build_dispatch_world();
+    let mut world = build_bridge_world();
     let (socket, mut rx) = spawn_mock_connection(&mut world);
 
     {
@@ -147,7 +137,7 @@ fn section_blocks_update_encodes() {
     let mut body = Vec::new();
     packet.encode(&mut body).unwrap();
 
-    let mut world = build_dispatch_world();
+    let mut world = build_bridge_world();
     let (socket, mut rx) = spawn_mock_connection(&mut world);
     world
         .get_mut::<OutboundQueue>(socket)
@@ -179,7 +169,7 @@ fn section_blocks_update_encodes() {
 
 #[test]
 fn a_shared_column_is_framed_once_for_each_threshold() {
-    let mut world = build_dispatch_world();
+    let mut world = build_bridge_world();
     let thresholds = [None, None, Some(256), Some(256)];
     let mut sockets = Vec::new();
     for threshold in thresholds {
@@ -333,7 +323,7 @@ fn wire_of(blob: &[u8]) -> Vec<Wire> {
 fn a_ping_starts_each_tick_with_packets_after_the_first_and_closes_the_last_one() {
     use mcrs_minecraft_engine_bridge::Probes;
 
-    let mut world = build_dispatch_world();
+    let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(100).expect("nonzero");
     let (socket, mut rx) = spawn_mock_connection(&mut world);
     world.entity_mut(socket).insert((

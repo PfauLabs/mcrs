@@ -5,52 +5,23 @@ use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, BenchmarkId, Criterion, Throughput};
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::{
     Hop, HopRules, Session, TranslationBuffers, down, session_down,
 };
 use mcrs_minecraft_protocol_translation_core::Settings;
 
-const CAPTURE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/778-empty-known-packs.cap"
-);
-const MAGIC: &[u8] = b"MCRSCAP\x01";
-const HEADER: usize = 18;
-const CONFIGURATION_STATE: u8 = 3;
-const LOGIN_STATE: u8 = 2;
-const PLAY_STATE: u8 = 4;
+#[path = "../tests/it/capture_file.rs"]
+mod capture_file;
+
+use capture_file::{Record, read_capture};
+
+const CONFIGURATION_STATE: usize = 3;
+const LOGIN_STATE: usize = 2;
+const PLAY_STATE: usize = 4;
 const MOB: i32 = 5;
 const HOPS: [(Hop, u32); 3] = [(Hop::V776, 776), (Hop::V771, 771), (Hop::V769, 769)];
-
-struct Record {
-    state: u8,
-    packet: Vec<u8>,
-}
-
-fn clientbound_records() -> anyhow::Result<Vec<Record>> {
-    let bytes = std::fs::read(CAPTURE).context(CAPTURE)?;
-    let mut rest = bytes.strip_prefix(MAGIC).context("not a capture")?;
-    let mut records = Vec::new();
-    while !rest.is_empty() {
-        let (head, tail) = rest
-            .split_first_chunk::<HEADER>()
-            .context("a cut record header")?;
-        let [.., clientbound, state, _, _, _, _, a, b, c, d] = *head;
-        let (packet, tail) = tail
-            .split_at_checked(usize::try_from(u32::from_be_bytes([a, b, c, d]))?)
-            .context("a cut record")?;
-        rest = tail;
-        if clientbound == 1 {
-            records.push(Record {
-                state,
-                packet: packet.to_vec(),
-            });
-        }
-    }
-    Ok(records)
-}
 
 fn var_int(value: i32) -> anyhow::Result<Vec<u8>> {
     let mut out = Vec::new();
@@ -59,7 +30,10 @@ fn var_int(value: i32) -> anyhow::Result<Vec<u8>> {
 }
 
 fn play_packet(records: &[Record], id: i32, entity: Option<i32>) -> anyhow::Result<&[u8]> {
-    for record in records.iter().filter(|record| record.state == PLAY_STATE) {
+    for record in records
+        .iter()
+        .filter(|record| record.clientbound && record.state == PLAY_STATE)
+    {
         let mut body = record.packet.as_slice();
         if VarInt::decode(&mut body)?.0 != id {
             continue;
@@ -119,12 +93,8 @@ impl Pipeline {
                 }
             }
             Translated::Written => {
-                let mut rest = &queued[..];
-                while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-                    let (packet, tail) = tail
-                        .split_at_checked(usize::try_from(u32::from_be_bytes(*length))?)
-                        .context("a cut queued packet")?;
-                    rest = tail;
+                for packet in record_packets(queued) {
+                    let packet = packet.context("a cut queued packet")?;
                     if session_down(route, writer, packet, sent, buffers).map_err(failed)?
                         == Translated::Unchanged
                     {
@@ -149,10 +119,9 @@ fn pipeline(hop: Hop, records: &[Record]) -> anyhow::Result<Pipeline> {
         queued: BytesMut::new(),
         sent: BytesMut::new(),
     };
-    for record in records
-        .iter()
-        .filter(|record| matches!(record.state, LOGIN_STATE | CONFIGURATION_STATE))
-    {
+    for record in records.iter().filter(|record| {
+        record.clientbound && matches!(record.state, LOGIN_STATE | CONFIGURATION_STATE)
+    }) {
         pipeline
             .pump(&record.packet)
             .with_context(|| format!("configuration of {hop:?}"))?;
@@ -189,13 +158,13 @@ fn measure(
 }
 
 fn bench_route(c: &mut Criterion) -> anyhow::Result<()> {
-    let records = clientbound_records()?;
-    let captured = |id, entity| play_packet(&records, id, entity);
+    let records = &read_capture()?;
+    let captured = |id, entity| play_packet(records, id, entity);
 
     let mut group = c.benchmark_group("chunk");
     measure(
         &mut group,
-        &records,
+        records,
         "level_chunk_with_light",
         captured(
             clientbound_v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
@@ -230,7 +199,7 @@ fn bench_route(c: &mut Criterion) -> anyhow::Result<()> {
             )?,
         ),
     ] {
-        measure(&mut group, &records, name, packet)?;
+        measure(&mut group, records, name, packet)?;
     }
     group.finish();
     Ok(())

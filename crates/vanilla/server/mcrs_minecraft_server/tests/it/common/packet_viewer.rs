@@ -1,9 +1,7 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bridge::{
-    BridgeFrames, OutboundQueue, PendingConnections, dispatch_encode,
-};
+use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
 use mcrs_minecraft_engine_bus::{PacketPayload, to};
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::frame::split_frame;
@@ -11,7 +9,7 @@ use mcrs_minecraft_protocol::table::Decoded;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
 
-use crate::mock_connection::make_mock_raw_connection;
+use crate::mock_connection::{build_bridge_world, make_mock_raw_connection};
 
 pub struct PacketViewer {
     world: World,
@@ -21,10 +19,7 @@ pub struct PacketViewer {
 
 impl PacketViewer {
     pub fn new() -> Self {
-        let mut world = World::new();
-        world.init_resource::<BridgeTelemetry>();
-        world.init_resource::<PendingConnections>();
-        world.init_resource::<BridgeFrames>();
+        let mut world = build_bridge_world();
         let (raw, frames) = make_mock_raw_connection();
         let connection = world
             .spawn((

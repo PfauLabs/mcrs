@@ -12,16 +12,13 @@ use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession, Sessio
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 
 use mock_connection::{
-    drain_queue, register_session, run_system, spawn_connection, write_packet_stamped,
+    build_bridge_world, drain_queue, register_session, run_system, spawn_connection,
+    write_packet_stamped,
 };
 
 #[test]
 fn cross_player_isolation() {
-    let mut world = World::new();
-    MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
-    world.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
-    world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
-    world.init_resource::<mcrs_minecraft_engine_bridge::BridgeFrames>();
+    let mut world = build_bridge_world();
 
     let session_a = PlayerSession(1);
     let socket_a = spawn_connection(&mut world);

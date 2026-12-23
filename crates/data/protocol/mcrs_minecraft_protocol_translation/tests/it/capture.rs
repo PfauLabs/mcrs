@@ -14,36 +14,11 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Malformed, Phase, Settings, TranslateError,
 };
 
-const MAGIC: &[u8] = b"MCRSCAP\x01";
-const HEADER: usize = 18;
+use crate::capture_file::{Record, read_capture};
+
 const STATES: [&str; 5] = ["handshake", "status", "login", "configuration", "play"];
 
-pub(crate) struct Record {
-    pub(crate) clientbound: bool,
-    pub(crate) state: usize,
-    pub(crate) packet: Vec<u8>,
-}
-
-pub(crate) static CAPTURE: LazyLock<Vec<Record>> = LazyLock::new(|| {
-    let bytes = std::fs::read(std::path::Path::new(
-        "tests/fixtures/778-empty-known-packs.cap",
-    ))
-    .unwrap();
-    let mut rest = bytes.strip_prefix(MAGIC).unwrap();
-    let mut records = Vec::new();
-    while !rest.is_empty() {
-        let (head, tail) = rest.split_at(HEADER);
-        let length = u32::from_be_bytes(head[14..18].try_into().unwrap()) as usize;
-        let (packet, tail) = tail.split_at(length);
-        rest = tail;
-        records.push(Record {
-            clientbound: head[8] == 1,
-            state: usize::from(head[9]),
-            packet: packet.to_vec(),
-        });
-    }
-    records
-});
+pub(crate) static CAPTURE: LazyLock<Vec<Record>> = LazyLock::new(|| read_capture().unwrap());
 
 static TARGET_TABLES: LazyLock<BTreeMap<String, Vec<String>>> = LazyLock::new(|| {
     let path = format!(
