@@ -180,7 +180,7 @@ fn section_blocks_update_encodes() {
 #[test]
 fn a_shared_column_is_framed_once_for_each_threshold() {
     let mut world = build_dispatch_world();
-    let thresholds = [None, Some(256), Some(256)];
+    let thresholds = [None, None, Some(256), Some(256)];
     let mut sockets = Vec::new();
     for threshold in thresholds {
         let (mut raw, rx) = mock_connection::make_mock_raw_connection();
@@ -222,7 +222,7 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
         telemetry.shared_frames_total, 2,
         "one frame for each threshold"
     );
-    assert_eq!(telemetry.framed_appends_total, 3);
+    assert_eq!(telemetry.framed_appends_total, 4);
     for (_, rx, threshold) in &mut sockets {
         let mut decoder = PacketDecoder::new();
         decoder.queue_bytes(BytesMut::from(&rx.try_recv().unwrap()[..]));
