@@ -137,7 +137,7 @@ format forge a login. Kind: semantic. Confidence: high.
 - **Reason:** the proxy, not the backend, authenticates the player when it runs in online
   mode. When a backend sends key data, a Velocity proxy ends the connection to the backend. The
   player cannot join. The documentation of BungeeCord also requires a backend without online mode.
-- **Note:** the per-IP accept limit is off in both modes (`connection-limits.md`, LIM-RATE-002).
+- **Note:** the per-IP accept limit applies in both modes, except to the proxies of FWD-CFG-004.
 
 Provenance: `documentation` (the backend must have online mode off), `source_suggested` for
 the result in the proxy. `design` for the configuration error. Kind: semantic. Confidence: high.
@@ -178,6 +178,25 @@ the result in the proxy. `design` for the configuration error. Kind: semantic. C
 Provenance: `documentation` for the list of tokens, the risk and the firewall. The experiment
 FWD-E1 shows the result of `ip_forward`. `design` for the other behaviour. Kind: semantic.
 Confidence: high.
+
+### FWD-CFG-004: Addresses of the proxies
+
+- **Inputs:** the proxies that forward, as upstreams without a header (`proxy-protocol.md`,
+  PXP-CFG-001). Each one is an exact IP address, or the value "any address". The default is no proxy.
+- **Behavior:** the per-IP accept limit does not charge a listed proxy (PXP-USE-002). A proxy with a
+  loopback address does not need an entry.
+- **Behavior:** the list does not control access. A connection from another address gets the same
+  forwarding checks, and the accept limit charges it.
+- **Behavior:** a server that reads text settings takes the list from one setting. A comma separates
+  the addresses, and the text `any` means any address. An empty text gives no proxy.
+- **Behavior:** for such a server, a list with forwarding off is a configuration error. An address that
+  does not parse is a configuration error also. The server does not start.
+- **Behavior:** when an address is in this list and is also an upstream with a header, the header is
+  necessary.
+- **Reason:** one proxy opens a connection for each player and for each status request. The limit
+  would refuse the players of a proxy that the server does not know.
+
+Provenance: `design`. Kind: semantic. Confidence: high.
 
 ## 2. The forwarding query
 

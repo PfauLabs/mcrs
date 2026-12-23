@@ -1,4 +1,4 @@
-use crate::accept::{self, AcceptSettings};
+use crate::accept;
 use crate::accept_outcome::AcceptOutcomes;
 use crate::bungeecord::BungeeCordTrust;
 use crate::forwarding::Forwarding;
@@ -51,7 +51,7 @@ pub struct PendingAccept<S: TransformSelector> {
     runtime: Handle,
     listener: TcpListener,
     endpoint: Option<Endpoint<Server>>,
-    accept: AcceptSettings,
+    upstreams: Vec<Upstream>,
     intent: IntentSettings<S>,
     bound: SocketAddr,
     announce_on_lan: bool,
@@ -92,7 +92,7 @@ impl<S: TransformSelector> PendingAccept<S> {
             Err(lan::Unannounced::Off | lan::Unannounced::Loopback) => {}
         }
         tokio::spawn(accept::start_accept_loop(
-            self.accept,
+            self.upstreams,
             self.intent,
             self.listener,
             self.outcomes,
@@ -138,10 +138,6 @@ pub fn listen<S: TransformSelector>(
             hide_online_players: settings.hide_online_players,
         },
     };
-    let accept = AcceptSettings {
-        per_ip_limit: settings.forwarding.is_none(),
-        upstreams: settings.upstreams,
-    };
     let intent = IntentSettings {
         enable_status: settings.enable_status,
         accepts_transfers: settings.accepts_transfers,
@@ -186,7 +182,7 @@ pub fn listen<S: TransformSelector>(
             runtime: runtime.clone(),
             listener,
             endpoint,
-            accept,
+            upstreams: settings.upstreams,
             intent,
             bound,
             announce_on_lan: settings.announce_on_lan,

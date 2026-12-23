@@ -310,11 +310,7 @@ it uses the real endpoints for UNKNOWN and LOCAL). Kind: semantic. Confidence: h
 
 ### PXP-USE-002: Per-IP accept limit
 
-This rule applies only when the per-IP accept limit is on. The limit and its bucket are as
-mcrs has them without this feature. The limit is off when proxy forwarding is on, in each
-mode (LIM-RATE-002 of `connection-limits.md`). A header can then give the address of the proxy that
-forwards and not of the player, for example when a load balancer is between them. A charge would
-throttle all players.
+LIM-RATE-002 of `connection-limits.md` states the bucket. Proxy forwarding does not change this rule.
 
 - **Behavior:** a connection from an upstream gets no charge when the server accepts it. This also
   applies to an upstream that sends no header.
@@ -323,6 +319,11 @@ throttle all players.
   connection before it reads the handshake.
 - **Behavior:** a connection whose client address stays the socket address of a trusted
   upstream gets no charge.
+- **Behavior:** a client address from a header gets no charge when an entry of PXP-CFG-001 has that
+  exact address. An entry for any address does not count here.
+- **Reason:** a load balancer can be between the server and a proxy that forwards. The header then gives
+  the address of the proxy and not of the player. An entry for any address would remove the limit
+  for each player behind the load balancer.
 - **Behavior:** a client address that is a loopback address gets no charge. This is the same
   rule as for a socket address.
 

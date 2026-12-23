@@ -28,7 +28,7 @@ The listener writes the length of the frame. A shared frame stays one allocation
 
 ## Player forwarding
 
-`ListenSettings::forwarding` names the proxy that forwards the players, as [docs/spec/proxy-forwarding.md](../../../docs/spec/proxy-forwarding.md) states. With either mode the accept limit for one address is off, because every connection comes from the proxy.
+`ListenSettings::forwarding` names the proxy that forwards the players, as [docs/spec/proxy-forwarding.md](../../../docs/spec/proxy-forwarding.md) states. The accept limit still charges each connection of an address, and every connection comes from the proxy. So list the proxy in `ListenSettings::upstreams`, unless it connects from a loopback address.
 
 - `Forwarding::Velocity` leaves the listener as it is. The login sends `forwarding_query` and gives the answer to `ForwardingSecret::check`.
 - `Forwarding::BungeeCord` makes the listener check the host field of the handshake. `AcceptedConnection::identity` then holds the id and the properties of the player. The listener opens no WebTransport endpoint in this mode, so `Listening::webtransport` is `None`.

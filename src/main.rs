@@ -35,7 +35,9 @@ use mcrs_minecraft_network_server::{
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_server_settings::{LoginModeSetting, ServerSettings, SettingOutcome};
+use mcrs_minecraft_server_settings::{
+    ForwardingProxies, LoginModeSetting, ServerSettings, SettingOutcome,
+};
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
@@ -261,6 +263,21 @@ fn login_mode(setting: &LoginModeSetting) -> Result<LoginMode, String> {
     Ok(LoginMode::Forwarded(forwarding))
 }
 
+fn upstreams(settings: &ServerSettings) -> Vec<Upstream> {
+    let mut upstreams: Vec<Upstream> = settings
+        .proxy_upstreams
+        .iter()
+        .map(|address| Upstream::new(*address).with_proxy_header())
+        .collect();
+    match &settings.forwarding_proxies {
+        ForwardingProxies::Listed(proxies) => {
+            upstreams.extend(proxies.iter().copied().map(Upstream::new));
+        }
+        ForwardingProxies::Any => upstreams.push(Upstream::any()),
+    }
+    upstreams
+}
+
 fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetworkPlugin, String> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
@@ -279,11 +296,7 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         enable_status: settings.enable_status,
         login_mode: login_mode(&settings.login_mode)?,
         login: login_settings(settings),
-        upstreams: settings
-            .proxy_upstreams
-            .iter()
-            .map(|address| Upstream::new(*address).with_proxy_header())
-            .collect(),
+        upstreams: upstreams(settings),
         selector: selector(settings, world),
         ..defaults
     })

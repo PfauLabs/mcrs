@@ -21,6 +21,12 @@ pub enum LoginModeSetting {
     BungeeCordUnverified,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ForwardingProxies {
+    Listed(Vec<IpAddr>),
+    Any,
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secret(pub String);
 
@@ -38,6 +44,8 @@ impl LoginModeSetting {
         let online = reader.flag("ONLINE_MODE", *default == Self::Online);
         let secret = Secret((reader.lookup)("FORWARDING_SECRET").unwrap_or_default());
         let tokens = (reader.lookup)("FORWARDING_TOKENS").map_or_else(Vec::new, |raw| tokens(&raw));
+        let proxies =
+            (reader.lookup)("FORWARDING_PROXIES").is_some_and(|raw| !raw.trim().is_empty());
         let forwarding = if (reader.lookup)("FORWARDING").is_some() {
             reader.read_or_stop(
                 "FORWARDING",
@@ -57,6 +65,11 @@ impl LoginModeSetting {
                 forwarding != ForwardingMode::BungeeCord && !tokens.is_empty(),
                 "FORWARDING_TOKENS",
                 "is set, but only MCRS_FORWARDING=bungeecord uses it",
+            ),
+            (
+                forwarding == ForwardingMode::Off && proxies,
+                "FORWARDING_PROXIES",
+                "is set, but MCRS_FORWARDING is off",
             ),
             (
                 forwarding != ForwardingMode::Off && online,
@@ -97,6 +110,7 @@ pub struct ServerSettings {
     pub enable_status: bool,
     pub hide_online_players: bool,
     pub login_mode: LoginModeSetting,
+    pub forwarding_proxies: ForwardingProxies,
     pub prevent_proxy_connections: bool,
     pub key_rotation_period_seconds: u32,
     pub proxy_upstreams: Vec<IpAddr>,
@@ -119,6 +133,7 @@ impl Default for ServerSettings {
             enable_status: true,
             hide_online_players: false,
             login_mode: LoginModeSetting::Online,
+            forwarding_proxies: ForwardingProxies::Listed(Vec::new()),
             prevent_proxy_connections: false,
             key_rotation_period_seconds: 60,
             proxy_upstreams: Vec::new(),
@@ -162,6 +177,13 @@ impl ServerSettings {
             hide_online_players: reader.flag("HIDE_ONLINE_PLAYERS", defaults.hide_online_players),
             login_mode: LoginModeSetting::read_from(&mut reader, &defaults.login_mode)
                 .unwrap_or(defaults.login_mode),
+            forwarding_proxies: reader
+                .read_or_stop(
+                    "FORWARDING_PROXIES",
+                    "any, or IP addresses separated by commas",
+                    forwarding_proxies,
+                )
+                .unwrap_or(defaults.forwarding_proxies),
             prevent_proxy_connections: reader.flag(
                 "PREVENT_PROXY_CONNECTIONS",
                 defaults.prevent_proxy_connections,
@@ -177,7 +199,7 @@ impl ServerSettings {
                 .read_or_stop(
                     "PROXY_UPSTREAMS",
                     "IP addresses separated by commas",
-                    |raw| raw.split(',').map(|ip| ip.trim().parse().ok()).collect(),
+                    addresses,
                 )
                 .unwrap_or(defaults.proxy_upstreams),
             world: WorldSettings::read_from(&mut reader),
@@ -219,6 +241,20 @@ fn tokens(raw: &str) -> Vec<Secret> {
     raw.split(',')
         .map(|token| Secret(token.trim().to_owned()))
         .collect()
+}
+
+fn forwarding_proxies(raw: &str) -> Option<ForwardingProxies> {
+    if raw.eq_ignore_ascii_case("any") {
+        return Some(ForwardingProxies::Any);
+    }
+    if raw.is_empty() {
+        return Some(ForwardingProxies::Listed(Vec::new()));
+    }
+    addresses(raw).map(ForwardingProxies::Listed)
+}
+
+fn addresses(raw: &str) -> Option<Vec<IpAddr>> {
+    raw.split(',').map(|ip| ip.trim().parse().ok()).collect()
 }
 
 fn positive(raw: &str) -> Option<u16> {
@@ -265,6 +301,7 @@ mod tests {
             ("KEY_ROTATION_PERIOD_SECONDS", " 15 "),
             ("FORWARDING", " BungeeCord "),
             ("FORWARDING_TOKENS", " first, second ,,"),
+            ("FORWARDING_PROXIES", " 192.0.2.7 ,::1"),
             ("PROXY_UPSTREAMS", " 192.0.2.1, ::1 "),
             ("LOCAL_PACKS", " worldgen, ,probe "),
             ("SPAWN", " 1.5, 70 ,-3 "),
@@ -292,6 +329,10 @@ mod tests {
                         .map(|token| Secret(token.to_owned()))
                         .to_vec(),
                 ),
+                forwarding_proxies: ForwardingProxies::Listed(vec![
+                    [192, 0, 2, 7].into(),
+                    core::net::Ipv6Addr::LOCALHOST.into(),
+                ]),
                 proxy_upstreams: vec![[192, 0, 2, 1].into(), core::net::Ipv6Addr::LOCALHOST.into()],
                 world: WorldSettings {
                     seed: u64::MAX,
@@ -410,6 +451,34 @@ mod tests {
     }
 
     #[test]
+    fn fwd_cfg_004_the_list_of_proxies_belongs_to_a_forwarding_mode() {
+        let none = ForwardingProxies::Listed(Vec::new());
+        let cases = [
+            ("velocity", " Any ", ForwardingProxies::Any, &[][..]),
+            ("velocity", " ", none.clone(), &[]),
+            ("off", "", none, &[]),
+            (
+                "off",
+                "any",
+                ForwardingProxies::Any,
+                &["FORWARDING_PROXIES"],
+            ),
+        ];
+        for (mode, proxies, expected, rejected) in cases {
+            let (settings, names) = read(&[
+                ("ONLINE_MODE", "off"),
+                ("FORWARDING", mode),
+                ("FORWARDING_PROXIES", proxies),
+            ]);
+            assert_eq!(
+                (settings.forwarding_proxies, names),
+                (expected, rejected.to_vec()),
+                "{mode} {proxies:?}"
+            );
+        }
+    }
+
+    #[test]
     fn fwd_bc_005_neither_debug_nor_an_error_prints_a_secret_or_a_token() {
         for mode in ["velocity", "bungeecord", "off"] {
             let mut printed = Vec::new();
@@ -444,6 +513,7 @@ mod tests {
             ("ONLINE_MODE", "maybe"),
             ("KEY_ROTATION_PERIOD_SECONDS", "-5"),
             ("FORWARDING", "enabled"),
+            ("FORWARDING_PROXIES", "velocity"),
             ("PROXY_UPSTREAMS", "192.0.2.1,localhost"),
             ("LOCAL_PACKS", "worldgen,../mcrs"),
             ("SPAWN", "1,2"),
@@ -471,6 +541,7 @@ mod tests {
                 "MOB_AI",
                 "ONLINE_MODE",
                 "FORWARDING",
+                "FORWARDING_PROXIES",
                 "KEY_ROTATION_PERIOD_SECONDS",
                 "PROXY_UPSTREAMS",
                 "LOCAL_PACKS",
