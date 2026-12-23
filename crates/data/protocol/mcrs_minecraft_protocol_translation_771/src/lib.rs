@@ -4,7 +4,6 @@ extern crate alloc;
 
 mod body;
 mod chunk;
-mod clientbound;
 mod configuration;
 mod data;
 mod entity;

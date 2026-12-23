@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_layout::Layout;
 
-use mcrs_minecraft_chunk::POSITION_BYTES;
+use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
@@ -16,7 +16,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::chunk::{
-    LevelEvents, block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
+    LevelEvents, SectionCounts, block_entities, block_entity_counted, block_entity_nbt,
+    block_entity_types, map_chunk_sections, map_section_updates,
 };
 use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
 use crate::item_packets::{
@@ -214,6 +215,28 @@ pub fn level_particles<S>(
     .map(Handled::edited)
 }
 
+pub fn level_chunk<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    keys: fn(&mut NbtTag) -> u64,
+) -> Result<Handled, TranslateError> {
+    const COUNTS: SectionCounts = SectionCounts {
+        read: NON_AIR_COUNT_BYTES,
+        kept: NON_AIR_COUNT_BYTES,
+    };
+    let target = c.target()?;
+    let types = block_entity_types(c.hop)?;
+    let states = &c.hop.down.block_state;
+    let scratch = &mut c.session.scratch;
+    let degraded = &mut c.session.counters.degraded;
+    c.out
+        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
+            map_chunk_sections(e, scratch, states, COUNTS)?;
+            block_entities(e, &types, keys, |_, _| Ok(0), degraded)
+        })
+        .map(Handled::edited)
+}
+
 pub fn explode<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
@@ -301,10 +324,10 @@ pub fn sound<S>(
     source: impl Fn(i32) -> i32,
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
-    let hop = c.hop;
+    let sounds = &c.hop.down.sound_event;
     c.out
         .edit_changed(&mut c.session.edits, target, frame.body, |e| {
-            sound_holder_field(hop, table, e)?;
+            sound_holder_field(sounds, table, e)?;
             sound_source_field(e, source)
         })
         .map(Handled::edited)

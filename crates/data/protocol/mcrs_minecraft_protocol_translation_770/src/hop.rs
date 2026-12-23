@@ -5,17 +5,17 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v770::configuration_serverb
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks, award_stats_merged, block_entity_data,
-    command_tree_with, container_click, creative_slot_packet, dropped, explode, explosion_tail,
-    item_cooldown, level_event, level_particles, map_particle, no_known_packs,
-    section_blocks_update, suggestion_name, update_tags,
+    HookRow, Hooks, Hop, LevelEvents, NodeChecks, award_stats_merged, block_entity_data,
+    command_tree_with, container_click, creative_slot_packet, dropped, explode, item_cooldown,
+    level_chunk, level_event, level_particles, map_explosion_without_blocks, map_particle,
+    no_known_packs, section_blocks_update, sound_holder_field, suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
 
 use crate::body::{self, HOVERS};
 use crate::state::State;
-use crate::{chunk, clientbound, commands, configuration, dialog, entity, serverbound, stack};
+use crate::{clientbound, commands, configuration, dialog, entity, serverbound, stack};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_5,
@@ -67,7 +67,7 @@ const DOWN: &[HookRow<State>] = &[
         update_tags(c, f, &configuration::ADDED_TAGS)
     }),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, |c, f| {
-        chunk::level_chunk(c.hop, c.session, f.body, &mut c.out).map(Handled::edited)
+        level_chunk(c, f, body::saved)
     }),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
         let target = c.target()?;
@@ -78,9 +78,10 @@ const DOWN: &[HookRow<State>] = &[
         level_event(c, f, LevelEvents::UNCHANGED)
     }),
     HookRow::play(source::EXPLODE, |c, f| {
-        let hop = c.hop;
         explode(c, f, |stacks, e| {
-            explosion_tail(hop, &KEY_SUBSTITUTES, stacks, e, stack::down)
+            map_explosion_without_blocks(stacks, e, stack::down, |stacks, e| {
+                sound_holder_field(&stacks.remaps().sound_event, &KEY_SUBSTITUTES, e)
+            })
         })
     }),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {

@@ -7,13 +7,13 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as o
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, award_stats_merged, block_entity_data, container_click,
-    creative_slot_packet, explode, level_particles, map_particle, no_before, no_known_packs,
-    registry_data, update_tags,
+    creative_slot_packet, explode, level_particles, map_explosion_without_blocks, map_particle,
+    map_sound, no_before, no_known_packs, registry_data, update_tags,
 };
 
 use crate::body;
 use crate::body::HOVERS;
-use crate::{chunk, clientbound, configuration, entity, stack};
+use crate::{chunk, configuration, entity, stack};
 
 pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_1_21_6,
@@ -58,7 +58,9 @@ const DOWN: &[HookRow<()>] = &[
         )
     }),
     HookRow::play(source::EXPLODE, |c, f| {
-        explode(c, f, clientbound::explosion)
+        explode(c, f, |stacks, e| {
+            map_explosion_without_blocks(stacks, e, stack::down, map_sound)
+        })
     }),
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),

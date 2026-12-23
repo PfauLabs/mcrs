@@ -8,9 +8,9 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as o
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks, advancements_packet, award_stats_merged,
-    bare_creative_slot_packet, block_entity_data, command_tree, dropped, explode, explosion_tail,
-    item_cooldown, level_event, level_particles, map_particle, no_known_packs,
-    section_blocks_update, sound, stop_sound, suggestion_name, update_tags,
+    bare_creative_slot_packet, block_entity_data, command_tree, dropped, explode, item_cooldown,
+    level_event, level_particles, map_explosion_without_blocks, map_particle, no_known_packs,
+    section_blocks_update, sound, sound_holder_field, stop_sound, suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -83,9 +83,13 @@ const DOWN: &[HookRow<State>] = &[
         level_event(c, f, LevelEvents::UNCHANGED)
     }),
     HookRow::play(newer::EXPLODE, |c, f| {
-        let hop = c.hop;
         explode(c, f, |stacks, e| {
-            explosion_tail(hop, &KEY_SUBSTITUTES, stacks, e, |s, e| RULES.down(s, e))
+            map_explosion_without_blocks(
+                stacks,
+                e,
+                |s, e| RULES.down(s, e),
+                |stacks, e| sound_holder_field(&stacks.remaps().sound_event, &KEY_SUBSTITUTES, e),
+            )
         })
     }),
     HookRow::play(newer::LEVEL_PARTICLES, |c, f| {

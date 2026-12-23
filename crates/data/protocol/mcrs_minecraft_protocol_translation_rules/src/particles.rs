@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
     EXPLOSION_CENTER_BYTES, EXPLOSION_HEAD_BYTES, KNOCKBACK_BYTES,
 };
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
+    Editor, MALFORMED, Part, Remap, SoundHolder, TranslateError, sound_holder,
 };
 
 fn key_of(layouts: &Layouts, id: u32) -> Option<ParticleType> {
@@ -160,8 +160,8 @@ pub fn map_explosion(
     Ok(())
 }
 
-pub(crate) fn sound_holder_field(
-    hop: &HopContext,
+pub fn sound_holder_field(
+    sounds: &Remap,
     table: &[KeySubstitute],
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
@@ -174,7 +174,7 @@ pub(crate) fn sound_holder_field(
         return Ok(());
     };
     let id = u32::try_from(id).map_err(|_| MALFORMED)?;
-    let mapped = sound_holder(&hop.down.sound_event, id)?;
+    let mapped = sound_holder(sounds, id)?;
     if mapped != SoundHolder::Id(field.value().0) {
         e.replace(&field, &mapped)?;
     }
@@ -204,19 +204,18 @@ pub(crate) fn sound_source_field(
     Ok(())
 }
 
-pub fn explosion_tail(
-    hop: &HopContext,
-    table: &[KeySubstitute],
+pub fn map_explosion_without_blocks(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     walk: StackWalk,
+    sound: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
     e.bytes(EXPLOSION_CENTER_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(KNOCKBACK_BYTES)?;
     }
     map_particle(stacks, e, walk)?;
-    sound_holder_field(hop, table, e)?;
+    sound(stacks, e)?;
     if !e.rest().is_empty() {
         return Err(MALFORMED);
     }
