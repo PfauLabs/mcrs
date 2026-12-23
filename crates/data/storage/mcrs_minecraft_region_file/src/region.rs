@@ -142,8 +142,17 @@ impl RegionFile {
     }
 
     pub fn damaged_slots(&self) -> impl Iterator<Item = (ColumnPos, RegionErrorKind)> + '_ {
+        let file_sectors = self.file_sectors();
         self.present()
+            .filter(move |&pos| {
+                Record::from_entry(self.header_entry(slot_index(pos)) as u32)
+                    .is_damaged(file_sectors)
+            })
             .filter_map(|pos| self.record(pos).err().map(|damage| (pos, damage)))
+    }
+
+    fn file_sectors(&self) -> u64 {
+        self.len.div_ceil(SECTOR_BYTES as u64)
     }
 
     pub fn external_columns(&self) -> io::Result<Vec<ColumnPos>> {
@@ -234,8 +243,7 @@ impl RegionFile {
         if entry == 0 {
             return Ok(None);
         }
-        let sector = (entry as u32) >> 8;
-        let count = (entry as u32) & 0xff;
+        let Record { sector, count } = Record::from_entry(entry as u32);
         if sector < HEADER_SECTORS {
             return Err(RegionErrorKind::SectorInHeader { x, z, sector });
         }
@@ -243,10 +251,7 @@ impl RegionFile {
             return Err(RegionErrorKind::NoSectors { x, z, sector });
         }
         let end = sector + count;
-        let sector_bytes = SECTOR_BYTES as u64;
-        let file_sectors =
-            self.len / sector_bytes + u64::from(!self.len.is_multiple_of(sector_bytes));
-        let sectors = usize::try_from(file_sectors).unwrap_or(usize::MAX);
+        let sectors = usize::try_from(self.file_sectors()).unwrap_or(usize::MAX);
         if end as usize > sectors {
             return Err(RegionErrorKind::SectorOutOfBounds {
                 x,
@@ -602,26 +607,18 @@ impl RegionFile {
     }
 
     fn collect_used(&mut self) {
-        let sector_bytes = SECTOR_BYTES as u64;
-        let file_sectors =
-            self.len / sector_bytes + u64::from(!self.len.is_multiple_of(sector_bytes));
+        let file_sectors = self.file_sectors();
         let mut used = mem::take(&mut self.used);
         let mut damaged = mem::take(&mut self.damaged);
         used.clear();
         damaged.clear();
         let headed = (0..SLOTS).filter_map(|slot| {
             let entry = self.header_entry(slot) as u32;
-            let record = Record {
-                sector: entry >> 8,
-                count: entry & 0xff,
-            };
+            let record = Record::from_entry(entry);
             if entry == 0 {
                 return None;
             }
-            if record.sector < HEADER_SECTORS
-                || record.count == 0
-                || u64::from(record.sector) >= file_sectors
-            {
+            if record.is_damaged(file_sectors) {
                 damaged.push(slot);
                 return None;
             }

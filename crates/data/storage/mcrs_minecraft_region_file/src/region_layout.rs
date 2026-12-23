@@ -18,6 +18,19 @@ pub(crate) struct Record {
     pub(crate) count: u32,
 }
 
+impl Record {
+    pub(crate) fn from_entry(entry: u32) -> Self {
+        Self {
+            sector: entry >> 8,
+            count: entry & 0xff,
+        }
+    }
+
+    pub(crate) fn is_damaged(self, file_sectors: u64) -> bool {
+        self.sector < HEADER_SECTORS || self.count == 0 || u64::from(self.sector) >= file_sectors
+    }
+}
+
 pub(crate) struct BySector;
 
 impl SortKey<'_, Record> for BySector {
