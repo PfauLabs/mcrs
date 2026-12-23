@@ -118,7 +118,7 @@ import Example from '~/components/Example.astro';
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
 
-`to` работает в мире измерения. В приложении хоста адресуйте одного игрока через `PacketTarget::PlayerSet`: пакет, который система хоста записала через `to`, сервер отбрасывает.
+`to` работает и в мире измерения, и в приложении хоста. Пакет из приложения хоста доходит только до игрока, который уже в мире.
 
 Более удобного слоя для этого пока нет. Issue о нем мы не знаем, поэтому ничего не обещаем.
 

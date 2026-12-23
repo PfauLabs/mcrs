@@ -196,7 +196,7 @@ mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
 
-`to` works in a dimension world. In the host app, address one player with `PacketTarget::PlayerSet`, because the server drops a packet that a host system writes with `to`.
+`to` works in a dimension world and in the host app. A packet from the host app reaches only a player who is in the world.
 
 A friendlier layer for this does not exist yet. We know of no issue for it, so we promise nothing.
 

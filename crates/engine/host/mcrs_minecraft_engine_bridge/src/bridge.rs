@@ -197,10 +197,14 @@ fn attach_and_resolve(
             let Some(anchor) = anchors.get(*target) else {
                 return;
             };
-            let Ok((session, mut placement, connection)) = sessions.get_mut(anchor) else {
+            let Ok((_, mut placement, connection)) = sessions.get_mut(anchor) else {
                 return;
             };
-            if session.0 == msg.session && msg.epoch == placement.epoch() {
+            let delivers = match msg.epoch {
+                Some(epoch) => epoch == placement.epoch(),
+                None => takes_broadcasts(&placement, connection),
+            };
+            if delivers {
                 if let (PacketPayload::PlayerLogin(_), Place::Joining(dim)) =
                     (&msg.data, placement.place())
                 {

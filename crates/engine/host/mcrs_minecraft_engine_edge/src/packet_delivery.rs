@@ -1,7 +1,7 @@
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
+use mcrs_minecraft_engine_session::{PlayerSession, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_text::Text;
 
 use mcrs_minecraft_engine_bridge::SessionConnection;
@@ -23,23 +23,19 @@ pub(crate) fn deliver_all(world: &mut World, mut packets: Vec<OutboundPlayerPack
             }
         }
     }
-    let mut last: Option<SessionStamp> = None;
+    let mut last: Option<(PlayerSession, Option<u32>)> = None;
     for packet in &mut packets {
-        let stamp = match (&packet.target, last) {
-            (PacketTarget::SinglePlayer(target), Some(last)) if *target == last.target => {
-                last.stamp
-            }
-            (PacketTarget::SinglePlayer(target), _) => {
-                let stamp = Stamp::of(world, *target);
-                last = Some(SessionStamp {
-                    target: *target,
-                    stamp,
-                });
-                stamp
-            }
-            _ => Stamp::NONE,
+        let PacketTarget::SinglePlayer(target) = packet.target else {
+            continue;
         };
-        stamp.apply(packet);
+        packet.epoch = match last {
+            Some((session, epoch)) if session == target => epoch,
+            _ => {
+                let epoch = epoch_of(world, target);
+                last = Some((target, epoch));
+                epoch
+            }
+        };
     }
     world
         .resource_mut::<Messages<OutboundPlayerPacket>>()
@@ -79,40 +75,7 @@ pub(crate) fn disconnect(
     world.flush();
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Stamp {
-    session: PlayerSession,
-    epoch: u32,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct SessionStamp {
-    target: PlayerSession,
-    stamp: Stamp,
-}
-
-impl Stamp {
-    const NONE: Self = Self {
-        session: PlayerSession(0),
-        epoch: 0,
-    };
-
-    fn of(world: &World, target: PlayerSession) -> Self {
-        world
-            .get_resource::<SessionAnchors>()
-            .and_then(|anchors| anchors.get(target))
-            .and_then(|anchor| world.get_entity(anchor).ok())
-            .and_then(|anchor| {
-                Some(Self {
-                    session: anchor.get::<Session>()?.0,
-                    epoch: anchor.get::<SessionPlacement>()?.epoch(),
-                })
-            })
-            .unwrap_or(Self::NONE)
-    }
-
-    fn apply(self, packet: &mut OutboundPlayerPacket) {
-        packet.session = self.session;
-        packet.epoch = self.epoch;
-    }
+fn epoch_of(world: &World, target: PlayerSession) -> Option<u32> {
+    let anchor = world.get_resource::<SessionAnchors>()?.get(target)?;
+    Some(world.get::<SessionPlacement>(anchor)?.epoch())
 }

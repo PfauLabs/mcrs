@@ -93,8 +93,7 @@ fn outbound_latency_is_one_host_tick() {
         .write(OutboundPlayerPacket {
             target: PacketTarget::SinglePlayer(PlayerSession(0)),
             data: marker(0xDEAD),
-            session: PlayerSession(0),
-            epoch: 0,
+            epoch: None,
         });
 
     app.update();

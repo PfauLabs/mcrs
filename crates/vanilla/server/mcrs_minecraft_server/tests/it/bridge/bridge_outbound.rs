@@ -43,18 +43,18 @@ fn a_packet_target_reaches_exactly_its_players() {
             .map(|(&socket, dim)| register_player(&mut world, socket, dim))
             .collect();
 
-        let (packet_target, session) = match target {
-            Target::First => (PacketTarget::SinglePlayer(players[0].1), players[0].1),
-            Target::FirstDim => (PacketTarget::AllInDim(dim_a), PlayerSession(0)),
-            Target::All => (PacketTarget::AllPlayers, PlayerSession(0)),
+        let packet_target = match target {
+            Target::First => PacketTarget::SinglePlayer(players[0].1),
+            Target::FirstDim => PacketTarget::AllInDim(dim_a),
+            Target::All => PacketTarget::AllPlayers,
             Target::FirstLastAndAbsent => {
                 let absent = PlayerSession(999);
                 let set: SmallVec<[PlayerSession; 8]> =
                     SmallVec::from_slice(&[players[0].1, players[2].1, absent]);
-                (PacketTarget::PlayerSet(set), PlayerSession(0))
+                PacketTarget::PlayerSet(set)
             }
         };
-        write_packet(&mut world, packet_target, session, 0, 1);
+        write_packet_broadcast(&mut world, packet_target, 1);
         run_system(&mut world, bridge_outbound);
 
         let delivered: Vec<usize> = sockets
@@ -78,13 +78,7 @@ fn packet_target_missing_queue_counted() {
         .resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>()
         .outbound_no_queue_total;
 
-    write_packet(
-        &mut world,
-        PacketTarget::SinglePlayer(session),
-        session,
-        0,
-        0,
-    );
+    write_packet(&mut world, PacketTarget::SinglePlayer(session), Some(0), 0);
 
     run_system(&mut world, bridge_outbound);
 
@@ -111,8 +105,7 @@ fn the_queue_drains_in_the_order_of_the_writes() {
         write_packet(
             &mut world,
             PacketTarget::SinglePlayer(session),
-            session,
-            0,
+            Some(0),
             seq,
         );
     }
@@ -166,15 +159,14 @@ fn a_shared_packet_changes_the_prediction_as_for_one_player() {
             register_player(&mut world, socket, dim);
         }
         let (_, lone_session) = register_player(&mut world, lone, lone_dim);
-        for (target, session) in [
-            (PacketTarget::AllInDim(dim), PlayerSession(0)),
-            (PacketTarget::SinglePlayer(lone_session), lone_session),
+        for (target, epoch) in [
+            (PacketTarget::AllInDim(dim), None),
+            (PacketTarget::SinglePlayer(lone_session), Some(0)),
         ] {
             world.write_message(OutboundPlayerPacket {
                 target,
                 data: data.clone(),
-                session,
-                epoch: 0,
+                epoch,
             });
         }
 
@@ -287,8 +279,7 @@ fn a_joining_session_takes_broadcasts_from_its_login_on() {
     world.write_message(OutboundPlayerPacket {
         target: PacketTarget::SinglePlayer(session),
         data: PacketPayload::PlayerLogin(login.clone()),
-        session,
-        epoch: 0,
+        epoch: Some(0),
     });
     for (target, seq) in [
         (PacketTarget::AllPlayers, 2),

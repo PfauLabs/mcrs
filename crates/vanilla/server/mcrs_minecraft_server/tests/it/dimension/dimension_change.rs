@@ -484,7 +484,7 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
             )
         })
         .unwrap_or_else(|| panic!("{muxer:?}: the held packet left with the change: {sent:?}"));
-    assert_eq!(sent[held].epoch, epoch, "{muxer:?}");
+    assert_eq!(sent[held].epoch, Some(epoch), "{muxer:?}");
     let arrived = epoch_of(&server, mover);
     assert_ne!(arrived, epoch, "{muxer:?}");
 
@@ -495,13 +495,13 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
         .unwrap();
     assert!(held < respawned, "{muxer:?}");
     let to_mover = |packet: &&OutboundPlayerPacket| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session);
-    let epochs: Vec<u32> = sent[respawned..]
+    let epochs: Vec<Option<u32>> = sent[respawned..]
         .iter()
         .filter(to_mover)
         .map(|packet| packet.epoch)
         .collect();
     assert!(
-        !epochs.is_empty() && epochs.iter().all(|&at| at == arrived),
+        !epochs.is_empty() && epochs.iter().all(|&at| at == Some(arrived)),
         "{muxer:?}: the respawn and every later packet carry the new epoch {arrived}: {epochs:?}"
     );
     let packets = host_app::sent_to(session, sent);

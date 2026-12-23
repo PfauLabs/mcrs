@@ -199,7 +199,7 @@ fn inject_packets(
 ) -> u64 {
     let mut injected = 0;
     if layout == Layout::Together {
-        for (index, (_player, _socket, session)) in bot_entities.iter().enumerate() {
+        for index in 0..bot_entities.len() {
             let Some(dim) = dim_entities.get(index % dim_entities.len()) else {
                 continue;
             };
@@ -221,8 +221,7 @@ fn inject_packets(
                         head_yaw: 0.0,
                         on_ground: true,
                     }),
-                    session: *session,
-                    epoch: 0,
+                    epoch: None,
                 });
             injected += 1;
         }
@@ -236,8 +235,7 @@ fn inject_packets(
                         block_pos: mcrs_voxel::BlockPos::new(0, 64, 0),
                         block_state_id: BlockStateNumber(1),
                     }),
-                    session: *session,
-                    epoch: 0,
+                    epoch: Some(0),
                 });
             injected += 1;
         }

@@ -102,35 +102,22 @@ pub fn register_player_at(
     (anchor, session)
 }
 
-pub fn write_packet(
-    world: &mut World,
-    target: PacketTarget,
-    session: PlayerSession,
-    epoch: u32,
-    seq: u32,
-) {
+pub fn write_packet(world: &mut World, target: PacketTarget, epoch: Option<u32>, seq: u32) {
     world
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .write(OutboundPlayerPacket {
             target,
             data: marker(seq),
-            session,
             epoch,
         });
 }
 
 pub fn write_packet_broadcast(world: &mut World, target: PacketTarget, seq: u32) {
-    write_packet(world, target, PlayerSession(0), 0, seq);
+    write_packet(world, target, None, seq);
 }
 
 pub fn write_packet_stamped(world: &mut World, session: PlayerSession, epoch: u32, seq: u32) {
-    write_packet(
-        world,
-        PacketTarget::SinglePlayer(session),
-        session,
-        epoch,
-        seq,
-    );
+    write_packet(world, PacketTarget::SinglePlayer(session), Some(epoch), seq);
 }
 
 pub fn register_session(world: &mut World, session: PlayerSession, socket: Entity, epoch: u32) {

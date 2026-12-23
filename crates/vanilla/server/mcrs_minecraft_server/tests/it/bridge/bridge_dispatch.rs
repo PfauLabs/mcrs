@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::login::LoginCompression;
@@ -51,8 +51,7 @@ fn enqueue(world: &mut World, entity: Entity, count: usize) {
         q.push(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: mock_connection::marker(i as u32),
-            session: PlayerSession(0),
-            epoch: 0,
+            epoch: None,
         });
     }
 }
@@ -112,8 +111,7 @@ fn coalesce_single_write_per_tick() {
                     block_pos: BlockPos::new(i as i32, 64, 0),
                     block_state_id: BlockStateNumber(i as u16),
                 }),
-                session: PlayerSession(0),
-                epoch: 0,
+                epoch: None,
             });
         }
     }
@@ -154,8 +152,7 @@ fn section_blocks_update_encodes() {
         .push(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: PacketPayload::SectionBlocksUpdate(packet),
-            session: PlayerSession(0),
-            epoch: 0,
+            epoch: None,
         });
 
     run_dispatch(&mut world);
@@ -209,8 +206,7 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
             .push(OutboundPlayerPacket {
                 target: PacketTarget::AllPlayers,
                 data: column.clone(),
-                session: PlayerSession(0),
-                epoch: 0,
+                epoch: None,
             });
     }
 
@@ -362,8 +358,7 @@ fn a_ping_starts_each_tick_with_packets_after_the_first_and_closes_the_last_one(
             queue.push(OutboundPlayerPacket {
                 target: PacketTarget::AllPlayers,
                 data: payload_of(wire),
-                session: PlayerSession(0),
-                epoch: 0,
+                epoch: None,
             });
         }
     };
