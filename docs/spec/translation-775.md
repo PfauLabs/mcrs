@@ -825,6 +825,9 @@ small value, so the reference gives the types. Kind: wire. Confidence: high.
     that stays. Such a packet adds 1 to `dropped` only.
   - In the component `minecraft:attribute_modifiers`, the down hop removes each modifier of such
     an attribute. Each removed modifier adds 1 to `degraded` (TR775-SUB-009).
+  - In a body of `minecraft:enchantment`, the down hop removes each effect that names such an
+    attribute. In a list of effects, only that element goes away. Each removed effect adds 1 to
+    `degraded`.
 - **Experiment, sulfur:** when the console sets the base of `minecraft:bounciness` or of
   `minecraft:friction_modifier` of the bot, the 26.2 server sends `update_attributes` with one
   entry for the bot.

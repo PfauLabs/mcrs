@@ -270,7 +270,8 @@ later copy can read them there. Kind: semantic. Confidence: medium.
 - **Behavior:** the LOGIN packets have the same names, ids and layouts in both versions. The hop
   changes only `login_disconnect`.
 - **Reason text:** `login_disconnect` has a text in JSON in a String, in both versions. The down
-  hop changes the names of the events in it (TR769-TXT-001). It removes no hover there.
+  hop changes the names of the events in it (TR769-TXT-001). It removes no hover there. It writes
+  each Boolean as `true` or `false`, also in a component of a hover (TR769-TXT-002, step 3).
 
 Provenance: `black_box_confirmed` (base capture, version tables) for `login_finished` and the
 table, `documentation` for the other layouts, `design` for the text. Kind: wire.
@@ -334,7 +335,8 @@ removal. Reason: the 1.21.4 client has no form for these registries. Kind: wire.
 - **Other key:** a material that the table does not name has the ingredient `minecraft:iron_ingot`.
   A pattern with no such template item has `minecraft:coast_armor_trim_smithing_template`.
 - **Texts:** each text in a body maps by TR769-TXT-001. These are the descriptions of an
-  enchantment, a trim, a song and an instrument, and the title and the author of a painting.
+  enchantment, a trim, a song and an instrument, and the title and the author of a painting. The
+  `style` of the two decorations of a chat type maps by the same rule.
 - **References:** a reference by key to a source-only key maps by TR769-CFG-005.
 - **Counter:** these changes add to no counter. Only the source-only plants use
   `dry_foliage_color`. The server uses the two item fields, not the client.
@@ -373,6 +375,8 @@ appears late. Kind: wire. Confidence: medium.
 - **Observer:** the 1.21.4 client.
 - **Scope:** each body of TR769-CFG-003, each NBT value of section 9, and each component in the
   saved form. These values name an entry by a String key.
+- **Full key:** a reference has its namespace. A String such as `bush` can be the name of a player,
+  so it stays.
 - **Behavior:** a String that is a source-only key of an item, a block, an entity type or a sound
   maps to its substitute. The hop finds a reference by its value, as TR777-CFG-006 states.
 - **Sound:** a source-only sound with no substitute becomes the compound `{sound_id: <key>}`.
@@ -908,6 +912,7 @@ and that value is not the default of the type. Kind: wire. Confidence: medium.
   3. For each other mob, or for an id with no kept type, it sends nothing for the saddle.
 - **No entry stays:** the hop does not send the `set_equipment`. The case adds 1 to `emulated` for
   a saddle mob, and 1 to `dropped` for another mob.
+- **Losses in the stack of the slot 7:** they add to no counter, because the stack goes away.
 - **Flags from the server:** for the horse family, the writer copy keeps each Byte at the index 17.
   It sends the Byte with the bit 0x04 of the last saddle of the mob.
 - **Other entries:** the item stacks map by section 8.
@@ -975,13 +980,12 @@ for the `/` of a command and the schemes of a URL. Kind: wire. Confidence: high.
   writes it as JSON:
   1. An NBT String becomes a JSON string.
   2. A compound becomes an object, and a list becomes an array.
-  3. The fields `bold`, `italic`, `underlined`, `strikethrough`, `obfuscated`, `interpret` and a
-     Byte in `with` become `true` or `false`.
+  3. A Byte becomes `true` or `false`. A text in NBT has a Byte only for a Boolean.
   4. Each other number becomes a JSON number. An Int Array becomes an array of numbers.
   5. A compound that has only the empty key is the value of that key.
 - **Hover:** no client shows the hover of these texts, so the removal adds to no counter.
 - **Up hop:** the up hop reads the JSON, removes each `hoverEvent`, and applies the inverse map.
-  `true` and `false` become the Bytes 1 and 0. A String that is not a JSON text becomes a text with
+  `true` and `false` become the Bytes 1 and 0. A field with the value `null` is absent. A String that is not a JSON text becomes a text with
   the String as its content, and adds 1 to `pruned`.
 - **Experiment, value capture:** the 1.21.4 server sends a JSON text at each of these places. The
   1.21.5 server sends the text as NBT.
@@ -1255,8 +1259,8 @@ high.
   - `CustomName` of each block entity;
   - `custom_name` of a skull;
   - `LastOutput` of a command block.
-- **Stacks:** a compound with a String `id` that is an item key and a numeric `count` is an item
-  stack. Its `id` maps by TR769-SUB-003, and its `components` by TR769-ITEM-006. Such stacks are
+- **Stacks:** a compound is an item stack when its String `id` is an item key, and it has a numeric
+  `count` or a compound `components`. The `count` is optional (`item-stack.md`, STK-SAV-001). Its `id` maps by TR769-SUB-003, and its `components` by TR769-ITEM-006. Such stacks are
   the `item` of a decorated pot and of a brushable block, and the `Items` of a campfire. The
   `display_item` in `shared_data` of a vault is one more.
 - **Components:** a compound `components` of the block entity maps by TR769-ITEM-006.

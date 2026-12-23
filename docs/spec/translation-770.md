@@ -219,6 +219,7 @@ counts and the order, `design` for the map. Kind: wire. Confidence: high.
 | TR770-SUB-006 | an entry of `update_attributes` for a source-only attribute | `degraded` | each entry, with its modifiers |
 | TR770-SUB-006 | `update_attributes` with no entry that stays | `dropped` | each packet; its entries add nothing |
 | TR770-SUB-006 | a modifier of a source-only attribute in `minecraft:attribute_modifiers` | `degraded` | each modifier |
+| TR770-CFG-003 | an effect of an enchantment that names a source-only attribute | `degraded` | each effect |
 | TR770-SUB-007 | the entry `minecraft:happy_ghast_one_cm` of `award_stats` | `degraded` | each entry |
 | TR770-ENT-003 | `set_entity_data` of a happy ghast with no index that stays, when the hop sends no packet for it | `dropped` | each packet |
 | TR770-ENT-005 | `add_entity` over the limit of kept ids | `dropped` and `entity_cap_reached` | each packet |
@@ -352,6 +353,9 @@ A kept entry keeps the ids after it. Kind: wire. Confidence: high.
 - **Dimension types:** 771 adds the optional Int `cloud_height`. The down hop does not remove it.
   The 1.21.5 client ignores an unknown key of a dimension type and draws the clouds at its own
   height.
+- **Enchantments:** in a body of `minecraft:enchantment`, an effect that names a source-only
+  attribute of TR770-SUB-006 goes away. In a list of effects, only that element goes away. Each
+  removed effect adds 1 to `degraded`.
 - **Texts:** each text of a body maps by TR770-TXT-001 and TR770-TXT-002. An example is the
   description of a song.
 - **References by key:** each other reference to a source-only key maps by TR770-CFG-005.
@@ -402,8 +406,8 @@ Confidence: high.
 - **Behavior:** a String value that is a key of the mapped set maps to its substitute
   (section 4). This applies to a String in a compound and to a String element of a list.
   `minecraft:dried_ghast` is a block and an item, and both map to `minecraft:sniffer_egg`.
-- **Sound with no substitute:** such a key stays as it is, except in the field `sound_event` of a
-  song (TR770-CFG-003).
+- **Sound with no substitute:** the String becomes the compound of the direct form. An example is
+  the field `sound_event` of a song (TR770-CFG-003).
 - **Texts and components:** a text maps by section 7, and a compound `components` maps by
   TR770-ITEM-006. The two rules find a value by its field. The map by value does not apply inside
   a text.
@@ -436,10 +440,12 @@ client can show. Kind: wire. Confidence: medium.
   case. Later packets of the server can follow the `disconnect`. They have no effect on a client
   that left.
 - **Text for the code of conduct:** the text is
-  `This server has rules that version 1.21.5 cannot show. Join with version 1.21.6 or later.` The
+  `This server has rules that your version cannot show. Join with version 1.21.6 or later.` The
   hop uses this text when the NBT has a String `id` with the value `mcrs:code_of_conduct/accept`.
 - **Text for each other waiting dialog:** the text is
-  `This server asks a question that version 1.21.5 cannot show. Join with version 1.21.6 or later.`
+  `This server asks a question that your version cannot show. Join with version 1.21.6 or later.`
+- **Version in the text:** the text does not name the version of the client. A client of an older
+  release also gets this text, through the hops below.
 - **Behavior, other dialog:** the down hop does not send the dialog, and the session continues.
 - **Behavior, clear:** the down hop does not send `clear_dialog`.
 - **Count:** each `show_dialog` and each `clear_dialog` adds 1 to `dropped`.
