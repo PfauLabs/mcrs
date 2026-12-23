@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
-use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Part, Schema, source_only_sound,
 };
@@ -219,7 +219,7 @@ impl Hovers {
         e.bytes(2)?;
         let mut dropped = 0u64;
         if *e.read::<u8>()?.value() != 0 {
-            for _ in 0..e.read::<VarInt>()?.value().0 {
+            for _ in 0..*e.length()?.value() {
                 decoration(e)?;
                 e.bytes(3)?;
                 dropped = dropped.saturating_add(self.optional_text(e)?);
@@ -241,7 +241,7 @@ impl Hovers {
         }
         e.read::<&[u8]>()?;
         e.bytes(16)?;
-        for _ in 0..e.read::<VarInt>()?.value().0 {
+        for _ in 0..*e.length()?.value() {
             if e.read::<VarInt>()?.value().0 == 0 {
                 e.bytes(SIGNATURE_BYTES)?;
             }
@@ -258,7 +258,7 @@ impl Hovers {
         if e.read::<VarInt>()?.value().0 == 0 {
             for _ in 0..CHAT_DECORATIONS {
                 e.read::<&[u8]>()?;
-                for _ in 0..e.read::<VarInt>()?.value().0 {
+                for _ in 0..*e.length()?.value() {
                     e.read::<VarInt>()?;
                 }
                 dropped = dropped.saturating_add(self.next_text(e)?);
@@ -682,22 +682,6 @@ impl<H: Copy> KeyWalk<H> {
 #[must_use]
 pub fn same_key(known: &str, key: &str) -> bool {
     known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
-}
-
-#[must_use]
-pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -> bool {
-    let Some(pair) = layouts else {
-        return false;
-    };
-    let (Some(newer), Some(older)) = (pair.newer.keys(table), pair.older.keys(table)) else {
-        return false;
-    };
-    source_only(newer, older, key)
-}
-
-pub(crate) fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
-    let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
-    named(newer) && !named(older)
 }
 
 pub fn filter_debug_stick(

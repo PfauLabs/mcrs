@@ -204,7 +204,7 @@ fn explosion(
             i32::try_from(empty.saturating_add(1)).map_err(|_| TranslateError::Internal)?;
         e.replace(&sound, &VarInt(holder))?;
     }
-    let block_particles = e.read::<VarInt>()?.value().0;
+    let block_particles = *e.length()?.value();
     for _ in 0..block_particles {
         particle::particle(stacks, e)?;
         e.bytes(8)?;

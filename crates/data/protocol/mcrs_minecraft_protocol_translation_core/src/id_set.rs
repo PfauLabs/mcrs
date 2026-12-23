@@ -44,12 +44,9 @@ pub fn mapped_id_set(
     e: &mut Editor<'_, '_>,
     map: impl Fn(u32) -> Result<i32, TranslateError>,
 ) -> Result<(), TranslateError> {
-    let listed = e.read::<VarInt>()?;
-    let Some(ids) = listed.value().0.checked_sub(1).filter(|ids| *ids >= 0) else {
-        return match listed.value().0 {
-            0 => e.read::<&[u8]>().map(drop),
-            _ => Err(MALFORMED),
-        };
+    let listed = e.length()?;
+    let Some(ids) = listed.value().checked_sub(1) else {
+        return e.read::<&[u8]>().map(drop);
     };
     let kept = distinct(e, map, ids)?;
     e.recount(
@@ -63,8 +60,8 @@ pub fn id_list(
     remap: &Remap,
     repeated: RepeatedIds,
 ) -> Result<(), TranslateError> {
-    let listed = e.read::<VarInt>()?;
-    let ids = listed.value().0;
+    let listed = e.length()?;
+    let ids = *listed.value();
     if repeated == RepeatedIds::Keep {
         return (0..ids).try_for_each(|_| e.map_var_int(remap).map(drop));
     }
@@ -75,7 +72,7 @@ pub fn id_list(
 fn distinct(
     e: &mut Editor<'_, '_>,
     map: impl Fn(u32) -> Result<i32, TranslateError>,
-    ids: i32,
+    ids: usize,
 ) -> Result<u32, TranslateError> {
     let mut seen = Seen::default();
     let mut kept = 0u32;

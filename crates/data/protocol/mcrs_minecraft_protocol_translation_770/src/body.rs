@@ -1,11 +1,11 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema, source_only_sound};
+use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule, any_uuid,
-    apply_block_rules, child_mut, direct_sound, filter_debug_stick, same_key, source_only_in,
-    substitute_key,
+    apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects,
+    filter_debug_stick, names_source_only_attribute, retain_counted, same_key, substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -33,12 +33,8 @@ const KEPT: [&str; 5] = [
 const STRINGS_OF_TEXTS: [&str; 3] = ["text", "translate", "fallback"];
 const PAGES: &str = "pages";
 const PAGE_TEXTS: [&str; 2] = ["raw", "filtered"];
-const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
-const SOUND_EVENT: &str = "sound_event";
-const SOUND_REGISTRY: &str = "minecraft:sound_event";
+const ENCHANTMENT: &str = "minecraft:enchantment";
 const PREDICATES: &str = "predicates";
-const ATTRIBUTE: &str = "attribute";
-const TYPE: &str = "type";
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
     |(), key| substitute_key(&KEY_SUBSTITUTES, key),
@@ -62,22 +58,11 @@ pub(crate) static HOVERS: Hovers = Hovers {
 };
 
 pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
-    if registry == JUKEBOX_SONG
-        && let NbtTag::Compound(song) = body
-        && let Some(sound) = child_mut(song, SOUND_EVENT)
-        && matches!(sound, NbtTag::String(key) if direct(key))
-        && let NbtTag::String(key) = core::mem::replace(sound, NbtTag::Byte(0))
-    {
-        *sound = direct_sound(key);
+    let lost = saved(body);
+    if registry != ENCHANTMENT {
+        return lost;
     }
-    saved(body)
-}
-
-fn direct(key: &str) -> bool {
-    let substituted = KEY_SUBSTITUTES
-        .iter()
-        .any(|row| row.registry == SOUND_REGISTRY && same_key(row.key, key));
-    !substituted && Schema::of(PROTOCOL_1_21_5).is_some_and(|older| source_only_sound(older, key))
+    lost.saturating_add(drop_source_only_effects(HOVERS.layouts, body))
 }
 
 pub(crate) fn components(hovers: &Hovers, compound: &mut NbtCompound) -> u64 {
@@ -107,12 +92,10 @@ fn component(hovers: &Hovers, name: &str, child: &mut NbtTag) -> u64 {
     if name == PREDICATES
         && let NbtTag::Compound(predicates) = child
     {
-        let before = predicates.child_tags.len();
-        predicates.child_tags.retain(|(key, value)| {
-            !(same_key(ATTRIBUTE_MODIFIERS, key) && names_source_only_attribute(value))
+        let removed = retain_counted(&mut predicates.child_tags, |(key, value)| {
+            !(same_key(ATTRIBUTE_MODIFIERS, key)
+                && names_source_only_attribute(hovers.layouts, value))
         });
-        let removed =
-            u64::try_from(before.saturating_sub(predicates.child_tags.len())).unwrap_or(u64::MAX);
         return removed
             .saturating_add(WALK.child(name, child, &mut |inner| components(hovers, inner)));
     }
@@ -120,7 +103,7 @@ fn component(hovers: &Hovers, name: &str, child: &mut NbtTag) -> u64 {
         return debug_stick(child);
     }
     let removed = if same_key(ATTRIBUTE_MODIFIERS, name) {
-        attribute_modifiers(hovers, child)
+        drop_attribute_modifiers(hovers.layouts, child)
     } else {
         0
     };
@@ -152,40 +135,6 @@ fn book_pages(hovers: &Hovers, pages: &mut NbtTag) -> u64 {
         }
     }
     lost
-}
-
-fn attribute_modifiers(hovers: &Hovers, modifiers: &mut NbtTag) -> u64 {
-    let NbtTag::List(modifiers) = modifiers else {
-        return 0;
-    };
-    let before = modifiers.len();
-    modifiers.retain(|modifier| {
-        !matches!(
-            modifier,
-            NbtTag::Compound(modifier) if modifier
-                .get_string(TYPE)
-                .is_some_and(|key| source_only_in(hovers.layouts, KeyTable::Attribute, key))
-        )
-    });
-    u64::try_from(before.saturating_sub(modifiers.len())).unwrap_or(u64::MAX)
-}
-
-pub(crate) fn names_source_only_attribute(tag: &NbtTag) -> bool {
-    match tag {
-        NbtTag::Compound(compound) => compound.child_tags.iter().any(|(name, child)| {
-            (name == ATTRIBUTE && names_source_only(child)) || names_source_only_attribute(child)
-        }),
-        NbtTag::List(items) => items.iter().any(names_source_only_attribute),
-        _ => false,
-    }
-}
-
-fn names_source_only(value: &NbtTag) -> bool {
-    match value {
-        NbtTag::String(key) => source_only_in(HOVERS.layouts, KeyTable::Attribute, key),
-        NbtTag::List(keys) => keys.iter().any(names_source_only),
-        _ => false,
-    }
 }
 
 pub(crate) fn debug_stick(state: &mut NbtTag) -> u64 {

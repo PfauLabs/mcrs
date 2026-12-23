@@ -398,13 +398,13 @@ struct DefaultRules {
     added: BTreeMap<String, BTreeMap<String, Box<RawValue>>>,
     #[serde(default)]
     sound_ids: Vec<String>,
-    #[serde(default = "patched")]
-    patches: bool,
+    #[serde(default = "tabled")]
+    default_tables: bool,
     #[serde(default)]
     hidden: BTreeSet<String>,
 }
 
-const fn patched() -> bool {
+const fn tabled() -> bool {
     true
 }
 
@@ -640,7 +640,7 @@ fn default_value(
     })
 }
 
-fn default_patches(
+fn default_tables(
     translation: &Path,
     native: &NativeTables<'_>,
     older: &Schema,
@@ -650,13 +650,25 @@ fn default_patches(
         "manifest/defaults/{}-{}.json",
         older.protocol, newer.protocol
     ));
-    if !rules_path.exists() {
-        return Ok(String::new());
+    let mut tables = String::new();
+    if rules_path.exists() {
+        let rules: DefaultRules = read_json(&rules_path)?;
+        if !rules.default_tables {
+            return Ok(tables);
+        }
+        tables = default_patches(translation, native, &rules, older, newer)?;
     }
-    let rules: DefaultRules = read_json(&rules_path)?;
-    if !rules.patches {
-        return Ok(String::new());
-    }
+    tables.push_str(&hover_defaults(translation, native, older, newer)?);
+    Ok(tables)
+}
+
+fn default_patches(
+    translation: &Path,
+    native: &NativeTables<'_>,
+    rules: &DefaultRules,
+    older: &Schema,
+    newer: &Schema,
+) -> Result<String> {
     let read = |schema: &Schema| -> Result<ItemDefaults> {
         read_json(&translation.join(format!("{}/item_defaults.json", schema.protocol)))
     };
@@ -667,7 +679,7 @@ fn default_patches(
         registry_keys(newer, DATA_COMPONENT_TYPE)?,
     );
     let item_index = key_index(old_items);
-    let compared = compared_components(&rules, old_types, new_types)?;
+    let compared = compared_components(rules, old_types, new_types)?;
     let mut rows: Vec<(usize, usize, String)> = Vec::new();
     for key in new_items {
         if rules.substitutes_only && item_index.contains_key(key.as_str()) {
@@ -687,7 +699,7 @@ fn default_patches(
             if mapped.as_deref() == current {
                 continue;
             }
-            let value = default_value(&rules, older, key, old_type, mapped)?;
+            let value = default_value(rules, older, key, old_type, mapped)?;
             if old_type != new_type {
                 return Err(invalid(format!(
                     "{key}: {old_type} is {new_type} in the native tables"
@@ -877,23 +889,19 @@ fn sound_ids(translation: &Path, older: &Schema, newer: &Schema) -> Result<Strin
     if rules.sound_ids.is_empty() {
         return Ok(String::new());
     }
-    let id = |schema: &Schema, key: &str| -> Result<String> {
-        Ok(registry_keys(schema, "minecraft:sound_event")?
+    let id = |key: &str| -> Result<String> {
+        registry_keys(newer, "minecraft:sound_event")?
             .iter()
             .position(|known| known == key)
-            .map_or_else(|| "None".to_owned(), |id| format!("Some({id})")))
+            .map(|id| id.to_string())
+            .ok_or_else(|| invalid(format!("{key}: no sound of {}", newer.protocol)))
     };
     let mut rows = String::new();
     for key in &rules.sound_ids {
-        writeln!(
-            rows,
-            "SoundIds {{ key: {key:?}, newer: {} }},",
-            id(newer, key)?
-        )
-        .map_err(invalid)?;
+        writeln!(rows, "SoundIds {{ key: {key:?}, newer: {} }},", id(key)?).map_err(invalid)?;
     }
     Ok(format!(
-        "pub(crate) struct SoundIds {{ pub(crate) key: &'static str, pub(crate) newer: Option<u32> }}\n\
+        "pub(crate) struct SoundIds {{ pub(crate) key: &'static str, pub(crate) newer: u32 }}\n\
          pub(crate) static SOUND_IDS: [SoundIds; {}] = [\n{rows}];\n",
         rules.sound_ids.len()
     ))
@@ -979,8 +987,7 @@ fn item_default_history(
         if hop_crate(root, older).is_none() {
             continue;
         }
-        body.push_str(&default_patches(translation, &tables, older, newer)?);
-        body.push_str(&hover_defaults(translation, &tables, older, newer)?);
+        body.push_str(&default_tables(translation, &tables, older, newer)?);
         protocols.push(older.protocol);
         protocols.push(newer.protocol);
     }

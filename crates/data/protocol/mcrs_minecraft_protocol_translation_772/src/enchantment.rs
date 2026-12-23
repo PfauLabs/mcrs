@@ -8,7 +8,6 @@ pub(crate) fn down(body: &mut NbtTag) -> u64 {
     drop_effects(
         body,
         |_| false,
-        ENTITY,
-        |target| SOURCE_ONLY_TARGETS.contains(&target),
+        |field, target| field == ENTITY && SOURCE_ONLY_TARGETS.contains(&target),
     )
 }

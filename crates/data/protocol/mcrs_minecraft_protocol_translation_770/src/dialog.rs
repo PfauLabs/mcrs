@@ -14,9 +14,9 @@ const ID: &str = "id";
 const CUSTOM: &str = "custom";
 const WAITING_TYPES: [&str; 2] = ["minecraft:custom", "minecraft:dynamic/custom"];
 const CODE_OF_CONDUCT: &str = "mcrs:code_of_conduct/accept";
-const RULES: &str = "This server has rules that version 1.21.5 cannot show. \
+const RULES: &str = "This server has rules that your version cannot show. \
                      Join with version 1.21.6 or later.";
-const QUESTION: &str = "This server asks a question that version 1.21.5 cannot show. \
+const QUESTION: &str = "This server asks a question that your version cannot show. \
                         Join with version 1.21.6 or later.";
 
 pub(crate) fn show(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {

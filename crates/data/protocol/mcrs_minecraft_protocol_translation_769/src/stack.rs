@@ -394,7 +394,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             }
             let asset = e.read::<&str>()?;
             trim_item(e, Some(ingredient(asset.value())), &asset)?;
-            for _ in 0..e.read::<VarInt>()?.value().0 {
+            for _ in 0..*e.length()?.value() {
                 e.read::<(&str, &str)>()?;
             }
             Ok(true)
@@ -424,7 +424,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let down = self.down();
         let degraded = self.core.edit(input, |e| {
             let mut degraded = 0u64;
-            for _ in 0..e.read::<VarInt>()?.value().0 {
+            for _ in 0..*e.length()?.value() {
                 e.map_var_int(attributes)?;
                 e.read::<(&str, f64, VarInt)>()?;
                 let group = e.read::<VarInt>()?;
@@ -455,14 +455,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .unwrap_or_default();
         let blocks = &self.core.remaps().block;
         let direction = self.core.direction();
-        let predicates = self
-            .core
-            .edit(input, |e| Ok(e.read::<VarInt>()?.value().0))?;
+        let predicates = self.core.edit(input, |e| Ok(*e.length()?.value()))?;
         for _ in 0..predicates {
             self.core.edit(input, |e| {
                 optional_id_set(e, blocks)?;
                 if *e.read::<bool>()?.value() {
-                    for _ in 0..e.read::<VarInt>()?.value().0 {
+                    for _ in 0..*e.length()?.value() {
                         state_matcher(direction, e)?;
                     }
                 }
@@ -490,7 +488,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let blocks = &self.core.remaps().block;
         let down = self.down();
         self.core.edit(input, |e| {
-            for _ in 0..e.read::<VarInt>()?.value().0 {
+            for _ in 0..*e.length()?.value() {
                 id_set(e, blocks, RepeatedIds::Drop)?;
                 e.read::<(Option<f32>, Option<bool>)>()?;
             }
@@ -575,7 +573,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn block_state(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let direction = self.core.direction();
         self.core.edit(input, |e| {
-            for _ in 0..e.read::<VarInt>()?.value().0 {
+            for _ in 0..*e.length()?.value() {
                 let name = e.read::<&str>()?;
                 let value = e.read::<&str>()?;
                 if let Some(heart) = property(direction, name.value(), value.value()) {

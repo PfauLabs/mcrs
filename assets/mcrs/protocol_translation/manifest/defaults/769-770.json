@@ -2,7 +2,7 @@
   "renamed": {},
   "ignored": [],
   "var_int": [],
-  "patches": false,
+  "default_tables": false,
   "hidden": [
     "minecraft:attribute_modifiers",
     "minecraft:jukebox_playable"

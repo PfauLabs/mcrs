@@ -72,7 +72,6 @@
     }
   },
   "sound_ids": [
-    "minecraft:item.shears.snip",
-    "minecraft:entity.puffer_fish.ambient"
+    "minecraft:item.shears.snip"
   ]
 }

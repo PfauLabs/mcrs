@@ -9,13 +9,13 @@ use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,
+    Editor, Edits, Frame, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,
     TranslateError,
 };
 
-use crate::Handled;
 use crate::stack::{StackWalk, Stacks};
 use crate::text::Hovers;
+use crate::{Ctx, Handled};
 
 pub struct AddedEntity {
     pub entity: i32,
@@ -323,7 +323,7 @@ fn entity_value<'a>(
             Ok(())
         }
         EntityDataValue::Particles => {
-            let count = e.read::<VarInt>()?.value().0;
+            let count = *e.length()?.value();
             (0..count).try_for_each(|_| ids(e, IdValue::Particle))
         }
         EntityDataValue::OptionalGlobalPos => {
@@ -336,4 +336,78 @@ fn entity_value<'a>(
         EntityDataValue::Id(id) => ids(e, id),
     }
     .map(|()| 0)
+}
+
+pub struct AttributeEntry<'a> {
+    pub entity: i32,
+    pub attribute: u32,
+    pub base: Part<'a, f64>,
+    pub modifiers: &'a [u8],
+}
+
+pub fn update_attributes<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    seen: impl for<'a> Fn(
+        &HopContext,
+        &mut S,
+        &mut Editor<'a, '_>,
+        &AttributeEntry<'a>,
+    ) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let (hop, target) = (c.hop, c.target()?);
+    let attributes = hop
+        .down
+        .attribute
+        .as_ref()
+        .ok_or(TranslateError::Internal)?;
+    let state = &mut *c.state;
+    let start = c.out.buf.len();
+    let mut removed = 0u64;
+    let mut kept = 0u32;
+    let edits = &mut c.session.edits;
+    let changed = c.out.edit_changed(edits, target, frame.body, |e| {
+        let entity = e.read::<VarInt>()?.value().0;
+        let count = e.length()?;
+        for _ in 0..*count.value() {
+            let entry = e.span(|e| {
+                let field = e.read::<VarInt>()?;
+                let attribute = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
+                let mapped = attributes.get(attribute);
+                if let Some(mapped) = mapped {
+                    let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
+                    e.replace_var_int(&field, mapped)?;
+                }
+                let base = e.read::<f64>()?;
+                let modifiers = e.span(|e| {
+                    for _ in 0..*e.length()?.value() {
+                        e.read::<(&[u8], f64, VarInt)>()?;
+                    }
+                    Ok(())
+                })?;
+                let entry = AttributeEntry {
+                    entity,
+                    attribute,
+                    base,
+                    modifiers: modifiers.bytes(),
+                };
+                seen(hop, state, e, &entry)?;
+                Ok(mapped.is_some())
+            })?;
+            if *entry.value() {
+                kept = kept.saturating_add(1);
+            } else {
+                e.remove(&entry)?;
+                removed = removed.saturating_add(1);
+            }
+        }
+        e.recount(&count, kept)
+    })?;
+    if removed > 0 && kept == 0 {
+        c.out.buf.truncate(start);
+        c.session.count_drop();
+        return Ok(Handled::Done);
+    }
+    c.session.count_degraded(removed);
+    Ok(Handled::edited(changed))
 }

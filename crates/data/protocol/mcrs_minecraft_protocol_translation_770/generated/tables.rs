@@ -263,15 +263,9 @@ pub(crate) static BLOCK_RULES: [BlockRule; 1] = [BlockRule {
 }];
 pub(crate) struct SoundIds {
     pub(crate) key: &'static str,
-    pub(crate) newer: Option<u32>,
+    pub(crate) newer: u32,
 }
-pub(crate) static SOUND_IDS: [SoundIds; 2] = [
-    SoundIds {
-        key: "minecraft:item.shears.snip",
-        newer: Some(1296),
-    },
-    SoundIds {
-        key: "minecraft:entity.puffer_fish.ambient",
-        newer: None,
-    },
-];
+pub(crate) static SOUND_IDS: [SoundIds; 1] = [SoundIds {
+    key: "minecraft:item.shears.snip",
+    newer: 1296,
+}];

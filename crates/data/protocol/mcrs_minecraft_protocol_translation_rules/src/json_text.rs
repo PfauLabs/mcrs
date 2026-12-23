@@ -4,38 +4,15 @@ use alloc::vec::Vec;
 use core::fmt::{self, Formatter};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_text::field_name::WITH;
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
-use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 const WRAPPER: &str = "";
-const BOOLEANS: [&str; 6] = [
-    "bold",
-    "italic",
-    "underlined",
-    "strikethrough",
-    "obfuscated",
-    "interpret",
-];
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Bytes {
-    Numbers,
-    Booleans,
-    BooleanElements,
-}
-
-struct Json<'a> {
-    tag: &'a NbtTag,
-    bytes: Bytes,
-}
+struct Json<'a>(&'a NbtTag);
 
 pub fn text_to_json(text: &NbtTag) -> Result<String, serde_json::Error> {
-    serde_json::to_string(&Json {
-        tag: text,
-        bytes: Bytes::Numbers,
-    })
+    serde_json::to_string(&Json(text))
 }
 
 #[must_use]
@@ -94,8 +71,10 @@ impl<'de> Visitor<'de> for TagVisitor {
 
     fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<NbtTag, A::Error> {
         let mut sorted = BTreeMap::new();
-        while let Some((name, Parsed(tag))) = fields.next_entry()? {
-            sorted.insert(name, tag);
+        while let Some((name, field)) = fields.next_entry()? {
+            if let Some(Parsed(tag)) = field {
+                sorted.insert(name, tag);
+            }
         }
         Ok(NbtTag::Compound(NbtCompound {
             child_tags: sorted.into_iter().collect(),
@@ -105,41 +84,15 @@ impl<'de> Visitor<'de> for TagVisitor {
 
 impl Serialize for Json<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self.tag {
-            NbtTag::Byte(byte) if self.bytes == Bytes::Booleans => {
-                serializer.serialize_bool(*byte != 0)
-            }
-            NbtTag::List(list) => {
-                let bytes = match self.bytes {
-                    Bytes::BooleanElements => Bytes::Booleans,
-                    Bytes::Numbers | Bytes::Booleans => Bytes::Numbers,
-                };
-                let mut seq = serializer.serialize_seq(Some(list.len()))?;
-                for tag in list {
-                    seq.serialize_element(&Json { tag, bytes })?;
+        match self.0 {
+            NbtTag::Byte(flag) => serializer.serialize_bool(*flag != 0),
+            NbtTag::List(list) => serializer.collect_seq(list.iter().map(Json)),
+            NbtTag::Compound(compound) => match compound.child_tags.as_slice() {
+                [(name, tag)] if name == WRAPPER => Json(tag).serialize(serializer),
+                fields => {
+                    serializer.collect_map(fields.iter().map(|(name, tag)| (name, Json(tag))))
                 }
-                seq.end()
-            }
-            NbtTag::Compound(compound) => {
-                if let [(name, tag)] = compound.child_tags.as_slice()
-                    && name == WRAPPER
-                {
-                    let bytes = self.bytes;
-                    return Json { tag, bytes }.serialize(serializer);
-                }
-                let mut map = serializer.serialize_map(Some(compound.child_tags.len()))?;
-                for (name, tag) in &compound.child_tags {
-                    let bytes = if name == WITH {
-                        Bytes::BooleanElements
-                    } else if BOOLEANS.contains(&name.as_str()) {
-                        Bytes::Booleans
-                    } else {
-                        Bytes::Numbers
-                    };
-                    map.serialize_entry(name, &Json { tag, bytes })?;
-                }
-                map.end()
-            }
+            },
             tag => Serialize::serialize(tag, serializer),
         }
     }

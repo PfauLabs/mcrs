@@ -42,7 +42,7 @@ pub(crate) fn read_772<'a>(input: &mut &'a [u8]) -> Result<Profile<'a>, Translat
 fn properties<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
     let start = *input;
     let count = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
-    for _ in 0..count {
+    for _ in 0..usize::try_from(count).map_err(|_| MALFORMED)? {
         <&str>::decode(input).map_err(|_| MALFORMED)?;
         <&str>::decode(input).map_err(|_| MALFORMED)?;
         Option::<&str>::decode(input).map_err(|_| MALFORMED)?;

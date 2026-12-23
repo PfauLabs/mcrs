@@ -105,14 +105,14 @@ fn a_dialog_that_waits_becomes_a_disconnect_and_one_that_does_not_is_dropped() {
                 "mcrs:code_of_conduct/accept",
             )),
             Some(
-                "This server has rules that version 1.21.5 cannot show. \
+                "This server has rules that your version cannot show. \
                  Join with version 1.21.6 or later.",
             ),
         ),
         (
             compound([("type", string("custom"))]),
             Some(
-                "This server asks a question that version 1.21.5 cannot show. \
+                "This server asks a question that your version cannot show. \
                  Join with version 1.21.6 or later.",
             ),
         ),

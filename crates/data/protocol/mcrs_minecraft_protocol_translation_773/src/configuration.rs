@@ -10,15 +10,14 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records, next_raw};
-use mcrs_minecraft_protocol_translation_rules::translate_registry;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Outcome, RegistryEntry};
 use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags};
+use mcrs_minecraft_protocol_translation_rules::{drop_source_only_effects, translate_registry};
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, map_tags, no_before, no_claim};
 
 use crate::biome;
 use crate::climate::Climate;
 use crate::dimension;
-use crate::enchantment;
 use crate::saved;
 use crate::state::State;
 
@@ -124,7 +123,8 @@ fn rewrite(
             pruned
         }
         ENCHANTMENT => {
-            c.session.count_degraded(enchantment::down(tag));
+            let lost = drop_source_only_effects(saved::HOVERS.layouts, tag);
+            c.session.count_degraded(lost);
             0
         }
         _ => 0,

@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, LevelEvents, award_stats_merged, block_entity_data, commands,
     container_click, creative_slot_packet, dropped, explode, level_event, level_particles,
-    no_before, no_known_packs, registry_data, update_tags,
+    no_before, no_known_packs, registry_data, update_attributes, update_tags,
 };
 
 use crate::body;
@@ -89,7 +89,9 @@ const DOWN: &[HookRow<()>] = &[
         explode(c, f, clientbound::explosion)
     }),
     HookRow::play(source::SET_PLAYER_TEAM, clientbound::player_team),
-    HookRow::play(source::UPDATE_ATTRIBUTES, clientbound::update_attributes),
+    HookRow::play(source::UPDATE_ATTRIBUTES, |c, f| {
+        update_attributes(c, f, |_, _, _, _| Ok(()))
+    }),
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::COMMANDS, commands),
     HookRow::play(source::ADD_ENTITY, clientbound::add_entity_packet),

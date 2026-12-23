@@ -10,7 +10,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
-    apply_block_rules, child_mut, retain_counted,
+    apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects,
+    retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
@@ -42,6 +43,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
 };
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
+const ENCHANTMENT: &str = "minecraft:enchantment";
 const TEST_ENVIRONMENT: &str = "minecraft:test_environment";
 
 const INFINIBURN: &str = "infiniburn";
@@ -70,7 +72,11 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
         TEST_ENVIRONMENT => difficulty(body),
         _ => {}
     }
-    keys(body)
+    let dropped = keys(body);
+    if registry != ENCHANTMENT {
+        return dropped;
+    }
+    dropped.saturating_add(drop_source_only_effects(HOVERS.layouts, body))
 }
 
 fn infiniburn(body: &mut NbtTag) {
@@ -142,12 +148,8 @@ fn components_down(counting: Counting<'_>, components: &mut NbtCompound) -> u64 
         !(key == BLOCK_ENTITY_DATA && source_only_block_entity(value))
     });
     for (key, value) in &mut components.child_tags {
-        if let NbtTag::List(modifiers) = value
-            && key == ATTRIBUTE_MODIFIERS
-        {
-            dropped = dropped.saturating_add(retain_counted(modifiers, |modifier| {
-                !source_only_attribute(modifier)
-            }));
+        if key == ATTRIBUTE_MODIFIERS {
+            dropped = dropped.saturating_add(drop_attribute_modifiers(HOVERS.layouts, value));
         }
     }
     dropped
@@ -165,16 +167,6 @@ fn source_only_block_entity(data: &NbtTag) -> bool {
             HOVERS.layouts,
             KeyTable::BlockEntityType,
             id,
-        )
-    }))
-}
-
-fn source_only_attribute(modifier: &NbtTag) -> bool {
-    matches!(modifier, NbtTag::Compound(modifier) if modifier.get_string(TYPE).is_some_and(|kind| {
-        source_only_in(
-            HOVERS.layouts,
-            KeyTable::Attribute,
-            kind,
         )
     }))
 }

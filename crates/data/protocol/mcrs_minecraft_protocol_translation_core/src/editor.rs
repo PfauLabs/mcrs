@@ -264,9 +264,8 @@ impl<'a, 'e> Editor<'a, 'e> {
     }
 
     pub fn holder_set(&mut self, remap: &Remap) -> Result<(), TranslateError> {
-        match self.read::<VarInt>()?.value.0 {
+        match self.length()?.value {
             0 => self.read::<&[u8]>().map(drop),
-            listed if listed < 0 => Err(MALFORMED),
             listed => (1..listed).try_for_each(|_| self.map_var_int(remap).map(drop)),
         }
     }

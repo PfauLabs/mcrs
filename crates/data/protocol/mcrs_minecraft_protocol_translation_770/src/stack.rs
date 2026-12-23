@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, debug_stick_node, mapped_component, no_prelude, same_key,
-    slot_display, substitute_key,
+    StackSplice, Stacks, TagForm, debug_stick_node, mapped_component, names_source_only_attribute,
+    no_prelude, same_key, slot_display, substitute_key,
 };
 
 use crate::body::{self, HOVERS};
@@ -187,8 +187,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let holder = SOUND_IDS
             .iter()
             .find(|sound| sound.key == SHEARING_SOUND)
-            .and_then(|sound| sound.newer)
-            .and_then(|id| id.checked_add(1))
+            .and_then(|sound| sound.newer.checked_add(1))
             .ok_or_else(|| self.core.fail(TranslateError::Internal))?;
         let holder = self.core.var_int(holder)?;
         self.write(out, &holder)
@@ -293,7 +292,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             at: start,
             rest: nbt,
         })?;
-        Ok(body::names_source_only_attribute(&tag))
+        Ok(names_source_only_attribute(HOVERS.layouts, &tag))
     }
 
     fn custom_data_predicate(&self, node: NodeId) -> bool {

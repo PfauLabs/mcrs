@@ -10,7 +10,6 @@ mod climate;
 mod configuration;
 mod data;
 mod dimension;
-mod enchantment;
 mod entity;
 mod hop;
 mod saved;

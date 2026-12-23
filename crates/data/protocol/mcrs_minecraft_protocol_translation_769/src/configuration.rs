@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_resource::rl;
 
 use crate::component_form::{INGREDIENT, TEMPLATE_ITEM, ingredient, template};
-use crate::saved::{self, HOVERS, TEXT_FIELDS};
+use crate::saved;
 use crate::state::State;
 
 pub(crate) const INSTRUMENT: &str = "minecraft:instrument";
@@ -75,14 +75,7 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
         _ => {}
     }
-    let mut lost = 0u64;
-    for name in TEXT_FIELDS {
-        if let Some(text) = child_mut(body, name) {
-            lost = lost.saturating_add(HOVERS.tree(text));
-        }
-    }
-    c.session
-        .count_degraded(lost.saturating_add(saved::compound(body)));
+    c.session.count_degraded(saved::compound(body));
     Ok(())
 }
 

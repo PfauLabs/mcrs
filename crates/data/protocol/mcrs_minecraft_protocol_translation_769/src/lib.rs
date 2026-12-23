@@ -1,7 +1,4 @@
-#![no_std]
-
 extern crate alloc;
-extern crate std;
 
 mod block_entity;
 mod chunk;

@@ -1,6 +1,5 @@
 use crate::stack::{StackWalk, Stacks};
-use crate::text::{KeySubstitute, substitute_key};
-use alloc::string::String;
+use crate::text::KeySubstitute;
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::VarInt;
@@ -149,7 +148,7 @@ pub fn map_explosion(
     }
     particle(stacks, e)?;
     map_sound(stacks, e)?;
-    let block_particles = e.read::<VarInt>()?.value().0;
+    let block_particles = *e.length()?.value();
     for _ in 0..block_particles {
         particle(stacks, e)?;
         e.bytes(BLOCK_PARTICLE_FACTOR_BYTES)?;
@@ -187,12 +186,10 @@ pub(crate) fn sound_key_field(
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let field = e.read::<&str>()?;
-    let mut mapped = String::from(*field.value());
-    substitute_key(table, &mut mapped);
-    if mapped != *field.value() {
-        e.replace(&field, &mapped.as_str())?;
+    match KeySubstitute::rows(table, field.value()).first() {
+        Some(row) => e.replace(&field, &row.substitute),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 pub(crate) fn sound_source_field(

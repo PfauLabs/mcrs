@@ -19,10 +19,6 @@ use crate::saved::HOVERS;
 use crate::stack::RULES;
 use crate::state::{HeldOrb, Mount, State};
 
-const BYTE_SERIALIZER: i32 = 0;
-const VAR_INT_SERIALIZER: i32 = 1;
-const STRING_SERIALIZER: i32 = 4;
-const BOOLEAN_SERIALIZER: i32 = 8;
 const PIG_SADDLE_INDEX: u8 = 17;
 const STRIDER_SADDLE_INDEX: u8 = 19;
 const HORSE_FLAGS_INDEX: u8 = 17;
@@ -227,7 +223,7 @@ fn row_value<'a>(
     let value = row.hop.down.from.entity_data.kind(serializer);
     match (row.kind, row.index, value) {
         (EntityType::Mooshroom, 17, Some(EntityDataKind::VarInt)) => {
-            return mooshroom(e, &row.serializer);
+            return mooshroom(e, row);
         }
         (EntityType::Cat, 19, Some(EntityDataKind::CatVariant)) => {
             let keys = &cat_variant::KEYS;
@@ -250,16 +246,16 @@ fn row_value<'a>(
     convert(e, row.hop, &row.serializer)
 }
 
-fn mooshroom<'a>(
-    e: &mut Editor<'a, '_>,
-    serializer: &Part<'a, VarInt>,
-) -> Result<(), TranslateError> {
+fn mooshroom<'a>(e: &mut Editor<'a, '_>, row: &Row<'_, 'a>) -> Result<(), TranslateError> {
     let variant = e.read::<VarInt>()?;
     let name = usize::try_from(variant.value().0)
         .ok()
         .and_then(|id| MOOSHROOMS.get(id))
         .ok_or(MALFORMED)?;
-    e.replace_var_int(serializer, STRING_SERIALIZER)?;
+    e.replace(
+        &row.serializer,
+        &serializer(row.hop, EntityDataKind::String)?,
+    )?;
     e.replace(&variant, name)
 }
 
@@ -291,7 +287,7 @@ fn cart_value<'a>(
     }
     let offset = carts.get(&row.entity).copied();
     let offset = offset.unwrap_or(cart_offset(row.kind));
-    cart_block(stacks, e, index, &row.serializer, offset)
+    cart_block(stacks, e, index, row, offset)
 }
 
 fn cart_offset(kind: EntityType) -> i32 {
@@ -306,28 +302,26 @@ fn cart_block<'a>(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'a, '_>,
     index: &Part<'a, u8>,
-    serializer: &Part<'a, VarInt>,
+    row: &Row<'_, 'a>,
     offset: i32,
 ) -> Result<(), TranslateError> {
+    let boolean = serializer(row.hop, EntityDataKind::Boolean)?;
+    let var_int = serializer(row.hop, EntityDataKind::VarInt)?;
     let block = e.read::<VarInt>()?;
     let id = u32::try_from(block.value().0).map_err(|_| MALFORMED)?;
     if id == 0 {
         e.replace(index, &CART_SHOWN_INDEX)?;
-        e.replace(serializer, &VarInt(BOOLEAN_SERIALIZER))?;
+        e.replace(&row.serializer, &boolean)?;
         return e.replace(&block, &false);
     }
-    e.replace(serializer, &VarInt(VAR_INT_SERIALIZER))?;
+    e.replace(&row.serializer, &var_int)?;
     let states = stacks.remaps().block_state;
     e.replace_var_int(&block, states.wire(id)?)?;
-    let shown = (CART_SHOWN_INDEX, VarInt(BOOLEAN_SERIALIZER), true);
+    let shown = (CART_SHOWN_INDEX, boolean, true);
     if e.rest().first() == Some(&CART_OFFSET_INDEX) {
         e.insert(&block, &shown)
     } else {
-        let offset = (
-            CART_OFFSET_INDEX,
-            VarInt(VAR_INT_SERIALIZER),
-            VarInt(offset),
-        );
+        let offset = (CART_OFFSET_INDEX, var_int, VarInt(offset));
         e.insert(&block, &(offset, shown))
     }
 }
@@ -353,6 +347,11 @@ fn variant(
     };
     let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
     e.replace(&field, &VarInt(mapped))
+}
+
+fn serializer(hop: &HopContext, kind: EntityDataKind) -> Result<VarInt, TranslateError> {
+    let id = hop.down.to.entity_data.id(kind);
+    id.map(VarInt).ok_or(TranslateError::Internal)
 }
 
 fn convert<'a>(
@@ -409,24 +408,21 @@ pub(crate) fn set_equipment(
     let hop = c.hop;
     let start = c.out.buf.len();
     let mut seen = Seen::default();
-    let mut degraded = 0;
+    let mut degraded = 0u64;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(
-        &hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut degraded,
-    );
+    let holders = &session.writer_facts.get().holder_ids;
     c.out.edit(&mut session.edits, target, frame.body, |e| {
         e.read::<VarInt>()?;
         let mut last_kept = None;
         loop {
             let mut more = false;
+            let mut lost = 0;
             let entry = e.span(|e| {
                 let slot_field = e.read::<u8>()?;
                 let slot = *slot_field.value();
                 more = slot & MORE_EQUIPMENT != 0;
                 let filled = e.rest().first().is_some_and(|count| *count != 0);
-                RULES.down(&mut stacks, e)?;
+                RULES.down(&mut Stacks::new(&hop.down, holders, &mut lost), e)?;
                 Ok((slot_field, slot & !MORE_EQUIPMENT, filled))
             })?;
             let (slot_field, slot, filled) = entry.value();
@@ -437,6 +433,7 @@ pub(crate) fn set_equipment(
                     e.replace(&field, &slot)?;
                 }
             } else {
+                degraded = lost.saturating_add(degraded);
                 seen.kept = seen.kept.saturating_add(1);
                 last_kept = Some((*slot_field, *slot));
             }
@@ -462,11 +459,11 @@ pub(crate) fn set_equipment(
     };
     let held = c.state.mounts.entry(found.entity).or_default();
     held.saddled = saddled;
-    let (index, serializer, value) = match saddle {
-        Saddle::Boolean { index } => (index, BOOLEAN_SERIALIZER, u8::from(saddled)),
+    let (index, kind, value) = match saddle {
+        Saddle::Boolean { index } => (index, EntityDataKind::Boolean, u8::from(saddled)),
         Saddle::HorseFlag => (
             HORSE_FLAGS_INDEX,
-            BYTE_SERIALIZER,
+            EntityDataKind::Byte,
             if saddled {
                 held.flags | SADDLED_BIT
             } else {
@@ -480,7 +477,7 @@ pub(crate) fn set_equipment(
         target_ids::SET_ENTITY_DATA,
         &(
             (VarInt(found.entity), index),
-            VarInt(serializer),
+            serializer(hop, kind)?,
             value,
             METADATA_END,
         ),

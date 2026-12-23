@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, EntityHead, Frame, HopContext, MALFORMED, Part, TranslateError, removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEnd, DataEntry, DataPacket, Handled, Stacks, Walks, filter_entity_data,
+    self as rules, Ctx, DataEnd, DataEntry, DataPacket, Handled, Stacks, Walks, filter_entity_data,
     map_added_entity, map_entity_value, map_particle,
 };
 
@@ -16,7 +16,6 @@ use crate::body::HOVERS;
 use crate::stack;
 use crate::state::{Ghast, State, Tracked};
 
-const VALUE_BYTES: usize = 8;
 const FRAME_DIRECTION: u8 = 8;
 const PAINTING_DIRECTION: u8 = 8;
 const GHAST_BABY: u8 = 16;
@@ -195,73 +194,18 @@ pub(crate) fn update_attributes(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let (hop, target) = (c.hop, c.target()?);
-    let attributes = hop.down.attribute.ok_or(TranslateError::Internal)?;
-    let mut input = frame.body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let mut ghast = match c.state.entities.get_mut(&entity) {
-        Some(Tracked::HappyGhast(ghast)) => Some(ghast),
-        _ => None,
-    };
-    let start = c.out.buf.len();
-    let mut removed = 0u64;
-    let mut kept = 0u32;
-    let changed = c
-        .out
-        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
-            e.read::<VarInt>()?;
-            let count = e.read::<VarInt>()?;
-            for _ in 0..count.value().0 {
-                let entry = e.span(|e| {
-                    let field = e.read::<VarInt>()?;
-                    let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
-                    let mapped = attributes.get(id);
-                    if let Some(mapped) = mapped {
-                        let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
-                        if mapped != field.value().0 {
-                            e.replace_var_int(&field, mapped)?;
-                        }
-                    }
-                    let base = e.bytes(VALUE_BYTES)?;
-                    let modifiers = e.rest();
-                    for _ in 0..e.read::<VarInt>()?.value().0 {
-                        let name = e.length()?;
-                        e.bytes(*name.value())?;
-                        e.bytes(VALUE_BYTES)?;
-                        e.bytes(1)?;
-                    }
-                    if let Some(ghast) = ghast.as_deref_mut()
-                        && scale_source(hop, id)
-                    {
-                        let value =
-                            <[u8; VALUE_BYTES]>::try_from(*base.value()).map_err(|_| MALFORMED)?;
-                        let used = modifiers.len().saturating_sub(e.rest().len());
-                        ghast.scale = f64::from_be_bytes(value);
-                        ghast.modifiers =
-                            Vec::from(modifiers.get(..used).ok_or(TranslateError::Internal)?);
-                        if ghast.baby {
-                            e.replace(&base, &ghast.shown_scale())?;
-                        }
-                    }
-                    Ok(mapped.is_some())
-                })?;
-                if *entry.value() {
-                    kept = kept.saturating_add(1);
-                } else {
-                    e.remove(&entry)?;
-                    removed = removed.saturating_add(1);
-                }
-            }
-            if removed > 0 {
-                e.recount(&count, kept)?;
-            }
-            Ok(())
-        })?;
-    if removed > 0 && kept == 0 {
-        c.out.buf.truncate(start);
-        c.session.count_drop();
-        return Ok(Handled::Done);
-    }
-    c.session.count_degraded(removed);
-    Ok(Handled::edited(changed))
+    rules::update_attributes(c, frame, |hop, state, e, entry| {
+        if !scale_source(hop, entry.attribute) {
+            return Ok(());
+        }
+        let Some(Tracked::HappyGhast(ghast)) = state.entities.get_mut(&entry.entity) else {
+            return Ok(());
+        };
+        ghast.scale = *entry.base.value();
+        ghast.modifiers = Vec::from(entry.modifiers);
+        if ghast.baby {
+            e.replace(&entry.base, &ghast.shown_scale())?;
+        }
+        Ok(())
+    })
 }

@@ -181,7 +181,7 @@ pub(crate) fn explosion(
     } else {
         e.insert(&sound_flag, &empty_sound_holder(down)?)?;
     }
-    let block_particles = e.read::<VarInt>()?.value().0;
+    let block_particles = *e.length()?.value();
     for _ in 0..block_particles {
         particle(stacks, e)?;
         e.bytes(8)?;

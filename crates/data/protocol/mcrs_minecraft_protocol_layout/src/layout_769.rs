@@ -3,8 +3,6 @@ use mcrs_minecraft_item_key::item_keys::ITEM_769;
 use mcrs_minecraft_item_shape::SHAPES_769;
 use mcrs_minecraft_protocol_field::ENTITY_DATA_769;
 
-use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_769;
-
 use crate::layout::Layouts;
 use crate::layout::PacketIndex;
 use crate::layout::PacketLayout;
@@ -51,7 +49,7 @@ pub(crate) static LAYOUTS_769: Layouts = Layouts {
     consume_effect_types: None,
     decorated_pot_patterns: None,
     default_patches: None,
-    component_defaults: Some(&COMPONENT_DEFAULTS_769),
+    component_defaults: None,
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),
 };
