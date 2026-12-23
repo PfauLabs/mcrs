@@ -427,7 +427,9 @@ impl ColumnViews {
                 (StreamNeed::Nothing, None)
             }
             _ => {
-                let logged = self.feeds.update(at, |stream| stream.log(&change));
+                let logged = self
+                    .feeds
+                    .update(at, |stream| stream.log(&change, logged_bytes(&change)));
                 (logged.unwrap_or(StreamNeed::Nothing), None)
             }
         };
@@ -621,6 +623,27 @@ impl ColumnViews {
             }
         }
     }
+}
+
+fn logged_bytes(change: &ColumnChange) -> usize {
+    let heap = match &change.payload {
+        PacketPayload::LightUpdate(update) => {
+            let light = &update.light_data;
+            [
+                mem::size_of_val(&*light.sky_light_mask),
+                mem::size_of_val(&*light.block_light_mask),
+                mem::size_of_val(&*light.empty_sky_light_mask),
+                mem::size_of_val(&*light.empty_block_light_mask),
+                mem::size_of_val(&*light.sky_light_arrays),
+                mem::size_of_val(&*light.block_light_arrays),
+            ]
+            .into_iter()
+            .fold(0, usize::saturating_add)
+        }
+        PacketPayload::SectionBlocksUpdate(update) => mem::size_of_val(&*update.blocks),
+        _ => 0,
+    };
+    mem::size_of::<ColumnChange>().saturating_add(heap)
 }
 
 fn send_version(

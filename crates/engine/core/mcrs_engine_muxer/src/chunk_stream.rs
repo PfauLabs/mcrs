@@ -10,6 +10,7 @@ pub struct ChunkStream<C> {
     waiting: Vec<ViewerId>,
     holders: Vec<ViewerId>,
     version: Option<StreamVersion<C>>,
+    logged_bytes: usize,
     asked: Asked,
     expired: bool,
 }
@@ -20,6 +21,7 @@ impl<C> Default for ChunkStream<C> {
             waiting: Vec::new(),
             holders: Vec::new(),
             version: None,
+            logged_bytes: 0,
             asked: Asked::No,
             expired: false,
         }
@@ -71,9 +73,9 @@ impl<C> ChunkStream<C> {
 
     #[must_use]
     pub fn version_len(&self) -> usize {
-        self.version
-            .as_ref()
-            .map_or(0, |version| version.bytes.len())
+        self.version.as_ref().map_or(0, |version| {
+            version.bytes.len().saturating_add(self.logged_bytes)
+        })
     }
 
     pub fn evict(&mut self) {
@@ -146,6 +148,7 @@ impl<C> ChunkStream<C> {
             return;
         }
         self.expired = false;
+        self.logged_bytes = 0;
         self.version = Some(StreamVersion {
             bytes,
             changes: Vec::new(),
@@ -154,7 +157,7 @@ impl<C> ChunkStream<C> {
 }
 
 impl<C: Clone> ChunkStream<C> {
-    pub fn log(&mut self, change: &C) -> StreamNeed {
+    pub fn log(&mut self, change: &C, bytes: usize) -> StreamNeed {
         let waited = !self.waiting.is_empty();
         let Some(version) = &mut self.version else {
             return StreamNeed::Nothing;
@@ -166,6 +169,7 @@ impl<C: Clone> ChunkStream<C> {
         };
         if version.changes.len() < limit {
             version.changes.push(change.clone());
+            self.logged_bytes = self.logged_bytes.saturating_add(bytes);
             return StreamNeed::Nothing;
         }
         self.version = None;
@@ -187,10 +191,10 @@ mod tests {
         let _ = stream.wait(ViewerId(1));
         stream.publish(Bytes::from_static(b"v"));
         for change in 0..MAX_LOGGED_CHANGES {
-            assert_eq!(stream.log(&change), StreamNeed::Nothing);
+            assert_eq!(stream.log(&change, 0), StreamNeed::Nothing);
         }
 
-        assert_eq!(stream.log(&MAX_LOGGED_CHANGES), StreamNeed::Version);
+        assert_eq!(stream.log(&MAX_LOGGED_CHANGES, 0), StreamNeed::Version);
         assert!(!stream.is_ready());
     }
 
@@ -203,7 +207,7 @@ mod tests {
             stream.publish(Bytes::from_static(b"v"));
             assert!(stream.hand_over(ViewerId(1), |_| {}));
             for change in 0..changes {
-                assert_eq!(stream.log(&change), StreamNeed::Nothing, "{changes}");
+                assert_eq!(stream.log(&change, 0), StreamNeed::Nothing, "{changes}");
             }
 
             let need = stream.wait(ViewerId(2));
