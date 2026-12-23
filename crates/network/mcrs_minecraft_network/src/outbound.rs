@@ -159,39 +159,33 @@ impl<T: FrameTransform> WriterQueue<T> {
         Ok(())
     }
 
-    pub(crate) fn bound_records(&mut self) {
+    fn bound_records(&mut self) {
         if self.records.len() >= MAX_QUEUED_BYTES_PER_SOCKET {
             self.close_records();
         }
     }
 
-    pub(crate) fn append_translation(
+    pub(crate) fn translate_shared<'a>(
         &mut self,
-        packet: &[u8],
-        buffers: &mut FrameBuffers<T>,
-    ) -> Result<Translated, TransformFault> {
-        let start = self.records.len();
-        let translated =
-            self.transform
-                .outbound(packet, &mut self.records, &mut buffers.translation);
-        if translated != Ok(Translated::Written) {
-            self.records.truncate(start);
-        }
-        translated
+        packet: &'a [u8],
+        buffers: &'a mut FrameBuffers<T>,
+    ) -> Result<(Translated, &'a [u8]), TransformFault> {
+        let FrameBuffers {
+            translated,
+            translation,
+        } = buffers;
+        translated.clear();
+        Ok(
+            match self.transform.outbound(packet, translated, translation)? {
+                Translated::Unchanged => (Translated::Unchanged, packet),
+                Translated::Written => (Translated::Written, translated),
+            },
+        )
     }
 
-    pub(crate) fn records_len(&self) -> usize {
-        self.records.len()
-    }
-
-    pub(crate) fn only_record(&self, start: usize) -> Option<&[u8]> {
-        let mut packets = record_packets(self.records.get(start..)?);
-        let packet = packets.next()?.ok()?;
-        packets.next().is_none().then_some(packet)
-    }
-
-    pub(crate) fn drop_records(&mut self, start: usize) {
-        self.records.truncate(start);
+    pub(crate) fn append_translated(&mut self, records: &[u8]) {
+        self.records.extend_from_slice(records);
+        self.bound_records();
     }
 
     pub(crate) fn shared_form(&self, packet: &[u8]) -> Option<T::SharedForm> {
@@ -380,6 +374,12 @@ impl<T> WriterQueue<T> {
         }
         self.open.push(part);
     }
+}
+
+pub(crate) fn only_record(records: &[u8]) -> Option<&[u8]> {
+    let mut packets = record_packets(records);
+    let packet = packets.next()?.ok()?;
+    packets.next().is_none().then_some(packet)
 }
 
 pub(crate) fn packet_id(packet: &[u8]) -> Option<i32> {
@@ -1093,13 +1093,13 @@ mod tests {
                 .unwrap(),
             2
         );
-        assert_eq!(
-            queue.append_translation(
-                ordered_record(5).get(RECORD_LENGTH_BYTES..).unwrap(),
-                &mut FrameBuffers::default()
-            ),
-            Ok(Translated::Written)
-        );
+        let mut buffers = FrameBuffers::default();
+        let record = ordered_record(5);
+        let (translated, records) = queue
+            .translate_shared(record.get(RECORD_LENGTH_BYTES..).unwrap(), &mut buffers)
+            .unwrap();
+        assert_eq!(translated, Translated::Written);
+        queue.append_translated(records);
         queue.close();
 
         let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(-1), Twice);
@@ -1140,7 +1140,7 @@ mod tests {
 
         let before = allocations();
         let translated = queue.translate(records.clone(), &mut buffers).unwrap();
-        let shared = queue.append_translation(packet, &mut buffers).unwrap();
+        let (shared, _) = queue.translate_shared(packet, &mut buffers).unwrap();
         let framed = writer.append(packet);
         assert_eq!(allocations() - before, 0);
         assert_eq!(translated.as_ptr(), records.as_ptr());

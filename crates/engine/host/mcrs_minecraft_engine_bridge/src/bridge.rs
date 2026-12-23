@@ -423,7 +423,7 @@ fn dispatch_listed(
         };
         let writable = ready_to_write(entity, &mut conn, commands.reborrow(), telemetry, wakes);
         if writable {
-            count_recipients(&queue, frames);
+            count_recipients(&queue, &conn.raw, frames);
         }
         writable
     });
@@ -468,10 +468,14 @@ fn dispatch_listed(
     frames.end_dispatch();
 }
 
-fn count_recipients(queue: &OutboundQueue, frames: &mut BridgeFrames) {
+fn count_recipients(
+    queue: &OutboundQueue,
+    raw: &RawConnection<Transform>,
+    frames: &mut BridgeFrames,
+) {
     for queued in queue.iter() {
         if let QueuedPacket::Encoded(encoded) = queued {
-            frames.add_recipient(&encoded.packet);
+            raw.add_shared_recipient(&encoded.packet, frames);
         }
     }
 }

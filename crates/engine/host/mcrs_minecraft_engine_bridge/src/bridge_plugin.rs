@@ -3,6 +3,7 @@ use bevy_ecs::message::signal_message_update_system;
 use bevy_ecs::query::{Changed, With};
 use bevy_ecs::schedule::common_conditions::{any_component_removed, any_match_filter};
 use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, SingleThreadedExecutor, SystemCondition};
+use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -17,6 +18,10 @@ use crate::disconnect::DisconnectProtocolPlugin;
 use crate::latency::measure_latency;
 use crate::online_count;
 use mcrs_minecraft_protocol::{configuration, game};
+
+fn frames_held(frames: Res<bridge::BridgeFrames>) -> bool {
+    !frames.is_empty()
+}
 
 pub struct BridgePlugin;
 
@@ -37,8 +42,10 @@ impl Plugin for BridgePlugin {
             bridge::OutboundFlush,
             (
                 bridge::bridge_outbound.run_if(messages_pending::<OutboundPlayerPacket>),
-                bridge::dispatch_encode
-                    .run_if(any_match_filter::<(With<OutboundQueue>, With<ServerSideConnection>)>),
+                bridge::dispatch_encode.run_if(
+                    any_match_filter::<(With<OutboundQueue>, With<ServerSideConnection>)>
+                        .or_eager(frames_held),
+                ),
             )
                 .chain(),
         );

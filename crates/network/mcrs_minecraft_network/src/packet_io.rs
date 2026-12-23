@@ -6,11 +6,11 @@ use crate::keep_alive::{Answer, AnswerCheck, Beat, Heartbeat, heartbeat};
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
     AppendError, FrameBuffers, FrameWriter, KEPT_WHILE_IDLE, OutboundBatch, PhaseIds, Stop,
-    WirePhase, WriterQueue,
+    WirePhase, WriterQueue, only_record,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
-use crate::shared_frames::{SharedAppend, SharedFrames, SharedOutput};
+use crate::shared_frames::{FrameTarget, SharedAppend, SharedFrames, SharedOutput};
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
@@ -1240,6 +1240,19 @@ impl<T: FrameTransform> RawConnection<T> {
         self.queue.fence();
     }
 
+    fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T>> {
+        Some(FrameTarget {
+            form: self.queue.shared_form(packet)?,
+            compression: self.queue.compression(),
+        })
+    }
+
+    pub fn add_shared_recipient(&self, packet: &Bytes, frames: &mut SharedFrames<T>) {
+        if let Some(target) = self.frame_target(packet) {
+            frames.add_recipient(packet, target);
+        }
+    }
+
     pub fn append_shared(
         &mut self,
         packet: Bytes,
@@ -1247,10 +1260,10 @@ impl<T: FrameTransform> RawConnection<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let compression = self.queue.compression();
-        let form = self.queue.shared_form(&packet);
-        if let Some(form) = &form
-            && let Some(found) = frames.find(&packet, form, compression)
+        let target = self.frame_target(&packet);
+        if let Some(found) = target
+            .as_ref()
+            .and_then(|target| frames.find(&packet, target))
         {
             self.queue.add_tally(&found.change);
             self.forward_inbound_fact();
@@ -1258,36 +1271,27 @@ impl<T: FrameTransform> RawConnection<T> {
             return Ok(SharedAppend::FrameReused);
         }
         let before = self.queue.tally();
-        let start = self.queue.records_len();
-        let translated = self.queue.append_translation(&packet, buffers);
+        let translation = self.queue.translate_shared(&packet, buffers);
         self.forward_inbound_fact();
-        let translated = translated.map_err(|fault| self.end_by_transform(fault))?;
-        let made = match form {
-            Some(form) => {
-                let change = self.queue.tally_since(&before);
-                let output = match translated {
-                    Translated::Unchanged => Some(&packet[..]),
-                    Translated::Written => self.queue.only_record(start),
-                };
-                match output {
-                    Some(output) => frames.make(
-                        &packet,
-                        SharedOutput {
-                            form,
-                            compression,
-                            packet: output,
-                            translated,
-                            change,
-                        },
-                    ),
-                    None => Ok(None),
-                }
-            }
+        let (translated, output) = translation.map_err(|fault| self.end_by_transform(fault))?;
+        let only = match translated {
+            Translated::Unchanged => Some(output),
+            Translated::Written => only_record(output),
+        };
+        let made = match target.zip(only) {
+            Some((target, only)) => frames.make(
+                &packet,
+                &target,
+                SharedOutput {
+                    packet: only,
+                    translated,
+                    change: self.queue.tally_since(&before),
+                },
+            ),
             None => Ok(None),
         };
         match (made, translated) {
             (Ok(Some(found)), _) => {
-                self.queue.drop_records(start);
                 self.queue.append_framed(found.frame, found.id);
                 Ok(SharedAppend::FrameMade)
             }
@@ -1297,7 +1301,7 @@ impl<T: FrameTransform> RawConnection<T> {
                 Ok(SharedAppend::Unframed)
             }
             (_, Translated::Written) => {
-                self.queue.bound_records();
+                self.queue.append_translated(output);
                 Ok(SharedAppend::Unframed)
             }
         }
@@ -1440,8 +1444,8 @@ mod tests {
         let (mut raw, _outbound, _inbound) = RawConnection::<T>::new_for_test_full(8);
         let packet = Bytes::from_static(&[0x05, 1, 2, 3]);
         let mut frames = SharedFrames::<T>::default();
-        frames.add_recipient(&packet);
-        frames.add_recipient(&packet);
+        raw.add_shared_recipient(&packet, &mut frames);
+        raw.add_shared_recipient(&packet, &mut frames);
         raw.append_shared(packet, &mut frames, &mut FrameBuffers::default())
             .unwrap()
     }
