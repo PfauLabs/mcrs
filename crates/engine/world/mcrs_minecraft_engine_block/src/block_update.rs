@@ -20,44 +20,27 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 
 #[derive(Resource, Default)]
 pub struct BroadcastMarks {
-    sections: FxHashMap<SectionPos, SectionMarks>,
+    sections: FxHashMap<SectionPos, Vec<BlockPos>>,
     order: Vec<SectionPos>,
-}
-
-#[derive(Default)]
-struct SectionMarks {
-    everyone: Vec<BlockPos>,
-    newcomers: Vec<BlockPos>,
 }
 
 impl BroadcastMarks {
     pub fn mark(&mut self, pos: BlockPos) {
-        let marks = self.section(pos);
-        marks.newcomers.retain(|marked| *marked != pos);
-        if !marks.everyone.contains(&pos) {
-            marks.everyone.push(pos);
-        }
-    }
-
-    pub fn mark_for_newcomers(&mut self, pos: BlockPos) {
-        let marks = self.section(pos);
-        if !marks.everyone.contains(&pos) && !marks.newcomers.contains(&pos) {
-            marks.newcomers.push(pos);
-        }
-    }
-
-    fn section(&mut self, pos: BlockPos) -> &mut SectionMarks {
         let section = SectionPos::from(pos);
-        self.sections.entry(section).or_insert_with(|| {
+        let marks = self.sections.entry(section).or_insert_with(|| {
             self.order.push(section);
-            SectionMarks::default()
-        })
+            Vec::new()
+        });
+        if !marks.contains(&pos) {
+            marks.push(pos);
+        }
     }
 
     pub fn broadcast<V: BlockVolume>(
         &mut self,
         blocks: &V,
         streams: Option<&ColumnStreams>,
+        audience: ColumnAudience,
         changes: &mut MessageWriter<ColumnChange>,
     ) {
         for section in self.order.drain(..) {
@@ -71,20 +54,11 @@ impl BroadcastMarks {
             let Ok(states) = blocks.section(section) else {
                 continue;
             };
-            changes.write_batch(
-                [
-                    (marks.everyone, ColumnAudience::Everyone),
-                    (marks.newcomers, ColumnAudience::Newcomers),
-                ]
-                .into_iter()
-                .filter_map(|(marked, audience)| {
-                    Some(ColumnChange {
-                        column,
-                        payload: block_payload(section, &states, &marked)?,
-                        audience,
-                    })
-                }),
-            );
+            changes.write(ColumnChange {
+                column,
+                payload: block_payload(section, &states, &marks),
+                audience,
+            });
         }
     }
 }
@@ -93,34 +67,29 @@ fn block_payload<S: SectionBlocks>(
     section: SectionPos,
     states: &S,
     marked: &[BlockPos],
-) -> Option<PacketPayload> {
+) -> PacketPayload {
     let state_at = |pos: BlockPos| states.get(LocalPos::from(pos)).number();
-    match *marked {
-        [] => None,
-        [pos] => Some(PacketPayload::BlockUpdate(ClientboundBlockUpdate {
+    if let [pos] = *marked {
+        return PacketPayload::BlockUpdate(ClientboundBlockUpdate {
             block_pos: pos,
             block_state_id: BlockStateNumber(state_at(pos)),
-        })),
-        _ => {
-            let entries: Vec<ChunkBlockUpdateEntry> = marked
-                .iter()
-                .map(|&pos| {
-                    let local = LocalPos::from(pos);
-                    ChunkBlockUpdateEntry::new()
-                        .with_off_x(local.x())
-                        .with_off_y(local.y())
-                        .with_off_z(local.z())
-                        .with_block_state(state_at(pos))
-                })
-                .collect();
-            Some(PacketPayload::SectionBlocksUpdate(
-                ClientboundSectionBlocksUpdate {
-                    chunk_pos: section,
-                    blocks: Cow::Owned(entries),
-                },
-            ))
-        }
+        });
     }
+    let entries: Vec<ChunkBlockUpdateEntry> = marked
+        .iter()
+        .map(|&pos| {
+            let local = LocalPos::from(pos);
+            ChunkBlockUpdateEntry::new()
+                .with_off_x(local.x())
+                .with_off_y(local.y())
+                .with_off_z(local.z())
+                .with_block_state(state_at(pos))
+        })
+        .collect();
+    PacketPayload::SectionBlocksUpdate(ClientboundSectionBlocksUpdate {
+        chunk_pos: section,
+        blocks: Cow::Owned(entries),
+    })
 }
 
 pub fn remove_replaced_block_entities(

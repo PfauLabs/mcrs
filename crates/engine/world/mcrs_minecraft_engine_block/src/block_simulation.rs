@@ -221,6 +221,7 @@ struct StepScratch {
     random_seed: Option<StreamSeed>,
     random_listing: RandomListing,
     drops: Vec<ItemStack>,
+    unheard: BroadcastMarks,
 }
 
 #[derive(SystemParam)]
@@ -506,13 +507,16 @@ fn run_block_simulation<B, D>(
                     spread: &spread,
                 },
             );
-            mark_writes(&mut outlets.marks, &out.writes);
             if !paused {
-                outlets
-                    .marks
-                    .broadcast(&volume.view, streams, &mut outlets.changes);
+                mark_client_writes(&mut outlets.marks, &out.writes);
+                outlets.marks.broadcast(
+                    &volume.view,
+                    streams,
+                    ColumnAudience::Everyone,
+                    &mut outlets.changes,
+                );
+                broadcast_cut = out.writes.len();
             }
-            broadcast_cut = out.writes.len();
             if !runs_normally {
                 continue;
             }
@@ -546,9 +550,20 @@ fn run_block_simulation<B, D>(
             "neighbor update chain limit reached; further updates dropped",
         );
     }
-    mark_writes(
-        &mut outlets.marks,
-        out.writes.get(broadcast_cut..).unwrap_or_default(),
+    let (broadcast, unsent) = out
+        .writes
+        .split_at_checked(broadcast_cut)
+        .unwrap_or((&[], &out.writes));
+    mark_client_writes(&mut outlets.marks, unsent);
+    let silent = broadcast.iter().filter(|write| !reaches_clients(write));
+    for write in silent.chain(unsent) {
+        scratch.unheard.mark(write.pos);
+    }
+    scratch.unheard.broadcast(
+        &volume.view,
+        streams,
+        ColumnAudience::Newcomers,
+        &mut outlets.changes,
     );
 
     for write in out.writes.drain(..) {
@@ -792,13 +807,13 @@ impl Spread for PoolSpread<'_> {
     }
 }
 
-fn mark_writes(marks: &mut BroadcastMarks, writes: &[BlockWrite]) {
-    for write in writes {
-        if write.flags.contains(BlockUpdateFlags::CLIENTS) {
-            marks.mark(write.pos);
-        } else {
-            marks.mark_for_newcomers(write.pos);
-        }
+fn reaches_clients(write: &BlockWrite) -> bool {
+    write.flags.contains(BlockUpdateFlags::CLIENTS)
+}
+
+fn mark_client_writes(marks: &mut BroadcastMarks, writes: &[BlockWrite]) {
+    for write in writes.iter().filter(|write| reaches_clients(write)) {
+        marks.mark(write.pos);
     }
 }
 
