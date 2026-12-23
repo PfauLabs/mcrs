@@ -22,7 +22,7 @@ labels!(PacketKind {
 
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BridgeTelemetry {
-    pub disconnects: Tally<DisconnectCause, 13>,
+    pub disconnects: Tally<DisconnectCause, 36>,
     pub outbound_messages_consumed_total: u64,
     pub outbound_no_queue_total: u64,
     pub encode_calls_total: u64,

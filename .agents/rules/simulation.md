@@ -86,13 +86,19 @@ detection set to error.
   them at a wall-clock moment makes the starting world depend on thread timing.
 - **Syncing an unchanged inventory costs at most 3 us per player.** The sync compares slots in
   place and builds a stack value only to send it.
+- **A period in seconds uses `Instant`, not a count of ticks.** `/tick rate` and `/tick sprint`
+  change the length of a tick.
+- **Do not call `Entities::count_spawned` in each tick.** It reads every entity slot. Count when a
+  reader asks for the number.
 - **A deadline that measures the network belongs to the tasks of the connection.** Do not measure
   it in a system of the tick. A server loop publishes no clock for it.
 - **A network timer stops only for a fault of the server.** A state that the peer can hold, such as
   a full inbound queue, does not stop it.
-- **A connection ends when its entity despawns.** `ServerSideConnection::kick` sends the reason and
-  despawns. `ServerSideConnection::close` takes the `EndReason` of a connection that ended, and
-  counts it. Without a reason, use `try_despawn`. Do not remove
+- **A connection ends when its entity despawns, and each end states its cause.**
+  `ServerSideConnection::kick` sends the reason and despawns. `ServerSideConnection::close` takes
+  the `EndReason` of a connection that ended. `ServerSideConnection::end` despawns and sends
+  nothing. Do not call `try_despawn` on a connection: the metrics then count the cause
+  `unspecified`. A caller never counts the end. Do not remove
   `ServerSideConnection`: the entity then stays for the life of the process. The peer or a plugin
   can end a connection at each moment, so a deferred write to its entity uses `try_insert`.
   This is true also for a crate that does not name `ServerSideConnection`: the entity of a

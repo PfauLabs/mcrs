@@ -1,4 +1,4 @@
-use crate::{BridgeTelemetry, InboundPacketRate, InboundRateLimit, ServerSideConnection};
+use crate::{InboundPacketRate, InboundRateLimit, ServerSideConnection};
 use bevy_ecs::change_detection::ResMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Commands;
@@ -30,7 +30,6 @@ pub fn run_event_loop(
     rate_limit: Option<Res<InboundRateLimit>>,
     mut commands: Commands,
     mut dispatcher: ResMut<PacketDispatcher>,
-    mut telemetry: ResMut<BridgeTelemetry>,
 ) {
     let rate_limit = rate_limit.as_deref().copied().unwrap_or_default();
     for (entity, mut conn, mut rate, &state) in &mut query {
@@ -38,12 +37,7 @@ pub fn run_event_loop(
             continue;
         }
         for _ in 0..PRE_GAME_FRAMES_PER_PASS {
-            let Some(pkt) = conn.receive(
-                commands.entity(entity),
-                &mut rate,
-                rate_limit,
-                &mut telemetry,
-            ) else {
+            let Some(pkt) = conn.receive(commands.entity(entity), &mut rate, rate_limit) else {
                 break;
             };
             match dispatcher.dispatch_for(conn.raw.profile(), state, pkt.id, &pkt.payload) {
@@ -52,7 +46,7 @@ pub fn run_event_loop(
                 }
                 Ok(None) => {}
                 Err(malformed) => {
-                    conn.reject(commands.entity(entity), &malformed, &mut telemetry);
+                    conn.reject(commands.entity(entity), &malformed);
                     break;
                 }
             }

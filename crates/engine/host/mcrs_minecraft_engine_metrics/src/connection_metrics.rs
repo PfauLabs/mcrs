@@ -12,7 +12,6 @@ use mcrs_metrics::{Histogram, Page};
 use mcrs_minecraft_engine_bridge::{Latency, OutboundQueue};
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_connection::{Accepting, BridgeTelemetry, ServerSideConnection};
-use mcrs_minecraft_engine_login::LoginRefusals;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_network::{Traffic, TrafficMeter};
 use mcrs_minecraft_protocol::ConnectionState;
@@ -285,7 +284,6 @@ fn write_latency(
 
 fn write_ends(
     accepting: Option<Res<Accepting>>,
-    refusals: Option<Res<LoginRefusals>>,
     telemetry: Option<Res<BridgeTelemetry>>,
     mut page: ResMut<Page>,
 ) {
@@ -296,14 +294,10 @@ fn write_ends(
         )
         .tally("outcome", &accepting.outcomes());
     }
-    if let Some(refusals) = refusals {
-        page.counter("mcrs_login_refusals_total", "Refused logins by cause.")
-            .tally("cause", &refusals.0);
-    }
     if let Some(telemetry) = telemetry {
         page.counter(
             "mcrs_disconnects_total",
-            "Connections that the peer closed or that ended by a fault, by cause. Kicks by a command, refused logins and the shutdown are not counted.",
+            "Connections that ended, by cause, with the refused logins. The cause unspecified is an end that no code explained.",
         )
         .tally("cause", &telemetry.disconnects);
     }

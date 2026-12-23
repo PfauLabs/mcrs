@@ -5,6 +5,7 @@ use bevy_ecs::world::World;
 use crate::muxer_link::MuxerLink;
 use crate::packet_delivery;
 use mcrs_minecraft_engine_bridge::DimInputs;
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened};
 use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_text::Text;
@@ -49,6 +50,11 @@ pub fn disconnect_players(world: &mut World, closing: &[Entity]) {
         }
     }
     for session in in_world {
-        packet_delivery::disconnect(world, session, Text::text("The dimension closed."));
+        packet_delivery::disconnect(
+            world,
+            session,
+            DisconnectCause::DimensionClosed,
+            Text::text("The dimension closed."),
+        );
     }
 }

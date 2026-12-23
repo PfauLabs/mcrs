@@ -19,8 +19,8 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
 use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket, PacketPayload, disconnect,
-    to,
+    BlockActionAck, ColumnAudience, ColumnChange, DisconnectCause, OutboundPlayerPacket,
+    PacketPayload, disconnect, to,
 };
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
@@ -84,6 +84,7 @@ pub(crate) fn send_acks(
         if value < 0 {
             packets.write(disconnect(
                 session,
+                DisconnectCause::MalformedPacket,
                 Text::translate("disconnect.packetError", vec![]),
             ));
             continue;

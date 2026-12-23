@@ -92,7 +92,7 @@ fn report_tick(
     let mut busy = removed.read().count() > 0;
     for packet in outbound.read() {
         busy = true;
-        if let (PacketTarget::SinglePlayer(session), PacketPayload::Disconnect(_)) =
+        if let (PacketTarget::SinglePlayer(session), PacketPayload::Disconnect { .. }) =
             (&packet.target, &packet.data)
         {
             disconnected.insert(*session);

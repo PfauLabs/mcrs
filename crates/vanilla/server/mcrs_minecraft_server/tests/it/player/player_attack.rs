@@ -221,7 +221,7 @@ impl Arena {
             .any(|packet| {
                 matches!(
                     (&packet.target, &packet.data),
-                    (PacketTarget::SinglePlayer(target), PacketPayload::Disconnect(_))
+                    (PacketTarget::SinglePlayer(target), PacketPayload::Disconnect { .. })
                         if *target == session
                 )
             })

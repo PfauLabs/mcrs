@@ -31,12 +31,12 @@ use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
 
 use mcrs_minecraft_text::Text;
 
-use crate::admission::{LoginRefusal, LoginRefusals};
 use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
 use crate::login_clock::elapsed;
 use crate::login_settings::LoginSettings;
 use crate::singleplayer_profile::{claims_host, hello_profile, unverified_reason};
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
 
 #[derive(Debug)]
@@ -232,12 +232,14 @@ fn start_key_task(
     con: &mut ServerSideConnection,
     name: String,
     task: Option<Task<Result<EstablishedKeys, KeyFailure>>>,
-    refusals: &mut LoginRefusals,
 ) {
     let Some(task) = task else {
-        refusals.0.count(LoginRefusal::Internal);
         let reason = internal_exception("no task pool for the key exchange");
-        con.kick(commands.entity(connection), reason);
+        con.kick(
+            commands.entity(connection),
+            DisconnectCause::Internal,
+            reason,
+        );
         return;
     };
     commands
@@ -251,18 +253,19 @@ fn unexpected_packet(
     connection: Entity,
     con: &mut ServerSideConnection,
     packet: &str,
-    refusals: &mut LoginRefusals,
 ) {
-    refusals.0.count(LoginRefusal::UnexpectedPacket);
     tracing::info!(packet, "login refused: packet in the wrong state");
     let reason = internal_exception(format_args!("unexpected {packet}"));
-    con.kick(commands.entity(connection), reason);
+    con.kick(
+        commands.entity(connection),
+        DisconnectCause::UnexpectedPacket,
+        reason,
+    );
 }
 
 pub(crate) fn handle_key_packet(
     event: On<Received<ServerboundKey<'static>>>,
     mut logins: Query<(&mut ServerSideConnection, Option<&mut AwaitingKey>)>,
-    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let connection = event.entity;
@@ -272,13 +275,7 @@ pub(crate) fn handle_key_packet(
     };
     let Some((KeyExchange::X25519(exchange), name)) = take_exchange(awaiting.map(Mut::into_inner))
     else {
-        unexpected_packet(
-            commands.reborrow(),
-            connection,
-            &mut con,
-            "key",
-            &mut refusals,
-        );
+        unexpected_packet(commands.reborrow(), connection, &mut con, "key");
         return;
     };
     let client_key = packet.client_key.0.to_vec();
@@ -288,21 +285,13 @@ pub(crate) fn handle_key_packet(
             .finish(&client_key, &signature)
             .map_err(KeyFailure::X25519)
     });
-    start_key_task(
-        commands.reborrow(),
-        connection,
-        &mut con,
-        name,
-        task,
-        &mut refusals,
-    );
+    start_key_task(commands.reborrow(), connection, &mut con, name, task);
 }
 
 pub(crate) fn handle_key_packet_26_3(
     event: On<Received<login_26_3::ServerboundKey<'static>>>,
     mut logins: Query<(&mut ServerSideConnection, Option<&mut AwaitingKey>)>,
     keys: Option<Res<OnlineKeys>>,
-    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let connection = event.entity;
@@ -314,13 +303,7 @@ pub(crate) fn handle_key_packet_26_3(
     let (Some((KeyExchange::Rsa(exchange), name)), Some(rsa)) =
         (take_exchange(awaiting.map(Mut::into_inner)), rsa)
     else {
-        unexpected_packet(
-            commands.reborrow(),
-            connection,
-            &mut con,
-            "key",
-            &mut refusals,
-        );
+        unexpected_packet(commands.reborrow(), connection, &mut con, "key");
         return;
     };
     let encrypted = EncryptedKeyExchange {
@@ -332,14 +315,7 @@ pub(crate) fn handle_key_packet_26_3(
             .finish(&rsa, &mut rand::rng(), &encrypted)
             .map_err(KeyFailure::Rsa)
     });
-    start_key_task(
-        commands.reborrow(),
-        connection,
-        &mut con,
-        name,
-        task,
-        &mut refusals,
-    );
+    start_key_task(commands.reborrow(), connection, &mut con, name, task);
 }
 
 pub(crate) fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut commands: Commands) {
@@ -362,7 +338,6 @@ pub(crate) fn complete_key_exchange(
     mut logins: Query<&mut ServerSideConnection>,
     settings: Res<LoginSettings>,
     mut link: ResMut<HasJoinedLink>,
-    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let connection = finished.connection;
@@ -377,13 +352,13 @@ pub(crate) fn complete_key_exchange(
         Ok(established) => established,
         Err(failure) => {
             tracing::info!(%failure, "login refused: key exchange");
-            refusals.0.count(LoginRefusal::KeyExchange);
             if let KeyFailure::Rsa(RsaLoginError::ChallengeMismatch { secret }) = &failure {
                 let keys = StreamKeyPair::shared_secret(*secret.as_bytes());
                 con.raw.switch_cipher_outbound(keys.outbound);
             }
             con.kick(
                 commands.entity(connection),
+                DisconnectCause::KeyExchange,
                 internal_exception(KEY_EXCHANGE_FAILED),
             );
             return;
@@ -443,7 +418,6 @@ pub(crate) fn complete_has_joined_call(
     mut finished: On<HasJoinedFinished>,
     mut calls: Query<(&mut HasJoinedPending, &mut ServerSideConnection)>,
     host: Option<Res<WorldHost>>,
-    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let connection = finished.connection;
@@ -463,21 +437,30 @@ pub(crate) fn complete_has_joined_call(
         _ if host.is_some() => match hello_profile(&name, host.as_deref(), con.peer()) {
             Ok(profile) => profile,
             Err(reason) => {
-                refusals.0.count(LoginRefusal::NotVerified);
-                con.kick(commands.entity(connection), reason);
+                con.kick(
+                    commands.entity(connection),
+                    DisconnectCause::NotVerified,
+                    reason,
+                );
                 return;
             }
         },
         HasJoinedClass::Unavailable => {
             tracing::info!(%name, "login refused: the session server is unavailable");
-            refusals.0.count(LoginRefusal::SessionServerUnavailable);
-            con.kick(commands.entity(connection), authservers_down_reason());
+            con.kick(
+                commands.entity(connection),
+                DisconnectCause::SessionServerUnavailable,
+                authservers_down_reason(),
+            );
             return;
         }
         HasJoinedClass::NotVerified => {
             tracing::info!(%name, "login refused: the session server did not confirm the join");
-            refusals.0.count(LoginRefusal::NotVerified);
-            con.kick(commands.entity(connection), unverified_reason());
+            con.kick(
+                commands.entity(connection),
+                DisconnectCause::NotVerified,
+                unverified_reason(),
+            );
             return;
         }
     };
@@ -503,7 +486,6 @@ pub(crate) fn handle_options_applied(
         &mut ServerSideConnection,
         Option<&mut AwaitingOptionsApplied>,
     )>,
-    mut refusals: ResMut<LoginRefusals>,
     mut commands: Commands,
 ) {
     let connection = event.entity;
@@ -512,13 +494,7 @@ pub(crate) fn handle_options_applied(
     };
     let Some(Release { profile, keys }) = awaiting.and_then(|mut awaiting| awaiting.0.take())
     else {
-        unexpected_packet(
-            commands.reborrow(),
-            connection,
-            &mut con,
-            "options_applied",
-            &mut refusals,
-        );
+        unexpected_packet(commands.reborrow(), connection, &mut con, "options_applied");
         return;
     };
     con.raw.switch_cipher_outbound(keys.outbound);
@@ -653,7 +629,6 @@ mod tests {
         app.insert_resource(HasJoinedLink::new(1, SessionCall::new()));
         app.init_resource::<Finished>();
         app.init_resource::<Admissions>();
-        app.init_resource::<LoginRefusals>();
         app.add_systems(Update, finish_has_joined_calls);
         app.add_observer(complete_has_joined_call);
         app.add_observer(|_: On<HasJoinedFinished>, mut finished: ResMut<Finished>| {

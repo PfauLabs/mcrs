@@ -236,7 +236,7 @@ fn describe(payload: &PacketPayload, pos: BlockPos) -> Option<String> {
             "level_event {} {}",
             event.effect, event.effect_data
         )),
-        PacketPayload::Disconnect(_) => Some("disconnect".to_owned()),
+        PacketPayload::Disconnect { .. } => Some("disconnect".to_owned()),
         _ => None,
     }
 }

@@ -46,6 +46,8 @@ problem before a player reported it.
 7. **A cause is a value of an enum.** `Tally` counts by an enum, so a new cause appears in the
    metrics without a change of a collector. The macro `labels!` makes the list of the values and
    their names from one table, and a value that the table lacks is a compile error.
+   Each end of a connection has a cause. The hook of `ServerSideConnection` counts it, so no caller
+   counts.
 8. **The endpoint is off by default and has no authentication.** `MCRS_METRICS_ADDRESS` turns it on.
    The operator decides who reaches the address.
 
@@ -54,8 +56,8 @@ problem before a player reported it.
 - `mcrs_metrics` is in the base layer. The network crates count the outcomes of a handshake, and the
   engine keeps the histogram of the tick. Neither can depend on a crate with the endpoint. A proxy
   without Bevy uses the same page.
-- `mcrs_minecraft_engine_metrics` depends on the bridge, the edge, the cells and the login. None of
-  them depends on it.
+- `mcrs_minecraft_engine_metrics` depends on the bridge, the edge and the cells. None of them depends
+  on it.
 
 ## Which metric shows which problem
 
@@ -71,7 +73,7 @@ problem before a player reported it.
 | A dimension holds too many entities | `mcrs_dimension_minecraft_entities` by `type`, `mcrs_dimension_ecs_entities` |
 | The tick is late | `mcrs_loop_seconds`, `mcrs_dimension_tick_seconds`, `mcrs_skipped_ticks_total` |
 | Columns do not arrive | `mcrs_awaited_columns`, `mcrs_dimension_wanted_columns`, `mcrs_dimension_failed_columns` |
-| Players cannot enter | `mcrs_accepted_connections_total`, `mcrs_login_refusals_total` |
+| Players cannot enter | `mcrs_accepted_connections_total`, `mcrs_disconnects_total` by `cause` |
 | Players lose the connection | `mcrs_disconnects_total` by `cause`, `mcrs_latency_seconds` |
 
 ## Options that we did not take

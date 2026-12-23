@@ -7,6 +7,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Local, Query, ResMut};
 use mcrs_minecraft_engine_bridge::Departing;
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -102,6 +103,7 @@ pub(crate) fn shutdown_system(
     for (entity, mut side_connection) in connections.iter_mut() {
         side_connection.kick(
             commands.entity(entity),
+            DisconnectCause::Shutdown,
             Text::translate("multiplayer.disconnect.server_shutdown", Vec::new()),
         );
     }
