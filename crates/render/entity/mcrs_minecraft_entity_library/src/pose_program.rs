@@ -4,7 +4,7 @@ use std::ops::Range;
 use glam::Vec3;
 use mcrs_minecraft_entity_animation::{
     AnimateEntry, Channel, ChannelKind, Clip, EntityQuery, Keyframe, LerpMode, LoopMode, Rig,
-    TimeUpdate, VectorValue,
+    ScopeRate, TimeUpdate, VectorValue,
 };
 use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::FieldPath;
@@ -93,7 +93,17 @@ impl InputLayout {
     }
 
     #[must_use]
-    pub fn needs_frame_update(&self, rig: &Rig) -> bool {
+    pub(crate) fn rate(&self, rig: &Rig) -> ScopeRate {
+        if !self.is_used() {
+            ScopeRate::Change
+        } else if self.needs_frame_update(rig) {
+            ScopeRate::Frame
+        } else {
+            ScopeRate::Tick
+        }
+    }
+
+    fn needs_frame_update(&self, rig: &Rig) -> bool {
         self.variables
             .iter()
             .any(|input| !rig.variable_changes_only_on_ticks(input.slot))

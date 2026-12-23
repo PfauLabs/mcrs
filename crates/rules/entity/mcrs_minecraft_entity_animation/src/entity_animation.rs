@@ -70,6 +70,7 @@ pub struct EntityAnimation {
     pre_animation: ScriptCache,
     scale_cache: ScriptCache,
     scale: Vec3,
+    weights_cache: ScriptCache,
     observed: ScriptCache,
     observed_scale: Vec3,
 }
@@ -83,6 +84,7 @@ impl EntityAnimation {
             pre_animation: ScriptCache::default(),
             scale_cache: ScriptCache::default(),
             scale: Vec3::ONE,
+            weights_cache: ScriptCache::default(),
             observed: ScriptCache::default(),
             observed_scale: Vec3::ONE,
         }
@@ -149,7 +151,8 @@ impl EntityAnimation {
 
     pub fn update<S: QuerySource>(&mut self, rig: &Rig, vm: &mut ScalarVm, clock: f32, source: &S) {
         self.update_scripts(rig, vm, clock, source);
-        self.playback.update_play_list(rig, vm);
+        self.playback
+            .update_play_list(rig, vm, &mut self.weights_cache);
     }
 
     pub fn update_scripts<S: QuerySource>(
@@ -167,18 +170,16 @@ impl EntityAnimation {
             }
         }
         if let Some(script) = &rig.pre_animation {
-            let mut cache = core::mem::take(&mut self.pre_animation);
-            if self.playback.inputs_changed(&script.evaluation, &mut cache) {
+            let cache = &mut self.pre_animation;
+            if self.playback.inputs_changed(&script.evaluation, cache) {
                 for expression in &script.expressions {
                     self.playback.number(vm, expression, 0.0);
                 }
             }
-            self.pre_animation = cache;
         }
-        let mut cache = core::mem::take(&mut self.scale_cache);
         if self
             .playback
-            .inputs_changed(&rig.scale.evaluation, &mut cache)
+            .inputs_changed(&rig.scale.evaluation, &mut self.scale_cache)
         {
             let mut values = [1.0f32; 4];
             for (value, expression) in values.iter_mut().zip(&rig.scale.expressions) {
@@ -187,7 +188,6 @@ impl EntityAnimation {
             let [all, x, y, z] = values;
             self.scale = Vec3::new(all * x, all * y, all * z);
         }
-        self.scale_cache = cache;
     }
 
     fn vector(&mut self, vm: &mut ScalarVm, value: &VectorValue, current: Vec3) -> Vec3 {
@@ -205,7 +205,7 @@ impl EntityAnimation {
     }
 
     pub fn pose(&mut self, rig: &Rig, vm: &mut ScalarVm, binding: &PoseBinding, pose: &mut Pose) {
-        self.pose_with(
+        self.sample_channels(
             rig,
             vm,
             ChannelSampling {
@@ -218,20 +218,6 @@ impl EntityAnimation {
     }
 
     pub fn sample_channels(
-        &mut self,
-        rig: &Rig,
-        vm: &mut ScalarVm,
-        sampling: ChannelSampling<
-            impl Fn(usize) -> Vec3,
-            impl Fn(usize, usize, ChannelKind) -> bool,
-        >,
-        pose: &mut Pose,
-        observe: impl FnMut(usize, usize, ChannelKind, Vec3),
-    ) {
-        self.pose_with(rig, vm, sampling, pose, observe);
-    }
-
-    fn pose_with(
         &mut self,
         rig: &Rig,
         vm: &mut ScalarVm,

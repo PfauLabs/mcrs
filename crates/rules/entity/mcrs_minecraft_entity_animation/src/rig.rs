@@ -206,11 +206,21 @@ impl Rig {
         let Evaluation::OnChange { queries, variables } = evaluation else {
             return ScopeRate::Frame;
         };
+        self.inputs_rate(queries, variables, script, follows_change)
+    }
+
+    fn inputs_rate<'a>(
+        &'a self,
+        queries: &[QuerySlot],
+        variables: &[VariableSlot],
+        script: &mut Option<&'a Script>,
+        follows_change: &impl Fn(EntityQuery) -> bool,
+    ) -> ScopeRate {
         queries
             .iter()
-            .filter_map(|slot| self.slot_query(*slot))
-            .filter(|query| !follows_change(*query))
-            .map(|query| ScopeRate::from(query.rate()))
+            .map(|slot| self.slot_query(*slot))
+            .filter(|query| !query.is_some_and(follows_change))
+            .map(|query| query.map_or(ScopeRate::Frame, |query| query.rate().into()))
             .max()
             .unwrap_or(ScopeRate::Change)
             .max(self.variables_rate(variables, script, follows_change))
@@ -315,31 +325,18 @@ impl Rig {
     pub fn changes_only_on_ticks(&self, expression: &Expression) -> bool {
         let accesses = expression.accesses();
         !accesses.draws_random
-            && self.inputs_change_only_on_ticks(&accesses.queries_read, &accesses.variables_read)
+            && self.inputs_rate(
+                &accesses.queries_read,
+                &accesses.variables_read,
+                &mut self.pre_animation.as_ref(),
+                &|_| false,
+            ) <= ScopeRate::Tick
     }
 
     #[must_use]
     pub fn variable_changes_only_on_ticks(&self, slot: VariableSlot) -> bool {
-        let writes =
-            |expression: &Expression| expression.accesses().variables_written.contains(&slot);
-        if let Some(engine) = self.engine.iter().find(|engine| engine.slot == slot) {
-            return engine.variable.rate() == Rate::EntityTick;
-        }
-        if self.writes_while_playing(slot) {
-            return false;
-        }
-        let Some(script) = &self.pre_animation else {
-            return true;
-        };
-        if !script.expressions.iter().any(writes) {
-            return true;
-        }
-        match &script.evaluation {
-            Evaluation::EveryFrame => false,
-            Evaluation::OnChange { queries, variables } => {
-                self.inputs_change_only_on_ticks(queries, variables)
-            }
-        }
+        self.variables_rate(&[slot], &mut self.pre_animation.as_ref(), &|_| false)
+            <= ScopeRate::Tick
     }
 
     #[must_use]
@@ -459,19 +456,6 @@ impl Rig {
         self.clips.get(self.animate.get(entry)?.clip)
     }
 
-    fn inputs_change_only_on_ticks(
-        &self,
-        queries: &[QuerySlot],
-        variables: &[VariableSlot],
-    ) -> bool {
-        queries.iter().all(|slot| {
-            self.slot_query(*slot)
-                .is_some_and(|query| query.rate() == Rate::EntityTick)
-        }) && variables
-            .iter()
-            .all(|slot| self.variable_changes_only_on_ticks(*slot))
-    }
-
     fn playback_expressions(&self) -> impl Iterator<Item = &Expression> {
         let weights = self.animate.iter().map(|entry| &entry.weight);
         let clips = self
@@ -507,7 +491,6 @@ fn bindings(registry: &QueryRegistry, properties: &PropertyDeclarations) -> Quer
             EntityQuery::KeyFrameLerpTime => bindings.key_frame_lerp_time = Some(slot),
             EntityQuery::AllAnimationsFinished => bindings.all_animations_finished = Some(slot),
             EntityQuery::AnyAnimationFinished => bindings.any_animation_finished = Some(slot),
-            query if query.is_animation_supplied() => {}
             query => bindings.host.push(HostQuery { slot, query }),
         }
     }

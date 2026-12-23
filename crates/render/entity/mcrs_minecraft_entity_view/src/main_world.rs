@@ -1,6 +1,8 @@
 use bevy::ecs::query::QueryItem;
 use bevy::prelude::*;
-use mcrs_minecraft_entity_animation::{EntityAnimation, EntityProperties, Pose, QuerySource};
+use mcrs_minecraft_entity_animation::{
+    EntityAnimation, EntityProperties, Pose, QuerySource, ScopeRate,
+};
 use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
@@ -121,12 +123,12 @@ pub(crate) fn add_animation(
         let mut entity = commands.entity(added.entity);
         let animation =
             EntityAnimation::new(&entry.rig, u64::from(client.network_id.cast_unsigned()));
-        if !tables.animates_on_cpu() {
+        if tables.pace == ScopeRate::Change {
             entity.insert(LayerScripts(animation));
             return;
         }
         entity.insert(CpuAnimation(animation));
-        if tables.animates_each_frame(&entry.rig) {
+        if tables.pace == ScopeRate::Frame {
             entity.insert(FrameAnimated);
         }
     }

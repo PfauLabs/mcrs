@@ -65,7 +65,7 @@ pub struct DefinitionTables {
     pub first_model: u32,
     pub models: Vec<Option<u16>>,
     pub drawn_bones: Vec<DrawnBones>,
-    pub scope_rate: ScopeRate,
+    pub pace: ScopeRate,
     pub palette: Vec<String>,
     pub part_masks: Vec<Vec<u16>>,
     pub size: RigSize,
@@ -88,21 +88,6 @@ impl DefinitionTables {
         self.drawn_bones
             .get(choice.geometry)
             .is_some_and(|bones| bones.fixed || bones.hideable & !self.hidden_mask(choice) != 0)
-    }
-
-    #[must_use]
-    pub fn animates_on_cpu(&self) -> bool {
-        self.program
-            .as_ref()
-            .is_ok_and(|program| program.inputs.is_used() || self.scope_rate != ScopeRate::Change)
-    }
-
-    #[must_use]
-    pub fn animates_each_frame(&self, rig: &Rig) -> bool {
-        self.scope_rate == ScopeRate::Frame
-            || self.program.as_ref().is_ok_and(|program| {
-                program.inputs.is_used() && program.inputs.needs_frame_update(rig)
-            })
     }
 
     #[must_use]
@@ -260,6 +245,13 @@ impl EntityLibrary {
                 error: error.clone(),
             });
         }
+        let pace = match &program {
+            Ok(program) => {
+                let layers = rig.scope_rate(source.controllers.variables(), follows_layer_change);
+                layers.max(program.inputs.rate(rig))
+            }
+            Err(_) => ScopeRate::Change,
+        };
         let depth_radius = ImpostorFrames::enclosing(&rest_points).depth_radius;
         for frames in self.impostor_frames.iter_mut().skip(first_frames) {
             frames.depth_radius = depth_radius;
@@ -274,7 +266,7 @@ impl EntityLibrary {
             first_model,
             models,
             drawn_bones,
-            scope_rate: rig.scope_rate(source.controllers.variables(), follows_layer_change),
+            pace,
             part_masks: source.controllers.part_masks(&palette, HIDEABLE_ENTRIES),
             palette,
             size: RigSize::new(source.controllers, &records),
@@ -557,6 +549,6 @@ mod tests {
         );
         let library = EntityLibrary::build(&pack.sources(), &[], 1);
         let (definition, _) = pack.entity("minecraft:pig").unwrap();
-        assert!(!library.definitions[definition].animates_on_cpu());
+        assert_eq!(library.definitions[definition].pace, ScopeRate::Change);
     }
 }

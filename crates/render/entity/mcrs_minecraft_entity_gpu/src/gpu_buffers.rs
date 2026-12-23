@@ -290,7 +290,7 @@ mod tests {
                 first_model: 0,
                 models: Vec::new(),
                 drawn_bones: Vec::new(),
-                scope_rate: ScopeRate::Change,
+                pace: ScopeRate::Change,
                 palette: Vec::new(),
                 part_masks: Vec::new(),
                 size: RigSize {

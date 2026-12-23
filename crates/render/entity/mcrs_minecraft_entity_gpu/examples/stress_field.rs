@@ -46,6 +46,7 @@ use glam::camera::rh::proj::directx;
 use glam::camera::rh::view;
 use glam::{DVec3, Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_entity_animation::ScopeRate;
 use mcrs_minecraft_entity_gpu::{
     ComputePass, EntityFrameCounts, EntityGpu, FULL_RIG_CAP, FrameUniform, HeightThreshold,
     PassQueries, RigBuffer, fitting_capacities,
@@ -466,7 +467,7 @@ fn report_inputs(library: &EntityLibrary) {
     }
     println!(
         "the CPU evaluates its animation: {}",
-        tables.animates_on_cpu()
+        tables.pace != ScopeRate::Change
     );
 }
 

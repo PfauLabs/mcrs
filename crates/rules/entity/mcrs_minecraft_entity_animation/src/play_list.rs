@@ -17,7 +17,21 @@ pub struct ControllerState {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ScriptCache {
-    pub inputs: Option<Vec<Option<u64>>>,
+    inputs: Option<Vec<Option<u64>>>,
+}
+
+impl ScriptCache {
+    fn replace(&mut self, inputs: impl Iterator<Item = Option<u64>> + Clone) -> bool {
+        if let Some(held) = &self.inputs
+            && held.iter().copied().eq(inputs.clone())
+        {
+            return false;
+        }
+        let held = self.inputs.get_or_insert_default();
+        held.clear();
+        held.extend(inputs);
+        true
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,7 +44,6 @@ pub(crate) struct Playback {
     previous_clock: Option<f32>,
     clock: f32,
     delta_time: f32,
-    weights_cache: ScriptCache,
     weights: Vec<f32>,
     unsettled: bool,
 }
@@ -92,7 +105,6 @@ impl Playback {
             previous_clock: None,
             clock: 0.0,
             delta_time: 0.0,
-            weights_cache: ScriptCache::default(),
             weights: vec![0.0; rig.animate.len()],
             unsettled: false,
         }
@@ -221,10 +233,13 @@ impl Playback {
         weight
     }
 
-    pub(crate) fn update_play_list(&mut self, rig: &Rig, vm: &mut ScalarVm) {
-        let mut cache = core::mem::take(&mut self.weights_cache);
-        let changed = self.inputs_changed(&rig.weights, &mut cache);
-        self.weights_cache = cache;
+    pub(crate) fn update_play_list(
+        &mut self,
+        rig: &Rig,
+        vm: &mut ScalarVm,
+        cache: &mut ScriptCache,
+    ) {
+        let changed = self.inputs_changed(&rig.weights, cache);
         for entry in &rig.tree.entries {
             match *entry {
                 PlayEntry::Clip(index) => {
@@ -525,7 +540,9 @@ impl Playback {
         let Evaluation::OnChange { queries, variables } = evaluation else {
             return true;
         };
-        self.values_changed(queries, variables, cache)
+        let queries = queries.iter().map(|slot| self.queries.get(*slot));
+        let variables = variables.iter().map(|slot| self.variables.get(*slot));
+        cache.replace(queries.chain(variables))
     }
 
     pub(crate) fn variables_changed(
@@ -533,28 +550,7 @@ impl Playback {
         variables: &[VariableSlot],
         cache: &mut ScriptCache,
     ) -> bool {
-        self.values_changed(&[], variables, cache)
-    }
-
-    fn values_changed(
-        &self,
-        queries: &[QuerySlot],
-        variables: &[VariableSlot],
-        cache: &mut ScriptCache,
-    ) -> bool {
-        let inputs = queries
-            .iter()
-            .map(|slot| self.queries.get(*slot))
-            .chain(variables.iter().map(|slot| self.variables.get(*slot)));
-        if let Some(held) = &cache.inputs
-            && held.iter().copied().eq(inputs.clone())
-        {
-            return false;
-        }
-        let held = cache.inputs.get_or_insert_default();
-        held.clear();
-        held.extend(inputs);
-        true
+        cache.replace(variables.iter().map(|slot| self.variables.get(*slot)))
     }
 
     fn set_query(&mut self, slot: QuerySlot, raw: Option<u64>) {

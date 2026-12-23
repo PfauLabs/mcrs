@@ -1,4 +1,4 @@
-use mcrs_minecraft_numeric::lerp;
+use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_pack_file::{FieldCompiler, FieldPath, FieldProblem, Json, JsonObject};
 use mcrs_molang::{Expression, VariableSlot};
 
@@ -84,7 +84,7 @@ impl Curve {
             .checked_sub(1)
             .and_then(|index| self.points.get(index));
         match (below, self.points.get(after)) {
-            (Some(a), Some(b)) => Some(lerp((at - a.at) / (b.at - a.at), a.value, b.value)),
+            (Some(a), Some(b)) => Some(remap(at, a.at, b.at, a.value, b.value)),
             (Some(point), None) | (None, Some(point)) => Some(point.value),
             (None, None) => None,
         }
