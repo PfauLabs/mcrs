@@ -434,7 +434,7 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
     }
     drop(connection);
     let drain = async {
-        let mut scratch = [0; READ_BUF_SIZE];
+        let mut scratch = vec![0; READ_BUF_SIZE];
         while matches!(reader.read(&mut scratch).await, Ok(n) if n != 0) {}
     };
     if tokio::time::timeout(CLOSE_TIMEOUT, drain).await.is_err() {

@@ -55,7 +55,6 @@ struct PlayerColumns {
     dim: Entity,
     view: ChunkTrackingView,
     position: Option<DVec3>,
-    states: FxHashMap<ColumnPos, ColumnState>,
     queued: FxHashSet<ColumnPos>,
     wanted: FxHashSet<ColumnPos>,
     pacing: BatchPacing,
@@ -74,37 +73,32 @@ impl PlayerColumns {
             dim,
             view,
             position: None,
-            states: FxHashMap::default(),
             queued: FxHashSet::default(),
             wanted: FxHashSet::default(),
             pacing: BatchPacing::default(),
         }
     }
 
-    fn set(&mut self, column: ColumnPos, state: Option<ColumnState>) -> Option<ColumnState> {
-        let previous = match state {
-            Some(state) => self.states.insert(column, state),
-            None => self.states.remove(&column),
-        };
-        match previous {
-            Some(ColumnState::Queued) => {
-                take_out(&mut self.queued, column);
-            }
-            Some(ColumnState::Wanted) => {
-                take_out(&mut self.wanted, column);
-            }
-            Some(ColumnState::Sent) | None => {}
+    fn state(&self, column: ColumnPos) -> Option<ColumnState> {
+        if !self.view.reaches(column, 0) {
+            None
+        } else if self.queued.contains(&column) {
+            Some(ColumnState::Queued)
+        } else if self.wanted.contains(&column) {
+            Some(ColumnState::Wanted)
+        } else {
+            Some(ColumnState::Sent)
         }
-        match state {
-            Some(ColumnState::Queued) => {
-                self.queued.insert(column);
-            }
-            Some(ColumnState::Wanted) => {
-                self.wanted.insert(column);
-            }
-            Some(ColumnState::Sent) | None => {}
+    }
+
+    fn leave_view(&mut self, column: ColumnPos) -> ColumnState {
+        if take_out(&mut self.queued, column) {
+            ColumnState::Queued
+        } else if take_out(&mut self.wanted, column) {
+            ColumnState::Wanted
+        } else {
+            ColumnState::Sent
         }
-        previous
     }
 
     fn center(&self) -> ColumnPos {
@@ -122,11 +116,12 @@ impl PlayerColumns {
     }
 }
 
-fn take_out(columns: &mut FxHashSet<ColumnPos>, column: ColumnPos) {
-    columns.remove(&column);
-    if columns.is_empty() {
+fn take_out(columns: &mut FxHashSet<ColumnPos>, column: ColumnPos) -> bool {
+    let held = columns.remove(&column);
+    if held && columns.is_empty() {
         columns.shrink_to(COLUMNS_KEPT_WHILE_EMPTY);
     }
+    held
 }
 
 struct Picked {
@@ -140,7 +135,7 @@ impl ColumnViews {
     pub fn holds(&self, session: PlayerSession, column: ColumnPos) -> bool {
         self.players
             .get(&session)
-            .is_some_and(|player| player.states.get(&column) == Some(&ColumnState::Sent))
+            .is_some_and(|player| player.state(column) == Some(ColumnState::Sent))
     }
 
     #[cfg(feature = "world-access")]
@@ -182,17 +177,12 @@ impl ColumnViews {
         let Some(player) = self.players.remove(&session) else {
             return;
         };
-        for (&column, state) in &player.states {
-            if *state != ColumnState::Queued {
-                self.leave(
-                    session,
-                    DimColumn {
-                        dim: player.dim,
-                        column,
-                    },
-                );
+        let dim = player.dim;
+        player.view.each_column(|column| {
+            if player.state(column) != Some(ColumnState::Queued) {
+                self.leave(session, DimColumn { dim, column });
             }
-        }
+        });
     }
 
     pub fn close_dim(&mut self, dim: Entity) {
@@ -222,7 +212,7 @@ impl ColumnViews {
             send_cache_view(None, view, session, out);
             let mut player = PlayerColumns::new(dim, view);
             view.each_column(|column| {
-                player.set(column, Some(ColumnState::Queued));
+                player.queued.insert(column);
             });
             self.players.insert(session, player);
             return;
@@ -238,9 +228,7 @@ impl ColumnViews {
             &old,
             &view,
             |column| {
-                if !player.states.contains_key(&column) {
-                    player.set(column, Some(ColumnState::Queued));
-                }
+                player.queued.insert(column);
             },
             |column| left.push(column),
         );
@@ -248,8 +236,8 @@ impl ColumnViews {
             let Some(player) = self.players.get_mut(&session) else {
                 return;
             };
-            let previous = player.set(column, None);
-            if previous == Some(ColumnState::Sent) {
+            let previous = player.leave_view(column);
+            if previous == ColumnState::Sent {
                 out.push(to(
                     session,
                     PacketPayload::ChunkUnload(ClientboundForgetLevelChunk {
@@ -258,7 +246,7 @@ impl ColumnViews {
                     }),
                 ));
             }
-            if previous.is_some_and(|state| state != ColumnState::Queued) {
+            if previous != ColumnState::Queued {
                 self.leave(session, DimColumn { dim, column });
             }
         }
@@ -397,7 +385,8 @@ impl ColumnViews {
         keep_nearest(nearest, player.center(), player.raise_budget());
         let dim = player.dim;
         for column in nearest.iter().copied() {
-            player.set(column, Some(ColumnState::Wanted));
+            take_out(&mut player.queued, column);
+            player.wanted.insert(column);
         }
         for column in nearest.drain(..) {
             let at = DimColumn { dim, column };
@@ -476,7 +465,7 @@ impl ColumnViews {
                     continue;
                 }
                 if let Some(player) = self.players.get_mut(&session) {
-                    player.set(picked.at.column, Some(ColumnState::Sent));
+                    take_out(&mut player.wanted, picked.at.column);
                 }
                 sends = sends.saturating_add(1);
             }
