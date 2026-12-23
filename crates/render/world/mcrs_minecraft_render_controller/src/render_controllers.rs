@@ -1,10 +1,10 @@
-use mcrs_minecraft_entity_animation::{EntityQuery, PropertyDeclarations};
+use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, PropertyDeclarations, Rig};
 use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, FieldCompiler, PackDiagnostic};
 use mcrs_molang::{
     Arguments, Expression, LiteralKey, Milestone, QueryDeclaration, QueryRegistry, QueryScope,
-    QuerySlot, Rate, ResourceKind, ResourceSet, Value, ValueType, VariableLayout, string_hash,
+    QuerySlot, Rate, ResourceKind, ResourceSet, Value, ValueType, VariableSlot, string_hash,
 };
-use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
+use mcrs_molang_vm::{QueryValues, ScalarVm};
 
 use crate::bone_pattern::matches_bone;
 use crate::layer_choice::{LayerChoice, MAX_PART_PATTERNS, TextureChoice};
@@ -21,11 +21,34 @@ pub struct CompiledLayer {
     pub part_visibility: Vec<(String, Expression)>,
 }
 
+impl CompiledLayer {
+    fn expressions(&self) -> impl Iterator<Item = &Expression> {
+        let parts = self
+            .part_visibility
+            .iter()
+            .map(|(_, expression)| expression);
+        [&self.condition, &self.geometry, &self.texture]
+            .into_iter()
+            .chain(parts)
+    }
+
+    fn hides_bone(&self, bone: &str) -> bool {
+        self.part_visibility
+            .iter()
+            .rfind(|(pattern, _)| matches_bone(pattern, bone))
+            .is_some_and(|(_, shown)| {
+                shown
+                    .as_constant()
+                    .is_none_or(|shown| shown.as_number() == 0.0)
+            })
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct RenderControllers {
     layers: Vec<CompiledLayer>,
     slots: Vec<Option<RenderQuery>>,
-    layout: VariableLayout,
+    variables: Vec<VariableSlot>,
 }
 
 impl RenderControllers {
@@ -33,6 +56,7 @@ impl RenderControllers {
         entity: &ClientEntityFile,
         library: &RenderControllerLibrary,
         properties: &PropertyDeclarations,
+        rig: &mut Rig,
         diagnostics: &mut Vec<PackDiagnostic>,
     ) -> Self {
         let mut resources = ResourceSet::default();
@@ -46,70 +70,10 @@ impl RenderControllers {
             resources.insert(ResourceKind::Material, short, id);
         }
         let mut queries = registry(properties);
-        let mut layout = VariableLayout::new();
-        let mut compiler = FieldCompiler::new(&mut queries, &mut layout, diagnostics);
-        let mut layers = Vec::new();
-        for entry in &entity.render_controllers {
-            let context = format!("{}/{}", entity.identifier, entry.identifier);
-            let Some(source) = library.get(&entry.identifier) else {
-                compiler.report(
-                    DiagnosticKind::ContentError,
-                    &context,
-                    "no render controller has this identifier",
-                );
-                continue;
-            };
-            let resources = match with_arrays(&resources, &source.arrays) {
-                Ok(resources) => resources,
-                Err(error) => {
-                    compiler.report(DiagnosticKind::LoadError, &context, error.to_string());
-                    continue;
-                }
-            };
-            let condition = match &entry.condition {
-                Some(json) => compiler.try_compile(json, &format!("{context}/condition"), None),
-                None => Some(Expression::Constant(Value::Number(1.0))),
-            };
-            let Some(geometry) = source.geometry.as_ref().and_then(|json| {
-                compiler.try_compile(json, &format!("{context}/geometry"), Some(&resources))
-            }) else {
-                compiler.report(
-                    DiagnosticKind::LoadError,
-                    &context,
-                    "the layer has no geometry",
-                );
-                continue;
-            };
-            let texture = source.textures.first().and_then(|json| {
-                compiler.try_compile(json, &format!("{context}/textures"), Some(&resources))
-            });
-            let (Some(condition), Some(texture)) = (condition, texture) else {
-                continue;
-            };
-            if source.part_visibility.len() > MAX_PART_PATTERNS {
-                compiler.report(
-                    DiagnosticKind::Unsupported,
-                    &context,
-                    format!("only the first {MAX_PART_PATTERNS} `part_visibility` patterns apply"),
-                );
-            }
-            let part_visibility = source
-                .part_visibility
-                .iter()
-                .take(MAX_PART_PATTERNS)
-                .filter_map(|(pattern, json)| {
-                    let context = format!("{context}/part_visibility/{pattern}");
-                    Some((pattern.clone(), compiler.try_compile(json, &context, None)?))
-                })
-                .collect();
-            layers.push(CompiledLayer {
-                controller: entry.identifier.clone(),
-                condition,
-                geometry,
-                texture,
-                part_visibility,
-            });
-        }
+        let layers = rig.extend_scope(|layout| {
+            let mut compiler = FieldCompiler::new(&mut queries, layout, diagnostics);
+            compile_layers(entity, library, &resources, &mut compiler)
+        });
         let slots = queries
             .slots()
             .map(|(_, key)| {
@@ -129,10 +93,18 @@ impl RenderControllers {
                     .map(RenderQuery::Entity)
             })
             .collect();
+        let mut variables = Vec::new();
+        for expression in layers.iter().flat_map(CompiledLayer::expressions) {
+            for slot in &expression.accesses().variables_read {
+                if !variables.contains(slot) {
+                    variables.push(*slot);
+                }
+            }
+        }
         Self {
             layers,
             slots,
-            layout,
+            variables,
         }
     }
 
@@ -143,10 +115,7 @@ impl RenderControllers {
 
     #[must_use]
     pub fn hides_bone(&self, bone: &str) -> bool {
-        self.layers
-            .iter()
-            .flat_map(|layer| &layer.part_visibility)
-            .any(|(pattern, _)| pattern != "*" && matches_bone(pattern, bone))
+        self.layers.iter().any(|layer| layer.hides_bone(bone))
     }
 
     #[must_use]
@@ -172,6 +141,11 @@ impl RenderControllers {
             .collect()
     }
 
+    #[must_use]
+    pub fn variables(&self) -> &[VariableSlot] {
+        &self.variables
+    }
+
     pub fn queries(&self) -> impl Iterator<Item = &RenderQuery> {
         self.slots.iter().flatten()
     }
@@ -179,6 +153,7 @@ impl RenderControllers {
     pub fn evaluate(
         &self,
         vm: &mut ScalarVm,
+        animation: &mut EntityAnimation,
         mut source: impl FnMut(&RenderQuery) -> Option<Value>,
     ) -> Vec<LayerChoice> {
         let mut queries = QueryValues::new(self.slots.len());
@@ -186,18 +161,7 @@ impl RenderControllers {
             let value = query.as_ref().and_then(&mut source);
             queries.set(QuerySlot(slot), value.map(Value::to_raw));
         }
-        let mut variables = Variables::new(&self.layout);
-        let mut run = |expression: &Expression| {
-            vm.evaluate(
-                expression,
-                &mut Subject {
-                    variables: &mut variables,
-                    queries: &queries,
-                    this: 0.0,
-                    random: None,
-                },
-            )
-        };
+        let mut run = |expression: &Expression| animation.evaluate(vm, expression, &queries);
         let mut choices = Vec::new();
         for (entry, layer) in self.layers.iter().enumerate() {
             if run(&layer.condition).as_number() == 0.0 {
@@ -233,6 +197,77 @@ impl RenderControllers {
     }
 }
 
+fn compile_layers(
+    entity: &ClientEntityFile,
+    library: &RenderControllerLibrary,
+    resources: &ResourceSet,
+    compiler: &mut FieldCompiler<'_>,
+) -> Vec<CompiledLayer> {
+    let mut layers = Vec::new();
+    for entry in &entity.render_controllers {
+        let context = format!("{}/{}", entity.identifier, entry.identifier);
+        let Some(source) = library.get(&entry.identifier) else {
+            compiler.report(
+                DiagnosticKind::ContentError,
+                &context,
+                "no render controller has this identifier",
+            );
+            continue;
+        };
+        let resources = match with_arrays(resources, &source.arrays) {
+            Ok(resources) => resources,
+            Err(error) => {
+                compiler.report(DiagnosticKind::LoadError, &context, error.to_string());
+                continue;
+            }
+        };
+        let condition = match &entry.condition {
+            Some(json) => compiler.try_compile(json, &format!("{context}/condition"), None),
+            None => Some(Expression::Constant(Value::Number(1.0))),
+        };
+        let Some(geometry) = source.geometry.as_ref().and_then(|json| {
+            compiler.try_compile(json, &format!("{context}/geometry"), Some(&resources))
+        }) else {
+            compiler.report(
+                DiagnosticKind::LoadError,
+                &context,
+                "the layer has no geometry",
+            );
+            continue;
+        };
+        let texture = source.textures.first().and_then(|json| {
+            compiler.try_compile(json, &format!("{context}/textures"), Some(&resources))
+        });
+        let (Some(condition), Some(texture)) = (condition, texture) else {
+            continue;
+        };
+        if source.part_visibility.len() > MAX_PART_PATTERNS {
+            compiler.report(
+                DiagnosticKind::Unsupported,
+                &context,
+                format!("only the first {MAX_PART_PATTERNS} `part_visibility` patterns apply"),
+            );
+        }
+        let part_visibility = source
+            .part_visibility
+            .iter()
+            .take(MAX_PART_PATTERNS)
+            .filter_map(|(pattern, json)| {
+                let context = format!("{context}/part_visibility/{pattern}");
+                Some((pattern.clone(), compiler.try_compile(json, &context, None)?))
+            })
+            .collect();
+        layers.push(CompiledLayer {
+            controller: entry.identifier.clone(),
+            condition,
+            geometry,
+            texture,
+            part_visibility,
+        });
+    }
+    layers
+}
+
 const EQUIPMENT_TEXTURE: &str = "equipment_texture";
 
 fn registry(properties: &PropertyDeclarations) -> QueryRegistry {
@@ -250,6 +285,8 @@ fn registry(properties: &PropertyDeclarations) -> QueryRegistry {
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_entity_animation::{ClipLibrary, ControllerLibrary, QuerySource};
+
     use super::*;
 
     const PIG_ENTITY: &str =
@@ -258,24 +295,36 @@ mod tests {
         "../../../../../assets/mcrs/entity/render_controllers/pig.render_controllers.json"
     );
 
-    fn pig() -> (ClientEntityFile, RenderControllers) {
+    fn rig(entity: &ClientEntityFile) -> Rig {
+        Rig::compile(
+            entity,
+            &ClipLibrary::new(),
+            &ControllerLibrary::new(),
+            &PropertyDeclarations::default(),
+            &mut Vec::new(),
+        )
+    }
+
+    fn pig() -> (ClientEntityFile, RenderControllers, EntityAnimation) {
         let entity = ClientEntityFile::parse(PIG_ENTITY).unwrap();
         let mut library = RenderControllerLibrary::new();
         library.add_file(PIG_CONTROLLERS).unwrap();
         let mut diagnostics = Vec::new();
+        let mut rig = rig(&entity);
         let controllers = RenderControllers::compile(
             &entity,
             &library,
             &PropertyDeclarations::default(),
+            &mut rig,
             &mut diagnostics,
         );
         assert!(diagnostics.is_empty(), "{diagnostics:#?}");
-        (entity, controllers)
+        (entity, controllers, EntityAnimation::new(&rig, 0))
     }
 
     #[test]
     fn the_pig_selects_its_geometry_by_age_and_model_and_draws_the_saddle_on_an_adult() {
-        let (entity, controllers) = pig();
+        let (entity, controllers, mut animation) = pig();
         let mut vm = ScalarVm::new();
         let cases = [
             (false, "normal", true, "geometry.pig", 2),
@@ -288,7 +337,7 @@ mod tests {
             } else {
                 ""
             };
-            let choices = controllers.evaluate(&mut vm, |query| {
+            let choices = controllers.evaluate(&mut vm, &mut animation, |query| {
                 Some(match query {
                     RenderQuery::Entity(EntityQuery::IsBaby) => {
                         Value::Number(if baby { 1.0 } else { 0.0 })
@@ -313,6 +362,54 @@ mod tests {
         }
     }
 
+    struct Baby(f32);
+
+    impl QuerySource for Baby {
+        fn query(&self, query: EntityQuery) -> Option<Value> {
+            (query == EntityQuery::IsBaby).then_some(Value::Number(self.0))
+        }
+    }
+
+    #[test]
+    fn a_variable_of_pre_animation_selects_the_texture() {
+        let entity = ClientEntityFile::parse(
+            r#"{"minecraft:client_entity": {"description": {"identifier": "test:mob",
+                "geometry": {"default": "geometry.mob"},
+                "textures": {"first": "first", "second": "second", "third": "third"},
+                "scripts": {"pre_animation": ["variable.index = query.is_baby ? 2 : 1;"]},
+                "render_controllers": ["controller.render.mob"]}}}"#,
+        )
+        .unwrap();
+        let mut library = RenderControllerLibrary::new();
+        library
+            .add_file(
+                r#"{"render_controllers": {"controller.render.mob": {
+                    "arrays": {"textures": {"Array.all": ["Texture.first", "Texture.second", "Texture.third"]}},
+                    "geometry": "Geometry.default",
+                    "textures": ["Array.all[variable.index]"]}}}"#,
+            )
+            .unwrap();
+        let mut diagnostics = Vec::new();
+        let mut rig = rig(&entity);
+        let controllers = RenderControllers::compile(
+            &entity,
+            &library,
+            &PropertyDeclarations::default(),
+            &mut rig,
+            &mut diagnostics,
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+        let mut vm = ScalarVm::new();
+        let mut animation = EntityAnimation::new(&rig, 0);
+        for (baby, texture) in [(0.0, 1), (1.0, 2)] {
+            animation.update_scripts(&rig, &mut vm, 0.0, &Baby(baby));
+            let choices = controllers.evaluate(&mut vm, &mut animation, |_| None);
+            let textures: Vec<TextureChoice> =
+                choices.iter().map(|choice| choice.texture).collect();
+            assert_eq!(textures, [TextureChoice::Named(texture)], "baby {baby}");
+        }
+    }
+
     #[test]
     fn a_versioned_expression_object_compiles_like_its_expression() {
         let entity = ClientEntityFile::parse(
@@ -330,10 +427,12 @@ mod tests {
             )
             .unwrap();
         let mut diagnostics = Vec::new();
+        let mut rig = rig(&entity);
         let controllers = RenderControllers::compile(
             &entity,
             &library,
             &PropertyDeclarations::default(),
+            &mut rig,
             &mut diagnostics,
         );
         assert!(
@@ -343,8 +442,9 @@ mod tests {
             "{diagnostics:#?}"
         );
         let mut vm = ScalarVm::new();
+        let mut animation = EntityAnimation::new(&rig, 0);
         for (baby, layers) in [(true, 1), (false, 0)] {
-            let choices = controllers.evaluate(&mut vm, |query| {
+            let choices = controllers.evaluate(&mut vm, &mut animation, |query| {
                 Some(Value::Number(match query {
                     RenderQuery::Entity(EntityQuery::IsBaby) if baby => 1.0,
                     _ => 0.0,

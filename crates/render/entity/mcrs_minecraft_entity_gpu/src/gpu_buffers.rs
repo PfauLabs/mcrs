@@ -293,6 +293,7 @@ impl FrameBuffers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_entity_animation::ScopeRate;
     use mcrs_minecraft_entity_library::{DefinitionTables, InputLayout, PoseProgram, TextureArray};
 
     fn test_library(arrays: usize, max_bones: u32, expand_lanes: u32) -> EntityLibrary {
@@ -301,6 +302,8 @@ mod tests {
                 identifier: "minecraft:test".to_owned(),
                 first_model: 0,
                 models: Vec::new(),
+                drawn_bones: Vec::new(),
+                scope_rate: ScopeRate::Change,
                 palette: Vec::new(),
                 part_masks: Vec::new(),
                 expand_lanes,

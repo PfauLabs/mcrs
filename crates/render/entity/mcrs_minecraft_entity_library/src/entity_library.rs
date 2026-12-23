@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use mcrs_minecraft_entity_animation::Rig;
+use mcrs_minecraft_entity_animation::{Rig, ScopeRate};
 use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, has_kind};
 use mcrs_minecraft_entity_model::{
     BakedCube, BakedGeometry, BoneRecord, CuboidRecords, ModelRecord,
@@ -12,6 +12,7 @@ use mcrs_minecraft_entity_model::{
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_render_controller::{LayerChoice, RenderControllers};
 
+use crate::frame_queries::follows_layer_change;
 use crate::impostor_frame::{ImpostorFrames, entity_point};
 use crate::pose_program::{PoseProgram, PoseProgramError};
 use crate::records::{HIDEABLE_ENTRIES, MAX_LAYERS};
@@ -50,11 +51,19 @@ pub struct TextureArray {
     pub layers: Vec<Vec<u8>>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrawnBones {
+    pub hideable: u16,
+    pub fixed: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct DefinitionTables {
     pub identifier: String,
     pub first_model: u32,
     pub models: Vec<Option<u16>>,
+    pub drawn_bones: Vec<DrawnBones>,
+    pub scope_rate: ScopeRate,
     pub palette: Vec<String>,
     pub part_masks: Vec<Vec<u16>>,
     pub expand_lanes: u32,
@@ -71,6 +80,28 @@ impl DefinitionTables {
         self.palette
             .iter()
             .position(|entry| entry.eq_ignore_ascii_case(name))
+    }
+
+    #[must_use]
+    pub fn draws(&self, choice: &LayerChoice) -> bool {
+        self.drawn_bones
+            .get(choice.geometry)
+            .is_some_and(|bones| bones.fixed || bones.hideable & !self.hidden_mask(choice) != 0)
+    }
+
+    #[must_use]
+    pub fn animates_on_cpu(&self) -> bool {
+        self.program
+            .as_ref()
+            .is_ok_and(|program| program.inputs.is_used() || self.scope_rate != ScopeRate::Change)
+    }
+
+    #[must_use]
+    pub fn animates_each_frame(&self, rig: &Rig) -> bool {
+        self.scope_rate == ScopeRate::Frame
+            || self.program.as_ref().is_ok_and(|program| {
+                program.inputs.is_used() && program.inputs.needs_frame_update(rig)
+            })
     }
 
     #[must_use]
@@ -152,18 +183,7 @@ impl EntityLibrary {
         baked: &mut Vec<&'a BakedGeometry>,
     ) -> DefinitionTables {
         let rig = source.rig;
-        let mut palette: Vec<String> = Vec::new();
-        for geometry in source.geometries.iter().flatten() {
-            for bone in &geometry.bones {
-                if source.controllers.hides_bone(&bone.name)
-                    && !palette
-                        .iter()
-                        .any(|name| name.eq_ignore_ascii_case(&bone.name))
-                {
-                    palette.push(bone.name.to_ascii_lowercase());
-                }
-            }
-        }
+        let mut palette = hideable_bones(source);
         if palette.len() > HIDEABLE_ENTRIES {
             self.diagnostics.push(format!(
                 "{}: more than {HIDEABLE_ENTRIES} bones can be hidden; the rest always draw",
@@ -188,21 +208,24 @@ impl EntityLibrary {
         let first_geometry = baked.len();
         let first_model = self.models.len() as u32;
         let mut models = Vec::with_capacity(source.geometries.len());
-        let mut cuboid_counts = Vec::new();
-        let mut bone_counts = Vec::new();
+        let mut drawn_bones = Vec::with_capacity(source.geometries.len());
+        let mut largest_cuboids = 0;
+        let mut largest_bones = 0;
         let mut rest_points = Vec::new();
         let first_frames = self.impostor_frames.len();
         for geometry in source.geometries {
             let Some(geometry) = geometry else {
                 models.push(None);
+                drawn_bones.push(DrawnBones::default());
                 continue;
             };
+            drawn_bones.push(bones_with_cubes(geometry, &palette));
             match self.add_model(geometry, &palette) {
                 Ok(model) => {
                     models.push(Some(model));
                     baked.push(geometry);
-                    cuboid_counts.push(geometry.cubes.len() as u32);
-                    bone_counts.push(geometry.bones.len() as u32);
+                    largest_cuboids = largest_cuboids.max(geometry.cubes.len() as u32);
+                    largest_bones = largest_bones.max(geometry.bones.len() as u32);
                     let points: Vec<Vec3> = rest_corners(geometry).collect();
                     self.impostor_frames
                         .push(ImpostorFrames::enclosing(&points));
@@ -217,10 +240,7 @@ impl EntityLibrary {
                 }
             }
         }
-        let largest = |mut counts: Vec<u32>| {
-            counts.sort_unstable_by(|a, b| b.cmp(a));
-            counts.iter().take(MAX_LAYERS).sum::<u32>().max(1)
-        };
+        let layers = source.controllers.layer_count().min(MAX_LAYERS) as u32;
         let drawable: Vec<(u16, &BakedGeometry)> = models
             .iter()
             .copied()
@@ -241,10 +261,12 @@ impl EntityLibrary {
             identifier: rig.identifier.clone(),
             first_model,
             models,
+            drawn_bones,
+            scope_rate: rig.scope_rate(source.controllers.variables(), follows_layer_change),
             part_masks: source.controllers.part_masks(&palette, HIDEABLE_ENTRIES),
             palette,
-            expand_lanes: largest(cuboid_counts),
-            max_bones: largest(bone_counts),
+            expand_lanes: (layers * largest_cuboids).max(1),
+            max_bones: (layers * largest_bones).max(1),
             death_flip: source.death_flip,
             program,
             box_height,
@@ -347,6 +369,40 @@ impl EntityLibrary {
     }
 }
 
+fn hideable_bones(source: &DefinitionSource<'_>) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for geometry in source.geometries.iter().flatten() {
+        for (index, bone) in geometry.bones.iter().enumerate() {
+            if geometry.cubes.iter().any(|cube| cube.bone == index)
+                && source.controllers.hides_bone(&bone.name)
+                && !names
+                    .iter()
+                    .any(|name| name.eq_ignore_ascii_case(&bone.name))
+            {
+                names.push(bone.name.to_ascii_lowercase());
+            }
+        }
+    }
+    names
+}
+
+fn bones_with_cubes(geometry: &BakedGeometry, palette: &[String]) -> DrawnBones {
+    let mut drawn = DrawnBones::default();
+    for cube in &geometry.cubes {
+        let entry = geometry.bones.get(cube.bone).and_then(|bone| {
+            palette
+                .iter()
+                .take(HIDEABLE_ENTRIES)
+                .position(|name| name.eq_ignore_ascii_case(&bone.name))
+        });
+        match entry {
+            Some(entry) => drawn.hideable |= 1 << entry,
+            None => drawn.fixed = true,
+        }
+    }
+    drawn
+}
+
 fn box_size(identifier: &str, rest_points: &[Vec3]) -> (f32, f32) {
     let kind = EntityType::read(identifier).filter(|kind| has_kind(*kind));
     let (low, high) = rest_points
@@ -428,7 +484,7 @@ fn has_cutout(image: &TextureImage, uvs: [glam::Vec2; 4]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_entity_animation::{EntityQuery, PropertyDeclarations};
+    use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, PropertyDeclarations};
     use mcrs_minecraft_render_controller::RenderQuery;
     use mcrs_molang::Value;
     use mcrs_molang_vm::ScalarVm;
@@ -441,7 +497,8 @@ mod tests {
         "render_controllers": ["controller.render.mob"]}}}"#;
     const GEOMETRY: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.mob", "texture_width": 16, "texture_height": 16},
-        "bones": [{"name": "body", "pivot": [0, 0, 0]}, {"name": "head", "parent": "body", "pivot": [0, 1, 0]}]}]}"#;
+        "bones": [{"name": "body", "pivot": [0, 0, 0]}, {"name": "head", "parent": "body", "pivot": [0, 1, 0],
+            "cubes": [{"origin": [0, 0, 0], "size": [1, 1, 1], "uv": [0, 0]}]}]}]}"#;
     const CONTROLLERS: &str = r#"{"render_controllers": {"controller.render.mob": {
         "geometry": "Geometry.default", "textures": ["Texture.default"],
         "part_visibility": [{"head": false}, {"h*": "q.is_baby"}]}}}"#;
@@ -462,13 +519,16 @@ mod tests {
         let tables = &library.definitions[definition];
         let head = 1 << tables.palette_entry("head").unwrap();
         let mut vm = ScalarVm::new();
+        let mut animation = EntityAnimation::new(&entity.rig, 0);
         for (baby, hidden) in [(false, head), (true, 0)] {
-            let choices = entity.controllers.evaluate(&mut vm, |query| {
-                Some(Value::Number(match query {
-                    RenderQuery::Entity(EntityQuery::IsBaby) if baby => 1.0,
-                    _ => 0.0,
-                }))
-            });
+            let choices = entity
+                .controllers
+                .evaluate(&mut vm, &mut animation, |query| {
+                    Some(Value::Number(match query {
+                        RenderQuery::Entity(EntityQuery::IsBaby) if baby => 1.0,
+                        _ => 0.0,
+                    }))
+                });
             assert_eq!(tables.hidden_mask(&choices[0]), hidden, "baby {baby}");
         }
     }

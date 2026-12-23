@@ -98,7 +98,7 @@ fn expand(
                 let bone_index = cuboid_bone(cuboid);
                 let bone = bones[found.model.first_bone + bone_index];
                 let palette = bone.parent_palette >> 16u;
-                let hidden_mask = state.flags >> STATE_HIDDEN_SHIFT;
+                let hidden_mask = hidden_bones(state, found.layer);
                 let hidden = (bone.flags & BONE_NEVER_RENDER) != 0u
                     || (palette < 16u && ((hidden_mask >> palette) & 1u) != 0u);
                 if (!hidden) {

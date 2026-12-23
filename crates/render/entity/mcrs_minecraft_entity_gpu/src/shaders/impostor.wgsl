@@ -58,7 +58,7 @@ fn take_layer(nearest: ptr<function, Nearest>, entry: u32, rect: vec4<f32>, quad
         return;
     }
     let normal_depth = textureLoad(impostor_normals, texel, entry, 0);
-    if (normal_depth.a >= (*nearest).depth) {
+    if (normal_depth.a > (*nearest).depth) {
         (*nearest).depth = normal_depth.a;
         (*nearest).colour = sample.rgb;
         (*nearest).normal = normal_depth.xyz * 2.0 - 1.0;
@@ -94,6 +94,9 @@ fn fragment_small(in: VertexOutput) -> GBuffer {
     if (nearest.depth < 0.0) {
         let middle = vec2<f32>(draw.bounds.x + draw.bounds.y, draw.bounds.z + draw.bounds.w) * 0.5;
         take_layer(&nearest, draw.words.x & 0xffffu, draw.rects[0], middle, tile);
+        take_layer(&nearest, draw.words.x >> 16u, draw.rects[1], middle, tile);
+        take_layer(&nearest, draw.words.y & 0xffffu, draw.rects[2], middle, tile);
+        take_layer(&nearest, draw.words.y >> 16u, draw.rects[3], middle, tile);
     }
     return shade_impostor(draw, nearest);
 }

@@ -4,13 +4,14 @@ use mcrs_minecraft_pack_file::{
     ClientEntityFile, DiagnosticKind, FieldCompiler, PackDiagnostic, SCALE_FIELDS,
 };
 use mcrs_molang::{
-    Accesses, Expression, QueryRegistry, QuerySlot, Rate, VariableLayout, VariableSlot,
+    Accesses, Bank, Expression, QueryRegistry, QuerySlot, Rate, VariableLayout, VariableSlot,
 };
 
 use crate::clip::Clip;
 use crate::clip_library::ClipLibrary;
 use crate::controller::Controller;
 use crate::controller_library::ControllerLibrary;
+use crate::engine_variable::EngineVariable;
 use crate::entity_query::EntityQuery;
 use crate::play_tree::{
     AnimateEntry, CompiledPlay, ControllerInstance, PlayTree, PlayTreeBuilder, compile_controllers,
@@ -21,6 +22,12 @@ use crate::property::PropertyDeclarations;
 pub(crate) struct HostQuery {
     pub slot: QuerySlot,
     pub query: EntityQuery,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EngineSlot {
+    pub slot: VariableSlot,
+    pub variable: EngineVariable,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -49,6 +56,23 @@ pub(crate) struct Script {
     pub evaluation: Evaluation,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ScopeRate {
+    Change,
+    Tick,
+    Frame,
+}
+
+impl From<Rate> for ScopeRate {
+    fn from(rate: Rate) -> Self {
+        match rate {
+            Rate::Constant | Rate::Load => Self::Change,
+            Rate::EntityTick => Self::Tick,
+            Rate::Frame | Rate::EntityFrame | Rate::AnimationFrame => Self::Frame,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rig {
     pub identifier: String,
@@ -62,6 +86,7 @@ pub struct Rig {
     pub(crate) scale: Script,
     pub(crate) weights: Evaluation,
     pub(crate) layout: VariableLayout,
+    pub(crate) engine: Vec<EngineSlot>,
     pub(crate) queries: QueryBindings,
 }
 
@@ -133,10 +158,109 @@ impl Rig {
             scale,
             weights,
             layout,
+            engine: Vec::new(),
             queries,
         };
         rig.weighted_sums = rig.classify_fades();
+        rig.engine = rig.engine_slots();
         rig
+    }
+
+    pub fn extend_scope<R>(&mut self, compile: impl FnOnce(&mut VariableLayout) -> R) -> R {
+        let compiled = compile(&mut self.layout);
+        self.engine = self.engine_slots();
+        compiled
+    }
+
+    pub fn script_queries(&self) -> impl Iterator<Item = EntityQuery> {
+        let pre_animation = self.pre_animation.iter().flat_map(|held| &held.expressions);
+        self.initialize
+            .iter()
+            .chain(pre_animation)
+            .chain(&self.scale.expressions)
+            .flat_map(|expression| &expression.accesses().queries_read)
+            .filter_map(|slot| self.slot_query(*slot))
+    }
+
+    #[must_use]
+    pub fn scope_rate(
+        &self,
+        variables: &[VariableSlot],
+        follows_change: impl Fn(EntityQuery) -> bool,
+    ) -> ScopeRate {
+        let mut script = self.pre_animation.as_ref();
+        self.evaluation_rate(&self.scale.evaluation, &mut script, &follows_change)
+            .max(self.variables_rate(variables, &mut script, &follows_change))
+    }
+
+    fn evaluation_rate<'a>(
+        &'a self,
+        evaluation: &'a Evaluation,
+        script: &mut Option<&'a Script>,
+        follows_change: &impl Fn(EntityQuery) -> bool,
+    ) -> ScopeRate {
+        let Evaluation::OnChange { queries, variables } = evaluation else {
+            return ScopeRate::Frame;
+        };
+        queries
+            .iter()
+            .filter_map(|slot| self.slot_query(*slot))
+            .filter(|query| !follows_change(*query))
+            .map(|query| ScopeRate::from(query.rate()))
+            .max()
+            .unwrap_or(ScopeRate::Change)
+            .max(self.variables_rate(variables, script, follows_change))
+    }
+
+    fn variables_rate<'a>(
+        &'a self,
+        variables: &[VariableSlot],
+        script: &mut Option<&'a Script>,
+        follows_change: &impl Fn(EntityQuery) -> bool,
+    ) -> ScopeRate {
+        let mut rate = ScopeRate::Change;
+        for slot in variables {
+            let engine = self.engine.iter().find(|engine| engine.slot == *slot);
+            if let Some(engine) = engine {
+                rate = rate.max(engine.variable.rate().into());
+            } else if self.writes_while_playing(*slot) {
+                return ScopeRate::Frame;
+            } else if let Some(writer) = script.take_if(|script| script.writes(*slot)) {
+                rate = rate.max(self.evaluation_rate(&writer.evaluation, script, follows_change));
+            }
+        }
+        rate
+    }
+
+    fn engine_slots(&self) -> Vec<EngineSlot> {
+        EngineVariable::ALL
+            .into_iter()
+            .filter_map(|variable| {
+                let slot = self.layout.slot(variable.name())?;
+                (slot.bank == Bank::Number && !self.writes(slot))
+                    .then_some(EngineSlot { slot, variable })
+            })
+            .collect()
+    }
+
+    fn writes(&self, slot: VariableSlot) -> bool {
+        let scripts = self.pre_animation.iter().flat_map(|held| &held.expressions);
+        self.initialize
+            .iter()
+            .chain(scripts)
+            .any(|expression| expression.accesses().variables_written.contains(&slot))
+            || self.writes_while_playing(slot)
+    }
+
+    fn writes_while_playing(&self, slot: VariableSlot) -> bool {
+        self.playback_expressions()
+            .any(|expression| expression.accesses().variables_written.contains(&slot))
+            || self
+                .tree
+                .controllers
+                .iter()
+                .flat_map(Controller::set_variables)
+                .any(|held| held == slot)
     }
 
     #[must_use]
@@ -194,12 +318,10 @@ impl Rig {
     pub fn variable_changes_only_on_ticks(&self, slot: VariableSlot) -> bool {
         let writes =
             |expression: &Expression| expression.accesses().variables_written.contains(&slot);
-        let mut set = self
-            .tree
-            .controllers
-            .iter()
-            .flat_map(Controller::set_variables);
-        if self.playback_expressions().any(writes) || set.any(|held| held == slot) {
+        if let Some(engine) = self.engine.iter().find(|engine| engine.slot == slot) {
+            return engine.variable.rate() == Rate::EntityTick;
+        }
+        if self.writes_while_playing(slot) {
             return false;
         }
         let Some(script) = &self.pre_animation else {
@@ -438,6 +560,12 @@ impl Evaluation {
 }
 
 impl Script {
+    fn writes(&self, slot: VariableSlot) -> bool {
+        self.expressions
+            .iter()
+            .any(|expression| expression.accesses().variables_written.contains(&slot))
+    }
+
     fn new(compiler: &FieldCompiler<'_>, expressions: Vec<Expression>) -> Self {
         Self {
             evaluation: Evaluation::of(compiler, &expressions),

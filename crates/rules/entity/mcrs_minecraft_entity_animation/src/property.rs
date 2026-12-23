@@ -162,7 +162,8 @@ impl PropertyDeclarations {
         }
     }
 
-    pub(crate) fn id(&self, name: &str) -> Option<PropertyId> {
+    #[must_use]
+    pub fn id(&self, name: &str) -> Option<PropertyId> {
         self.declared
             .iter()
             .find(|property| &*property.name == name)

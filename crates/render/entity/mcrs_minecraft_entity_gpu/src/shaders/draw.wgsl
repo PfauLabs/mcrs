@@ -108,7 +108,7 @@ fn vertex(
     let world = transform_point(instance.row0, instance.row1, instance.row2, corner.point);
     var out: VertexOutput;
     out.clip = frame.clip_from_relative * vec4<f32>(world, 1.0);
-    out.clip.z = out.clip.z * (1.0 + f32(corner.model_layer) * LAYER_DEPTH_STEP);
+    out.clip.z = out.clip.z * (1.0 + f32(3u - corner.model_layer) * LAYER_DEPTH_STEP);
     out.world = world;
     out.normal = transform_normal(instance.row0, instance.row1, instance.row2, corner.normal);
     out.uv = corner.uv;

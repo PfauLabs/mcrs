@@ -39,6 +39,7 @@ pub struct EntityAssets {
     pub equipment_textures: HashMap<(String, String), String>,
     pub radii: Vec<f32>,
     texture_hashes: HashMap<u64, u16>,
+    named_textures: Vec<Vec<u16>>,
 }
 
 #[derive(Clone, Copy)]
@@ -66,6 +67,27 @@ impl EntityAssets {
             .iter()
             .map(|(identifier, variant)| (string_hash(identifier), *variant))
             .collect();
+        self.named_textures = self
+            .pack
+            .entities
+            .iter()
+            .map(|entity| {
+                entity
+                    .resources
+                    .textures
+                    .iter()
+                    .map(|(_, path)| self.texture(string_hash(&texture_identifier(path))))
+                    .collect()
+            })
+            .collect();
+    }
+
+    pub(crate) fn named_texture(&self, definition: u16, short: usize) -> u16 {
+        self.named_textures
+            .get(usize::from(definition))
+            .and_then(|textures| textures.get(short))
+            .copied()
+            .unwrap_or_else(|| self.texture(string_hash(MISSING_TEXTURE)))
     }
 
     #[must_use]
@@ -99,9 +121,12 @@ impl EntityAssets {
             .controllers
             .queries()
             .filter_map(|query| match query {
-                RenderQuery::Entity(
-                    EntityQuery::Property(id) | EntityQuery::HasProperty(Some(id)),
-                ) => Some(*id),
+                RenderQuery::Entity(query) => Some(*query),
+                RenderQuery::EquipmentTexture { .. } => None,
+            })
+            .chain(entity.rig.script_queries())
+            .filter_map(|query| match query {
+                EntityQuery::Property(id) | EntityQuery::HasProperty(Some(id)) => Some(id),
                 _ => None,
             })
             .peekable();
@@ -131,7 +156,7 @@ impl EntityAssets {
 }
 
 #[must_use]
-pub(crate) fn texture_identifier(path: &str) -> String {
+fn texture_identifier(path: &str) -> String {
     match path.strip_prefix("textures/") {
         Some(rest) => format!("bedrock:{rest}"),
         None if path.contains(':') => path.to_owned(),

@@ -56,7 +56,8 @@ struct StateRecord {
     hurt_start: f32,
     death_start: f32,
     light_scale: u32,
-    section: u32,
+    hidden_low: u32,
+    hidden_high: u32,
     clock_offset: i32,
     input: u32,
 }
@@ -64,7 +65,6 @@ struct StateRecord {
 const STATE_BABY: u32 = 1u;
 const STATE_DYING: u32 = 16u;
 const STATE_STOPPED: u32 = 32u;
-const STATE_HIDDEN_SHIFT: u32 = 16u;
 
 struct ModelRecord {
     @align(16) bound_x: f32,
@@ -148,6 +148,11 @@ fn layer_word(state: StateRecord, layer: u32) -> u32 {
         case 2u: { return state.layer2; }
         default: { return state.layer3; }
     }
+}
+
+fn hidden_bones(state: StateRecord, layer: u32) -> u32 {
+    let word = select(state.hidden_low, state.hidden_high, layer >= 2u);
+    return (word >> ((layer & 1u) * 16u)) & 0xffffu;
 }
 
 fn layer_mask(state: StateRecord) -> u32 {

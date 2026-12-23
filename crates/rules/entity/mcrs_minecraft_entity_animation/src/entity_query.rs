@@ -1,9 +1,18 @@
 use mcrs_molang::{
     Arguments, LiteralKey, Milestone, QueryDeclaration, QueryRegistry, QueryScope, Rate,
-    UseContext, ValueType,
+    UseContext, Value, ValueType,
 };
 
+use crate::engine_variable::EngineVariable;
 use crate::property::{PROPERTY_QUERY, PropertyDeclarations, PropertyId};
+
+pub trait QuerySource {
+    fn query(&self, query: EntityQuery) -> Option<Value>;
+
+    fn engine_variable(&self, _variable: EngineVariable) -> Option<f32> {
+        None
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -50,6 +59,14 @@ pub enum EntityQuery {
     TickVelocityLengthSquared,
     BedYRotation,
     HasBed,
+    SleepRotation,
+    PositionDelta(Option<u8>),
+    IsSleeping,
+    IsCrawling,
+    IsGliding,
+    IsCroaking,
+    IsEatingMob,
+    IsJumpGoalJumping,
     IsRiding,
     HasRider,
     AnimTime,
@@ -101,7 +118,7 @@ const fn later(row: Row, milestone: Milestone) -> Row {
 use EntityQuery as Q;
 use Rate::{AnimationFrame, EntityFrame, EntityTick, Frame};
 
-const ROWS: [Row; 49] = [
+const ROWS: [Row; 57] = [
     row("has_property", Q::HasProperty(None), EntityTick),
     row("life_time", Q::LifeTime, EntityFrame),
     any("delta_time", Q::DeltaTime, EntityFrame),
@@ -162,6 +179,14 @@ const ROWS: [Row; 49] = [
     ),
     row("bed_y_rotation", Q::BedYRotation, EntityFrame),
     row("has_bed", Q::HasBed, EntityTick),
+    row("sleep_rotation", Q::SleepRotation, EntityTick),
+    row("position_delta", Q::PositionDelta(None), EntityTick),
+    row("is_sleeping", Q::IsSleeping, EntityTick),
+    row("is_crawling", Q::IsCrawling, EntityTick),
+    row("is_gliding", Q::IsGliding, EntityTick),
+    row("is_croaking", Q::IsCroaking, EntityTick),
+    row("is_eating_mob", Q::IsEatingMob, EntityTick),
+    row("is_jump_goal_jumping", Q::IsJumpGoalJumping, EntityTick),
     row("is_riding", Q::IsRiding, EntityTick),
     row("has_rider", Q::HasRider, EntityTick),
     row("anim_time", Q::AnimTime, AnimationFrame),
@@ -183,6 +208,7 @@ impl EntityQuery {
         let base = match self {
             Self::HeadXRotation(_) => Self::HeadXRotation(None),
             Self::HeadYRotation(_) => Self::HeadYRotation(None),
+            Self::PositionDelta(_) => Self::PositionDelta(None),
             Self::HasProperty(_) => Self::HasProperty(None),
             other => other,
         };
@@ -210,7 +236,9 @@ impl EntityQuery {
         let mut registry = QueryRegistry::new(UseContext::Entity);
         for row in &ROWS {
             let arguments = match row.query {
-                Self::HeadXRotation(_) | Self::HeadYRotation(_) => Arguments::Literals(1),
+                Self::HeadXRotation(_) | Self::HeadYRotation(_) | Self::PositionDelta(_) => {
+                    Arguments::Literals(1)
+                }
                 Self::HasProperty(_) => Arguments::Strings(1),
                 _ => Arguments::None,
             };
@@ -240,7 +268,7 @@ impl EntityQuery {
             return properties.id(property).map(Self::Property);
         }
         let query = ROWS.iter().find(|row| row.name == name)?.query;
-        let head = || match arguments.first() {
+        let index = || match arguments.first() {
             Some(LiteralKey::Number(bits)) => {
                 let value = f32::from_bits(*bits);
                 (value.fract() == 0.0 && (0.0..=255.0).contains(&value)).then_some(value as u8)
@@ -248,8 +276,9 @@ impl EntityQuery {
             _ => None,
         };
         Some(match query {
-            Self::HeadXRotation(_) => Self::HeadXRotation(head()),
-            Self::HeadYRotation(_) => Self::HeadYRotation(head()),
+            Self::HeadXRotation(_) => Self::HeadXRotation(index()),
+            Self::HeadYRotation(_) => Self::HeadYRotation(index()),
+            Self::PositionDelta(_) => Self::PositionDelta(index()),
             Self::HasProperty(_) => Self::HasProperty(match arguments {
                 [LiteralKey::String(property)] => properties.id(property),
                 _ => None,

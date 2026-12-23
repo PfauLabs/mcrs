@@ -82,7 +82,6 @@ var<workgroup> group_impostors_base: u32;
 
 fn impostor_ready(state: StateRecord) -> bool {
     let mask = layer_mask(state);
-    let hidden = state.flags >> STATE_HIDDEN_SHIFT;
     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
         if ((mask & (1u << layer)) == 0u) {
             continue;
@@ -94,7 +93,7 @@ fn impostor_ready(state: StateRecord) -> bool {
             return false;
         }
         let pair = impostor_pairs[at];
-        if (pair == NO_IMPOSTOR || (pair >> 16u) != hidden) {
+        if (pair == NO_IMPOSTOR || (pair >> 16u) != hidden_bones(state, layer)) {
             return false;
         }
     }

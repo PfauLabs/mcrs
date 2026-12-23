@@ -1,4 +1,5 @@
 mod capacities;
+mod climate;
 mod cpu_inputs;
 mod entity_library;
 mod entity_pack;
@@ -12,10 +13,11 @@ mod variant_source;
 mod variants;
 
 pub use capacities::Capacities;
+pub use climate::{CLIMATE_VARIANT, declare_host_properties, host_properties};
 pub use cpu_inputs::{InputFrame, input_record};
 pub use entity_library::{
-    DefinitionSource, DefinitionTables, EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS, NO_PALETTE,
-    TextureArray, TextureImage, VariantRecord,
+    DefinitionSource, DefinitionTables, DrawnBones, EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS,
+    NO_PALETTE, TextureArray, TextureImage, VariantRecord,
 };
 pub use entity_pack::{EntityPack, PackEntity};
 pub use frame_queries::{FrameQueries, VariantEntry, pose_from_name, pose_name};
@@ -28,8 +30,8 @@ pub use pose_program::{
 };
 pub use records::{
     CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, HIDEABLE_ENTRIES, MAX_LAYERS,
-    STATE_BABY, STATE_DYING, STATE_HIDDEN_SHIFT, STATE_STOPPED, ScatterEntry, StateRecord,
-    TickRecord, VIEW_FIGURE, VIEW_WORLD, f16_up,
+    STATE_BABY, STATE_DYING, STATE_STOPPED, ScatterEntry, StateRecord, TickRecord, VIEW_FIGURE,
+    VIEW_WORLD, f16_up,
 };
 pub use skin_image::{SKIN_SIDE, SkinError, SkinImage};
 pub use slot_records::{RecordRange, SlotRecords};

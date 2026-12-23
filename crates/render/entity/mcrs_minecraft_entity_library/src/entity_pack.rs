@@ -1,12 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use mcrs_minecraft_entity_animation::{ClipLibrary, ControllerLibrary, PropertyDeclarations, Rig};
+use mcrs_minecraft_entity_animation::{
+    ClipLibrary, ControllerLibrary, PropertyDeclarations, PropertyId, Rig,
+};
 use mcrs_minecraft_entity_geometry::{Diagnostic, Geometry, GeometryFile, resolve_parents};
 use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_minecraft_render_controller::{RenderControllerLibrary, RenderControllers};
 use mcrs_minecraft_resource_pack::PackFiles;
 
+use crate::climate::CLIMATE_VARIANT;
 use crate::entity_library::DefinitionSource;
 
 const NAMESPACE: &str = "bedrock:";
@@ -32,6 +35,7 @@ pub struct PackEntity {
 #[derive(Clone, Debug, Default)]
 pub struct EntityPack {
     pub entities: Vec<PackEntity>,
+    pub climate: Option<PropertyId>,
     pub diagnostics: Vec<String>,
 }
 
@@ -65,12 +69,14 @@ impl EntityPack {
         files: impl IntoIterator<Item = (&'a str, &'a str)>,
         properties: &PropertyDeclarations,
     ) -> Self {
-        let mut pack = Self::default();
+        let mut pack = Self {
+            climate: properties.id(CLIMATE_VARIANT),
+            ..Self::default()
+        };
         let mut clips = ClipLibrary::new();
         let mut animation_controllers = ControllerLibrary::new();
         let mut controllers = RenderControllerLibrary::new();
-        let mut read: Vec<Geometry> = Vec::new();
-        let mut geometry_paths: HashMap<String, &str> = HashMap::new();
+        let mut read = GeometrySources::default();
         let mut entities: Vec<(&str, &str)> = Vec::new();
         for (path, text) in files {
             if path.starts_with("animations/") {
@@ -86,36 +92,44 @@ impl EntityPack {
                     pack.diagnostics.push(format!("{path}: {error}"));
                 }
             } else if path.starts_with("models/") {
-                read_geometry_file(
-                    path,
-                    text,
-                    &mut read,
-                    &mut geometry_paths,
-                    &mut pack.diagnostics,
-                );
+                read.add_file(path, text, &mut pack.diagnostics);
             } else if path.starts_with("entity/") {
                 entities.push((path, text));
             }
         }
-        let geometries = bake_geometries(read, &geometry_paths, &mut pack.diagnostics);
+        let mut parsed = Vec::with_capacity(entities.len());
         for (path, text) in entities {
-            let resources = match ClientEntityFile::parse(text) {
-                Ok(resources) => resources,
-                Err(error) => {
-                    pack.diagnostics.push(format!("{path}: {error}"));
-                    continue;
-                }
-            };
+            match ClientEntityFile::parse(text) {
+                Ok(resources) => parsed.push((path, resources)),
+                Err(error) => pack.diagnostics.push(format!("{path}: {error}")),
+            }
+        }
+        let used = parsed
+            .iter()
+            .flat_map(|(_, resources)| &resources.geometries)
+            .map(|(_, identifier)| identifier.as_str());
+        let geometries = read.bake(used, &mut pack.diagnostics);
+        for (path, resources) in parsed {
             let mut diagnostics = Vec::new();
-            let rig = Rig::compile(
+            let mut rig = Rig::compile(
                 &resources,
                 &clips,
                 &animation_controllers,
                 properties,
                 &mut diagnostics,
             );
-            let compiled =
-                RenderControllers::compile(&resources, &controllers, properties, &mut diagnostics);
+            let compiled = RenderControllers::compile(
+                &resources,
+                &controllers,
+                properties,
+                &mut rig,
+                &mut diagnostics,
+            );
+            if resources.scripts.scale.iter().skip(1).any(Option::is_some) {
+                pack.diagnostics.push(format!(
+                    "{path}: a scale of one axis is not drawn; the x axis gives the size"
+                ));
+            }
             pack.diagnostics.extend(
                 diagnostics
                     .iter()
@@ -125,7 +139,7 @@ impl EntityPack {
                 .geometries
                 .iter()
                 .map(|(short, identifier)| {
-                    let found = geometries.get(identifier).cloned();
+                    let found = geometries.get(&identifier.to_ascii_lowercase()).cloned();
                     if found.is_none() {
                         pack.diagnostics.push(format!(
                             "{path}: geometry {short} names no geometry {identifier}"
@@ -166,66 +180,107 @@ impl EntityPack {
     }
 }
 
-fn read_geometry_file<'a>(
+struct GeometrySource<'a> {
     path: &'a str,
-    text: &str,
-    geometries: &mut Vec<Geometry>,
-    paths: &mut HashMap<String, &'a str>,
-    diagnostics: &mut Vec<String>,
-) {
-    let file = match text.parse::<GeometryFile>() {
-        Ok(file) => file,
-        Err(error) => {
-            diagnostics.push(format!("{path}: {error}"));
-            return;
-        }
-    };
-    diagnostics.extend(
-        file.diagnostics
-            .iter()
-            .map(|diagnostic| format!("{path}: {diagnostic}")),
-    );
-    for geometry in file.geometries {
-        paths.insert(geometry.identifier.clone(), path);
-        geometries.push(geometry);
-    }
+    geometry: Geometry,
 }
 
-fn bake_geometries(
-    read: Vec<Geometry>,
-    paths: &HashMap<String, &str>,
-    diagnostics: &mut Vec<String>,
-) -> HashMap<String, BakedGeometry> {
-    let path_of = |identifier: &str| paths.get(identifier).copied().unwrap_or("geometry");
-    let mut rejected = Vec::new();
-    let resolved = resolve_parents(read, &mut rejected);
-    for diagnostic in &rejected {
-        let path = match diagnostic {
-            Diagnostic::RejectedGeometry {
-                identifier: Some(identifier),
-                ..
-            } => path_of(identifier),
-            _ => "geometry",
-        };
-        diagnostics.push(format!("{path}: {diagnostic}"));
-    }
-    let mut geometries = HashMap::new();
-    for geometry in resolved {
-        let path = path_of(&geometry.identifier);
-        let mut found = Vec::new();
-        match geometry.bake(&mut found) {
-            Ok(baked) => {
-                geometries.insert(baked.identifier.clone(), baked);
+#[derive(Default)]
+struct GeometrySources<'a> {
+    by_identifier: HashMap<String, GeometrySource<'a>>,
+}
+
+impl<'a> GeometrySources<'a> {
+    fn add_file(&mut self, path: &'a str, text: &str, diagnostics: &mut Vec<String>) {
+        let file = match text.parse::<GeometryFile>() {
+            Ok(file) => file,
+            Err(error) => {
+                diagnostics.push(format!("{path}: {error}"));
+                return;
             }
-            Err(error) => diagnostics.push(format!("{path}: {error}")),
-        }
+        };
         diagnostics.extend(
-            found
+            file.diagnostics
                 .iter()
                 .map(|diagnostic| format!("{path}: {diagnostic}")),
         );
+        for geometry in file.geometries {
+            let key = geometry.identifier.to_ascii_lowercase();
+            let Some(held) = self.by_identifier.get(&key) else {
+                self.by_identifier
+                    .insert(key, GeometrySource { path, geometry });
+                continue;
+            };
+            let kept = held.path.max(path);
+            diagnostics.push(format!(
+                "{path}: content error: {} is also in {}; {kept} is used",
+                geometry.identifier, held.path
+            ));
+            if held.path <= path {
+                self.by_identifier
+                    .insert(key, GeometrySource { path, geometry });
+            }
+        }
     }
-    geometries
+
+    fn bake<'n>(
+        mut self,
+        used: impl IntoIterator<Item = &'n str>,
+        diagnostics: &mut Vec<String>,
+    ) -> HashMap<String, BakedGeometry> {
+        let used: HashSet<String> = used.into_iter().map(str::to_ascii_lowercase).collect();
+        let mut read = Vec::new();
+        let mut paths = HashMap::new();
+        let mut wanted: Vec<String> = used.iter().cloned().collect();
+        wanted.sort_unstable();
+        while let Some(key) = wanted.pop() {
+            let Some(GeometrySource { path, geometry }) = self.by_identifier.remove(&key) else {
+                continue;
+            };
+            if let Some(parent) = &geometry.parent {
+                wanted.push(parent.to_ascii_lowercase());
+            }
+            paths.insert(key, path);
+            read.push(geometry);
+        }
+        let path_of = |identifier: &str| {
+            let path = paths.get(&identifier.to_ascii_lowercase());
+            path.copied().unwrap_or("geometry")
+        };
+        let mut rejected = Vec::new();
+        let resolved = resolve_parents(read, &mut rejected);
+        for diagnostic in &rejected {
+            let path = match diagnostic {
+                Diagnostic::RejectedGeometry {
+                    identifier: Some(identifier),
+                    ..
+                } => path_of(identifier),
+                _ => "geometry",
+            };
+            diagnostics.push(format!("{path}: {diagnostic}"));
+        }
+        let mut geometries = HashMap::new();
+        for geometry in resolved {
+            let key = geometry.identifier.to_ascii_lowercase();
+            if !used.contains(&key) {
+                continue;
+            }
+            let path = path_of(&geometry.identifier);
+            let mut found = Vec::new();
+            match geometry.bake(&mut found) {
+                Ok(baked) => {
+                    geometries.insert(key, baked);
+                }
+                Err(error) => diagnostics.push(format!("{path}: {error}")),
+            }
+            diagnostics.extend(
+                found
+                    .iter()
+                    .map(|diagnostic| format!("{path}: {diagnostic}")),
+            );
+        }
+        geometries
+    }
 }
 
 #[cfg(test)]
@@ -244,7 +299,7 @@ mod tests {
     fn the_bedrock_files_of_the_resource_set_give_three_entities() {
         let pack = EntityPack::read(
             ResourceSet::corpus().unwrap().files(),
-            &PropertyDeclarations::default(),
+            &crate::climate::host_properties().unwrap(),
         );
         let identifiers: Vec<&str> = pack
             .entities
@@ -259,41 +314,22 @@ mod tests {
             pack.diagnostics,
             [
                 "models/mobs.json: `bind_pose_rotation` of bone `cape` is ignored",
-                "models/mobs.json: geometry.humanoid.armor1 is rejected: the parent geometry `geometry.zombie` does not exist",
-                "models/mobs.json: geometry.humanoid.armor.helmet is rejected: the parent geometry `geometry.zombie` does not exist",
-                "models/mobs.json: geometry.humanoid.armor.chestplate is rejected: the parent geometry `geometry.zombie` does not exist",
-                "models/mobs.json: geometry.humanoid.armor.leggings is rejected: the parent geometry `geometry.zombie` does not exist",
-                "models/mobs.json: geometry.humanoid.armor.boots is rejected: the parent geometry `geometry.zombie` does not exist",
-                "models/mobs.json: geometry.humanoid.armor2 is rejected: the parent geometry `geometry.zombie` does not exist",
-                "models/mobs.json: geometry.humanoid.custom has no texture size; 16 × 16 is used",
-                "models/mobs.json: geometry.humanoid has no texture size; 16 × 16 is used",
-                "models/mobs.json: geometry.humanoid.custom has no texture size; 16 × 16 is used",
-                "models/mobs.json: geometry.humanoid.customSlim has no texture size; 16 × 16 is used",
-                "models/mobs.json: geometry.quadruped has no texture size; 16 × 16 is used",
-                "entity/frog.entity.json: load warning in controller.animation.frog.general/on_land/transitions/jumping: UnknownQuery `is_jump_goal_jumping`",
-                "entity/frog.entity.json: load warning in controller.animation.frog.croaking/default/transitions/croaking: UnknownQuery `is_croaking`",
-                "entity/frog.entity.json: load warning in controller.animation.frog.croaking/croaking/transitions/default: UnknownQuery `is_eating_mob`",
-                "entity/frog.entity.json: load warning in minecraft:frog/controller.render.frog/part_visibility/croaking_body: UnknownQuery `is_eating_mob`",
-                "entity/pig.entity.json: load warning in minecraft:pig/scripts/pre_animation: UnknownQuery `property('minecraft:climate_variant')`",
+                "models/mobs.json: content error: geometry.humanoid.custom is also in models/entity/humanoid.custom.geo.json; models/mobs.json is used",
                 "entity/player.entity.json: content error in minecraft:player/animations/base_controller: no clip or controller has this identifier: controller.animation.player.base",
                 "entity/player.entity.json: content error in minecraft:player/animations/hudplayer: no clip or controller has this identifier: controller.animation.player.hudplayer",
                 "entity/player.entity.json: content error in minecraft:player/animations/fishing_rod: no clip or controller has this identifier: animation.humanoid.fishing_rod",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `has_head_gear`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `position_delta`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `get_equipped_item_name`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `main_hand_item_use_duration`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `main_hand_item_max_duration`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `is_riding_any_entity_of_type`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `equipped_item_any_tag`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `is_gliding`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `is_crawling`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_delay`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_dismount_duration`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_knockback_duration`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_damage_duration`",
                 "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `base_swing_duration`",
                 "entity/player.entity.json: load warning in controller.animation.player.root/first_person/animations/first_person_swap_item: UnknownQuery `blocking`",
-                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/look_at_target: UnknownQuery `is_sleeping`",
                 "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/look_at_target: UnknownQuery `is_emoting`",
                 "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/charging: UnknownQuery `is_charging`",
                 "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/use_item_progress: UnknownQuery `is_item_name_any`",
@@ -303,7 +339,6 @@ mod tests {
                 "entity/player.entity.json: load warning in animation.player.first_person.walk/bones/leftarm/position/x: UnknownQuery `walk_distance`",
                 "entity/player.entity.json: load warning in animation.player.cape/bones/cape/rotation/x: UnknownQuery `cape_flap_amount`",
                 "entity/player.entity.json: load warning in animation.player.cape/bones/cape/position/y: UnknownQuery `get_root_locator_offset`",
-                "entity/player.entity.json: load warning in animation.player.sleeping/bones/root/rotation/y: UnknownQuery `sleep_rotation`",
                 "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person_spectator/condition: UnknownQuery `is_spectator`",
                 "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/rightArm: UnknownQuery `get_equipped_item_name`",
                 "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/leftArm: UnknownQuery `item_is_charged`",
@@ -321,13 +356,12 @@ mod tests {
             &PropertyDeclarations::default(),
         );
         assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
-        let mut geometries = Vec::new();
-        let mut paths = HashMap::new();
+        let mut geometries = GeometrySources::default();
         let mut diagnostics = Vec::new();
         for (path, text) in [("child", CHILD), ("parent", PARENT)] {
-            read_geometry_file(path, text, &mut geometries, &mut paths, &mut diagnostics);
+            geometries.add_file(path, text, &mut diagnostics);
         }
-        let baked = bake_geometries(geometries, &paths, &mut diagnostics);
+        let baked = geometries.bake(["geometry.child"], &mut diagnostics);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         let child = &baked["geometry.child"];
         let names: Vec<&str> = child.bones.iter().map(|bone| bone.name.as_str()).collect();

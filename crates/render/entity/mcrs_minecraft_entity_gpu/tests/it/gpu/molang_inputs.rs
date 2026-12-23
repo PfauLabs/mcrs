@@ -392,7 +392,6 @@ fn assert_case_tick(
         layers,
         hurt_start: -1e9,
         scale: f16_up(1.0),
-        section: u32::MAX,
         clock_offset: TICK as i32 - tick.age_tick as i32,
         input: if uses_input { slot } else { u32::MAX },
         ..StateRecord::default()

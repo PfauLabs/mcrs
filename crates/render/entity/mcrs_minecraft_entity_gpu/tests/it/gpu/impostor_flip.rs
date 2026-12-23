@@ -6,18 +6,18 @@ use glam::camera::rh::proj::directx;
 use glam::camera::rh::view;
 use glam::{Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_entity_animation::EntityQuery;
+use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery};
 use mcrs_minecraft_entity_gpu::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
-    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, STATE_BABY, STATE_HIDDEN_SHIFT,
-    StateRecord, TextureImage, TickRecord, f16_up,
+    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, STATE_BABY, StateRecord,
+    TextureImage, TickRecord, f16_up,
 };
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_minecraft_render_format::FrameView;
 use mcrs_minecraft_resource_pack::RgbaImage;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
-use mcrs_molang::{Value, string_hash};
+use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
 
 const SIZE: u32 = 128;
@@ -111,8 +111,8 @@ const CASES: [Case; 10] = [
         name: "pig saddled",
         entity: "minecraft:pig",
         layers: &[
-            ("geometry.pig.v3", "bedrock:entity/pig/pig_v3"),
             ("geometry.pig.v3", "bedrock:entity/saddle_v2"),
+            ("geometry.pig.v3", "bedrock:entity/pig/pig_v3"),
         ],
         baby: false,
     },
@@ -193,28 +193,36 @@ fn place(case: &Case, pack: &EntityPack, library: &EntityLibrary) -> Placed {
             .unwrap_or_else(|| panic!("the resource set has {texture}"));
         layers[layer] = [tables.models[short].unwrap(), variant];
     }
-    let choices = entity
-        .controllers
-        .evaluate(&mut ScalarVm::new(), |query| match query {
-            RenderQuery::Entity(EntityQuery::Pose) => Some(Value::String(string_hash("standing"))),
+    let saddled = case.layers.len() > 1;
+    let choices = entity.controllers.evaluate(
+        &mut ScalarVm::new(),
+        &mut EntityAnimation::new(&entity.rig, 0),
+        |query| match query {
+            RenderQuery::Entity(EntityQuery::IsSaddled) => {
+                Some(Value::Number(f32::from(u8::from(saddled))))
+            }
             _ => None,
-        });
-    let hidden = choices
-        .last()
-        .map_or(0, |choice| tables.hidden_mask(choice));
+        },
+    );
+    let mut hidden = [0u16; 4];
+    for (mask, choice) in hidden
+        .iter_mut()
+        .zip(&choices[choices.len() - case.layers.len()..])
+    {
+        *mask = tables.hidden_mask(choice);
+    }
     let baby = if case.baby { tables.baby_scale } else { 1.0 };
     Placed {
         state: StateRecord {
             definition: definition as u16,
             layer_mask: (1u8 << case.layers.len()) - 1,
             layers,
-            flags: if case.baby { STATE_BABY } else { 0 }
-                | (u32::from(hidden) << STATE_HIDDEN_SHIFT),
+            hidden,
+            flags: if case.baby { STATE_BABY } else { 0 },
             hurt_start: -1e9,
             block_light: BLOCK_LIGHT,
             sky_light: SKY_LIGHT,
             scale: f16_up(1.0),
-            section: u32::MAX,
             clock_offset: TICK as i32,
             input: u32::MAX,
             ..StateRecord::default()
@@ -574,7 +582,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
 }
 
 #[test]
-fn a_later_layer_wins_on_the_surface_of_an_earlier_one() {
+fn an_earlier_layer_wins_on_the_surface_of_a_later_one() {
     let Some(gpu) = support::Gpu::new() else {
         panic!("no adapter");
     };
@@ -587,8 +595,8 @@ fn a_later_layer_wins_on_the_surface_of_an_earlier_one() {
         name: "pig cold saddled",
         entity: "minecraft:pig",
         layers: &[
-            ("geometry.pig.v3", "bedrock:entity/pig/pig_cold"),
             ("geometry.pig.v3", "bedrock:entity/saddle_v2"),
+            ("geometry.pig.v3", "bedrock:entity/pig/pig_cold"),
         ],
         baby: false,
     };
@@ -599,29 +607,29 @@ fn a_later_layer_wins_on_the_surface_of_an_earlier_one() {
     };
     let distance = placed.height * projection_scale() / 60.0;
     let mut on_surface = 0usize;
-    let mut tied = 0usize;
+    let mut behind = 0usize;
     for step in 0..YAWS {
         let yaw = step as f32 * 360.0 / YAWS as f32 + 7.0;
         let view = camera(placed.height, distance, 30.0, [0.0, 0.0]);
         let mut draw =
             |state: &StateRecord| render(&gpu, &mut entity_gpu, &mut frame, state, yaw, &view, 0.0);
-        let body = draw(&alone(0b01));
-        let saddle = draw(&alone(0b10));
+        let saddle = draw(&alone(0b01));
+        let body = draw(&alone(0b10));
         for (index, (near, far)) in saddle.depth.iter().zip(&body.depth).enumerate() {
             if saddle.albedo[index * 4 + 3] == 0 || body.albedo[index * 4 + 3] == 0 {
                 continue;
             }
             on_surface += usize::from((near - far).abs() <= far * 1e-4);
-            tied += usize::from(near == far);
+            behind += usize::from(near <= far && (near - far).abs() <= far * 1e-4);
         }
     }
     println!(
-        "{}: {on_surface} saddle pixels on the surface of the body, {tied} at its depth",
+        "{}: {on_surface} saddle pixels on the surface of the body, {behind} not in front of it",
         gpu.name
     );
     assert!(
         on_surface > 100,
         "the saddle lies on the surface of the body"
     );
-    assert_eq!(tied, 0, "no saddle pixel has the depth of the body");
+    assert_eq!(behind, 0, "each saddle pixel is in front of the body");
 }

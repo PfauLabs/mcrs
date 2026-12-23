@@ -95,6 +95,7 @@ pub struct FrameValues {
     pub hurt_time: u32,
     pub ground_speed: f64,
     pub vertical_speed: f64,
+    pub position_delta: DVec3,
     pub moving: bool,
     pub on_ground: bool,
     pub in_water: bool,
@@ -120,6 +121,7 @@ pub struct FrameValues {
     pub tick_velocity_length_squared: f64,
     pub bed_y_rotation: f32,
     pub has_bed: bool,
+    pub sleep_rotation: f32,
     pub variant: Option<VariantId>,
 }
 
@@ -198,6 +200,7 @@ impl RenderInputs<'_> {
             hurt_time,
             ground_speed: movement.x.hypot(movement.z) * f64::from(TICKS_PER_SECOND),
             vertical_speed: movement.y * f64::from(TICKS_PER_SECOND),
+            position_delta: movement,
             moving: movement.abs().max_element() > MOVING_DISTANCE,
             on_ground: motion.on_ground,
             in_water: motion.in_water,
@@ -207,7 +210,7 @@ impl RenderInputs<'_> {
             alive,
             baby: data.baby,
             model_scale: data.scale,
-            saddled: self.equipment.is_some_and(Equipment::is_saddled),
+            saddled: !data.baby && self.equipment.is_some_and(Equipment::is_saddled),
             pose: data.pose,
             on_fire: data.is_on_fire(FireImmune::of(self.entity.kind)),
             sneaking: data.is_sneaking(),
@@ -229,6 +232,12 @@ impl RenderInputs<'_> {
                 .map_or(0.0, |velocity| velocity.current.length_squared()),
             bed_y_rotation: bed.and_then(bed_y_rotation).unwrap_or(body_yaw),
             has_bed: bed.is_some(),
+            sleep_rotation: if data.pose == Pose::Sleeping {
+                bed.and_then(bed_y_rotation)
+                    .unwrap_or_else(|| self.living.map_or(motion.current.yaw, |held| held.body_yaw))
+            } else {
+                0.0
+            },
             variant: data.variant,
         }
     }

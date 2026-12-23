@@ -96,7 +96,7 @@ impl Locator {
     }
 }
 
-const DEFAULT_TEXTURE_SIZE: f32 = 16.0;
+const DEFAULT_TEXTURE_SIZE: f32 = 64.0;
 const MODEL_UNITS_PER_BLOCK: f32 = 16.0;
 const COMPUTED_BOUNDS_GROWTH: f32 = 1.5;
 
@@ -112,7 +112,7 @@ impl Geometry {
                 *slot = index;
             }
         }
-        let texture_size = self.texture_size(diagnostics);
+        let texture_size = self.texture_size();
         let mut bones = Vec::with_capacity(order.len());
         let mut cubes = Vec::new();
         let mut locators = Vec::new();
@@ -148,13 +148,10 @@ impl Geometry {
         Ok(baked)
     }
 
-    fn texture_size(&self, diagnostics: &mut Vec<Diagnostic>) -> Vec2 {
+    fn texture_size(&self) -> Vec2 {
         if let (Some(width), Some(height)) = (self.texture_width, self.texture_height) {
             return Vec2::new(width, height);
         }
-        diagnostics.push(Diagnostic::DefaultTextureSize {
-            geometry: self.identifier.clone(),
-        });
         Vec2::splat(DEFAULT_TEXTURE_SIZE)
     }
 

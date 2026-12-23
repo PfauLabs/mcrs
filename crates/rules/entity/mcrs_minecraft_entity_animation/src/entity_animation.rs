@@ -1,10 +1,10 @@
 use glam::Vec3;
-use mcrs_molang::{QuerySlot, Value, VariableSlot};
-use mcrs_molang_vm::ScalarVm;
+use mcrs_molang::{Expression, QuerySlot, Value, VariableSlot};
+use mcrs_molang_vm::{QueryValues, ScalarVm};
 
 use crate::channel::{Channel, VectorValue};
 use crate::clip::{Clip, ClipBone};
-use crate::entity_query::EntityQuery;
+use crate::entity_query::QuerySource;
 use crate::instance::Instance;
 use crate::play_list::{ControllerState, Playback, ScriptCache};
 use crate::play_tree::PlayEntry;
@@ -16,10 +16,6 @@ use crate::rig::Rig;
 pub struct ChannelSampling<R, S> {
     pub rest: R,
     pub samples: S,
-}
-
-pub trait QuerySource {
-    fn query(&self, query: EntityQuery) -> Option<Value>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -74,6 +70,8 @@ pub struct EntityAnimation {
     pre_animation: ScriptCache,
     scale_cache: ScriptCache,
     scale: Vec3,
+    observed: ScriptCache,
+    observed_scale: Vec3,
 }
 
 impl EntityAnimation {
@@ -85,6 +83,8 @@ impl EntityAnimation {
             pre_animation: ScriptCache::default(),
             scale_cache: ScriptCache::default(),
             scale: Vec3::ONE,
+            observed: ScriptCache::default(),
+            observed_scale: Vec3::ONE,
         }
     }
 
@@ -101,6 +101,22 @@ impl EntityAnimation {
     #[must_use]
     pub fn variable_number(&self, slot: VariableSlot) -> Option<f32> {
         self.playback.variable_number(slot)
+    }
+
+    pub fn evaluate(
+        &mut self,
+        vm: &mut ScalarVm,
+        expression: &Expression,
+        queries: &QueryValues,
+    ) -> Value {
+        self.playback.evaluate(vm, expression, queries)
+    }
+
+    pub fn observe_change(&mut self, variables: &[VariableSlot]) -> bool {
+        let scale = core::mem::replace(&mut self.observed_scale, self.scale);
+        self.playback
+            .variables_changed(variables, &mut self.observed)
+            || scale != self.scale
     }
 
     #[must_use]
@@ -132,13 +148,18 @@ impl EntityAnimation {
     }
 
     pub fn update<S: QuerySource>(&mut self, rig: &Rig, vm: &mut ScalarVm, clock: f32, source: &S) {
-        self.playback
-            .begin_frame(rig, clock, |query| source.query(query).map(Value::to_raw));
-        self.run_scripts(rig, vm);
+        self.update_scripts(rig, vm, clock, source);
         self.playback.update_play_list(rig, vm);
     }
 
-    fn run_scripts(&mut self, rig: &Rig, vm: &mut ScalarVm) {
+    pub fn update_scripts<S: QuerySource>(
+        &mut self,
+        rig: &Rig,
+        vm: &mut ScalarVm,
+        clock: f32,
+        source: &S,
+    ) {
+        self.playback.begin_frame(rig, clock, source);
         if !self.initialized {
             self.initialized = true;
             if let Some(initialize) = &rig.initialize {

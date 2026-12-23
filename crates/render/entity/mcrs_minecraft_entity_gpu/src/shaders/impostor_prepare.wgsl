@@ -18,6 +18,28 @@ fn layer_entry(state: StateRecord, layer: u32) -> u32 {
     return impostor_pairs[at] & 0xffffu;
 }
 
+fn covered_area(state: StateRecord, layer: u32, view: u32) -> f32 {
+    let entry = layer_entry(state, layer);
+    if (entry == NO_ENTRY) {
+        return 0.0;
+    }
+    let rect = layer_rect(state, layer, view);
+    return impostor_covers[FIRST_COVER + entry * VIEWS + view].z * (rect.y - rect.x) * (rect.w - rect.z);
+}
+
+fn widest_layer(state: StateRecord, view: u32) -> u32 {
+    var widest = min(countTrailingZeros(layer_mask(state)), 3u);
+    var area = covered_area(state, widest, view);
+    for (var layer = widest + 1u; layer < 4u; layer = layer + 1u) {
+        let other = covered_area(state, layer, view);
+        if (other > area) {
+            widest = layer;
+            area = other;
+        }
+    }
+    return widest;
+}
+
 fn layer_rect(state: StateRecord, layer: u32, view: u32) -> vec4<f32> {
     let at = (layer_word(state, layer) & 0xffffu) * VIEWS + view;
     if ((layer_mask(state) & (1u << layer)) == 0u || at >= FIRST_COVER) {
@@ -43,8 +65,7 @@ fn prepare(@builtin(global_invocation_id) id: vec3<u32>) {
     let body_yaw = wrap_degrees(alerp(pt, turn_degrees(previous.fraction_z_body >> 16u), turn_degrees(current.fraction_z_body >> 16u)));
     let position = mix(record_position(previous), record_position(current), pt);
     let scale = unpack2x16float(state.light_scale >> 16u).x;
-    let first = min(countTrailingZeros(layer_mask(state)), 3u);
-    let level = layer_rect(state, first, 0u);
+    let level = layer_rect(state, widest_layer(state, 0u), 0u);
     let to_camera = frame.camera_offset - (position + vec3<f32>(0.0, 0.5 * (level.z + level.w) * scale, 0.0));
     let across = length(to_camera.xz);
     let facing = select(vec2<f32>(0.0, 1.0), to_camera.xz / across, across > 1e-4);
@@ -86,8 +107,9 @@ fn prepare(@builtin(global_invocation_id) id: vec3<u32>) {
     let baby = select(1.0, size.y, (state.flags & STATE_BABY) != 0u);
     let pixels = size.x * baby * scale * frame.projection_scale / max(length(to_camera), 1e-3);
     if (pixels < SMALL_HEIGHT) {
-        let rect = draw.rects[first];
-        let cover = impostor_covers[FIRST_COVER + layer_entry(state, first) * VIEWS + view];
+        let widest = widest_layer(state, view);
+        let rect = draw.rects[widest];
+        let cover = impostor_covers[FIRST_COVER + layer_entry(state, widest) * VIEWS + view];
         if (cover.z > 0.0) {
             let shrink = sqrt(cover.z) * 0.5;
             let size = vec2<f32>(rect.y - rect.x, rect.w - rect.z);

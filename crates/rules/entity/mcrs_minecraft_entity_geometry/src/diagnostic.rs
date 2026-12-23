@@ -37,9 +37,6 @@ pub enum Diagnostic {
         geometry: String,
         locator: String,
     },
-    DefaultTextureSize {
-        geometry: String,
-    },
     RejectedGeometry {
         identifier: Option<String>,
         error: GeometryError,
@@ -86,9 +83,6 @@ impl fmt::Display for Diagnostic {
                 formatter,
                 "{geometry}: the locator `{locator}` is defined again; the first one is kept"
             ),
-            Diagnostic::DefaultTextureSize { geometry } => {
-                write!(formatter, "{geometry} has no texture size; 16 × 16 is used")
-            }
             Diagnostic::RejectedGeometry { identifier, error } => match identifier {
                 Some(identifier) => write!(formatter, "{identifier} is rejected: {error}"),
                 None => write!(formatter, "a geometry is rejected: {error}"),

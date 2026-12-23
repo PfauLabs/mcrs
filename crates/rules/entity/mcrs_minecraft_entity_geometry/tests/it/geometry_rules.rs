@@ -252,7 +252,11 @@ fn a_bad_texture_size_meshes_and_duplicate_locators_give_one_warning_each() {
     );
     let mut diagnostics = Vec::new();
     let baked = file.geometries[0].bake(&mut diagnostics).unwrap();
-    assert_eq!(baked.texture_size, Vec2::splat(16.0));
+    assert_eq!(
+        baked.texture_size,
+        Vec2::splat(64.0),
+        "a width of 0 is not set"
+    );
     assert_eq!(baked.locators.len(), 1);
     assert_eq!(baked.locators[0].position, Vec3::new(-1.0, 0.0, 0.0));
     let duplicates = diagnostics
@@ -260,10 +264,4 @@ fn a_bad_texture_size_meshes_and_duplicate_locators_give_one_warning_each() {
         .filter(|diagnostic| matches!(diagnostic, Diagnostic::DuplicateLocator { .. }))
         .count();
     assert_eq!(duplicates, 2, "{diagnostics:?}");
-    assert!(
-        diagnostics
-            .iter()
-            .any(|diagnostic| matches!(diagnostic, Diagnostic::DefaultTextureSize { .. })),
-        "a width of 0 is not set: {diagnostics:?}"
-    );
 }

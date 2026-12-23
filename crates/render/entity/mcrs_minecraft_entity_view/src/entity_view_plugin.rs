@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::PropertyDeclarations;
+use mcrs_minecraft_entity_library::{CLIMATE_VARIANT, declare_host_properties};
 use mcrs_minecraft_entity_visual::ClientEntityTick;
 use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
 use mcrs_minecraft_server_ticking::{WorldTicks, WorldTicksPlugin};
@@ -7,7 +8,7 @@ use mcrs_minecraft_server_ticking::{WorldTicks, WorldTicksPlugin};
 use crate::figure_view::FigureView;
 use crate::main_world::{
     EntityClock, EntityVm, add_animation, advance_clock, assign_slots, frame_clock, release_slot,
-    write_inputs, write_layers, write_ticks,
+    update_animations, write_inputs, write_layers, write_ticks,
 };
 use crate::player_skin::{SkinSlots, assign_skins, release_skin};
 use crate::slot_upload::{EntitySlotSystems, SlotArena};
@@ -26,12 +27,17 @@ impl Plugin for EntityViewPlugin {
         if !app.is_plugin_added::<WorldTicksPlugin>() {
             app.add_plugins(WorldTicksPlugin);
         }
+        let mut properties = app
+            .world_mut()
+            .get_resource_or_init::<PropertyDeclarations>();
+        if let Err(error) = declare_host_properties(&mut properties) {
+            warn!("{CLIMATE_VARIANT}: {error}");
+        }
         app.init_resource::<SlotArena>()
             .init_resource::<EntityClock>()
             .init_resource::<EntityVm>()
             .init_resource::<SkinSlots>()
             .init_resource::<FigureView>()
-            .init_resource::<PropertyDeclarations>()
             .add_systems(
                 FixedUpdate,
                 advance_clock.before(ClientEntityTick).in_set(WorldTicks),
@@ -42,8 +48,9 @@ impl Plugin for EntityViewPlugin {
                     frame_clock,
                     assign_slots,
                     assign_skins,
-                    write_ticks,
+                    update_animations,
                     write_layers,
+                    write_ticks,
                     write_inputs,
                 )
                     .chain()

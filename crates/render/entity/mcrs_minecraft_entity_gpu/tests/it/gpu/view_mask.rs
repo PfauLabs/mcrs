@@ -33,7 +33,6 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
                 layers: [[model, 0], [0; 2], [0; 2], [0; 2]],
                 hurt_start: -1e9,
                 scale: f16_up(1.0),
-                section: u32::MAX,
                 clock_offset: TICK as i32,
                 input: u32::MAX,
                 ..StateRecord::default()

@@ -47,12 +47,17 @@ pub struct StateRecord {
     pub block_light: u8,
     pub sky_light: u8,
     pub scale: u16,
-    pub section: u32,
+    pub hidden: [u16; MAX_LAYERS],
     pub clock_offset: i32,
     pub input: u32,
 }
 
 impl StateRecord {
+    #[must_use]
+    pub fn drawn_scale(&self) -> f32 {
+        f16::from_bits(self.scale).to_f32()
+    }
+
     pub fn drawn_models(&self) -> impl Iterator<Item = u16> + '_ {
         self.layers
             .iter()
@@ -66,7 +71,6 @@ pub const MAX_LAYERS: usize = 4;
 pub const STATE_BABY: u32 = 1;
 pub const STATE_DYING: u32 = 16;
 pub const STATE_STOPPED: u32 = 32;
-pub const STATE_HIDDEN_SHIFT: u32 = 16;
 pub const HIDEABLE_ENTRIES: usize = 16;
 
 #[repr(C)]
@@ -79,7 +83,7 @@ pub struct ScatterEntry {
 
 const _: () = assert!(size_of::<TickRecord>() == 32);
 const _: () = assert!(size_of::<CullRecord>() == 16);
-const _: () = assert!(size_of::<StateRecord>() == 48);
+const _: () = assert!(size_of::<StateRecord>() == 52);
 const _: () = assert!(size_of::<ScatterEntry>() == 40);
 
 #[must_use]

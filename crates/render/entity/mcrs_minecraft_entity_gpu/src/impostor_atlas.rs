@@ -16,8 +16,7 @@ use wgpu::{
 use crate::gpu_pipelines::{BAKE_DEPTH_FORMAT, IMPOSTOR_FORMAT, impostor_constants};
 use mcrs_minecraft_entity_library::{
     EntityLibrary, HIDEABLE_ENTRIES, IMPOSTOR_ELEVATIONS, IMPOSTOR_TILE, IMPOSTOR_VIEWS,
-    IMPOSTOR_YAWS, ImpostorFrames, ImpostorView, STATE_HIDDEN_SHIFT, StateRecord, VariantRecord,
-    f16_up,
+    IMPOSTOR_YAWS, ImpostorFrames, ImpostorView, StateRecord, VariantRecord, f16_up,
 };
 
 const NO_IMPOSTOR: u32 = u32::MAX;
@@ -218,8 +217,8 @@ impl ImpostorAtlas {
     }
 
     pub(crate) fn note(&mut self, state: &StateRecord) {
-        let hidden = (state.flags >> STATE_HIDDEN_SHIFT) as u16;
-        for (layer, [model, variant]) in state.layers.iter().enumerate() {
+        for (layer, ([model, variant], hidden)) in state.layers.iter().zip(state.hidden).enumerate()
+        {
             if state.layer_mask & (1 << layer) != 0
                 && !self.skin_variants.contains(variant)
                 && self.seen.insert((*model, *variant))
@@ -372,7 +371,7 @@ impl ImpostorAtlas {
             definition: 0,
             layer_mask: 1,
             layers: [[pair.model, pair.variant], [0; 2], [0; 2], [0; 2]],
-            flags: u32::from(pair.hidden) << STATE_HIDDEN_SHIFT,
+            hidden: [pair.hidden, 0, 0, 0],
             scale: f16_up(1.0),
             ..StateRecord::default()
         };

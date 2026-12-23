@@ -366,7 +366,6 @@ pub(super) fn write_case(
         ],
         hurt_start: -1e9,
         scale: f16_up(1.0),
-        section: u32::MAX,
         clock_offset: TICK as i32 - age,
         input: if uses_input { slot } else { u32::MAX },
         ..StateRecord::default()

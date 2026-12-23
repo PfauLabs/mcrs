@@ -165,7 +165,6 @@ fn player_arena(pack: &EntityPack, library: &EntityLibrary) -> SlotArena {
             block_light: 15,
             sky_light: 15,
             scale: f16_up(1.0),
-            section: u32::MAX,
             clock_offset: TICK as i32,
             input: u32::MAX,
             ..StateRecord::default()

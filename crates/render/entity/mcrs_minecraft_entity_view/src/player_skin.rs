@@ -61,6 +61,7 @@ pub(crate) fn skin_entry(
     };
     VariantEntry {
         id: 0.0,
+        climate: empty,
         identifier: empty,
         asset,
         model: string_hash(match model {

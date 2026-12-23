@@ -7183,11 +7183,6 @@
     },
     {
       "rule": "unwrap-on-lookup",
-      "key": "mcrs_minecraft_entity_gpu::pig_library",
-      "fingerprint": "8535482286477ae1"
-    },
-    {
-      "rule": "unwrap-on-lookup",
       "key": "mcrs_minecraft_update::block_entity_assets::collapse_number_arrays",
       "fingerprint": "9cf5ffd671239aef"
     }

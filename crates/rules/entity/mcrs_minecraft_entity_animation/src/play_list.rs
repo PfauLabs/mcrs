@@ -1,9 +1,9 @@
-use mcrs_molang::{Expression, QuerySlot, VariableSlot};
+use mcrs_molang::{Expression, QuerySlot, Value, VariableSlot};
 use mcrs_molang_vm::{QueryValues, RandomStream, ScalarVm, Subject, Variables};
 
 use crate::clip::{Clip, TimeUpdate};
 use crate::controller::{Controller, Fade, Running};
-use crate::entity_query::EntityQuery;
+use crate::entity_query::QuerySource;
 use crate::instance::{Instance, Phase, Step};
 use crate::play_tree::{ControllerInstance, PlayEntry};
 use crate::rig::{Evaluation, Rig};
@@ -106,6 +106,23 @@ impl Playback {
         number(self.variables.get(slot)?)
     }
 
+    pub(crate) fn evaluate(
+        &mut self,
+        vm: &mut ScalarVm,
+        expression: &Expression,
+        queries: &QueryValues,
+    ) -> Value {
+        vm.evaluate(
+            expression,
+            &mut Subject {
+                variables: &mut self.variables,
+                queries,
+                this: 0.0,
+                random: None,
+            },
+        )
+    }
+
     pub(crate) fn query_number(&self, slot: QuerySlot) -> Option<f32> {
         number(self.queries.get(slot)?)
     }
@@ -156,12 +173,7 @@ impl Playback {
         }
     }
 
-    pub(crate) fn begin_frame(
-        &mut self,
-        rig: &Rig,
-        clock: f32,
-        mut source: impl FnMut(EntityQuery) -> Option<u64>,
-    ) {
+    pub(crate) fn begin_frame(&mut self, rig: &Rig, clock: f32, source: &impl QuerySource) {
         self.delta_time = self
             .previous_clock
             .map_or(0.0, |previous| (clock - previous) / 20.0);
@@ -169,7 +181,14 @@ impl Playback {
         self.clock = clock;
         self.unsettled = false;
         for host in &rig.queries.host {
-            self.set_query(host.slot, source(host.query));
+            self.set_query(host.slot, source.query(host.query).map(Value::to_raw));
+        }
+        for engine in &rig.engine {
+            let value = source
+                .engine_variable(engine.variable)
+                .unwrap_or(engine.variable.default_value());
+            self.variables
+                .set(engine.slot, Some(u64::from(value.to_bits())));
         }
         self.set_number(rig.queries.delta_time, self.delta_time);
         self.set_number(rig.queries.anim_time, 0.0);
@@ -506,6 +525,23 @@ impl Playback {
         let Evaluation::OnChange { queries, variables } = evaluation else {
             return true;
         };
+        self.values_changed(queries, variables, cache)
+    }
+
+    pub(crate) fn variables_changed(
+        &self,
+        variables: &[VariableSlot],
+        cache: &mut ScriptCache,
+    ) -> bool {
+        self.values_changed(&[], variables, cache)
+    }
+
+    fn values_changed(
+        &self,
+        queries: &[QuerySlot],
+        variables: &[VariableSlot],
+        cache: &mut ScriptCache,
+    ) -> bool {
         let inputs = queries
             .iter()
             .map(|slot| self.queries.get(*slot))

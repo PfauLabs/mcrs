@@ -7,10 +7,17 @@ use mcrs_minecraft_resource::{RegistryValue, ResourceLocation, ResourceLocationB
 use mcrs_minecraft_variant_file::variant::{FrogVariantFile, PigVariantFile};
 use mcrs_molang::string_hash;
 
+use crate::climate::Climate;
 use crate::frame_queries::VariantEntry;
 use crate::variants::{VariantInfo, VariantKey, Variants};
 
 pub(crate) trait VariantSource: RegistryValue + 'static {
+    fn climate(&self, identifier: &str) -> Option<Climate>;
+
+    fn number(_climate: Climate) -> f32 {
+        0.0
+    }
+
     fn asset(&self) -> &ResourceLocationBuf;
 
     fn baby_asset(&self) -> Option<&ResourceLocationBuf> {
@@ -23,6 +30,12 @@ pub(crate) trait VariantSource: RegistryValue + 'static {
 }
 
 impl VariantSource for PigVariantFile {
+    fn climate(&self, identifier: &str) -> Option<Climate> {
+        let climate = Climate::of_built_in("pig", identifier, self.asset_id.as_str())?;
+        (self.baby_asset_id.as_str().strip_suffix("_baby") == Some(self.asset_id.as_str()))
+            .then_some(climate)
+    }
+
     fn asset(&self) -> &ResourceLocationBuf {
         &self.asset_id
     }
@@ -40,6 +53,14 @@ impl VariantSource for PigVariantFile {
 }
 
 impl VariantSource for FrogVariantFile {
+    fn climate(&self, identifier: &str) -> Option<Climate> {
+        Climate::of_built_in("frog", identifier, self.asset_id.as_str())
+    }
+
+    fn number(climate: Climate) -> f32 {
+        climate.frog_number()
+    }
+
     fn asset(&self) -> &ResourceLocationBuf {
         &self.asset_id
     }
@@ -77,10 +98,13 @@ fn add_variants<V: VariantSource>(
     for (id, identifier, entry) in entries.iter() {
         let asset = entry.asset().to_string();
         let baby_asset = entry.baby_asset().map(ToString::to_string);
+        let identifier = identifier.to_string();
+        let climate = entry.climate(&identifier).unwrap_or(Climate::Temperate);
         let info = VariantInfo {
             adult: VariantEntry {
-                id: f32::from(id.number()),
-                identifier: string_hash(&identifier.to_string()),
+                id: V::number(climate),
+                climate: climate.hash(),
+                identifier: string_hash(&identifier),
                 asset: string_hash(&asset),
                 model: string_hash(entry.model()),
             },

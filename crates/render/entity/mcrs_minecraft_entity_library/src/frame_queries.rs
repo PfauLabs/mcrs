@@ -1,4 +1,6 @@
-use mcrs_minecraft_entity_animation::{EntityProperties, EntityQuery, QuerySource};
+use mcrs_minecraft_entity_animation::{
+    EngineVariable, EntityProperties, EntityQuery, PropertyId, QuerySource,
+};
 use mcrs_minecraft_entity_visual_frame::{FrameValues, TICKS_PER_SECOND};
 use mcrs_minecraft_pose::Pose;
 use mcrs_molang::{Value, string_hash};
@@ -6,6 +8,7 @@ use mcrs_molang::{Value, string_hash};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VariantEntry {
     pub id: f32,
+    pub climate: u64,
     pub identifier: u64,
     pub asset: u64,
     pub model: u64,
@@ -18,10 +21,19 @@ pub struct FrameQueries<'a> {
     pub time_of_day: f32,
     pub in_water: bool,
     pub properties: Option<&'a EntityProperties>,
+    pub climate: Option<PropertyId>,
     pub age: Option<u32>,
 }
 
 impl FrameQueries<'_> {
+    fn climate(&self, id: PropertyId) -> Option<Value> {
+        let held = self.properties.is_some_and(|held| held.has(id));
+        (self.climate == Some(id) && !held)
+            .then_some(self.variant)
+            .flatten()
+            .map(|entry| Value::String(entry.climate))
+    }
+
     fn flag(value: bool) -> Value {
         Value::Number(if value { 1.0 } else { 0.0 })
     }
@@ -84,19 +96,83 @@ impl QuerySource for FrameQueries<'_> {
             }
             EntityQuery::BedYRotation => Value::Number(frame.bed_y_rotation),
             EntityQuery::HasBed => Self::flag(frame.has_bed),
-            EntityQuery::Property(id) => self.properties.map_or_else(
-                || id.default_value(),
-                |properties| properties.at_frame(id, self.age, frame.partial_tick),
-            ),
-            EntityQuery::HasProperty(id) => Self::flag(
-                self.properties
-                    .zip(id)
-                    .is_some_and(|(properties, id)| properties.has(id)),
-            ),
+            EntityQuery::SleepRotation => Value::Number(frame.sleep_rotation),
+            EntityQuery::PositionDelta(axis) => {
+                let delta = frame.position_delta.to_array();
+                let axis = axis.and_then(|axis| delta.get(usize::from(axis)));
+                Value::Number(axis.map_or(0.0, |delta| *delta as f32))
+            }
+            EntityQuery::IsSleeping => Self::flag(frame.pose == Pose::Sleeping),
+            EntityQuery::IsCrawling => Self::flag(frame.pose == Pose::Swimming && !frame.swimming),
+            EntityQuery::IsGliding => Self::flag(frame.fall_flying),
+            EntityQuery::IsCroaking => Self::flag(frame.pose == Pose::Croaking),
+            EntityQuery::IsEatingMob => Self::flag(frame.pose == Pose::UsingTongue),
+            EntityQuery::IsJumpGoalJumping => Self::flag(frame.pose == Pose::LongJumping),
+            EntityQuery::Property(id) => self.climate(id).unwrap_or_else(|| {
+                self.properties.map_or_else(
+                    || id.default_value(),
+                    |properties| properties.at_frame(id, self.age, frame.partial_tick),
+                )
+            }),
+            EntityQuery::HasProperty(id) => Self::flag(id.is_some_and(|id| {
+                self.climate(id).is_some() || self.properties.is_some_and(|held| held.has(id))
+            })),
             _ => Value::Number(0.0),
         };
         Some(value)
     }
+
+    fn engine_variable(&self, variable: EngineVariable) -> Option<f32> {
+        let frame = self.frame;
+        match variable {
+            EngineVariable::GlidingSpeedValue => frame
+                .fall_flying
+                .then(|| gliding_speed_value(frame.tick_velocity_length_squared)),
+            EngineVariable::SwimAmount => (!frame.fall_flying).then_some(frame.swim_amount),
+            EngineVariable::DamageNearbyMobs => frame.spin_attacking.then_some(1.0),
+            EngineVariable::PlayerXRotation => Some(frame.pitch),
+            _ => None,
+        }
+    }
+}
+
+const GLIDING_SPEED_SQUARED: f64 = 0.2;
+
+fn gliding_speed_value(speed_squared: f64) -> f32 {
+    (speed_squared / GLIDING_SPEED_SQUARED).powi(3).max(1.0) as f32
+}
+
+pub(crate) const fn follows_layer_change(query: EntityQuery) -> bool {
+    matches!(
+        query,
+        EntityQuery::IsBaby
+            | EntityQuery::IsAlive
+            | EntityQuery::Variant
+            | EntityQuery::VariantIdentifier
+            | EntityQuery::VariantAsset
+            | EntityQuery::VariantModel
+            | EntityQuery::ModelScale
+            | EntityQuery::IsSaddled
+            | EntityQuery::Pose
+            | EntityQuery::IsOnFire
+            | EntityQuery::IsSneaking
+            | EntityQuery::IsSprinting
+            | EntityQuery::IsSwimming
+            | EntityQuery::IsInvisible
+            | EntityQuery::IsFallFlying
+            | EntityQuery::IsSpinAttacking
+            | EntityQuery::IsUsingItem
+            | EntityQuery::IsSleeping
+            | EntityQuery::IsCrawling
+            | EntityQuery::IsGliding
+            | EntityQuery::IsCroaking
+            | EntityQuery::IsEatingMob
+            | EntityQuery::IsJumpGoalJumping
+            | EntityQuery::IsRiding
+            | EntityQuery::HasRider
+            | EntityQuery::Property(_)
+            | EntityQuery::HasProperty(_)
+    )
 }
 
 const POSES: [(Pose, &str); 18] = [

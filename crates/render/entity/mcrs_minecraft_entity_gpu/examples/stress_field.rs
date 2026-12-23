@@ -42,16 +42,20 @@ use glam::camera::rh::proj::directx;
 use glam::camera::rh::view;
 use glam::{Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery};
 use mcrs_minecraft_entity_gpu::{
     ComputePass, EntityFrameCounts, EntityGpu, FULL_RIG_CAP, FrameUniform, HeightThreshold,
-    PassQueries, RigBuffer,
+    PassQueries, RigBuffer, fitting_capacities,
 };
 use mcrs_minecraft_entity_library::{
-    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage,
-    TickRecord, f16_up,
+    CULL_VALID, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage, TickRecord,
+    f16_up,
 };
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
+use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_minecraft_render_format::FrameView;
+use mcrs_molang::Value;
+use mcrs_molang_vm::ScalarVm;
 
 const SIDE: i32 = 316;
 const WIDTH: u32 = 2560;
@@ -104,13 +108,7 @@ fn record(pig: &Pig) -> TickRecord {
 }
 
 /// The pigs of the field, one on each block, with their slot records.
-fn spawn(
-    definition: u16,
-    body: u16,
-    saddle: u16,
-    tick: u32,
-    seed: &mut u64,
-) -> (SlotArena, Vec<Pig>) {
+fn spawn(library: &PigLibrary, tick: u32, seed: &mut u64) -> (SlotArena, Vec<Pig>) {
     let mut arena = SlotArena::new();
     let mut pigs = Vec::new();
     for x in 0..SIDE {
@@ -140,14 +138,18 @@ fn spawn(
             arena.write_state(
                 slot,
                 StateRecord {
-                    definition,
+                    definition: library.definition,
                     layer_mask: if saddled { 3 } else { 1 },
-                    layers: [[body, 0], [saddle, 1], [0; 2], [0; 2]],
+                    layers: if saddled {
+                        [[library.model, 1], [library.model, 0], [0; 2], [0; 2]]
+                    } else {
+                        [[library.model, 0], [0; 2], [0; 2], [0; 2]]
+                    },
+                    hidden: [if saddled { library.saddle_hidden } else { 0 }, 0, 0, 0],
                     hurt_start: -1e9,
                     scale: f16_up(1.0),
                     block_light: 15,
                     sky_light: 15,
-                    section: u32::MAX,
                     clock_offset: 0,
                     input: u32::MAX,
                     ..StateRecord::default()
@@ -438,24 +440,36 @@ fn report(measured: &mut Measurements) {
     );
 }
 
-/// The library of the pack with two opaque textures, the pig definition and its body and
-/// saddle models.
-fn pig_library(pack: &EntityPack) -> (EntityLibrary, u16, u16, u16) {
+/// The library of the pack with two opaque textures, the pig definition, its adult model and
+/// the bones that the saddle layer hides.
+struct PigLibrary {
+    library: EntityLibrary,
+    definition: u16,
+    model: u16,
+    saddle_hidden: u16,
+}
+
+fn pig_library(pack: &EntityPack) -> PigLibrary {
     let (definition, pig_entity) = pack.entity("minecraft:pig").unwrap();
     let textures = [texture("test:pig", 64), texture("test:saddle", 64)];
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
     let tables = &library.definitions[definition];
-    let model = |identifier: &str| {
-        let short = pig_entity
-            .resources
-            .geometries
-            .iter()
-            .position(|(_, id)| id == identifier)
-            .unwrap();
-        tables.models[short].unwrap()
-    };
-    let (body, saddle) = (model("geometry.pig"), model("geometry.pig.saddle"));
-    (library, definition as u16, body, saddle)
+    let choices = pig_entity.controllers.evaluate(
+        &mut ScalarVm::new(),
+        &mut EntityAnimation::new(&pig_entity.rig, 0),
+        |query| match query {
+            RenderQuery::Entity(EntityQuery::IsSaddled) => Some(Value::Number(1.0)),
+            _ => None,
+        },
+    );
+    let model = tables.models[choices[0].geometry].unwrap();
+    let saddle_hidden = tables.hidden_mask(&choices[0]);
+    PigLibrary {
+        definition: definition as u16,
+        model,
+        saddle_hidden,
+        library,
+    }
 }
 
 fn median(values: &mut [f64]) -> f64 {
@@ -471,13 +485,15 @@ fn main() {
     let gpu = support::Gpu::new().expect("an adapter");
     println!("adapter: {}", gpu.name);
     let pack = support::pack();
-    let (library, definition, body, saddle) = pig_library(&pack);
+    let pigs_library = pig_library(&pack);
+    let library = &pigs_library.library;
 
     let mut seed = 0x5eed_u64;
     let mut tick = 1u32;
-    let (mut arena, mut pigs) = spawn(definition, body, saddle, tick, &mut seed);
-    let capacities = Capacities::for_cap(&library, FULL_RIG_CAP);
-    let mut entity_gpu = gpu.entity_gpu(&library, capacities, arena.capacity());
+    let (mut arena, mut pigs) = spawn(&pigs_library, tick, &mut seed);
+    let capacities = fitting_capacities(library, FULL_RIG_CAP, &gpu.device.limits()).unwrap();
+    println!("full rig cap: {}", capacities.full_rigs);
+    let mut entity_gpu = gpu.entity_gpu(library, capacities, arena.capacity());
     let targets = gbuffer(&gpu.device);
     let frame_view = camera();
     let heater = Heater::new(&gpu.device);
@@ -532,7 +548,7 @@ fn main() {
             eprintln!("{error}");
         }
         if let Some(counts) = taken.counts {
-            threshold.update(counts.full_rigs, FULL_RIG_CAP);
+            threshold.update(counts.full_rigs, capacities.full_rigs);
         }
         let uniform = FrameUniform {
             height_threshold: threshold.pixels(),
