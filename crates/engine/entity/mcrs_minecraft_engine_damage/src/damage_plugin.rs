@@ -78,6 +78,10 @@ impl Plugin for HurtTimerCountPlugin {
                 .in_set(DamageSet::PlayerTick),
         );
         app.configure_sets(FixedUpdate, DamageSet::PlayerTick.in_set(GameTickSystems));
+        app.configure_sets(
+            FixedUpdate,
+            (DamageSet::Count, MotionPass, DamageSet::PlayerTick).chain(),
+        );
         app.add_systems(
             FixedUpdate,
             (
@@ -135,8 +139,7 @@ impl Plugin for DamagePlugin {
             FixedUpdate,
             DamageSet::Count
                 .after(DamageSet::PacketReport)
-                .before(TickSet::Simulate)
-                .before(MotionPass),
+                .before(TickSet::Simulate),
         );
         app.configure_sets(
             FixedUpdate,

@@ -30,12 +30,13 @@ use mcrs_minecraft_client_column::AIR;
 use mcrs_minecraft_client_column_cache::{BlockPredictions, ColumnStore};
 use mcrs_minecraft_client_player::{LocalMotion, LocalPlayerTick, PermissionLevel};
 use mcrs_minecraft_client_session::LocalPlayer;
-use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target::{BlockHit, Reach, Target};
 use mcrs_minecraft_client_world::frame_target::{Pickable, Targets, pick};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
+use mcrs_minecraft_client_world::{EyeInWaterSystems, GuiTick};
+use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item_equipment::PiercingWeapon;
 
 const BREAK_DELAY: u8 = 5;
@@ -64,7 +65,11 @@ impl Plugin for BlockBreakingPlugin {
             .init_resource::<ScriptedInput>()
             .add_systems(
                 FixedUpdate,
-                attack.after(SendSelectedSlot).before(LocalPlayerTick),
+                attack
+                    .after(SendSelectedSlot)
+                    .after(InventoryClientSet::Send)
+                    .before(EyeInWaterSystems)
+                    .before(LocalPlayerTick),
             );
     }
 }

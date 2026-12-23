@@ -10,6 +10,7 @@ use crate::chunk_map::ChunkMap;
 use crate::debug_displayer::DebugScreenDisplayer;
 use crate::debug_overlay_plugin::DebugOverlayPlugin;
 use crate::light_levels::LightLevels;
+use mcrs_minecraft_client_column_cache::ClientTerrainSet;
 use mcrs_minecraft_gui_scene::{DebugChordSystems, DebugOverlay};
 
 #[derive(Resource, Clone, Copy, Default, ExtractResource)]
@@ -131,8 +132,8 @@ impl Plugin for DebugScreenPlugin {
                 Update,
                 (
                     DebugScreenSet::Clear,
-                    DebugScreenSet::Collect,
-                    DebugScreenSet::Render,
+                    DebugScreenSet::Collect.after(ClientTerrainSet::Settle),
+                    DebugScreenSet::Render.before(crate::chunk_map::ChunkMapSystems),
                 )
                     .chain()
                     .run_if(refresh_active),

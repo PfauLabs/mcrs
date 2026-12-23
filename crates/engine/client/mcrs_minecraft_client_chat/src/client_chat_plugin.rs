@@ -12,6 +12,7 @@ use crate::chat_history::{self, CommandHistoryFile};
 use crate::chat_packets;
 use crate::title_packets::{self, TitleTextChanged, Titles};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
+use mcrs_minecraft_client_world::client_world_plugin::ClientWorldSend;
 
 pub struct ClientChatPlugin {
     pub command_history: Option<PathBuf>,
@@ -60,7 +61,9 @@ impl Plugin for ClientChatPlugin {
                         .in_set(ChatLogSystems)
                         .before(SessionSet::Clear)
                         .run_if(chat_arrived),
-                    request_suggestions.run_if(any_match_filter::<Changed<ChatScreen>>),
+                    request_suggestions
+                        .run_if(any_match_filter::<Changed<ChatScreen>>)
+                        .after(ClientWorldSend),
                 )
                     .after(ClientNetworkSystems::Receive)
                     .before(ClientNetworkSystems::Flush),

@@ -19,10 +19,10 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use crate::attribute_packets;
 use crate::player_loading;
 use crate::walk::walk;
-use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_column_cache::{ClientTerrainSet, ColumnStore};
 use mcrs_minecraft_client_player::{
     LastSentInput, LastSentMovement, LocalMotion, LocalPlayerTick, LookOverride, MovePacket,
-    MovementInput, PlayerLoad, PositionOverride, PreviousPosition, Sprint,
+    MovementInput, PlayerLoad, PositionOverride, PreviousPosition, SendMovement, Sprint,
     capture_previous_position, write_motion_inputs,
 };
 use mcrs_minecraft_client_session::{
@@ -30,6 +30,10 @@ use mcrs_minecraft_client_session::{
 };
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
+use mcrs_minecraft_inventory_input::InventoryClientSet;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TeleportSystems;
 
 pub struct LocalPlayerPlugin;
 
@@ -48,6 +52,10 @@ impl Plugin for LocalPlayerPlugin {
             .add_observer(attribute_packets::on_update_attributes)
             .add_observer(player_loading::start_load)
             .add_observer(player_loading::on_game_event)
+            .configure_sets(
+                FixedUpdate,
+                InventoryClientSet::Send.before(LocalPlayerTick),
+            )
             .add_systems(
                 FixedUpdate,
                 (
@@ -68,13 +76,15 @@ impl Plugin for LocalPlayerPlugin {
                     )
                         .chain()
                         .in_set(LocalPlayerTick),
-                    send_movement.after(LocalPlayerTick),
+                    send_movement.in_set(SendMovement).after(LocalPlayerTick),
                 ),
             )
             .add_systems(
                 Update,
                 accept_teleports
+                    .in_set(TeleportSystems)
                     .after(ClientNetworkSystems::Receive)
+                    .before(ClientTerrainSet::Settle)
                     .before(ClientNetworkSystems::Flush),
             );
     }

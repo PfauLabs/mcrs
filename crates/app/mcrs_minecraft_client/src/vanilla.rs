@@ -11,6 +11,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use mcrs_engine_link::{Stage, Step, TaskEnd, TaskId, TaskOutcome};
 use mcrs_minecraft_client_jar::{self as client_jar, Files, IndexLayer, Stepped, is_resource};
+use mcrs_minecraft_client_sky::SkyTextureSystems;
 
 use mcrs_minecraft_font::{ClientLanguage, Font, FontError, FontOptions, ImageSource, Span};
 use mcrs_minecraft_gui_atlas::inflate_zip;
@@ -441,7 +442,9 @@ impl Plugin for VanillaAssetsPlugin {
                 (
                     poll_fetch.run_if(resource_exists::<Fetch>),
                     (
-                        load_font.run_if(not(resource_exists::<LoadingFont>)),
+                        load_font
+                            .run_if(not(resource_exists::<LoadingFont>))
+                            .before(SkyTextureSystems),
                         draw_progress,
                     )
                         .chain()

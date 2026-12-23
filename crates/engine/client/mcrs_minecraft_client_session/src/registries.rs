@@ -121,7 +121,9 @@ impl Plugin for ClientRegistriesPlugin {
             .add_observer(replace_server_tags)
             .add_systems(
                 First,
-                insert_pending_blocks.run_if(resource_exists::<PendingBlocks>),
+                insert_pending_blocks
+                    .run_if(resource_exists::<PendingBlocks>)
+                    .after(bevy::ecs::message::MessageUpdateSystems),
             )
             .configure_sets(
                 Update,

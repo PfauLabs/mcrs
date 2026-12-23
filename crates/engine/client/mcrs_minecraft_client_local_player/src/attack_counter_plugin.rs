@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_inventory_input::HandInput;
+use mcrs_minecraft_inventory_input::{HandInput, InventoryClientSet};
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_player_holders::HandAction;
 
@@ -28,6 +28,7 @@ impl Plugin for AttackCounterPlugin {
                 (
                     reset_on_drop
                         .run_if(on_message::<HandInput>)
+                        .in_set(InventoryClientSet::Predict)
                         .before(LocalPlayerTick),
                     reset_on_main_hand_change.after(LocalPlayerTick),
                 ),

@@ -11,6 +11,7 @@ mod local_world;
 mod menus;
 #[cfg(not(target_family = "wasm"))]
 mod offscreen;
+mod schedule_ambiguity;
 mod session;
 mod sky;
 #[cfg(feature = "singleplayer")]

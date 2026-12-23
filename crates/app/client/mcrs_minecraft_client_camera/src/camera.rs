@@ -70,16 +70,18 @@ impl Plugin for CameraPlugin {
                     discard_perspective_presses
                         .run_if(presses_counted)
                         .run_if(resource_equals(CursorFocus::Interface)),
-                ),
+                )
+                    .chain(),
             )
             .add_systems(
                 FixedUpdate,
                 (
                     apply_perspective_presses.run_if(presses_counted),
                     tick_camera,
-                    tick_underwater_vision.after(EyeInWaterSystems),
+                    tick_underwater_vision,
                 )
                     .chain()
+                    .after(EyeInWaterSystems)
                     .before(LocalPlayerTick),
             )
             .add_systems(

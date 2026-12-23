@@ -42,23 +42,19 @@ impl Plugin for DebugOverlayPlugin {
             .add_systems(
                 Update,
                 (
-                    reload_chunks_chord
-                        .run_if(on_message::<DebugChordPressed>)
-                        .in_set(DebugChordSystems::Handle),
-                    clear_chat_chord
-                        .run_if(on_message::<DebugChordPressed>)
-                        .in_set(DebugChordSystems::Handle),
-                    toggle_advanced_tooltips
-                        .run_if(
+                    (
+                        reload_chunks_chord.run_if(on_message::<DebugChordPressed>),
+                        clear_chat_chord.run_if(on_message::<DebugChordPressed>),
+                        toggle_advanced_tooltips.run_if(
                             on_message::<DebugChordPressed>
                                 .and_then(resource_exists::<ClientOptions>),
-                        )
-                        .in_set(DebugChordSystems::Handle),
-                    toggle_pause_on_lost_focus
-                        .run_if(
+                        ),
+                        toggle_pause_on_lost_focus.run_if(
                             on_message::<DebugChordPressed>
                                 .and_then(resource_exists::<ClientOptions>),
-                        )
+                        ),
+                    )
+                        .chain()
                         .in_set(DebugChordSystems::Handle),
                     toggle_overlay
                         .run_if(input_just_released(DEBUG_MODIFIER))

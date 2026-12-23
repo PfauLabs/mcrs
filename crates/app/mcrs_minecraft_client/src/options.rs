@@ -6,7 +6,7 @@ use mcrs_minecraft_client_chat::{Chat, ChatOptions};
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_gui_options::MenuOptionsSystems;
-use mcrs_minecraft_gui_scene::GuiConfig;
+use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerSystems};
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render_frame::{Brightness, ImprovedFog, ImprovedTransparency};
 
@@ -27,13 +27,15 @@ impl Plugin for ClientOptionsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(self.options)
             .insert_resource(requested_view_distance(&self.options))
-            .insert_resource(GuiScaleOverride(self.gui_scale))
-            .add_systems(
-                PreUpdate,
-                project_options
-                    .after(MenuOptionsSystems)
-                    .run_if(resource_changed::<ClientOptions>),
-            );
+            .insert_resource(GuiScaleOverride(self.gui_scale));
+        #[cfg(target_family = "wasm")]
+        app.add_systems(
+            PreUpdate,
+            project_options
+                .after(MenuOptionsSystems)
+                .after(GuiPointerSystems)
+                .run_if(resource_changed::<ClientOptions>),
+        );
         #[cfg(not(target_family = "wasm"))]
         {
             use bevy::window::{PrimaryWindow, WindowResized};
@@ -58,10 +60,14 @@ impl Plugin for ClientOptionsPlugin {
                                     .or_else(watched()),
                             ),
                         ),
-                        project_window_options.run_if(resource_changed::<ClientOptions>),
+                        (
+                            project_options.run_if(resource_changed::<ClientOptions>),
+                            project_window_options.run_if(resource_changed::<ClientOptions>),
+                        ),
                     )
                         .chain()
-                        .after(MenuOptionsSystems),
+                        .after(MenuOptionsSystems)
+                        .after(GuiPointerSystems),
                 );
         }
         #[cfg(not(target_family = "wasm"))]

@@ -8,6 +8,7 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 
 use mcrs_minecraft_client_camera::CursorFocus;
+use mcrs_minecraft_client_local_player::local_player_plugin::TeleportSystems;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::LocalPlayer;
@@ -17,8 +18,9 @@ use mcrs_minecraft_client_world::wheel_input::{WheelInput, WheelInputSet, WheelN
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds};
 use mcrs_minecraft_gui_container::click_state::notches_per_unit;
 use mcrs_minecraft_gui_container::item_key_codes;
+use mcrs_minecraft_gui_debug::DebugScreenSet;
 use mcrs_minecraft_gui_in_world::PausePlugin;
-use mcrs_minecraft_gui_scene::{DEBUG_MODIFIER, DebugChordKeys};
+use mcrs_minecraft_gui_scene::{DEBUG_MODIFIER, DebugChordKeys, DebugChordSystems};
 use mcrs_minecraft_gui_screen::ScreenStack;
 
 const FLY_SPEED_PER_NOTCH: f32 = 0.005;
@@ -61,13 +63,23 @@ impl Plugin for ClientInputPlugin {
                         .run_if(wheel_has_notches),
                 ),
             )
-            .add_systems(Update, (apply_mouse_look, grab_cursor_on_click).chain());
+            .add_systems(
+                Update,
+                (apply_mouse_look, grab_cursor_on_click)
+                    .chain()
+                    .after(DebugChordSystems::Handle)
+                    .after(TeleportSystems)
+                    .before(DebugScreenSet::Collect),
+            );
         #[cfg(not(target_family = "wasm"))]
         app.add_systems(
             Update,
-            toggle_fullscreen.run_if(bevy::input::common_conditions::input_just_pressed(
-                KeyCode::F11,
-            )),
+            toggle_fullscreen
+                .run_if(bevy::input::common_conditions::input_just_pressed(
+                    KeyCode::F11,
+                ))
+                .after(DebugChordSystems::Handle)
+                .before(apply_mouse_look),
         );
     }
 

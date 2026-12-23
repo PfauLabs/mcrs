@@ -12,8 +12,14 @@ use crate::wheel_input::{WheelInput, WheelInputSet};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::LocalPlayerTick;
-use mcrs_minecraft_client_session::{LocalPlayer, SessionSet, session_boundary};
+use mcrs_minecraft_client_session::{
+    LocalPlayer, SessionSet, ViewDistanceSystems, session_boundary,
+};
+use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_server_ticking::WorldTicks;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ClientWorldSend;
 
 pub struct ClientWorldPlugin;
 
@@ -68,19 +74,24 @@ impl Plugin for ClientWorldPlugin {
                     .before(LocalPlayerTick),
             )
             .add_systems(PostUpdate, aim_frame.in_set(FrameTargetSystems))
-            .add_systems(
+            .configure_sets(
                 Update,
-                request_respawn::send_respawn_requests
-                    .run_if(on_message::<RequestRespawn>)
-                    .after(ClientNetworkSystems::Receive)
-                    .before(ClientNetworkSystems::Flush),
+                (
+                    ViewDistanceSystems.before(InventoryClientSet::Send),
+                    ClientWorldSend
+                        .after(ClientNetworkSystems::Receive)
+                        .after(InventoryClientSet::Send)
+                        .before(ClientNetworkSystems::Flush),
+                ),
             )
             .add_systems(
                 Update,
-                send_chat
-                    .run_if(on_message::<SendChat>)
-                    .after(ClientNetworkSystems::Receive)
-                    .before(ClientNetworkSystems::Flush),
+                (
+                    request_respawn::send_respawn_requests.run_if(on_message::<RequestRespawn>),
+                    send_chat.run_if(on_message::<SendChat>),
+                )
+                    .chain()
+                    .in_set(ClientWorldSend),
             );
     }
 }

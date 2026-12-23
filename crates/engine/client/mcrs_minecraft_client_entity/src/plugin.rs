@@ -2,9 +2,10 @@ use bevy_app::{App, FixedUpdate, Plugin, PostUpdate, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
-use mcrs_minecraft_client_player::LocalPlayerTick;
+use mcrs_minecraft_client_player::{LocalPlayerTick, SendMovement, write_motion_inputs};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
+use mcrs_minecraft_engine_bus::count_game_tick;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_motion::{Body, BodyRequestPlugin, ViewerMotionPlugin};
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
@@ -48,13 +49,24 @@ impl Plugin for ClientEntityPlugin {
             .add_message::<ColumnChange>()
             .add_message::<EntityDamaged>()
             .add_plugins(EntityTickPlugin::<ColumnStore>::default())
-            .configure_sets(FixedUpdate, MotionPass.after(ClientEntityTick))
-            .configure_sets(FixedUpdate, MotionSteps.in_set(WorldTicks))
+            .configure_sets(
+                FixedUpdate,
+                (
+                    LocalPlayerTick.before(ClientEntityTick),
+                    ClientEntityTick.after(count_game_tick),
+                    MotionPass.after(ClientEntityTick),
+                    MotionSteps.in_set(WorldTicks),
+                ),
+            )
             .add_systems(
                 FixedUpdate,
                 (
-                    tick_velocities
+                    step_orb_turns
                         .after(ClientEntityTick)
+                        .before(MotionPass)
+                        .in_set(ClientEntityMotion),
+                    tick_velocities
+                        .after(step_orb_turns)
                         .in_set(ClientEntityMotion),
                     stir_changed_blocks
                         .run_if(on_message::<ColumnChange>.or_else(tiles_stirred))
@@ -63,22 +75,25 @@ impl Plugin for ClientEntityPlugin {
                         .after(tick_velocities)
                         .run_if(any_with_component::<Riding>),
                     stop_local_passenger
-                        .before(LocalPlayerTick)
+                        .in_set(LocalPlayerTick)
+                        .before(write_motion_inputs)
                         .run_if(any_with_component::<Riding>),
                     seat_local_player
-                        .after(LocalPlayerTick)
-                        .after(ClientEntityTick)
+                        .after(ClientEntityMotion)
+                        .before(SendMovement)
                         .run_if(any_with_component::<Riding>),
-                    step_orb_turns.after(ClientEntityTick).before(MotionPass),
                     (burn_fuses, remove_spent_entities)
                         .chain()
                         .in_set(WorldTicks)
                         .after(MotionPass),
                     project_simulated_positions
+                        .after(LocalPlayerTick)
+                        .after(BodySet::PacketRequests)
                         .before(ClientEntityTick)
                         .in_set(ClientEntityMotion),
                     project_simulated_positions
                         .after(remove_spent_entities)
+                        .after(BodySet::Requests)
                         .in_set(ClientEntityMotion),
                 ),
             )

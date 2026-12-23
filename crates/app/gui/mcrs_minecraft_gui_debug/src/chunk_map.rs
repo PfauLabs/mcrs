@@ -60,6 +60,9 @@ struct ChunkMapHeader;
 #[derive(Component)]
 struct ChunkMapCell(usize);
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ChunkMapSystems;
+
 pub struct ChunkMapPlugin {
     pub visible: bool,
 }
@@ -94,7 +97,7 @@ impl Plugin for ChunkMapPlugin {
                 Update,
                 (
                     toggle.run_if(input_just_pressed(KeyCode::F6)),
-                    render.run_if(
+                    render.in_set(ChunkMapSystems).run_if(
                         resource_changed::<ChunkMap>.or_else(|map: Res<ChunkMap>| map.visible),
                     ),
                 )

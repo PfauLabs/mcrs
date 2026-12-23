@@ -65,6 +65,9 @@ pub struct SkyTextures {
     pub cloud_width: Option<NonZero<u32>>,
 }
 
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SkyTextureSystems;
+
 pub struct SkyPlugin;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -89,7 +92,9 @@ impl Plugin for SkyPlugin {
             .add_plugins(SkyRenderPlugin)
             .add_systems(
                 Update,
-                load_sky_textures.run_if(resource_added::<ActiveResourceSet>),
+                load_sky_textures
+                    .in_set(SkyTextureSystems)
+                    .run_if(resource_added::<ActiveResourceSet>),
             )
             .add_systems(
                 Update,

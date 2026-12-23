@@ -1,7 +1,7 @@
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::prelude::{
     Commands, Component, DetectChanges, IntoScheduleConfigs, Local, On, Query, Res, Resource,
-    SystemCondition, resource_exists, resource_exists_and_changed,
+    SystemCondition, SystemSet, resource_exists, resource_exists_and_changed,
 };
 use bevy::math::DVec3;
 use bevy::time::{Real, Time};
@@ -22,6 +22,9 @@ use std::time::Duration;
 
 const SMALLER_VIEW_DISTANCE_WAIT: Duration = Duration::from_millis(600);
 
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ViewDistanceSystems;
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PlayerViewPlugin;
 
@@ -34,6 +37,7 @@ impl Plugin for PlayerViewPlugin {
             .add_systems(
                 Update,
                 send_view_distance
+                    .in_set(ViewDistanceSystems)
                     .after(ClientNetworkSystems::Receive)
                     .before(ClientNetworkSystems::Flush)
                     .run_if(

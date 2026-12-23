@@ -11,11 +11,13 @@ use mcrs_minecraft_network::browser::target_from_query;
 
 use crate::config::{Knobs, TerrainLimits};
 use crate::{ClientPlugins, ClientTerrainPlugin, CullKeys, vanilla};
+use mcrs_minecraft_client_entity::ClientEntityMotion;
 use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_player::{ClientPlayerPlugin, TICKS_PER_SECOND, player_at};
 use mcrs_minecraft_client_session::ClientRegistriesPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
+use mcrs_minecraft_client_world::frame_target::FrameTargetSystems;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
@@ -145,6 +147,7 @@ pub fn run() {
             });
             app.add_plugins(mcrs_minecraft_client_column_cache::ColumnCachePlugin::default());
             app.add_plugins(mcrs_minecraft_client_entity::ClientEntityPlugin);
+            app.configure_sets(PostUpdate, ClientEntityMotion.before(FrameTargetSystems));
             app.add_plugins(mcrs_minecraft_client_mob_effect::ClientMobEffectPlugin);
         }
         None => {

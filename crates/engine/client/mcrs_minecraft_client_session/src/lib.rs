@@ -21,7 +21,7 @@ pub use joined_game::{CurrentDimension, JoinSettings, JoinedGame, JoinedGamePlug
 pub use player::{LocalPlayer, LocalPlayerSpawned, PlayerSpawn, look_direction};
 pub use player_view::{
     ChunkCacheCenter, ChunkCacheRadius, PendingTeleports, PlayerViewPlugin, RequestedViewDistance,
-    ServerTeleport,
+    ServerTeleport, ViewDistanceSystems,
 };
 pub use receive_error::ReceiveError;
 pub use registries::{
