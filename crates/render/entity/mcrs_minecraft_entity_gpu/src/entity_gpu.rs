@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use wgpu::{
     BindGroup, Buffer, CommandEncoder, ComputePassTimestampWrites, Device, Queue, RenderPass,
 };
@@ -30,6 +32,7 @@ pub struct EntityGpu {
     pipelines: Pipelines,
     arrays: Vec<BindGroup>,
     array_textures: Vec<wgpu::Texture>,
+    skin_variants: Range<u16>,
     variants: Vec<VariantRecord>,
     statics: StaticBuffers,
     slots: SlotBuffers,
@@ -80,6 +83,7 @@ impl EntityGpu {
             pipelines,
             arrays,
             array_textures,
+            skin_variants: library.skin_variants.clone(),
             variants: library.variants.clone(),
             statics,
             slots,
@@ -222,7 +226,10 @@ impl EntityGpu {
             .bake_impostors(&mut self.atlas, device, queue, encoder, shared);
     }
 
-    pub fn write_texels(&self, queue: &Queue, variant: u16, rgba: &[u8]) {
+    pub fn write_skin(&self, queue: &Queue, variant: u16, rgba: &[u8]) {
+        if !self.skin_variants.contains(&variant) {
+            return;
+        }
         let Some(record) = self.variants.get(usize::from(variant)) else {
             return;
         };

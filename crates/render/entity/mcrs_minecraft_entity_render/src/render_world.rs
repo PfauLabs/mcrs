@@ -199,7 +199,7 @@ pub(crate) fn prepare_entities(
     let state = &mut *state;
     for skin in state.pending_skins.drain(..) {
         if let Some(gpu) = &state.gpu {
-            gpu.write_texels(&queue, skin.variant, skin.image.rgba());
+            gpu.write_skin(&queue, skin.variant, skin.image.rgba());
         }
     }
     if let (Some(surface), Some(gpu)) = (figure_surface, state.gpu.as_mut()) {
