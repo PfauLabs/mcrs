@@ -50,6 +50,12 @@ cargo run --release
 cargo run --release -- "<path to a world folder>"
 ```
 
+On x86-64 Linux and Windows the build needs a CPU with AVX2 and FMA, which almost every x86-64 CPU since 2015 has. The binary does not start on an older one. To build for an older CPU, set the flag yourself:
+
+```bash
+RUSTFLAGS="-C target-cpu=x86-64" cargo run --release
+```
+
 The first command generates a world in memory. The second opens a Java Edition save, or creates one if the folder exists but has no saved world settings. An existing save must have the same data version as the game snapshot ({fact('snapshot')}). Saves of other versions do not load, and there are no datafixers.[^388]
 
 ## Join with a vanilla client
