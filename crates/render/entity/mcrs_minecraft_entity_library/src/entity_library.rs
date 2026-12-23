@@ -20,6 +20,7 @@ use crate::pose_program::{PoseProgram, PoseProgramError};
 use crate::records::{HIDEABLE_ENTRIES, MAX_LAYERS};
 
 pub const NO_PALETTE: u16 = u16::MAX;
+pub const CUTOUT_ENTIRE: u8 = 1 << 6;
 pub const MAX_DEFINITIONS: usize = UNIFORM_TABLE_BYTES / size_of::<DefinitionRecord>();
 pub const MAX_ARRAYS: usize = 8;
 const UNIFORM_TABLE_BYTES: usize = 64 * 1024;
@@ -376,7 +377,7 @@ impl EntityLibrary {
                 for (index, cube) in geometry.cubes.iter().enumerate() {
                     let at = cutout_first as usize + model.first_cuboid as usize + index;
                     if let Some(byte) = self.cutout.get_mut(at) {
-                        *byte = cutout_faces(image, cube);
+                        *byte = cutout_mask(image, cube);
                     }
                 }
             }
@@ -478,14 +479,29 @@ fn pad(image: &TextureImage, width: NonZero<u32>, side: NonZero<u32>) -> Vec<u8>
     out
 }
 
-fn cutout_faces(image: &TextureImage, cube: &BakedCube) -> u8 {
-    cube.faces
+fn cutout_mask(image: &TextureImage, cube: &BakedCube) -> u8 {
+    let cutout = cube
+        .faces
         .iter()
-        .filter(|face| has_cutout(image, face.uvs))
-        .fold(0, |mask, face| mask | face.face.mask_bit())
+        .filter(|face| alphas(image, face.uvs).any(is_transparent))
+        .fold(0, |mask, face| mask | face.face.mask_bit());
+    let entire = !image.rgba.is_empty()
+        && cube.faces.iter().all(|face| {
+            let mut alphas = alphas(image, face.uvs).peekable();
+            alphas.peek().is_some() && alphas.all(is_transparent)
+        });
+    if entire {
+        cutout | CUTOUT_ENTIRE
+    } else {
+        cutout
+    }
 }
 
-fn has_cutout(image: &TextureImage, uvs: [glam::Vec2; 4]) -> bool {
+fn is_transparent(alpha: u8) -> bool {
+    f32::from(alpha) / 255.0 < 0.1
+}
+
+fn alphas(image: &TextureImage, uvs: [glam::Vec2; 4]) -> impl Iterator<Item = u8> + '_ {
     let image_width = image.width.get();
     let (width, height) = (image_width as f32, image.height as f32);
     let min = uvs.iter().fold(glam::Vec2::INFINITY, |a, b| a.min(*b));
@@ -494,19 +510,15 @@ fn has_cutout(image: &TextureImage, uvs: [glam::Vec2; 4]) -> bool {
     let y0 = (min.y * height).floor().max(0.0) as u32;
     let x1 = ((max.x * width).ceil() as u32).min(image_width);
     let y1 = ((max.y * height).ceil() as u32).min(image.height);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let alpha = image
+    (y0..y1).flat_map(move |y| {
+        (x0..x1).map(move |x| {
+            image
                 .rgba
                 .get(((y * image_width + x) * 4 + 3) as usize)
                 .copied()
-                .unwrap_or(0);
-            if f32::from(alpha) / 255.0 < 0.1 {
-                return true;
-            }
-        }
-    }
-    false
+                .unwrap_or(0)
+        })
+    })
 }
 
 #[cfg(test)]

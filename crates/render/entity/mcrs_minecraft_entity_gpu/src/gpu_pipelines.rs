@@ -523,9 +523,9 @@ mod tests {
     use crate::gpu_buffers::{COUNTERS_PER_DEFINITION, INSTANCE_BYTES, SLOT_TICKS_BYTES};
     use crate::gpu_layouts as layouts;
     use mcrs_minecraft_entity_library::{
-        CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, DefinitionRecord, EntityPack,
-        NO_PALETTE, STATE_BABY, STATE_DYING, ScatterEntry, StateRecord, TextureImage, TickRecord,
-        VariantRecord,
+        CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CUTOUT_ENTIRE, CullRecord,
+        DefinitionRecord, EntityPack, NO_PALETTE, STATE_BABY, STATE_DYING, ScatterEntry,
+        StateRecord, TextureImage, TickRecord, VariantRecord,
     };
     use mcrs_minecraft_entity_view::SCATTER_FRESH;
 
@@ -586,6 +586,7 @@ mod tests {
             ("NO_PALETTE", i64::from(NO_PALETTE)),
             ("NO_PARENT", i64::from(NO_PARENT)),
             ("BONE_NEVER_RENDER", i64::from(BONE_NEVER_RENDER)),
+            ("CUTOUT_ENTIRE", i64::from(CUTOUT_ENTIRE)),
             ("HURT_TICKS", i64::from(HURT_TICKS)),
             (
                 "SHADE_TABLE_NETHER",

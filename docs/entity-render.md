@@ -405,8 +405,10 @@ and applies the same three rules. Its face records name the face by its position
 order, as for a 32 B cuboid.
 
 The cutout mask depends on the texture. The loader computes it when it loads a texture: one byte
-for each pair of texture and cuboid, with one bit for each face. The `variants` record points to
-the first byte of its texture.
+for each pair of texture and cuboid, with one bit for each face. One more bit says that the
+texture has no visible texel on the whole cuboid. A lane of such a cuboid emits no face. A texture
+with no pixels at load time, such as a player skin, never sets this bit. The `variants` record
+points to the first byte of its texture.
 
 A lane writes its face records in the order of the rules above. The workgroup reserves the face
 records of all its lanes with one scan inside the workgroup and one `atomicAdd` for each texture

@@ -52,7 +52,7 @@ fn faces_camera(placed: Placed, normal: vec3<f32>, centre: vec3<f32>) -> bool {
 
 fn cutout_bits(variant: u32, model: ModelRecord, cuboid: u32) -> u32 {
     let byte = variants[variant].cutout_first + model.first_cuboid + cuboid;
-    return (cutout[byte >> 2u] >> ((byte & 3u) * 8u)) & 0x3fu;
+    return (cutout[byte >> 2u] >> ((byte & 3u) * 8u)) & 0xffu;
 }
 
 fn opposite(face: u32) -> u32 {
@@ -96,13 +96,14 @@ fn expand(
             let bone = bones[found.model.first_bone + bone_index];
             let palette = bone.parent_palette >> 16u;
             let hidden_mask = hidden_bones(state, found.layer);
-            let hidden = (bone.flags & BONE_NEVER_RENDER) != 0u
+            cut = cutout_bits(found.variant, found.model, found.cuboid);
+            let hidden = (cut & CUTOUT_ENTIRE) != 0u
+                || (bone.flags & BONE_NEVER_RENDER) != 0u
                 || (palette < 16u && ((hidden_mask >> palette) & 1u) != 0u);
             if (!hidden) {
                 let placed = compose(instance, found.first_bone + bone_index);
                 let flags = cuboid_flags(cuboid);
                 let face_mask = flags & 0x3fu;
-                cut = cutout_bits(found.variant, found.model, found.cuboid);
                 target_array = texture_array_of(state, found.layer);
                 packed = found.cuboid | (found.layer << 16u);
                 if ((flags & CUBOID_EXPLICIT) != 0u) {

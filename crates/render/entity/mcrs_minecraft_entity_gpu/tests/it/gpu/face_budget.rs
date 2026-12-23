@@ -137,12 +137,20 @@ impl Scene<'_> {
     }
 }
 
-fn texture(side: u32, alpha: u8) -> TextureImage {
+fn opaque(side: u32) -> TextureImage {
     TextureImage {
-        identifier: format!("test:{side}_{alpha}"),
+        identifier: format!("test:opaque_{side}"),
         width: NonZero::new(side).unwrap(),
         height: side,
-        rgba: [255, 255, 255, alpha].repeat((side * side) as usize),
+        rgba: vec![255; (side * side * 4) as usize],
+    }
+}
+
+fn unloaded(side: u32) -> TextureImage {
+    TextureImage {
+        identifier: format!("test:unloaded_{side}"),
+        rgba: Vec::new(),
+        ..opaque(side)
     }
 }
 
@@ -163,10 +171,10 @@ fn a_rig_without_room_for_its_faces_is_no_full_rig_and_the_others_keep_all_faces
         let library = EntityLibrary::build(
             &pack.sources(),
             &[
-                texture(16, 255),
-                texture(16, 0),
-                texture(second_side, 255),
-                texture(second_side, 0),
+                opaque(16),
+                unloaded(16),
+                opaque(second_side),
+                unloaded(second_side),
             ],
             2048,
         );

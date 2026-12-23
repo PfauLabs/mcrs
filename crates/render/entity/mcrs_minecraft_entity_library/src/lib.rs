@@ -18,8 +18,8 @@ pub use climate::{CLIMATE_VARIANT, declare_host_properties, host_properties};
 pub use cpu_inputs::{InputFrame, input_record};
 pub use entity_diagnostic::{EntityDiagnostic, FileProblem, ModelError};
 pub use entity_library::{
-    DefinitionRecord, DefinitionSource, DefinitionTables, DrawnBones, EntityLibrary, MAX_ARRAYS,
-    MAX_DEFINITIONS, NO_PALETTE, TextureArray, TextureImage, VariantRecord,
+    CUTOUT_ENTIRE, DefinitionRecord, DefinitionSource, DefinitionTables, DrawnBones, EntityLibrary,
+    MAX_ARRAYS, MAX_DEFINITIONS, NO_PALETTE, TextureArray, TextureImage, VariantRecord,
 };
 pub use entity_pack::{EntityPack, PackEntity};
 pub use frame_queries::{FrameQueries, VariantEntry, pose_from_name, pose_name};
