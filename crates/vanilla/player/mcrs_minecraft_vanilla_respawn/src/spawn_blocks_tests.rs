@@ -152,6 +152,11 @@ fn spawn_placement_follows_the_column_test_and_the_height_fix() {
             Query::HeightFix { x: 14, y: 10 },
             Some(DVec3::new(14.5, 4.0, 0.5)),
         ),
+        (
+            "a column with no blocks in memory",
+            Query::HeightFix { x: 40, y: 10 },
+            None,
+        ),
     ];
     for (name, query, expected) in cases {
         let found = match query {
@@ -169,7 +174,7 @@ fn spawn_placement_follows_the_column_test_and_the_height_fix() {
                     ocean_floor,
                 },
             ),
-            Query::HeightFix { x, y } => Some(blocks.height_fix(BlockPos::new(x, y, 0))),
+            Query::HeightFix { x, y } => blocks.height_fix(BlockPos::new(x, y, 0)),
         };
         assert_eq!(found, expected, "{name}");
     }

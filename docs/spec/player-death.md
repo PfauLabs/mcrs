@@ -1223,6 +1223,21 @@ empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
 - **Test:** a differential test does not compare a command of the table of PLD-DTH-007 when a
   player is dead. It does not send `change_game_mode` for a dead player.
 
+### PLD-DEV-010: A spawn column with no blocks gives the bottom centre of the world spawn
+
+- **Rule:** PLD-RSP-005 and PLD-RSP-007.
+- **Reference:** the spawn placement always has the blocks of the column of `S`.
+- **Behavior:** the server can hold no blocks of a column, because it cannot read the saved column
+  (`persistence.md`, SAVE-QUARANTINE-002) or because the generation of the column failed. Such a
+  column is not a valid candidate. When no candidate is valid and the column of `S` has no blocks,
+  the result is the bottom centre of `S`. The server does no height fix there. It does not find the
+  position again when the column loads.
+- **Reason:** a height fix without blocks gives the minimum height of the dimension. The player is
+  then inside the terrain when the column loads.
+- **Visible to the client:** yes. The player stands at the world spawn in an empty column.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not use a save with an unreadable column at the world spawn.
+
 ## 12. Unresolved
 
 

@@ -217,7 +217,7 @@ impl SpawnSite<'_, '_> {
             max_y: config.max_y(),
         };
         if mode == GameMode::Adventure {
-            return blocks.height_fix(spawn);
+            return blocks.height_fix(spawn).unwrap_or(centre);
         }
         let radius = self.search_radius();
         square(radius)
@@ -226,7 +226,8 @@ impl SpawnSite<'_, '_> {
                 let z = spawn.z.checked_add(dz)?;
                 blocks.column(x, z, self.heights(index, x, z)?)
             })
-            .unwrap_or_else(|| blocks.height_fix(spawn))
+            .or_else(|| blocks.height_fix(spawn))
+            .unwrap_or(centre)
     }
 
     fn search_radius(&self) -> u32 {

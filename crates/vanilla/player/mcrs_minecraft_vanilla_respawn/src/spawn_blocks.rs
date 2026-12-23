@@ -34,7 +34,8 @@ pub(crate) struct SpawnBlocks<'a, V> {
 
 impl<V: BlockVolume> SpawnBlocks<'_, V> {
     #[must_use]
-    pub(crate) fn height_fix(&self, spawn: BlockPos) -> DVec3 {
+    pub(crate) fn height_fix(&self, spawn: BlockPos) -> Option<DVec3> {
+        self.state(BlockPos::new(spawn.x, self.min_y, spawn.z))?;
         let mut y = spawn.y;
         while y < self.max_y && !self.is_clear(at(spawn.x, y, spawn.z)) {
             y += 1;
@@ -43,7 +44,7 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
         while y > self.min_y && self.is_clear(at(spawn.x, y, spawn.z)) {
             y -= 1;
         }
-        at(spawn.x, y.saturating_add(1), spawn.z)
+        Some(at(spawn.x, y.saturating_add(1), spawn.z))
     }
 
     #[must_use]
