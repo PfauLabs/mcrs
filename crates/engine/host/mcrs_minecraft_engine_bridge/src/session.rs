@@ -1,19 +1,13 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use smallvec::SmallVec;
 
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionPlacement};
-use mcrs_minecraft_engine_shared::InboundPlayerPacket;
-
-#[derive(Component, Default)]
-pub struct PendingInbound(pub SmallVec<[InboundPlayerPacket; 4]>);
 
 #[derive(Bundle)]
 pub struct SessionBundle {
     session: Session,
     placement: SessionPlacement,
-    inbound: PendingInbound,
 }
 
 impl SessionBundle {
@@ -25,7 +19,6 @@ impl SessionBundle {
         Self {
             session: Session(session),
             placement,
-            inbound: PendingInbound::default(),
         }
     }
 }

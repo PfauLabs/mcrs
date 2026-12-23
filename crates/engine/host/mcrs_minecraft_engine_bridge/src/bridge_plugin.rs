@@ -8,7 +8,6 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_session::SessionPlacement;
-use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_engine_tick::messages_pending;
 
 use crate::bridge;
@@ -25,7 +24,6 @@ impl Plugin for BridgePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BridgeTelemetry>();
         app.add_message::<OutboundPlayerPacket>();
-        app.add_message::<InboundPlayerPacket>();
         app.add_observer(bridge::attach_outbound_queue);
         app.add_observer(measure_latency::<configuration::ServerboundKeepAlive>);
         app.add_observer(measure_latency::<game::ServerboundKeepAlive>);
@@ -54,17 +52,12 @@ impl Plugin for BridgePlugin {
 
         app.add_systems(
             Update,
-            (
-                bridge::bridge_inbound_to_channel.run_if(messages_pending::<InboundPlayerPacket>),
-                bridge::forward_pending_inbound.run_if(bridge::inbound_held),
-                online_count::send_online_count
-                    .run_if(
-                        any_match_filter::<Changed<SessionPlacement>>
-                            .or_eager(any_component_removed::<SessionPlacement>),
-                    )
-                    .in_set(HostNoticeSystems::OnlineCount),
-            )
-                .chain(),
+            online_count::send_online_count
+                .run_if(
+                    any_match_filter::<Changed<SessionPlacement>>
+                        .or_eager(any_component_removed::<SessionPlacement>),
+                )
+                .in_set(HostNoticeSystems::OnlineCount),
         );
 
         app.add_plugins(DisconnectProtocolPlugin);

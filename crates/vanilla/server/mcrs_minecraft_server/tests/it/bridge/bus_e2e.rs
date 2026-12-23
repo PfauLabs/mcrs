@@ -4,7 +4,7 @@ use bevy_ecs::prelude::*;
 use bevy_state::prelude::NextState;
 use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_bridge::{DimInputs, SessionBundle, bridge_inbound_to_channel};
+use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::ToDim;
@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
-use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
+use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter};
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_network::Instant;
 
@@ -29,7 +29,6 @@ fn build_app() -> App {
     let mut app = host_app::make_host_app();
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
-    app.add_systems(Update, bridge_inbound_to_channel);
     app
 }
 
@@ -134,28 +133,21 @@ fn inbound_latency_is_zero_host_ticks() {
         sub.add_systems(Update, record_sub_inbound);
     }
 
-    let host_anchor = app.world_mut().spawn_empty().id();
-    let session = app
+    let sent = app
         .world_mut()
-        .resource_mut::<PlayerSessionCounter>()
-        .next();
-    app.world_mut()
-        .entity_mut(host_anchor)
-        .insert(SessionBundle::placed(
-            session,
-            SessionPlacement::new(Place::InDim(label_entity), 0),
-        ));
-
-    app.world_mut()
-        .resource_mut::<Messages<InboundPlayerPacket>>()
-        .write(InboundPlayerPacket {
-            session,
-            id: 0xCAFE,
-            data: Bytes::new(),
-            trigger: None,
-            acknowledged_tick: 0,
-            arrival: Instant::now(),
-        });
+        .resource_mut::<DimInputs>()
+        .send_serverbound(
+            label_entity,
+            InboundPlayerPacket {
+                session: PlayerSession(1),
+                id: 0xCAFE,
+                data: Bytes::new(),
+                trigger: None,
+                acknowledged_tick: 0,
+                arrival: Instant::now(),
+            },
+        );
+    assert!(sent, "the dimension takes the packet");
 
     app.update();
 
@@ -218,19 +210,17 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
 
         let serverbound_results: Vec<_> = (200i32..203)
             .map(|id| {
-                inputs
-                    .try_send_serverbound(
-                        label_entity,
-                        InboundPlayerPacket {
-                            session,
-                            id,
-                            data: Bytes::new(),
-                            trigger: None,
-                            acknowledged_tick: 0,
-                            arrival: Instant::now(),
-                        },
-                    )
-                    .is_ok()
+                inputs.send_serverbound(
+                    label_entity,
+                    InboundPlayerPacket {
+                        session,
+                        id,
+                        data: Bytes::new(),
+                        trigger: None,
+                        acknowledged_tick: 0,
+                        arrival: Instant::now(),
+                    },
+                )
             })
             .collect();
 

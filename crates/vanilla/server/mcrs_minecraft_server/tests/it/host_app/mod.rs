@@ -100,7 +100,6 @@ pub fn make_host_app() -> App {
     app.init_state::<AppState>();
 
     app.add_message::<OutboundPlayerPacket>();
-    app.add_message::<InboundPlayerPacket>();
     app.add_message::<InboundPlayerDespawn>();
     app.init_resource::<SessionAnchors>();
     app.add_schedule(Schedule::new(OutboundFlush));
@@ -367,7 +366,7 @@ impl PlayServer {
             .app
             .world_mut()
             .resource_mut::<DimInputs>()
-            .try_send_serverbound(
+            .send_serverbound(
                 dim,
                 InboundPlayerPacket {
                     session,
@@ -378,7 +377,7 @@ impl PlayServer {
                     arrival,
                 },
             );
-        assert!(sent.is_ok(), "the dimension takes the packet");
+        assert!(sent, "the dimension takes the packet");
     }
 
     pub fn send<P: Packet + Encode>(&mut self, anchor: Entity, packet: &P) -> Vec<PacketPayload> {

@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimSpawnQueue, DimSpawnRe
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn};
+use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 use crate::support;
@@ -36,7 +36,6 @@ fn build_host_app() -> App {
     app.add_plugins(mcrs_minecraft_engine_cells::DimCellsPlugin);
     app.add_plugins(mcrs_minecraft_engine_bridge::DimInputsPlugin);
     app.add_message::<OutboundPlayerPacket>();
-    app.add_message::<InboundPlayerPacket>();
     app.add_message::<InboundPlayerSpawn>();
     app.add_message::<InboundPlayerDespawn>();
 

@@ -40,18 +40,19 @@ impl DimInputs {
         true
     }
 
-    pub fn try_send_serverbound(
-        &mut self,
-        dim: Entity,
-        packet: InboundPlayerPacket,
-    ) -> Result<(), InboundPlayerPacket> {
-        match self.0.get_mut(&dim) {
-            Some(pending) if pending.serverbound.len() < TO_DIM_CAPACITY => {
-                pending.serverbound.push(packet);
-                Ok(())
-            }
-            _ => Err(packet),
-        }
+    #[must_use]
+    pub(crate) fn has_room(&self, dim: Entity) -> bool {
+        self.0
+            .get(&dim)
+            .is_some_and(|pending| pending.serverbound.len() < TO_DIM_CAPACITY)
+    }
+
+    pub fn send_serverbound(&mut self, dim: Entity, packet: InboundPlayerPacket) -> bool {
+        let Some(pending) = self.0.get_mut(&dim) else {
+            return false;
+        };
+        pending.serverbound.push(packet);
+        true
     }
 
     pub fn send_column_requests(

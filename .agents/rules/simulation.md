@@ -72,4 +72,9 @@ detection set to error.
   it in a system of the tick. A server loop publishes no clock for it.
 - **A network timer stops only for a fault of the server.** A state that the peer can hold, such as
   a full inbound queue, does not stop it.
+- **A connection ends when its entity despawns.** Use `try_despawn`. Do not remove
+  `ServerSideConnection`: the entity then stays for the life of the process. The peer or a plugin
+  can end a connection at each moment, so a deferred write to its entity uses `try_insert`.
+- **The queue of the socket is the only queue of unread packets.** A system that cannot accept a
+  packet does not read it. The full queue then holds the peer back.
 - **The type that owns a queue delivers it on drop.** A wrapper does not flush for it.

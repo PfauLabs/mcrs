@@ -5,8 +5,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{
-    HostAnchorRef, OutboundQueue, bridge_inbound_to_channel, bridge_outbound, dispatch_encode,
-    forward_pending_inbound,
+    HostAnchorRef, OutboundQueue, bridge_outbound, dispatch_encode,
 };
 use mcrs_minecraft_engine_connection::InboundPacketRate;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -29,16 +28,7 @@ fn build_join_host_app() -> App {
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.add_message::<InboundPlayerSpawn>();
 
-    app.add_systems(
-        Update,
-        (
-            bridge_inbound_to_channel,
-            forward_pending_inbound,
-            bridge_outbound,
-            dispatch_encode,
-        )
-            .chain(),
-    );
+    app.add_systems(Update, (bridge_outbound, dispatch_encode).chain());
     app.add_plugins(LoginPlugin::offline());
     app.add_plugins(ConfigurationStatePlugin);
 

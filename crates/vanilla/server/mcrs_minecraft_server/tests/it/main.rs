@@ -28,7 +28,6 @@ mod bridge {
     mod bridge_inbound;
     mod bridge_outbound;
     mod bus_e2e;
-    mod channel_overload;
     mod custom_payload;
     mod player_chat_index;
 }

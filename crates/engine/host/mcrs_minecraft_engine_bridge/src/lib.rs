@@ -10,9 +10,8 @@ mod probes;
 mod session;
 
 pub use bridge::{
-    MAX_HELD_SERVERBOUND, OutboundFlush, PendingConnections, attach_outbound_queue, bridge_inbound,
-    bridge_inbound_to_channel, bridge_outbound, dispatch_encode, forward_pending_inbound,
-    run_pending_flush,
+    OutboundFlush, PendingConnections, attach_outbound_queue, bridge_inbound, bridge_outbound,
+    dispatch_encode, run_pending_flush,
 };
 pub use bridge_plugin::BridgePlugin;
 pub use bridge_queue::{OutboundQueue, QueuedPacket};
@@ -20,4 +19,4 @@ pub use dim_inputs::{DimInputs, DimInputsPlugin, TO_DIM_CAPACITY};
 pub use disconnect::{Departing, DisconnectProtocolPlugin};
 pub use latency::Latency;
 pub use probes::Probes;
-pub use session::{HostAnchorRef, PendingInbound, SessionBundle, SessionConnection};
+pub use session::{HostAnchorRef, SessionBundle, SessionConnection};
