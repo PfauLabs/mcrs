@@ -28,7 +28,21 @@ pub(crate) async fn write(page: &mut Page) -> io::Result<()> {
     }
     page.gauge("process_open_fds", "Open file descriptors.")
         .value(open);
+    if let Some(limit) = open_files_limit(&fs::read_to_string("/proc/self/limits").await?) {
+        page.gauge("process_max_fds", "Limit of open file descriptors.")
+            .value(limit);
+    }
     Ok(())
+}
+
+fn open_files_limit(limits: &str) -> Option<u64> {
+    limits
+        .lines()
+        .find_map(|line| line.strip_prefix("Max open files"))?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
 }
 
 fn write_status(page: &mut Page, status: &str) {

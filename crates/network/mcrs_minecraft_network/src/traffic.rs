@@ -5,7 +5,9 @@ use tokio::sync::watch;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Traffic {
     pub received_bytes: u64,
+    pub received_frames: u64,
     pub sent_bytes: u64,
+    pub sent_frames: u64,
     pub framing: Duration,
 }
 

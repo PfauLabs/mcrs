@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use bevy_app::{App, Last, Plugin};
@@ -39,16 +40,11 @@ impl Plugin for ConnectionMetricsPlugin {
 #[derive(Component)]
 struct ConnectedAt(Instant);
 
-#[derive(Resource)]
-struct JoinTimes(Histogram<9>);
+#[derive(Resource, Default)]
+struct JoinTimes(BTreeMap<&'static str, Histogram<9>>);
 
-impl Default for JoinTimes {
-    fn default() -> Self {
-        Self(Histogram::new([
-            0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
-        ]))
-    }
-}
+const JOIN_SECONDS: Histogram<9> =
+    Histogram::new([0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0]);
 
 fn start_join_clock(add: On<Add<ServerSideConnection>>, mut commands: Commands) {
     commands
@@ -58,12 +54,16 @@ fn start_join_clock(add: On<Add<ServerSideConnection>>, mut commands: Commands) 
 
 fn record_join(
     join: On<Join>,
-    connected: Query<&ConnectedAt>,
+    connected: Query<(&ConnectedAt, &ServerSideConnection)>,
     mut times: ResMut<JoinTimes>,
     mut commands: Commands,
 ) {
-    if let Ok(ConnectedAt(at)) = connected.get(join.entity) {
-        times.0.observe(at.elapsed().as_secs_f64());
+    if let Ok((ConnectedAt(at), connection)) = connected.get(join.entity) {
+        times
+            .0
+            .entry(version(connection))
+            .or_insert(JOIN_SECONDS)
+            .observe(at.elapsed().as_secs_f64());
         commands.entity(join.entity).try_remove::<ConnectedAt>();
     }
 }
@@ -71,7 +71,9 @@ fn record_join(
 #[derive(Clone, Copy, Default)]
 struct Totals {
     sent_bytes: u64,
+    sent_frames: u64,
     received_bytes: u64,
+    received_frames: u64,
     framing: Duration,
     writing: Duration,
 }
@@ -79,7 +81,9 @@ struct Totals {
 impl Totals {
     fn add_traffic(&mut self, traffic: Traffic) {
         self.sent_bytes = self.sent_bytes.saturating_add(traffic.sent_bytes);
+        self.sent_frames = self.sent_frames.saturating_add(traffic.sent_frames);
         self.received_bytes = self.received_bytes.saturating_add(traffic.received_bytes);
+        self.received_frames = self.received_frames.saturating_add(traffic.received_frames);
         self.framing = self.framing.saturating_add(traffic.framing);
     }
 
@@ -207,6 +211,20 @@ fn write_connections(
     for row in &*versions {
         received.sample(&[("version", row.version)], row.totals.received_bytes);
     }
+    let mut sent = page.counter(
+        "mcrs_sent_frames_total",
+        "Frames given to the sockets, after the translation to the version of the client.",
+    );
+    for row in &*versions {
+        sent.sample(&[("version", row.version)], row.totals.sent_frames);
+    }
+    let mut received = page.counter(
+        "mcrs_received_frames_total",
+        "Frames read from the sockets, before the translation from the version of the client.",
+    );
+    for row in &*versions {
+        received.sample(&[("version", row.version)], row.totals.received_frames);
+    }
     let mut writing = page.counter(
         "mcrs_packet_write_seconds_total",
         "Time of the server loop to encode and translate the packets of the connections.",
@@ -275,11 +293,13 @@ fn write_latency(
             latency.sample(&[("percentile", name)], f64::from(millis) / 1000.0);
         }
     }
-    page.histogram(
+    let mut joins = page.histogram(
         "mcrs_join_seconds",
-        "Time from the tick that takes the connection until the server gives the player to its dimension.",
-    )
-    .buckets(&[], &times.0);
+        "Time from the tick that takes the connection until the server gives the player to its dimension. The count is the number of joins.",
+    );
+    for (&version, times) in &times.0 {
+        joins.buckets(&[("version", version)], times);
+    }
 }
 
 fn write_ends(

@@ -1,10 +1,10 @@
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, AppExit, Last, Plugin};
+use bevy_app::{App, Last, Plugin};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
 use bevy_ecs::system::{Local, Res, ResMut};
 use mcrs_metrics::Page;
 use tokio::sync::watch;
@@ -29,14 +29,14 @@ pub struct MetricsExporterPlugin {
 impl Plugin for MetricsExporterPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>();
-        app.configure_sets(Last, SnapshotSet.run_if(snapshot_due));
+        app.configure_sets(
+            Last,
+            SnapshotSet.run_if(resource_exists::<Snapshots>.and_then(snapshot_due)),
+        );
         app.configure_sets(Last, CollectMetrics.in_set(SnapshotSet));
         app.add_systems(
             Last,
-            publish_snapshot
-                .run_if(resource_exists::<Snapshots>)
-                .in_set(SnapshotSet)
-                .after(CollectMetrics),
+            publish_snapshot.in_set(SnapshotSet).after(CollectMetrics),
         );
     }
 
@@ -49,10 +49,9 @@ impl Plugin for MetricsExporterPlugin {
             }
             Err(error) => {
                 tracing::error!(
-                    "the metrics endpoint {} did not start: {error}",
+                    "the metrics endpoint {} did not start, the server runs without metrics: {error}",
                     self.address
                 );
-                app.world_mut().write_message(AppExit::error());
             }
         }
     }

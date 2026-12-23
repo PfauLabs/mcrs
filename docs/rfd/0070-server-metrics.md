@@ -49,7 +49,8 @@ problem before a player reported it.
    Each end of a connection has a cause. The hook of `ServerSideConnection` counts it, so no caller
    counts.
 8. **The endpoint is off by default and has no authentication.** `MCRS_METRICS_ADDRESS` turns it on.
-   The operator decides who reaches the address.
+   The operator decides who reaches the address. An endpoint that does not start is an error in the
+   log, and the server runs without metrics.
 
 ## Why there are two crates
 
@@ -73,6 +74,9 @@ problem before a player reported it.
 | A dimension holds too many entities | `mcrs_dimension_minecraft_entities` by `type`, `mcrs_dimension_ecs_entities` |
 | The tick is late | `mcrs_loop_seconds`, `mcrs_dimension_tick_seconds`, `mcrs_skipped_ticks_total` |
 | Columns do not arrive | `mcrs_awaited_columns`, `mcrs_dimension_wanted_columns`, `mcrs_dimension_failed_columns` |
+| The process has no file descriptor for a new player | `process_open_fds` against `process_max_fds` |
+| A client sends many small packets | `mcrs_received_frames_total` against `mcrs_received_bytes_total` |
+| The operator does not know which versions the players use | `mcrs_join_seconds_count` by `version` |
 | Players cannot enter | `mcrs_accepted_connections_total`, `mcrs_disconnects_total` by `cause` |
 | Players lose the connection | `mcrs_disconnects_total` by `cause`, `mcrs_latency_seconds` |
 

@@ -518,6 +518,9 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             }
             Err(error) => return EndReason::Frame(error),
         };
+        count(&traffic, |traffic| {
+            traffic.received_frames = traffic.received_frames.saturating_add(1);
+        });
         sources = sources.saturating_add(1);
         match transform.inbound(&frame, &mut translated, &mut buffers) {
             Ok(Translated::Unchanged) => translated.push(frame),
@@ -855,10 +858,12 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         frames: &mut FrameWriter<T>,
     ) -> Result<(), EndReason> {
         let bytes = frames.unsent_bytes();
+        let made = frames.take_frames();
         let written = in_time(self.stall, frames.write_to(&mut self.sink)).await;
         let sent = bytes.saturating_sub(frames.unsent_bytes());
         count(&self.traffic, |traffic| {
             traffic.sent_bytes = traffic.sent_bytes.saturating_add(sent);
+            traffic.sent_frames = traffic.sent_frames.saturating_add(made);
         });
         written
     }

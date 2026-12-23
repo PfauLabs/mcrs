@@ -464,6 +464,7 @@ pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     transform: T,
     buffers: FrameBuffers<T>,
     closer: Option<Closer>,
+    frames: u64,
 }
 
 impl<T: FrameTransform> FrameWriter<T> {
@@ -479,6 +480,7 @@ impl<T: FrameTransform> FrameWriter<T> {
             transform,
             buffers: FrameBuffers::default(),
             closer: None,
+            frames: 0,
         }
     }
 
@@ -511,6 +513,10 @@ impl<T: FrameTransform> FrameWriter<T> {
 
     pub(crate) fn chunks(&self) -> impl Iterator<Item = &[u8]> {
         self.chunks.iter()
+    }
+
+    pub(crate) fn take_frames(&mut self) -> u64 {
+        mem::take(&mut self.frames)
     }
 
     pub(crate) fn unsent_bytes(&self) -> u64 {
@@ -669,6 +675,7 @@ impl<T: FrameTransform> FrameWriter<T> {
     fn framed(&mut self, appended: Result<(), FrameError>, id: Option<i32>) -> Option<Stop> {
         match appended {
             Ok(()) => {
+                self.frames = self.frames.saturating_add(1);
                 if let Some(id) = id {
                     self.observe(id);
                 }
@@ -712,8 +719,9 @@ impl<T: FrameTransform> FrameWriter<T> {
         let body = self
             .transform
             .connection_packet(state, native, &mut self.buffers.translation);
-        if let Err(error) = self.chunks.append_uncompressed(body, self.compression) {
-            warn!("the disconnect could not be framed: {error:#}");
+        match self.chunks.append_uncompressed(body, self.compression) {
+            Ok(()) => self.frames = self.frames.saturating_add(1),
+            Err(error) => warn!("the disconnect could not be framed: {error:#}"),
         }
     }
 }
