@@ -13,7 +13,8 @@ mod unique_entries;
 mod validate;
 
 pub use bounded::{
-    Bounded, Int, NonNegativeFloat, NonNegativeInt, OutOfRange, PositiveFloat, PositiveInt,
+    Bounded, Int, NonNegativeFloat, NonNegativeInt, NotNonNegative, NotPositive, OutOfRange,
+    PositiveFloat, PositiveInt,
 };
 pub use bounded_string::{BoundedString, OwnedStringTooLong, StringTooLong};
 pub use color::{ArgbInt, HexRgb, RgbInt};

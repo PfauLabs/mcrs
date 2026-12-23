@@ -9,7 +9,7 @@ mod uuid_ints;
 
 pub use offline_player_uuid::offline_player_uuid;
 pub use player_model_type::PlayerModelType;
-pub use player_name::PlayerName;
+pub use player_name::{PlayerName, ProfileNameError};
 pub use profile::{Profile, SkinPatch};
 pub use profile_error::{MAX_PROPERTIES, ProfileError};
 pub use profile_identity::{GameProfileValue, ProfileIdentity};

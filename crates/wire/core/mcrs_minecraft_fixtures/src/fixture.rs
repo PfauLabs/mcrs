@@ -102,19 +102,16 @@ struct RawOutput {
 }
 
 impl TryFrom<RawEntry> for Entry {
-    type Error = String;
+    type Error = FixtureError;
 
-    fn try_from(raw: RawEntry) -> Result<Self, String> {
+    fn try_from(raw: RawEntry) -> Result<Self, FixtureError> {
         let mut outputs = Vec::with_capacity(raw.outputs.len());
         for output in raw.outputs {
             let files = match (output.file, output.pattern) {
                 (Some(file), None) => Files::Named(file),
                 (None, Some(pattern)) => Files::Matching(pattern),
                 _ => {
-                    return Err(format!(
-                        "fixture {}: an output must name exactly one of file and pattern",
-                        raw.name
-                    ));
+                    return Err(FixtureError::OutputFiles { name: raw.name });
                 }
             };
             outputs.push(Output {

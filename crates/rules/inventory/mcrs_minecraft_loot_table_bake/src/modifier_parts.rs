@@ -1,3 +1,5 @@
+use core::fmt;
+
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_codec::RgbInt;
@@ -199,14 +201,25 @@ pub struct KeyedFlags(pub BTreeMap<ResourceLocationBuf, bool>);
 #[serde(try_from = "u8")]
 pub struct Generation(pub u8);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GenerationOutOfRange;
+
+impl fmt::Display for GenerationOutOfRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a generation above 3")
+    }
+}
+
+impl core::error::Error for GenerationOutOfRange {}
+
 impl TryFrom<u8> for Generation {
-    type Error = &'static str;
+    type Error = GenerationOutOfRange;
 
     fn try_from(generation: u8) -> Result<Self, Self::Error> {
         if generation <= 3 {
             Ok(Self(generation))
         } else {
-            Err("a generation above 3")
+            Err(GenerationOutOfRange)
         }
     }
 }

@@ -1,3 +1,5 @@
+use core::fmt;
+
 use alloc::borrow::ToOwned;
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -162,21 +164,32 @@ struct RawRespawn {
     forced: bool,
 }
 
-impl TryFrom<RawRespawn> for Respawn {
-    type Error = String;
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RespawnError {
+    Yaw(f32),
+    Pitch(f32),
+}
 
-    fn try_from(raw: RawRespawn) -> Result<Self, String> {
+impl fmt::Display for RespawnError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Yaw(yaw) => write!(f, "respawn yaw {yaw} is outside -180 through 180"),
+            Self::Pitch(pitch) => write!(f, "respawn pitch {pitch} is outside -90 through 90"),
+        }
+    }
+}
+
+impl core::error::Error for RespawnError {}
+
+impl TryFrom<RawRespawn> for Respawn {
+    type Error = RespawnError;
+
+    fn try_from(raw: RawRespawn) -> Result<Self, RespawnError> {
         if !(-180.0..=180.0).contains(&raw.yaw) {
-            return Err(format!(
-                "respawn yaw {} is outside -180 through 180",
-                raw.yaw
-            ));
+            return Err(RespawnError::Yaw(raw.yaw));
         }
         if !(-90.0..=90.0).contains(&raw.pitch) {
-            return Err(format!(
-                "respawn pitch {} is outside -90 through 90",
-                raw.pitch
-            ));
+            return Err(RespawnError::Pitch(raw.pitch));
         }
         Ok(Self {
             dimension: raw.dimension,
@@ -207,12 +220,23 @@ struct RawWardenTracker {
     cooldown_ticks: i32,
 }
 
-impl TryFrom<RawWardenTracker> for WardenSpawnTracker {
-    type Error = String;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NegativeWardenField(pub &'static str);
 
-    fn try_from(raw: RawWardenTracker) -> Result<Self, String> {
-        let field = |name: &str, value: i32| {
-            u32::try_from(value).map_err(|_| format!("warden_spawn_tracker.{name} is negative"))
+impl fmt::Display for NegativeWardenField {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "warden_spawn_tracker.{} is negative", self.0)
+    }
+}
+
+impl core::error::Error for NegativeWardenField {}
+
+impl TryFrom<RawWardenTracker> for WardenSpawnTracker {
+    type Error = NegativeWardenField;
+
+    fn try_from(raw: RawWardenTracker) -> Result<Self, NegativeWardenField> {
+        let field = |name: &'static str, value: i32| {
+            u32::try_from(value).map_err(|_| NegativeWardenField(name))
         };
         Ok(Self {
             ticks_since_last_warning: field(

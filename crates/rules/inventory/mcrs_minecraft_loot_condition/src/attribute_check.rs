@@ -2,7 +2,7 @@ use core::fmt;
 
 use glam::DVec3;
 use mcrs_minecraft_environment_attribute::{
-    AttributeType, AttributeValue, PlainValue, default_value, info,
+    AttributeReadError, AttributeType, AttributeValue, PlainValue, default_value, info,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -41,20 +41,44 @@ enum Shape {
     List,
 }
 
-impl TryFrom<AttributeCheckFile> for AttributeCheck {
-    type Error = String;
+#[derive(Debug, Clone, PartialEq)]
+pub enum AttributeCheckError {
+    ValueType(AttributeType),
+    Value(AttributeReadError),
+}
 
-    fn try_from(file: AttributeCheckFile) -> Result<Self, String> {
+impl fmt::Display for AttributeCheckError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ValueType(kind) => {
+                write!(f, "the value is not of the attribute type {kind:?}")
+            }
+            Self::Value(error) => error.fmt(f),
+        }
+    }
+}
+
+impl core::error::Error for AttributeCheckError {}
+
+impl From<AttributeReadError> for AttributeCheckError {
+    fn from(error: AttributeReadError) -> Self {
+        Self::Value(error)
+    }
+}
+
+impl TryFrom<AttributeCheckFile> for AttributeCheck {
+    type Error = AttributeCheckError;
+
+    fn try_from(file: AttributeCheckFile) -> Result<Self, AttributeCheckError> {
         let kind = info(file.attribute).kind;
         if !accepts(kind, file.value.shape) {
-            return Err(format!("the value is not of the attribute type {kind:?}"));
+            return Err(AttributeCheckError::ValueType(kind));
         }
         let value = match (kind, file.value.number) {
             (AttributeType::Float | AttributeType::AngleDegrees, Some(number)) => {
-                AttributeValue::read(kind, &NbtTag::Double(number))
-                    .map_err(|error| error.to_string())?
+                AttributeValue::read(kind, &NbtTag::Double(number))?
             }
-            _ => AttributeValue::read(kind, &file.value.tag).map_err(|error| error.to_string())?,
+            _ => AttributeValue::read(kind, &file.value.tag)?,
         };
         Ok(AttributeCheck {
             attribute: file.attribute,

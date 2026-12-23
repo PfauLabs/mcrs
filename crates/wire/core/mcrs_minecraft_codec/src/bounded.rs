@@ -89,31 +89,53 @@ pub type NonNegativeInt = Bounded<0, { i32::MAX }>;
 pub type Int = Bounded<{ i32::MIN }, { i32::MAX }>;
 pub type PositiveInt = Bounded<1, { i32::MAX }>;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NotPositive(pub f32);
+
+impl fmt::Display for NotPositive {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Value must be positive: {}", self.0)
+    }
+}
+
+impl core::error::Error for NotPositive {}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "f32")]
 pub struct PositiveFloat(pub f32);
 
 impl TryFrom<f32> for PositiveFloat {
-    type Error = String;
+    type Error = NotPositive;
 
-    fn try_from(value: f32) -> Result<Self, String> {
+    fn try_from(value: f32) -> Result<Self, NotPositive> {
         if !(value > 0.0 && value <= f32::MAX) {
-            return Err(format!("Value must be positive: {value}"));
+            return Err(NotPositive(value));
         }
         Ok(PositiveFloat(value))
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NotNonNegative(pub f32);
+
+impl fmt::Display for NotNonNegative {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Value must be non-negative: {}", self.0)
+    }
+}
+
+impl core::error::Error for NotNonNegative {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "f32")]
 pub struct NonNegativeFloat(pub f32);
 
 impl TryFrom<f32> for NonNegativeFloat {
-    type Error = String;
+    type Error = NotNonNegative;
 
-    fn try_from(value: f32) -> Result<Self, String> {
+    fn try_from(value: f32) -> Result<Self, NotNonNegative> {
         if !(value.is_sign_positive() && value <= f32::MAX) {
-            return Err(format!("Value must be non-negative: {value}"));
+            return Err(NotNonNegative(value));
         }
         Ok(NonNegativeFloat(value))
     }

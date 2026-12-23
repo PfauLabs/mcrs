@@ -10,6 +10,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_bytes_unnamed;
 use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BoundingBox;
 use serde::{Deserialize, Serialize};
@@ -300,16 +301,28 @@ fn orientation(name: &str) -> Option<(Direction, Direction)> {
     })
 }
 
-impl std::str::FromStr for PaletteState {
-    type Err = String;
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PaletteStateError {
+    #[error(transparent)]
+    Id(#[from] InvalidResourceLocation),
+    #[error("`{text}` has no closing `]`")]
+    Unterminated { text: String },
+    #[error("`{text}`: `{pair}` is not `key=value`")]
+    MalformedPair { text: String, pair: String },
+    #[error("`{text}`: duplicate property `{key}`")]
+    DuplicateProperty { text: String, key: String },
+}
 
-    fn from_str(text: &str) -> Result<PaletteState, String> {
+impl std::str::FromStr for PaletteState {
+    type Err = PaletteStateError;
+
+    fn from_str(text: &str) -> Result<PaletteState, PaletteStateError> {
         let text = text.trim();
         let (id, rest) = match text.split_once('[') {
             Some((id, rest)) => (id, Some(rest)),
             None => (text, None),
         };
-        let id = ResourceLocationBuf::read(id.trim()).map_err(|e| e.to_string())?;
+        let id = ResourceLocationBuf::read(id.trim())?;
         let Some(rest) = rest else {
             return Ok(PaletteState {
                 id,
@@ -317,18 +330,24 @@ impl std::str::FromStr for PaletteState {
             });
         };
         let Some((inner, _)) = rest.split_once(']') else {
-            return Err(format!("`{text}` has no closing `]`"));
+            return Err(PaletteStateError::Unterminated { text: text.into() });
         };
         let mut properties = BTreeMap::new();
         for pair in inner.split(',').map(str::trim).filter(|p| !p.is_empty()) {
             let Some((key, value)) = pair.split_once('=') else {
-                return Err(format!("`{text}`: `{pair}` is not `key=value`"));
+                return Err(PaletteStateError::MalformedPair {
+                    text: text.into(),
+                    pair: pair.into(),
+                });
             };
             if properties
                 .insert(key.trim().to_owned(), value.trim().to_owned())
                 .is_some()
             {
-                return Err(format!("`{text}`: duplicate property `{}`", key.trim()));
+                return Err(PaletteStateError::DuplicateProperty {
+                    text: text.into(),
+                    key: key.trim().into(),
+                });
             }
         }
         Ok(PaletteState {

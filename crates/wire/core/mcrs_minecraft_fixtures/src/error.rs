@@ -32,6 +32,8 @@ pub enum FixtureError {
         file: String,
         outputs: Vec<String>,
     },
+    #[error("fixture {name}: an output must name exactly one of file and pattern")]
+    OutputFiles { name: String },
     #[error("fixture {name} has no output that matches a pattern")]
     NoPattern { name: String },
     #[error("{path}: expected a {expected} dump, found {found}")]

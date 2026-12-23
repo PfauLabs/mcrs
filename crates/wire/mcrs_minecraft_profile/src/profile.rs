@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use mcrs_minecraft_codec::IntArray;
 
-use crate::player_name::{check_player_name, player_name};
+use crate::player_name::{ProfileNameError, check_player_name, owned_player_name, player_name};
 use crate::property::{check_property, grouped_by_name, is_grouped_by_name, properties};
 use crate::{
     GameProfileValue, MAX_PROPERTIES, PlayerModelType, PlayerName, ProfileError, ProfileIdentity,
@@ -129,15 +129,10 @@ struct ProfileRepr {
 }
 
 impl TryFrom<ProfileRepr> for Profile {
-    type Error = String;
+    type Error = ProfileNameError;
 
-    fn try_from(repr: ProfileRepr) -> Result<Self, String> {
-        let name = repr
-            .name
-            .as_deref()
-            .map(player_name)
-            .transpose()
-            .map_err(|error| error.to_string())?;
+    fn try_from(repr: ProfileRepr) -> Result<Self, ProfileNameError> {
+        let name = repr.name.map(owned_player_name).transpose()?;
         let id = repr.id.map(ints_uuid);
         let profile = match (id, name) {
             (Some(id), Some(name)) => ProfileIdentity::Full(GameProfileValue {

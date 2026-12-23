@@ -1,3 +1,4 @@
+use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_wire::Hex;
 use std::fmt;
@@ -40,16 +41,32 @@ pub struct BlockStateRef {
     pub properties: Vec<(String, String)>,
 }
 
-impl FromStr for BlockStateRef {
-    type Err = String;
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum BlockStateRefError {
+    #[error("`{text}` does not end its property list with `]`")]
+    Unterminated { text: String },
+    #[error("`{text}` names no block or tag")]
+    NoId { text: String },
+    #[error(transparent)]
+    Id(#[from] InvalidResourceLocation),
+    #[error("`{text}` has a malformed property list")]
+    MalformedList { text: String },
+    #[error("`{pair}` in `{text}` is not `name=value`")]
+    MalformedPair { text: String, pair: String },
+    #[error("`{text}` states `{name}` twice")]
+    DuplicateProperty { text: String, name: String },
+}
 
-    fn from_str(text: &str) -> Result<Self, String> {
+impl FromStr for BlockStateRef {
+    type Err = BlockStateRefError;
+
+    fn from_str(text: &str) -> Result<Self, BlockStateRefError> {
         let (id, list) = match text.split_once('[') {
             None => (text, None),
             Some((id, rest)) => {
                 let list = rest
                     .strip_suffix(']')
-                    .ok_or_else(|| format!("`{text}` does not end its property list with `]`"))?;
+                    .ok_or_else(|| BlockStateRefError::Unterminated { text: text.into() })?;
                 (id, Some(list))
             }
         };
@@ -58,9 +75,9 @@ impl FromStr for BlockStateRef {
             None => (false, id),
         };
         if id.is_empty() {
-            return Err(format!("`{text}` names no block or tag"));
+            return Err(BlockStateRefError::NoId { text: text.into() });
         }
-        let id = ResourceLocationBuf::read(id).map_err(|e| e.to_string())?;
+        let id = ResourceLocationBuf::read(id)?;
         let target = if tag {
             StateTarget::Tag(id)
         } else {
@@ -70,15 +87,21 @@ impl FromStr for BlockStateRef {
         let mut properties: Vec<(String, String)> = Vec::new();
         if let Some(list) = list {
             if list.is_empty() || list.contains(['[', ']']) {
-                return Err(format!("`{text}` has a malformed property list"));
+                return Err(BlockStateRefError::MalformedList { text: text.into() });
             }
             for pair in list.split(',') {
                 let (name, value) = pair
                     .split_once('=')
                     .filter(|(name, value)| !name.is_empty() && !value.is_empty())
-                    .ok_or_else(|| format!("`{pair}` in `{text}` is not `name=value`"))?;
+                    .ok_or_else(|| BlockStateRefError::MalformedPair {
+                        text: text.into(),
+                        pair: pair.into(),
+                    })?;
                 if properties.iter().any(|(seen, _)| seen == name) {
-                    return Err(format!("`{text}` states `{name}` twice"));
+                    return Err(BlockStateRefError::DuplicateProperty {
+                        text: text.into(),
+                        name: name.into(),
+                    });
                 }
                 properties.push((name.to_owned(), value.to_owned()));
             }
