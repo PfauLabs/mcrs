@@ -72,6 +72,7 @@ pub fn process_disconnect(
         let despawn = InboundPlayerDespawn { session: session.0 };
         dim_channels.send_control(dim, ToDim::Despawn(despawn))
     });
+    let mut left = None;
     if place.in_world()
         && let (Some(dim), Some(profile)) = (dim, profile)
     {
@@ -83,7 +84,7 @@ pub fn process_disconnect(
                 profile,
             });
         } else {
-            commands.trigger(Leave { profile });
+            left = Some(profile);
         }
     }
     placement.set(Place::Unplaced);
@@ -96,6 +97,10 @@ pub fn process_disconnect(
 
     if let Ok(mut anchor_entity) = commands.get_entity(host_anchor) {
         anchor_entity.try_despawn();
+    }
+
+    if let Some(profile) = left {
+        commands.trigger(Leave { profile });
     }
 }
 
