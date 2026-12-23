@@ -196,11 +196,14 @@ impl ColumnStreams {
         let subscription = self.subscribed.get(&column).copied()?;
         self.pending.remove(&column);
         self.relit.remove(&column);
-        self.held.insert(column, HeldLight::of(&stored));
+        let light = HeldLight::of(&stored);
+        let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != light);
+        self.held.insert(column, light);
         Some(ReadyColumn {
             column,
             subscription,
             stored,
+            holders_miss_light,
             packet: None,
         })
     }
@@ -321,7 +324,11 @@ fn stored_light(light_gated: bool, has_sky_light: bool) -> StoredLight {
     }
 }
 
-fn light_change(column: ColumnPos, light_data: LightData<'static>) -> ColumnChange {
+fn light_change(
+    column: ColumnPos,
+    light_data: LightData<'static>,
+    audience: ColumnAudience,
+) -> ColumnChange {
     ColumnChange {
         column,
         payload: PacketPayload::LightUpdate(ClientboundLightUpdate {
@@ -329,7 +336,7 @@ fn light_change(column: ColumnPos, light_data: LightData<'static>) -> ColumnChan
             z: VarInt(column.z),
             light_data,
         }),
-        audience: ColumnAudience::Everyone,
+        audience,
     }
 }
 
@@ -370,7 +377,7 @@ pub(crate) fn land_viewed_columns(
                 }
                 streams.held.insert(column, next);
                 let light_data = build_stored_light_data(&stored, has_sky_light);
-                changes.write(light_change(column, light_data));
+                changes.write(light_change(column, light_data, ColumnAudience::Everyone));
             }
             Delivery::Version => {
                 if streams.state(column) != Some(Pending::Fetching) {
@@ -385,7 +392,14 @@ pub(crate) fn land_viewed_columns(
         }
     }
     let light = stored_light(light_gated.is_some(), has_sky_light);
-    encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
+    encode_ready(
+        &mut taken,
+        direct_bits,
+        &blocks,
+        light,
+        &mut versions,
+        &mut changes,
+    );
 }
 
 fn take_unproduced_columns(
@@ -577,7 +591,7 @@ fn take_lit_columns(
             &mut unheld.block,
             &mut unheld.sky,
         );
-        changes.write(light_change(column, light_data));
+        changes.write(light_change(column, light_data, ColumnAudience::Everyone));
     }
 }
 
@@ -585,6 +599,7 @@ pub(crate) struct ReadyColumn {
     column: ColumnPos,
     subscription: SubscriptionId,
     stored: StoredColumn,
+    holders_miss_light: bool,
     packet: Option<Bytes>,
 }
 
@@ -596,6 +611,7 @@ fn encode_ready(
     blocks: &Blocks,
     light: StoredLight,
     versions: &mut MessageWriter<ColumnVersion>,
+    changes: &mut MessageWriter<ColumnChange>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
         for column in ready {
@@ -616,6 +632,20 @@ fn encode_ready(
             columns.par_chunk_map_mut(pool, chunk, encode_all);
         }
         None => encode_all(0, columns),
+    }
+    if let StoredLight::Kept { has_sky_light } = light {
+        changes.write_batch(
+            ready
+                .iter()
+                .filter(|ready| ready.holders_miss_light)
+                .map(|ready| {
+                    light_change(
+                        ready.column,
+                        build_stored_light_data(&ready.stored, has_sky_light),
+                        ColumnAudience::Holders { except: None },
+                    )
+                }),
+        );
     }
     versions.write_batch(ready.drain(..).filter_map(|ready| {
         Some(ColumnVersion {
@@ -648,6 +678,7 @@ fn publish_ready_columns(
     blocks: Res<Blocks>,
     registries: Res<CurrentRegistries>,
     mut versions: MessageWriter<ColumnVersion>,
+    mut changes: MessageWriter<ColumnChange>,
     traces: Option<Res<ColumnTraceLog>>,
     mut ready: Local<Vec<ColumnPos>>,
     mut taken: Local<Vec<ReadyColumn>>,
@@ -673,7 +704,14 @@ fn publish_ready_columns(
             taken.extend(streams.send(column, stored));
         }
         let light = stored_light(light_gated.is_some(), has_sky_light);
-        encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
+        encode_ready(
+            &mut taken,
+            direct_bits,
+            &blocks,
+            light,
+            &mut versions,
+            &mut changes,
+        );
     }
 }
 
@@ -682,17 +720,23 @@ mod tests {
     use bevy_ecs::entity::Entity;
     use bevy_ecs::schedule::Schedule;
     use bevy_ecs::world::Mut;
-    use mcrs_engine_store::{StoreInput, StoreOutput};
+    use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
+    use mcrs_minecraft_anvil::StoredSection;
+    use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+    use mcrs_minecraft_chunk::{ChunkBlocks, LightStorage};
+    use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_block_update::BlockPlaced;
-    use mcrs_minecraft_engine_bus::WallClock;
+    use mcrs_minecraft_engine_bus::{GameTime, WallClock};
     use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
     use mcrs_minecraft_engine_columns::{
         ColumnStorePlugin, GenerationAnswer, GenerationOutcome, PendingColumnHeightmaps,
         StoredColumnLandSet,
     };
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot, SectionIndex};
+    use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot, SectionIndex, SectionStates};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+    use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_voxel::BlockStateId;
 
     use super::*;
     use bevy_ecs::message::Messages;
@@ -921,5 +965,94 @@ mod tests {
             !app.world().resource::<ColumnProduction>().is_idle(),
             "the production keeps the waiting column"
         );
+    }
+
+    fn lit_column(level: u8) -> StoredColumn {
+        let mut stored = StoredColumn::new(
+            ChunkStatus::Full,
+            0,
+            ColumnHeightmapSet::new(ColumnLayout::new(0, 1).expect("a column extent")),
+        );
+        stored.sections.push(StoredSection::new(
+            ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+            BiomePalette::default(),
+            Some(BlockLight(LightStorage::Uniform(level))),
+            None,
+        ));
+        stored
+    }
+
+    #[test]
+    fn a_holder_gets_the_light_that_changed_before_the_version_of_a_later_viewer() {
+        let column = ColumnPos::new(40, 0);
+        let mut app = store_app();
+        app.add_plugins((TicketPlugin, ColumnStreamPlugin));
+        app.world_mut()
+            .resource_mut::<ColumnStoreLink>()
+            .generate_through_world();
+        app.init_resource::<GameTime>();
+        app.insert_resource(LightGated);
+        app.insert_resource(mcrs_minecraft_registry_fixtures::blocks().clone());
+        app.insert_resource(CurrentRegistries::new(
+            mcrs_minecraft_registry_fixtures::test_registries().clone(),
+        ));
+        app.world_mut().spawn((
+            Dimension,
+            SectionIndex::new(),
+            ColumnIndex::default(),
+            DimensionTypeConfig::new(0, 16),
+            ColumnLoading::bounded(0..=0),
+        ));
+        app.world_mut()
+            .spawn(SentChunkView(Some(ChunkTrackingView::new(
+                SectionPos::new(40, 0, 0),
+                2,
+                2,
+            ))));
+
+        let mut sent = Vec::new();
+        let mut updates = Vec::new();
+        for (version, level) in [(1, 3), (2, 9)] {
+            app.world_mut()
+                .resource_mut::<ColumnRequests>()
+                .0
+                .push(ColumnRequest::Want {
+                    column,
+                    subscription: SubscriptionId::default(),
+                });
+            for _ in 0..4 {
+                app.world_mut().run_schedule(FixedUpdate);
+                let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
+                store.take_sent(&mut sent);
+                let answers = sent
+                    .drain(..)
+                    .filter_map(|input| match input {
+                        StoreInput::Get { key } if key == column => Some(StoreOutput::Found {
+                            key,
+                            chunk: VersionedChunk {
+                                version: ChunkVersion(version),
+                                chunk: lit_column(level),
+                            },
+                        }),
+                        _ => None,
+                    })
+                    .collect();
+                store.receive(answers);
+            }
+            let versions = app
+                .world_mut()
+                .resource_mut::<Messages<ColumnVersion>>()
+                .drain()
+                .count();
+            assert_eq!(versions, 1, "viewer {version} gets the column");
+            updates.push(
+                app.world_mut()
+                    .resource_mut::<Messages<ColumnChange>>()
+                    .drain()
+                    .filter(|change| matches!(change.payload, PacketPayload::LightUpdate(_)))
+                    .count(),
+            );
+        }
+        assert_eq!(updates, [0, 1]);
     }
 }
