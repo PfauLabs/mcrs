@@ -196,6 +196,8 @@ mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
 
+`to` works in a dimension world. In the host app, address one player with `PacketTarget::PlayerSet`, because the server drops a packet that a host system writes with `to`.
+
 A friendlier layer for this does not exist yet. We know of no issue for it, so we promise nothing.
 
 ## Set the header and the footer of the player list
@@ -205,7 +207,9 @@ The engine sends no header and no footer, as the vanilla server does. A plugin s
 - To give the text to a player who joins, read the message `PlayerEnteredWorld` of `mcrs_minecraft_engine_shared` in a `FixedUpdate` system of the dimension world, and write `to(session, PacketPayload::TabList(...))` with the session from the component `Owner` of the player. The message also comes after a respawn and a change of dimension, and then the same player gets the text again.
 - To change the text for everyone, write `to_target(PacketTarget::AllPlayers, PacketPayload::TabList(...))` once.
 
-Do not send it from an observer of `Join`: the player is not in the world yet. In the host app, address one player with `PacketTarget::PlayerSet`, because the server drops a packet that a host system writes with `to`.
+An observer of `Join` is too early for this, as [the table of the events](#observe-a-login-a-join-and-a-leave) shows.
+
+## Save data of a player
 
 The server saves player data to the player files of the world folder, as [Worlds and saves](/docs/en/server/worlds/) describes. A component of your plugin goes into the player file only when the plugin registers it with `PersistScope::Persisted`, as the page on [persisted components](/docs/en/plugins/persisted-components/) explains.[^159]
 
