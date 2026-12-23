@@ -98,7 +98,7 @@ Kind: semantic. Confidence: high.
 
 - **Behavior:** the server reads the client address of the connection at the time it accepts
   the login. It does not read the address of the socket.
-- **Behavior:** a login that Velocity forwards (`proxy-forwarding.md`) is a loopback join only
+- **Behavior:** a login that a proxy forwards (`proxy-forwarding.md`) is a loopback join only
   when its forwarded address is a loopback address. The address of the proxy does not count.
 - **Behavior:** a connection with a PROXY protocol header (`proxy-protocol.md`) is a loopback
   join only when the client address of PXP-USE-001 is a loopback address.

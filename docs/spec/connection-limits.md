@@ -19,7 +19,7 @@ can see. It does not prescribe an architecture.
 - **Server**, **client**, **vanilla server**, **vanilla client**, **tick**: as `login.md`, section
   0.1, defines them.
 - **Client address**: the address of the connection after the PROXY protocol header
-  (`proxy-protocol.md`, PXP-USE-001) and after Velocity forwarding (`proxy-forwarding.md`,
+  (`proxy-protocol.md`, PXP-USE-001) and after proxy forwarding (`proxy-forwarding.md`,
   FWD-USE-002).
 - **Address**: the IP address of the client address, without the port. An IPv4-mapped IPv6
   address is the IPv4 address in its last 32 bits (PXP-CFG-002).
@@ -104,7 +104,7 @@ refusal with its reason. A login that passes all checks continues with step 2 of
 | 4 | the join rate | LIM-RATE-001 |
 
 - **Behavior:** the order inside row 1 is as `bans.md` and `whitelist.md` state.
-- **Behavior:** the checks use the client address after the forwarding answer. A forwarded login
+- **Behavior:** the checks use the client address after the forwarding check. A forwarded login
   thus gets the checks with the address of the player, not the address of the proxy.
 - **Behavior:** the checks of rows 2 to 4 apply also to a login with the transfer intent.
 - **Behavior:** the checks and their results are one unit (`login.md`, LOGIN-SEQ-007). The results
@@ -225,8 +225,9 @@ server describe a similar limit for each address. Kind: semantic. Confidence: hi
   token of the join bucket.
 - **Behavior:** the two buckets are independent. A login that both limits pass takes one token of
   each bucket.
-- **Behavior:** when Velocity forwarding is on, the accept limit is off, because the server sees
-  only the address of the proxy at the accept. The join rate then is the only rate limit for each
+- **Behavior:** when proxy forwarding is on, in the Velocity mode or in the BungeeCord mode
+  (`proxy-forwarding.md`, FWD-CFG-001), the accept limit is off. The server sees only the address
+  of the proxy at the accept. The join rate then is the only rate limit for each
   address. It uses the forwarded address.
 
 Provenance: `design`. The accept limit stops a flood of TCP connections before it costs a login.

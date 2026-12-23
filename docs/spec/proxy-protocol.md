@@ -52,7 +52,7 @@ Out of scope:
 
 - the send of a header by mcrs to another server;
 - the WebTransport listener and each UDP listener;
-- Velocity modern forwarding (`proxy-forwarding.md`);
+- proxy forwarding, in each mode (`proxy-forwarding.md`);
 - the meaning of the TLVs of PP 2.2.1 to PP 2.2.7, the SSL TLV included;
 - address ranges (CIDR) in the configuration.
 
@@ -302,7 +302,7 @@ bytes, and the upstream is trusted. Kind: wire. Confidence: high.
   The server uses it in each use of the client address. This includes the status and login
   intents, the address ban check of `bans.md`, BAN-JOIN-005, the address that the library gives
   for the connection, and the log lines.
-- **Behavior:** when Velocity forwarding is on, FWD-USE-002 of `proxy-forwarding.md` replaces
+- **Behavior:** when proxy forwarding is on, FWD-USE-002 of `proxy-forwarding.md` replaces
   the client address after a successful check.
 
 Provenance: `documentation` (PP 2.1, PP 2.2: the receiver uses the source address of the header;

@@ -344,8 +344,10 @@ state.
   - Another intent value is a decode error. The server closes the connection.
   - A server of a version from 1.21.4 to 26.3 rejects a host of more than 255
     characters. A 26.4 server accepts up to 1024 characters.
+- **Behavior:** in the BungeeCord mode of proxy forwarding, the limit of the host is 4096
+  characters for every protocol version (`proxy-forwarding.md`, FWD-BC-001).
 
-Provenance: `source_suggested`. Confidence: high.
+Provenance: `source_suggested`, `design` for the BungeeCord mode. Kind: wire. Confidence: high.
 
 ### LOGIN-HS-002: Transfer intent
 
@@ -966,8 +968,8 @@ Provenance: `source_suggested`. Confidence: high.
   Boolean is false).
 - **Behavior:** when the vanilla server receives `custom_query_answer`, it sends
   `login_disconnect` with `multiplayer.disconnect.unexpected_query_response`.
-- **Behavior:** when proxy forwarding is on, the server sends one `custom_query`
-  and accepts its answer. `proxy-forwarding.md` states this exception.
+- **Behavior:** in the Velocity mode of proxy forwarding, the server sends one
+  `custom_query` and accepts its answer. `proxy-forwarding.md` states this exception.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: high.
 
