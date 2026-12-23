@@ -1,14 +1,14 @@
 use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut, Ref};
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::query::{Has, With};
+use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_damage::max_health;
-use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
+use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player::{HiddenPlayer, PlayerRespawned};
+use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_state::{
     Arrival, PlayerFileState, PlayerRequest, PlayerSprinting, SentAbilities, ShiftKey,
@@ -32,7 +32,7 @@ type RespawnedPlayer<'a> = (
     Option<&'a mut UnloadedClient>,
     Option<Ref<'a, PlayerSprinting>>,
     Option<&'a mut ShiftKey>,
-    Has<HiddenPlayer>,
+    Option<&'a Dying>,
 );
 
 pub(crate) fn respawn_players(
@@ -60,7 +60,7 @@ pub(crate) fn respawn_players(
             unloaded,
             sprinting,
             shift,
-            hidden,
+            dying,
         )) = players.get_mut(player)
         else {
             continue;
@@ -120,9 +120,7 @@ pub(crate) fn respawn_players(
             },
         });
         commands.entity(player).remove::<SentHealth>();
-        if hidden {
-            commands.entity(player).remove::<HiddenPlayer>();
-        } else {
+        if !dying.is_some_and(|dying| dying.state().corpse_removed()) {
             respawned.write(PlayerRespawned { player });
         }
     }

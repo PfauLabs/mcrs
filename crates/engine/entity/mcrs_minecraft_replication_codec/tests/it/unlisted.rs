@@ -8,9 +8,11 @@ use mcrs_engine_tile_delta::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{Packet, VarInt};
+use mcrs_minecraft_protocol::{Packet, Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
-use mcrs_minecraft_replication::{PlayerData, PlayerEntries, PlayerSpawn, Pose, ReplicationData};
+use mcrs_minecraft_replication::{
+    Listing, PlayerData, PlayerEntries, PlayerSpawn, Pose, ReplicationData,
+};
 use mcrs_minecraft_replication_codec::{EntityCodec, LIST_INTERVAL_TICKS, LISTED_CAP};
 use mcrs_minecraft_wire::Decode;
 use uuid::Uuid;
@@ -23,6 +25,15 @@ struct InfoEvent {
 }
 
 fn spawn_event(raw: u64, username: &str, x: f64) -> SubjectEvent<ReplicationData> {
+    spawn_listed_as(raw, username, x, Listing::Listed)
+}
+
+fn spawn_listed_as(
+    raw: u64,
+    username: &str,
+    x: f64,
+    listing: Listing,
+) -> SubjectEvent<ReplicationData> {
     SubjectEvent {
         subject: EntityId(raw),
         event: EntityEvent::Spawn(
@@ -36,6 +47,7 @@ fn spawn_event(raw: u64, username: &str, x: f64) -> SubjectEvent<ReplicationData
                     look: Look::default(),
                 },
                 game_mode: GameMode::Survival,
+                listing,
                 attributes: Vec::new(),
                 entries: PlayerEntries::default(),
             })
@@ -77,21 +89,14 @@ fn finish_range(
     all
 }
 
-fn info_events(chunks: &[Bytes]) -> Vec<InfoEvent> {
+fn info_events(chunks: &[Bytes]) -> Result<Vec<InfoEvent>> {
     let mut out = Vec::new();
     for chunk in chunks {
-        let Some(mut slice) = chunk.get(4..) else {
-            continue;
-        };
-        let Ok(id) = VarInt::decode(&mut slice) else {
-            continue;
-        };
-        if id.0 != ClientboundPlayerInfoUpdate::ID {
+        let mut slice = chunk.get(4..).unwrap_or_default();
+        if VarInt::decode(&mut slice)?.0 != ClientboundPlayerInfoUpdate::ID {
             continue;
         }
-        let Ok(update) = ClientboundPlayerInfoUpdate::decode(&mut slice) else {
-            continue;
-        };
+        let update = ClientboundPlayerInfoUpdate::decode(&mut slice)?;
         for entry in update.entries.iter() {
             out.push(InfoEvent {
                 uuid: entry.player_uuid,
@@ -100,10 +105,10 @@ fn info_events(chunks: &[Bytes]) -> Vec<InfoEvent> {
             });
         }
     }
-    out
+    Ok(out)
 }
 
-fn viewer_info(sent: &BTreeMap<ViewerId, Vec<Bytes>>, raw: u64) -> Vec<InfoEvent> {
+fn viewer_info(sent: &BTreeMap<ViewerId, Vec<Bytes>>, raw: u64) -> Result<Vec<InfoEvent>> {
     info_events(sent.get(&ViewerId(raw)).map_or(&[], Vec::as_slice))
 }
 
@@ -119,7 +124,7 @@ fn unlist_and_relist_update_other_viewers_and_keep_own_entry_listed() {
     );
     let joined = finish_range(&mut codec, 0, 1);
     assert_eq!(
-        viewer_info(&joined, 1),
+        viewer_info(&joined, 1).unwrap(),
         vec![
             InfoEvent {
                 uuid: u2,
@@ -134,7 +139,7 @@ fn unlist_and_relist_update_other_viewers_and_keep_own_entry_listed() {
         ]
     );
     assert_eq!(
-        viewer_info(&joined, 2),
+        viewer_info(&joined, 2).unwrap(),
         vec![
             InfoEvent {
                 uuid: u1,
@@ -149,27 +154,31 @@ fn unlist_and_relist_update_other_viewers_and_keep_own_entry_listed() {
         ]
     );
 
-    apply_events(&mut codec, 1, vec![data_event(2, PlayerData::Unlist)]);
+    apply_events(
+        &mut codec,
+        1,
+        vec![data_event(2, PlayerData::Listing(Listing::Unlisted))],
+    );
     let unlisted = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS);
     assert_eq!(
-        viewer_info(&unlisted, 1),
+        viewer_info(&unlisted, 1).unwrap(),
         vec![InfoEvent {
             uuid: u2,
             added: false,
             listed: Some(false),
         }]
     );
-    assert_eq!(viewer_info(&unlisted, 2), Vec::new());
+    assert_eq!(viewer_info(&unlisted, 2).unwrap(), Vec::new());
 
     let relist_tick = 1 + LIST_INTERVAL_TICKS;
     apply_events(
         &mut codec,
         relist_tick,
-        vec![data_event(2, PlayerData::List)],
+        vec![data_event(2, PlayerData::Listing(Listing::Listed))],
     );
     let relisted = finish_range(&mut codec, relist_tick, LIST_INTERVAL_TICKS);
     assert_eq!(
-        viewer_info(&relisted, 1),
+        viewer_info(&relisted, 1).unwrap(),
         vec![InfoEvent {
             uuid: u2,
             added: false,
@@ -189,10 +198,7 @@ fn visible_unlisted_player_sends_profile_unlisted_on_join_and_never_lists() {
     apply_events(
         &mut codec,
         1,
-        vec![
-            spawn_event(2, "Bob", 1.0),
-            data_event(2, PlayerData::Unlist),
-        ],
+        vec![spawn_listed_as(2, "Bob", 1.0, Listing::Unlisted)],
     );
     let mut gained = Vec::new();
     codec.hold(
@@ -204,7 +210,7 @@ fn visible_unlisted_player_sends_profile_unlisted_on_join_and_never_lists() {
         &mut gained,
     );
     assert_eq!(
-        info_events(&gained),
+        info_events(&gained).unwrap(),
         vec![InfoEvent {
             uuid: u2,
             added: true,
@@ -213,9 +219,9 @@ fn visible_unlisted_player_sends_profile_unlisted_on_join_and_never_lists() {
     );
 
     let after = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS + 1);
-    assert_eq!(viewer_info(&after, 1), Vec::new());
+    assert_eq!(viewer_info(&after, 1).unwrap(), Vec::new());
     assert_eq!(
-        viewer_info(&after, 2),
+        viewer_info(&after, 2).unwrap(),
         vec![
             InfoEvent {
                 uuid: u1,
@@ -232,7 +238,7 @@ fn visible_unlisted_player_sends_profile_unlisted_on_join_and_never_lists() {
 }
 
 #[test]
-fn hidden_unlisted_player_from_join_tick_sends_nothing_to_other_viewers() {
+fn an_unlisted_player_that_nobody_sees_sends_nothing_to_other_viewers() {
     let mut codec = EntityCodec::default();
     let u1 = Uuid::from_u128(1);
     apply_events(&mut codec, 0, vec![spawn_event(1, "Alice", 0.0)]);
@@ -241,41 +247,17 @@ fn hidden_unlisted_player_from_join_tick_sends_nothing_to_other_viewers() {
     apply_events(
         &mut codec,
         1,
-        vec![
-            spawn_event(2, "Ghost", 1.0),
-            data_event(2, PlayerData::Hide),
-            data_event(2, PlayerData::Unlist),
-        ],
+        vec![spawn_listed_as(2, "Ghost", 1.0, Listing::Unlisted)],
     );
-    let mut gained = Vec::new();
-    codec.hold(
-        ViewerId(1),
-        Hold::Gain {
-            subject: EntityId(2),
-            tier: Tier::NEAREST,
-        },
-        &mut gained,
-    );
-    assert!(gained.is_empty());
 
     let after = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS + 1);
     assert!(!after.contains_key(&ViewerId(1)));
 
     let late_tick = 2 + LIST_INTERVAL_TICKS;
     apply_events(&mut codec, late_tick, vec![spawn_event(3, "Carol", 2.0)]);
-    let mut late_gain = Vec::new();
-    codec.hold(
-        ViewerId(3),
-        Hold::Gain {
-            subject: EntityId(2),
-            tier: Tier::NEAREST,
-        },
-        &mut late_gain,
-    );
-    assert!(late_gain.is_empty());
     let late_after = finish_range(&mut codec, late_tick, 1);
     assert_eq!(
-        viewer_info(&late_after, 3),
+        viewer_info(&late_after, 3).unwrap(),
         vec![
             InfoEvent {
                 uuid: u1,
@@ -302,14 +284,21 @@ fn hidden_listed_player_stays_in_the_player_list() {
     );
     let _ = finish_range(&mut codec, 0, 1);
 
-    apply_events(&mut codec, 1, vec![data_event(2, PlayerData::Hide)]);
+    apply_events(
+        &mut codec,
+        1,
+        vec![SubjectEvent {
+            subject: EntityId(2),
+            event: EntityEvent::Hide,
+        }],
+    );
     let after = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS + 1);
-    assert_eq!(viewer_info(&after, 1), Vec::new());
+    assert_eq!(viewer_info(&after, 1).unwrap(), Vec::new());
 
     let late_tick = 2 + LIST_INTERVAL_TICKS;
     apply_events(&mut codec, late_tick, vec![spawn_event(3, "Carol", 2.0)]);
     let late_after = finish_range(&mut codec, late_tick, 1);
-    assert!(viewer_info(&late_after, 3).contains(&InfoEvent {
+    assert!(viewer_info(&late_after, 3).unwrap().contains(&InfoEvent {
         uuid: u2,
         added: false,
         listed: Some(true),
@@ -321,9 +310,12 @@ fn unlisted_players_do_not_consume_slots_in_the_listed_cap() {
     let mut codec = EntityCodec::default();
     let mut events = vec![spawn_event(1, "Viewer", 0.0)];
     for raw in [2u64, 3] {
-        events.push(spawn_event(raw, "Ghost", (raw - 1) as f64));
-        events.push(data_event(raw, PlayerData::Hide));
-        events.push(data_event(raw, PlayerData::Unlist));
+        events.push(spawn_listed_as(
+            raw,
+            "Ghost",
+            (raw - 1) as f64,
+            Listing::Unlisted,
+        ));
     }
     let mut expected_listed = Vec::new();
     for offset in 0..LISTED_CAP {
@@ -336,7 +328,7 @@ fn unlisted_players_do_not_consume_slots_in_the_listed_cap() {
 
     apply_events(&mut codec, 0, events);
     let sent = finish_range(&mut codec, 0, 1);
-    let received = viewer_info(&sent, 1);
+    let received = viewer_info(&sent, 1).unwrap();
     let listed_uuids: Vec<Uuid> = received
         .iter()
         .filter_map(|event| (event.listed == Some(true)).then_some(event.uuid))

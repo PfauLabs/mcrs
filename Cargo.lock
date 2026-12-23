@@ -12276,7 +12276,6 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_mob",
- "mcrs_minecraft_engine_player",
  "mcrs_minecraft_engine_player_death",
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_player_state",

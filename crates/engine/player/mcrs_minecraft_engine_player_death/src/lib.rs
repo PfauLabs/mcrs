@@ -3,7 +3,6 @@
 extern crate alloc;
 
 mod death_message;
-mod hide_dead_players;
 mod player_death_plugin;
 mod player_death_set;
 mod respawn_players;

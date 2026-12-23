@@ -134,7 +134,9 @@ mod tests {
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
-    use mcrs_minecraft_replication::{PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients};
+    use mcrs_minecraft_replication::{
+        Listing, PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients,
+    };
     use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
     use mcrs_minecraft_engine_bus::{
@@ -240,6 +242,7 @@ mod tests {
                                     look: <_>::default(),
                                 },
                                 game_mode: GameMode::Survival,
+                                listing: Listing::Listed,
                                 attributes: Vec::new(),
                                 entries: PlayerEntries::default(),
                             })

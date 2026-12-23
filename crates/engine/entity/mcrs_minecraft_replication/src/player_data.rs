@@ -1,4 +1,5 @@
 use crate::attribute_state::AttributeState;
+use crate::listing::Listing;
 use crate::mob_signal::MobSignal;
 use crate::player_entries::PlayerEntries;
 use crate::pose::Pose;
@@ -23,8 +24,7 @@ pub enum PlayerData {
         recipients: Recipients,
     },
     Signal(MobSignal),
-    Unlist,
-    List,
+    Listing(Listing),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +35,7 @@ pub struct PlayerSpawn {
     pub properties: Vec<Property>,
     pub pose: Pose,
     pub game_mode: GameMode,
+    pub listing: Listing,
     pub attributes: Vec<AttributeState>,
     pub entries: PlayerEntries,
 }

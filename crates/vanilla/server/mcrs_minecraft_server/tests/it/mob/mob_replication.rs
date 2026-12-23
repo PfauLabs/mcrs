@@ -15,7 +15,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_death::{DeathMessage, PlayerDeathSet};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -1155,10 +1154,6 @@ fn assert_removed_after_death_and_shown_again(
     );
 
     host_app::set_health(server.world(), target_player, 20.0);
-    server
-        .world()
-        .entity_mut(target_player)
-        .remove::<HiddenPlayer>();
     let raw = server.ticks_all(2);
     assert_eq!(
         [

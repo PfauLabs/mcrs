@@ -1,6 +1,7 @@
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_replication::Listing;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Replicated {
@@ -17,8 +18,10 @@ pub enum Visibility {
     Hidden,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Listing {
-    Listed,
-    Unlisted,
-}
+#[derive(Component, Clone, Copy, Debug, Default)]
+#[component(storage = "SparseSet")]
+pub struct HiddenPlayer;
+
+#[derive(Component, Clone, Copy, Debug, Default)]
+#[component(storage = "SparseSet")]
+pub struct UnlistedPlayer;

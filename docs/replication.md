@@ -334,6 +334,9 @@ and the client must show the same set.
 The implementation today has these values and limits:
 
 - The policy lists the nearest players. No other policy exists yet.
+- A player with the component `UnlistedPlayer` is not a candidate of the policy and takes no place
+  in the maximum of 80. Its own entry stays listed. A viewer that sees the player gets the profile
+  entry with `listed = false`. `HiddenPlayer` alone does not change the list.
 - The candidates of the policy are the players of the dimension of the viewer. The reference lists
   all players of the server. When a player changes dimension, the viewers of the old dimension
   remove its entry, and it removes their entries. This is `intentional_deviation`.
@@ -364,7 +367,11 @@ The implementation today has these values and limits:
 
 The implementation today has these limits:
 
-- The server does not sign chat. All chat goes out as system chat, also local chat.
+- The server does not sign chat. A chat line of a player goes out as an unsigned `player_chat`,
+  which needs the profile entry of the sender at the recipient. A recipient in another dimension
+  or past the cap of the list can lack the entry, and then its client shows an error.
+- A chat line of a player with `UnlistedPlayer` goes out as `disguised_chat`, which needs no
+  profile entry.
 - The join message goes to the player and to the viewers that hold it at the end of the tick of
   its spawn. The leave message goes to the viewers that hold it. A change of dimension sends
   neither message.

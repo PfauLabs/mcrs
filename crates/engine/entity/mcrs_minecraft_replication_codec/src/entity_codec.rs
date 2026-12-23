@@ -5,7 +5,7 @@ use crate::list_packets::{Profile, game_mode_packet};
 use crate::mob_trackers::MobTrackers;
 use crate::motion::Motion;
 use crate::player_input::PlayerInput;
-use crate::player_list::{Dispatch, Listing, Member, PlayerList, ProfileNeed};
+use crate::player_list::{Dispatch, Member, PlayerList, ProfileNeed};
 use crate::subject_attributes::SubjectAttributes;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
@@ -25,8 +25,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_replication::{
-    MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, Recipients, ReplicationData,
-    record, wire_id,
+    Listing, MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, Recipients,
+    ReplicationData, record, wire_id,
 };
 use std::collections::BTreeMap;
 use std::mem;
@@ -131,7 +131,7 @@ impl EntityCodec {
                 ),
                 entries: spawn.entries,
                 sent_entries: spawn.entries,
-                listing: Listing::Listed,
+                listing: spawn.listing,
             },
         );
     }
@@ -242,8 +242,7 @@ impl EntityCodec {
                 self.signal(subject, swing, *recipients);
             }
             PlayerData::Signal(signal) => self.signal(subject, *signal, signal.recipients()),
-            PlayerData::Unlist => self.set_listing(subject, Listing::Unlisted),
-            PlayerData::List => self.set_listing(subject, Listing::Listed),
+            PlayerData::Listing(listing) => self.set_listing(subject, *listing),
         }
         Ok(())
     }
@@ -798,6 +797,7 @@ mod tests {
                 look: Look::default(),
             },
             game_mode: GameMode::Survival,
+            listing: Listing::Listed,
             attributes: Vec::new(),
             entries: PlayerEntries::default(),
         };

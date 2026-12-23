@@ -3,7 +3,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, InitialHealth, spawn_health};
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_player::{HiddenPlayer, PlayerSignal, UnlistedPlayer};
+use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_player_flow::{PlayerPersistencePlugin, load_player, write_player};
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile};
@@ -152,36 +152,6 @@ fn a_dead_saved_player_loads_dying_and_its_death_time_counts_on() {
         Some((6, true)),
         "the saved death time goes on counting from the value of the save"
     );
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-#[test]
-fn corpse_removal_hides_a_dead_player_without_unlisting_it() {
-    let dir = temp_world_dir().unwrap();
-    let id = Uuid::from_u128(0x21);
-    let mut dat = PlayerDat::default();
-    dat.root.child_tags.clear();
-    dat.root.put("Health", NbtTag::Float(0.0));
-    dat.root.put("DeathTime", NbtTag::Short(19));
-    write_player_dat(&dir, id, &dat).unwrap();
-    let mut app = App::new();
-    app.add_plugins((PlayerPersistencePlugin, PlayerDeathPlugin))
-        .insert_resource(WorldSave(dir.clone()))
-        .add_message::<PlayerSignal>();
-    let profile = GameProfile {
-        id,
-        username: "dead".to_owned(),
-        properties: Vec::new(),
-    };
-    let player = app
-        .world_mut()
-        .spawn((Player, profile, Transform::default()))
-        .id();
-    load_player(app.world_mut(), player);
-
-    assert_eq!(health(&mut app, player), Some((0.0, false)));
-    assert!(app.world().entity(player).contains::<HiddenPlayer>());
-    assert!(!app.world().entity(player).contains::<UnlistedPlayer>());
     let _ = std::fs::remove_dir_all(dir);
 }
 

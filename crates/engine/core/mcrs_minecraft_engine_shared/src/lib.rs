@@ -29,7 +29,7 @@ pub use persisted_registry::{
     PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
 };
 pub use player_entered_world::PlayerEnteredWorld;
-pub use replicated::{Listing, Replicated, Visibility};
+pub use replicated::{HiddenPlayer, Replicated, UnlistedPlayer, Visibility};
 pub use server_edit::{
     ServerEdit, Weather, apply_edit, change_difficulty, ticking_state, ticking_step,
     weather_packets,

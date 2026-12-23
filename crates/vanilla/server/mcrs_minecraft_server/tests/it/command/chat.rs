@@ -1,5 +1,5 @@
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat};
-use mcrs_minecraft_engine_shared::WallClockStart;
+use mcrs_minecraft_engine_shared::{UnlistedPlayer, WallClockStart};
 use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_protocol::Bounded;
@@ -75,6 +75,29 @@ fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
     let sent = server.ticks_all(2);
 
     assert!(broadcasts(&sent).is_empty());
+}
+
+#[test]
+fn a_chat_line_of_an_unlisted_player_names_no_profile() {
+    let mut server = PlayServer::start(chat_app(), &[], 0);
+    let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
+    let player = server.player(sender);
+    server.world().entity_mut(player).insert(UnlistedPlayer);
+    server.queue(sender, &line("hello"));
+
+    let sent = server.ticks_all(2);
+
+    assert!(broadcasts(&sent).is_empty());
+    let heard: Vec<Text<Named>> = sent
+        .iter()
+        .filter_map(|packet| match &packet.data {
+            PacketPayload::DisguisedChat(chat) => {
+                Some(chat.message.to_text().unwrap().map(&ItemHoverMap).unwrap())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(heard, ["hello".to_owned().into_text()]);
 }
 
 #[test]
