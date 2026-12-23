@@ -1,5 +1,5 @@
 use glam::Vec3;
-use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, Json};
+use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, FieldPath, Json};
 use mcrs_molang::Expression;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -109,7 +109,7 @@ impl Channel {
     pub(crate) fn compile(
         json: &Json,
         compiler: &mut FieldCompiler<'_>,
-        context: &str,
+        context: FieldPath<'_>,
     ) -> Option<Self> {
         let Json::Object(object) = json else {
             let value = vector(json, compiler, context)?;
@@ -124,16 +124,16 @@ impl Channel {
         };
         let mut keyframes = Vec::with_capacity(object.len());
         for (key, value) in object.iter() {
-            let context = format!("{context}/{key}");
+            let context = context.child(key);
             let Some(time) = key_time(key) else {
                 compiler.report(
                     DiagnosticKind::ContentError,
-                    &context,
+                    context,
                     "a keyframe time is not a number of seconds",
                 );
                 continue;
             };
-            if let Some(keyframe) = keyframe(time, value, compiler, &context) {
+            if let Some(keyframe) = keyframe(time, value, compiler, context) {
                 keyframes.push(keyframe);
             }
         }
@@ -167,7 +167,7 @@ fn keyframe(
     time: f32,
     json: &Json,
     compiler: &mut FieldCompiler<'_>,
-    context: &str,
+    context: FieldPath<'_>,
 ) -> Option<Keyframe> {
     let Json::Object(object) = json else {
         let value = vector(json, compiler, context)?;
@@ -180,10 +180,10 @@ fn keyframe(
     };
     let pre = object
         .get("pre")
-        .and_then(|value| vector(value, compiler, &format!("{context}/pre")));
+        .and_then(|value| vector(value, compiler, context.child("pre")));
     let post = object
         .get("post")
-        .and_then(|value| vector(value, compiler, &format!("{context}/post")));
+        .and_then(|value| vector(value, compiler, context.child("post")));
     let lerp_mode = match object.get("lerp_mode") {
         None => LerpMode::Linear,
         Some(Json::String(mode)) if mode == "linear" => LerpMode::Linear,
@@ -217,7 +217,11 @@ fn keyframe(
     })
 }
 
-fn vector(json: &Json, compiler: &mut FieldCompiler<'_>, context: &str) -> Option<VectorValue> {
+fn vector(
+    json: &Json,
+    compiler: &mut FieldCompiler<'_>,
+    context: FieldPath<'_>,
+) -> Option<VectorValue> {
     let elements = match json {
         Json::Array(elements) => elements.as_slice(),
         single => core::slice::from_ref(single),
@@ -237,9 +241,9 @@ fn vector(json: &Json, compiler: &mut FieldCompiler<'_>, context: &str) -> Optio
         }
         [x, y, z] if is_scalar(x) && is_scalar(y) && is_scalar(z) => {
             Some(VectorValue::Axes(Box::new([
-                compiler.compile(x, &format!("{context}/x")),
-                compiler.compile(y, &format!("{context}/y")),
-                compiler.compile(z, &format!("{context}/z")),
+                compiler.compile(x, context.child("x")),
+                compiler.compile(y, context.child("y")),
+                compiler.compile(z, context.child("z")),
             ])))
         }
         _ => {

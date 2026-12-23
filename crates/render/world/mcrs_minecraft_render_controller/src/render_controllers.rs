@@ -1,5 +1,7 @@
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, PropertyDeclarations, Rig};
-use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, FieldCompiler, PackDiagnostic};
+use mcrs_minecraft_pack_file::{
+    ClientEntityFile, DiagnosticKind, FieldCompiler, FieldPath, PackDiagnostic,
+};
 use mcrs_molang::{
     Arguments, Expression, Instr, LiteralKey, Milestone, QueryDeclaration, QueryRegistry,
     QueryScope, QuerySlot, Rate, Resource, ResourceKind, ResourceSet, Value, ValueType,
@@ -243,13 +245,14 @@ fn compile_layers(
     resources: &ResourceSet,
     compiler: &mut FieldCompiler<'_>,
 ) -> Vec<CompiledLayer> {
+    let context = FieldPath::root(&entity.identifier);
     let mut layers = Vec::new();
     for entry in &entity.render_controllers {
-        let context = format!("{}/{}", entity.identifier, entry.identifier);
+        let context = context.child(&entry.identifier);
         let Some(source) = library.get(&entry.identifier) else {
             compiler.report(
                 DiagnosticKind::ContentError,
-                &context,
+                context,
                 "no render controller has this identifier",
             );
             continue;
@@ -257,7 +260,7 @@ fn compile_layers(
         if source.has_color {
             compiler.report(
                 DiagnosticKind::Unsupported,
-                &context,
+                context,
                 "the layer is not drawn, because the client does not apply its `color`",
             );
             continue;
@@ -265,26 +268,26 @@ fn compile_layers(
         let resources = match with_arrays(resources, &source.arrays) {
             Ok(resources) => resources,
             Err(error) => {
-                compiler.report(DiagnosticKind::LoadError, &context, error.to_string());
+                compiler.report(DiagnosticKind::LoadError, context, error.to_string());
                 continue;
             }
         };
         let condition = match &entry.condition {
-            Some(json) => compiler.try_compile(json, &format!("{context}/condition"), None),
+            Some(json) => compiler.try_compile(json, context.child("condition"), None),
             None => Some(Expression::Constant(Value::Number(1.0))),
         };
         let Some(geometry) = source.geometry.as_ref().and_then(|json| {
-            compiler.try_compile(json, &format!("{context}/geometry"), Some(&resources))
+            compiler.try_compile(json, context.child("geometry"), Some(&resources))
         }) else {
             compiler.report(
                 DiagnosticKind::LoadError,
-                &context,
+                context,
                 "the layer has no geometry",
             );
             continue;
         };
         let texture = source.textures.first().and_then(|json| {
-            compiler.try_compile(json, &format!("{context}/textures"), Some(&resources))
+            compiler.try_compile(json, context.child("textures"), Some(&resources))
         });
         let (Some(condition), Some(texture)) = (condition, texture) else {
             continue;
@@ -292,7 +295,7 @@ fn compile_layers(
         if source.part_visibility.len() > MAX_PART_PATTERNS {
             compiler.report(
                 DiagnosticKind::Unsupported,
-                &context,
+                context,
                 format!("only the first {MAX_PART_PATTERNS} `part_visibility` patterns apply"),
             );
         }
@@ -301,8 +304,11 @@ fn compile_layers(
             .iter()
             .take(MAX_PART_PATTERNS)
             .filter_map(|(pattern, json)| {
-                let context = format!("{context}/part_visibility/{pattern}");
-                Some((pattern.clone(), compiler.try_compile(json, &context, None)?))
+                let context = context.child("part_visibility");
+                Some((
+                    pattern.clone(),
+                    compiler.try_compile(json, context.child(pattern), None)?,
+                ))
             })
             .collect();
         layers.push(CompiledLayer {

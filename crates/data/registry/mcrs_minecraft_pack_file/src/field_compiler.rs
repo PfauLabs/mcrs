@@ -5,6 +5,7 @@ use mcrs_molang::{
     VariableLayout, VariableSlot, WarningKind,
 };
 
+use crate::field_path::FieldPath;
 use crate::json::Json;
 use crate::pack_diagnostic::{DiagnosticKind, PackDiagnostic};
 
@@ -46,12 +47,17 @@ impl<'a> FieldCompiler<'a> {
         Expression::Constant(Value::Number(value))
     }
 
-    pub fn report(&mut self, kind: DiagnosticKind, context: &str, message: impl Into<String>) {
+    pub fn report(
+        &mut self,
+        kind: DiagnosticKind,
+        context: FieldPath<'_>,
+        message: impl Into<String>,
+    ) {
         self.diagnostics
-            .push(PackDiagnostic::new(kind, context, message));
+            .push(PackDiagnostic::new(kind, context.to_string(), message));
     }
 
-    pub fn compile(&mut self, json: &Json, context: &str) -> Expression {
+    pub fn compile(&mut self, json: &Json, context: FieldPath<'_>) -> Expression {
         self.try_compile(json, context, None)
             .unwrap_or_else(|| Self::constant(0.0))
     }
@@ -59,7 +65,7 @@ impl<'a> FieldCompiler<'a> {
     pub fn try_compile(
         &mut self,
         json: &Json,
-        context: &str,
+        context: FieldPath<'_>,
         resources: Option<&ResourceSet>,
     ) -> Option<Expression> {
         let Json::Object(object) = json else {
@@ -80,7 +86,7 @@ impl<'a> FieldCompiler<'a> {
         self.compile_source(&versioned, context, resources)
     }
 
-    pub fn compile_script(&mut self, entries: &[&str], context: &str) -> Expression {
+    pub fn compile_script(&mut self, entries: &[&str], context: FieldPath<'_>) -> Expression {
         self.compile_source(&Source::ScriptArray(entries), context, None)
             .unwrap_or_else(|| Self::constant(0.0))
     }
@@ -96,7 +102,7 @@ impl<'a> FieldCompiler<'a> {
     fn compile_source(
         &mut self,
         source: &Source<'_>,
-        context: &str,
+        context: FieldPath<'_>,
         resources: Option<&ResourceSet>,
     ) -> Option<Expression> {
         let options = CompileOptions {

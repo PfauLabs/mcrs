@@ -1,7 +1,7 @@
 use core::ops::Range;
 
 use mcrs_minecraft_pack_file::{
-    ClientEntityFile, DiagnosticKind, FieldCompiler, PackDiagnostic, SCALE_FIELDS,
+    ClientEntityFile, DiagnosticKind, FieldCompiler, FieldPath, PackDiagnostic, SCALE_FIELDS,
 };
 use mcrs_molang::{
     Accesses, Bank, Expression, QueryRegistry, QuerySlot, Rate, VariableLayout, VariableSlot,
@@ -103,26 +103,25 @@ impl Rig {
         let mut compiler =
             FieldCompiler::new(&mut registry, &mut layout, diagnostics).with_random_stream();
         let identifier = definition.identifier.as_str();
+        let context = FieldPath::root(identifier);
         let scripts = &definition.scripts;
         for name in &definition.animations {
             let target = name.identifier.as_str();
             if clip_library.get(target).is_none() && controller_library.get(target).is_none() {
                 compiler.report(
                     DiagnosticKind::ContentError,
-                    &format!("{identifier}/animations/{}", name.short_name),
+                    context.child("animations").child(&name.short_name),
                     format!("no clip or controller has this identifier: {target}"),
                 );
             }
         }
         let initialize = (!scripts.initialize.is_empty()).then(|| {
             let entries: Vec<&str> = scripts.initialize.iter().map(String::as_str).collect();
-            let context = format!("{identifier}/scripts/initialize");
-            compiler.compile_script(&entries, &context)
+            compiler.compile_script(&entries, context.child("scripts").child("initialize"))
         });
         let pre_animation = (!scripts.pre_animation.is_empty()).then(|| {
             let entries: Vec<&str> = scripts.pre_animation.iter().map(String::as_str).collect();
-            let context = format!("{identifier}/scripts/pre_animation");
-            compiler.compile_script(&entries, &context)
+            compiler.compile_script(&entries, context.child("scripts").child("pre_animation"))
         });
         let controllers =
             compile_controllers(definition, clip_library, controller_library, &mut compiler);
@@ -131,7 +130,7 @@ impl Rig {
             .iter()
             .zip(SCALE_FIELDS)
             .map(|(json, name)| match json {
-                Some(json) => compiler.compile(json, &format!("{identifier}/scripts/{name}")),
+                Some(json) => compiler.compile(json, context.child("scripts").child(name)),
                 None => FieldCompiler::constant(1.0),
             })
             .collect();
@@ -140,7 +139,11 @@ impl Rig {
             clips,
             animate,
             tree,
-        } = PlayTreeBuilder::new(definition, clip_library, &mut compiler, controllers).build();
+        } = PlayTreeBuilder::new(definition, clip_library, &mut compiler, &controllers).build();
+        let tree = PlayTree {
+            controllers,
+            ..tree
+        };
         let pre_animation =
             pre_animation.map(|expression| Script::new(&compiler, vec![expression]));
         let scale = Script::new(&compiler, scale);

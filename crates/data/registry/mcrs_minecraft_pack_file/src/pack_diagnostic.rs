@@ -18,7 +18,11 @@ pub struct PackDiagnostic {
 
 impl PackDiagnostic {
     #[must_use]
-    pub fn new(kind: DiagnosticKind, context: &str, message: impl Into<String>) -> Self {
+    pub fn new(
+        kind: DiagnosticKind,
+        context: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             kind,
             context: context.into(),

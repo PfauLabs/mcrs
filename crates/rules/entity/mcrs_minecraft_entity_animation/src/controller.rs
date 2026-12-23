@@ -1,5 +1,5 @@
 use mcrs_minecraft_numeric::lerp;
-use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, Json, JsonObject};
+use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, FieldPath, Json, JsonObject};
 use mcrs_molang::{Expression, VariableSlot};
 
 use crate::channel::key_time;
@@ -93,7 +93,7 @@ impl Curve {
     fn read(
         object: &JsonObject,
         compiler: &mut FieldCompiler<'_>,
-        context: &str,
+        context: FieldPath<'_>,
         key: impl Fn(&str) -> Option<f32>,
     ) -> Self {
         let mut points = Vec::with_capacity(object.len());
@@ -115,7 +115,11 @@ impl Curve {
         Self { points }
     }
 
-    fn blend(json: Option<&Json>, compiler: &mut FieldCompiler<'_>, context: &str) -> Self {
+    fn blend(
+        json: Option<&Json>,
+        compiler: &mut FieldCompiler<'_>,
+        context: FieldPath<'_>,
+    ) -> Self {
         let start = CurvePoint {
             at: 0.0,
             value: 1.0,
@@ -170,7 +174,7 @@ impl State {
         name: &str,
         object: &JsonObject,
         compiler: &mut FieldCompiler<'_>,
-        context: &str,
+        context: FieldPath<'_>,
     ) -> Self {
         for effect in EFFECTS {
             array(object, effect, compiler, context);
@@ -202,6 +206,7 @@ impl<'j> ControllerDraft<'j> {
         object: &'j JsonObject,
         compiler: &mut FieldCompiler<'_>,
     ) -> Option<Self> {
+        let context = FieldPath::root(identifier);
         let mut states: Vec<(&str, &JsonObject)> = Vec::new();
         for (name, state) in object
             .get("states")
@@ -211,11 +216,7 @@ impl<'j> ControllerDraft<'j> {
         {
             match state.as_object() {
                 Some(state) => states.push((name, state)),
-                None => content_error(
-                    compiler,
-                    &format!("{identifier}/{name}"),
-                    "a state is not an object",
-                ),
+                None => content_error(compiler, context.child(name), "a state is not an object"),
             }
         }
         let initial = match object.get("initial_state") {
@@ -225,14 +226,16 @@ impl<'j> ControllerDraft<'j> {
         let Some(initial) =
             initial.and_then(|initial| states.iter().position(|(name, _)| *name == initial))
         else {
-            content_error(compiler, identifier, "the initial state does not exist");
+            content_error(compiler, context, "the initial state does not exist");
             return None;
         };
         let (drafts, states): (Vec<State>, Vec<&JsonObject>) = states
             .into_iter()
             .map(|(name, state)| {
-                let context = format!("{identifier}/{name}");
-                (State::draft(name, state, compiler, &context), state)
+                (
+                    State::draft(name, state, compiler, context.child(name)),
+                    state,
+                )
             })
             .unzip();
         Some(Self {
@@ -275,10 +278,11 @@ impl<'j> ControllerDraft<'j> {
             .iter()
             .map(|state| state.name.clone())
             .collect();
+        let context = FieldPath::root(&controller.identifier);
         for (state, object) in controller.states.iter_mut().zip(states) {
-            let context = format!("{}/{}", controller.identifier, state.name);
-            state.entries = entries(object, compiler, &context);
-            state.transitions = transitions(object, &names, compiler, &context);
+            let context = context.child(&state.name);
+            state.entries = entries(object, compiler, context);
+            state.transitions = transitions(object, &names, compiler, context);
         }
         controller
     }
@@ -337,7 +341,7 @@ fn array<'a>(
     object: &'a JsonObject,
     name: &str,
     compiler: &mut FieldCompiler<'_>,
-    context: &str,
+    context: FieldPath<'_>,
 ) -> &'a [Json] {
     let json = object.get(name);
     let elements = json.and_then(Json::as_array);
@@ -347,7 +351,11 @@ fn array<'a>(
     elements.unwrap_or_default()
 }
 
-fn entries(state: &JsonObject, compiler: &mut FieldCompiler<'_>, context: &str) -> Vec<StateEntry> {
+fn entries(
+    state: &JsonObject,
+    compiler: &mut FieldCompiler<'_>,
+    context: FieldPath<'_>,
+) -> Vec<StateEntry> {
     let mut entries = Vec::new();
     for element in array(state, "animations", compiler, context) {
         match element {
@@ -360,7 +368,7 @@ fn entries(state: &JsonObject, compiler: &mut FieldCompiler<'_>, context: &str) 
                     entries.push(StateEntry {
                         short_name: short_name.to_ascii_lowercase(),
                         weight: compiler
-                            .compile(weight, &format!("{context}/animations/{short_name}")),
+                            .compile(weight, context.child("animations").child(short_name)),
                     });
                 }
             }
@@ -378,7 +386,7 @@ fn transitions(
     state: &JsonObject,
     names: &[String],
     compiler: &mut FieldCompiler<'_>,
-    context: &str,
+    context: FieldPath<'_>,
 ) -> Vec<Transition> {
     let mut transitions = Vec::new();
     for element in array(state, "transitions", compiler, context) {
@@ -401,7 +409,7 @@ fn transitions(
         };
         transitions.push(Transition {
             target,
-            condition: compiler.compile(condition, &format!("{context}/transitions/{name}")),
+            condition: compiler.compile(condition, context.child("transitions").child(name)),
         });
     }
     transitions
@@ -410,41 +418,42 @@ fn transitions(
 fn variables(
     state: &JsonObject,
     compiler: &mut FieldCompiler<'_>,
-    context: &str,
+    context: FieldPath<'_>,
 ) -> Vec<StateVariable> {
     let json = state.get("variables");
     let object = json.and_then(Json::as_object);
     if json.is_some() && object.is_none() {
         content_error(compiler, context, "`variables` is not an object");
     }
+    let context = context.child("variables");
     let mut variables = Vec::new();
     for (name, value) in object.into_iter().flat_map(JsonObject::iter) {
-        let context = format!("{context}/variables/{name}");
+        let context = context.child(name);
         let Some(input) = value.as_object().and_then(|value| value.get("input")) else {
-            content_error(compiler, &context, "a variable has no `input`");
+            content_error(compiler, context, "a variable has no `input`");
             continue;
         };
-        let declaration = compiler.compile_script(&["variable.", name, " = 0;"], &context);
+        let declaration = compiler.compile_script(&["variable.", name, " = 0;"], context);
         let [slot] = declaration.accesses().variables_written[..] else {
-            content_error(compiler, &context, "the key does not name a variable");
+            content_error(compiler, context, "the key does not name a variable");
             continue;
         };
         let remap = match value.as_object().and_then(|value| value.get("remap_curve")) {
             None => Curve::default(),
-            Some(Json::Object(curve)) => Curve::read(curve, compiler, &context, |key| {
+            Some(Json::Object(curve)) => Curve::read(curve, compiler, context, |key| {
                 key.trim()
                     .parse::<f32>()
                     .ok()
                     .filter(|value| value.is_finite())
             }),
             Some(_) => {
-                content_error(compiler, &context, "`remap_curve` is not an object");
+                content_error(compiler, context, "`remap_curve` is not an object");
                 Curve::default()
             }
         };
         variables.push(StateVariable {
             slot,
-            input: compiler.compile(input, &context),
+            input: compiler.compile(input, context),
             remap,
         });
     }
@@ -455,7 +464,7 @@ fn script(
     state: &JsonObject,
     name: &str,
     compiler: &mut FieldCompiler<'_>,
-    context: &str,
+    context: FieldPath<'_>,
 ) -> Option<Expression> {
     let mut entries = Vec::new();
     for element in array(state, name, compiler, context) {
@@ -468,9 +477,9 @@ fn script(
             ),
         }
     }
-    (!entries.is_empty()).then(|| compiler.compile_script(&entries, &format!("{context}/{name}")))
+    (!entries.is_empty()).then(|| compiler.compile_script(&entries, context.child(name)))
 }
 
-fn content_error(compiler: &mut FieldCompiler<'_>, context: &str, message: &str) {
+fn content_error(compiler: &mut FieldCompiler<'_>, context: FieldPath<'_>, message: &str) {
     compiler.report(DiagnosticKind::ContentError, context, message);
 }

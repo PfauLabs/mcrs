@@ -1,12 +1,12 @@
 use core::ops::Range;
 use std::collections::VecDeque;
 
-use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, FieldCompiler};
+use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, FieldCompiler, FieldPath};
 use mcrs_molang::Expression;
 
 use crate::clip::Clip;
 use crate::clip_library::ClipLibrary;
-use crate::controller::{Controller, ControllerDraft, StateEntry};
+use crate::controller::{Controller, ControllerDraft};
 use crate::controller_library::ControllerLibrary;
 
 const MAX_PLAY_NODES: usize = 1024;
@@ -77,6 +77,7 @@ pub(crate) struct PlayTreeBuilder<'a, 'c> {
     definition: &'a ClientEntityFile,
     clip_library: &'a ClipLibrary,
     compiler: &'a mut FieldCompiler<'c>,
+    controllers: &'a [Controller],
     reported: CutLimits,
     bones: Vec<String>,
     clips: Vec<Clip>,
@@ -114,38 +115,36 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
         definition: &'a ClientEntityFile,
         clip_library: &'a ClipLibrary,
         compiler: &'a mut FieldCompiler<'c>,
-        controllers: Vec<Controller>,
+        controllers: &'a [Controller],
     ) -> Self {
         Self {
             definition,
             clip_library,
             compiler,
+            controllers,
             reported: CutLimits::default(),
             bones: Vec::new(),
             clips: Vec::new(),
             animate: Vec::with_capacity(definition.scripts.animate.len()),
-            tree: PlayTree {
-                controllers,
-                ..PlayTree::default()
-            },
+            tree: PlayTree::default(),
             path: Vec::new(),
         }
     }
 
     pub(crate) fn build(mut self) -> CompiledPlay {
+        let context = FieldPath::root(&self.definition.identifier);
+        let context = context.child("scripts");
+        let context = context.child("animate");
         for item in &self.definition.scripts.animate {
-            let context = format!(
-                "{}/scripts/animate/{}",
-                self.definition.identifier, item.short_name
-            );
-            let Some(target) = self.resolve(&item.short_name, &context) else {
+            let context = context.child(&item.short_name);
+            let Some(target) = self.resolve(&item.short_name, context) else {
                 continue;
             };
             let weight = match &item.weight {
-                Some(json) => self.compiler.compile(json, &context),
+                Some(json) => self.compiler.compile(json, context),
                 None => FieldCompiler::constant(1.0),
             };
-            let entry = self.add(&item.short_name, target, weight, None, &context);
+            let entry = self.add(&item.short_name, target, weight, None, context);
             self.tree.entries.extend(entry);
         }
         CompiledPlay {
@@ -162,7 +161,7 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
         target: Target,
         weight: Expression,
         state: Option<EntryState>,
-        context: &str,
+        context: FieldPath<'_>,
     ) -> Option<PlayEntry> {
         if self.is_full() {
             self.report_full(context);
@@ -220,7 +219,7 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
         self.animate.len() + self.tree.instances.len() >= MAX_PLAY_NODES
     }
 
-    fn report_full(&mut self, context: &str) {
+    fn report_full(&mut self, context: FieldPath<'_>) {
         if !core::mem::replace(&mut self.reported.nodes, true) {
             self.compiler.report(
                 DiagnosticKind::ContentError,
@@ -233,48 +232,32 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
         }
     }
 
-    fn state_entry(
-        &self,
-        controller: usize,
-        state: usize,
-        entry: usize,
-    ) -> Option<(String, &StateEntry)> {
-        let held = self.tree.controllers.get(controller)?;
-        let state = held.states.get(state)?;
-        let entry = state.entries.get(entry)?;
-        let context = format!(
-            "{}/{}/{}/animations/{}",
-            self.definition.identifier, held.identifier, state.name, entry.short_name
-        );
-        Some((context, entry))
-    }
-
     fn add_states(&mut self, instance: usize, controller: usize) {
-        let states = self
-            .tree
-            .controllers
-            .get(controller)
-            .map_or(0, |held| held.states.len());
-        for state in 0..states {
+        let Some(controller) = self.controllers.get(controller) else {
+            return;
+        };
+        let context = FieldPath::root(&self.definition.identifier);
+        let context = context.child(&controller.identifier);
+        for (index, state) in controller.states.iter().enumerate() {
+            let context = context.child(&state.name);
+            let context = context.child("animations");
             let first = self.animate.len();
             let mut entries = Vec::new();
-            for entry in 0.. {
-                let Some((context, held)) = self.state_entry(controller, state, entry) else {
-                    break;
-                };
+            for held in &state.entries {
+                let context = context.child(&held.short_name);
                 if self.is_full() {
-                    self.report_full(&context);
+                    self.report_full(context);
                     break;
                 }
-                let held = held.clone();
-                let Some(target) = self.resolve(&held.short_name, &context) else {
+                let Some(target) = self.resolve(&held.short_name, context) else {
                     continue;
                 };
                 let at = EntryState {
                     controller: instance,
-                    state,
+                    state: index,
                 };
-                entries.extend(self.add(&held.short_name, target, held.weight, Some(at), &context));
+                let weight = held.weight.clone();
+                entries.extend(self.add(&held.short_name, target, weight, Some(at), context));
             }
             let clips = first..self.animate.len();
             if let Some(held) = self.tree.instances.get_mut(instance) {
@@ -283,7 +266,7 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
         }
     }
 
-    fn resolve(&mut self, short_name: &str, context: &str) -> Option<Target> {
+    fn resolve(&mut self, short_name: &str, context: FieldPath<'_>) -> Option<Target> {
         let Some(identifier) = self.definition.animation(short_name) else {
             self.compiler.report(
                 DiagnosticKind::ContentError,
@@ -305,7 +288,6 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
             return Some(Target::Clip(clips.len() - 1));
         }
         if let Some(index) = self
-            .tree
             .controllers
             .iter()
             .position(|controller| controller.identifier == identifier)

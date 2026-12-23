@@ -1,4 +1,4 @@
-use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, Json, JsonObject};
+use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, FieldPath, Json, JsonObject};
 use mcrs_molang::Expression;
 
 use crate::channel::Channel;
@@ -70,18 +70,19 @@ impl Clip {
         compiler: &mut FieldCompiler<'_>,
         mut bone: impl FnMut(&str) -> usize,
     ) -> Self {
+        let context = FieldPath::root(identifier);
         let field =
             |name: &str, default: f32, compiler: &mut FieldCompiler<'_>| match object.get(name) {
-                Some(json) => compiler.compile(json, &format!("{identifier}/{name}")),
+                Some(json) => compiler.compile(json, context.child(name)),
                 None => FieldCompiler::constant(default),
             };
         let blend_weight = field("blend_weight", 1.0, compiler);
         let start_delay = field("start_delay", 0.0, compiler);
         let loop_delay = field("loop_delay", 0.0, compiler);
         let time_update = match object.get("anim_time_update") {
-            Some(json) => TimeUpdate::Expression(
-                compiler.compile(json, &format!("{identifier}/anim_time_update")),
-            ),
+            Some(json) => {
+                TimeUpdate::Expression(compiler.compile(json, context.child("anim_time_update")))
+            }
             None => TimeUpdate::Clock,
         };
         let loop_mode = match object.get("loop") {
@@ -91,7 +92,7 @@ impl Clip {
             Some(_) => {
                 content_error(
                     compiler,
-                    identifier,
+                    context,
                     "`loop` is not a bool or `hold_on_last_frame`",
                 );
                 LoopMode::Once
@@ -103,22 +104,18 @@ impl Clip {
             Some(_) => {
                 content_error(
                     compiler,
-                    identifier,
+                    context,
                     "`override_previous_animation` is not a bool",
                 );
                 false
             }
         };
-        let bones = bones(identifier, object, compiler, &mut bone);
+        let bones = bones(context, object, compiler, &mut bone);
         let length = match object.get("animation_length") {
             Some(Json::Number(length)) if *length >= 0.0 => *length as f32,
             other => {
                 if other.is_some() {
-                    content_error(
-                        compiler,
-                        identifier,
-                        "`animation_length` is not a number ≥ 0",
-                    );
+                    content_error(compiler, context, "`animation_length` is not a number ≥ 0");
                 }
                 bones
                     .iter()
@@ -133,11 +130,7 @@ impl Clip {
                 .get(effect)
                 .is_some_and(|json| json.as_object().is_none())
             {
-                content_error(
-                    compiler,
-                    identifier,
-                    &format!("`{effect}` is not an object"),
-                );
+                content_error(compiler, context, &format!("`{effect}` is not an object"));
             }
         }
         Self {
@@ -155,28 +148,29 @@ impl Clip {
 }
 
 fn bones(
-    identifier: &str,
+    context: FieldPath<'_>,
     clip: &JsonObject,
     compiler: &mut FieldCompiler<'_>,
     bone: &mut impl FnMut(&str) -> usize,
 ) -> Vec<ClipBone> {
     let Some(object) = clip.get("bones").and_then(Json::as_object) else {
         if clip.get("bones").is_some() {
-            content_error(compiler, identifier, "`bones` is not an object");
+            content_error(compiler, context, "`bones` is not an object");
         }
         return Vec::new();
     };
     let mut bones: Vec<ClipBone> = Vec::with_capacity(object.len());
+    let context = context.child("bones");
     for (name, value) in object.iter() {
-        let context = format!("{identifier}/bones/{name}");
+        let context = context.child(name);
         let Some(channels) = value.as_object() else {
-            content_error(compiler, &context, "a bone is not an object");
+            content_error(compiler, context, "a bone is not an object");
             continue;
         };
         let channel = |kind: &str, compiler: &mut FieldCompiler<'_>| {
             channels
                 .get(kind)
-                .and_then(|json| Channel::compile(json, compiler, &format!("{context}/{kind}")))
+                .and_then(|json| Channel::compile(json, compiler, context.child(kind)))
         };
         let rotation = channel("rotation", compiler);
         let position = channel("position", compiler);
@@ -187,7 +181,7 @@ fn bones(
                 _ => {
                     compiler.report(
                         DiagnosticKind::Unsupported,
-                        &context,
+                        context,
                         "`relative_to` other than `rotation: entity`",
                     );
                     false
@@ -211,6 +205,6 @@ fn bones(
     bones
 }
 
-fn content_error(compiler: &mut FieldCompiler<'_>, context: &str, message: &str) {
+fn content_error(compiler: &mut FieldCompiler<'_>, context: FieldPath<'_>, message: &str) {
     compiler.report(DiagnosticKind::ContentError, context, message);
 }

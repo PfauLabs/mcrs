@@ -7,6 +7,7 @@ use mcrs_minecraft_entity_animation::{
     TimeUpdate, VectorValue,
 };
 use mcrs_minecraft_entity_model::BakedGeometry;
+use mcrs_minecraft_pack_file::FieldPath;
 use mcrs_molang::{Expression, QuerySlot, Rate, VariableSlot};
 use mcrs_molang_gpu::{ChannelClass, InputRange, PureInput, PureProgram};
 
@@ -875,12 +876,13 @@ impl Generator<'_> {
         clip: &Clip,
         layout: &EntryInputs,
     ) -> Result<(), PoseProgramError> {
+        let context = FieldPath::root(&clip.identifier);
         let body = &mut String::new();
         let weight = if let Some(value) = layout.weight {
             format!("input_value(ctx, {value}u)")
         } else {
-            let entry = self.scalar(weight, "0.0", "0.0", &clip.identifier)?;
-            let blend = self.scalar(&clip.blend_weight, "0.0", "0.0", &clip.identifier)?;
+            let entry = self.scalar(weight, "0.0", "0.0", context)?;
+            let blend = self.scalar(&clip.blend_weight, "0.0", "0.0", context)?;
             format!("({entry}) * ({blend})")
         };
         let _ = writeln!(body, "    // {}", clip.identifier);
@@ -892,7 +894,7 @@ impl Generator<'_> {
                 format!("(ctx.clock - input_value(ctx, {value}u)) / 20.0")
             }
             (ClipTime::Expression, TimeUpdate::Expression(expression)) => {
-                self.scalar(expression, "0.0", "0.0", &clip.identifier)?
+                self.scalar(expression, "0.0", "0.0", context)?
             }
             (ClipTime::Unread, _) => "0.0".to_owned(),
             (ClipTime::Clock | ClipTime::Expression, _) => "ctx.clock / 20.0".to_owned(),
@@ -948,8 +950,8 @@ impl Generator<'_> {
                     }
                 };
                 let axes = self.inputs.state_axes(entry_index, bone_index, kind);
-                let context = format!("{}/{name}", clip.identifier);
-                let sample = self.sample(channel, axes, &this, &context)?;
+                let context = context.child(name);
+                let sample = self.sample(channel, axes, &this, context)?;
                 let _ = writeln!(body, "    {{\n{sample}");
                 let apply = match kind {
                     ChannelKind::Scale => format!(
@@ -975,7 +977,7 @@ impl Generator<'_> {
         channel: &Channel,
         state_axes: [Option<usize>; 3],
         this: &impl Fn(usize) -> String,
-        context: &str,
+        context: FieldPath<'_>,
     ) -> Result<String, PoseProgramError> {
         if let [Some(x), Some(y), Some(z)] = state_axes {
             return Ok(format!(
@@ -1065,7 +1067,7 @@ impl Generator<'_> {
         expression: &Expression,
         this: &str,
         time: &str,
-        context: &str,
+        context: FieldPath<'_>,
     ) -> Result<String, PoseProgramError> {
         match expression {
             Expression::Constant(value) => Ok(literal(value.as_number())),
@@ -1109,7 +1111,7 @@ impl Generator<'_> {
         &self,
         slot: QuerySlot,
         time: &str,
-        context: &str,
+        context: FieldPath<'_>,
     ) -> Result<String, PoseProgramError> {
         let query = self.rig.slot_query(slot);
         if query == Some(EntityQuery::AnimTime) {
@@ -1124,7 +1126,11 @@ impl Generator<'_> {
             .ok_or_else(|| PoseProgramError(format!("{context}: a query that is not a pose input")))
     }
 
-    fn variable(&self, slot: VariableSlot, context: &str) -> Result<String, PoseProgramError> {
+    fn variable(
+        &self,
+        slot: VariableSlot,
+        context: FieldPath<'_>,
+    ) -> Result<String, PoseProgramError> {
         self.inputs
             .variable_value(slot)
             .map(|value| format!("input_value(ctx, {value}u)"))
