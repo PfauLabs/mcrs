@@ -1268,11 +1268,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_bridge::dim_inputs::DimInputs::contains",
-      "fingerprint": "1659d4288bd1c781"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_column_lifecycle::column_loading::ColumnLoading::has_pending_spawns",
       "fingerprint": "eca7a3e556eca3bd"
     },

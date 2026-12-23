@@ -36,6 +36,7 @@ fn on_player_disconnect(
     let Ok(&HostAnchorRef(host_anchor)) = connections.get(trigger.event().entity) else {
         return;
     };
+    commands.entity(host_anchor).try_despawn();
     let Ok((session, mut placement, profile)) = sessions.get_mut(host_anchor) else {
         return;
     };
@@ -62,8 +63,6 @@ fn on_player_disconnect(
         }
     }
     placement.set(Place::Unplaced);
-    commands.entity(host_anchor).try_despawn();
-
     if let Some(profile) = left {
         commands.trigger(Leave { profile });
     }

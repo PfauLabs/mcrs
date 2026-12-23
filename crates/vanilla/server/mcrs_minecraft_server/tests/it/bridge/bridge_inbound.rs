@@ -8,7 +8,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, TO_DIM_CAPACITY, bridge_inbound,
+    DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
 };
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
@@ -17,8 +17,7 @@ use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_engine_shared::InboundPlayerPacket;
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -205,42 +204,6 @@ fn tick_takes(world: &mut World, dim: Entity) -> Vec<bytes::Bytes> {
 }
 
 #[test]
-fn a_full_dimension_leaves_the_packets_in_the_socket_until_it_ticks() {
-    let mut world = build_inbound_world();
-    let dim = Entity::from_raw_u32(10).expect("nonzero");
-    world.resource_mut::<DimInputs>().insert(dim);
-    let (socket, tx) = connected_player(&mut world);
-    let mut inputs = world.resource_mut::<DimInputs>();
-    for _ in 1..TO_DIM_CAPACITY {
-        inputs.send_serverbound(
-            dim,
-            InboundPlayerPacket {
-                session: PlayerSession(999),
-                id: 0,
-                data: bytes::Bytes::new(),
-                trigger: None,
-                acknowledged_tick: 0,
-                arrival: Instant::now(),
-            },
-        );
-    }
-    let sent: Vec<ReceivedPacket> = (0..3).map(make_received_packet).collect();
-    let payloads: Vec<_> = sent.iter().map(|packet| packet.payload.clone()).collect();
-    for packet in sent {
-        tx.try_send(packet).unwrap();
-    }
-
-    run_inbound(&mut world);
-    let first = tick_takes(&mut world, dim);
-    assert_eq!(first.len(), TO_DIM_CAPACITY);
-    assert_eq!(first.last(), payloads.first());
-
-    run_inbound(&mut world);
-    assert_eq!(tick_takes(&mut world, dim), payloads[1..]);
-    assert!(world.get_entity(socket).is_ok());
-}
-
-#[test]
 fn the_packets_of_a_joining_player_wait_in_the_socket_until_it_is_in_the_dimension() {
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
@@ -270,6 +233,24 @@ fn the_packets_of_a_joining_player_wait_in_the_socket_until_it_is_in_the_dimensi
     run_inbound(&mut world);
     assert_eq!(tick_takes(&mut world, dim), payloads);
     assert!(world.get_entity(socket).is_ok());
+}
+
+#[test]
+fn a_peer_that_leaves_while_it_joins_ends_its_connection_behind_unread_packets() {
+    let mut world = build_inbound_world();
+    let dim = Entity::from_raw_u32(10).expect("nonzero");
+    world.resource_mut::<DimInputs>().insert(dim);
+    let (socket, tx) = spawn_ingame_connection(&mut world);
+    let player = register_player(&mut world, dim, None);
+    attach_anchor(&mut world, socket, player);
+    tx.try_send(make_received_packet(0)).unwrap();
+
+    run_inbound(&mut world);
+    assert!(world.get_entity(socket).is_ok());
+
+    drop(tx);
+    run_inbound(&mut world);
+    assert!(world.get_entity(socket).is_err());
 }
 
 #[test]

@@ -96,7 +96,7 @@ pub(crate) fn receive_packets(
         let connection = &mut *connection;
         match connection.ended {
             Some(ended) if ended == state => {
-                if connection.raw.reader_closed() {
+                if connection.raw.reader_end().is_some() {
                     close_connection_later(
                         commands.reborrow(),
                         entity,

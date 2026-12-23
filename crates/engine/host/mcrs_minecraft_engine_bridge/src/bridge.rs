@@ -85,6 +85,8 @@ use mcrs_minecraft_engine_session::{Place, Session, SessionAnchors, SessionPlace
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_move_validate::{Action, Report, Verdict};
 
+const PACKETS_PER_PASS: usize = 256;
+
 pub fn attach_outbound_queue(
     add: On<Add<ServerSideConnection>>,
     limits: Option<Res<PingLimits>>,
@@ -808,14 +810,17 @@ pub fn bridge_inbound(
         let route = match anchor_ref.and_then(|&HostAnchorRef(anchor)| sessions.get(anchor).ok()) {
             Some((&Session(session), placement)) => {
                 let Some(dim) = placement.place().attached() else {
+                    if let Some(end) = conn.raw.reader_end() {
+                        end_unreadable(entity, &conn, end, commands.reborrow());
+                    }
                     continue;
                 };
-                Some((session, dim)).filter(|&(_, dim)| dim_inputs.contains(dim))
+                Some((session, dim))
             }
             None => None,
         };
 
-        while route.is_none_or(|(_, dim)| dim_inputs.has_room(dim)) {
+        for _ in 0..PACKETS_PER_PASS {
             match conn.raw.try_recv() {
                 Ok(Some(pkt)) => {
                     if !rate.count(pkt.timestamp, rate_limit) {
@@ -888,13 +893,22 @@ pub fn bridge_inbound(
                 Ok(None) => break,
                 Err(_) => {
                     let end = conn.raw.end().unwrap_or(EndReason::Internal);
-                    warn!(conn = ?entity, peer = %conn.remote_addr(), "disconnecting client: {end}");
-                    commands.entity(entity).try_despawn();
+                    end_unreadable(entity, &conn, end, commands.reborrow());
                     break;
                 }
             }
         }
     }
+}
+
+fn end_unreadable(
+    entity: Entity,
+    conn: &ServerSideConnection,
+    end: EndReason,
+    mut commands: Commands<'_, '_>,
+) {
+    warn!(conn = ?entity, peer = %conn.remote_addr(), "disconnecting client: {end}");
+    commands.entity(entity).try_despawn();
 }
 
 fn check_play(

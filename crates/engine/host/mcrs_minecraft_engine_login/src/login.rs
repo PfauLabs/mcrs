@@ -332,8 +332,13 @@ pub(crate) fn on_login_accepted(
     commands
         .entity(connection_entity)
         .queue_silenced(move |mut connection: EntityWorldMut| {
-            let host_anchor = connection.world_scope(|world| world.spawn(session).id());
+            let host_anchor = connection.world_scope(|world| world.spawn_empty().id());
             connection.insert(HostAnchorRef(host_anchor));
+            connection.world_scope(|world| {
+                if let Ok(mut anchor) = world.get_entity_mut(host_anchor) {
+                    anchor.insert(session);
+                }
+            });
         });
 }
 

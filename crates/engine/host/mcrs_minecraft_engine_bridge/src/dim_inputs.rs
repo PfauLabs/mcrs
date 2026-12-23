@@ -13,8 +13,6 @@ use mcrs_minecraft_engine_cells::{TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened, RoutedInput, ToDim};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 
-pub const TO_DIM_CAPACITY: usize = 4096;
-
 #[derive(Resource, Default)]
 pub struct DimInputs(FxHashMap<Entity, RoutedInput>);
 
@@ -27,24 +25,12 @@ impl DimInputs {
         self.0.remove(&dim);
     }
 
-    #[must_use]
-    pub fn contains(&self, dim: Entity) -> bool {
-        self.0.contains_key(&dim)
-    }
-
     pub fn send_control(&mut self, dim: Entity, message: ToDim) -> bool {
         let Some(pending) = self.0.get_mut(&dim) else {
             return false;
         };
         pending.control.push(message);
         true
-    }
-
-    #[must_use]
-    pub(crate) fn has_room(&self, dim: Entity) -> bool {
-        self.0
-            .get(&dim)
-            .is_some_and(|pending| pending.serverbound.len() < TO_DIM_CAPACITY)
     }
 
     pub fn send_serverbound(&mut self, dim: Entity, packet: InboundPlayerPacket) -> bool {

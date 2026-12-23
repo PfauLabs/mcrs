@@ -63,7 +63,7 @@ fn update_client_info(
             held.set_if_neq(info);
         }
         None => {
-            commands.entity(entity).insert(info);
+            commands.entity(entity).try_insert(info);
         }
     }
 }

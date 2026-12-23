@@ -2,6 +2,9 @@ use crate::mock_connection;
 use crate::support::session_count;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_engine_bridge::{
     DimInputs, DisconnectProtocolPlugin, HostAnchorRef, SessionConnection,
 };
@@ -170,6 +173,23 @@ fn a_late_cleanup_leaves_the_name_to_the_player_who_logged_in_again() {
         sessions_named(&mut app, "test_player"),
         vec![second_session]
     );
+}
+
+#[test]
+fn a_plugin_that_ends_the_connection_at_its_new_session_leaves_no_session() {
+    let mut app = make_app();
+    app.add_observer(
+        |added: On<Add<Session>>,
+         connections: Query<&SessionConnection>,
+         mut commands: Commands| {
+            let connection = connections.get(added.event().entity).unwrap().entity();
+            commands.entity(connection).try_despawn();
+        },
+    );
+    let connection = insert_accepted_login(&mut app, fresh_profile());
+
+    assert!(app.world().get_entity(connection).is_err());
+    assert_eq!(session_count(&mut app), 0);
 }
 
 #[test]

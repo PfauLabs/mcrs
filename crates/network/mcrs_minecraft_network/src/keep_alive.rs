@@ -94,7 +94,7 @@ impl Heartbeat {
             WirePhase::Configuration | WirePhase::Game => CHALLENGE_STEPS,
             WirePhase::Entry => ENTRY_STEPS,
         };
-        if self.application_stalls() {
+        if self.application_stalls() && self.phase != WirePhase::Entry {
             return Beat::Wait;
         }
         self.steps = self.steps.saturating_add(1);
@@ -224,7 +224,7 @@ mod tests {
         use WirePhase::{Acknowledgement, Configuration, Entry, Game};
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let _guard = runtime.enter();
-        let cases: [(&[Event], _); 15] = [
+        let cases: [(&[Event], _); 16] = [
             (&[Enter(Acknowledgement), Steps(100)], Ok(vec![])),
             (&[Steps(14)], Ok(vec![])),
             (&[Steps(29)], Ok(vec![Configuration])),
@@ -235,6 +235,7 @@ mod tests {
             ),
             (&[Steps(15), Flooded(15)], Err(EndReason::Timeout)),
             (&[Enter(Entry), Flooded(25)], Err(EndReason::Timeout)),
+            (&[Enter(Entry), Stalled(25)], Err(EndReason::Timeout)),
             (
                 &[Steps(18), Answer, Steps(12)],
                 Ok(vec![Configuration, Configuration]),

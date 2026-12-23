@@ -12,7 +12,7 @@ The writer task owns the timer, because it knows the phase of the wire and the t
 
 The reader task compares each answer with the last `keep_alive` and sets `RawConnection::latency`, in which each new round trip has a weight of one quarter. The time in the outbound queue is not a part of it. An answer that does not match ends the session with `EndReason::UnexpectedKeepAlive`. No answer before the next `keep_alive` is due ends it with `EndReason::Timeout`.
 
-The timer counts steps of one second and does not catch up on missed steps. A process that stops for a minute thus counts one step, and the client keeps the rest of its time. The timer also stops while the inbound queue is full and the application takes no packet from it, because the reader cannot see an answer in that time. A peer that keeps the queue full does not stop the timer. The timer also stops while a batch waits for the socket, which is at most 30 seconds.
+The timer counts steps of one second and does not catch up on missed steps. A process that stops for a minute thus counts one step, and the client keeps the rest of its time. The timer also stops while the inbound queue is full and the application takes no packet from it, because the reader cannot see an answer in that time. The limit of 25 seconds before `login` waits for no answer, so a full queue does not stop it. A peer that keeps the queue full does not stop the timer. The timer also stops while a batch waits for the socket, which is at most 30 seconds.
 
 ## A peer that stops reading
 

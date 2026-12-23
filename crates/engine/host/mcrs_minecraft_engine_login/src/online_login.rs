@@ -510,6 +510,7 @@ mod tests {
     use mcrs_minecraft_session::{HasJoinedRequest, VerifiedProfile};
 
     use super::*;
+    use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
     use crate::has_joined_stage::HasJoinedCall;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
@@ -613,15 +614,22 @@ mod tests {
     #[derive(Resource, Default)]
     struct Finished(usize);
 
+    #[derive(Resource, Default)]
+    struct Admissions(usize);
+
     #[test]
     fn an_answer_for_a_closed_connection_has_no_effect() {
         let mut app = App::new();
         app.insert_resource(HasJoinedLink::new(1, SessionCall::new()));
         app.init_resource::<Finished>();
+        app.init_resource::<Admissions>();
         app.add_systems(Update, finish_has_joined_calls);
         app.add_observer(complete_has_joined_call);
         app.add_observer(|_: On<HasJoinedFinished>, mut finished: ResMut<Finished>| {
             finished.0 += 1;
+        });
+        app.add_observer(|_: On<Auth>, mut admissions: ResMut<Admissions>| {
+            admissions.0 += 1;
         });
         let closed = app.world_mut().spawn_empty().id();
         app.world_mut().despawn(closed);
@@ -635,7 +643,6 @@ mod tests {
             thread::sleep(Duration::from_millis(2));
         }
         assert_eq!(app.world().resource::<Finished>().0, 1);
-        let mut admissions = app.world_mut().query::<&GameProfile>();
-        assert_eq!(admissions.iter(app.world()).count(), 0);
+        assert_eq!(app.world().resource::<Admissions>().0, 0);
     }
 }

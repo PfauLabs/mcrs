@@ -15,7 +15,7 @@ pub use bridge::{
 };
 pub use bridge_plugin::BridgePlugin;
 pub use bridge_queue::{OutboundQueue, QueuedPacket};
-pub use dim_inputs::{DimInputs, DimInputsPlugin, TO_DIM_CAPACITY};
+pub use dim_inputs::{DimInputs, DimInputsPlugin};
 pub use disconnect::{Departing, DisconnectProtocolPlugin};
 pub use latency::Latency;
 pub use probes::Probes;

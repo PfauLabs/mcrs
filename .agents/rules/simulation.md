@@ -75,6 +75,12 @@ detection set to error.
 - **A connection ends when its entity despawns.** Use `try_despawn`. Do not remove
   `ServerSideConnection`: the entity then stays for the life of the process. The peer or a plugin
   can end a connection at each moment, so a deferred write to its entity uses `try_insert`.
+  This is true also for a crate that does not name `ServerSideConnection`: the entity of a
+  `Received` packet in the main app is the connection.
 - **The queue of the socket is the only queue of unread packets.** A system that cannot accept a
-  packet does not read it. The full queue then holds the peer back.
+  packet does not read it. The full queue then holds the peer back. Such a system calls
+  `RawConnection::reader_end` on each pass, because the end of the stream comes after the unread
+  packets.
+- **A limit on the packets of a peer belongs to its connection.** A limit that connections share
+  lets one peer stop the input of the others.
 - **The type that owns a queue delivers it on drop.** A wrapper does not flush for it.
