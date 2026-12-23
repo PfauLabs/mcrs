@@ -15,7 +15,7 @@ mod system_message;
 pub use block_action_ack::BlockActionAck;
 pub use clock::{EditClock, GameTime, WallClock, clock_update, count_game_tick, set_time_payload};
 pub use column_change::{ColumnAudience, ColumnChange};
-pub use column_request::ColumnRequest;
+pub use column_request::{ColumnRequest, SubscriptionId};
 pub use column_version::ColumnVersion;
 pub use outbound::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerInfoEntry, disconnect,

@@ -1,4 +1,5 @@
 use std::cmp::Reverse;
+use std::collections::hash_map::Entry;
 use std::collections::{BinaryHeap, VecDeque};
 use std::mem;
 
@@ -21,7 +22,8 @@ use smallvec::SmallVec;
 use crate::batch_pacing::BatchPacing;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, ColumnRequest, ColumnVersion,
-    OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerView, ViewerPosition, to,
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition,
+    to,
 };
 
 const COLUMNS_KEPT_WHILE_EMPTY: usize = 32;
@@ -61,6 +63,7 @@ struct DimColumn {
 #[derive(Default)]
 struct Feed {
     stream: ChunkStream<ColumnChange>,
+    subscription: SubscriptionId,
     counted: usize,
     publication: u64,
     ranked: bool,
@@ -96,7 +99,17 @@ impl Feeds {
     }
 
     fn open(&mut self, at: DimColumn) {
-        self.streams.entry(at).or_default();
+        if let Entry::Vacant(vacant) = self.streams.entry(at) {
+            self.serial = self.serial.wrapping_add(1);
+            vacant.insert(Feed {
+                subscription: SubscriptionId(self.serial),
+                ..Feed::default()
+            });
+        }
+    }
+
+    fn subscription(&self, at: DimColumn) -> Option<SubscriptionId> {
+        self.streams.get(&at).map(|feed| feed.subscription)
     }
 
     fn update<R>(
@@ -114,8 +127,12 @@ impl Feeds {
         Some(result)
     }
 
-    fn publish(&mut self, at: DimColumn, bytes: Bytes) {
-        let Some(feed) = self.streams.get_mut(&at) else {
+    fn publish(&mut self, at: DimColumn, subscription: SubscriptionId, bytes: Bytes) {
+        let Some(feed) = self
+            .streams
+            .get_mut(&at)
+            .filter(|feed| feed.subscription == subscription)
+        else {
             return;
         };
         if feed.stream.is_waited() {
@@ -305,7 +322,18 @@ impl ColumnViews {
     fn need(&mut self, at: DimColumn, need: StreamNeed) {
         match need {
             StreamNeed::Nothing => {}
-            StreamNeed::Version => self.request(at.dim, ColumnRequest::Want(at.column)),
+            StreamNeed::Version => {
+                if let Some(subscription) = self.feeds.subscription(at) {
+                    let column = at.column;
+                    self.request(
+                        at.dim,
+                        ColumnRequest::Want {
+                            column,
+                            subscription,
+                        },
+                    );
+                }
+            }
             StreamNeed::Drop => {
                 self.feeds.remove(at);
                 self.request(at.dim, ColumnRequest::Drop(at.column));
@@ -407,7 +435,7 @@ impl ColumnViews {
             dim,
             column: version.column,
         };
-        self.feeds.publish(at, version.packet);
+        self.feeds.publish(at, version.subscription, version.packet);
         self.feeds.trim();
     }
 
@@ -779,11 +807,26 @@ mod tests {
         );
     }
 
+    fn subscription(views: &ColumnViews, dim: Entity, column: ColumnPos) -> SubscriptionId {
+        views.feeds.subscription(DimColumn { dim, column }).unwrap()
+    }
+
+    fn wanted(requests: &[ColumnRequest]) -> Vec<ColumnPos> {
+        requests
+            .iter()
+            .filter_map(|request| match request {
+                ColumnRequest::Want { column, .. } => Some(*column),
+                ColumnRequest::Drop(_) => None,
+            })
+            .collect()
+    }
+
     fn publish(views: &mut ColumnViews, dim: Entity, column: ColumnPos, packet: &'static [u8]) {
         views.take_version(
             dim,
             ColumnVersion {
                 column,
+                subscription: subscription(views, dim, column),
                 packet: Bytes::from_static(packet),
             },
         );
@@ -1021,12 +1064,9 @@ mod tests {
             look(&mut views, dim, session, 0);
         }
         send(&mut views);
-        let asked = wants(&views, dim);
+        let asked = wanted(&wants(&views, dim));
         assert_eq!(
-            asked
-                .iter()
-                .filter(|request| **request == ColumnRequest::Want(near))
-                .count(),
+            asked.iter().filter(|column| **column == near).count(),
             1,
             "one version is asked for all clients"
         );
@@ -1094,7 +1134,7 @@ mod tests {
             let expected = if kept { pointers(&first) } else { Vec::new() };
             assert_eq!(pointers(&later), expected, "{age}");
             assert_eq!(
-                wants(&views, dim).contains(&ColumnRequest::Want(column)),
+                wanted(&wants(&views, dim)).contains(&column),
                 !kept,
                 "{age}"
             );
@@ -1136,8 +1176,10 @@ mod tests {
         let blocked: FxHashSet<PlayerSession> = [waiter].into_iter().collect();
         send(&mut views);
         views.requests.clear();
-        let version = |column| ColumnVersion {
-            column,
+        let ids = [waited, old, young].map(|column| (column, subscription(&views, dim, column)));
+        let version = |wanted| ColumnVersion {
+            column: wanted,
+            subscription: ids.iter().find(|(column, _)| *column == wanted).unwrap().1,
             packet: Bytes::from(vec![0; MAX_VERSION_BYTES * 3 / 8]),
         };
 
@@ -1158,6 +1200,33 @@ mod tests {
         assert!(
             wants(&views, dim).is_empty(),
             "an eviction asks for nothing"
+        );
+    }
+
+    #[test]
+    fn a_version_of_a_dropped_subscription_does_not_answer_the_next_one() {
+        let dim = dim();
+        let session = PlayerSession(1);
+        let column = ColumnPos::new(-1, 0);
+        let mut views = ColumnViews::default();
+        look(&mut views, dim, session, 0);
+        send(&mut views);
+        let late = ColumnVersion {
+            column,
+            subscription: subscription(&views, dim, column),
+            packet: Bytes::from_static(b"old"),
+        };
+        look(&mut views, dim, session, 1);
+        look(&mut views, dim, session, 0);
+        send(&mut views);
+
+        views.take_version(dim, late);
+        publish(&mut views, dim, column, b"new");
+
+        assert_eq!(
+            loaded(&send(&mut views)),
+            [Bytes::from_static(b"new")],
+            "the version from before the drop misses the changes of the gap"
         );
     }
 
@@ -1201,7 +1270,7 @@ mod tests {
         send(&mut views);
 
         assert!(wants(&views, old).contains(&ColumnRequest::Drop(column)));
-        assert!(wants(&views, new).contains(&ColumnRequest::Want(column)));
+        assert!(wanted(&wants(&views, new)).contains(&column));
         assert!(
             !views.holds(session, column),
             "the respawn drops what the client held"

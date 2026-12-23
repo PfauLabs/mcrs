@@ -1,10 +1,15 @@
+use std::collections::HashMap;
+
+use bevy_app::FixedFirst;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::prelude::{Res, ResMut, Resource};
 use bevy_math::DVec3;
 use bytes::Bytes;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_core::{Direction, Look};
-use mcrs_minecraft_engine_bus::{ColumnVersion, PacketPayload};
+use mcrs_minecraft_engine_bus::{ColumnRequest, ColumnVersion, PacketPayload, SubscriptionId};
+use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
@@ -448,9 +453,27 @@ fn swg_spectator_range_late_viewer_and_dimension_change() {
     );
 }
 
+#[derive(Resource, Default)]
+struct Subscriptions(HashMap<ColumnPos, SubscriptionId>);
+
+fn note_subscriptions(requests: Res<ColumnRequests>, mut noted: ResMut<Subscriptions>) {
+    for request in &requests.0 {
+        if let ColumnRequest::Want {
+            column,
+            subscription,
+        } = *request
+        {
+            noted.0.insert(column, subscription);
+        }
+    }
+}
+
 #[test]
 fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
     let mut server = start_swing_server(&[("minecraft:overworld", "minecraft:overworld")]);
+    let sub_app = host_app::sub_app(&mut server.app, server.dim);
+    sub_app.init_resource::<Subscriptions>();
+    sub_app.add_systems(FixedFirst, note_subscriptions);
     let pair = join_pair(&mut server);
     server.queue(pair.alice, &ServerboundPlayerLoaded);
     let dim = server.dim;
@@ -468,8 +491,11 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
             desired_chunks_per_tick: 64.0,
         },
     );
+    let column = ColumnPos::new(0, 0);
+    let subscription = server.world().resource::<Subscriptions>().0[&column];
     server.world().write_message(ColumnVersion {
-        column: ColumnPos::new(0, 0),
+        column,
+        subscription,
         packet: Bytes::from_static(b"chunk"),
     });
     let _ = server.ticks_all(3);

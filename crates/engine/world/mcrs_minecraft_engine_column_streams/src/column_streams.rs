@@ -31,7 +31,7 @@ use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use std::num::NonZeroUsize;
 use tracing::warn;
 
@@ -43,7 +43,7 @@ use crate::light_codec::{build_delta_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::{
     ColumnAudience, ColumnChange, ColumnRequest, ColumnVersion, PacketPayload, PlayerView,
-    ViewerPosition,
+    SubscriptionId, ViewerPosition,
 };
 use mcrs_minecraft_engine_columns::{
     ColumnProduction, ColumnProductionSet, ColumnSnapshots, ColumnStoreLink, ColumnStreamSet,
@@ -126,7 +126,7 @@ enum Pending {
 
 #[derive(Component, Default)]
 pub struct ColumnStreams {
-    subscribed: FxHashSet<ColumnPos>,
+    subscribed: FxHashMap<ColumnPos, SubscriptionId>,
     pending: FxHashMap<ColumnPos, Pending>,
     held: FxHashMap<ColumnPos, HeldLight>,
     relit: FxHashMap<ColumnPos, RelitSections>,
@@ -139,14 +139,17 @@ impl ColumnStreams {
     #[cfg(feature = "world-access")]
     pub fn subscribed_to(columns: impl IntoIterator<Item = ColumnPos>) -> Self {
         Self {
-            subscribed: columns.into_iter().collect(),
+            subscribed: columns
+                .into_iter()
+                .map(|column| (column, SubscriptionId::default()))
+                .collect(),
             ..Self::default()
         }
     }
 
     #[must_use]
     pub fn is_subscribed(&self, column: ColumnPos) -> bool {
-        self.subscribed.contains(&column)
+        self.subscribed.contains_key(&column)
     }
 
     fn state(&self, column: ColumnPos) -> Option<Pending> {
@@ -189,10 +192,17 @@ impl ColumnStreams {
         self.relit.remove(&column);
     }
 
-    fn sent(&mut self, column: ColumnPos, stored: &StoredColumn) {
+    fn send(&mut self, column: ColumnPos, stored: StoredColumn) -> Option<ReadyColumn> {
+        let subscription = self.subscribed.get(&column).copied()?;
         self.pending.remove(&column);
         self.relit.remove(&column);
-        self.held.insert(column, HeldLight::of(stored));
+        self.held.insert(column, HeldLight::of(&stored));
+        Some(ReadyColumn {
+            column,
+            subscription,
+            stored,
+            packet: None,
+        })
     }
 }
 
@@ -228,8 +238,11 @@ fn take_column_requests(
     };
     for request in requests.0.drain(..) {
         match request {
-            ColumnRequest::Want(column) => {
-                streams.subscribed.insert(column);
+            ColumnRequest::Want {
+                column,
+                subscription,
+            } => {
+                streams.subscribed.insert(column, subscription);
                 if streams.state(column).is_none() {
                     streams.set(column, Pending::Queued);
                 }
@@ -367,12 +380,7 @@ pub(crate) fn land_viewed_columns(
                     streams.set(column, Pending::Queued);
                     continue;
                 }
-                streams.sent(column, &stored);
-                taken.push(ReadyColumn {
-                    column,
-                    stored,
-                    packet: None,
-                });
+                taken.extend(streams.send(column, stored));
             }
         }
     }
@@ -575,6 +583,7 @@ fn take_lit_columns(
 
 pub(crate) struct ReadyColumn {
     column: ColumnPos,
+    subscription: SubscriptionId,
     stored: StoredColumn,
     packet: Option<Bytes>,
 }
@@ -611,6 +620,7 @@ fn encode_ready(
     versions.write_batch(ready.drain(..).filter_map(|ready| {
         Some(ColumnVersion {
             column: ready.column,
+            subscription: ready.subscription,
             packet: ready.packet?,
         })
     }));
@@ -660,12 +670,7 @@ fn publish_ready_columns(
                 continue;
             };
             column_trace::mark(traces.as_deref(), column, ColumnStage::Sent);
-            streams.sent(column, &stored);
-            taken.push(ReadyColumn {
-                column,
-                stored,
-                packet: None,
-            });
+            taken.extend(streams.send(column, stored));
         }
         let light = stored_light(light_gated.is_some(), has_sky_light);
         encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
@@ -745,7 +750,9 @@ mod tests {
             app.add_plugins(TicketPlugin);
             app.init_resource::<mcrs_minecraft_engine_bus::GameTime>();
             let mut streams = ColumnStreams::default();
-            streams.subscribed.insert(case.column);
+            streams
+                .subscribed
+                .insert(case.column, SubscriptionId::default());
             streams.set(case.column, Pending::Fetching);
             let dim = app
                 .world_mut()
@@ -804,7 +811,9 @@ mod tests {
         index.insert(waiting, ColumnSlot { entity: column });
         let loading = ColumnLoading::bounded(0..=0).with_tickets([ColumnPos::new(0, 0)]);
         let mut streams = ColumnStreams::default();
-        streams.subscribed.insert(waiting);
+        streams
+            .subscribed
+            .insert(waiting, SubscriptionId::default());
         streams.set(waiting, Pending::Queued);
         let dim = app
             .world_mut()
