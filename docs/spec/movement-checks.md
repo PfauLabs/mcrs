@@ -1667,9 +1667,10 @@ These entries record where this server differs from a vanilla server.
   15 to 30 seconds, with `disconnect.timeout`.
 - **Reason**: the server needs the answer to each probe to know the state of the client. Without
   a limit, the memory of L1 for one connection has no bound (MVC-LAY-003).
-- **Visible to the client**: no, for a legit client. The vanilla client answers each `ping` and
-  each `keep_alive` in the order of arrival. A client that passes the limit of MVC-LAT-012
-  also does not answer a `keep_alive`, so a vanilla server disconnects it too.
+- **Visible to the client**: no, for a vanilla client and the default limit. The vanilla client
+  answers each `ping` and each `keep_alive` in the order of arrival. A smaller limit can
+  disconnect a client on a slow link that answers each `keep_alive`. A vanilla server keeps that
+  client.
 - **Test**: a differential test does not send a stream that answers `keep_alive` but not `ping`.
 
 ## 13. Unresolved

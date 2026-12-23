@@ -815,8 +815,9 @@ consults this list.
 - **Rule**: CK-BRK-008.
 - **Reference**: the vanilla server keeps no probes.
 - **Reason**: the memory of one connection must have a bound in entries.
-- **Visible to the client**: no, for a legit client. A legit client that passes the bound also
-  answers no `keep_alive`, and a vanilla server disconnects it too.
+- **Visible to the client**: no, for a vanilla client and the default bound. A smaller bound can
+  disconnect a client on a slow link that answers each `keep_alive`. A vanilla server keeps that
+  client.
 - **Bug reference**: none.
 - **Test**: a differential test does not send a stream that answers `keep_alive` but not `ping`.
 
