@@ -31,16 +31,20 @@ pub fn server(plugin: NetworkPlugin) -> (App, SocketAddr) {
 pub async fn handshake(
     address: SocketAddr,
     protocol_version: i32,
+    host: &str,
     intent: Intent,
 ) -> anyhow::Result<PacketIo<tokio::net::TcpStream>> {
     let mut io = PacketIo::connect(address).await?;
-    io.send_packet(&ServerboundHandshake {
+    let mut body = Vec::new();
+    Handshake::<32767> {
         protocol_version: VarInt(protocol_version),
-        server_address: Bounded(HOST),
+        server_address: Bounded(host),
         server_port: address.port(),
         intent,
-    })
-    .await?;
+    }
+    .encode(&mut body)?;
+    io.send_packet(&EncodedBody::<ServerboundHandshake>::new(&body))
+        .await?;
     Ok(io)
 }
 
@@ -52,17 +56,7 @@ pub fn answer(
 ) -> Option<(i32, Bytes)> {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let exchange = async {
-            let mut io = PacketIo::connect(address).await.unwrap();
-            let mut body = Vec::new();
-            Handshake::<32767> {
-                protocol_version: VarInt(protocol_version),
-                server_address: Bounded(host),
-                server_port: address.port(),
-                intent,
-            }
-            .encode(&mut body)
-            .unwrap();
-            io.send_packet(&EncodedBody::<ServerboundHandshake>::new(&body))
+            let mut io = handshake(address, protocol_version, host, intent)
                 .await
                 .unwrap();
             if intent == Intent::Status {

@@ -50,13 +50,9 @@ pub(crate) fn same_groups(left: &[Property], right: &[Property]) -> bool {
         })
 }
 
-fn check_property_name(name: &str) -> Result<(), ProfileError<'_>> {
-    Ok(BoundedString::<64>::check(name)?)
-}
-
 pub fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>> {
     for property in properties {
-        check_property_name(&property.name)?;
+        BoundedString::<64>::check(&property.name)?;
         BoundedString::<32767>::check(&property.value)?;
         if let Some(signature) = &property.signature {
             BoundedString::<1024>::check(signature)?;
@@ -94,10 +90,6 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
                         "Cannot have more than {MAX_PROPERTIES} properties, but was {names}"
                     )));
                 }
-                if values.is_empty() {
-                    continue;
-                }
-                check_property_name(&name).map_err(A::Error::custom)?;
                 let count = properties.len().saturating_add(values.len());
                 if count > MAX_PROPERTIES {
                     return Err(A::Error::custom(ProfileError::TooManyProperties(count)));

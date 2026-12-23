@@ -40,12 +40,11 @@ impl LoginModeSetting {
     fn read_from<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
         reader: &mut Reader<'_, L, R>,
         default: &Self,
+        proxies: &ForwardingProxies,
     ) -> Option<Self> {
         let online = reader.flag("ONLINE_MODE", *default == Self::Online);
         let secret = Secret((reader.lookup)("FORWARDING_SECRET").unwrap_or_default());
         let tokens = (reader.lookup)("FORWARDING_TOKENS").map_or_else(Vec::new, |raw| tokens(&raw));
-        let proxies =
-            (reader.lookup)("FORWARDING_PROXIES").is_some_and(|raw| !raw.trim().is_empty());
         let forwarding = if (reader.lookup)("FORWARDING").is_some() {
             reader.read_or_stop(
                 "FORWARDING",
@@ -67,7 +66,8 @@ impl LoginModeSetting {
                 "is set, but only MCRS_FORWARDING=bungeecord uses it",
             ),
             (
-                forwarding == ForwardingMode::Off && proxies,
+                forwarding == ForwardingMode::Off
+                    && *proxies != ForwardingProxies::Listed(Vec::new()),
                 "FORWARDING_PROXIES",
                 "is set, but MCRS_FORWARDING is off",
             ),
@@ -145,6 +145,13 @@ impl ServerSettings {
     ) -> Option<Self> {
         let defaults = Self::default();
         let mut reader = Reader::new(&lookup, &mut report);
+        let forwarding_proxies = reader
+            .read_or_stop(
+                "FORWARDING_PROXIES",
+                "any, or IP addresses separated by commas",
+                forwarding_proxies,
+            )
+            .unwrap_or(defaults.forwarding_proxies);
         let settings = Self {
             port: reader.read("PORT", "a port from 1 to 65535", positive),
             compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
@@ -166,15 +173,13 @@ impl ServerSettings {
             accept_transfers: reader.flag("ACCEPT_TRANSFERS", defaults.accept_transfers),
             enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),
             hide_online_players: reader.flag("HIDE_ONLINE_PLAYERS", defaults.hide_online_players),
-            login_mode: LoginModeSetting::read_from(&mut reader, &defaults.login_mode)
-                .unwrap_or(defaults.login_mode),
-            forwarding_proxies: reader
-                .read_or_stop(
-                    "FORWARDING_PROXIES",
-                    "any, or IP addresses separated by commas",
-                    forwarding_proxies,
-                )
-                .unwrap_or(defaults.forwarding_proxies),
+            login_mode: LoginModeSetting::read_from(
+                &mut reader,
+                &defaults.login_mode,
+                &forwarding_proxies,
+            )
+            .unwrap_or(defaults.login_mode),
+            forwarding_proxies,
             prevent_proxy_connections: reader.flag(
                 "PREVENT_PROXY_CONNECTIONS",
                 defaults.prevent_proxy_connections,

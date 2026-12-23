@@ -64,7 +64,7 @@ fn a_login_under_an_admitted_version_reaches_the_server() {
     let _peers: Vec<_> = handshakes
         .iter()
         .map(|&(protocol_version, intent)| {
-            runtime.block_on(handshake(address, protocol_version, intent))
+            runtime.block_on(handshake(address, protocol_version, HOST, intent))
         })
         .collect();
 

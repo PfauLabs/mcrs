@@ -139,7 +139,7 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
                             continue;
                         }
                         Some(_) => Ok(Peer::BehindProxy(address)),
-                        None => known_client(&mut gate, address, &upstreams),
+                        None => charged_client(&mut gate, address),
                     };
                     (arrival, client)
                 }
@@ -219,16 +219,13 @@ fn client_of(
 ) -> Result<Peer, AcceptOutcome> {
     match header? {
         None => Ok(Peer::BehindProxy(proxy)),
-        Some(client) => known_client(gate, client, upstreams),
+        Some(client) if Upstream::is_proxy(client.ip(), upstreams) => Ok(Peer::Known(client)),
+        Some(client) => charged_client(gate, client),
     }
 }
 
-fn known_client(
-    gate: &mut AcceptGate,
-    client: SocketAddr,
-    upstreams: &[Upstream],
-) -> Result<Peer, AcceptOutcome> {
-    if !Upstream::is_proxy(client.ip(), upstreams) && !gate.admit(client.ip()) {
+fn charged_client(gate: &mut AcceptGate, client: SocketAddr) -> Result<Peer, AcceptOutcome> {
+    if !gate.admit(client.ip()) {
         return Err(AcceptOutcome::RateLimited);
     }
     Ok(Peer::Known(client))
