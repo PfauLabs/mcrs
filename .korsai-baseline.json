@@ -3443,11 +3443,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_wire::var_int::VarInt::MAX_SIZE",
-      "fingerprint": "38e3fc50e315cef5"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_wire::var_long::VarLong::MAX_SIZE",
       "fingerprint": "d98226c129770167"
     },

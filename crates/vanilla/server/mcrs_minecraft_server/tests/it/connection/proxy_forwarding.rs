@@ -76,9 +76,7 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
         >| {
             for (state, profile, connection) in &players {
                 if *state == ConnectionState::Game {
-                    joined_send
-                        .send((profile.clone(), connection.remote_addr()))
-                        .ok();
+                    joined_send.send((profile.clone(), connection.peer())).ok();
                 }
             }
         },
@@ -102,7 +100,7 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
             .await
             .expect("the forwarded login within the timeout")
     });
-    let (profile, remote_addr) = joined_recv
+    let (profile, peer) = joined_recv
         .recv_timeout(Duration::from_secs(30))
         .expect("the forwarded player reaches the game state");
     drop(stop);
@@ -119,7 +117,7 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
         (FORWARDED_ID, "Steve")
     );
     assert_eq!(profile.properties, forwarded_properties());
-    assert_eq!(remote_addr.ip().to_string(), FORWARDED_ADDRESS);
+    assert_eq!(peer.known_ip(), Some(FORWARDED_ADDRESS.parse().unwrap()));
 }
 
 async fn fakeproxy(

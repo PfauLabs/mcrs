@@ -2,14 +2,13 @@ use crate::{BridgeTelemetry, InboundPacketRate, InboundRateLimit};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_engine_packet_events::Malformed;
-use mcrs_minecraft_network::{EndReason, FrameBuffers, RawConnection, ReceivedPacket};
+use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
-use std::net::SocketAddr;
 use tracing::warn;
 
 pub type ConnectionBuffers = FrameBuffers<Transform>;
@@ -21,8 +20,8 @@ pub struct ServerSideConnection {
 }
 
 impl ServerSideConnection {
-    pub fn remote_addr(&self) -> SocketAddr {
-        self.raw.remote_addr
+    pub fn peer(&self) -> Peer {
+        self.raw.peer()
     }
 
     pub fn kick(&mut self, mut connection: EntityCommands, reason: Text) {
@@ -58,7 +57,7 @@ impl ServerSideConnection {
         end: EndReason,
         telemetry: &mut BridgeTelemetry,
     ) {
-        warn!(conn = ?connection.id(), peer = %self.remote_addr(), "disconnecting client: {end}");
+        warn!(conn = ?connection.id(), peer = %self.peer().nearest_addr(), "disconnecting client: {end}");
         let ended = if end.socket_lost() {
             &mut telemetry.socket_lost_total
         } else {

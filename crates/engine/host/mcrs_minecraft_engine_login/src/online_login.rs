@@ -1,6 +1,5 @@
 use std::fmt;
 use std::mem;
-use std::net::IpAddr;
 use std::time::Duration;
 
 use bevy_ecs::change_detection::Mut;
@@ -23,6 +22,7 @@ use mcrs_minecraft_key_exchange::{
     X25519Exchange, X25519LoginError,
 };
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
+use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_protocol::login::{ClientboundApplyOptions, ClientboundKey, OptionFlags};
 use mcrs_minecraft_protocol::login::{ServerboundKey, ServerboundOptionsApplied};
 use mcrs_minecraft_protocol::login_26_3;
@@ -147,7 +147,7 @@ pub(crate) struct OnlineStart<'w> {
 }
 
 impl OnlineStart<'_> {
-    pub(crate) fn required(&self, owner: Option<&WorldHost>, name: &str, peer: IpAddr) -> bool {
+    pub(crate) fn required(&self, owner: Option<&WorldHost>, name: &str, peer: Peer) -> bool {
         self.settings.online_mode && !owner.is_some_and(|owner| claims_host(owner, name, peer))
     }
 
@@ -364,7 +364,8 @@ pub(crate) fn complete_key_exchange(
     };
     let client_ip = settings
         .prevent_proxy_connections
-        .then(|| con.remote_addr().ip().to_canonical());
+        .then(|| con.peer().known_ip())
+        .flatten();
     link.0.send(HasJoinedInput::Start(HasJoinedJob {
         connection,
         url: settings.has_joined_url.clone(),
@@ -423,15 +424,13 @@ pub(crate) fn complete_has_joined_call(
             username: name,
             properties: verified.properties,
         },
-        _ if host.is_some() => {
-            match hello_profile(&name, host.as_deref(), con.remote_addr().ip()) {
-                Ok(profile) => profile,
-                Err(reason) => {
-                    con.kick(commands.entity(connection), reason);
-                    return;
-                }
+        _ if host.is_some() => match hello_profile(&name, host.as_deref(), con.peer()) {
+            Ok(profile) => profile,
+            Err(reason) => {
+                con.kick(commands.entity(connection), reason);
+                return;
             }
-        }
+        },
         HasJoinedClass::Unavailable => {
             tracing::info!(%name, "login refused: the session server is unavailable");
             con.kick(commands.entity(connection), authservers_down_reason());

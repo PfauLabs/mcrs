@@ -28,6 +28,7 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_network::OutboundReceiver;
+use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::ForwardingSecret;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -139,7 +140,7 @@ fn connect_from(app: &mut App, address: &str) -> Client {
         .get_mut::<ServerSideConnection>(client.connection)
         .unwrap()
         .raw
-        .remote_addr = address.parse().unwrap();
+        .set_peer(Peer::Known(address.parse().unwrap()));
     client
 }
 
@@ -1341,12 +1342,12 @@ fn fwd_use_001_002_forwarded_login_takes_proxy_profile_and_address() {
         profile.properties,
         crate::connection::proxy_forwarding::forwarded_properties()
     );
-    let remote_addr = app
+    let peer = app
         .world()
         .get::<ServerSideConnection>(client.connection)
         .unwrap()
-        .remote_addr();
-    assert_eq!(remote_addr, "203.0.113.7:40000".parse().unwrap());
+        .peer();
+    assert_eq!(peer, Peer::Known("203.0.113.7:40000".parse().unwrap()));
     assert!(
         app.world().resource::<OpList>().get(&profile.id).is_none(),
         "the forwarded address is not loopback"

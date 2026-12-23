@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_login::login::{JoinLimits, JoinRate};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
@@ -92,7 +93,7 @@ pub(crate) fn with_worlds(
 
 fn behind_proxy(join_limits: JoinLimits) -> ServerNetworkPlugin {
     ServerNetworkPlugin {
-        proxy_upstreams: vec![Ipv4Addr::LOCALHOST.into()],
+        upstreams: vec![Upstream::new(Ipv4Addr::LOCALHOST.into()).with_proxy_header()],
         ..limits(join_limits)
     }
 }

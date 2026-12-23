@@ -10958,6 +10958,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_proxy_frames"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_log",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_network_server",
+ "mcrs_minecraft_server",
+ "tokio",
+]
+
+[[package]]
 name = "mcrs_minecraft_random"
 version = "0.5.8"
 dependencies = [

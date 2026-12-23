@@ -15,7 +15,35 @@ use mcrs_minecraft_engine_server::{
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_network::join::{Join, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
+use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, VarInt};
+use tokio::net::TcpStream;
+
+pub async fn begin_login(
+    address: SocketAddr,
+    protocol_version: i32,
+    name: &str,
+) -> PacketIo<TcpStream> {
+    let mut io = PacketIo::connect(address).await.unwrap();
+    io.send_packet(&ServerboundHandshake {
+        protocol_version: VarInt(protocol_version),
+        server_address: Bounded(&address.ip().to_string()),
+        server_port: address.port(),
+        intent: Intent::Login,
+    })
+    .await
+    .unwrap();
+    io.send_packet(&ServerboundHello {
+        username: Bounded(name),
+        profile_id: Uuid::nil(),
+    })
+    .await
+    .unwrap();
+    io
+}
+
 pub struct RunningServer {
     pub address: SocketAddr,
     stop: Arc<AtomicBool>,

@@ -1,3 +1,4 @@
+use crate::frame_output::FrameHook;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -38,7 +39,7 @@ use std::collections::VecDeque;
 use std::io;
 use std::io::ErrorKind;
 use std::mem;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 #[cfg(not(target_family = "wasm"))]
 use std::pin::pin;
 use std::sync::Arc;
@@ -280,11 +281,12 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
 
     pub fn into_raw_connection<T: FrameTransform + MaybeSend>(
         self,
-        remote_addr: SocketAddr,
+        peer: Peer,
         profile: &'static EndpointProfile,
         inbound: Inbound,
         transform: T,
         own: Option<ConnectionPackets>,
+        frame_hook: Option<FrameHook>,
     ) -> RawConnection<T>
     where
         S: ByteStream,
@@ -325,6 +327,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             },
             frames: FrameWriter::new(self.enc, self.outbound, transform.clone())
                 .with_cipher(self.outbound_cipher)
+                .with_frame_hook(frame_hook)
                 .with_disconnect(own.map(|own| own.disconnect), profile),
             signal: Arc::clone(&signal),
             heartbeat,
@@ -346,7 +349,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 incoming_sender,
                 end_sender,
             ));
-            tokio::spawn(write_until_closed(writer, writer_end_sender));
         }
         #[cfg(target_family = "wasm")]
         {
@@ -356,16 +358,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 incoming_sender,
                 end_sender,
             ));
-            wasm_bindgen_futures::spawn_local(async move {
-                writer_loop(writer, &writer_end_sender).await;
-            });
         }
+        spawn_writer(writer, writer_end_sender);
 
         RawConnection {
             outgoing: outgoing_sender,
             rest: Some(rest_sender),
             recv: incoming_receiver,
-            remote_addr,
+            peer,
             profile,
             announced_compression: None,
             client_phase: WirePhase::Login,
@@ -697,6 +697,19 @@ struct WriterTask<W, T: FrameTransform> {
     heartbeat: Option<Heartbeat>,
 }
 
+fn spawn_writer<W, T>(task: WriterTask<W, T>, end: watch::Sender<Option<EndReason>>)
+where
+    W: AsyncWrite + Unpin + MaybeSend + 'static,
+    T: FrameTransform + MaybeSend,
+{
+    #[cfg(not(target_family = "wasm"))]
+    tokio::spawn(write_until_closed(task, end));
+    #[cfg(target_family = "wasm")]
+    wasm_bindgen_futures::spawn_local(async move {
+        writer_loop(task, &end).await;
+    });
+}
+
 #[cfg(not(target_family = "wasm"))]
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: WriterTask<W, T>,
@@ -850,11 +863,34 @@ async fn in_time(
     done.map_err(|error| EndReason::Io(error.kind()))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Peer {
+    Known(SocketAddr),
+    BehindProxy(SocketAddr),
+}
+
+impl Peer {
+    #[must_use]
+    pub fn known_ip(self) -> Option<IpAddr> {
+        match self {
+            Self::Known(address) => Some(address.ip().to_canonical()),
+            Self::BehindProxy(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn nearest_addr(self) -> SocketAddr {
+        match self {
+            Self::Known(address) | Self::BehindProxy(address) => address,
+        }
+    }
+}
+
 pub struct RawConnection<T = Identity> {
     outgoing: mpsc::Sender<OutboundBatch>,
     rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
     recv: InboundReceiver,
-    pub remote_addr: SocketAddr,
+    peer: Peer,
     profile: &'static EndpointProfile,
     announced_compression: Option<CompressionThreshold>,
     client_phase: WirePhase,
@@ -949,7 +985,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             outgoing: outgoing_tx,
             rest: None,
             recv: InboundReceiver::from_packets(inbound_rx),
-            remote_addr: addr,
+            peer: Peer::Known(addr),
             profile: EndpointProfile::NATIVE,
             announced_compression: None,
             client_phase: WirePhase::Login,
@@ -1113,6 +1149,15 @@ impl<T: FrameTransform> RawConnection<T> {
     #[must_use]
     pub fn profile(&self) -> &'static EndpointProfile {
         self.profile
+    }
+
+    #[must_use]
+    pub fn peer(&self) -> Peer {
+        self.peer
+    }
+
+    pub fn set_peer(&mut self, peer: Peer) {
+        self.peer = peer;
     }
 
     pub fn end(&mut self) -> Option<EndReason> {
@@ -1609,21 +1654,22 @@ mod tests {
         let (stream, remote) = listener.accept().await.unwrap();
         (
             PacketIo::new(stream).into_raw_connection(
-                remote,
+                Peer::Known(remote),
                 profile,
                 Inbound::FromClient,
                 Identity,
                 own,
+                None,
             ),
             peer,
         )
     }
 
-    fn login_disconnect() -> ConnectionPackets {
+    fn login_disconnect(class: CloseClass) -> ConnectionPackets {
         ConnectionPackets {
             disconnect: DisconnectBodies::default()
                 .with(
-                    CloseClass::Protocol,
+                    class,
                     &ClientboundLoginDisconnect {
                         reason: Bounded("\"bad\""),
                     },
@@ -1691,7 +1737,7 @@ mod tests {
         for (profile, awaits_acknowledgement, last_id) in cases {
             runtime.block_on(async {
                 let (mut connection, mut peer) =
-                    loopback_with(profile, Some(login_disconnect())).await;
+                    loopback_with(profile, Some(login_disconnect(CloseClass::Internal))).await;
                 if awaits_acknowledgement {
                     connection.finish_login(steve(), Uuid::nil());
                 }
@@ -1728,7 +1774,8 @@ mod tests {
     fn a_dead_socket_ends_the_session_by_io_and_not_by_budget() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, peer) = loopback_with(v26_3(), Some(login_disconnect())).await;
+            let (mut connection, peer) =
+                loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             drop(peer);
             let reason = tokio::time::timeout(Duration::from_secs(10), async {
                 loop {
@@ -1754,7 +1801,8 @@ mod tests {
     fn a_malformed_inbound_frame_gets_the_disconnect_text_before_the_close() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback_with(v26_3(), Some(login_disconnect())).await;
+            let (mut connection, mut peer) =
+                loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             peer.write_all(&[0xFF; 6]).await.unwrap();
 
             assert!(matches!(ended(&mut connection).await, EndReason::Frame(_)));
@@ -1812,11 +1860,12 @@ mod tests {
             keep_alive: KeepAliveSource::Connection,
         };
         let connection = PacketIo::new(stream).into_raw_connection(
-            SocketAddr::from(([127, 0, 0, 1], 0)),
+            Peer::Known(SocketAddr::from(([127, 0, 0, 1], 0))),
             EndpointProfile::NATIVE,
             Inbound::FromClient,
             Identity,
             Some(own),
+            None,
         );
         (connection, peer)
     }
