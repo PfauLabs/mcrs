@@ -653,6 +653,7 @@ mod tests {
         app.insert_resource(HasJoinedLink::new(1, SessionCall::new()));
         app.init_resource::<Finished>();
         app.init_resource::<Admissions>();
+        app.init_resource::<LoginRefusals>();
         app.add_systems(Update, finish_has_joined_calls);
         app.add_observer(complete_has_joined_call);
         app.add_observer(|_: On<HasJoinedFinished>, mut finished: ResMut<Finished>| {
