@@ -320,10 +320,14 @@ LIM-RATE-002 of `connection-limits.md` states the bucket. Proxy forwarding does 
 - **Behavior:** a connection whose client address stays the socket address of a trusted
   upstream gets no charge.
 - **Behavior:** a client address from a header gets no charge when an entry of PXP-CFG-001 has that
-  exact address. An entry for any address does not count here.
+  exact address.
+- **Behavior:** when no entry has that exact address, the entry for any address applies. The client
+  address gets no charge when that entry sends no header. It gets the charge when that entry sends a
+  header.
 - **Reason:** a load balancer can be between the server and a proxy that forwards. The header then gives
-  the address of the proxy and not of the player. An entry for any address would remove the limit
-  for each player behind the load balancer.
+  the address of the proxy and not of the player. An entry for any address without a header tells the
+  server that each address is a proxy. An entry for any address with a header names only the load
+  balancers, so the limit stays for each player behind them.
 - **Behavior:** a client address that is a loopback address gets no charge. This is the same
   rule as for a socket address.
 

@@ -77,6 +77,7 @@ impl AcceptGate {
     }
 
     pub(crate) fn admit(&mut self, ip: IpAddr) -> bool {
+        let ip = ip.to_canonical();
         if self.last_sweep.elapsed() >= BUCKET_REFILL_PERIOD {
             self.per_ip
                 .retain(|_, bucket| !bucket.is_full(ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC));
@@ -227,7 +228,7 @@ fn known_client(
     client: SocketAddr,
     upstreams: &[Upstream],
 ) -> Result<Peer, AcceptOutcome> {
-    if !Upstream::is_listed(client.ip(), upstreams) && !gate.admit(client.ip()) {
+    if !Upstream::is_proxy(client.ip(), upstreams) && !gate.admit(client.ip()) {
         return Err(AcceptOutcome::RateLimited);
     }
     Ok(Peer::Known(client))
@@ -346,6 +347,15 @@ mod tests {
             ),
             Ok(Peer::Known("203.0.113.7:51234".parse().unwrap()))
         );
+        let exact_balancer = Upstream::new([198, 51, 100, 1].into()).with_proxy_header();
+        assert_eq!(
+            client(
+                &header("203.0.113.7"),
+                &mut gate,
+                &[exact_balancer, Upstream::any()]
+            ),
+            Ok(Peer::Known("203.0.113.7:51234".parse().unwrap()))
+        );
         assert_eq!(
             client(&header("203.0.113.8"), &mut gate, &[load_balancer]),
             Ok(Peer::Known("203.0.113.8:51234".parse().unwrap()))
@@ -361,6 +371,13 @@ mod tests {
         let mut charged: Vec<_> = gate.per_ip.keys().copied().collect();
         charged.sort();
         assert_eq!(charged, [drained, "203.0.113.8".parse::<IpAddr>().unwrap()]);
+    }
+
+    #[test]
+    fn pxp_use_002_a_mapped_loopback_address_is_not_charged() {
+        let mut gate = AcceptGate::new();
+        assert!(gate.admit(Ipv4Addr::LOCALHOST.to_ipv6_mapped().into()));
+        assert!(gate.per_ip.is_empty());
     }
 
     #[test]

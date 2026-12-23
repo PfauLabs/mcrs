@@ -38,8 +38,9 @@ impl Upstream {
         self
     }
 
-    pub(crate) fn is_listed(client: IpAddr, upstreams: &[Self]) -> bool {
-        Self::of(client, upstreams).is_some_and(|entry| entry.address.is_some())
+    pub(crate) fn is_proxy(client: IpAddr, upstreams: &[Self]) -> bool {
+        Self::of(client, upstreams)
+            .is_some_and(|entry| entry.address.is_some() || !entry.proxy_header)
     }
 
     pub(crate) fn of(peer: IpAddr, upstreams: &[Self]) -> Option<&Self> {
