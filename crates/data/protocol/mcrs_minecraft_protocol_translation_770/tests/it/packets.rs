@@ -10,7 +10,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverb
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_770::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, next_record,
+    Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
+    Settings, next_record,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, direct_sound};
 use serde::Deserialize;
@@ -66,6 +67,15 @@ impl Link {
 
     fn play(&mut self, packet: i32, body: &[u8]) -> Sent {
         self.run(false, Phase::Game, packet, body)
+    }
+
+    fn spawn(&mut self, kind: &str) -> Sent {
+        let registry = Registry::named("minecraft:entity_type").unwrap();
+        let native = Remap::new(self.hop.newer, Schema::native(), Domain::Registry(registry));
+        let newer = u32::try_from(id(NEWER, "entity_type", kind)).unwrap();
+        let native = native.unwrap().get(newer).unwrap();
+        self.session.entities.insert(ENTITY, native);
+        self.play(source::ADD_ENTITY, &spawn(NEWER, kind))
     }
 
     fn configure(&mut self, packet: i32, body: &[u8]) -> Sent {
@@ -379,7 +389,7 @@ fn attributes(protocol: i32, entries: &[(&str, f64, &[u8])]) -> Vec<u8> {
 fn a_ghastling_is_a_ghast_at_the_scale_of_a_baby() {
     let mut link = Link::new();
     assert_eq!(
-        link.play(source::ADD_ENTITY, &spawn(NEWER, "happy_ghast")),
+        link.spawn("happy_ghast"),
         [(target::ADD_ENTITY, spawn(OLDER, "ghast"))]
     );
     let flags: &[u8] = &[0, 0, 0x20];
@@ -415,7 +425,7 @@ fn a_ghastling_is_a_ghast_at_the_scale_of_a_baby() {
 #[test]
 fn a_frame_loses_its_direction_and_shifts_the_rest_down() {
     let mut link = Link::new();
-    link.play(source::ADD_ENTITY, &spawn(NEWER, "item_frame"));
+    link.spawn("item_frame");
     let direction: &[u8] = &[8, 12, 1];
     let rotation: &[u8] = &[10, 1, 3];
     assert_eq!(
@@ -440,7 +450,7 @@ fn a_painting_keeps_its_variant_at_the_index_before() {
     .concat();
     for variant in [registered, inline] {
         let mut link = Link::new();
-        link.play(source::ADD_ENTITY, &spawn(NEWER, "painting"));
+        link.spawn("painting");
         let direction: &[u8] = &[8, 12, 2];
         assert_eq!(
             link.play(

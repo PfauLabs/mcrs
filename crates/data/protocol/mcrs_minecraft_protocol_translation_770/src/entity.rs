@@ -2,24 +2,31 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
+use mcrs_minecraft_protocol::{RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, EntityHead, Frame, HopContext, MALFORMED, Part, TranslateError, removed_entities,
+    Editor, EntityHead, Frame, HopContext, Part, TranslateError, removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    self as rules, Ctx, DataEnd, DataEntry, DataPacket, Handled, Stacks, Walks, filter_entity_data,
-    map_added_entity, map_entity_value, map_particle,
+    self as rules, Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, Stacks, Walks,
+    entity_ref, filter_entity_data, map_added_entity, map_entity_value, map_particle,
 };
 
 use crate::body::HOVERS;
 use crate::stack;
-use crate::state::{Ghast, State, Tracked};
+use crate::state::{Ghast, State};
 
-const FRAME_DIRECTION: u8 = 8;
-const PAINTING_DIRECTION: u8 = 8;
+const HANGING_DIRECTION: u8 = 8;
 const GHAST_BABY: u8 = 16;
 const GHAST_LAST: u8 = 18;
+
+fn is_frame(kind: EntityType) -> bool {
+    matches!(kind, EntityType::ItemFrame | EntityType::GlowItemFrame)
+}
+
+fn moves_indices(kind: EntityType) -> bool {
+    is_frame(kind) || matches!(kind, EntityType::Painting | EntityType::HappyGhast)
+}
 
 pub(crate) fn add_entity(
     c: &mut Ctx<'_, State>,
@@ -28,28 +35,14 @@ pub(crate) fn add_entity(
     let (hop, target) = (c.hop, c.target()?);
     let EntityHead { entity, kind, .. } = EntityHead::read(frame.body)?;
     let types = hop.down.from.entity_types.ok_or(TranslateError::Internal)?;
-    let tracked = match types.key(kind) {
-        Some(EntityType::ItemFrame | EntityType::GlowItemFrame) => Some(Tracked::ItemFrame),
-        Some(EntityType::Painting) => Some(Tracked::Painting),
-        Some(EntityType::HappyGhast) => Some(Tracked::HappyGhast(Ghast::default())),
-        _ => None,
-    };
-    match tracked {
-        Some(tracked)
-            if c.state.entities.contains_key(&entity)
-                || c.state.entities.len() < c.session.entity_cap =>
-        {
-            c.state.entities.insert(entity, tracked);
-        }
-        Some(_) => {
-            c.session.count_drop();
-            let reached = &mut c.session.counters.entity_cap_reached;
-            *reached = reached.saturating_add(1);
-            return Ok(Handled::Done);
-        }
-        None => {
-            c.state.entities.remove(&entity);
-        }
+    c.state.ghasts.remove(&entity);
+    let kind = types.key(kind);
+    if kind.is_some_and(moves_indices) && !c.session.entities.contains_key(&entity) {
+        c.session.count_drop();
+        return Ok(Handled::Done);
+    }
+    if kind == Some(EntityType::HappyGhast) {
+        c.state.ghasts.insert(entity, Ghast::default());
     }
     map_added_entity(hop, c.session, &mut c.out, target, frame.body)
 }
@@ -59,7 +52,7 @@ pub(crate) fn remove_entities(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     for entity in removed_entities(frame.body)? {
-        c.state.entities.remove(&entity);
+        c.state.ghasts.remove(&entity);
     }
     Ok(Handled::Pass)
 }
@@ -92,16 +85,14 @@ pub(crate) fn entity_data(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let (hop, target) = (c.hop, c.target()?);
-    let mut input = frame.body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let tracked = c.state.entities.get_mut(&entity);
+    let EntityRef { entity, kind } = entity_ref(hop, c.session, frame.body)?;
     let mut baby = None;
     let packet = DataPacket {
         target,
         body: frame.body,
         untyped_from: None,
     };
-    let kind = tracked.as_deref();
+    let hangs = kind.is_some_and(|kind| is_frame(kind) || kind == EntityType::Painting);
     let end = filter_entity_data(
         hop,
         c.session,
@@ -110,9 +101,7 @@ pub(crate) fn entity_data(
         |stacks, e, index| {
             let at = *index.value();
             let serializer = e.read::<VarInt>()?.value().0;
-            if matches!(kind, Some(Tracked::HappyGhast(_)))
-                && (GHAST_BABY..=GHAST_LAST).contains(&at)
-            {
+            if kind == Some(EntityType::HappyGhast) && (GHAST_BABY..=GHAST_LAST).contains(&at) {
                 if at == GHAST_BABY {
                     baby = Some(*e.read::<u8>()?.value() != 0);
                 } else {
@@ -121,24 +110,20 @@ pub(crate) fn entity_data(
                 return Ok(DataEntry::Removed);
             }
             value(stacks, e, serializer)?;
-            Ok(match kind {
-                Some(Tracked::ItemFrame) if at == FRAME_DIRECTION => DataEntry::Removed,
-                Some(Tracked::Painting) if at == PAINTING_DIRECTION => DataEntry::Removed,
-                Some(Tracked::ItemFrame | Tracked::Painting) if at > FRAME_DIRECTION => {
-                    shift(e, index)?;
-                    DataEntry::Kept
-                }
-                _ => DataEntry::Kept,
-            })
+            if hangs && at == HANGING_DIRECTION {
+                return Ok(DataEntry::Removed);
+            }
+            if hangs && at > HANGING_DIRECTION {
+                shift(e, index)?;
+            }
+            Ok(DataEntry::Kept)
         },
         |_, _| {},
     )?;
-    let ghast = match tracked {
-        Some(Tracked::HappyGhast(ghast)) => Some(ghast),
-        Some(Tracked::ItemFrame | Tracked::Painting) => return Ok(Handled::Done),
-        None => None,
-    };
-    let changed = ghast.and_then(|ghast| {
+    if hangs {
+        return Ok(Handled::Done);
+    }
+    let changed = c.state.ghasts.get_mut(&entity).and_then(|ghast| {
         let baby = baby.filter(|baby| *baby != ghast.baby)?;
         ghast.baby = baby;
         Some(ghast)
@@ -198,7 +183,7 @@ pub(crate) fn update_attributes(
         if !scale_source(hop, entry.attribute) {
             return Ok(());
         }
-        let Some(Tracked::HappyGhast(ghast)) = state.entities.get_mut(&entry.entity) else {
+        let Some(ghast) = state.ghasts.get_mut(&entry.entity) else {
             return Ok(());
         };
         ghast.scale = *entry.base.value();

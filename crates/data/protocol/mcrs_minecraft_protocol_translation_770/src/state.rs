@@ -3,14 +3,7 @@ use alloc::vec::Vec;
 
 #[derive(Clone, Debug, Default)]
 pub struct State {
-    pub(crate) entities: BTreeMap<i32, Tracked>,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) enum Tracked {
-    ItemFrame,
-    Painting,
-    HappyGhast(Ghast),
+    pub(crate) ghasts: BTreeMap<i32, Ghast>,
 }
 
 #[derive(Clone, Debug)]
@@ -42,6 +35,6 @@ impl Ghast {
 
 impl State {
     pub fn forget_entities(&mut self) {
-        self.entities.clear();
+        self.ghasts.clear();
     }
 }

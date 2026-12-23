@@ -994,23 +994,21 @@ medium.
 ### TR770-ENT-005: Entity type of an entity id
 
 - **Observer:** the 1.21.5 client and a user of the library.
-- **Behavior:** TR770-ENT-002 to TR770-ENT-004 need the entity type of the id of a packet. For
-  each session, the writer copy keeps the id and the type of each entity of these four types:
-  `minecraft:item_frame`, `minecraft:glow_item_frame`, `minecraft:painting` and
-  `minecraft:happy_ghast`.
-- **Start and end:** the hop keeps an id from `add_entity` until `remove_entities`. An `add_entity`
-  for a kept id replaces its type, or removes the id when the new type is not one of the four.
-- **End of the level:** the hop forgets each kept id at each `login`, at a `respawn` to another
-  level and at the change to CONFIGURATION.
-- **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value.
-- **Over the limit:** the down hop does not send the `add_entity` of one of the four types. The
-  packet adds 1 to `dropped` and 1 to `entity_cap_reached`.
+- **Behavior:** TR770-ENT-002 to TR770-ENT-004 need the entity type of the id of a packet. The
+  session keeps this type as TR772-ENT-006 states, items "Copy", "Player of the session", "New
+  spawn", "End of the level" and "Limit". The limit is one limit for the entities of each type.
+- **Values of a happy ghast:** the writer copy keeps the values of TR770-ENT-004 for each kept
+  happy ghast. These values go away with the type.
+- **Over the limit:** the down hop does not send the `add_entity` of an entity with other indices
+  when the session keeps no type for its id. These types are `minecraft:item_frame`,
+  `minecraft:glow_item_frame`, `minecraft:painting` and `minecraft:happy_ghast`. The packet adds 1
+  to `dropped`. The session adds 1 to `entity_cap_reached`, as for each spawn over the limit.
 - **Id that is not kept:** the packets of such an id change by no rule of TR770-ENT-002 to
   TR770-ENT-004. This is correct for each other entity type, because its indices are equal. The
-  client has no entity for an id over the limit, so the packet has no result there.
+  client has no frame, painting or ghast for an id over the limit, so the packet has no result
+  there.
 
-Provenance: `design`. Reason: TR772-ENT-006 sets the limit and the end of the level. Only four types
-have other indices, so the hop keeps no other type. A frame with the indices of 771 closes the
+Provenance: `design`. Reason: one owner of the kept types gives one limit and one count for each spawn. A frame with the indices of 771 closes the
 session of the client, so the hop never spawns an entity that it does not keep. Kind: semantic.
 Confidence: medium.
 
