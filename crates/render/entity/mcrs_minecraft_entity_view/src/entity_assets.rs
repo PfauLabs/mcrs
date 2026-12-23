@@ -100,7 +100,7 @@ impl EntityAssets {
     }
 
     #[must_use]
-    pub fn variant(&self, kind: EntityType, variant: Option<VariantId>) -> Option<&VariantInfo> {
+    pub fn variant(&self, kind: EntityType, variant: Option<VariantId>) -> Option<VariantInfo> {
         self.variants.get(kind, variant)
     }
 
@@ -168,6 +168,10 @@ pub(crate) fn skin_identifier(slot: u16) -> String {
     format!("mcrs:skin/{slot}")
 }
 
+pub(crate) const WIDE_SKIN: &str = "minecraft:entity/player/wide/steve";
+pub(crate) const SLIM_SKIN: &str = "minecraft:entity/player/slim/alex";
+pub(crate) const DEFAULT_SKINS: [&str; 2] = [WIDE_SKIN, SLIM_SKIN];
+
 pub(crate) fn skin_textures() -> impl Iterator<Item = TextureImage> {
     (0..SKIN_SLOTS).map(|slot| TextureImage {
         identifier: skin_identifier(slot),
@@ -197,7 +201,7 @@ impl EntityAssets {
             generation,
             ..Self::default()
         };
-        let mut identifiers: BTreeSet<String> = BTreeSet::new();
+        let mut identifiers: BTreeSet<String> = DEFAULT_SKINS.map(str::to_owned).into();
         for registry in &VARIANT_REGISTRIES {
             (registry.add)(registries, registry, &mut assets.variants, &mut identifiers);
         }

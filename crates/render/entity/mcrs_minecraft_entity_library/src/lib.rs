@@ -19,7 +19,7 @@ pub use entity_library::{
     DefinitionSource, DefinitionTables, DrawnBones, EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS,
     NO_PALETTE, TextureArray, TextureImage, VariantRecord,
 };
-pub use entity_pack::{EntityPack, PackEntity};
+pub use entity_pack::{EntityPack, PackEntity, SLIM_GEOMETRY};
 pub use frame_queries::{FrameQueries, VariantEntry, pose_from_name, pose_name};
 pub use impostor_frame::{
     IMPOSTOR_ELEVATIONS, IMPOSTOR_SMALL_HEIGHT, IMPOSTOR_TILE, IMPOSTOR_VIEWS, IMPOSTOR_YAWS,
@@ -36,4 +36,4 @@ pub use records::{
 pub use skin_image::{SKIN_SIDE, SkinError, SkinImage};
 pub use slot_records::{RecordRange, SlotRecords};
 pub use variant_source::{VARIANT_REGISTRIES, VariantRegistry};
-pub use variants::{VariantInfo, VariantKey, Variants};
+pub use variants::{VariantInfo, VariantKey, VariantTextures, Variants};

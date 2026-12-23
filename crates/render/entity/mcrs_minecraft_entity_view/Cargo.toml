@@ -10,6 +10,8 @@ doctest = false
 
 [dev-dependencies]
 mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_variant_file.workspace = true
 
 [lints]
 workspace = true

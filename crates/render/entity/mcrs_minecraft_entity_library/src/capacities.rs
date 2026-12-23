@@ -26,16 +26,16 @@ impl RigSize {
             let largest = models.iter().flatten().map(size).max().unwrap_or(0);
             largest.saturating_mul(layers as u32)
         };
-        let mut selectable_bones: Vec<u32> = controllers
-            .geometries()
-            .into_iter()
-            .filter_map(|geometry| models.get(geometry)?.as_ref())
+        let drawn_at_once = controllers.geometries().len().min(layers);
+        let mut bones: Vec<u32> = models
+            .iter()
+            .flatten()
             .map(|model| u32::from(model.bone_count))
             .collect();
-        selectable_bones.sort_unstable_by(|a, b| b.cmp(a));
+        bones.sort_unstable_by(|a, b| b.cmp(a));
         Self {
             cuboids: in_all_layers(|model| model.cuboid_count),
-            bones: selectable_bones.iter().take(layers).sum(),
+            bones: bones.iter().take(drawn_at_once).sum(),
             faces: in_all_layers(|model| u32::from(model.face_count)),
         }
         .max(Self::SMALLEST)
@@ -116,7 +116,7 @@ mod tests {
                 "Geometry.default",
                 "Geometry.default",
                 [default, other],
-                size(10, 2, 48),
+                size(10, 3, 48),
             ),
             (
                 "Geometry.other",

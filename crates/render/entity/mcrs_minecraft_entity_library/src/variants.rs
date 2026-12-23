@@ -5,10 +5,17 @@ use mcrs_minecraft_entity_visual::VariantId;
 
 use crate::frame_queries::VariantEntry;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VariantTextures {
+    pub adult: &'static str,
+    pub baby: Option<&'static str>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VariantInfo {
     pub adult: VariantEntry,
     pub baby_asset: Option<u64>,
+    pub replaces: Option<VariantTextures>,
 }
 
 impl VariantInfo {
@@ -22,6 +29,18 @@ impl VariantInfo {
             _ => self.adult,
         }
     }
+
+    #[must_use]
+    pub fn replacement(&self, short: &str) -> Option<u64> {
+        let replaced = self.replaces?;
+        if short == replaced.adult {
+            Some(self.adult.asset)
+        } else if replaced.baby == Some(short) {
+            Some(self.baby_asset.unwrap_or(self.adult.asset))
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -33,7 +52,13 @@ pub struct VariantKey {
 #[derive(Clone, Debug, Default)]
 pub struct Variants {
     table: HashMap<VariantKey, VariantInfo>,
-    defaults: HashMap<EntityType, u16>,
+    kinds: HashMap<EntityType, VariantKind>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct VariantKind {
+    pub default: u16,
+    pub unknown: VariantInfo,
 }
 
 impl Variants {
@@ -41,16 +66,21 @@ impl Variants {
         self.table.insert(key, info);
     }
 
-    pub(crate) fn set_default(&mut self, kind: EntityType, number: u16) {
-        self.defaults.insert(kind, number);
+    pub(crate) fn insert_kind(&mut self, kind: EntityType, info: VariantKind) {
+        self.kinds.insert(kind, info);
     }
 
     #[must_use]
-    pub fn get(&self, kind: EntityType, variant: Option<VariantId>) -> Option<&VariantInfo> {
-        let number = match variant {
-            Some(id) => id.number(),
-            None => *self.defaults.get(&kind)?,
-        };
-        self.table.get(&VariantKey { kind, number })
+    pub fn get(&self, kind: EntityType, variant: Option<VariantId>) -> Option<VariantInfo> {
+        let of_kind = self.kinds.get(&kind)?;
+        let number = variant.map_or(of_kind.default, VariantId::number);
+        let entry = self.table.get(&VariantKey { kind, number }).copied();
+        Some(entry.unwrap_or_else(|| {
+            let unknown = of_kind.unknown;
+            VariantInfo {
+                replaces: variant.and(unknown.replaces),
+                ..unknown
+            }
+        }))
     }
 }

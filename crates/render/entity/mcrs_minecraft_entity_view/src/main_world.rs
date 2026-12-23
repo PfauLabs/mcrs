@@ -22,7 +22,8 @@ use mcrs_molang_vm::ScalarVm;
 use crate::entity_assets::{EntityAssets, TickProperties};
 use crate::entity_views::EntityViews;
 use crate::frame_posed::FramePosed;
-use crate::player_skin::{PlayerModel, SkinSlot, skin_entry};
+use crate::game_look::GameLook;
+use crate::player_skin::{PlayerModel, SkinSlot};
 use crate::slot_upload::{Freshness, SlotArena};
 use mcrs_minecraft_entity_library::{
     CULL_FULL_RIG_ONLY, CULL_VALID, CullRecord, FrameQueries, InputFrame, MAX_LAYERS, STATE_BABY,
@@ -371,7 +372,7 @@ struct LayerWriters<'a, 'w, 's> {
 
 fn write_entity_layers(
     writers: &mut LayerWriters<'_, '_, '_>,
-    (row, slot, model, skin_slot, properties, run, inputs): QueryItem<'_, '_, LayerInputs>,
+    (row, slot, model, skin, properties, run, inputs): QueryItem<'_, '_, LayerInputs>,
     animation: Option<&mut EntityAnimation>,
 ) {
     let assets = writers.assets;
@@ -383,16 +384,12 @@ fn write_entity_layers(
     ) else {
         return;
     };
-    let variant = match model {
-        Some(model) => Some(skin_entry(*model, skin_slot, assets)),
-        None => assets
-            .variant(inputs.entity.kind, data.variant)
-            .map(|variant| variant.entry(data.baby)),
-    };
+    let variant = assets.variant(inputs.entity.kind, data.variant);
+    let look = GameLook::of(inputs.entity.kind, variant, model.copied(), skin.copied());
     let frame = inputs.frame(1.0);
     let source = FrameQueries {
         frame: &frame,
-        variant,
+        variant: variant.map(|variant| variant.entry(data.baby)),
         time_of_day: 0.0,
         in_water: false,
         properties,
@@ -410,7 +407,7 @@ fn write_entity_layers(
         return;
     };
     let script_scale = animation.scale().x;
-    let choices = entity
+    let mut choices = entity
         .controllers
         .evaluate(vm, animation, |query| match query {
             RenderQuery::Entity(query) => source.query(*query),
@@ -422,6 +419,9 @@ fn write_entity_layers(
                 layer,
             )),
         });
+    for choice in &mut choices {
+        choice.geometry = look.geometry(entity, choice.geometry);
+    }
     let Some(mut state) = writers.arena.state(slot.slot).copied() else {
         return;
     };
@@ -436,7 +436,7 @@ fn write_entity_layers(
         };
         let texture = match choice.texture {
             TextureChoice::Identifier(hash) => assets.texture(hash),
-            TextureChoice::Named(short) => assets.named_texture(slot.definition, short),
+            TextureChoice::Named(short) => look.texture(assets, slot.definition, short),
         };
         if let Some(target) = state.layers.get_mut(layer) {
             *target = [*model, texture];
@@ -480,7 +480,7 @@ fn write_entity_layers(
         reason = "the controllers allocate only for an entity whose data, equipment, model, skin or read properties changed, or after an asset reload"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(6))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub(crate) fn write_layers(
     assets: Option<Res<EntityAssets>>,
     items: Option<Res<ItemTable>>,
@@ -803,7 +803,6 @@ mod tests {
 
     use bevy::time::TimeUpdateStrategy;
     use mcrs_minecraft_entity_animation::{PropertyDeclarations, PropertyKind};
-    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_molang::Literal;
 
     use super::*;
@@ -812,6 +811,7 @@ mod tests {
     use crate::{EntityPasses, EntityViewPlugin};
     use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 

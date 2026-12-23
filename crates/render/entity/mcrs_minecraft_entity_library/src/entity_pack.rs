@@ -24,12 +24,34 @@ const FOLDERS: [&str; 5] = [
 
 pub const DEATH_FLIP: f32 = 90.0;
 
+pub const SLIM_GEOMETRY: &str = "geometry.humanoid.customSlim";
+
+const REPLACEMENT_GEOMETRIES: [(&str, &str); 1] = [("minecraft:player", SLIM_GEOMETRY)];
+
+fn replacement_geometries(entity: &str) -> impl Iterator<Item = &str> {
+    REPLACEMENT_GEOMETRIES
+        .into_iter()
+        .filter(move |(user, _)| *user == entity)
+        .map(|(_, geometry)| geometry)
+}
+
 #[derive(Clone, Debug)]
 pub struct PackEntity {
     pub resources: ClientEntityFile,
     pub rig: Rig,
     pub controllers: RenderControllers,
     pub geometries: Vec<Option<BakedGeometry>>,
+}
+
+impl PackEntity {
+    #[must_use]
+    pub fn geometry(&self, identifier: &str) -> Option<usize> {
+        self.geometries.iter().position(|geometry| {
+            geometry
+                .as_ref()
+                .is_some_and(|geometry| geometry.identifier.eq_ignore_ascii_case(identifier))
+        })
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -104,10 +126,13 @@ impl EntityPack {
                 Err(error) => pack.diagnostics.push(format!("{path}: {error}")),
             }
         }
-        let used = parsed
-            .iter()
-            .flat_map(|(_, resources)| &resources.geometries)
-            .map(|(_, identifier)| identifier.as_str());
+        let used = parsed.iter().flat_map(|(_, resources)| {
+            resources
+                .geometries
+                .iter()
+                .map(|(_, identifier)| identifier.as_str())
+                .chain(replacement_geometries(&resources.identifier))
+        });
         let geometries = read.bake(used, &mut pack.diagnostics);
         for (path, resources) in parsed {
             let mut diagnostics = Vec::new();
@@ -135,9 +160,13 @@ impl EntityPack {
                     .iter()
                     .map(|diagnostic| format!("{path}: {diagnostic}")),
             );
+            let replacements = replacement_geometries(&resources.identifier)
+                .map(|identifier| ("replacement", identifier));
             let geometries = resources
                 .geometries
                 .iter()
+                .map(|(short, identifier)| (short.as_str(), identifier.as_str()))
+                .chain(replacements)
                 .map(|(short, identifier)| {
                     let found = geometries.get(&identifier.to_ascii_lowercase()).cloned();
                     if found.is_none() {

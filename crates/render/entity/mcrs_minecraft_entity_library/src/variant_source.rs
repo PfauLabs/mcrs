@@ -9,9 +9,11 @@ use mcrs_molang::string_hash;
 
 use crate::climate::Climate;
 use crate::frame_queries::VariantEntry;
-use crate::variants::{VariantInfo, VariantKey, Variants};
+use crate::variants::{VariantInfo, VariantKey, VariantKind, VariantTextures, Variants};
 
 pub(crate) trait VariantSource: RegistryValue + 'static {
+    const TEXTURES: VariantTextures;
+
     fn climate(&self, identifier: &str) -> Option<Climate>;
 
     fn number(_climate: Climate) -> f32 {
@@ -30,6 +32,11 @@ pub(crate) trait VariantSource: RegistryValue + 'static {
 }
 
 impl VariantSource for PigVariantFile {
+    const TEXTURES: VariantTextures = VariantTextures {
+        adult: "default",
+        baby: Some("baby_default"),
+    };
+
     fn climate(&self, identifier: &str) -> Option<Climate> {
         let climate = Climate::of_built_in("pig", identifier, self.asset_id.as_str())?;
         (self.baby_asset_id.as_str().strip_suffix("_baby") == Some(self.asset_id.as_str()))
@@ -53,6 +60,11 @@ impl VariantSource for PigVariantFile {
 }
 
 impl VariantSource for FrogVariantFile {
+    const TEXTURES: VariantTextures = VariantTextures {
+        adult: "temperate",
+        baby: None,
+    };
+
     fn climate(&self, identifier: &str) -> Option<Climate> {
         Climate::of_built_in("frog", identifier, self.asset_id.as_str())
     }
@@ -92,14 +104,13 @@ fn add_variants<V: VariantSource>(
     variants: &mut Variants,
     identifiers: &mut BTreeSet<String>,
 ) {
-    let Some(entries) = registries.registry::<V>() else {
-        return;
-    };
-    for (id, identifier, entry) in entries.iter() {
+    let entries = registries.registry::<V>();
+    for (id, identifier, entry) in entries.iter().flat_map(|entries| entries.iter()) {
         let asset = entry.asset().to_string();
         let baby_asset = entry.baby_asset().map(ToString::to_string);
         let identifier = identifier.to_string();
-        let climate = entry.climate(&identifier).unwrap_or(Climate::Temperate);
+        let built_in = entry.climate(&identifier);
+        let climate = built_in.unwrap_or(Climate::Temperate);
         let info = VariantInfo {
             adult: VariantEntry {
                 id: V::number(climate),
@@ -109,6 +120,7 @@ fn add_variants<V: VariantSource>(
                 model: string_hash(entry.model()),
             },
             baby_asset: baby_asset.as_deref().map(string_hash),
+            replaces: built_in.is_none().then_some(V::TEXTURES),
         };
         identifiers.insert(asset);
         identifiers.extend(baby_asset);
@@ -120,7 +132,19 @@ fn add_variants<V: VariantSource>(
     }
     let default = ResourceLocation::read(registry.default)
         .ok()
-        .and_then(|name| entries.by_name(name))
+        .and_then(|name| entries?.by_name(name))
         .map_or(0, mcrs_minecraft_resource_id::Id::number);
-    variants.set_default(registry.kind, default);
+    let empty = string_hash("");
+    let unknown = VariantInfo {
+        adult: VariantEntry {
+            id: V::number(Climate::Temperate),
+            climate: Climate::Temperate.hash(),
+            identifier: empty,
+            asset: empty,
+            model: empty,
+        },
+        baby_asset: None,
+        replaces: Some(V::TEXTURES),
+    };
+    variants.insert_kind(registry.kind, VariantKind { default, unknown });
 }

@@ -3,6 +3,7 @@ mod entity_view_plugin;
 mod entity_views;
 mod figure_view;
 mod frame_posed;
+mod game_look;
 mod main_world;
 mod player_skin;
 mod slot_upload;
