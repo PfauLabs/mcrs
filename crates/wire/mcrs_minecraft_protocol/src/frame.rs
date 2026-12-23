@@ -19,6 +19,20 @@ const MIN_DEFLATE_STEP: usize = 4096;
 
 const COMPRESSION_LEVEL: u32 = 5;
 
+const STORED_BLOCK_HEADER_BYTES: usize = 5;
+
+const ADLER_BYTES: usize = 4;
+
+const ZLIB_HEADER_BYTES: usize = 2;
+
+const HEADED_OVERHEAD_BYTES: usize = MAX_DATA_LENGTH_BYTES
+    + ZLIB_HEADER_BYTES
+    + STORED_BLOCK_HEADER_BYTES
+    + PacketHead::MAX_BYTES
+    + ADLER_BYTES;
+
+const ADLER_MODULUS: u64 = 65_521;
+
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, From, Into)]
 pub struct CompressionThreshold(pub i32);
 
@@ -80,7 +94,13 @@ impl FrameError {
     }
 }
 
-fn deflate(compress: &mut Compress, packet: &[u8], out: &mut Vec<u8>) -> Result<(), FrameError> {
+fn deflate(
+    compress: &mut Option<Compress>,
+    packet: &[u8],
+    out: &mut Vec<u8>,
+) -> Result<(), FrameError> {
+    let compress =
+        compress.get_or_insert_with(|| Compress::new(Compression::new(COMPRESSION_LEVEL), true));
     if compress.total_in() > 0 {
         compress.reset();
     }
@@ -145,12 +165,134 @@ fn append_frame_at(
     if len > MAX_UNCOMPRESSED_PACKET {
         return Err(FrameError::PacketTooLarge { len });
     }
-    let compress =
-        compress.get_or_insert_with(|| Compress::new(Compression::new(COMPRESSION_LEVEL), true));
     deflate(compress, packet, out)?;
     let body = VarInt(len as i32).written_size() + out.len() - start;
     check_body(body)?;
     insert_before_packet(out, start, body_prefix(body, Some(len)));
+    Ok(())
+}
+
+#[derive(Copy, Clone, Debug)]
+pub struct PacketHead {
+    id: i32,
+    bytes: [u8; Self::MAX_BYTES],
+    width: u8,
+}
+
+impl PacketHead {
+    pub const MAX_BYTES: usize = 2 * VarInt::MAX_SIZE;
+
+    #[must_use]
+    pub fn new(id: i32, field: VarInt) -> Self {
+        let mut bytes = [0; Self::MAX_BYTES];
+        let width = put_var_int(&mut bytes, 0, id as u32 as usize);
+        let width = put_var_int(&mut bytes, width, field.0 as u32 as usize);
+        Self {
+            id,
+            bytes,
+            width: width as u8,
+        }
+    }
+
+    #[must_use]
+    pub fn id(&self) -> i32 {
+        self.id
+    }
+
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        self.bytes
+            .get(..usize::from(self.width))
+            .unwrap_or_default()
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct DeflatedBody {
+    zlib_header: [u8; ZLIB_HEADER_BYTES],
+    blocks: Bytes,
+    adler: u32,
+    len: usize,
+}
+
+impl DeflatedBody {
+    pub(crate) fn deflate(
+        body: &[u8],
+        scratch: &mut Vec<u8>,
+        compress: &mut Option<Compress>,
+    ) -> Result<Self, FrameError> {
+        if body.len() > MAX_UNCOMPRESSED_PACKET {
+            return Err(FrameError::PacketTooLarge { len: body.len() });
+        }
+        let start = scratch.len();
+        let deflated = deflate(compress, body, scratch);
+        let stream = scratch.get(start..).unwrap_or_default();
+        let deflated = deflated.and_then(|()| {
+            let (zlib_header, rest) = stream
+                .split_first_chunk()
+                .ok_or(FrameError::CompressionFailed)?;
+            let (blocks, adler) = rest
+                .split_last_chunk::<ADLER_BYTES>()
+                .ok_or(FrameError::CompressionFailed)?;
+            let longest = blocks.len() + HEADED_OVERHEAD_BYTES;
+            check_body(longest)?;
+            Ok(Self {
+                zlib_header: *zlib_header,
+                blocks: Bytes::copy_from_slice(blocks),
+                adler: u32::from_be_bytes(*adler),
+                len: body.len(),
+            })
+        });
+        scratch.truncate(start);
+        deflated
+    }
+
+    #[must_use]
+    pub fn compressed_len(&self) -> usize {
+        self.blocks.len()
+    }
+
+    fn adler_after(&self, head: &[u8]) -> u32 {
+        let (low, high) = head.iter().fold((1, 0), |(low, high), &byte| {
+            let low = (low + u64::from(byte)) % ADLER_MODULUS;
+            (low, (high + low) % ADLER_MODULUS)
+        });
+        let body_low = u64::from(self.adler & 0xffff);
+        let body_high = u64::from(self.adler >> 16);
+        let shift = low + ADLER_MODULUS - 1;
+        let body_len = self.len as u64 % ADLER_MODULUS;
+        let high = (high + body_high + body_len * shift) % ADLER_MODULUS;
+        let low = (body_low + shift) % ADLER_MODULUS;
+        (high << 16 | low) as u32
+    }
+}
+
+pub(crate) fn append_headed_frame(
+    out: &mut Vec<u8>,
+    head: &PacketHead,
+    body: &DeflatedBody,
+) -> Result<(), FrameError> {
+    let head = head.bytes();
+    let len = head.len() + body.len;
+    if len > MAX_UNCOMPRESSED_PACKET {
+        return Err(FrameError::PacketTooLarge { len });
+    }
+    let stream = body.zlib_header.len()
+        + STORED_BLOCK_HEADER_BYTES
+        + head.len()
+        + body.blocks.len()
+        + ADLER_BYTES;
+    let frame_body = VarInt(len as i32).written_size() + stream;
+    check_body(frame_body)?;
+    let (prefix, width) = body_prefix(frame_body, Some(len));
+    let [stored, stored_high] = (head.len() as u16).to_le_bytes();
+    out.reserve(width + stream);
+    out.extend_from_slice(prefix.get(..width).unwrap_or_default());
+    out.extend_from_slice(&body.zlib_header);
+    out.extend_from_slice(&[0, stored, stored_high, !stored, !stored_high]);
+    out.extend_from_slice(head);
+    out.extend_from_slice(&body.blocks);
+    out.extend_from_slice(&body.adler_after(head).to_be_bytes());
     Ok(())
 }
 
@@ -530,9 +672,10 @@ pub trait TransformSelector: Clone + Send + Sync + 'static {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Read, Write};
 
     use flate2::Compression;
+    use flate2::read::ZlibDecoder;
     use flate2::write::ZlibEncoder;
     use mcrs_test_alloc::{CountingAllocator, allocations};
     use rand::rngs::StdRng;
@@ -1064,6 +1207,54 @@ mod tests {
             return Err(format!("{} bytes left over", buf.len()));
         }
         Ok(packets)
+    }
+
+    #[test]
+    fn a_frame_of_a_shared_body_inflates_to_the_packet_of_each_head() {
+        let threshold = CompressionThreshold(256);
+        let mut compress = None;
+        let mut scratch = b"kept".to_vec();
+        for size in [250, 256, 700, 70_000, 200_000] {
+            for body in [pattern(size), incompressible(size), vec![0xFF; size]] {
+                let deflated = DeflatedBody::deflate(&body, &mut scratch, &mut compress).unwrap();
+                assert_eq!(scratch, b"kept");
+                for (index, width) in [
+                    (0, 1),
+                    (127, 1),
+                    (128, 2),
+                    (16_384, 3),
+                    (2_097_152, 4),
+                    (i32::MAX, 5),
+                    (-1, 5),
+                ] {
+                    let head = PacketHead::new(200, VarInt(index));
+                    let packet = [&var_int(200)[..], &var_int(index), &body].concat();
+                    assert_eq!(head.bytes().len(), 2 + width);
+
+                    let mut framed = Vec::new();
+                    append_headed_frame(&mut framed, &head, &deflated).unwrap();
+                    let mut framed = BytesMut::from(&framed[..]);
+                    let frame = split_frame(&mut framed).unwrap();
+                    assert!(framed.is_empty());
+                    if packet.len() >= 256 {
+                        assert_eq!(
+                            decompress(frame.clone(), threshold, &mut None),
+                            Ok(Bytes::from(packet.clone())),
+                            "size {size} index {index}"
+                        );
+                    }
+
+                    let mut stream = &frame[..];
+                    assert_eq!(
+                        VarInt::decode(&mut stream).unwrap().0 as usize,
+                        packet.len()
+                    );
+                    let mut inflated = Vec::new();
+                    ZlibDecoder::new(stream).read_to_end(&mut inflated).unwrap();
+                    assert_eq!(inflated, packet, "size {size} index {index}");
+                }
+            }
+        }
     }
 
     #[test]

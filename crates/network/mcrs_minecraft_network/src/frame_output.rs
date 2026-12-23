@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use bytes::{Buf, Bytes};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
-use mcrs_minecraft_protocol::frame::{FrameError, MAX_FRAME_BODY};
+use mcrs_minecraft_protocol::frame::{DeflatedBody, FrameError, MAX_FRAME_BODY, PacketHead};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, PacketEncoder, VarInt};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
@@ -123,6 +123,21 @@ impl Hooked {
         self.encoder.clear();
         self.encoder.append_encoded(packet, compression)?;
         let id = packet_id(packet).ok_or(FrameError::MalformedId)?;
+        self.lay_out_encoded(chunks, id)
+    }
+
+    pub(crate) fn append_headed(
+        &mut self,
+        chunks: &mut FrameChunks,
+        head: &PacketHead,
+        body: &DeflatedBody,
+    ) -> Result<(), FrameError> {
+        self.encoder.clear();
+        self.encoder.append_headed(head, body)?;
+        self.lay_out_encoded(chunks, head.id())
+    }
+
+    fn lay_out_encoded(&mut self, chunks: &mut FrameChunks, id: i32) -> Result<(), FrameError> {
         let frame = CompressedFrame::read(id, self.encoder.framed())
             .ok_or(FrameError::MalformedDataLength)?;
         self.body.lay_out(self.hook, &frame, chunks, |chunks| {
@@ -310,6 +325,14 @@ impl FrameChunks {
         self.encoder.append_encoded(packet, compression)
     }
 
+    pub(crate) fn append_headed(
+        &mut self,
+        head: &PacketHead,
+        body: &DeflatedBody,
+    ) -> Result<(), FrameError> {
+        self.encoder.append_headed(head, body)
+    }
+
     fn append(&mut self, bytes: &[u8]) {
         self.encoder.append_framed(bytes);
     }
@@ -364,11 +387,21 @@ mod tests {
         encoder.take().into()
     }
 
+    fn headed(head: &PacketHead, body: &[u8]) -> Bytes {
+        let mut encoder = PacketEncoder::new();
+        let deflated = encoder.deflate_body(body).unwrap();
+        encoder.append_headed(head, &deflated).unwrap();
+        encoder.take().into()
+    }
+
     fn with_id_first(id: i32, packet: &[u8]) -> Vec<u8> {
-        let frame = encoded(packet);
-        let stream = CompressedFrame::read(id, &frame).unwrap().stream;
+        with_id_first_of(id, packet.len(), &encoded(packet))
+    }
+
+    fn with_id_first_of(id: i32, len: usize, frame: &[u8]) -> Vec<u8> {
+        let stream = CompressedFrame::read(id, frame).unwrap().stream;
         let mut body = Vec::new();
-        VarInt(i32::try_from(packet.len()).unwrap())
+        VarInt(i32::try_from(len).unwrap())
             .encode(&mut body)
             .unwrap();
         VarInt(id).encode(&mut body).unwrap();
@@ -385,11 +418,15 @@ mod tests {
         let id = 200;
         let large = packet(id, 5000);
         let small = packet(id, 40);
+        let head = PacketHead::new(id, VarInt(130));
+        let line = vec![9; 3000];
+        let shared = headed(&head, &line);
         let expected = [
             with_id_first(id, &large),
             encoded(&small).to_vec(),
             with_id_first(id, &large),
             encoded(&small).to_vec(),
+            with_id_first_of(id, head.bytes().len() + line.len(), &shared),
         ]
         .concat();
         let key = StreamKey::new([7; 16], [9; 16]);
@@ -407,6 +444,13 @@ mod tests {
                     .append_shared(&mut chunks, encoded(packet), id, COMPRESSION)
                     .unwrap();
             }
+            output
+                .append_headed(
+                    &mut chunks,
+                    &head,
+                    &PacketEncoder::new().deflate_body(&line).unwrap(),
+                )
+                .unwrap();
             chunks.end_batch();
             let mut wire = chunks.iter().collect::<Vec<_>>().concat();
             if encrypted {

@@ -78,7 +78,7 @@ use crate::bridge_queue::{
     EncodedPacket, OutboundQueue, QueuedPacket, payload_changes_prediction, payload_kind,
 };
 use crate::dim_inputs::DimInputs;
-use crate::player_chat_index::{IndexedPlayerChat, encode_body};
+use crate::player_chat_index::encode_body;
 use crate::probes::Probes;
 use crate::session::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -478,8 +478,19 @@ fn count_recipients(
     frames: &mut BridgeFrames,
 ) {
     for queued in queue.iter() {
-        if let QueuedPacket::Encoded(encoded) = queued {
-            raw.add_shared_recipient(&encoded.packet, encoded.life, frames);
+        match queued {
+            QueuedPacket::Encoded(encoded) => {
+                raw.add_shared_recipient(&encoded.packet, encoded.life, frames);
+            }
+            QueuedPacket::PlayerChat(body) => {
+                raw.add_headed_recipient(
+                    &queue.chat_index.head(),
+                    body,
+                    PacketLife::Dispatch,
+                    frames,
+                );
+            }
+            QueuedPacket::Payload(_) | QueuedPacket::Records(_) => {}
         }
     }
 }
@@ -551,12 +562,15 @@ fn write_queue(
             match queued {
                 QueuedPacket::PlayerChat(body) => {
                     telemetry.packets.count(PacketKind::Other);
-                    let packet = IndexedPlayerChat {
-                        index: chat_index.next(),
-                        body: &body,
-                    };
-                    if append_packet(entity, raw, buffers, &packet, telemetry) {
-                        chat_index.advance();
+                    let head = chat_index.head();
+                    match raw.append_headed(head, &body, frames, buffers) {
+                        Ok(append) => {
+                            chat_index.advance();
+                            count_append(append, body.len() as u64, telemetry);
+                        }
+                        Err(error) => {
+                            warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
+                        }
                     }
                 }
                 QueuedPacket::Payload(PacketPayload::PlayerChat(chat)) => {
@@ -665,6 +679,10 @@ fn append_encoded(
             return;
         }
     };
+    count_append(append, bytes, telemetry);
+}
+
+fn count_append(append: SharedAppend, bytes: u64, telemetry: &mut BridgeTelemetry) {
     telemetry.shared_appends_total = telemetry.shared_appends_total.saturating_add(1);
     telemetry.shared_bytes_total = telemetry.shared_bytes_total.saturating_add(bytes);
     match append {

@@ -102,6 +102,9 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   When the cache cannot frame a packet, `append_shared` queues the packet unframed and returns
   `FrameFailed`. The bridge counts the failure. This is the same for an unchanged packet and for a
   translated packet. The writer task then meets the same error and ends the session with its reason.
+
+  For a packet with a head for each connection, the form sees the head only. A form promises that the
+  output is the unchanged packet for each head.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
 

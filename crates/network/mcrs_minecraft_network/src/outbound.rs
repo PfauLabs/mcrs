@@ -5,12 +5,13 @@ use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameError, FrameTransform, Identity, TransformFault, Translated,
+    Budget, CloseClass, DeflatedBody, FrameError, FrameTransform, Identity, PacketHead,
+    TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
     RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
-    translate_records, write_record,
+    translate_records, write_headed_record, write_record,
 };
 use tokio::io::AsyncWrite;
 use tracing::warn;
@@ -25,6 +26,7 @@ enum OutboundPart {
     Packets(Bytes),
     Shared(Bytes),
     Framed { frame: Bytes, id: i32 },
+    Headed(PacketHead, DeflatedBody),
     Compression(CompressionThreshold),
     Cipher(StreamKey),
     LoginAcknowledged,
@@ -37,6 +39,7 @@ impl OutboundPart {
             Self::Packets(bytes) | Self::Shared(bytes) | Self::Framed { frame: bytes, .. } => {
                 bytes.len()
             }
+            Self::Headed(head, body) => head.bytes().len().saturating_add(body.compressed_len()),
             Self::Compression(_) | Self::Cipher(_) | Self::LoginAcknowledged | Self::End(_) => 0,
         }
     }
@@ -132,33 +135,60 @@ impl<T: FrameTransform> WriterQueue<T> {
         packet: &P,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<(), AppendError> {
+        let start = self.records.len();
+        write_record(&mut self.records, packet).map_err(AppendError::Encode)?;
+        self.translate_from(start, buffers)?;
+        self.bound_records();
+        Ok(())
+    }
+
+    pub(crate) fn write_headed(
+        &mut self,
+        head: &PacketHead,
+        body: &[u8],
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<(), AppendError> {
+        let start = self.records.len();
+        write_headed_record(&mut self.records, head, body).map_err(AppendError::Encode)?;
+        self.translate_from(start, buffers)?;
+        self.bound_records();
+        Ok(())
+    }
+
+    pub(crate) fn append_shared_body(&mut self, head: PacketHead, body: DeflatedBody) {
+        self.close_records();
+        self.push(OutboundPart::Headed(head, body));
+    }
+
+    fn translate_from(
+        &mut self,
+        start: usize,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<Translated, AppendError> {
         let FrameBuffers {
             translated,
             translation,
         } = buffers;
-        let start = self.records.len();
-        write_record(&mut self.records, packet).map_err(AppendError::Encode)?;
         translated.clear();
         let encoded = self
             .records
             .get(start + RECORD_LENGTH_BYTES..)
             .unwrap_or_default();
         match self.transform.outbound(encoded, translated, translation) {
-            Ok(Translated::Unchanged) => {}
+            Ok(Translated::Unchanged) => Ok(Translated::Unchanged),
             Ok(Translated::Written) => {
                 self.records.truncate(start);
                 self.records.extend_from_slice(translated);
+                Ok(Translated::Written)
             }
             Err(fault) => {
                 self.records.truncate(start);
-                return Err(AppendError::Transform(fault));
+                Err(AppendError::Transform(fault))
             }
         }
-        self.bound_records();
-        Ok(())
     }
 
-    fn bound_records(&mut self) {
+    pub(crate) fn bound_records(&mut self) {
         if self.records.len() >= MAX_QUEUED_BYTES_PER_SOCKET {
             self.close_records();
         }
@@ -568,6 +598,13 @@ impl<T: FrameTransform> FrameWriter<T> {
                 OutboundPart::Framed { frame, id } => {
                     let appended = self.append_shared(frame, id);
                     self.framed(appended, Some(id))
+                }
+                OutboundPart::Headed(head, body) => {
+                    let appended = match &mut self.hooked {
+                        Some(hooked) => hooked.append_headed(&mut self.chunks, &head, &body),
+                        None => self.chunks.append_headed(&head, &body),
+                    };
+                    self.framed(appended, Some(head.id()))
                 }
                 OutboundPart::Compression(threshold) => {
                     self.compression = threshold;

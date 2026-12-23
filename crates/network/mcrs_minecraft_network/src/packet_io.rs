@@ -21,8 +21,8 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketLife,
-    TransformFault, Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
+    PacketLife, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -1244,8 +1244,14 @@ impl<T: FrameTransform> RawConnection<T> {
                 }
                 Ok(())
             }
-            Err(AppendError::Encode(error)) => Err(error.into()),
-            Err(AppendError::Transform(fault)) => Err(self.end_by_transform(fault)),
+            Err(error) => Err(self.refuse_append(error)),
+        }
+    }
+
+    fn refuse_append(&mut self, error: AppendError) -> SendError {
+        match error {
+            AppendError::Encode(error) => error.into(),
+            AppendError::Transform(fault) => self.end_by_transform(fault),
         }
     }
 
@@ -1354,6 +1360,63 @@ impl<T: FrameTransform> RawConnection<T> {
         Ok(match made {
             Ok(_) => SharedAppend::Unframed,
             Err(_) => SharedAppend::FrameFailed,
+        })
+    }
+
+    pub fn add_headed_recipient(
+        &self,
+        head: &PacketHead,
+        body: &Bytes,
+        life: PacketLife,
+        frames: &mut SharedFrames<T>,
+    ) {
+        let longest = body.len().saturating_add(PacketHead::MAX_BYTES);
+        if self.queue.compression().compresses(longest)
+            && let Some(target) = self.frame_target(head.bytes())
+        {
+            frames.add_recipient(body, life, target);
+        }
+    }
+
+    pub fn append_headed(
+        &mut self,
+        head: PacketHead,
+        body: &Bytes,
+        frames: &mut SharedFrames<T>,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<SharedAppend, SendError> {
+        self.open()?;
+        let len = head.bytes().len().saturating_add(body.len());
+        let target = if self.queue.compression().compresses(len) {
+            self.frame_target(head.bytes())
+        } else {
+            None
+        };
+        let mut failed = false;
+        if let Some(target) = target {
+            let found = match frames.find_body(body, &target) {
+                Some(SharedFrame::Made(found)) => Some((found, SharedAppend::FrameReused)),
+                Some(SharedFrame::Wanted) => {
+                    let made = frames.make_body(body, &target);
+                    failed = made.is_err();
+                    made.ok()
+                        .flatten()
+                        .map(|found| (found, SharedAppend::FrameMade))
+                }
+                None => None,
+            };
+            if let Some((found, append)) = found {
+                self.queue.append_shared_body(head, found);
+                return Ok(append);
+            }
+        }
+        let written = self.queue.write_headed(&head, body, buffers);
+        self.forward_inbound_fact();
+        written.map_err(|error| self.refuse_append(error))?;
+        Ok(if failed {
+            SharedAppend::FrameFailed
+        } else {
+            SharedAppend::Unframed
         })
     }
 

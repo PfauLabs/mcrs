@@ -1,8 +1,8 @@
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::UnsignedPlayerChat;
+use mcrs_minecraft_protocol::frame::PacketHead;
 use mcrs_minecraft_protocol::{Encode, Packet, Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
-use std::io::Write;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PlayerChatIndex(i32);
@@ -11,6 +11,10 @@ impl PlayerChatIndex {
     #[must_use]
     pub(crate) fn next(self) -> VarInt {
         VarInt(self.0)
+    }
+
+    pub(crate) fn head(self) -> PacketHead {
+        PacketHead::new(ClientboundPlayerChat::ID, self.next())
     }
 
     pub(crate) fn advance(&mut self) {
@@ -26,25 +30,4 @@ pub(crate) fn encode_body(chat: &UnsignedPlayerChat, out: &mut Vec<u8>) -> Resul
     out.clear();
     chat.body().encode(&mut *out)?;
     Ok(Bytes::copy_from_slice(out))
-}
-
-#[derive(Debug)]
-pub(crate) struct IndexedPlayerChat<'a> {
-    pub(crate) index: VarInt,
-    pub(crate) body: &'a [u8],
-}
-
-impl Encode for IndexedPlayerChat<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.index.encode(&mut w)?;
-        w.write_all(self.body)?;
-        Ok(())
-    }
-}
-
-impl Packet for IndexedPlayerChat<'_> {
-    const ID: i32 = ClientboundPlayerChat::ID;
-    const NAME: &'static str = ClientboundPlayerChat::NAME;
-    const SIDE: mcrs_minecraft_protocol::PacketSide = ClientboundPlayerChat::SIDE;
-    const STATE: mcrs_minecraft_protocol::ConnectionState = ClientboundPlayerChat::STATE;
 }
