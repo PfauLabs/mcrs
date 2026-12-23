@@ -118,14 +118,16 @@ Some proxies use their own layout of a compressed frame toward a server. `Upstre
   one allocation for all recipients. With a cipher, each connection has its own copy, as before.
 - `into_raw_connection` takes the hook. `PacketIo` does not hold it, because the packets that
   `PacketIo` sends itself do not go through the writer task.
-- The connection selects the writer once, when it starts the task. The writer without a hook has no
-  check for it on a frame.
+- The writer holds the hook as an optional value and checks it once for each frame. The check is
+  small next to the cipher and the socket.
 - mcrs holds no layout of a named proxy.
 
 These options were not chosen:
 
 - A header function in the encoder and in the key of the shared frames. The tick then runs it.
 - A generic parameter of the connection. It reaches the engine.
+- A type parameter of the writer. It saves the check, but each function of the writer task then
+  carries it for one function pointer.
 - A chain of `dyn` handlers. A handler can break the framing.
 
 ### Inbound queue

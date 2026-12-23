@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol::{
 use tokio::io::AsyncWrite;
 use tracing::warn;
 
-use crate::frame_output::{FrameChunks, FrameOutput, Untouched, packet_id};
+use crate::frame_output::{FrameChunks, FrameHook, Hooked, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -457,9 +457,9 @@ pub(crate) enum Stop {
     Ended(EndReason),
 }
 
-pub(crate) struct FrameWriter<T: FrameTransform = Identity, O = Untouched> {
+pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     chunks: FrameChunks,
-    output: O,
+    hooked: Option<Hooked>,
     compression: CompressionThreshold,
     transform: T,
     buffers: FrameBuffers<T>,
@@ -474,33 +474,17 @@ impl<T: FrameTransform> FrameWriter<T> {
     ) -> Self {
         Self {
             chunks: FrameChunks::new(encoder),
-            output: Untouched,
+            hooked: None,
             compression,
             transform,
             buffers: FrameBuffers::default(),
             closer: None,
         }
     }
-}
 
-impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
-    pub(crate) fn with_output<P: FrameOutput>(self, output: P) -> FrameWriter<T, P> {
-        let Self {
-            chunks,
-            output: _,
-            compression,
-            transform,
-            buffers,
-            closer,
-        } = self;
-        FrameWriter {
-            chunks,
-            output,
-            compression,
-            transform,
-            buffers,
-            closer,
-        }
+    pub(crate) fn with_frame_hook(mut self, hook: Option<FrameHook>) -> Self {
+        self.hooked = hook.map(Hooked::new);
+        self
     }
 
     pub(crate) fn with_cipher(mut self, cipher: Option<StreamEncryptor>) -> Self {
@@ -543,14 +527,16 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
     fn capacity(&self) -> usize {
         self.chunks
             .capacity()
-            .saturating_add(self.output.capacity())
+            .saturating_add(self.hooked.as_ref().map_or(0, Hooked::capacity))
             .saturating_add(self.buffers.capacity())
     }
 
     pub(crate) fn release_large_buffers(&mut self) {
         if self.capacity() > KEPT_WHILE_IDLE {
             self.chunks.release_buffers();
-            self.output.release_buffers();
+            if let Some(hooked) = &mut self.hooked {
+                hooked.release_buffers();
+            }
             self.buffers = FrameBuffers::default();
         }
         self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
@@ -564,7 +550,9 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
 
     fn end_batch(&mut self) {
         self.chunks.end_batch();
-        self.output.release_compressor();
+        if let Some(hooked) = &mut self.hooked {
+            hooked.release_compressor();
+        }
     }
 
     fn frame_parts(&mut self, batch: OutboundBatch) -> Option<Stop> {
@@ -578,9 +566,7 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
                 }
                 OutboundPart::Shared(packet) => self.append(&packet),
                 OutboundPart::Framed { frame, id } => {
-                    let appended =
-                        self.output
-                            .append_shared(&mut self.chunks, frame, id, self.compression);
+                    let appended = self.append_shared(frame, id);
                     self.framed(appended, Some(id))
                 }
                 OutboundPart::Compression(threshold) => {
@@ -632,9 +618,7 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
         }
         let native = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
         let packet = self.transform.connection_packet(state, native, translation);
-        let appended = self
-            .output
-            .append_packet(&mut self.chunks, packet, self.compression);
+        let appended = append_packet(&mut self.hooked, &mut self.chunks, packet, self.compression);
         let stop = self.framed(appended, None);
         self.end_batch();
         stop
@@ -666,10 +650,16 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
     }
 
     fn encode(&mut self, packet: &[u8]) -> Option<Stop> {
-        let appended = self
-            .output
-            .append_packet(&mut self.chunks, packet, self.compression);
+        let appended = append_packet(&mut self.hooked, &mut self.chunks, packet, self.compression);
         self.framed(appended, packet_id(packet))
+    }
+
+    fn append_shared(&mut self, frame: Bytes, id: i32) -> Result<(), FrameError> {
+        if let Some(hooked) = &mut self.hooked {
+            return hooked.append_shared(&mut self.chunks, frame, id, self.compression);
+        }
+        self.chunks.push_shared(frame);
+        Ok(())
     }
 
     fn framed(&mut self, appended: Result<(), FrameError>, id: Option<i32>) -> Option<Stop> {
@@ -724,6 +714,18 @@ impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
     }
 }
 
+fn append_packet(
+    hooked: &mut Option<Hooked>,
+    chunks: &mut FrameChunks,
+    packet: &[u8],
+    compression: CompressionThreshold,
+) -> Result<(), FrameError> {
+    match hooked {
+        Some(hooked) => hooked.append_packet(chunks, packet, compression),
+        None => chunks.append_packet(packet, compression),
+    }
+}
+
 #[cfg(not(target_family = "wasm"))]
 pub struct OutboundReceiver {
     batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
@@ -771,7 +773,6 @@ mod tests {
     use mcrs_test_alloc::{CountingAllocator, allocations};
 
     use super::*;
-    use crate::frame_output::Hooked;
 
     #[global_allocator]
     static GLOBAL: CountingAllocator = CountingAllocator;
@@ -918,7 +919,7 @@ mod tests {
             .unwrap();
         let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(0), Identity)
             .with_disconnect(Some(bodies), EndpointProfile::NATIVE)
-            .with_output(Hooked::new(|_, _| {}));
+            .with_frame_hook(Some(|_, _| {}));
         let mut queue = WriterQueue::<Identity>::default();
         queue.append_framed(
             Bytes::from_static(&[2, 0, 0]),

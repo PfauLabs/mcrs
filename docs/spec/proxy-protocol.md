@@ -311,7 +311,9 @@ it uses the real endpoints for UNKNOWN and LOCAL). Kind: semantic. Confidence: h
 ### PXP-USE-002: Per-IP accept limit
 
 This rule applies only when the per-IP accept limit is on. The limit and its bucket are as
-mcrs has them without this feature.
+mcrs has them without this feature. The limit is off when Velocity forwarding is on (LIM-RATE-002
+of `connection-limits.md`). A header can then give the address of the Velocity proxy and not of the
+player, for example when a load balancer is between them. A charge would throttle all players.
 
 - **Behavior:** a connection from an upstream gets no charge when the server accepts it. This also
   applies to an upstream that sends no header.

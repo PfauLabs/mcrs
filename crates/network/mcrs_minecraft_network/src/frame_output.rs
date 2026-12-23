@@ -91,55 +91,6 @@ impl FrameBody {
     }
 }
 
-pub(crate) trait FrameOutput {
-    fn append_packet(
-        &mut self,
-        chunks: &mut FrameChunks,
-        packet: &[u8],
-        compression: CompressionThreshold,
-    ) -> Result<(), FrameError>;
-
-    fn append_shared(
-        &mut self,
-        chunks: &mut FrameChunks,
-        frame: Bytes,
-        id: i32,
-        compression: CompressionThreshold,
-    ) -> Result<(), FrameError>;
-
-    fn capacity(&self) -> usize {
-        0
-    }
-
-    fn release_compressor(&mut self) {}
-
-    fn release_buffers(&mut self) {}
-}
-
-pub(crate) struct Untouched;
-
-impl FrameOutput for Untouched {
-    fn append_packet(
-        &mut self,
-        chunks: &mut FrameChunks,
-        packet: &[u8],
-        compression: CompressionThreshold,
-    ) -> Result<(), FrameError> {
-        chunks.encoder.append_encoded(packet, compression)
-    }
-
-    fn append_shared(
-        &mut self,
-        chunks: &mut FrameChunks,
-        frame: Bytes,
-        _id: i32,
-        _compression: CompressionThreshold,
-    ) -> Result<(), FrameError> {
-        chunks.push_shared(frame);
-        Ok(())
-    }
-}
-
 pub(crate) struct Hooked {
     hook: FrameHook,
     body: FrameBody,
@@ -154,17 +105,15 @@ impl Hooked {
             encoder: PacketEncoder::new(),
         }
     }
-}
 
-impl FrameOutput for Hooked {
-    fn append_packet(
+    pub(crate) fn append_packet(
         &mut self,
         chunks: &mut FrameChunks,
         packet: &[u8],
         compression: CompressionThreshold,
     ) -> Result<(), FrameError> {
         if !compression.compresses(packet.len()) {
-            return chunks.encoder.append_encoded(packet, compression);
+            return chunks.append_packet(packet, compression);
         }
         self.encoder.clear();
         self.encoder.append_encoded(packet, compression)?;
@@ -176,7 +125,7 @@ impl FrameOutput for Hooked {
         })
     }
 
-    fn append_shared(
+    pub(crate) fn append_shared(
         &mut self,
         chunks: &mut FrameChunks,
         shared: Bytes,
@@ -196,17 +145,17 @@ impl FrameOutput for Hooked {
         })
     }
 
-    fn capacity(&self) -> usize {
+    pub(crate) fn capacity(&self) -> usize {
         self.encoder
             .capacity()
             .saturating_add(self.body.own.capacity())
     }
 
-    fn release_compressor(&mut self) {
+    pub(crate) fn release_compressor(&mut self) {
         self.encoder.release_compressor();
     }
 
-    fn release_buffers(&mut self) {
+    pub(crate) fn release_buffers(&mut self) {
         *self = Self::new(self.hook);
     }
 }
@@ -347,14 +296,22 @@ impl FrameChunks {
         } else {
             compression
         };
-        self.encoder.append_encoded(packet, never)
+        self.append_packet(packet, never)
+    }
+
+    pub(crate) fn append_packet(
+        &mut self,
+        packet: &[u8],
+        compression: CompressionThreshold,
+    ) -> Result<(), FrameError> {
+        self.encoder.append_encoded(packet, compression)
     }
 
     fn append(&mut self, bytes: &[u8]) {
         self.encoder.append_framed(bytes);
     }
 
-    fn push_shared(&mut self, frame: Bytes) {
+    pub(crate) fn push_shared(&mut self, frame: Bytes) {
         if self.cipher.is_some() {
             self.append(&frame);
         } else {

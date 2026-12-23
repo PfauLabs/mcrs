@@ -1,4 +1,4 @@
-use crate::frame_output::{FrameHook, FrameOutput, Hooked, Untouched};
+use crate::frame_output::FrameHook;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -327,6 +327,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             },
             frames: FrameWriter::new(self.enc, self.outbound, transform.clone())
                 .with_cipher(self.outbound_cipher)
+                .with_frame_hook(frame_hook)
                 .with_disconnect(own.map(|own| own.disconnect), profile),
             signal: Arc::clone(&signal),
             heartbeat,
@@ -358,10 +359,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 end_sender,
             ));
         }
-        match frame_hook {
-            None => spawn_writer(writer, writer_end_sender),
-            Some(hook) => spawn_writer(writer.with_output(Hooked::new(hook)), writer_end_sender),
-        }
+        spawn_writer(writer, writer_end_sender);
 
         RawConnection {
             outgoing: outgoing_sender,
@@ -691,38 +689,18 @@ impl Batches {
     }
 }
 
-struct WriterTask<W, T: FrameTransform, O = Untouched> {
+struct WriterTask<W, T: FrameTransform> {
     batches: Batches,
     writer: PacedWriter<W>,
-    frames: FrameWriter<T, O>,
+    frames: FrameWriter<T>,
     signal: Arc<Notify>,
     heartbeat: Option<Heartbeat>,
 }
 
-impl<W, T: FrameTransform, O: FrameOutput> WriterTask<W, T, O> {
-    fn with_output<P: FrameOutput>(self, output: P) -> WriterTask<W, T, P> {
-        let Self {
-            batches,
-            writer,
-            frames,
-            signal,
-            heartbeat,
-        } = self;
-        WriterTask {
-            batches,
-            writer,
-            frames: frames.with_output(output),
-            signal,
-            heartbeat,
-        }
-    }
-}
-
-fn spawn_writer<W, T, O>(task: WriterTask<W, T, O>, end: watch::Sender<Option<EndReason>>)
+fn spawn_writer<W, T>(task: WriterTask<W, T>, end: watch::Sender<Option<EndReason>>)
 where
     W: AsyncWrite + Unpin + MaybeSend + 'static,
     T: FrameTransform + MaybeSend,
-    O: FrameOutput + MaybeSend + 'static,
 {
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(write_until_closed(task, end));
@@ -733,8 +711,8 @@ where
 }
 
 #[cfg(not(target_family = "wasm"))]
-async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOutput>(
-    task: WriterTask<W, T, O>,
+async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
+    task: WriterTask<W, T>,
     end: watch::Sender<Option<EndReason>>,
 ) {
     let mut writing = pin!(writer_loop(task, &end));
@@ -749,8 +727,8 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOu
     }
 }
 
-async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOutput>(
-    task: WriterTask<W, T, O>,
+async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
+    task: WriterTask<W, T>,
     end: &watch::Sender<Option<EndReason>>,
 ) {
     let WriterTask {
@@ -774,10 +752,10 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOutput>(
     }
 }
 
-async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOutput>(
+async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
     mut batches: Batches,
     writer: &mut PacedWriter<W>,
-    mut frames: FrameWriter<T, O>,
+    mut frames: FrameWriter<T>,
     signal: &Notify,
     mut heartbeat: Option<Heartbeat>,
     end: &watch::Sender<Option<EndReason>>,
@@ -842,9 +820,9 @@ struct PacedWriter<W> {
 }
 
 impl<W: AsyncWrite + Unpin> PacedWriter<W> {
-    async fn deliver<T: FrameTransform, O: FrameOutput>(
+    async fn deliver<T: FrameTransform>(
         &mut self,
-        frames: &mut FrameWriter<T, O>,
+        frames: &mut FrameWriter<T>,
         stop: Option<Stop>,
         end: &watch::Sender<Option<EndReason>>,
     ) -> Result<(), EndReason> {
@@ -856,9 +834,9 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         Err(reason)
     }
 
-    async fn write<T: FrameTransform, O: FrameOutput>(
+    async fn write<T: FrameTransform>(
         &mut self,
-        frames: &mut FrameWriter<T, O>,
+        frames: &mut FrameWriter<T>,
     ) -> Result<(), EndReason> {
         in_time(self.stall, frames.write_to(&mut self.sink)).await
     }
