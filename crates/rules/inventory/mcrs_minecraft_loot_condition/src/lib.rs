@@ -11,7 +11,7 @@ mod node;
 mod number_range;
 mod tool;
 
-pub use attribute_check::{AttributeCheck, AttributeCheckError};
+pub use attribute_check::AttributeCheck;
 pub use context_param::ContextParam;
 pub use context_params::{ContextParams, ParamNotAllowed};
 pub use enchanted_bonus::{EnchantedBonus, equipment_level};

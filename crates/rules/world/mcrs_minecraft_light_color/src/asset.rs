@@ -2,7 +2,6 @@ use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_wire::Hex;
 use std::fmt;
-use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
@@ -42,7 +41,7 @@ pub struct BlockStateRef {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum BlockStateRefError {
+enum BlockStateRefError {
     #[error("`{text}` does not end its property list with `]`")]
     Unterminated { text: String },
     #[error("`{text}` names no block or tag")]
@@ -57,10 +56,8 @@ pub enum BlockStateRefError {
     DuplicateProperty { text: String, name: String },
 }
 
-impl FromStr for BlockStateRef {
-    type Err = BlockStateRefError;
-
-    fn from_str(text: &str) -> Result<Self, BlockStateRefError> {
+impl BlockStateRef {
+    fn read(text: &str) -> Result<Self, BlockStateRefError> {
         let (id, list) = match text.split_once('[') {
             None => (text, None),
             Some((id, rest)) => {
@@ -132,7 +129,7 @@ impl fmt::Display for BlockStateRef {
 
 impl<'de> Deserialize<'de> for BlockStateRef {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        String::deserialize(d)?.parse().map_err(de::Error::custom)
+        Self::read(&String::deserialize(d)?).map_err(de::Error::custom)
     }
 }
 

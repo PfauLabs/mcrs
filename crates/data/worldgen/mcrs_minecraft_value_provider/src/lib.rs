@@ -24,4 +24,4 @@ pub use height_provider::{DispatchedHeightProvider, HeightProvider};
 pub use int_provider::{DispatchedIntProvider, IntProvider};
 pub use vertical_anchor::VerticalAnchor;
 pub use weighted::Weighted;
-pub use weighted_distribution::{EmptyWeightedList, WeightedDistribution, pick_weighted_by};
+pub use weighted_distribution::{WeightedDistribution, pick_weighted_by};

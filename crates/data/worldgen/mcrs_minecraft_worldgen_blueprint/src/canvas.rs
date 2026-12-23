@@ -295,7 +295,7 @@ impl Canvas {
             Err(reason) => {
                 self.fail(BlueprintError::State {
                     text: to.to_owned(),
-                    reason: reason.to_string(),
+                    reason: reason.into(),
                 });
                 return;
             }

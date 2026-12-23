@@ -89,53 +89,31 @@ pub type NonNegativeInt = Bounded<0, { i32::MAX }>;
 pub type Int = Bounded<{ i32::MIN }, { i32::MAX }>;
 pub type PositiveInt = Bounded<1, { i32::MAX }>;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NotPositive(pub f32);
-
-impl fmt::Display for NotPositive {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Value must be positive: {}", self.0)
-    }
-}
-
-impl core::error::Error for NotPositive {}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(try_from = "f32")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct PositiveFloat(pub f32);
 
-impl TryFrom<f32> for PositiveFloat {
-    type Error = NotPositive;
-
-    fn try_from(value: f32) -> Result<Self, NotPositive> {
+impl<'de> Deserialize<'de> for PositiveFloat {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = f32::deserialize(deserializer)?;
         if !(value > 0.0 && value <= f32::MAX) {
-            return Err(NotPositive(value));
+            return Err(D::Error::custom(format_args!(
+                "Value must be positive: {value}"
+            )));
         }
         Ok(PositiveFloat(value))
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NotNonNegative(pub f32);
-
-impl fmt::Display for NotNonNegative {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Value must be non-negative: {}", self.0)
-    }
-}
-
-impl core::error::Error for NotNonNegative {}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(try_from = "f32")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct NonNegativeFloat(pub f32);
 
-impl TryFrom<f32> for NonNegativeFloat {
-    type Error = NotNonNegative;
-
-    fn try_from(value: f32) -> Result<Self, NotNonNegative> {
+impl<'de> Deserialize<'de> for NonNegativeFloat {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = f32::deserialize(deserializer)?;
         if !(value.is_sign_positive() && value <= f32::MAX) {
-            return Err(NotNonNegative(value));
+            return Err(D::Error::custom(format_args!(
+                "Value must be non-negative: {value}"
+            )));
         }
         Ok(NonNegativeFloat(value))
     }

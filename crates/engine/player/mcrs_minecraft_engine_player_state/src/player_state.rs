@@ -165,7 +165,7 @@ struct RawRespawn {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum RespawnError {
+enum RespawnError {
     Yaw(f32),
     Pitch(f32),
 }
@@ -221,7 +221,7 @@ struct RawWardenTracker {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NegativeWardenField(pub &'static str);
+struct NegativeWardenField(&'static str);
 
 impl fmt::Display for NegativeWardenField {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

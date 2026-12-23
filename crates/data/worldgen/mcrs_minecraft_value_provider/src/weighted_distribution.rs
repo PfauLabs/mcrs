@@ -1,20 +1,27 @@
-use core::fmt;
-
 use crate::Weighted;
 use mcrs_minecraft_random::Random;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(
-    try_from = "Vec<Weighted<T>>",
-    bound(deserialize = "T: Deserialize<'de>")
-)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WeightedDistribution<T> {
     pub(crate) first: Box<Weighted<T>>,
     pub(crate) rest: Vec<Weighted<T>>,
 }
 
 impl<T> WeightedDistribution<T> {
+    pub(crate) fn new(entries: Vec<Weighted<T>>) -> Option<Self> {
+        if entries.iter().map(|entry| entry.weight.0).sum::<i32>() <= 0 {
+            return None;
+        }
+        let mut entries = entries.into_iter();
+        let first = entries.next()?;
+        Some(Self {
+            first: Box::new(first),
+            rest: entries.collect(),
+        })
+    }
+
     fn iter(&self) -> impl Clone + Iterator<Item = &Weighted<T>> {
         std::iter::once(&*self.first).chain(&self.rest)
     }
@@ -26,29 +33,11 @@ impl<T> WeightedDistribution<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EmptyWeightedList;
-
-impl fmt::Display for EmptyWeightedList {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("weighted list must contain at least one entry with non-zero weight")
-    }
-}
-
-impl core::error::Error for EmptyWeightedList {}
-
-impl<T> TryFrom<Vec<Weighted<T>>> for WeightedDistribution<T> {
-    type Error = EmptyWeightedList;
-
-    fn try_from(entries: Vec<Weighted<T>>) -> Result<Self, Self::Error> {
-        if entries.iter().map(|entry| entry.weight.0).sum::<i32>() <= 0 {
-            return Err(EmptyWeightedList);
-        }
-        let mut entries = entries.into_iter();
-        let first = entries.next().ok_or(EmptyWeightedList)?;
-        Ok(Self {
-            first: Box::new(first),
-            rest: entries.collect(),
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for WeightedDistribution<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let entries = Vec::<Weighted<T>>::deserialize(deserializer)?;
+        Self::new(entries).ok_or_else(|| {
+            D::Error::custom("weighted list must contain at least one entry with non-zero weight")
         })
     }
 }

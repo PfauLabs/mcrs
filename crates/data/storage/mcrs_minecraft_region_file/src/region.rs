@@ -514,11 +514,11 @@ impl RegionFile {
         })
     }
 
-    pub fn external_path(&self, pos: ColumnPos) -> PathBuf {
+    fn external_path(&self, pos: ColumnPos) -> PathBuf {
         self.directory().join(format!("c.{}.{}.mcc", pos.x, pos.z))
     }
 
-    pub fn directory(&self) -> &Path {
+    fn directory(&self) -> &Path {
         self.path
             .parent()
             .filter(|directory| !directory.as_os_str().is_empty())

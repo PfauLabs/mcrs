@@ -42,7 +42,7 @@ enum Shape {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AttributeCheckError {
+enum AttributeCheckError {
     ValueType(AttributeType),
     Value(AttributeReadError),
 }

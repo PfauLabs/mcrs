@@ -3,13 +3,16 @@ use std::fmt;
 
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
-use mcrs_minecraft_worldgen_feature::template::PaletteState;
+use mcrs_minecraft_worldgen_feature::template::{PaletteState, PaletteStateError};
 
 pub type Pos = (i32, i32, i32);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum BlueprintError {
-    State { text: String, reason: String },
+    State {
+        text: String,
+        reason: PaletteStateError,
+    },
     Outside(Pos),
 }
 
@@ -30,7 +33,7 @@ pub fn state(text: &str) -> Result<PaletteState, BlueprintError> {
     text.parse::<PaletteState>()
         .map_err(|reason| BlueprintError::State {
             text: text.to_owned(),
-            reason: reason.to_string(),
+            reason,
         })
 }
 
@@ -516,7 +519,7 @@ pub fn stairs(block: &str, facing: Direction) -> Result<PaletteState, BlueprintE
     let stairs = PaletteState {
         id: ResourceLocationBuf::read(block).map_err(|reason| BlueprintError::State {
             text: block.to_owned(),
-            reason: reason.to_string(),
+            reason: reason.into(),
         })?,
         properties: None,
     };

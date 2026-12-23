@@ -1,6 +1,7 @@
 use crate::{
     BoundedIntProvider, DispatchedFloatProvider, DispatchedHeightProvider, DispatchedIntProvider,
     FloatProvider, HeightContext, HeightProvider, IntProvider, VerticalAnchor, Weighted,
+    WeightedDistribution,
 };
 use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_random::Random;
@@ -384,7 +385,7 @@ fn clamped_spends_only_its_sources_draws() {
 #[test]
 fn a_weighted_list_draws_the_selection_then_the_entry() {
     let provider = IntProvider::Dispatched(DispatchedIntProvider::WeightedList {
-        distribution: vec![
+        distribution: WeightedDistribution::new(vec![
             Weighted {
                 data: IntProvider::Constant(5),
                 weight: Bounded(3),
@@ -396,8 +397,7 @@ fn a_weighted_list_draws_the_selection_then_the_entry() {
                 }),
                 weight: Bounded(1),
             },
-        ]
-        .try_into()
+        ])
         .unwrap(),
     });
     pin_draws(

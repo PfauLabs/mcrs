@@ -13,7 +13,7 @@ pub(crate) fn player_name(text: &str) -> Result<PlayerName, ProfileError<'_>> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ProfileNameError {
+pub(crate) enum ProfileNameError {
     TooLong(OwnedStringTooLong),
     DisallowedCharacters(String),
 }

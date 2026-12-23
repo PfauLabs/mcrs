@@ -1,12 +1,11 @@
-use core::fmt;
-
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_loot_condition_bake::{FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::Deserialize;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 
 use crate::list_operation;
 
@@ -197,29 +196,15 @@ pub enum FireworkShape {
 #[serde(transparent)]
 pub struct KeyedFlags(pub BTreeMap<ResourceLocationBuf, bool>);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "u8")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Generation(pub u8);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GenerationOutOfRange;
-
-impl fmt::Display for GenerationOutOfRange {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a generation above 3")
-    }
-}
-
-impl core::error::Error for GenerationOutOfRange {}
-
-impl TryFrom<u8> for Generation {
-    type Error = GenerationOutOfRange;
-
-    fn try_from(generation: u8) -> Result<Self, Self::Error> {
-        if generation <= 3 {
-            Ok(Self(generation))
-        } else {
-            Err(GenerationOutOfRange)
+impl<'de> Deserialize<'de> for Generation {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let generation = u8::deserialize(deserializer)?;
+        if generation > 3 {
+            return Err(D::Error::custom("a generation above 3"));
         }
+        Ok(Self(generation))
     }
 }

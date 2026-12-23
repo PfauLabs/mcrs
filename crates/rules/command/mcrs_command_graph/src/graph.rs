@@ -72,16 +72,16 @@ impl<A, R, H> Graph<A, R, H> {
         self.node(handle.node())?.argument()?.get()
     }
 
-    pub fn write_usage_text(&self, node: NodeId, out: &mut String) {
+    fn usage_text(&self, node: NodeId) -> [&str; 3] {
         match self.node(node).map(Node::kind) {
-            Some(NodeKind::Literal(name)) => out.push_str(name),
-            Some(NodeKind::Argument { name, .. }) => {
-                out.push('<');
-                out.push_str(name);
-                out.push('>');
-            }
-            Some(NodeKind::Root) | None => {}
+            Some(NodeKind::Literal(name)) => ["", name, ""],
+            Some(NodeKind::Argument { name, .. }) => ["<", name, ">"],
+            Some(NodeKind::Root) | None => [""; 3],
         }
+    }
+
+    fn write_usage_text(&self, node: NodeId, out: &mut String) {
+        out.extend(self.usage_text(node));
     }
 
     pub fn short_usage<S>(
@@ -133,7 +133,6 @@ impl<A, R, H> Graph<A, R, H> {
         let (Some(first), second) = (children.next(), children.next()) else {
             return true;
         };
-        let mark = out.len();
         out.push(' ');
         let Some(second) = second else {
             let child_depth = if child_optional {
@@ -141,32 +140,22 @@ impl<A, R, H> Graph<A, R, H> {
             } else {
                 UsageDepth::Children
             };
-            if !self.short_usage(first, source, child_presence, child_depth, out) {
-                out.truncate(mark);
-            }
-            return true;
+            return self.short_usage(first, source, child_presence, child_depth, out);
         };
-        let first_start = out.len();
-        if child_optional {
-            out.push('[');
-        }
-        let text_start = out.len();
-        self.short_usage(first, source, child_presence, UsageDepth::Node, out);
-        let first_end = out.len();
-        let mut same = true;
-        for child in core::iter::once(second).chain(children) {
-            let start = out.len();
-            self.short_usage(child, source, child_presence, UsageDepth::Node, out);
-            same &= out.get(start..) == out.get(text_start..first_end);
-            out.truncate(start);
-        }
-        if same {
+        let text = |child| self.usage_text(child).into_iter().flat_map(str::bytes);
+        if core::iter::once(second)
+            .chain(children)
+            .all(|child| text(child).eq(text(first)))
+        {
+            if child_optional {
+                out.push('[');
+            }
+            self.short_usage(first, source, child_presence, UsageDepth::Node, out);
             if child_optional {
                 out.push(']');
             }
             return true;
         }
-        out.truncate(first_start);
         out.push(if child_optional { '[' } else { '(' });
         for (index, child) in node.children().iter().copied().filter(usable).enumerate() {
             if index > 0 {
