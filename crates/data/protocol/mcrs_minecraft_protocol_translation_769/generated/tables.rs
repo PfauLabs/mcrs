@@ -1777,3 +1777,16 @@ pub(crate) static HIDDEN_DEFAULTS: [HiddenDefault; 81] = [
         ]),
     },
 ];
+pub(crate) static TRIM_INGREDIENTS: [(&str, &str); 11] = [
+    ("minecraft:amethyst", "minecraft:amethyst_shard"),
+    ("minecraft:copper", "minecraft:copper_ingot"),
+    ("minecraft:diamond", "minecraft:diamond"),
+    ("minecraft:emerald", "minecraft:emerald"),
+    ("minecraft:gold", "minecraft:gold_ingot"),
+    ("minecraft:iron", "minecraft:iron_ingot"),
+    ("minecraft:lapis", "minecraft:lapis_lazuli"),
+    ("minecraft:netherite", "minecraft:netherite_ingot"),
+    ("minecraft:quartz", "minecraft:quartz"),
+    ("minecraft:redstone", "minecraft:redstone"),
+    ("minecraft:resin", "minecraft:resin_brick"),
+];

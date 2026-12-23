@@ -18,10 +18,11 @@ struct Metadata {
 struct Package {
     name: String,
     manifest_path: String,
+    features: BTreeMap<String, Vec<String>>,
 }
 
-impl CrateDirs {
-    pub fn read(root: &Path) -> Result<Self, KeysError> {
+impl Metadata {
+    fn read(root: &Path) -> Result<Self, KeysError> {
         let output = Command::new("cargo")
             .args(["metadata", "--format-version", "1", "--no-deps"])
             .current_dir(root)
@@ -32,8 +33,24 @@ impl CrateDirs {
                 stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
             });
         }
-        let metadata: Metadata =
-            serde_json::from_slice(&output.stdout).map_err(KeysError::CargoOutput)?;
+        serde_json::from_slice(&output.stdout).map_err(KeysError::CargoOutput)
+    }
+}
+
+pub fn default_features(root: &Path) -> Result<Vec<String>, KeysError> {
+    let metadata = Metadata::read(root)?;
+    let manifest = Path::new(&metadata.workspace_root).join("Cargo.toml");
+    Ok(metadata
+        .packages
+        .into_iter()
+        .find(|package| Path::new(&package.manifest_path) == manifest)
+        .and_then(|mut package| package.features.remove("default"))
+        .unwrap_or_default())
+}
+
+impl CrateDirs {
+    pub fn read(root: &Path) -> Result<Self, KeysError> {
+        let metadata = Metadata::read(root)?;
         let workspace = Path::new(&metadata.workspace_root);
         metadata
             .packages

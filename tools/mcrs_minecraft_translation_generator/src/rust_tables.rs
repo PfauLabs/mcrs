@@ -18,6 +18,7 @@ use crate::remap::{
     read_schema, source_only_entity_blocks, source_only_sounds,
 };
 use mcrs_minecraft_command_tree::ArgumentForm;
+use mcrs_minecraft_keys_generator::default_features;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -372,6 +373,7 @@ fn command_arguments(schemas: &[Schema], native: &Schema) -> Result<String> {
 }
 
 const DATA_COMPONENT_TYPE: &str = "minecraft:data_component_type";
+const PROVIDES_TRIM_MATERIAL: &str = "minecraft:provides_trim_material";
 const POT_DECORATIONS: &str = "minecraft:pot_decorations";
 const ENTITY_DATA: &str = "minecraft:entity_data";
 const ENTITY_TYPE: &str = "minecraft:entity_type";
@@ -800,19 +802,11 @@ fn hover_defaults(
     ))
 }
 
-fn oldest_default_hop(root: &Path) -> Result<Option<i32>> {
-    let path = root.join("Cargo.toml");
-    let manifest =
-        fs::read_to_string(&path).map_err(|source| TranslationError::io(&path, source))?;
-    Ok(manifest
-        .lines()
-        .skip_while(|line| line.trim() != "[features]")
-        .skip(1)
-        .take_while(|line| !line.starts_with('['))
-        .find_map(|line| line.strip_prefix("default = "))
-        .and_then(|features| features.split_once("\"oldest-"))
-        .and_then(|(_, rest)| rest.split_once('"'))
-        .and_then(|(protocol, _)| protocol.parse().ok()))
+fn oldest_default_hop(root: &Path) -> Result<i32> {
+    default_features(root)?
+        .iter()
+        .find_map(|feature| feature.strip_prefix("oldest-")?.parse().ok())
+        .ok_or_else(|| invalid("the default features of the server name no oldest-<protocol>"))
 }
 
 fn hop_tables(
@@ -830,7 +824,45 @@ fn hop_tables(
     source.push_str(&bed_states(older, newer)?);
     source.push_str(&sound_ids(translation, older, newer)?);
     source.push_str(&hidden_defaults(translation, older, newer)?);
+    source.push_str(&trim_ingredients(translation, older, newer)?);
     Ok(source)
+}
+
+fn trim_ingredients(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
+    let provides = |schema: &Schema| -> Result<bool> {
+        Ok(registry_keys(schema, DATA_COMPONENT_TYPE)?
+            .iter()
+            .any(|component| component == PROVIDES_TRIM_MATERIAL))
+    };
+    if provides(older)? || !provides(newer)? {
+        return Ok(String::new());
+    }
+    let defaults: ItemDefaults =
+        read_json(&translation.join(format!("{}/item_defaults.json", newer.protocol)))?;
+    let mut ingredients = BTreeMap::new();
+    for item in registry_keys(newer, ITEM)? {
+        let Some(material) = defaults
+            .get(item)
+            .and_then(|listed| listed.get(PROVIDES_TRIM_MATERIAL))
+        else {
+            continue;
+        };
+        let material: String = serde_json::from_str(material.get())
+            .map_err(|source| TranslationError::json(item.as_str(), source))?;
+        if let Some(other) = ingredients.insert(material, item) {
+            return Err(invalid(format!(
+                "{item} and {other} provide the same trim material"
+            )));
+        }
+    }
+    let rows: String = ingredients
+        .iter()
+        .map(|(material, item)| format!("({material:?}, {item:?}),\n"))
+        .collect();
+    Ok(format!(
+        "pub(crate) static TRIM_INGREDIENTS: [(&str, &str); {}] = [\n{rows}];\n",
+        ingredients.len()
+    ))
 }
 
 fn sound_ids(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
@@ -999,7 +1031,7 @@ fn hop_outputs(root: &Path, translation: &Path, schemas: &[Schema]) -> Result<Ve
                 translation,
                 older,
                 newer,
-                oldest_default.is_some_and(|oldest| older.protocol >= oldest),
+                older.protocol >= oldest_default,
             )?)?,
         });
     }

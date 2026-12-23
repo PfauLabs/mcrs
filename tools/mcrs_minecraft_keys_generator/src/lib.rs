@@ -13,7 +13,7 @@ mod shapes_file;
 mod target;
 
 pub use constant_name::key_variants;
-pub use crate_dirs::CrateDirs;
+pub use crate_dirs::{CrateDirs, default_features};
 pub use error::KeysError;
 pub use item_shapes::{
     ProtocolRegistries, add_historical_file, add_history, add_key_files, historical_protocols,

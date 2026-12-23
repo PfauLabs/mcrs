@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{child_mut, filter_debug_stick, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
-use crate::data::{HIDDEN_DEFAULTS, KEY_SUBSTITUTES};
+use crate::data::{HIDDEN_DEFAULTS, KEY_SUBSTITUTES, TRIM_INGREDIENTS};
 use crate::text::take;
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenValue, Modifier,
@@ -42,19 +42,6 @@ pub(crate) const TEMPLATE_ITEM: &str = "template_item";
 const DEFAULT_INGREDIENT: &str = "minecraft:iron_ingot";
 const DEFAULT_TEMPLATE: &str = "coast";
 const TEMPLATE: &str = "_armor_trim_smithing_template";
-const INGREDIENTS: [(&str, &str); 11] = [
-    ("amethyst", "minecraft:amethyst_shard"),
-    ("copper", "minecraft:copper_ingot"),
-    ("diamond", "minecraft:diamond"),
-    ("emerald", "minecraft:emerald"),
-    ("gold", "minecraft:gold_ingot"),
-    ("iron", "minecraft:iron_ingot"),
-    ("lapis", "minecraft:lapis_lazuli"),
-    ("netherite", "minecraft:netherite_ingot"),
-    ("quartz", "minecraft:quartz"),
-    ("redstone", "minecraft:redstone"),
-    ("resin", "minecraft:resin_brick"),
-];
 const CREAKING_HEART: &str = "minecraft:creaking_heart";
 const HEART_STATE: &str = "creaking_heart_state";
 const ACTIVE: &str = "active";
@@ -546,9 +533,9 @@ fn path(key: &str) -> &str {
 }
 
 pub(crate) fn ingredient(material: &str) -> &'static str {
-    INGREDIENTS
+    TRIM_INGREDIENTS
         .iter()
-        .find(|(known, _)| *known == path(material))
+        .find(|(known, _)| path(known) == path(material))
         .map_or(DEFAULT_INGREDIENT, |(_, item)| *item)
 }
 
