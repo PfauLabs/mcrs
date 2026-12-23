@@ -86,3 +86,37 @@ skin of the public profile `MHF_Creeper`, so a default skin is easy to see. The 
 - `swap-spawn`, `swap-add`, `swap-remove`: the new entity comes before the old entity goes.
 
 The log of the client is `OUT/client.out`. The window shows the skins and the name plates.
+
+## PLIST-E7
+
+    BOT_PORT=25895 INJECT_PORT=25896 NO_TEE=1 CLIENT_FPS=30 CLIENT_SECONDS=300 \
+        CLIENT_INPUT=$PWD/client-unlisted-input.txt INJECT=$PWD/inject-unlisted.txt \
+        ../translation-776/run.sh 26.4 commands-departure.txt OUT
+
+The vanilla client joins through the injector, as in PLIST-E6. The client sends one chat marker
+each 2 seconds. The input agent has no key for the player list. Hold the Tab key in the window
+of the client to read the list. The names start with `Un`, and each entry has the skin of PLIST-E6.
+A "profile-only entry" has only the action "add player". The markers are:
+
+- `fresh`: the profile-only entry and the entity of `UnA`;
+- `fresh-full`: the full entry of `UnA`;
+- `late`: the full entry of `UnB`, then a profile-only entry with the same UUID, the name `UnOldB`
+  and no skin, then the entity;
+- `late-eight`: the full entry of `UnC`, then the same entry with "listed" false, then the entity;
+- `mark`: the full entry of `UnD`. Then `UnA`, `UnB` and `UnD` become unlisted: survival mode and
+  "listed" false. Then the entity of `UnD`;
+- `respawn`: the entity of `UnA` goes. Then its profile-only entry and its entity come;
+- `relist`: the full entry of `UnA`;
+- `leave`: the entry and the entity of `UnA` go. Then `player_info_remove` for a UUID with no
+  entry, the profile-only entry of that UUID with the name `UnE`, its entity and the removal of the
+  entity. Then the client opens the chat screen and types `/msg Un`;
+- `rejoin`: the full entry of the UUID of `UnE` with the name `UnF`;
+- `rejoin-clean`: the removal of that entry, then the same full entry;
+- `unknown`: "listed" true for a UUID that has no entry;
+- `head`: the full entry of `UnH` in spectator mode, then its entity;
+- `body`: `UnH` becomes unlisted, as in `mark`;
+- `spectator`: the client goes to spectator mode. The profile-only entry and the entity of `UnG`
+  come, and the entity is invisible;
+- `spectator-mode`: the entry of `UnG` gets spectator mode.
+
+A marker that starts with `look-` injects nothing. It gives the time to look at the window.
