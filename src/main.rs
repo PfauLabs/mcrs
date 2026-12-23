@@ -29,9 +29,7 @@ use mcrs_minecraft_engine_metrics::{
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_network_server::{
-    BungeeCordTrust, Forwarding, ForwardingSecret, GuardTokens, Upstream,
-};
+use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
@@ -100,20 +98,15 @@ fn serve() -> AppExit {
             return AppExit::error();
         }
     };
-    let mut refused = false;
-    let settings = ServerSettings::read(
+    let Some(settings) = ServerSettings::read(
         |name| std::env::var(format!("MCRS_{name}")).ok(),
         |error| match error.outcome {
             SettingOutcome::KeepsDefault => bevy_log::warn!("{error}"),
-            SettingOutcome::StopsStart => {
-                bevy_log::error!("{error}");
-                refused = true;
-            }
+            SettingOutcome::StopsStart => bevy_log::error!("{error}"),
         },
-    );
-    if refused {
+    ) else {
         return AppExit::error();
-    }
+    };
     let world = world_folder();
     let network = match network(&settings, world.as_deref()) {
         Ok(network) => network,
@@ -245,22 +238,21 @@ fn login_settings(settings: &ServerSettings) -> LoginSettings {
 }
 
 fn login_mode(setting: &LoginModeSetting) -> Result<LoginMode, String> {
-    let forwarding = match setting {
-        LoginModeSetting::Online => return Ok(LoginMode::Online),
-        LoginModeSetting::Offline => return Ok(LoginMode::Offline),
-        LoginModeSetting::Velocity(secret) => Forwarding::Velocity(
+    Ok(match setting {
+        LoginModeSetting::Online => LoginMode::Online,
+        LoginModeSetting::Offline => LoginMode::Offline,
+        LoginModeSetting::Velocity(secret) => LoginMode::Velocity(
             ForwardingSecret::new(&secret.0)
                 .map_err(|error| format!("MCRS_FORWARDING_SECRET: {error}"))?,
         ),
-        LoginModeSetting::BungeeCord(tokens) => Forwarding::BungeeCord(BungeeCordTrust::Tokens(
+        LoginModeSetting::BungeeCord(tokens) => LoginMode::BungeeCord(BungeeCordTrust::Tokens(
             GuardTokens::new(tokens.iter().map(|token| &token.0))
                 .map_err(|error| format!("MCRS_FORWARDING_TOKENS: {error}"))?,
         )),
         LoginModeSetting::BungeeCordUnverified => {
-            Forwarding::BungeeCord(BungeeCordTrust::Unverified)
+            LoginMode::BungeeCord(BungeeCordTrust::Unverified)
         }
-    };
-    Ok(LoginMode::Forwarded(forwarding))
+    })
 }
 
 fn upstreams(settings: &ServerSettings) -> Vec<Upstream> {

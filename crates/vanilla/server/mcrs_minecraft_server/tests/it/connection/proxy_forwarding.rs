@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::join::{Configuration, VanillaPack, client_information};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network_server::{FORWARDING_CHANNEL, Forwarding, ForwardingSecret};
+use mcrs_minecraft_network_server::{FORWARDING_CHANNEL, ForwardingSecret};
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::{
@@ -59,8 +59,7 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.core.asset_path = Some(assets().display().to_string());
     plugins.network.announce_on_lan = false;
-    plugins.network.login_mode =
-        LoginMode::Forwarded(Forwarding::Velocity(ForwardingSecret::new(SECRET).unwrap()));
+    plugins.network.login_mode = LoginMode::Velocity(ForwardingSecret::new(SECRET).unwrap());
     let mut app = App::new();
     app.add_plugins(
         plugins

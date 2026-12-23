@@ -61,12 +61,6 @@ impl Default for NetworkPlugin {
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct BoundAddress(pub SocketAddr);
 
-#[derive(Resource, Clone, Copy, Debug)]
-pub struct WebTransportEndpoint {
-    pub address: SocketAddr,
-    pub certificate_hash: [u8; 32],
-}
-
 #[derive(Resource)]
 pub struct Accepting(watch::Receiver<AcceptOutcomes>);
 
@@ -114,7 +108,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             accepts_transfers: plugin.accepts_transfers,
             hide_online_players: plugin.hide_online_players,
             enable_status: plugin.enable_status,
-            forwarding: plugin.login_mode.forwarding().cloned(),
+            bungeecord: plugin.login_mode.bungeecord().cloned(),
             upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
@@ -137,10 +131,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             .in_set(NetworkSet::RefreshStatus),
     );
     if let Some(webtransport) = listening.webtransport {
-        app.insert_resource(WebTransportEndpoint {
-            address: webtransport.address,
-            certificate_hash: webtransport.certificate_hash,
-        });
+        app.insert_resource(webtransport);
     }
 
     let mut pending = Some(listening.accept);

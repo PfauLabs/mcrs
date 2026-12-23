@@ -4,15 +4,6 @@ use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 
-use crate::bungeecord::BungeeCordTrust;
-use crate::velocity::ForwardingSecret;
-
-#[derive(Clone, Debug)]
-pub enum Forwarding {
-    Velocity(ForwardingSecret),
-    BungeeCord(BungeeCordTrust),
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct ForwardedIdentity {

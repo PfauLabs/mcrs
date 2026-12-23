@@ -934,6 +934,11 @@ impl Peer {
             Self::Known(address) | Self::BehindProxy(address) => address,
         }
     }
+
+    #[must_use]
+    pub fn with_client_ip(self, ip: IpAddr) -> Self {
+        Self::Known(SocketAddr::new(ip, self.nearest_addr().port()))
+    }
 }
 
 pub struct RawConnection<T = Identity> {

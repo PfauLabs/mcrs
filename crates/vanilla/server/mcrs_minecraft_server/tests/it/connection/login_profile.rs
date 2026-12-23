@@ -31,9 +31,7 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_network_server::{
-    BungeeCordTrust, ForwardedIdentity, Forwarding, ForwardingSecret,
-};
+use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardedIdentity, ForwardingSecret};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
@@ -1301,17 +1299,15 @@ fn owner_server() -> App {
 
 fn forwarding_server() -> App {
     let mut app = owner_server();
-    app.insert_resource(LoginMode::Forwarded(Forwarding::Velocity(
+    app.insert_resource(LoginMode::Velocity(
         ForwardingSecret::new(crate::connection::proxy_forwarding::SECRET).unwrap(),
-    )));
+    ));
     app
 }
 
 fn bungeecord_server() -> App {
     let mut app = owner_server();
-    app.insert_resource(LoginMode::Forwarded(Forwarding::BungeeCord(
-        BungeeCordTrust::Unverified,
-    )));
+    app.insert_resource(LoginMode::BungeeCord(BungeeCordTrust::Unverified));
     app
 }
 

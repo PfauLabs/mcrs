@@ -14,9 +14,7 @@ pub use connection::{ConnectionBuffers, ServerSideConnection};
 pub use event_loop::run_event_loop;
 pub use inbound_rate::{InboundPacketRate, InboundRateLimit};
 pub use login_mode::LoginMode;
-pub use network_plugin::{
-    Accepting, BoundAddress, NetworkPlugin, NetworkRuntime, WebTransportEndpoint,
-};
+pub use network_plugin::{Accepting, BoundAddress, NetworkPlugin, NetworkRuntime};
 pub use pre_game_pass::{
     NetworkSet, PRE_GAME_FRAMES_PER_TICK, PassMoment, PreGame, PreGamePass, add_pre_game_pass,
     run_pre_game_pass,

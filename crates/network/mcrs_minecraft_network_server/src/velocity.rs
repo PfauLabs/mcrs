@@ -84,12 +84,7 @@ fn read_player(r: &mut &[u8]) -> Option<ForwardedPlayer> {
     let address = Bounded::<&str, 32767>::decode(r).ok()?.0.parse().ok()?;
     let id = Uuid::decode(r).ok()?;
     let name = Bounded::<&str, 16>::decode(r).ok()?.0.to_owned();
-    let count = usize::try_from(VarInt::decode(r).ok()?.0)
-        .ok()
-        .filter(|count| *count <= MAX_PROPERTIES)?;
-    let properties = (0..count)
-        .map(|_| Property::decode(r).ok())
-        .collect::<Option<Vec<Property>>>()?;
+    let properties = Bounded::<Vec<Property>, MAX_PROPERTIES>::decode(r).ok()?.0;
     check_properties(&properties).ok()?;
     Some(ForwardedPlayer {
         address,

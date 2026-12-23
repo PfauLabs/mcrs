@@ -1,9 +1,8 @@
 use crate::support::{answer, refusal, server, supported_range};
 use bevy_app::App;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_connection::{BoundAddress, NetworkPlugin};
-use mcrs_minecraft_engine_connection::{LoginMode, WebTransportEndpoint};
-use mcrs_minecraft_network_server::{BungeeCordTrust, Forwarding, GuardTokens};
+use mcrs_minecraft_engine_connection::{BoundAddress, LoginMode, NetworkPlugin};
+use mcrs_minecraft_network_server::{BungeeCordTrust, GuardTokens, WebTransportEndpoint};
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -16,9 +15,7 @@ const TOKEN: &str = "example-token";
 const CLIENT: &str = "\x00203.0.113.7\x0011111111222243338444555555555555";
 
 fn bungeecord() -> LoginMode {
-    LoginMode::Forwarded(Forwarding::BungeeCord(BungeeCordTrust::Tokens(
-        GuardTokens::new([TOKEN]).unwrap(),
-    )))
+    LoginMode::BungeeCord(BungeeCordTrust::Tokens(GuardTokens::new([TOKEN]).unwrap()))
 }
 
 #[test]

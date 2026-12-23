@@ -2,8 +2,7 @@ use std::fmt;
 use std::net::{IpAddr, Ipv6Addr};
 
 use hmac::{Hmac, KeyInit, Mac};
-use mcrs_minecraft_profile::{Property, check_properties};
-use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_profile::{Property, check_properties, read_profile_id};
 use serde::Deserialize;
 use sha2::Sha256;
 use thiserror::Error;
@@ -41,7 +40,7 @@ impl BungeeCordTrust {
         }
         properties.retain(|property| property.name != TOKEN_PROPERTY);
         let address = read_address(address).ok_or(ForwardingRefusal::Malformed)?;
-        let id = read_id(id).ok_or(ForwardingRefusal::Malformed)?;
+        let id = read_profile_id(id).ok_or(ForwardingRefusal::Malformed)?;
         check_properties(&properties).map_err(|_| ForwardingRefusal::Malformed)?;
         Ok((address, ForwardedIdentity { id, properties }))
     }
@@ -78,12 +77,6 @@ fn read_address(text: &str) -> Option<IpAddr> {
         None => text.parse::<IpAddr>().ok()?,
     };
     Some(address.to_canonical())
-}
-
-fn read_id(text: &str) -> Option<Uuid> {
-    matches!(text.len(), 32 | 36)
-        .then(|| Uuid::try_parse(text).ok())
-        .flatten()
 }
 
 fn read_properties(json: &str) -> Option<Vec<Property>> {
@@ -162,7 +155,6 @@ mod tests {
     use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
 
     use super::*;
-    use crate::forwarding::Forwarding;
 
     const TOKEN: &str = "Kq7Vw2ZrT9mXc4LbN8sYh3PdG6fJ1aQeR5uEo0WiB7tMkC2xDvH9zUnS4gApF8yL";
     const SECOND_TOKEN: &str = "second-example-token";
@@ -389,10 +381,7 @@ mod tests {
 
     #[test]
     fn fwd_bc_005_debug_hides_the_tokens() {
-        assert_eq!(
-            format!("{:?}", Forwarding::BungeeCord(tokens())),
-            "BungeeCord(Tokens(GuardTokens(2)))"
-        );
+        assert_eq!(format!("{:?}", tokens()), "Tokens(GuardTokens(2))");
     }
 
     #[test]

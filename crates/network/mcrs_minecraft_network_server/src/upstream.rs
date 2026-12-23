@@ -39,8 +39,7 @@ impl Upstream {
     }
 
     pub(crate) fn is_listed(client: IpAddr, upstreams: &[Self]) -> bool {
-        let client = client.to_canonical();
-        upstreams.iter().any(|entry| entry.address == Some(client))
+        Self::of(client, upstreams).is_some_and(|entry| entry.address.is_some())
     }
 
     pub(crate) fn of(peer: IpAddr, upstreams: &[Self]) -> Option<&Self> {

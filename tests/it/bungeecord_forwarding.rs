@@ -1,14 +1,13 @@
 use bevy_app::{App, AppExit, PluginGroup, Update};
-use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::Added;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_server::BoundAddress;
+use mcrs_minecraft_engine_server::ServerThread;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network_server::{BungeeCordTrust, Forwarding, GuardTokens};
+use mcrs_minecraft_network_server::{BungeeCordTrust, GuardTokens, GuardTokensError};
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
@@ -20,10 +19,8 @@ use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 
 const TOKEN: &str = "example-token";
@@ -80,13 +77,11 @@ fn report_logins(server: &mut App, accepted: Sender<(GameProfile, Peer)>) {
     );
 }
 
-#[test]
-fn fwd_use_001_a_client_of_each_admitted_version_logs_in_under_its_bungeecord_identity() {
+fn bungeecord_server(accepted: Sender<(GameProfile, Peer)>) -> Result<App, GuardTokensError> {
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.network.announce_on_lan = false;
-    plugins.network.login_mode = LoginMode::Forwarded(Forwarding::BungeeCord(
-        BungeeCordTrust::Tokens(GuardTokens::new([TOKEN]).unwrap()),
-    ));
+    plugins.network.login_mode =
+        LoginMode::BungeeCord(BungeeCordTrust::Tokens(GuardTokens::new([TOKEN])?));
     let mut server = App::new();
     server.add_plugins(
         plugins
@@ -94,20 +89,22 @@ fn fwd_use_001_a_client_of_each_admitted_version_logs_in_under_its_bungeecord_id
             .disable::<WorldGenPlugin>()
             .disable::<LightingPlugin>(),
     );
+    report_logins(&mut server, accepted);
+    Ok(server)
+}
+
+#[test]
+fn fwd_use_001_a_client_of_each_admitted_version_logs_in_under_its_bungeecord_identity() {
     let (accepted_send, accepted) = std::sync::mpsc::channel();
-    report_logins(&mut server, accepted_send);
-    let address = server.world().resource::<BoundAddress>().0;
-    let done = Arc::new(AtomicBool::new(false));
-    let stop = done.clone();
-    server.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {
-        if stop.load(Ordering::Relaxed) {
-            exit.write(AppExit::Success);
+    let mut server = ServerThread::start(move || bungeecord_server(accepted_send)).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let address = loop {
+        if let Some(address) = server.address() {
+            break address;
         }
-    });
-    let server_thread = mcrs_minecraft_engine_server::spawn_server_thread(server, |app| {
-        mcrs_minecraft_engine_server::run_server_loop(app);
-    })
-    .unwrap();
+        assert!(Instant::now() < deadline, "the server did not start");
+        std::thread::sleep(Duration::from_millis(10));
+    };
 
     let selector = Selector::default();
     let admitted: Vec<i32> = EndpointProfile::rows()
@@ -139,8 +136,7 @@ fn fwd_use_001_a_client_of_each_admitted_version_logs_in_under_its_bungeecord_id
             (protocol, forwarded, id, login, accepted)
         })
         .collect();
-    done.store(true, Ordering::Relaxed);
-    server_thread.join().unwrap();
+    assert!(matches!(server.finish(), Some(Ok(AppExit::Success))));
 
     assert!(!outcomes.is_empty(), "the server admits no version");
     for (protocol, forwarded, id, login, accepted) in outcomes {

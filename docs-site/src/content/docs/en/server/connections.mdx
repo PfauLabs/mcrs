@@ -102,11 +102,11 @@ The server writes a warning to the log when it starts in this mode.
 
 ## Set forwarding in an embedding app
 
-An app that embeds the server sets the `login_mode` field of `ServerNetworkPlugin` to `LoginMode::Forwarded(Forwarding::Velocity(secret))` or `LoginMode::Forwarded(Forwarding::BungeeCord(trust))`. The secret is a `ForwardingSecret`. The trust is `BungeeCordTrust::Tokens(GuardTokens)` or `BungeeCordTrust::Unverified`. `ForwardingSecret::new` returns an error for an empty secret, and `GuardTokens::new` returns one for an empty token or an empty list. The other values are `LoginMode::Online`, the default, and `LoginMode::Offline`, which `ServerNetworkPlugin::embedded()` uses. The field holds one mode, so forwarding replaces online mode.
+An app that embeds the server sets the `login_mode` field of `ServerNetworkPlugin` to `LoginMode::Velocity(secret)` or `LoginMode::BungeeCord(trust)`. The secret is a `ForwardingSecret`. The trust is `BungeeCordTrust::Tokens(GuardTokens)` or `BungeeCordTrust::Unverified`. `ForwardingSecret::new` returns an error for an empty secret, and `GuardTokens::new` returns one for an empty token or an empty list. The other values are `LoginMode::Online`, the default, and `LoginMode::Offline`, which `ServerNetworkPlugin::embedded()` uses. The field holds one mode, so forwarding replaces online mode.
 
 The end-to-end test of Velocity forwarding logs in through a fake proxy, not through a real Velocity. The [proxy-forwarding spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/proxy-forwarding.md) states every check of both modes and its order.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="LoginMode::Forwarded(" title="A server that expects Velocity forwarding" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="LoginMode::Velocity(" title="A server that expects Velocity forwarding" />
 
 ## Read the player address from a PROXY header
 

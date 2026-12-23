@@ -18,7 +18,7 @@ pub use crate::accept::{
 };
 pub use crate::accept_outcome::{AcceptOutcome, AcceptOutcomes};
 pub use crate::bungeecord::{BungeeCordTrust, GuardTokens, GuardTokensError};
-pub use crate::forwarding::{ForwardedIdentity, ForwardedPlayer, Forwarding, ForwardingRefusal};
+pub use crate::forwarding::{ForwardedIdentity, ForwardedPlayer, ForwardingRefusal};
 pub use crate::intent::{AcceptedConnection, DisconnectTexts};
 pub use crate::listen::{ListenSettings, Listening, PendingAccept, listen};
 pub use crate::listen_error::{EncodeError, ListenError};
@@ -27,4 +27,4 @@ pub use crate::upstream::Upstream;
 pub use crate::velocity::{
     EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardingSecret, forwarding_query,
 };
-pub use crate::webtransport::WebTransportListening;
+pub use crate::webtransport::WebTransportEndpoint;

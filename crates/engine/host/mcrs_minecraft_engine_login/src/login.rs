@@ -13,10 +13,7 @@ use mcrs_minecraft_engine_connection::{
     add_pre_game_pass,
 };
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::Peer;
-use mcrs_minecraft_network_server::{
-    ForwardedIdentity, Forwarding, ForwardingRefusal, forwarding_query,
-};
+use mcrs_minecraft_network_server::{ForwardedIdentity, ForwardingRefusal, forwarding_query};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
@@ -24,7 +21,6 @@ use mcrs_minecraft_protocol::login::{
 use mcrs_minecraft_protocol::{WritePacket, uuid};
 use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
-use std::net::SocketAddr;
 
 use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
 pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
@@ -172,7 +168,7 @@ pub(crate) fn handle_hello_packet(
     let host = host.as_deref();
     let peer = con.peer();
     match &*mode {
-        LoginMode::Forwarded(Forwarding::Velocity(_)) => {
+        LoginMode::Velocity(_) => {
             con.raw
                 .writer(&mut ConnectionBuffers::default())
                 .write_packet(&forwarding_query());
@@ -180,7 +176,7 @@ pub(crate) fn handle_hello_packet(
             commands.entity(event.entity).try_insert(AwaitingForwarding);
             return;
         }
-        LoginMode::Forwarded(Forwarding::BungeeCord(_)) => {
+        LoginMode::BungeeCord(_) => {
             let refusal = ForwardingRefusal::NoForwardedData;
             tracing::info!(?refusal, "login refused: no forwarded identity");
             con.kick(
@@ -228,9 +224,7 @@ pub(crate) fn handle_custom_query_answer(
         return;
     };
     let checked = match (awaiting, &*mode, event.packet()) {
-        (true, LoginMode::Forwarded(Forwarding::Velocity(secret)), Some(answer)) => {
-            secret.check(&answer)
-        }
+        (true, LoginMode::Velocity(secret), Some(answer)) => secret.check(&answer),
         _ => Err(ForwardingRefusal::UnexpectedAnswer),
     };
     let player = match checked {
@@ -245,9 +239,8 @@ pub(crate) fn handle_custom_query_answer(
             return;
         }
     };
-    let port = con.peer().nearest_addr().port();
-    con.raw
-        .set_peer(Peer::Known(SocketAddr::new(player.address, port)));
+    let peer = con.peer().with_client_ip(player.address);
+    con.raw.set_peer(peer);
     commands
         .entity(connection)
         .try_remove::<AwaitingForwarding>();

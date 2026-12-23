@@ -1,12 +1,11 @@
 use crate::accept;
 use crate::accept_outcome::AcceptOutcomes;
 use crate::bungeecord::BungeeCordTrust;
-use crate::forwarding::Forwarding;
 use crate::intent::{AcceptedConnection, DisconnectTexts, IntentSettings};
 use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::upstream::Upstream;
-use crate::webtransport::WebTransportListening;
+use crate::webtransport::WebTransportEndpoint;
 use crate::{lan, webtransport};
 use bytes::Bytes;
 use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource};
@@ -30,7 +29,7 @@ pub struct ListenSettings<S: TransformSelector> {
     pub accepts_transfers: bool,
     pub hide_online_players: bool,
     pub enable_status: bool,
-    pub forwarding: Option<Forwarding>,
+    pub bungeecord: Option<BungeeCordTrust>,
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub keep_alive: KeepAliveSource,
@@ -40,7 +39,7 @@ pub struct ListenSettings<S: TransformSelector> {
 
 pub struct Listening<S: TransformSelector> {
     pub address: SocketAddr,
-    pub webtransport: Option<WebTransportListening>,
+    pub webtransport: Option<WebTransportEndpoint>,
     pub connections: Receiver<AcceptedConnection<S::Transform>>,
     pub status: StatusFrames,
     pub outcomes: watch::Receiver<AcceptOutcomes>,
@@ -149,10 +148,7 @@ pub fn listen<S: TransformSelector>(
         },
         selector: settings.selector,
         wake: settings.wake,
-        bungeecord: match settings.forwarding {
-            Some(Forwarding::BungeeCord(trust)) => Some(trust),
-            Some(Forwarding::Velocity(_)) | None => None,
-        },
+        bungeecord: settings.bungeecord,
     };
     status.publish(&StatusPlayers::default())?;
 

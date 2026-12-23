@@ -9,7 +9,7 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_game_mode::GameMode;
 
 use crate::reader::{Reader, flag};
-use crate::setting_error::{SettingError, SettingOutcome, SettingProblem};
+use crate::setting_error::SettingError;
 use crate::world_settings::WorldSettings;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,16 +77,10 @@ impl LoginModeSetting {
                 "is on, but proxy forwarding needs MCRS_ONLINE_MODE=off",
             ),
         ];
-        let mut refused = false;
         for (_, name, conflict) in conflicts.into_iter().filter(|(found, ..)| *found) {
-            refused = true;
-            (reader.report)(SettingError {
-                name,
-                problem: SettingProblem::Conflict(conflict),
-                outcome: SettingOutcome::StopsStart,
-            });
+            reader.conflict(name, conflict);
         }
-        (!refused).then_some(match forwarding {
+        Some(match forwarding {
             ForwardingMode::Off if online => Self::Online,
             ForwardingMode::Off => Self::Offline,
             ForwardingMode::Velocity => Self::Velocity(secret),
@@ -148,13 +142,10 @@ impl ServerSettings {
     pub fn read(
         lookup: impl Fn(&str) -> Option<String>,
         mut report: impl FnMut(SettingError),
-    ) -> Self {
+    ) -> Option<Self> {
         let defaults = Self::default();
-        let mut reader = Reader {
-            lookup: &lookup,
-            report: &mut report,
-        };
-        Self {
+        let mut reader = Reader::new(&lookup, &mut report);
+        let settings = Self {
             port: reader.read("PORT", "a port from 1 to 65535", positive),
             compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
                 raw.parse().ok()
@@ -207,7 +198,8 @@ impl ServerSettings {
                 raw.parse().ok()
             }),
             keep_spawn_loaded: reader.flag("KEEP_SPAWN_LOADED", defaults.keep_spawn_loaded),
-        }
+        };
+        (!reader.refused).then_some(settings)
     }
 }
 
@@ -267,7 +259,7 @@ mod tests {
     use alloc::vec::Vec;
     use alloc::{format, vec};
 
-    fn read(pairs: &[(&str, &str)]) -> (ServerSettings, Vec<&'static str>) {
+    fn read(pairs: &[(&str, &str)]) -> (Option<ServerSettings>, Vec<&'static str>) {
         let mut rejected = Vec::new();
         let settings = ServerSettings::read(
             |name| {
@@ -311,7 +303,7 @@ mod tests {
         ]);
         assert_eq!(
             settings,
-            ServerSettings {
+            Some(ServerSettings {
                 port: Some(25570),
                 compute_threads: NonZeroUsize::new(8),
                 default_game_mode: Some(GameMode::Survival),
@@ -343,7 +335,7 @@ mod tests {
                 },
                 metrics_address: Some(([127, 0, 0, 1], 9100).into()),
                 keep_spawn_loaded: true,
-            }
+            })
         );
         assert_eq!(rejected, ["ENABLE_STATUS"]);
     }
@@ -373,7 +365,7 @@ mod tests {
                 };
                 assert_eq!(
                     read(&[("ONLINE_MODE", "off"), ("FORWARDING", spelling)]),
-                    (expected, vec![]),
+                    (Some(expected), vec![]),
                     "{spelling}"
                 );
             }
@@ -385,38 +377,37 @@ mod tests {
         let secret = |text: &str| Secret(text.to_owned());
         let velocity = LoginModeSetting::Velocity(secret(" a-secret "));
         let tokens = LoginModeSetting::BungeeCord(vec![secret("a-token"), secret("b-token")]);
-        let on = LoginModeSetting::Online;
         let cases = [
-            (Some("velocity"), " a-secret ", " ", velocity, &[][..]),
-            (Some("bungeecord"), "", "a-token, b-token", tokens, &[]),
-            (None, "a-secret", "", on.clone(), &["FORWARDING_SECRET"]),
+            (Some("velocity"), " a-secret ", " ", Some(velocity), &[][..]),
             (
-                Some("off"),
-                "a-secret",
+                Some("bungeecord"),
                 "",
-                on.clone(),
-                &["FORWARDING_SECRET"],
+                "a-token, b-token",
+                Some(tokens),
+                &[],
             ),
+            (None, "a-secret", "", None, &["FORWARDING_SECRET"]),
+            (Some("off"), "a-secret", "", None, &["FORWARDING_SECRET"]),
             (
                 Some("bungeecord"),
                 "a-secret",
                 "a-token",
-                on.clone(),
+                None,
                 &["FORWARDING_SECRET"],
             ),
             (
                 Some("bungeecord-unverified"),
                 "a-secret",
                 "a-token",
-                on.clone(),
+                None,
                 &["FORWARDING_SECRET", "FORWARDING_TOKENS"],
             ),
-            (None, "", "a-token", on.clone(), &["FORWARDING_TOKENS"]),
+            (None, "", "a-token", None, &["FORWARDING_TOKENS"]),
             (
                 Some("velocity"),
                 "a-secret",
                 "a-token",
-                on,
+                None,
                 &["FORWARDING_TOKENS"],
             ),
         ];
@@ -427,10 +418,10 @@ mod tests {
                 ("FORWARDING_TOKENS", tokens),
             ];
             pairs.extend(mode.map(|mode| ("FORWARDING", mode)));
-            let expected = ServerSettings {
+            let expected = login_mode.map(|login_mode| ServerSettings {
                 login_mode,
                 ..ServerSettings::default()
-            };
+            });
             assert_eq!(
                 read(&pairs),
                 (expected, rejected.to_vec()),
@@ -444,7 +435,7 @@ mod tests {
         for mode in ["velocity", "bungeecord", "bungeecord-unverified"] {
             assert_eq!(
                 read(&[("FORWARDING", mode)]),
-                (ServerSettings::default(), vec!["ONLINE_MODE"]),
+                (None, vec!["ONLINE_MODE"]),
                 "{mode}"
             );
         }
@@ -454,15 +445,10 @@ mod tests {
     fn fwd_cfg_004_the_list_of_proxies_belongs_to_a_forwarding_mode() {
         let none = ForwardingProxies::Listed(Vec::new());
         let cases = [
-            ("velocity", " Any ", ForwardingProxies::Any, &[][..]),
-            ("velocity", " ", none.clone(), &[]),
-            ("off", "", none, &[]),
-            (
-                "off",
-                "any",
-                ForwardingProxies::Any,
-                &["FORWARDING_PROXIES"],
-            ),
+            ("velocity", " Any ", Some(ForwardingProxies::Any), &[][..]),
+            ("velocity", " ", Some(none.clone()), &[]),
+            ("off", "", Some(none), &[]),
+            ("off", "any", None, &["FORWARDING_PROXIES"]),
         ];
         for (mode, proxies, expected, rejected) in cases {
             let (settings, names) = read(&[
@@ -471,7 +457,7 @@ mod tests {
                 ("FORWARDING_PROXIES", proxies),
             ]);
             assert_eq!(
-                (settings.forwarding_proxies, names),
+                (settings.map(|settings| settings.forwarding_proxies), names),
                 (expected, rejected.to_vec()),
                 "{mode} {proxies:?}"
             );
@@ -502,6 +488,25 @@ mod tests {
     }
 
     #[test]
+    fn an_unreadable_proxy_setting_gives_no_settings() {
+        for (name, value) in [
+            ("FORWARDING", "enabled"),
+            ("FORWARDING_PROXIES", "velocity"),
+            ("PROXY_UPSTREAMS", "192.0.2.1,localhost"),
+        ] {
+            assert_eq!(
+                read(&[
+                    (name, value),
+                    ("ONLINE_MODE", "off"),
+                    ("FORWARDING", "velocity"),
+                ]),
+                (None, vec![name]),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
     fn values_out_of_range_are_reported() {
         let (settings, rejected) = read(&[
             ("PORT", "0"),
@@ -512,14 +517,12 @@ mod tests {
             ("MOB_AI", "2"),
             ("ONLINE_MODE", "maybe"),
             ("KEY_ROTATION_PERIOD_SECONDS", "-5"),
-            ("FORWARDING", "enabled"),
-            ("FORWARDING_PROXIES", "velocity"),
-            ("PROXY_UPSTREAMS", "192.0.2.1,localhost"),
             ("LOCAL_PACKS", "worldgen,../mcrs"),
             ("SPAWN", "1,2"),
             ("JOIN_DISTANCE", "33"),
             ("METRICS_ADDRESS", "9100"),
         ]);
+        let settings = settings.unwrap();
         assert_eq!(settings.world.seed, u64::MAX, "an unsigned seed reads");
         assert_eq!(
             (
@@ -540,10 +543,7 @@ mod tests {
                 "DIFFICULTY",
                 "MOB_AI",
                 "ONLINE_MODE",
-                "FORWARDING",
-                "FORWARDING_PROXIES",
                 "KEY_ROTATION_PERIOD_SECONDS",
-                "PROXY_UPSTREAMS",
                 "LOCAL_PACKS",
                 "SPAWN",
                 "JOIN_DISTANCE",

@@ -62,11 +62,11 @@ BungeeCord кладет адрес, UUID и свойства профиля иг
 
 ## Forwarding во встроенном сервере
 
-Приложение, которое встраивает сервер, задает полю `login_mode` в `ServerNetworkPlugin` значение `LoginMode::Forwarded(Forwarding::Velocity(secret))` или `LoginMode::Forwarded(Forwarding::BungeeCord(trust))`. Секрет - это `ForwardingSecret`. Доверие в режиме BungeeCord - это `BungeeCordTrust::Tokens(GuardTokens)` или `BungeeCordTrust::Unverified`. `ForwardingSecret::new` возвращает ошибку для пустого секрета, а `GuardTokens::new` - для пустого токена или пустого списка. Другие значения - `LoginMode::Online`, оно стоит по умолчанию, и `LoginMode::Offline`, его берет `ServerNetworkPlugin::embedded()`. Режим в поле один, поэтому forwarding заменяет онлайн-режим.
+Приложение, которое встраивает сервер, задает полю `login_mode` в `ServerNetworkPlugin` значение `LoginMode::Velocity(secret)` или `LoginMode::BungeeCord(trust)`. Секрет - это `ForwardingSecret`. Доверие в режиме BungeeCord - это `BungeeCordTrust::Tokens(GuardTokens)` или `BungeeCordTrust::Unverified`. `ForwardingSecret::new` возвращает ошибку для пустого секрета, а `GuardTokens::new` - для пустого токена или пустого списка. Другие значения - `LoginMode::Online`, оно стоит по умолчанию, и `LoginMode::Offline`, его берет `ServerNetworkPlugin::embedded()`. Режим в поле один, поэтому forwarding заменяет онлайн-режим.
 
 Сквозной тест forwarding от Velocity входит через поддельный прокси, а не через настоящий Velocity. Все проверки обоих режимов и их порядок описаны в [спецификации proxy-forwarding](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/proxy-forwarding.md).
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="LoginMode::Forwarded(" title="Сервер, который ждет forwarding от Velocity" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="LoginMode::Velocity(" title="Сервер, который ждет forwarding от Velocity" />
 
 ## Адрес игрока из заголовка PROXY
 

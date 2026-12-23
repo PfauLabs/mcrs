@@ -32,10 +32,7 @@ impl WorldSettings {
         lookup: impl Fn(&str) -> Option<String>,
         mut report: impl FnMut(SettingError),
     ) -> Self {
-        Self::read_from(&mut Reader {
-            lookup: &lookup,
-            report: &mut report,
-        })
+        Self::read_from(&mut Reader::new(&lookup, &mut report))
     }
 
     pub(crate) fn read_from<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(

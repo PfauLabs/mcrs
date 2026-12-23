@@ -3,18 +3,12 @@ use std::time::Duration;
 
 use crate::{Acknowledged, PingLimits};
 
-#[derive(Clone, Copy, Debug, Default)]
-struct SentPing {
-    tick: u64,
-    at: Duration,
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct PlayPings {
     limits: PingLimits,
     tick: u64,
-    unanswered: VecDeque<SentPing>,
-    acknowledged: SentPing,
+    unanswered: VecDeque<Acknowledged>,
+    acknowledged: Acknowledged,
     previous_tick_wrote: bool,
 }
 
@@ -34,10 +28,7 @@ impl PlayPings {
 
     #[must_use]
     pub fn acknowledged(&self) -> Acknowledged {
-        Acknowledged {
-            tick: self.acknowledged.tick,
-            sent_at: self.acknowledged.at,
-        }
+        self.acknowledged
     }
 
     pub fn ping(&mut self, now: Duration) -> Option<i32> {
@@ -76,9 +67,9 @@ impl PlayPings {
     }
 
     fn send(&mut self, now: Duration) -> i32 {
-        self.unanswered.push_back(SentPing {
+        self.unanswered.push_back(Acknowledged {
             tick: self.tick,
-            at: now,
+            sent_at: now,
         });
         ping_id(self.tick)
     }

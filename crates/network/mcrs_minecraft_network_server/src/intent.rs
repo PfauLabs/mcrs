@@ -14,7 +14,6 @@ use mcrs_minecraft_protocol::status::PongResponse;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol::{EndpointProfile, configuration, game};
 use mcrs_minecraft_text::Text;
-use std::net::SocketAddr;
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
@@ -195,10 +194,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
             };
             let (peer, identity) = match settings.bungeecord.as_ref().map(|trust| trust.check(host))
             {
-                Some(Ok((address, identity))) => (
-                    Peer::Known(SocketAddr::new(address, peer.nearest_addr().port())),
-                    Some(identity),
-                ),
+                Some(Ok((address, identity))) => (peer.with_client_ip(address), Some(identity)),
                 Some(Err(refusal)) => {
                     info!(peer = %peer.nearest_addr(), ?refusal, "login refused: forwarded handshake");
                     refuse_login(io, &refusal.reason()).await?;

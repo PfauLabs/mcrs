@@ -4,10 +4,19 @@ use crate::setting_error::{SettingError, SettingOutcome, SettingProblem};
 
 pub(crate) struct Reader<'a, L, R> {
     pub(crate) lookup: &'a L,
-    pub(crate) report: &'a mut R,
+    report: &'a mut R,
+    pub(crate) refused: bool,
 }
 
-impl<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'_, L, R> {
+impl<'a, L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'a, L, R> {
+    pub(crate) fn new(lookup: &'a L, report: &'a mut R) -> Self {
+        Self {
+            lookup,
+            report,
+            refused: false,
+        }
+    }
+
     pub(crate) fn read<T>(
         &mut self,
         name: &'static str,
@@ -36,13 +45,30 @@ impl<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'_, L, R> {
         let value = (self.lookup)(name)?;
         let parsed = parse(value.trim());
         if parsed.is_none() {
-            (self.report)(SettingError {
+            self.report(
                 name,
-                problem: SettingProblem::Unreadable { value, expected },
+                SettingProblem::Unreadable { value, expected },
                 outcome,
-            });
+            );
         }
         parsed
+    }
+
+    pub(crate) fn conflict(&mut self, name: &'static str, conflict: &'static str) {
+        self.report(
+            name,
+            SettingProblem::Conflict(conflict),
+            SettingOutcome::StopsStart,
+        );
+    }
+
+    fn report(&mut self, name: &'static str, problem: SettingProblem, outcome: SettingOutcome) {
+        self.refused |= outcome == SettingOutcome::StopsStart;
+        (self.report)(SettingError {
+            name,
+            problem,
+            outcome,
+        });
     }
 
     pub(crate) fn flag(&mut self, name: &'static str, default: bool) -> bool {

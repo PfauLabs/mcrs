@@ -1,4 +1,4 @@
-use mcrs_minecraft_profile::{Property, check_properties};
+use mcrs_minecraft_profile::{Property, check_properties, read_profile_id};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -229,11 +229,7 @@ pub fn classify_has_joined(answer: Result<SessionAnswer<'_>, NotCompleted>) -> H
 
 fn verified_profile(body: &[u8]) -> Option<VerifiedProfile> {
     let body: HasJoinedBody = serde_json::from_slice(body).ok()?;
-    let id = body.id?;
-    if !matches!(id.len(), 32 | 36) {
-        return None;
-    }
-    let id = Uuid::parse_str(&id).ok()?;
+    let id = read_profile_id(&body.id?)?;
     check_properties(&body.properties).ok()?;
     Some(VerifiedProfile {
         id,
