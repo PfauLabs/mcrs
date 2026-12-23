@@ -462,7 +462,7 @@ with Escape (MENU-DEV-015). Kind: semantic; deviation for step 5. Confidence: me
      packet carries the game time from before the advance of that tick, as the time
      synchronization of SIM-TICK-001, step 2.3, does.
   8. The pause does not end the connection of the host. The `keep_alive` exchange and the probe
-     of `movement-checks.md`, MVC-LAT-012, continue in the pause, with the same time limits. The
+     of `movement-checks.md`, MVC-LAT-012, continue in the pause, with the same limits. The
      client answers them in the pause (MENU-PAUSE-012, step 3). Thus a pause of each length
      causes no timeout.
   9. Before the server sends `login` to the host, it runs no game tick. In that time, it handles

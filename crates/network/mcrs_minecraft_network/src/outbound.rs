@@ -13,7 +13,6 @@ use mcrs_minecraft_protocol::{
 };
 use tracing::warn;
 
-use crate::Instant;
 use crate::session_end::{DisconnectBodies, EndReason, WriterReport};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -438,16 +437,11 @@ impl<T: FrameTransform> FrameWriter<T> {
         }
     }
 
-    pub(crate) fn became_idle(&mut self) -> bool {
-        self.report.busy_since.take().is_some()
-    }
-
     pub(crate) fn frame_into(
         &mut self,
         batch: OutboundBatch,
         chunks: &mut Vec<Bytes>,
     ) -> Option<Stop> {
-        self.report.busy_since = Some(Instant::now());
         for part in batch.parts {
             let stop = match part {
                 OutboundPart::Packets(records) => {
@@ -516,7 +510,6 @@ impl<T: FrameTransform> FrameWriter<T> {
         let native = packet
             .get(..MAX_KEEP_ALIVE_BYTES.saturating_sub(left))
             .unwrap_or_default();
-        self.report.busy_since = Some(Instant::now());
         let packet = self.transform.connection_packet(state, native);
         let stop = match self.encoder.append_encoded(packet, self.compression) {
             Ok(()) => None,

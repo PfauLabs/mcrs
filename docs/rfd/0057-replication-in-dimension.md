@@ -68,7 +68,7 @@ row says something else.
 | Tiers, cap, budget | `REACH = [32, 64, 128]`, `CAP = 200`, `BUDGET = 32 * 1024 / 20`, intervals `[2, 4, 10, 20]` | `grep -n const crates/engine/core/mcrs_engine_muxer/src/planner.rs crates/engine/core/mcrs_engine_tile_delta/src/tier.rs` |
 | Player list | `LISTED_CAP = 80`, `ENTRY_LINGER_TICKS = 600`, `LATENCY_INTERVAL_TICKS = 1200` | `grep -n const .../replication_codec/src/player_list.rs` |
 | Throttle | `BEHIND_BYTES = 512 KiB`, `CLEAR_BYTES = 64 KiB` | `grep -n const .../edge/src/backlog.rs` |
-| Kick of a stalled writer | 30 s above `STALLED_WRITER_BYTES`, or `MAX_UNSENT_BYTES` = 256 MiB | `grep -n 'STALLED\|MAX_UNSENT' crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge.rs` |
+| End of a stalled writer | The writer task: no progress for `STALLED_WRITE` = 30 s. The bridge: `MAX_UNSENT_BYTES` = 256 MiB | `grep -rn 'STALLED_WRITE\|MAX_UNSENT' crates/network/mcrs_minecraft_network/src crates/engine/host/mcrs_minecraft_engine_bridge/src` |
 | Entity bytes today | `PacketPayload::Replication` becomes `QueuedPacket::Records` and goes to `append_deferred` per connection, a separate lane. Only `Encoded` payloads reach `append_shared` and `SharedFrames` | `crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge_queue.rs`, `bridge.rs` |
 | The fence of a target | `SinglePlayer` checks the session and the epoch of the placement. `PlayerSet` checks neither | `bridge.rs`, the match on `PacketTarget` |
 | Ids | Players take odd ids from the session. Other entities take even ids from a range that the host grants at the creation of a world and on request. `wire_id` truncates the id to 32 bits without a check | `network_id.rs`, `entity_ids.rs`, `sub_app_builder.rs`, `wire_id.rs` |
@@ -577,8 +577,9 @@ by distance, density control, edges as processes, a parallel Muxer.
 - **Bandwidth in a crowd.** Without tiers and a budget, a large crowd costs each viewer more
   bytes. This is the cost of parity. A plugin answers it when a measurement asks.
 - **No backpressure.** Today the deferred lane drains only when the socket has room, and the
-  throttle sheds mob moves. After step 3, the queue of a slow client grows. The kick of a stalled
-  writer ends it: 30 s above `STALLED_WRITER_BYTES`, or when the unsent bytes are above 256 MiB.
+  throttle sheds mob moves. After step 3, the queue of a slow client grows. The writer task
+  ends it when the socket makes no progress for 30 s. The bridge ends it when the unsent bytes are
+  above 256 MiB.
   The 256 MiB is a trigger, not a bound: the bridge checks it before it appends the output of a
   tick, and the append itself has no limit. The memory of a stalled connection can therefore pass
   256 MiB by the output of one tick before the kick. The kick is the accepted result.

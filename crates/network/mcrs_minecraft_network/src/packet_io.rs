@@ -757,9 +757,6 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
                 if let Err(reason) = writer.flush().await {
                     break Some(reason);
                 }
-                if frames.became_idle() {
-                    report.send_replace(frames.report(0));
-                }
                 if closed {
                     break None;
                 }
@@ -991,14 +988,6 @@ impl<T: FrameTransform> RawConnection<T> {
     #[must_use]
     pub fn round_trip(&self) -> Option<Duration> {
         self.answer.borrow().map(|answer| answer.round_trip)
-    }
-
-    #[must_use]
-    pub fn writer_busy_for(&self) -> Duration {
-        self.report
-            .borrow()
-            .busy_since
-            .map_or(Duration::ZERO, |since| since.elapsed())
     }
 
     pub fn announce_compression(&mut self, threshold: CompressionThreshold) {

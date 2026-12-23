@@ -96,13 +96,6 @@ fn position_move() -> Serverbound {
     })
 }
 
-fn limits() -> PingLimits {
-    PingLimits {
-        timeout: Duration::from_secs(10),
-        ..PingLimits::default()
-    }
-}
-
 #[expect(
     clippy::too_many_lines,
     reason = "one event loop of a server, a link and a client"
@@ -110,7 +103,7 @@ fn limits() -> PingLimits {
 fn simulate(link: Link) -> Log {
     let mut draws = Draws(link.seed);
     let mut guard = MoveGuard::new();
-    let mut pings = PlayPings::new(limits());
+    let mut pings = PlayPings::new(PingLimits::default());
     let mut log = Log::default();
     let mut queue = Queue::default();
     let stall = ms(link.stall_at_ms)..ms(link.stall_at_ms + link.stall_ms);
@@ -220,7 +213,7 @@ fn simulate(link: Link) -> Log {
             }
             Event::Arrive(packet) => {
                 assert!(
-                    !pings.overdue(now),
+                    !pings.overdue(),
                     "MVC-LAT-012: an answered probe never waits"
                 );
                 if let Serverbound::Pong(id) = packet

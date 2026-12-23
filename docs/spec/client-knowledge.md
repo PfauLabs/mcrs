@@ -120,11 +120,10 @@ table is a default.
 
 | Parameter | Default | Rule |
 |-----------|---------|------|
-| `max_pending_probes` | 2400 | CK-BRK-008 |
 | `max_kept_bytes` | 1 MiB | CK-BRK-009 |
 | `entity_settle_ticks` | 20 client ticks | CK-ENT-004 |
 
-`max_ack_delay` and `replay_depth` are parameters of `movement-checks.md`, section 10.
+`max_pending_probes` and `replay_depth` are parameters of `movement-checks.md`, section 10.
 
 ## 1. Parts
 
@@ -248,17 +247,17 @@ Provenance: `design`, third-party. Kind: semantic. Confidence: medium.
 
 ### CK-BRK-007: An answer that does not come
 
-MVC-LAT-012 applies to each probe: after `max_ack_delay` without an answer, the server
-disconnects the client. Until then, each change after the first probe without an answer stays in
+MVC-LAT-012 applies: the server disconnects the client when too many probes wait for an answer
+(CK-BRK-008). Until then, each change after the first probe without an answer stays in
 the not applied state or in the window state.
 
 Provenance: `design`, third-party. Kind: semantic. Confidence: medium.
 
 ### CK-BRK-008: The bound in probes
 
-At most `max_pending_probes` probes of one connection wait for an answer. The default is 2400:
-two probes for each server tick during `max_ack_delay` at 20 server ticks each second. When a new
-probe passes the bound, the server disconnects the client, with the reason of MVC-LAT-012.
+At most `max_pending_probes` probes of one connection wait for an answer. The default of 2400 is
+two probes for each server tick during 60 seconds at 20 server ticks each second. When a new probe
+passes the bound, the server disconnects the client, as MVC-LAT-012 states.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -761,7 +760,8 @@ K2.
 
 A legit client never gets a mismatch because of its latency. This is true for any latency, any
 jitter and any frame rate. Two examples are the break of the block below a player that moves, and
-a knockback of a player. Neither gives a mismatch at any latency below `max_ack_delay`.
+a knockback of a player. Neither gives a mismatch at any latency that keeps the client within
+`max_pending_probes`.
 
 Conformance test: record a vanilla client in the scenes of K1 (section 14) and in a hit by a
 zombie. Use 0, 150, 300 and 1000 ms of delay in each direction. Give each recording to a server
@@ -814,8 +814,8 @@ consults this list.
 - **Rule**: CK-BRK-008.
 - **Reference**: the vanilla server keeps no probes.
 - **Reason**: the memory of one connection must have a bound in entries.
-- **Visible to the client**: no, for a legit client. A legit client that answers no probe for
-  `max_ack_delay` also answers no `keep_alive`, and a vanilla server disconnects it earlier.
+- **Visible to the client**: no, for a legit client. A legit client that passes the bound also
+  answers no `keep_alive`, and a vanilla server disconnects it too.
 - **Bug reference**: none.
 - **Test**: a differential test does not send a stream that answers `keep_alive` but not `ping`.
 

@@ -41,8 +41,8 @@ impl Probes {
         self.pings.acknowledged_tick()
     }
 
-    pub(crate) fn overdue(&self, at: Instant) -> bool {
-        self.pings.overdue(self.since_origin(at))
+    pub(crate) fn overdue(&self) -> bool {
+        self.pings.overdue()
     }
 
     pub(crate) fn ping_before_writes(&mut self, at: Instant) -> Option<i32> {

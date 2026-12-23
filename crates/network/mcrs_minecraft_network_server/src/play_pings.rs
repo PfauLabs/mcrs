@@ -69,12 +69,8 @@ impl PlayPings {
     }
 
     #[must_use]
-    pub fn overdue(&self, now: Duration) -> bool {
+    pub fn overdue(&self) -> bool {
         self.unanswered.len() > self.limits.max_unanswered
-            || self
-                .unanswered
-                .front()
-                .is_some_and(|sent| now.saturating_sub(sent.at) > self.limits.timeout)
     }
 
     fn newest_tick(&self) -> u64 {
@@ -140,17 +136,12 @@ mod tests {
     }
 
     #[test]
-    fn more_unanswered_pings_than_the_bound_or_a_late_answer_is_overdue() {
-        let limits = PingLimits {
-            max_unanswered: 2,
-            timeout: seconds(10),
-        };
-        let mut pings = pinged(limits, 2);
-        assert!(!pings.overdue(seconds(11)));
-        assert!(pings.overdue(seconds(12)));
+    fn more_unanswered_pings_than_the_bound_are_overdue() {
+        let mut pings = pinged(PingLimits { max_unanswered: 2 }, 2);
+        assert!(!pings.overdue());
         assert_eq!(pings.ping(seconds(3)), Some(3));
-        assert!(pings.overdue(seconds(3)));
+        assert!(pings.overdue());
         assert!(pings.answer(2), "the second ping waits for an answer");
-        assert!(!pings.overdue(seconds(12)));
+        assert!(!pings.overdue());
     }
 }

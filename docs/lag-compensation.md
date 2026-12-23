@@ -20,7 +20,8 @@ The bridge writes the play pings. The id of a ping is its tick.
 `answer` takes the id of a `pong`. A known id acknowledges that ping and each older ping, and
 `answer` returns `true`. The bridge then drops the `pong`. An unknown id returns `false`, and the
 move guard reports it and drops the `pong`. `PingLimits` bounds the pings without an answer: at
-most 2400, and none older than 60 s. Past a bound, the bridge disconnects the client with
+most 2400. The count grows only in a tick that runs, so a stalled tick disconnects no client. The
+keep-alive finds a lost connection. Past the bound, the bridge disconnects the client with
 `disconnect.timeout`.
 
 ## 2. The state of a change

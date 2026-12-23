@@ -1144,9 +1144,11 @@ check:
 - An answer that is not for the oldest probe without an answer. The server takes each older probe
   as acknowledged at the same time.
 
-**MVC-LAT-012** (`design`, semantic, confidence: medium). When a probe has no answer for
-`max_ack_delay`, the server disconnects the client. The default is 60 seconds. Section 12 records
-this disconnect as D9.
+**MVC-LAT-012** (`design`, semantic, confidence: medium). When more than
+`max_pending_probes` probes of one connection wait for an answer, the server disconnects the client
+with `disconnect.timeout`. The default is 2400. The limit is a number of probes, not a time. A
+server that stalls sends no probe, so a stall disconnects no client. The `keep_alive` finds a lost
+connection. Section 12 records this disconnect as D9.
 
 **MVC-LAT-013** (`design`, semantic, confidence: medium). The server uses no grace time after an
 external impulse (PHY-SRV-007). The window of MVC-LAT-004 covers each `set_entity_motion` and each
@@ -1521,7 +1523,7 @@ The default applies when the operator sets no value.
 | `buffer_cap` | 4.0 blocks | MVC-RSP-004 |
 | `buffer_decay` | 0.999 for each client tick | MVC-RSP-004 |
 | `max_candidates` | 64 | MVC-PRED-004 |
-| `max_ack_delay` | 60 s | MVC-LAT-012 |
+| `max_pending_probes` | 2400 | MVC-LAT-012 |
 | `tick_drift` | `10 × D`, 500 ms at 20 ticks each second | MVC-CHK-010 |
 | `tick_rate_setback_level` | 10 | MVC-CHK-011 |
 | on-ground setback level | none | MVC-CHK-002 |
@@ -1666,8 +1668,8 @@ These entries record where this server differs from a vanilla server.
 - **Reason**: the server needs the answer to each probe to know the state of the client. Without
   a limit, the memory of L1 for one connection has no bound (MVC-LAY-003).
 - **Visible to the client**: no, for a legit client. The vanilla client answers each `ping` and
-  each `keep_alive` in the order of arrival. A client that does not answer a probe for 60 seconds
-  also does not answer a `keep_alive`, so a vanilla server disconnects it earlier.
+  each `keep_alive` in the order of arrival. A client that passes the limit of MVC-LAT-012
+  also does not answer a `keep_alive`, so a vanilla server disconnects it too.
 - **Test**: a differential test does not send a stream that answers `keep_alive` but not `ping`.
 
 ## 13. Unresolved
@@ -1787,7 +1789,7 @@ L0.
 
 L1 drops only an answer to its own probe and a packet that the server ignores. Examples are an
 answer with an unknown id and a request to fly without the fly permission. The memory of L1 for one
-connection has a limit, because `max_ack_delay` limits the number of probes without an answer.
+connection has a limit, because `max_pending_probes` limits the number of probes without an answer.
 
 **MVC-LAY-004** (`design`, semantic, confidence: high). L2 has these properties:
 

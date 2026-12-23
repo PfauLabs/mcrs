@@ -84,7 +84,6 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_session::{Place, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_move_validate::{Action, Report, Verdict};
-use std::time::Duration;
 
 pub const MAX_HELD_SERVERBOUND: usize = 256;
 
@@ -320,10 +319,6 @@ enum Flush {
     BetweenTicks,
 }
 
-const STALLED_WRITER_BYTES: usize = 16 * mcrs_minecraft_network::MAX_QUEUED_BYTES_PER_SOCKET;
-
-const STALLED_WRITER_TIME: Duration = Duration::from_secs(30);
-
 const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
 
 #[cfg_attr(
@@ -334,7 +329,7 @@ const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
     mcrs_lint,
     expect(
         mcrs::blocking_in_system,
-        reason = "the move guard measures the client timeout in real time, which the game clock does not follow"
+        reason = "the move guard measures the time of a client tick in real time, which the game clock does not follow"
     )
 )]
 #[cfg_attr(
@@ -448,7 +443,7 @@ fn dispatch_listed(
                 flush,
             });
         if let Some(layer_one) = &layer_one
-            && layer_one.probes.overdue(layer_one.at)
+            && layer_one.probes.overdue()
         {
             let reason = Text::translate("disconnect.timeout", []);
             conn.kick(reason);
@@ -504,16 +499,13 @@ fn ready_to_write(
         return false;
     }
 
-    let has_room = conn.raw.flush_unsent_deferred(wakes);
-    let unsent = conn.raw.unsent_bytes();
-    let stalled = !has_room
-        && unsent > STALLED_WRITER_BYTES
-        && conn.raw.writer_busy_for() > STALLED_WRITER_TIME;
-    if stalled || unsent > MAX_UNSENT_BYTES {
+    conn.raw.flush_unsent_deferred(wakes);
+    let unsent_bytes = conn.raw.unsent_bytes();
+    if unsent_bytes > MAX_UNSENT_BYTES {
         warn!(
             conn = ?entity,
-            unsent_bytes = conn.raw.unsent_bytes(),
-            "kick: the writer has stalled"
+            unsent_bytes,
+            "kick: the unsent bytes are over the limit"
         );
         commands.entity(entity).remove::<ServerSideConnection>();
         telemetry.kick_overflow_total += 1;

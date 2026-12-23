@@ -973,7 +973,8 @@ Provenance: `design`. Kind: semantic. Confidence: high.
 ### RCH-INV-002: Latency gives no refusal
 
 A legit client gets no refusal from the check because of its latency. This is true for any latency
-below `max_ack_delay` of `movement-checks.md`, any jitter and any frame rate.
+that keeps the client within `max_pending_probes` of `movement-checks.md`, any jitter and any frame
+rate.
 
 Conformance test: record a vanilla client in the scenes of R1, R3 and R5 (section 16), with 0, 150,
 300 and 1000 ms of delay in each direction. Give each recording to a server with the check. The
