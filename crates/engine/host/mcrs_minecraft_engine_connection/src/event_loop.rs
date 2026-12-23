@@ -38,32 +38,26 @@ pub fn run_event_loop(
             continue;
         }
         for _ in 0..PRE_GAME_FRAMES_PER_PASS {
-            match conn.raw.try_recv() {
-                Ok(Some(pkt)) => {
-                    if !rate.count(pkt.timestamp, rate_limit) {
-                        conn.kick(commands.entity(entity), InboundRateLimit::reason());
-                        telemetry.kick_flood_total += 1;
-                        break;
-                    }
-                    match dispatcher.dispatch_for(conn.raw.profile(), state, pkt.id, &pkt.payload) {
-                        Ok(Some(trigger)) => {
-                            trigger.raise(commands.reborrow(), entity, pkt.payload);
-                        }
-                        Ok(None) => {}
-                        Err(malformed) => {
-                            conn.reject(commands.entity(entity), &malformed);
-                            break;
-                        }
-                    }
-                    if dispatcher.ends_state(state, pkt.id) {
-                        break;
-                    }
+            let Some(pkt) = conn.receive(
+                commands.entity(entity),
+                &mut rate,
+                rate_limit,
+                &mut telemetry,
+            ) else {
+                break;
+            };
+            match dispatcher.dispatch_for(conn.raw.profile(), state, pkt.id, &pkt.payload) {
+                Ok(Some(trigger)) => {
+                    trigger.raise(commands.reborrow(), entity, pkt.payload);
                 }
-                Ok(None) => break,
-                Err(end) => {
-                    conn.close(commands.entity(entity), end, &mut telemetry);
+                Ok(None) => {}
+                Err(malformed) => {
+                    conn.reject(commands.entity(entity), &malformed);
                     break;
                 }
+            }
+            if dispatcher.ends_state(state, pkt.id) {
+                break;
             }
         }
     }

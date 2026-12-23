@@ -24,7 +24,7 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_protocol_translation::Transform;
-use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_text::{Text, TextContent};
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
@@ -66,6 +66,16 @@ pub fn received_frames(outgoing: &mut OutboundReceiver) -> Vec<PacketFrame> {
             .unwrap()
     })
     .collect()
+}
+
+pub fn play_disconnect_reason(frames: &[PacketFrame]) -> Text {
+    let [frame] = frames else {
+        panic!("{frames:?}");
+    };
+    assert_eq!(frame.id, ClientboundDisconnect::ID);
+    ClientboundDisconnect::decode(&mut &frame.body[..])
+        .unwrap()
+        .reason
 }
 
 pub fn register_player(world: &mut World, socket: Entity, dim: Entity) -> (Entity, PlayerSession) {

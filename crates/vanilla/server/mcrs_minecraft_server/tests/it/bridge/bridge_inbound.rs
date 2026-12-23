@@ -7,9 +7,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_bridge::{
-    DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
-};
+use mcrs_minecraft_engine_bridge::{DimInputs, OutboundQueue, bridge_inbound};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::run_event_loop;
@@ -64,20 +62,6 @@ fn spawn_ingame_connection(world: &mut World) -> (Entity, mpsc::Sender<ReceivedP
     (entity, inbound_tx)
 }
 
-fn register_player(world: &mut World, place: Place) -> Entity {
-    let session = world.resource_mut::<PlayerSessionCounter>().next();
-    world
-        .spawn(SessionBundle::placed(
-            session,
-            SessionPlacement::new(place, 0),
-        ))
-        .id()
-}
-
-fn attach_anchor(world: &mut World, socket: Entity, player: Entity) {
-    world.entity_mut(socket).insert(HostAnchorRef(player));
-}
-
 fn make_received_packet(seq: u32) -> ReceivedPacket {
     frame(keep_alive_row(), &i64::from(seq).to_be_bytes())
 }
@@ -109,11 +93,11 @@ fn bridge_inbound_emits_received_packet_event() {
     let dim_a = Entity::from_raw_u32(10).expect("nonzero");
     let dim_b = Entity::from_raw_u32(11).expect("nonzero");
 
-    let (_socket_a, tx_a) = spawn_ingame_connection(&mut world);
-    let (_socket_b, tx_b) = spawn_ingame_connection(&mut world);
+    let (socket_a, tx_a) = spawn_ingame_connection(&mut world);
+    let (socket_b, tx_b) = spawn_ingame_connection(&mut world);
 
-    register_player(&mut world, Place::InDim(dim_a));
-    register_player(&mut world, Place::InDim(dim_b));
+    mock_connection::register_player(&mut world, socket_a, dim_a);
+    mock_connection::register_player(&mut world, socket_b, dim_b);
 
     tx_a.try_send(make_received_packet(1)).unwrap();
     tx_b.try_send(make_received_packet(2)).unwrap();
@@ -130,8 +114,7 @@ fn bridge_inbound_emits_received_packet_event() {
 fn connected_player(world: &mut World) -> (Entity, mpsc::Sender<ReceivedPacket>) {
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     let (socket, tx) = spawn_ingame_connection(world);
-    let player = register_player(world, Place::InDim(dim));
-    attach_anchor(world, socket, player);
+    mock_connection::register_player(world, socket, dim);
     (socket, tx)
 }
 
@@ -199,8 +182,7 @@ fn the_packets_of_a_joining_player_wait_in_the_socket_until_it_is_in_the_dimensi
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    let player = register_player(&mut world, Place::Joining(dim));
-    attach_anchor(&mut world, socket, player);
+    let (player, _) = mock_connection::register_player_at(&mut world, socket, Place::Joining(dim));
     let sent: Vec<ReceivedPacket> = (0..tx.max_capacity() as u32)
         .map(make_received_packet)
         .collect();
@@ -231,8 +213,7 @@ fn a_peer_that_leaves_while_it_joins_ends_its_connection_behind_unread_packets()
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    let player = register_player(&mut world, Place::Joining(dim));
-    attach_anchor(&mut world, socket, player);
+    mock_connection::register_player_at(&mut world, socket, Place::Joining(dim));
     tx.try_send(make_received_packet(0)).unwrap();
 
     run_inbound(&mut world);
@@ -486,8 +467,7 @@ fn frames_after_configuration_ack_use_the_configuration_table() {
         },
     );
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    let player = register_player(&mut world, Place::Unplaced);
-    attach_anchor(&mut world, socket, player);
+    mock_connection::register_player_at(&mut world, socket, Place::Unplaced);
     let acknowledged = game::ServerboundConfigurationAcknowledged::ID;
     let keep_alive = configuration::ServerboundKeepAlive::ID;
     tx.try_send(frame(acknowledged, &[])).unwrap();

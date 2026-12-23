@@ -10,15 +10,13 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_edge::receive_dim_lifecycle;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_engine_shared::{
-    GameProfile, InboundPlayerDespawn, InboundPlayerSpawn, player_display_name, presence_text,
-};
+use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn, InboundPlayerSpawn};
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{ConnectionState, Decode, game};
-use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_text::{Color, IntoText, Text};
 
 use crate::mock_connection;
-use crate::support::session_count;
+use crate::support::{chats, player_display_name, session_count};
 
 fn build_app(dim: Entity) -> App {
     let mut app = App::new();
@@ -103,38 +101,38 @@ fn a_closed_dimension_disconnects_its_players_with_a_reason_and_announces_the_le
             .spawn(ServerSideConnection { raw: Box::new(raw) })
             .id();
         let (anchor, _) = mock_connection::register_player_at(world, connection, place);
+        let id = Uuid::from_u128(1);
         let profile = GameProfile {
-            id: Uuid::from_u128(1),
+            id,
             username: "leaver".into(),
             properties: Vec::new(),
         };
-        world.entity_mut(anchor).insert(profile.clone());
+        world.entity_mut(anchor).insert(profile);
 
         world.write_message(DimClosed { dim });
         receive_dim_lifecycle(world);
 
         assert!(world.get_entity(connection).is_err(), "{place:?}");
-        let reasons: Vec<Text> = mock_connection::received_frames(&mut outgoing)
-            .iter()
-            .map(|frame| {
-                game::ClientboundDisconnect::decode(&mut &frame.body[..])
-                    .unwrap()
-                    .reason
-            })
-            .collect();
-        assert_eq!(reasons, [Text::text("The dimension closed.")], "{place:?}");
-        let left = presence_text(
-            player_display_name(&profile.username, profile.id),
-            "multiplayer.player.left",
+        assert_eq!(
+            mock_connection::play_disconnect_reason(&mock_connection::received_frames(
+                &mut outgoing
+            )),
+            Text::text("The dimension closed."),
+            "{place:?}"
         );
-        let sent: Vec<RawText> = world
+        let sent: Vec<PacketPayload> = world
             .resource_mut::<Messages<OutboundPlayerPacket>>()
             .drain()
-            .filter_map(|packet| match packet.data {
-                PacketPayload::SystemChat(chat) => Some(chat.content),
-                _ => None,
-            })
+            .map(|packet| packet.data)
             .collect();
-        assert_eq!(sent, [RawText::from_text(&left).unwrap()], "{place:?}");
+        assert_eq!(
+            chats(&sent),
+            [Text::translate(
+                "multiplayer.player.left",
+                vec![player_display_name("leaver", id)]
+            )
+            .color(Color::YELLOW)],
+            "{place:?}"
+        );
     }
 }

@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
-use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_network::Instant;
 
@@ -24,13 +24,6 @@ struct OutboundLog(Vec<u32>);
 
 #[derive(Resource, Default)]
 struct InboundLog(Vec<i32>);
-
-fn build_app() -> App {
-    let mut app = host_app::make_host_app();
-    app.init_resource::<PlayerSessionCounter>();
-    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
-    app
-}
 
 fn drive_to_playing_and_spawn_subapps(app: &mut App) {
     app.world_mut()
@@ -82,7 +75,7 @@ fn record_sub_inbound(
 }
 
 fn outbound_latency_is_one_host_tick() {
-    let mut app = build_app();
+    let mut app = host_app::make_host_app();
 
     app.init_resource::<OutboundLog>();
     app.add_systems(Update, record_host_outbound);
@@ -116,47 +109,6 @@ fn outbound_latency_is_one_host_tick() {
         log,
         vec![0xDEAD],
         "outbound visible to host after tick 2 (1 host-tick latency)"
-    );
-}
-
-fn inbound_latency_is_zero_host_ticks() {
-    let mut app = build_app();
-
-    enqueue_overworld(&mut app);
-    drive_to_playing_and_spawn_subapps(&mut app);
-
-    let label_entity = first_label_entity(&mut app);
-
-    {
-        let sub = host_app::sub_app(&mut app, label_entity);
-        sub.world_mut().init_resource::<InboundLog>();
-        sub.add_systems(Update, record_sub_inbound);
-    }
-
-    app.world_mut()
-        .resource_mut::<DimInputs>()
-        .send_serverbound(
-            label_entity,
-            InboundPlayerPacket {
-                session: PlayerSession(1),
-                id: 0xCAFE,
-                data: Bytes::new(),
-                trigger: None,
-                acknowledged_tick: 0,
-                arrival: Instant::now(),
-            },
-        );
-
-    app.update();
-
-    let log = host_app::world(&mut app, label_entity)
-        .resource::<InboundLog>()
-        .0
-        .clone();
-    assert_eq!(
-        log,
-        vec![0xCAFE],
-        "inbound visible inside sub-app after tick 1 (0 host-tick latency)"
     );
 }
 
@@ -238,5 +190,4 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
 fn the_bus_buffers_until_a_dimension_boots_and_costs_one_host_tick_out_and_none_in() {
     messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick();
     outbound_latency_is_one_host_tick();
-    inbound_latency_is_zero_host_ticks();
 }

@@ -809,80 +809,69 @@ pub fn bridge_inbound(
         }
 
         for _ in 0..PACKETS_PER_PASS {
-            match conn.raw.try_recv() {
-                Ok(Some(pkt)) => {
-                    if !rate.count(pkt.timestamp, rate_limit) {
-                        conn.kick(commands.entity(entity), InboundRateLimit::reason());
-                        telemetry.kick_flood_total += 1;
-                        break;
-                    }
+            let Some(pkt) = conn.receive(
+                commands.entity(entity),
+                &mut rate,
+                rate_limit,
+                &mut telemetry,
+            ) else {
+                break;
+            };
 
-                    let trigger =
-                        match dispatcher.dispatch(ConnectionState::Game, pkt.id, &pkt.payload) {
-                            Ok(trigger) => trigger,
-                            Err(malformed) => {
-                                conn.reject(commands.entity(entity), &malformed);
-                                break;
-                            }
-                        };
-                    let action = check_play(
-                        pkt.verdict,
-                        probes.as_deref_mut(),
-                        pkt.timestamp,
-                        &mut reports,
-                    );
-                    for report in reports.drain(..) {
-                        trace!(conn = ?entity, ?report, "a movement check reports");
-                    }
-                    if action == Action::Drop {
-                        continue;
-                    }
-                    if let Action::Disconnect(refused) = action {
-                        match refused.translation_key() {
-                            Some(key) => {
-                                conn.kick(commands.entity(entity), Text::translate(key, []));
-                            }
-                            None => conn.reject(
-                                commands.entity(entity),
-                                &Malformed {
-                                    cause: refused.to_string(),
-                                    log: None,
-                                },
-                            ),
-                        }
-                        break;
-                    }
-                    if let Some(trigger) = trigger {
-                        trigger.raise(commands.reborrow(), entity, pkt.payload.clone());
-                    }
-                    let ends_state = dispatcher.ends_state(ConnectionState::Game, pkt.id);
-
-                    if trigger.is_some()
-                        && let Some((session, Place::InDim(dim))) = placed
-                    {
-                        dim_inputs.send_serverbound(
-                            dim,
-                            InboundPlayerPacket {
-                                session,
-                                id: pkt.id,
-                                data: pkt.payload,
-                                trigger,
-                                acknowledged_tick: probes
-                                    .as_deref()
-                                    .map_or(0, Probes::acknowledged_tick),
-                                arrival: pkt.timestamp,
-                            },
-                        );
-                    }
-                    if ends_state {
-                        break;
-                    }
-                }
-                Ok(None) => break,
-                Err(end) => {
-                    conn.close(commands.entity(entity), end, &mut telemetry);
+            let trigger = match dispatcher.dispatch(ConnectionState::Game, pkt.id, &pkt.payload) {
+                Ok(trigger) => trigger,
+                Err(malformed) => {
+                    conn.reject(commands.entity(entity), &malformed);
                     break;
                 }
+            };
+            let action = check_play(
+                pkt.verdict,
+                probes.as_deref_mut(),
+                pkt.timestamp,
+                &mut reports,
+            );
+            for report in reports.drain(..) {
+                trace!(conn = ?entity, ?report, "a movement check reports");
+            }
+            if action == Action::Drop {
+                continue;
+            }
+            if let Action::Disconnect(refused) = action {
+                match refused.translation_key() {
+                    Some(key) => {
+                        conn.kick(commands.entity(entity), Text::translate(key, []));
+                    }
+                    None => conn.reject(
+                        commands.entity(entity),
+                        &Malformed {
+                            cause: refused.to_string(),
+                            log: None,
+                        },
+                    ),
+                }
+                break;
+            }
+            if let Some(trigger) = trigger {
+                trigger.raise(commands.reborrow(), entity, pkt.payload.clone());
+                if let Some((session, Place::InDim(dim))) = placed {
+                    dim_inputs.send_serverbound(
+                        dim,
+                        InboundPlayerPacket {
+                            session,
+                            id: pkt.id,
+                            data: pkt.payload,
+                            trigger: Some(trigger),
+                            acknowledged_tick: probes
+                                .as_deref()
+                                .map_or(0, Probes::acknowledged_tick),
+                            arrival: pkt.timestamp,
+                        },
+                    );
+                }
+            }
+            if dispatcher.ends_state(ConnectionState::Game, pkt.id) {
+                break;
             }
         }
     }

@@ -41,7 +41,7 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::frame::PacketFrame;
-use mcrs_minecraft_protocol::game::{ClientboundDisconnect, ServerboundConfigurationAcknowledged};
+use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, CustomQuery, LoginCompression,
     OptionFlags,
@@ -260,16 +260,6 @@ fn duplicate_login() -> Text {
     Text::translate("multiplayer.disconnect.duplicate_login", Vec::new())
 }
 
-fn play_disconnect_reason(frames: &[PacketFrame]) -> Text {
-    let [frame] = frames else {
-        panic!("{frames:?}");
-    };
-    assert_eq!(frame.id, ClientboundDisconnect::ID);
-    ClientboundDisconnect::decode(&mut &frame.body[..])
-        .unwrap()
-        .reason
-}
-
 fn login_disconnect_reason(frames: &[PacketFrame]) -> serde_json::Value {
     let [frame] = frames else {
         panic!("{frames:?}");
@@ -451,7 +441,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());
 
     assert_eq!(
-        play_disconnect_reason(&first.received(&mut app)),
+        mock_connection::play_disconnect_reason(&first.received(&mut app)),
         duplicate_login()
     );
     assert!(!connected(&app, &first));
@@ -664,7 +654,7 @@ fn a_login_under_the_hosts_name_in_another_case_ends_the_hosts_session() {
     send_hello(&mut app, &guest, "hOST", Uuid::new_v4());
 
     assert_eq!(
-        play_disconnect_reason(&owner.received(&mut app)),
+        mock_connection::play_disconnect_reason(&owner.received(&mut app)),
         duplicate_login()
     );
     assert!(!connected(&app, &owner));
@@ -741,11 +731,7 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         );
     }
 
-    let playing = app
-        .world()
-        .get::<Session>(anchor(&app, &clients[0]))
-        .unwrap()
-        .0;
+    let playing = crate::host_app::session_of(&app, anchor(&app, &clients[0])).unwrap();
     send(&mut app, &clients[0], &ServerboundFinishConfiguration);
     send(&mut app, &clients[1], &ServerboundFinishConfiguration);
 
@@ -756,7 +742,7 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
     assert!(clients[0].received(&mut app).is_empty());
     assert!(app.world().get_entity(clients[1].connection).is_err());
     assert_eq!(
-        play_disconnect_reason(&clients[1].received(&mut app)),
+        mock_connection::play_disconnect_reason(&clients[1].received(&mut app)),
         duplicate_login()
     );
     let spawned: Vec<PlayerSession> = app
@@ -790,7 +776,7 @@ fn a_configuration_acknowledgement_without_a_request_ends_the_session() {
     send(&mut app, &client, &ServerboundConfigurationAcknowledged);
 
     assert_eq!(
-        play_disconnect_reason(&client.received(&mut app)),
+        mock_connection::play_disconnect_reason(&client.received(&mut app)),
         Text::translate("disconnect.packetError", Vec::new())
     );
     assert!(!connected(&app, &client));
@@ -1114,7 +1100,10 @@ fn ban_cmd_004_a_ban_disconnects_only_that_player_and_the_key_has_no_reason() {
 
     add_ban(&mut app, STEVE, "Steve", Some("griefing"));
 
-    assert_eq!(play_disconnect_reason(&steve.received(&mut app)), banned());
+    assert_eq!(
+        mock_connection::play_disconnect_reason(&steve.received(&mut app)),
+        banned()
+    );
     assert!(!connected(&app, &steve));
     assert!(connected(&app, &guest));
     assert!(guest.received(&mut app).is_empty());
@@ -1143,7 +1132,10 @@ fn ban_cmd_004_a_ban_disconnects_an_operator() {
 
     add_ban(&mut app, STEVE, "Steve", None);
 
-    assert_eq!(play_disconnect_reason(&steve.received(&mut app)), banned());
+    assert_eq!(
+        mock_connection::play_disconnect_reason(&steve.received(&mut app)),
+        banned()
+    );
     assert!(!connected(&app, &steve));
 }
 
@@ -1211,7 +1203,7 @@ fn wl_enf_002_with_enforcement_only_a_player_that_is_not_listed_is_disconnected(
     turn_the_check_on(&mut app);
 
     assert_eq!(
-        play_disconnect_reason(&steve.received(&mut app)),
+        mock_connection::play_disconnect_reason(&steve.received(&mut app)),
         not_whitelisted()
     );
     assert!(!connected(&app, &steve));

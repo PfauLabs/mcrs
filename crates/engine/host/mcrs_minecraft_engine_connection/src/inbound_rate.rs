@@ -17,7 +17,7 @@ impl Default for InboundRateLimit {
 
 impl InboundRateLimit {
     #[must_use]
-    pub fn reason() -> Text {
+    pub(crate) fn reason() -> Text {
         Text::translate("disconnect.exceeded_packet_rate", [])
     }
 }
@@ -33,7 +33,7 @@ pub struct InboundPacketRate {
 }
 
 impl InboundPacketRate {
-    pub fn count(&mut self, arrival: Instant, limit: InboundRateLimit) -> bool {
+    pub(crate) fn count(&mut self, arrival: Instant, limit: InboundRateLimit) -> bool {
         if limit.0 == 0 {
             return true;
         }
