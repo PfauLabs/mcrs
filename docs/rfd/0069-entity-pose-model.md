@@ -50,8 +50,21 @@ author, and the maintainer can override each detail.
    uses the sum. `EANIM-CTRL-008` states the condition.
 6. **The model, geometry and animation crates are in the rules layer.** They have no Bevy by
    default. The feature `bevy` of the animation crate adds derives only.
+7. **The original Bedrock files are the source of a mob.** The client draws the frog, the pig, the
+   player and the warden from the files of Mojang, with no edit. No step converts or corrects a
+   file. When a file draws a wrong picture, the defect is in the engine or in an input of the host.
+   Thus a mob looks and moves as in the Bedrock edition, not as in the Java edition.
+8. **The host gives inputs, and the game replaces resources.** The inputs are queries, variables
+   and properties. The game replaces the texture or the geometry of one short name of a client
+   entity file for a player skin, the slim arms and a variant of a data pack. A host has no such API
+   yet.
+9. **The client builds the entity assets in a background task.** The result belongs to the
+   registries and the resource set of its build. A result for older registries is dropped.
 
 ## Not built yet
+
+The glow layers of the warden need the colour and the material of a layer. The client leaves out a
+layer that needs them and writes one line to the log.
 
 The CPU executor computes a pose and answers a query of one bone. It does not draw. The drawing of
 a pose from the CPU needs a slot in the bone buffer of the GPU, as a host bone does.
@@ -64,16 +77,32 @@ in the bone buffer of the GPU. The change of that buffer assigns the slot, and i
 A host bone is only for motion that data cannot state: a ragdoll, inverse kinematics, or the links
 of a track. A turret, a wheel and a recoil are properties.
 
+## Where the files come from
+
+The licence of the Bedrock files does not permit a copy in this repository. The client fetches each
+file at run time from the public samples repository of Mojang. A list in the repository pins the
+tag, the size and the SHA-1 of each file. The update tool writes the list.
+
+When a file does not arrive, the client uses no Bedrock file, draws no mob and writes one line to
+the log. The game continues.
+
 ## Costs
 
 - The pose programs of the vanilla pack grow from 5.5 MB to 10.8 MB of WGSL, because the clips of
   the controllers are now in them.
 - 127 vanilla types need an evaluation in each frame; before, 76 did. A type with a controller that
   changes only on ticks could skip the frames outside a transition. That is not built.
+- The first start needs a connection. Without it the client draws no mob.
+- The memory of the entity instances grows with the number of client entity files. The fourth file
+  added 24.6 MB at 75,000 entities. The change of the entity memory removes this cost.
 - 100,000 pigs show no difference above the noise of the measurement.
 
 ## Options that we did not take
 
+- **Converted files in the repository.** Each converted file is a second source of the truth. A
+  defect of the engine then hides behind an edit of the file, and a pack of another author fails.
+- **The look of the Java edition from the Bedrock format.** The files of Mojang differ from the
+  Java models, so this needs an edit of each file.
 - **Bone matrices from the host as the main path.** Each mod then writes its own animation system,
   and the GPU executor has no use. A pack cannot change the motion.
 - **A second format for vehicles and weapons.** It needs a second compiler, and Blockbench does not

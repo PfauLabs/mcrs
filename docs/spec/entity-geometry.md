@@ -91,6 +91,8 @@ model in the world (`client-entity-render.md`).
   4. The path of a file has no meaning other than its kind. The identifiers come from the
      content of the file.
   5. The Bedrock pack has another layout (EGEO-PACK-004). Items 3 and 4 apply to it.
+  6. Not built yet: a mob from this directory. The client reads only the geometry files of the
+     block entities here. Each mob comes from the Bedrock pack.
 - **Postconditions:** a file outside these subdirectories is not read.
 
 Provenance: `design`. Kind: semantic. Confidence: high.
