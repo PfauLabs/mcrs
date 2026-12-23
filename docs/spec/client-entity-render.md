@@ -304,22 +304,26 @@ invisibility effect. In survival mode the pig disappears. In spectator mode it s
 ### CEREN-VIS-002: Culling box
 
 - **Inputs:** the entity box at the frame position; the visible bounds of each geometry that
-  the entity draws (`entity-geometry.md`, EGEO-BAKE-002); the entity transform (CEREN-PLACE-002); the
-  view frustum.
+  the entity draws (`entity-geometry.md`, EGEO-BAKE-002); the extra culling box of the mob
+  document for the current pose; the entity transform (CEREN-PLACE-002); the view frustum.
 - **Behavior:**
   1. The grown box is the entity box, made larger by 0.5 block on each side.
   2. When the entity box has a NaN value or a size of 0, the grown box is a cube of 4 blocks
      with its centre at the entity position.
   3. The bounds box is the box of the visible bounds, after the full entity transform: the
      script scale, the death tilt, the upside-down rotation, the yaw and the scale.
-  4. The culling volume is the union of the grown box and the bounds box of each geometry that
-     the entity draws (`client-entity-definition.md`, CENT-RC-001).
+  4. The culling volume is the union of these boxes:
+     - the grown box;
+     - the bounds box of each geometry that the entity draws (`client-entity-definition.md`,
+       CENT-RC-001);
+     - the extra culling box, after the same transform as the bounds box. A mob document gives it
+       in blocks about the entity position, when a clip moves a bone far out of the visible bounds.
   5. The client can skip the entity only when the culling volume is fully outside the frustum,
      or it proves by other means that no point of the entity is visible.
 - **Postconditions:** the culling never hides a part of an entity that is inside the culling
   volume. An animation that moves a bone outside the culling volume can be culled.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: stand so that
+Provenance: `source_suggested`; `design` for the extra culling box. Kind: semantic. Confidence: medium. Experiment: stand so that
 only the snout of a pig is at the edge of the screen. The snout shows. Item 5 allows a cull
 sphere with its centre at the centre of the block of the entity position, when its radius is
 the largest distance of the culling volume from the entity position plus `√3 / 2` block. That
@@ -328,7 +332,7 @@ sphere contains the culling volume (`docs/entity-render-budget.md`, section 4.11
 ### CEREN-VIS-003: Reduced detail of a small entity
 
 - **Inputs:** the projected height `h_px` of the entity in the frame: the height of the culling
-  volume (CEREN-VIS-002) on the screen, in pixels, at the distance of the entity position from
+  volume (CEREN-VIS-002, without the extra culling box) on the screen, in pixels, at the distance of the entity position from
   the camera; the full-rig cap of the client; the test resolution.
 - **Behavior:**
   1. An entity with `h_px ≥ 12` draws with its full rig: each bone, each cuboid and each face of
@@ -336,7 +340,7 @@ sphere contains the culling volume (`docs/entity-render-budget.md`, section 4.11
   2. An entity with `h_px < 12` can draw as an impostor. The client can raise the threshold of
      12 px for a frame when the full rigs of an earlier frame are more than the full-rig cap.
   3. An impostor is one quad that turns about the vertical axis of the entity position to face
-     the camera. Its height and width are those of the culling volume.
+     the camera. Its height and width are those of the culling volume without the extra culling box.
   4. The quad shows one image from a set that the client renders from the full rig of the
      entity at rest pose. The set has one entry for each combination of model and texture of
      the active layers (CEREN-LAYER-001). Each entry has 16 views of yaw and 3 views of

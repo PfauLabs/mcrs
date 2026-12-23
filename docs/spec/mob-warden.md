@@ -39,8 +39,8 @@ section "Semantics, not accidents".
 
 In scope: the type data, the default attributes, the box, and the result of `summon`.
 
-Out of scope: the AI, the anger, the sounds, the animations, the drops, and the warden that a
-sculk shrieker makes.
+Out of scope: the AI, the anger, the sounds, the drops, and the warden that a sculk shrieker makes.
+`client-mob-warden.md` states what the client draws for a warden.
 
 ## 1. Type data
 

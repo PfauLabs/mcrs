@@ -67,10 +67,15 @@ accidents".
 
   3. The client compares short names without regard to letter case.
   4. A short name that refers to an identifier that does not exist is a content error. The
-     client removes the short name from its map.
+     client removes the short name from its map and logs it one time for each short name. An image
+     that does not exist is the exception (CENT-FILE-003, item 3).
+  5. An entry of `animate` or of a controller state that uses a removed short name plays nothing
+     (`entity-animation.md`, EANIM-CTRL-001, item 9). The other entries do not change.
+  6. A missing clip or a missing controller does not stop the load of the client entity. The client
+     must draw the entity.
 - **Postconditions:** each map of the client entity contains only references that resolve.
 
-Provenance: `documentation`; `design` for 4. Kind: semantic. Confidence: high.
+Provenance: `documentation`; `design` for 4 to 6. Kind: semantic. Confidence: high.
 
 ### CENT-FILE-002: Several definitions of one entity type
 
@@ -202,7 +207,9 @@ short name `default` in `textures` (the frog has none). Kind: semantic. Confiden
 
   The client logs each name of the last row that is not `entity` or `entity_alphatest`, one
   time for each name.
-- **Postconditions:** each material has one render type.
+- **Postconditions:** each material has one render type. The render type cutout of the last row does
+  not make a layer opaque that needs a blend: CENT-RC-008 states when the client does not draw a
+  layer.
 
 Provenance: `design` (the vanilla Bedrock resource pack contains no material definitions; the
 names are engine names). Kind: semantic. Confidence: medium.
@@ -488,7 +495,8 @@ Provenance: `documentation`. Kind: semantic. Confidence: high.
   render controller. Each has the expressions `r`, `g`, `b` and `a`. An absent component is
   1 for `color` and 0 for the others.
 - **Behavior:**
-  1. `color` multiplies the colour of each texel of the layer.
+  1. `color` multiplies the colour of each texel of the layer. CENT-RC-008 states when the client
+     does not draw a layer with a `color`.
   2. `overlay_color` mixes its colour over the texel with its alpha as the factor.
   3. `is_hurt_color` replaces the hurt colour of `client-entity-render.md` for this layer. All
      components at 0 remove the hurt colour.
@@ -505,6 +513,38 @@ Provenance: `documentation`; item 6: `documentation` (the keyword `this`: "the c
 that this expression will ultimately write to"); bedrock-samples uses `this` in these
 channels. Kind: semantic. Confidence: medium. The colours of
 `client-entity-render.md` apply to all layers.
+
+### CENT-RC-008: A layer that the client cannot draw as its file states
+
+- **Inputs:** a pair of a client entity and a render controller that it lists (CENT-RC-002, item 6).
+- **Behavior:**
+  1. The client does not draw the layer of the pair in each of these cases:
+     - the render controller has the object `color`, and the client does not apply it
+       (CENT-RC-006, item 1);
+     - the component `a` of `color` is not the constant `1`, and the layer can select a material
+       whose render type is not translucent (CENT-MAT-001);
+     - the layer can select a material whose render type the client cannot draw.
+  2. The client must not draw such a layer in another way. It must not drop the `color`, and it must
+     not use another render type.
+  3. The client logs one line for each such pair when it loads the client entity. The line names the
+     client entity, the render controller and the case of item 1. The condition of the layer does not
+     change this.
+  4. The layer has no effect on the picture. It adds no visible bounds to the culling volume
+     (`client-entity-render.md`, CEREN-VIS-002). The client can leave out its images.
+  5. The other layers of the client entity do not change. The scripts, the clips and the pose do not
+     change.
+  6. The fields that CENT-RC-001, item 4, ignores do not stop a layer.
+- **Postconditions:**
+  1. A layer that needs a blend by alpha never covers the layers under it with opaque texels.
+  2. The rule does not change the picture of the frog, the pig and the player. No render controller
+     of the frog or the pig has a `color`. The player has one: the layer of a spectator in third
+     person. Its condition reads `query.is_spectator`, which is missing, so this layer is never
+     selected. The client still logs one line for it.
+- **Example:** the warden has five layers with a `color` and an alpha below 1. The client draws only
+  its first layer (`client-mob-warden.md`, MWARD-LAYER-001).
+
+Provenance: `design`; `documentation` for postcondition 2 (the render controllers of the Bedrock
+pack). Kind: deviation (CENT-DEV-003). Confidence: high.
 
 ---
 
@@ -528,6 +568,17 @@ channels. Kind: semantic. Confidence: medium. The colours of
 - **Visible to the client:** yes, only for a geometry with two bone names that differ only in
   letter case. `entity-geometry.md`, EGEO-BONE-002, rejects such a geometry.
 - **Test:** none. No accepted geometry shows the difference.
+
+### CENT-DEV-003: A layer that needs an unsupported blend is not drawn
+
+- **Rule:** CENT-RC-008.
+- **Reference:** the Bedrock client draws each layer with its `color` and with the blend of its
+  material.
+- **Reason:** the Bedrock pack has no material definitions, so the name does not give the blend. A
+  layer that is absent hides less than a layer that is opaque.
+- **Visible to the client:** yes. The mob does not show that layer, for example the glow of a warden.
+- **Bug reference:** none.
+- **Test:** a differential test does not compare the texels that such a layer covers.
 
 ---
 

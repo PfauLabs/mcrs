@@ -156,8 +156,9 @@ commas after the last element, and a duplicate key). Kind: semantic. Confidence:
   6. When the client has no copy of the Bedrock pack, the pack has no definition. An entity type
      that only this pack defines is not drawn (`client-entity-definition.md`, CENT-SEL-001,
      item 2).
-- **Postconditions:** the frog (`mob-frog.md`), the pig (`mob-pig.md`) and the player
-  (`client-player-render.md`) look and move as the original files state.
+- **Postconditions:** the frog (`mob-frog.md`), the pig (`mob-pig.md`), the player
+  (`client-player-render.md`) and the warden (`client-mob-warden.md`) look and move as the original
+  files state.
 
 Provenance: `documentation` for the layout; `design` for the layer and for items 3 to 6. Kind:
 semantic; unspecified for item 5. Confidence: high.
@@ -587,7 +588,8 @@ Provenance: `design`. Kind: semantic. Confidence: high.
   3. The visible bounds turns with the entity and scales with the scale script
      (`client-entity-definition.md`, CENT-SCR-004). Animations do not change it.
   4. The culling volume of an entity is the union of the visible bounds of each geometry that
-     the entity draws and the entity box (`client-entity-render.md`, CEREN-VIS-002).
+     the entity draws, the entity box and the extra culling box of the mob document
+     (`client-entity-render.md`, CEREN-VIS-002).
   5. Each box goes through the full placement transform of the entity before the test. The
      placement transform includes the death tilt and the turn of an upside-down entity
      (`client-entity-render.md`, CEREN-PLACE-002).

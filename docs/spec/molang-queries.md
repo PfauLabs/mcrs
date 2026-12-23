@@ -42,6 +42,11 @@ meaning of an entity query is stated with the state that the Java client keeps f
 - **Angle interpolation**: `alerp(t, a, b) = a + t · wrap(b − a)`, where `wrap(x)` gives the
   angle equal to `x` in `[-180, 180)`. It follows the shorter arc. `client-entities.md` uses
   the same function with the same name.
+- **Entity event**: the event number of the packet `minecraft:entity_event`, for the client entity
+  that the packet names.
+- **Swing packet**: as `arm-swing.md`, section 0.1, defines it.
+- **Start age**: the age of a client entity in the first tick that runs after the client reads a
+  packet about it. For a packet that the client reads inside a tick, it is the age of that tick.
 - **Rate class**: how often the value of a query can change (MOLQ-HOST-004).
 - **Pose input**: how a GPU evaluation of an animation channel receives the value of a query
   (MOLQ-HOST-006).
@@ -516,6 +521,10 @@ a later extension. Kind: semantic. Confidence: medium.
 | `is_sleeping` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
 | `is_crawling` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
 | `is_gliding` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
+| `is_emerging` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
+| `is_digging` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
+| `is_roaring` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
+| `is_sniffing` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
 
 - **Inputs:** the value `query.pose` of the subject (MOLQ-STATE-001, item 8) and the shared flags
   byte of the entity data.
@@ -530,14 +539,61 @@ a later extension. Kind: semantic. Confidence: medium.
 | `is_sleeping` | the pose is `sleeping` |
 | `is_crawling` | the pose is `swimming` and bit 4 of the shared flags is not set |
 | `is_gliding` | bit 7 of the shared flags is set |
+| `is_emerging` | the pose is `emerging` |
+| `is_digging` | the pose is `digging` |
+| `is_roaring` | the pose is `roaring` |
+| `is_sniffing` | the pose is `sniffing` |
 
   2. For the local player, the pose is the pose of `player-pose.md`, POSE-CLI-001.
 - **Postconditions:** `is_crawling` and `is_swimming` are never `1.0` at the same time. An entity has
-  at most one of the states `is_croaking`, `is_eating_mob`, `is_jump_goal_jumping`, `is_sleeping` and
-  `is_crawling`.
+  at most one of the states of this rule, except `is_gliding`, which does not read the pose.
 
 Provenance: `documentation` (names and meanings); `design` for the conditions: the Java server sends
 one pose where the Bedrock server sends one flag for each state. Kind: semantic. Confidence: medium.
+
+### MOLQ-STATE-004: States that follow from an entity event
+
+| Name | Arguments | Result | Unit | Rate class | Context | Default | Pose input |
+|------|-----------|--------|------|------------|---------|---------|------------|
+| `is_sonic_boom` | none | number | 1 | `entity_tick` | entity | `0.0` | `tick` |
+| `time_since_last_vibration_detection` | none | number | seconds | `entity_frame` | entity | `-1.0` | — |
+
+- **Inputs:** the entity events of the subject, the age and the entity clock `C`.
+- **Behavior:**
+  1. The meaning of an event number belongs to the entity type. This rule reads these events:
+
+| Entity type | Event | Query |
+|-------------|-------|-------|
+| `minecraft:warden` | 61 | `time_since_last_vibration_detection` |
+| `minecraft:warden` | 62 | `is_sonic_boom` |
+
+  2. Let `N` be the start age of the last event 62. `is_sonic_boom` is `1.0` while the age is from
+     `N` to `N + 59`, and `0.0` at each other age. The state thus lasts 60 ticks (3 s).
+  3. Let `N` be the start age of the last event 61. `time_since_last_vibration_detection` is
+     `(C − N) / 20`. The value increases until the next event 61.
+  4. A new event replaces the last event of the same number.
+  5. A subject with no such event has the default. This also applies to a subject that the client
+     adds again: the client forgets the events of an entity that it removes.
+- **Postconditions:**
+  1. The value `-1.0` means "never". A file tests it with `< 0.0`. The value `0.0` means "in this
+     tick", so the query must not be missing: a missing query reads as `0.0`.
+  2. The values do not increase while the subject does not tick.
+
+Provenance: `documentation` for the names, the unit and `-1.0`; `source_suggested` for the event
+numbers and for the 60 ticks; `design` for 4 and 5. Kind: semantic. Confidence: medium.
+
+### MOLQ-STATE-005: `swim_amount`
+
+| Name | Arguments | Result | Unit | Rate class | Context | Default | Pose input |
+|------|-----------|--------|------|------------|---------|---------|------------|
+| `swim_amount` | none | number | 1 | `entity_frame` | entity | `0.0` | `lerp` |
+
+- **Behavior:** the value is that of the engine variable `swim_amount` (MOLQ-VAR-001). It is `0.0`
+  for an entity type that is not a player.
+- **Postconditions:** none.
+
+Provenance: `documentation` for the name; `design` for the value. Kind: semantic. Confidence: medium
+(section 13).
 
 ### MOLQ-PROP-001: The declaration and the value of an entity property
 
@@ -646,7 +702,7 @@ MOL-VAR-008). A client entity file reads it with the prefix `variable.`. Each re
 
 | Name | Unit | Rate class | Value | Value for an entity type that is not a player |
 |------|------|------------|-------|------------------------------------|
-| `attack_time` | 1 | `entity_frame` | the part of the current arm swing that has gone, in the range `[0, 1)`; `0.0` with no swing | `0.0` |
+| `attack_time` | 1 | `entity_frame` | the part of the current arm swing that has gone, in the range `[0, 1)`; `0.0` with no swing (MOLQ-VAR-002) | the same |
 | `gliding_speed_value` | 1 | `entity_tick` | `player-pose.md`, POSE-REN-007; never less than `1.0` | `1.0` |
 | `swim_amount` | 1 | `entity_frame` | the frame swim amount `w` of `player-pose.md`, POSE-REN-006; `0.0` while fall flying is on | `0.0` |
 | `damage_nearby_mobs` | 1 | `entity_tick` | `1.0` while the spin attack is on (`player-pose.md`, section 0.1); `0.0` otherwise | `0.0` |
@@ -666,6 +722,26 @@ MOL-VAR-008). A client entity file reads it with the prefix `variable.`. Each re
 Provenance: `documentation` (the names: the client entity file, the clips and the controllers of the
 player in the Bedrock pack read them, and no expression of the pack writes them); `design` for the
 values, from the use of each name in those files (section 13). Kind: semantic. Confidence: medium.
+
+### MOLQ-VAR-002: The arm swing of a client entity
+
+- **Inputs:** the swing packets of a living entity that is not the local player, and its entity
+  clock `C`.
+- **Behavior:**
+  1. A swing packet starts a swing when its hand is `main`, its type is not `none` and its duration
+     `D` is more than 0. Let `N` be the start age of the packet.
+  2. `attack_time` is `(C − N) / D` while this value is in the range `[0, 1)`. Otherwise it is `0.0`.
+  3. A packet that starts a swing replaces the current swing.
+  4. A swing packet that starts no swing does not change `attack_time`.
+  5. The type `whack` and the type `stab` give the same value.
+- **Postconditions:**
+  1. A swing with the duration 6 lasts 6 ticks (0.3 s). `attack_time` is `0.5` after 3 ticks.
+  2. A controller that tests `variable.attack_time > 0.0` is in its attack state from the first frame
+     after the start until the end of the swing.
+
+Provenance: `documentation` for the meaning, from the use of the name in the files; `source_suggested`
+for the time of a swing; `design` for the hand and for 3 and 5 (section 13). Kind: semantic.
+Confidence: medium.
 
 ---
 
@@ -769,11 +845,15 @@ Provenance: `documentation`. Kind: semantic. Confidence: medium.
 | `spellcolor` | none | struct `r`, `g`, `b`, `a` | the spell colour of the entity, each member from `0.0` to `1.0` |
 | `surface_particle_color` | none | struct `r`, `g`, `b`, `a` | the particle colour of the block under the entity |
 | `surface_particle_texture_coordinate` | none | struct `u`, `v` | the particle texture coordinate of the block under the entity |
+| `surface_particle_texture_size` | none | struct; the documentation does not name the members | the size of the particle texture of the block under the entity |
+| `heartbeat_phase` | none | number | the part of the current heartbeat that has gone; `0.0` with no heartbeat |
+| `heartbeat_interval` | none | number | the time between two heartbeats, in seconds; `0.0` with no heartbeat |
 
 - **Postconditions:**
   1. A vanilla Bedrock resource pack loads with no load error from its queries.
-  2. The pig and the frog use no query of this section. The player uses queries of this section
-     (`client-player-render.md`, CPR-IN-001). Each of them then reads as missing.
+  2. The pig and the frog use no query of this section. The player and the warden use queries of
+     this section (`client-player-render.md`, CPR-IN-001; `client-mob-warden.md`, MWARD-IN-001,
+     item 3). Each of them then reads as missing.
 
 Provenance: `documentation` (bedrock.dev, `/docs/stable/Molang`, the query list); items 1 to 3: `design`. Kind:
 semantic. Confidence: medium.
@@ -828,5 +908,9 @@ semantic. Confidence: medium.
 - The engine variables of MOLQ-VAR-001: the documentation lists no engine variable. A sample of
   each variable in the Bedrock game can confirm the values. Until then, the values of the table
   apply.
+- `swim_amount`: the documentation gives no range and does not state the value of a mob that swims.
+  MOLQ-STATE-005 gives `0.0` for each entity type that is not a player.
+- `attack_time` for a swing of the hand `off`: the documentation names no hand, and the clips of the
+  Bedrock pack move the arm of the main hand. MOLQ-VAR-002 thus gives no swing for the hand `off`.
 - `sleep_rotation`: the documentation does not state the zero direction. MOLQ-ROT-001, item 9,
   gives the values for which the clip of the Bedrock pack puts the head on the pillow.

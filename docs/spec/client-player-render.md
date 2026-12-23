@@ -434,7 +434,7 @@ the missing queries. Kind: semantic. Confidence: medium.
 
 | Variable | Value | Unit | Rate class | Default |
 |----------|-------|------|------------|---------|
-| `attack_time` | the part of the arm swing that has gone; `0.0` when the client keeps no swing | 1 | `entity_frame` | `0.0` |
+| `attack_time` | the part of the arm swing that has gone (MOLQ-VAR-002); `0.0` when the client keeps no swing | 1 | `entity_frame` | `0.0` |
 | `gliding_speed_value` | `player-pose.md`, POSE-REN-007 | 1 | `entity_tick` | `1.0` |
 | `swim_amount` | `player-pose.md`, POSE-REN-006 | 1 | `entity_frame` | `0.0` |
 | `damage_nearby_mobs` | the spin attack is on | 0 or 1 | `entity_tick` | `0.0` |
