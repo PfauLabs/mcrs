@@ -68,14 +68,11 @@ impl FrameError {
     }
 }
 
-pub type CompressedHeader = fn(packet: &[u8], header: &mut HeaderWriter<'_>);
+pub type CompressedHeader = fn(packet: &[u8], header: &mut Vec<u8>);
 
-pub struct HeaderWriter<'a>(&'a mut Vec<u8>);
-
-impl HeaderWriter<'_> {
-    pub fn write(&mut self, bytes: &[u8]) {
-        self.0.extend_from_slice(bytes);
-    }
+pub(crate) struct Compressor {
+    stream: Compress,
+    header: Vec<u8>,
 }
 
 fn deflate(compress: &mut Compress, packet: &[u8], out: &mut Vec<u8>) -> Result<(), FrameError> {
@@ -108,10 +105,10 @@ pub(crate) fn append_frame(
     packet: &[u8],
     threshold: CompressionThreshold,
     header: Option<CompressedHeader>,
-    compress: &mut Option<Compress>,
+    compressor: &mut Option<Compressor>,
 ) -> Result<(), FrameError> {
     let start = out.len();
-    let result = append_frame_at(out, start, packet, threshold, header, compress);
+    let result = append_frame_at(out, start, packet, threshold, header, compressor);
     if result.is_err() {
         out.truncate(start);
     }
@@ -124,7 +121,7 @@ fn append_frame_at(
     packet: &[u8],
     threshold: CompressionThreshold,
     header: Option<CompressedHeader>,
-    compress: &mut Option<Compress>,
+    compressor: &mut Option<Compressor>,
 ) -> Result<(), FrameError> {
     let len = packet.len();
     if len == 0 {
@@ -146,12 +143,16 @@ fn append_frame_at(
     if len > MAX_UNCOMPRESSED_PACKET {
         return Err(FrameError::PacketTooLarge { len });
     }
-    let compress =
-        compress.get_or_insert_with(|| Compress::new(Compression::new(COMPRESSION_LEVEL), true));
-    if let Some(header) = header {
-        header(packet, &mut HeaderWriter(out));
+    let compressor = compressor.get_or_insert_with(|| Compressor {
+        stream: Compress::new(Compression::new(COMPRESSION_LEVEL), true),
+        header: Vec::new(),
+    });
+    if let Some(write_header) = header {
+        compressor.header.clear();
+        write_header(packet, &mut compressor.header);
+        out.extend_from_slice(&compressor.header);
     }
-    deflate(compress, packet, out)?;
+    deflate(&mut compressor.stream, packet, out)?;
     let body = VarInt(len as i32).written_size() + out.len() - start;
     check_body(body)?;
     insert_before_packet(out, start, body_prefix(body, Some(len)));

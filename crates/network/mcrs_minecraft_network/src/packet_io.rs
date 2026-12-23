@@ -1993,7 +1993,7 @@ mod tests {
     #[test]
     fn frame_012_a_shared_packet_and_an_own_packet_get_the_same_header() {
         let header: CompressedHeader =
-            |packet, header| header.write(&(packet.len() as u32).to_be_bytes());
+            |packet, header| header.extend_from_slice(&(packet.len() as u32).to_be_bytes());
         let threshold = CompressionThreshold(256);
         let packet = Bytes::from(vec![5; 1000]);
         let mut encoder = PacketEncoder::with_compressed_header(Some(header));

@@ -1,5 +1,4 @@
 use bytes::{BufMut, Bytes, BytesMut};
-use flate2::Compress;
 use thiserror::Error;
 use tracing::warn;
 
@@ -8,7 +7,7 @@ use std::ops::Range;
 use std::{iter, mem};
 
 use crate::frame::{
-    CompressedHeader, FaultKind, FrameError, TransformFault, Translated, append_frame,
+    CompressedHeader, Compressor, FaultKind, FrameError, TransformFault, Translated, append_frame,
 };
 use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError};
 
@@ -17,7 +16,7 @@ pub struct PacketEncoder {
     compressed_header: Option<CompressedHeader>,
     framed: Vec<u8>,
     sealed: usize,
-    compress: Option<Compress>,
+    compressor: Option<Compressor>,
 }
 
 impl PacketEncoder {
@@ -62,7 +61,7 @@ impl PacketEncoder {
             packet,
             threshold,
             self.compressed_header,
-            &mut self.compress,
+            &mut self.compressor,
         )
     }
 
@@ -87,7 +86,7 @@ impl PacketEncoder {
     }
 
     pub fn release_compressor(&mut self) {
-        self.compress = None;
+        self.compressor = None;
     }
 
     pub fn capacity(&self) -> usize {
@@ -205,9 +204,7 @@ mod tests {
     use std::io::Write;
 
     use super::*;
-    use crate::frame::{
-        FrameError, HeaderWriter, MAX_FRAME_BODY, MAX_UNCOMPRESSED_PACKET, split_frame,
-    };
+    use crate::frame::{FrameError, MAX_FRAME_BODY, MAX_UNCOMPRESSED_PACKET, split_frame};
     use crate::{ConnectionState, PacketDecoder, PacketSide, VarInt};
 
     #[derive(Debug)]
@@ -310,9 +307,9 @@ mod tests {
         }
     }
 
-    fn size_and_last_byte(packet: &[u8], header: &mut HeaderWriter<'_>) {
-        header.write(&(packet.len() as u32).to_be_bytes());
-        header.write(packet.last_chunk::<1>().unwrap());
+    fn size_and_last_byte(packet: &[u8], header: &mut Vec<u8>) {
+        header.extend_from_slice(&(packet.len() as u32).to_be_bytes());
+        header.extend(packet.last());
     }
 
     fn frame_bodies(encoder: &mut PacketEncoder) -> Vec<Bytes> {
@@ -355,7 +352,7 @@ mod tests {
         let threshold = CompressionThreshold(256);
         let mut encoder = PacketEncoder::with_compressed_header(Some(|packet, header| {
             if packet.len() > 300 {
-                header.write(&[0; MAX_FRAME_BODY]);
+                header.resize(MAX_FRAME_BODY, 0);
             }
         }));
         encoder.append_packet(&packet_of(300), threshold).unwrap();

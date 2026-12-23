@@ -2,7 +2,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::frame::{HeaderWriter, TransformSelector};
+use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::{
     ClientboundLoginFinished, LoginCompression, ServerboundHello, ServerboundLoginAcknowledged,
@@ -20,9 +20,9 @@ use crate::connection_limits::with_server;
 const THRESHOLD: i32 = 1;
 const ZLIB: u8 = 0x78;
 
-fn marked_size(packet: &[u8], header: &mut HeaderWriter<'_>) {
-    header.write(b"size");
-    header.write(&(packet.len() as u32).to_le_bytes());
+fn marked_size(packet: &[u8], header: &mut Vec<u8>) {
+    header.extend_from_slice(b"size");
+    header.extend_from_slice(&(packet.len() as u32).to_le_bytes());
 }
 
 async fn receive_marked(io: &mut PacketIo<TcpStream>) {
