@@ -634,7 +634,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
 #[test]
 fn a_packet_carries_the_tick_acknowledged_at_its_arrival_and_no_pong_reaches_the_game() {
     use mcrs_minecraft_engine_bridge::Probes;
-    use mcrs_minecraft_network_server::{PingLimits, PlayPings};
+    use mcrs_minecraft_move_validate::{PingLimits, PlayPings};
 
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");

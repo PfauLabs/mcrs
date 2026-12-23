@@ -2,10 +2,11 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_engine_connection::InboundRateLimit;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network_server::{DisconnectTexts, LoginMode, Upstream, default_favicon};
+use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::Selector;
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};

@@ -3,9 +3,8 @@ use std::time::Duration;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_move_report::Serverbound;
-use mcrs_minecraft_move_validate::{Acknowledged, Action, Checked, MoveGuard, Report};
+use mcrs_minecraft_move_validate::{Action, Checked, MoveGuard, PingLimits, PlayPings, Report};
 use mcrs_minecraft_network::Instant;
-use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 
 use crate::bridge_queue::QueuedPacket;
 
@@ -38,7 +37,7 @@ impl Probes {
     }
 
     pub(crate) fn acknowledged_tick(&self) -> u64 {
-        self.pings.acknowledged_tick()
+        self.pings.acknowledged().tick
     }
 
     pub(crate) fn overdue(&self) -> bool {
@@ -81,10 +80,7 @@ impl Probes {
             return Action::Drop;
         }
         let now = self.since_origin(arrival);
-        let acknowledged = Acknowledged {
-            tick: self.pings.acknowledged_tick(),
-            sent_at: self.pings.acknowledged_sent_at(),
-        };
-        self.guard.serverbound(checked, now, acknowledged, reports)
+        self.guard
+            .serverbound(checked, now, self.pings.acknowledged(), reports)
     }
 }

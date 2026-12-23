@@ -1,6 +1,6 @@
 use crate::status_publisher::{insert_status, refresh_status, status_due};
-use crate::{BridgeTelemetry, InboundRateLimit, ServerSideConnection, TickWake, run_event_loop};
-use crate::{NetworkSet, PreGamePass, add_pre_game_pass};
+use crate::{BridgeTelemetry, InboundRateLimit, LoginMode, ServerSideConnection, run_event_loop};
+use crate::{NetworkSet, PreGamePass, TickWake, add_pre_game_pass};
 use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -10,8 +10,8 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::KeepAliveSource;
 use mcrs_minecraft_network_server::{
-    AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, LoginMode,
-    Upstream, default_favicon, listen,
+    AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, Upstream,
+    default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
@@ -60,6 +60,12 @@ impl Default for NetworkPlugin {
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct BoundAddress(pub SocketAddr);
+
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct WebTransportEndpoint {
+    pub address: SocketAddr,
+    pub certificate_hash: [u8; 32],
+}
 
 #[derive(Resource)]
 pub struct Accepting(watch::Receiver<AcceptOutcomes>);
@@ -131,7 +137,10 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             .in_set(NetworkSet::RefreshStatus),
     );
     if let Some(webtransport) = listening.webtransport {
-        app.insert_resource(webtransport);
+        app.insert_resource(WebTransportEndpoint {
+            address: webtransport.address,
+            certificate_hash: webtransport.certificate_hash,
+        });
     }
 
     let mut pending = Some(listening.accept);

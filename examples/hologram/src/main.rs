@@ -3,8 +3,8 @@ mod hologram_plugin;
 use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;
 use glam::DVec3;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_server::run_server_loop;
-use mcrs_minecraft_network_server::LoginMode;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
 use crate::hologram_plugin::HologramPlugin;

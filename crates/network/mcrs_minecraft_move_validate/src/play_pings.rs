@@ -1,19 +1,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
-pub struct PingLimits {
-    pub max_unanswered: usize,
-}
-
-impl Default for PingLimits {
-    fn default() -> Self {
-        Self {
-            max_unanswered: 2400,
-        }
-    }
-}
+use crate::{Acknowledged, PingLimits};
 
 #[derive(Clone, Copy, Debug, Default)]
 struct SentPing {
@@ -45,13 +33,11 @@ impl PlayPings {
     }
 
     #[must_use]
-    pub fn acknowledged_tick(&self) -> u64 {
-        self.acknowledged.tick
-    }
-
-    #[must_use]
-    pub fn acknowledged_sent_at(&self) -> Duration {
-        self.acknowledged.at
+    pub fn acknowledged(&self) -> Acknowledged {
+        Acknowledged {
+            tick: self.acknowledged.tick,
+            sent_at: self.acknowledged.at,
+        }
     }
 
     pub fn ping(&mut self, now: Duration) -> Option<i32> {
@@ -138,10 +124,12 @@ mod tests {
             let mut pings = pinged(PingLimits::default(), 3);
             let answers: Vec<bool> = ids.iter().map(|&id| pings.answer(id)).collect();
             assert_eq!(answers, expected, "{ids:?}");
-            assert_eq!(pings.acknowledged_tick(), acknowledged, "{ids:?}");
             assert_eq!(
-                pings.acknowledged_sent_at(),
-                seconds(acknowledged),
+                pings.acknowledged(),
+                Acknowledged {
+                    tick: acknowledged,
+                    sent_at: seconds(acknowledged)
+                },
                 "{ids:?}"
             );
         }

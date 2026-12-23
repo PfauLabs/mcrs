@@ -1,7 +1,7 @@
-use crate::forwarding::Forwarding;
+use bevy_ecs::resource::Resource;
+use mcrs_minecraft_network_server::Forwarding;
 
-#[derive(Clone, Debug, Default)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+#[derive(Resource, Clone, Debug, Default)]
 pub enum LoginMode {
     #[default]
     Online,
@@ -10,8 +10,7 @@ pub enum LoginMode {
 }
 
 impl LoginMode {
-    #[must_use]
-    pub fn forwarding(&self) -> Option<&Forwarding> {
+    pub(crate) fn forwarding(&self) -> Option<&Forwarding> {
         match self {
             Self::Forwarded(forwarding) => Some(forwarding),
             Self::Online | Self::Offline => None,

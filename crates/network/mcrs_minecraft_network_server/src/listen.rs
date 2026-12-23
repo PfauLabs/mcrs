@@ -6,7 +6,7 @@ use crate::intent::{AcceptedConnection, DisconnectTexts, IntentSettings};
 use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::upstream::Upstream;
-use crate::webtransport::WebTransportEndpoint;
+use crate::webtransport::WebTransportListening;
 use crate::{lan, webtransport};
 use bytes::Bytes;
 use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource};
@@ -40,7 +40,7 @@ pub struct ListenSettings<S: TransformSelector> {
 
 pub struct Listening<S: TransformSelector> {
     pub address: SocketAddr,
-    pub webtransport: Option<WebTransportEndpoint>,
+    pub webtransport: Option<WebTransportListening>,
     pub connections: Receiver<AcceptedConnection<S::Transform>>,
     pub status: StatusFrames,
     pub outcomes: watch::Receiver<AcceptOutcomes>,

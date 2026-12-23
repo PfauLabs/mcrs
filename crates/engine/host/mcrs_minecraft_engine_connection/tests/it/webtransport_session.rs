@@ -1,7 +1,8 @@
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_connection::WebTransportEndpoint;
 use mcrs_minecraft_engine_connection::{NetworkPlugin, PreGamePass, ServerSideConnection};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network_server::WebTransportEndpoint;
+use mcrs_minecraft_network::{certificate_hash_from_hex, certificate_hash_to_hex};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::status::StatusRequest;
@@ -23,9 +24,11 @@ async fn open_session(
     server: WebTransportEndpoint,
     intent: Intent,
 ) -> anyhow::Result<WebTransportPeer> {
+    let printed = certificate_hash_to_hex(&server.certificate_hash);
+    let certificate_hash = certificate_hash_from_hex(&printed)?;
     let config = ClientConfig::builder()
         .with_bind_default()
-        .with_server_certificate_hashes([Sha256Digest::new(server.certificate_hash)])
+        .with_server_certificate_hashes([Sha256Digest::new(certificate_hash)])
         .build();
     let endpoint = Endpoint::client(config)?;
     let session = endpoint
@@ -55,11 +58,6 @@ fn a_browser_transport_session_drives_a_status_exchange_and_a_login() {
 
     let server = *app.world().resource::<WebTransportEndpoint>();
     assert_ne!(server.address.port(), 0, "the UDP port was not reported");
-    assert_eq!(
-        server.certificate_hash_hex().len(),
-        64,
-        "the certificate hash is not a SHA-256 digest"
-    );
 
     app.update();
 

@@ -5,9 +5,8 @@ use std::time::Duration;
 use glam::DVec3;
 use mcrs_minecraft_move_report::{Look, Move, Serverbound};
 use mcrs_minecraft_move_validate::{
-    Acknowledged, Action, ChangeState, Checked, Finding, MoveGuard, Report, Reports,
+    Action, ChangeState, Checked, Finding, MoveGuard, PingLimits, PlayPings, Report, Reports,
 };
-use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use proptest::prelude::*;
 
 const SERVER_TICK_MS: u64 = 50;
@@ -232,10 +231,7 @@ fn simulate(link: Link) -> Log {
                     log.actions.push(Action::Drop);
                     continue;
                 }
-                let acknowledged = Acknowledged {
-                    tick: pings.acknowledged_tick(),
-                    sent_at: pings.acknowledged_sent_at(),
-                };
+                let acknowledged = pings.acknowledged();
                 let mut reports = Vec::new();
                 let action = guard.serverbound(&checked(packet), now, acknowledged, &mut reports);
                 match (packet, action) {

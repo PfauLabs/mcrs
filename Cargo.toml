@@ -569,6 +569,7 @@ mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_server_settings.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_network_server.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
@@ -589,7 +590,6 @@ bevy_diagnostic = { version = "0.20.1", optional = true }
 [dev-dependencies]
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_client_connection.workspace = true
-mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true

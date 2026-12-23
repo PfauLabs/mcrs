@@ -21,10 +21,9 @@ mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_move_report.workspace = true
-mcrs_minecraft_move_validate.workspace = true
+mcrs_minecraft_move_validate = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_network_server = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true

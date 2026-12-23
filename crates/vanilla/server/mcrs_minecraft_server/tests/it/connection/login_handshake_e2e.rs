@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_bridge::{
     HostAnchorRef, OutboundQueue, bridge_outbound, dispatch_encode,
 };
 use mcrs_minecraft_engine_connection::InboundPacketRate;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
@@ -17,7 +18,6 @@ use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
-use mcrs_minecraft_network_server::LoginMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn build_join_host_app() -> App {

@@ -19,6 +19,7 @@ use mcrs_minecraft_client_jar::{ClientJar, Progress};
 use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
 use mcrs_minecraft_engine_channel::ShutdownRequest;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_metrics::{
@@ -29,7 +30,7 @@ use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, Serv
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network_server::{
-    BungeeCordTrust, Forwarding, ForwardingSecret, GuardTokens, LoginMode, Upstream,
+    BungeeCordTrust, Forwarding, ForwardingSecret, GuardTokens, Upstream,
 };
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;

@@ -2,6 +2,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Mutex;
 
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_login::HasJoinedCall;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
@@ -13,7 +14,7 @@ use mcrs_minecraft_network::join::{
     AccessToken, Join, Joined, OnlineLogin, ServerProfile, join, log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network_server::{LoginMode, Upstream};
+use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;

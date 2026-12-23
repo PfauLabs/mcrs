@@ -64,8 +64,7 @@ order. The hits of the pass apply after the pass, in sorted order. `DamageSet` o
 
 | Crate | Layer | Content |
 |-------|-------|---------|
-| `mcrs_minecraft_network` | 2 | `PlayPings`, `PingLimits` |
-| `mcrs_minecraft_move_validate` | 3, rules | `MoveGuard`, `Acknowledged`, `ChangeState`, `ChangeView` |
+| `mcrs_minecraft_move_validate` | 3, rules | `PlayPings`, `PingLimits`, `MoveGuard`, `Acknowledged`, `ChangeState`, `ChangeView` |
 | `mcrs_minecraft_engine` | 4 | the bridge: pings in the flush, `answer` at arrival, the values on `InboundPlayerPacket`, the order of the dimension input |
 | `mcrs_minecraft_engine_damage` | 4 | `DamageSet` with the packet apply point and the pass apply point |
 | `mcrs_minecraft_vanilla_player_attack` | 5 | the attack, the baseline reach check, the knockback |
