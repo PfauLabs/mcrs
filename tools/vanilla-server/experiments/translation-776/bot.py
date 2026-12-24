@@ -14,13 +14,17 @@ add_entity. With --known-packs the client
 says that it knows each pack that the server offers. Without it, the client knows no pack, and the
 server sends the full body of each registry entry.
 
-The exit code is 1 when the session ends before the bot sent each action, and 2 for an argument that
-the bot does not know.
+The bot prints the fields of each player_position, and the body of each set_passengers and disconnect of
+the play state as hex.
+
+The exit code is 1 when the session ends before SECONDS or before the bot sent each action, and 2 for
+an argument that the bot does not know.
 
 --confirm gives the answer to each player_position. "move" is the default and the answer of the
 vanilla client: the accept, and for protocol 776 or older then move_player_pos_rot. "accept" sends
 the accept alone, "none" sends nothing, "unknown" sends an accept with an id that the server never
-sent, and "twice" sends the accept two times. With --no-loaded the client sends no player_loaded.
+sent, and "twice" sends the accept two times. The bot does not know its position after a move of the
+server, so it gives no answer to a player_position with a relative x, y or z. With --no-loaded the client sends no player_loaded.
 """
 import argparse
 import json
@@ -32,6 +36,7 @@ import uuid
 import zlib
 
 HANDSHAKE, LOGIN, CONFIGURATION, PLAY = 0, 2, 3, 4
+RELATIVE_POSITION, RELATIVE_YAW, RELATIVE_PITCH = 0b111, 1 << 3, 1 << 4
 CONFIRMATIONS = {
     "move": lambda tid: [tid],
     "accept": lambda tid: [tid],
@@ -80,6 +85,7 @@ class Bot:
         self.accept_code_of_conduct = accept_code_of_conduct
         self.confirm = confirm
         self.send_loaded = send_loaded
+        self.yaw = self.pitch = 0.0
         self.sock = socket.create_connection(("127.0.0.1", port))
         self.sock.settimeout(0.05)
         self.buffer = b""
@@ -183,20 +189,30 @@ class Bot:
                 self.send("pong", body)
             elif name == "player_position":
                 tid, pos = read_varint(body, 0)
-                x, y, z, _, _, _, yaw, pitch = struct.unpack_from(">ddddddff", body, pos)
-                position = struct.pack(">dddff", x, y, z, yaw, pitch) if self.protocol >= 777 else b""
-                for accepted in CONFIRMATIONS[self.confirm](tid):
-                    self.send("accept_teleportation", varint(accepted) + position)
-                if self.confirm == "move" and self.protocol < 777:
-                    self.send("move_player_pos_rot", struct.pack(">dddffB", x, y, z, yaw, pitch, 1))
+                x, y, z, _, _, _, yaw, pitch, flags = struct.unpack_from(">ddddddffi", body, pos)
+                print(f"player_position id={tid} position={x} {y} {z} yaw={yaw} pitch={pitch} flags={flags:#x}")
+                self.yaw = yaw + (self.yaw if flags & RELATIVE_YAW else 0.0)
+                pitch += self.pitch if flags & RELATIVE_PITCH else 0.0
+                self.pitch = max(-90.0, min(90.0, pitch))
+                if not flags & RELATIVE_POSITION:
+                    self.answer(tid, struct.pack(">dddff", x, y, z, self.yaw, self.pitch))
                 if not self.loaded:
                     self.loaded = True
                     if self.send_loaded:
                         self.send("player_loaded")
+            elif name == "set_passengers":
+                print(f"set_passengers {body.hex()}")
             elif name == "chunk_batch_finished":
                 self.send("chunk_batch_received", struct.pack(">f", 20.0))
             elif name == "disconnect":
+                print(f"disconnect {body.hex()}")
                 raise EOFError
+
+    def answer(self, teleport, placement):
+        for accepted in CONFIRMATIONS[self.confirm](teleport):
+            self.send("accept_teleportation", varint(accepted) + (placement if self.protocol >= 777 else b""))
+        if self.confirm == "move" and self.protocol < 777:
+            self.send("move_player_pos_rot", placement + b"\x01")
 
     def run(self, seconds, actions, known_packs):
         self.send("intention", varint(self.protocol) + string("localhost") + struct.pack(">H", 25565) + varint(2))
@@ -204,6 +220,7 @@ class Bot:
         offline = uuid.uuid3(uuid.NAMESPACE_DNS, "OfflinePlayer:" + self.name).bytes
         self.send("hello", string(self.name) + offline)
         pending = list(actions)
+        ended = False
         try:
             while True:
                 for packet in self.receive():
@@ -222,10 +239,10 @@ class Bot:
                 if self.play_start is None and time.monotonic() - self.start > seconds:
                     break
         except (EOFError, ConnectionError):
-            pass
+            ended = True
         self.out.close()
         self.sock.close()
-        return pending
+        return ended, pending
 
 
 def main():
@@ -239,7 +256,7 @@ def main():
     parser.add_argument("--confirm", choices=CONFIRMATIONS, default="move")
     for flag in ("--known-packs", "--no-accept", "--no-loaded"):
         parser.add_argument(flag, action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
     actions = []
     if args.actions:
         for line in open(args.actions):
@@ -249,10 +266,15 @@ def main():
         actions.sort(key=lambda a: a[0])
     bot = Bot(args.port, args.protocol, json.load(open(args.packets)), args.out, args.name,
               not args.no_accept, args.confirm, not args.no_loaded)
-    unsent = bot.run(args.seconds, actions, args.known_packs)
+    ended, unsent = bot.run(args.seconds, actions, args.known_packs)
+    problems = []
+    if ended:
+        problems.append(f"the session ended before {args.seconds} seconds")
     if unsent:
-        lines = "\n".join(f"{at} {name}" for at, name, _ in unsent)
-        sys.exit(f"the session ended before the bot sent these actions:\n{lines}")
+        problems.append("the bot did not send these actions:")
+        problems += [f"{at} {name}" for at, name, _ in unsent]
+    if problems:
+        sys.exit("\n".join(problems))
 
 
 if __name__ == "__main__":

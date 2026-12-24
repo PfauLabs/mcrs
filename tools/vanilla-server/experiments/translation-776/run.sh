@@ -6,6 +6,7 @@ caller=$PWD
 release=$1 commands=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 out=$(mkdir -p "$3" && cd "$3" && pwd)
 shift 3
+[ -z "${CLIENT_INPUT:-}" ] || [ $# = 0 ] || { echo "the vanilla client of CLIENT_INPUT takes no argument of the bot: $*" >&2; exit 2; }
 [ "${MINECRAFT_EULA:-}" = true ] || { echo "set MINECRAFT_EULA=true" >&2; exit 3; }
 case "$release" in 1.21.4) protocol=769 ;; 1.21.5) protocol=770 ;; 1.21.6) protocol=771 ;; 1.21.7 | 1.21.8) protocol=772 ;; 1.21.9 | 1.21.10) protocol=773 ;; 1.21.11) protocol=774 ;; 26.1 | 26.1.1 | 26.1.2) protocol=775 ;; 26.2) protocol=776 ;; 26.3) protocol=777 ;; 26.4) protocol=778 ;; *) echo "release 1.21.4 to 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3 or 26.4" >&2; exit 2 ;; esac
 port=${BOT_PORT:-25630}
