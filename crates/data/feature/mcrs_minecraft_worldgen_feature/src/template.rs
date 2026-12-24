@@ -89,17 +89,47 @@ pub struct ResolvedState {
     pub orientation: Option<(Direction, Direction)>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FrozenBlock {
     pub pos: [u16; 3],
     pub state: VoxelId,
-    pub nbt: Option<NbtCompound>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FrozenPalette {
+    blocks: Box<[FrozenBlock]>,
+    nbt: Box<[NbtCompound]>,
+}
+
+impl FrozenPalette {
+    #[must_use]
+    pub fn new(
+        plain: impl IntoIterator<Item = FrozenBlock>,
+        with_nbt: impl IntoIterator<Item = (FrozenBlock, NbtCompound)>,
+    ) -> Self {
+        let (tail, nbt): (Vec<_>, Vec<_>) = with_nbt.into_iter().unzip();
+        Self {
+            blocks: plain.into_iter().chain(tail).collect(),
+            nbt: nbt.into_boxed_slice(),
+        }
+    }
+
+    #[must_use]
+    pub fn blocks(&self) -> &[FrozenBlock] {
+        &self.blocks
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (FrozenBlock, Option<&NbtCompound>)> {
+        let plain = self.blocks.len().saturating_sub(self.nbt.len());
+        let nbt = std::iter::repeat_n(None, plain).chain(self.nbt.iter().map(Some));
+        self.blocks.iter().copied().zip(nbt)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrozenTemplate {
     pub size: [u16; 3],
-    pub palettes: Vec<Box<[FrozenBlock]>>,
+    pub palettes: Vec<FrozenPalette>,
     pub entities: Vec<FrozenEntity>,
 }
 
@@ -425,7 +455,8 @@ impl Template {
                 .collect::<Result<Vec<_>, _>>()?;
             resolved.push(states);
         }
-        let blocks = self.frozen_positions(id, size, expected)?;
+        let mut blocks = self.frozen_positions(id, size, expected)?;
+        blocks.sort_by_key(|&(pos, ..)| (pos[1], pos[0], pos[2]));
 
         let entities = self.frozen_entities(id)?;
 
@@ -440,23 +471,24 @@ impl Template {
                 let Some(&(entry, resolved)) = states.get(state) else {
                     continue;
                 };
-                let list = if nbt.is_some() {
-                    &mut with_nbt
-                } else if resolved.full_block {
-                    &mut full
-                } else {
-                    &mut other
-                };
-                list.push((pos, entry, resolved, nbt));
-            }
-            let mut ordered = Vec::with_capacity(blocks.len());
-            for mut list in [full, other, with_nbt] {
-                list.sort_by_key(|&(pos, ..)| (pos[1], pos[0], pos[2]));
-                ordered.extend(list);
+                match nbt {
+                    Some(nbt) => with_nbt.push((pos, entry, resolved, nbt)),
+                    None if resolved.full_block => full.push((pos, entry, resolved)),
+                    None => other.push((pos, entry, resolved)),
+                }
             }
             let mut palette_jigsaws = Vec::new();
             let mut palette_markers = Vec::new();
-            for &(pos, entry, resolved, nbt) in &ordered {
+            let plain = full.iter().chain(&other);
+            let ordered = plain
+                .clone()
+                .map(|&(pos, entry, resolved)| (pos, entry, resolved, None))
+                .chain(
+                    with_nbt
+                        .iter()
+                        .map(|&(pos, entry, resolved, nbt)| (pos, entry, resolved, Some(nbt))),
+                );
+            for (pos, entry, resolved, nbt) in ordered {
                 if entry.id.as_str() == Block::StructureBlock.as_static_str() {
                     let marker = nbt.map(|nbt| data_marker(id, pos, nbt)).transpose()?;
                     palette_markers.extend(marker.flatten());
@@ -464,16 +496,16 @@ impl Template {
                     palette_jigsaws.push(jigsaw_block(id, pos, resolved, nbt, resolve)?);
                 }
             }
-            frozen.push(
-                ordered
-                    .into_iter()
-                    .map(|(pos, _, resolved, nbt)| FrozenBlock {
-                        pos,
-                        state: resolved.id,
-                        nbt: nbt.cloned(),
-                    })
-                    .collect(),
-            );
+            let block = |pos, resolved: &ResolvedState| FrozenBlock {
+                pos,
+                state: resolved.id,
+            };
+            frozen.push(FrozenPalette::new(
+                plain.map(|(pos, _, resolved)| block(*pos, resolved)),
+                with_nbt
+                    .iter()
+                    .map(|&(pos, _, ref resolved, nbt)| (block(pos, resolved), nbt.clone())),
+            ));
             jigsaws.push(palette_jigsaws);
             markers.push(palette_markers);
         }
@@ -885,7 +917,7 @@ mod tests {
         assert_eq!(frozen.size, [2, 2, 2]);
         assert_eq!(manifest.size, [2, 2, 2]);
         assert!(manifest.jigsaws == vec![vec![]]);
-        let order: Vec<[u16; 3]> = frozen.palettes[0].iter().map(|b| b.pos).collect();
+        let order: Vec<[u16; 3]> = frozen.palettes[0].blocks().iter().map(|b| b.pos).collect();
         assert_eq!(
             order,
             [
@@ -899,9 +931,10 @@ mod tests {
                 [1, 0, 0]
             ]
         );
-        assert_eq!(frozen.palettes[0][7].nbt, Some(NbtCompound::new()));
+        let last = frozen.palettes[0].iter().nth(7).and_then(|(_, nbt)| nbt);
+        assert_eq!(last, Some(&NbtCompound::new()));
         assert_eq!(
-            frozen.palettes[0][0].state,
+            frozen.palettes[0].blocks()[0].state,
             resolve(&state("minecraft:oak_planks", &[])).unwrap().id
         );
     }
@@ -926,8 +959,9 @@ mod tests {
             )
         };
         let (frozen, _) = t.freeze(&id(), &resolve).unwrap();
-        let order =
-            |p: usize| -> Vec<[u16; 3]> { frozen.palettes[p].iter().map(|b| b.pos).collect() };
+        let order = |p: usize| -> Vec<[u16; 3]> {
+            frozen.palettes[p].blocks().iter().map(|b| b.pos).collect()
+        };
         assert_eq!(order(0), [[1, 0, 0], [0, 0, 0]]);
         assert_eq!(order(1), [[0, 0, 0], [1, 0, 0]]);
     }

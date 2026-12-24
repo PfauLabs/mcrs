@@ -46,7 +46,6 @@ pub fn corpus_features() -> &'static LoadedFeatures {
                     templates.entry(id.clone()).or_insert_with(|| {
                         crate::structures::template_file(id)
                             .unwrap_or_else(|| panic!("{id}: the template is not shipped"))
-                            .into_owned()
                     });
                 }
             });

@@ -714,10 +714,10 @@ pub fn place_template<W: WorldGenVolume>(
     site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
 ) -> bool {
-    let Some(blocks) = p.template.palettes.get(p.palette) else {
+    let Some(palette) = p.template.palettes.get(p.palette) else {
         return false;
     };
-    if blocks.is_empty() || p.template.size.contains(&0) {
+    if palette.blocks().is_empty() || p.template.size.contains(&0) {
         return false;
     }
     let inside = |pos: IVec3| p.clip.is_none_or(|clip| clip.is_inside(pos.into()));
@@ -726,8 +726,8 @@ pub fn place_template<W: WorldGenVolume>(
         .iter()
         .any(|p| matches!(p, CompiledProcessor::Capped { .. }));
 
-    let mut processed = Vec::with_capacity(blocks.len());
-    for block in blocks {
+    let mut processed = Vec::with_capacity(palette.blocks().len());
+    for (block, nbt) in palette.iter() {
         let template_pos = IVec3::from(block.pos.map(i32::from));
         let world_pos = transform(template_pos, p.mirror, p.rotation, p.pivot) + p.position;
         if !whole_piece && !inside(world_pos) {
@@ -737,7 +737,7 @@ pub fn place_template<W: WorldGenVolume>(
             world_pos,
             template_pos,
             state: block.state,
-            nbt: block.nbt.clone(),
+            nbt: nbt.cloned(),
         };
         if p.chain
             .iter()
@@ -864,7 +864,7 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{
         BlockLayout, BoxRegion, DeniedAccesses, PropertyLayout, mask_of,
     };
-    use mcrs_minecraft_worldgen_feature::template::FrozenBlock;
+    use mcrs_minecraft_worldgen_feature::template::{FrozenBlock, FrozenPalette};
 
     const AIR: VoxelId = VoxelId(0);
     const STRUCTURE_BLOCK: VoxelId = VoxelId(1);
@@ -931,8 +931,8 @@ mod tests {
             air_states: mask_of([AIR.0]),
             water: WATER,
             water_states: mask_of([WATER.0]),
-            water_source: Arc::new(any_source.clone()),
-            any_source_fluid: Arc::new(any_source),
+            water_source: any_source.clone().into(),
+            any_source_fluid: any_source.into(),
             has_block_entity: mask_of([STONE.0, JIGSAW.0]),
             block_of_state: block_of_state.into(),
             layouts: layouts.into(),
@@ -962,21 +962,17 @@ mod tests {
     }
 
     fn block(pos: [u16; 3], state: VoxelId) -> FrozenBlock {
-        FrozenBlock {
-            pos,
-            state,
-            nbt: None,
-        }
+        FrozenBlock { pos, state }
     }
 
-    fn with_nbt(pos: [u16; 3], state: VoxelId, id: &str) -> FrozenBlock {
+    fn plain(blocks: impl IntoIterator<Item = FrozenBlock>) -> FrozenPalette {
+        FrozenPalette::new(blocks, [])
+    }
+
+    fn with_nbt(pos: [u16; 3], state: VoxelId, id: &str) -> (FrozenBlock, NbtCompound) {
         let mut nbt = NbtCompound::default();
         nbt.put_string("id", id.to_owned());
-        FrozenBlock {
-            pos,
-            state,
-            nbt: Some(nbt),
-        }
+        (block(pos, state), nbt)
     }
 
     fn template() -> FrozenTemplate {
@@ -988,17 +984,12 @@ mod tests {
         }
         blocks.push(block([0, 1, 0], AIR));
         blocks.push(block([1, 1, 1], STONE));
-        let mut chest = with_nbt([2, 1, 2], STONE, "minecraft:chest");
-        chest
-            .nbt
-            .as_mut()
-            .unwrap()
-            .put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
-        blocks.push(chest);
+        let (chest, mut nbt) = with_nbt([2, 1, 2], STONE, "minecraft:chest");
+        nbt.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
         FrozenTemplate {
             entities: vec![],
             size: [3, 2, 3],
-            palettes: vec![blocks.into_boxed_slice()],
+            palettes: vec![FrozenPalette::new(blocks, [(chest, nbt)])],
         }
     }
 
@@ -1139,23 +1130,19 @@ mod tests {
         let mut template = template();
         let mut jigsaw = with_nbt([1, 1, 1], JIGSAW, "minecraft:jigsaw");
         jigsaw
-            .nbt
-            .as_mut()
-            .unwrap()
+            .1
             .put_string("final_state", "minecraft:stone".to_owned());
         let mut void = with_nbt([0, 1, 0], JIGSAW, "minecraft:jigsaw");
-        void.nbt
-            .as_mut()
-            .unwrap()
+        void.1
             .put_string("final_state", "minecraft:structure_void".to_owned());
-        template.palettes[0] = vec![
-            block([0, 0, 0], AIR),
-            block([1, 0, 0], STRUCTURE_BLOCK),
-            void,
-            jigsaw,
-            block([2, 1, 2], DIRT),
-        ]
-        .into_boxed_slice();
+        template.palettes[0] = FrozenPalette::new(
+            [
+                block([0, 0, 0], AIR),
+                block([1, 0, 0], STRUCTURE_BLOCK),
+                block([2, 1, 2], DIRT),
+            ],
+            [void, jigsaw],
+        );
         let jigsaws = vec![
             JigsawBlock {
                 pos: [1, 1, 1],
@@ -1179,8 +1166,8 @@ mod tests {
         assert_eq!(
             region.writes,
             vec![
-                (BlockPos::new(5, 6, 5), STONE),
-                (BlockPos::new(6, 6, 6), DIRT)
+                (BlockPos::new(6, 6, 6), DIRT),
+                (BlockPos::new(5, 6, 5), STONE)
             ]
         );
         assert!(entities.is_empty(), "a replaced jigsaw keeps no nbt");
@@ -1219,7 +1206,7 @@ mod tests {
         );
 
         let mut bare = template.clone();
-        bare.palettes[0] = vec![with_nbt([2, 1, 2], STONE, "minecraft:chest")].into_boxed_slice();
+        bare.palettes[0] = FrozenPalette::new([], [with_nbt([2, 1, 2], STONE, "minecraft:chest")]);
         let (_, entities, mut rng, _) = place(&placement(&bare, &chain, Rotation::None, None));
         let mut replay = WorldgenRandom::new(7);
         replay.next_i64();
@@ -1232,7 +1219,7 @@ mod tests {
     #[test]
     fn append_loot_seeds_from_the_positional_random_and_names_the_entity() {
         let mut template = template();
-        template.palettes[0] = vec![block([1, 1, 1], DIRT)].into_boxed_slice();
+        template.palettes[0] = plain([block([1, 1, 1], DIRT)]);
         let chain = vec![rule(
             Rule::MatchingStates(mask_of([DIRT.0])),
             STONE,
@@ -1270,7 +1257,7 @@ mod tests {
 
         let mut rng = LegacyRandom::new(0x5EED).fork_at(IVec3::new(4, 5, 4));
         let order = shuffled(
-            &(0..template.palettes[0].len()).collect::<Vec<_>>(),
+            &(0..template.palettes[0].blocks().len()).collect::<Vec<_>>(),
             &mut rng,
         );
         let expected: Vec<BlockPos> = order
@@ -1278,7 +1265,7 @@ mod tests {
             .filter(|i| *i < 9)
             .take(2)
             .map(|i| {
-                let b = &template.palettes[0][i];
+                let b = &template.palettes[0].blocks()[i];
                 BlockPos::from(IVec3::from(b.pos.map(i32::from)) + IVec3::new(4, 5, 4))
             })
             .collect();
@@ -1307,9 +1294,7 @@ mod tests {
         let template = FrozenTemplate {
             entities: vec![],
             size: [2, 1, 1],
-            palettes: vec![
-                vec![block([0, 0, 0], fence), block([1, 0, 0], fence)].into_boxed_slice(),
-            ],
+            palettes: vec![plain([block([0, 0, 0], fence), block([1, 0, 0], fence)])],
         };
         let chain = vec![];
         let mut p = placement(&template, &chain, Rotation::None, None);
@@ -1348,14 +1333,11 @@ mod tests {
         let template = FrozenTemplate {
             entities: vec![],
             size: [4, 1, 1],
-            palettes: vec![
-                vec![
-                    block([0, 0, 0], WATER),
-                    block([1, 0, 0], fence),
-                    block([3, 0, 0], candle),
-                ]
-                .into_boxed_slice(),
-            ],
+            palettes: vec![plain([
+                block([0, 0, 0], WATER),
+                block([1, 0, 0], fence),
+                block([3, 0, 0], candle),
+            ])],
         };
         let chain = vec![];
         let mut p = placement(&template, &chain, Rotation::None, None);
@@ -1380,7 +1362,7 @@ mod tests {
         let template = FrozenTemplate {
             entities: vec![],
             size: [1, 1, 1],
-            palettes: vec![vec![block([0, 0, 0], slab)].into_boxed_slice()],
+            palettes: vec![plain([block([0, 0, 0], slab)])],
         };
         let chain = vec![];
         let mut p = placement(&template, &chain, Rotation::None, None);
@@ -1449,6 +1431,7 @@ mod tests {
         p.pivot = IVec3::new(1, 0, 1);
         let (region, ..) = place(&p);
         let expected: Vec<(BlockPos, VoxelId)> = template.palettes[0]
+            .blocks()
             .iter()
             .map(|b| {
                 let pos = transform(
@@ -1482,7 +1465,7 @@ mod tests {
             &mut Vec::new(),
         );
         assert_eq!(region.voxel_in_area(BlockPos::new(4, 5, 4)), STONE);
-        assert_eq!(region.writes.len(), template.palettes[0].len() - 1);
+        assert_eq!(region.writes.len(), template.palettes[0].blocks().len() - 1);
     }
 
     #[test]

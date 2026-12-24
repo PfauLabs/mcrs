@@ -63,15 +63,16 @@ pub fn replaceable_by_structures(
     blocks: &impl BlockResolver,
     world: &WorldStates,
 ) -> Result<StateMask, FeatureCompileError> {
-    let mut mask = fixedbitset::FixedBitSet::clone(&world.air_states);
-    mask.union_with(&world.water_states);
-    mask.union_with(&world.lava_states);
     let plants = block_mask(
         blocks,
         &[Block::GlowLichen, Block::Seagrass, Block::TallSeagrass],
     )?;
-    mask.union_with(&plants);
-    Ok(mask.into())
+    Ok(StateMask::union([
+        &world.air_states,
+        &world.water_states,
+        &world.lava_states,
+        &plants,
+    ]))
 }
 
 pub struct PieceCanvas<'a, W: WorldGenVolume, R = WorldgenRandom> {

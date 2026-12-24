@@ -5,8 +5,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::corpus_registries;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 
-use std::borrow::Cow;
-
 use std::collections::BTreeMap;
 
 use std::collections::BTreeSet;
@@ -350,12 +348,19 @@ fn try_freeze_with(
     let sets = parse::<StructureSet>(sets)?;
     let structures = parse::<Structure>(structures)?;
     let pools = parse::<TemplatePool>(pools)?;
-    let template = |id: &ResourceLocationBuf| template(id).map(Cow::Owned);
+    let placed = structures.keys().cloned().collect();
+    let templates = |names: &BTreeSet<ResourceLocationBuf>| {
+        names
+            .iter()
+            .filter_map(|id| Some((id.clone(), template(id)?)))
+            .collect()
+    };
     Ok(freeze(&StructureInputs {
         sets: &sets,
         structures: &structures,
         pools: &pools,
-        template: &template,
+        placed: &placed,
+        templates: &templates,
         resolve: &resolve,
         registries: test_registries(),
         variants: &VariantInputs::default(),
@@ -377,6 +382,13 @@ const EMPTY_POOL: &str = r#"{"elements": [], "fallback": "minecraft:empty"}"#;
 
 fn jigsaw(extra: &str) -> String {
     jigsaw_reaching(80, extra)
+}
+
+fn jigsaw_from(pool: &str) -> String {
+    jigsaw("").replace(
+        r#""start_pool": "minecraft:empty""#,
+        &format!(r#""start_pool": "{pool}""#),
+    )
 }
 
 fn jigsaw_reaching(max_distance_from_center: i32, extra: &str) -> String {
@@ -432,7 +444,11 @@ fn every_dangling_id_is_named() -> Checked {
         "minecraft:s: names the template pool minecraft:empty, which is not loaded"
     );
     assert_eq!(
-        check(&[], &[], &[("minecraft:p", EMPTY_POOL)])?,
+        check(
+            &[],
+            &[("minecraft:s", &jigsaw_from("minecraft:p"))],
+            &[("minecraft:p", EMPTY_POOL)]
+        )?,
         "minecraft:p: names the template pool minecraft:empty, which is not loaded"
     );
     let alias = r#", "pool_aliases": [{"type": "minecraft:direct", "alias": "minecraft:x", "target": "minecraft:gone"}]"#;
@@ -480,9 +496,13 @@ fn a_pool_naming_no_loaded_template_places_an_empty_one() {
     let pool = r#"{"fallback": "minecraft:p", "elements": [{"weight": 2, "element": {
         "element_type": "minecraft:single_pool_element", "location": "minecraft:gone",
         "processors": "minecraft:empty", "projection": "rigid"}}]}"#;
-    let frozen = try_freeze(&[], &[], &[("minecraft:p", pool)])
-        .expect("the pool parses")
-        .unwrap();
+    let frozen = try_freeze(
+        &[],
+        &[("minecraft:s", &jigsaw_from("minecraft:p"))],
+        &[("minecraft:p", pool)],
+    )
+    .expect("the pool parses")
+    .unwrap();
     assert_eq!(frozen.templates.len(), 1);
     assert_eq!(frozen.pools[0].expanded.len(), 2);
     assert_eq!(frozen.pools[0].max_size, 2);
@@ -494,9 +514,13 @@ fn a_list_imposes_its_projection_on_every_member() {
         "element_type": "minecraft:list_pool_element", "projection": "terrain_matching", "elements": [{
             "element_type": "minecraft:single_pool_element", "location": "minecraft:gone",
             "processors": "minecraft:empty", "projection": "rigid"}]}}]}"#;
-    let frozen = try_freeze(&[], &[], &[("minecraft:p", pool)])
-        .expect("the pool parses")
-        .unwrap();
+    let frozen = try_freeze(
+        &[],
+        &[("minecraft:s", &jigsaw_from("minecraft:p"))],
+        &[("minecraft:p", pool)],
+    )
+    .expect("the pool parses")
+    .unwrap();
     let FrozenElement::List { elements, .. } =
         &frozen.elements[frozen.pools[0].expanded[0].0 as usize]
     else {

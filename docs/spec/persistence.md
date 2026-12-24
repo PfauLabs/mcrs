@@ -457,8 +457,9 @@ For a new world, the server writes these files before its first tick:
 
 1. When `world_gen_settings.dat` is missing, the server writes it with the seed of its plugin
    configuration, the dimensions that the plugin gives or the dimensions of the world preset of
-   the plugin, `generate_structures` 1 and `bonus_chest` 0. A configuration with no seed gives a
-   random `i64`.
+   the plugin, `generate_structures` and `bonus_chest` 0. `generate_structures` is 0 when the
+   plugin configuration turns the structures off, and 1 in each other case. A configuration with
+   no seed gives a random `i64`.
 2. Then the server writes `level.dat` with these keys:
    - `LevelName`: the folder id of the save directory;
    - `GameType`: the default game mode of the plugin configuration, or creative when the
