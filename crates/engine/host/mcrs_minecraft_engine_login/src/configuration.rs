@@ -17,8 +17,8 @@ use bevy_ecs::system::{EntityCommands, Local, Res};
 use bevy_ecs::world::{EntityWorldMut, World};
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection, send_to_connection};
-use mcrs_minecraft_engine_bus::{DisconnectCause, PacketPayload};
+use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
+use mcrs_minecraft_engine_bus::{DisconnectCause, PacketPayload, to};
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{
     NotOffered, OfferResourcePacks, ResourcePackAnswered, ResourcePackNotOffered, ResourcePackOffer,
@@ -29,7 +29,7 @@ use mcrs_minecraft_engine_connection::{
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks};
-use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
+use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::common::Brand;
@@ -340,9 +340,22 @@ fn offer_pack(world: &mut World, connection: Entity, pack: ResourcePackPush) {
         return;
     }
     let push = PacketPayload::ResourcePackPush(clientbound::ClientboundResourcePackPush(pack));
-    if !send_to_connection(world, connection, push) {
-        report_not_offered(world, connection, id, NotOffered::NoOpenStep);
+    match session_in_game(world, connection) {
+        Some(session) => {
+            world.write_message(to(session, push));
+        }
+        None => report_not_offered(world, connection, id, NotOffered::NoOpenStep),
     }
+}
+
+fn session_in_game(world: &World, connection: Entity) -> Option<PlayerSession> {
+    if world.get::<ConnectionState>(connection) != Some(&ConnectionState::Game) {
+        return None;
+    }
+    let &HostAnchorRef(anchor) = world.get(connection)?;
+    world.get::<SessionPlacement>(anchor)?.place().attached()?;
+    let &Session(session) = world.get(anchor)?;
+    Some(session)
 }
 
 fn report_not_offered(world: &mut World, connection: Entity, id: Uuid, reason: NotOffered) {

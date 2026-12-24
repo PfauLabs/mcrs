@@ -224,29 +224,38 @@ fn offer_mirror(answer: On<ResourcePackAnswered>, mut commands: Commands) {
 
 ### Как менять паки в игре
 
-`offer_resource_pack` работает и в игре, ответа сервер при этом не ждет. Чтобы убрать пак, отправьте `PacketPayload::ResourcePackPop` из `mcrs_minecraft_engine_bus`. С `id: None` он убирает все паки. В главном приложении пакет игроку одного соединения отправляет `ConnectionCommandsExt` из `mcrs_minecraft_engine_bridge`:
+`offer_resource_pack` работает и в игре, ответа сервер при этом не ждет. Чтобы убрать пак, отправьте `PacketPayload::ResourcePackPop` из `mcrs_minecraft_engine_bus`. С `id: None` он убирает все паки. `ResourcePackAnswered` называет соединение, а его `HostAnchorRef` ведет к сессии, которую принимает `to`:
 
 ```rust
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
-use bevy_ecs::system::Commands;
-use mcrs_minecraft_engine_bridge::ConnectionCommandsExt;
-use mcrs_minecraft_engine_bus::PacketPayload;
+use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_bridge::HostAnchorRef;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_connection::server_side_connection_event::ResourcePackAnswered;
+use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::ResourcePackPop;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundResourcePackPop;
 
-fn remove_the_others(answer: On<ResourcePackAnswered>, mut commands: Commands) {
-    if answer.state == ConnectionState::Game && answer.status.is_final() {
+fn remove_the_others(
+    answer: On<ResourcePackAnswered>,
+    connections: Query<&HostAnchorRef>,
+    sessions: Query<&Session>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+) {
+    if answer.state == ConnectionState::Game
+        && answer.status.is_final()
+        && let Ok(&HostAnchorRef(anchor)) = connections.get(answer.entity)
+        && let Ok(&Session(session)) = sessions.get(anchor)
+    {
         let pop = ClientboundResourcePackPop(ResourcePackPop { id: None });
-        commands
-            .entity(answer.entity)
-            .send_packet(PacketPayload::ResourcePackPop(pop));
+        packets.write(to(session, PacketPayload::ResourcePackPop(pop)));
     }
 }
 ```
 
-Не обращайтесь из главного приложения к одному игроку через `to` или `PacketTarget::SinglePlayer`: в таком пакете нет эпохи сессии, и мост его отбросит. `to_target` подходит для `AllPlayers`, `AllInDim` и `PlayerSet`. Мир измерения адресует пакет одному игроку через `to`. `ResourcePackAnswered` срабатывает только в главном приложении. В мире измерения наблюдайте за `Received<ServerboundResourcePack>`: это событие несет сущность игрока.
+`to` доходит только до игрока, который уже в мире, подробнее в разделе [Отправка сообщения игроку](#отправка-сообщения-игроку). Нескольким игрокам пакет отправляет `to_target` с `AllPlayers`, `AllInDim` или `PlayerSet`. `ResourcePackAnswered` срабатывает только в главном приложении. В мире измерения наблюдайте за `Received<ServerboundResourcePack>`: это событие несет сущность игрока.
 
 Клиент mcrs пока не отвечает на предложение, поэтому на сервере с ресурспаком он останется в конфигурации. Правила лежат в `docs/spec/resource-pack-offer.md`.
 

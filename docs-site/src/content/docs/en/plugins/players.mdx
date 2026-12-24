@@ -304,29 +304,38 @@ An id in `awaited` keeps the player in the configuration until the plugin offers
 
 ### Change the packs in the game
 
-`offer_resource_pack` also works in the game, and the server does not wait for the answer. To remove a pack, send `PacketPayload::ResourcePackPop` of `mcrs_minecraft_engine_bus`. A pop with `id: None` removes each pack. In the host app, `ConnectionCommandsExt` of `mcrs_minecraft_engine_bridge` sends a packet to the player of one connection:
+`offer_resource_pack` also works in the game, and the server does not wait for the answer. To remove a pack, send `PacketPayload::ResourcePackPop` of `mcrs_minecraft_engine_bus`. A pop with `id: None` removes each pack. `ResourcePackAnswered` names the connection, and its `HostAnchorRef` leads to the session that `to` takes:
 
 ```rust
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
-use bevy_ecs::system::Commands;
-use mcrs_minecraft_engine_bridge::ConnectionCommandsExt;
-use mcrs_minecraft_engine_bus::PacketPayload;
+use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_bridge::HostAnchorRef;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_connection::server_side_connection_event::ResourcePackAnswered;
+use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::ResourcePackPop;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundResourcePackPop;
 
-fn remove_the_others(answer: On<ResourcePackAnswered>, mut commands: Commands) {
-    if answer.state == ConnectionState::Game && answer.status.is_final() {
+fn remove_the_others(
+    answer: On<ResourcePackAnswered>,
+    connections: Query<&HostAnchorRef>,
+    sessions: Query<&Session>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+) {
+    if answer.state == ConnectionState::Game
+        && answer.status.is_final()
+        && let Ok(&HostAnchorRef(anchor)) = connections.get(answer.entity)
+        && let Ok(&Session(session)) = sessions.get(anchor)
+    {
         let pop = ClientboundResourcePackPop(ResourcePackPop { id: None });
-        commands
-            .entity(answer.entity)
-            .send_packet(PacketPayload::ResourcePackPop(pop));
+        packets.write(to(session, PacketPayload::ResourcePackPop(pop)));
     }
 }
 ```
 
-Do not address one player from the host app with `to` or with `PacketTarget::SinglePlayer`: the packet then names no epoch of the session, and the bridge drops it. `to_target` is for `AllPlayers`, `AllInDim` and `PlayerSet`. A dimension world addresses one player with `to`. `ResourcePackAnswered` fires only in the host app. In a dimension world, observe `Received<ServerboundResourcePack>`, which carries the player entity.
+`to` reaches only a player who is in the world, see [Send a message to a player](#send-a-message-to-a-player). For more players, use `to_target` with `AllPlayers`, `AllInDim` or `PlayerSet`. `ResourcePackAnswered` fires only in the host app. In a dimension world, observe `Received<ServerboundResourcePack>`, which carries the player entity.
 
 The client of mcrs does not answer an offer yet, so it stays in the configuration on a server that offers a pack. The rules are in `docs/spec/resource-pack-offer.md`.
 

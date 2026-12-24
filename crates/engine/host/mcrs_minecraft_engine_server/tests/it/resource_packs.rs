@@ -11,9 +11,9 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Query, Res};
-use mcrs_minecraft_engine_bridge::ConnectionCommandsExt;
+use mcrs_minecraft_engine_bridge::HostAnchorRef;
 use mcrs_minecraft_engine_bus::{
-    DisconnectCause, OutboundPlayerPacket, PacketPayload, PacketTarget, to_target,
+    DisconnectCause, OutboundPlayerPacket, PacketPayload, PacketTarget, to, to_target,
 };
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{
@@ -21,6 +21,7 @@ use mcrs_minecraft_engine_connection::server_side_connection_event::{
 };
 use mcrs_minecraft_engine_login::ResourcePackCommandsExt;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::join::{Configuration, VanillaPack};
 use mcrs_minecraft_network::packet_io::PacketIo;
@@ -306,15 +307,24 @@ fn rpo_play_001_a_plugin_pushes_and_pops_a_pack_in_play_and_gets_the_answer() {
     let mut app = app();
     let (sender, answers) = channel();
     app.add_observer(record_answers(sender));
-    app.add_observer(|answer: On<ResourcePackAnswered>, mut commands: Commands| {
-        if answer.id == SEASON {
-            let pop = clientbound::ClientboundResourcePackPop(ResourcePackPop { id: Some(SEASON) });
-            commands
-                .entity(answer.entity)
-                .send_packet(PacketPayload::ResourcePackPop(pop))
-                .offer_resource_pack(pack(SOUNDS, "https://example.com/mirror"));
-        }
-    });
+    app.add_observer(
+        |answer: On<ResourcePackAnswered>,
+         connections: Query<&HostAnchorRef>,
+         sessions: Query<&Session>,
+         mut packets: MessageWriter<OutboundPlayerPacket>,
+         mut commands: Commands| {
+            if answer.id == SEASON {
+                let &HostAnchorRef(anchor) = connections.get(answer.entity).unwrap();
+                let &Session(session) = sessions.get(anchor).unwrap();
+                let pop =
+                    clientbound::ClientboundResourcePackPop(ResourcePackPop { id: Some(SEASON) });
+                packets.write(to(session, PacketPayload::ResourcePackPop(pop)));
+                commands
+                    .entity(answer.entity)
+                    .offer_resource_pack(pack(SOUNDS, "https://example.com/mirror"));
+            }
+        },
+    );
     let change_packs = Arc::new(AtomicBool::new(false));
     let requested = change_packs.clone();
     app.add_systems(
