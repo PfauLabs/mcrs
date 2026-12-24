@@ -83,7 +83,7 @@ import Example from '~/components/Example.astro';
 
 ## Вход и выход игрока
 
-В модуле `server_side_connection_event` крейта `mcrs_minecraft_engine_connection` четыре события, их имена взяты из SpongeAPI. Они срабатывают в главном приложении, а не в мире измерения, поэтому наблюдателя добавляют через `app.add_observer(...)` в приложение сервера.
+В модуле `server_side_connection_event` крейта `mcrs_minecraft_engine_connection` лежат события соединения. Имена `Auth`, `Login`, `Join` и `Leave` взяты из SpongeAPI. `OfferResourcePacks` и `ResourcePackAnswered` описаны в разделе [Как предложить ресурспак](#как-предложить-ресурспак). Они срабатывают в главном приложении, а не в мире измерения, поэтому наблюдателя добавляют через `app.add_observer(...)` в приложение сервера.
 
 | Событие | Когда | Что может изменить наблюдатель |
 |---|---|---|
@@ -111,6 +111,63 @@ import Example from '~/components/Example.astro';
 В `message` лежит ванильная строка. Запишите туда `None`, и ее не получит никто, включая консоль сервера. Консоль печатает строку для `AllPlayers`, а также для `PlayerSet` или `SinglePlayer`, где указана `PlayerSession::SERVER`. Поэтому с `SinglePlayer(PlayerSession::SERVER)` строка останется только в консоли. Самому входящему игроку строка о входе не придет ни при какой `audience`: он еще не в мире. Чтобы выключить все строки о входе, отключите плагин через `disable::<JoinAnnouncerPlugin>()` на группе плагинов, как показано на странице [Убрать и заменить ванильные части](/docs/ru/plugins/customize-server/).
 
 Бан-лист и whitelist из `AccessPlugin` - это наблюдатели `Auth` и `Login`. Порядка у наблюдателей в Bevy нет, поэтому надежно снять отказ другого плагина нельзя.
+
+## Как предложить ресурспак
+
+Сам движок ресурспаков не предлагает и никогда не отключает игрока из-за ответа. И то и другое решает плагин. Для этого в `server_side_connection_event` есть еще два события. Они срабатывают в главном приложении на сущности соединения:
+
+| Событие | Когда | Что делает наблюдатель |
+|---|---|---|
+| `OfferResourcePacks` | в конфигурации, один раз на соединение, после реестров | кладет в `packs` по одному `ResourcePackPush` на каждый пак |
+| `ResourcePackAnswered` | на каждый ответ клиента, и в конфигурации, и в игре | читает `id` пака и `status` |
+
+```rust
+use bevy_ecs::observer::On;
+use bevy_ecs::system::{Commands, Query};
+use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{
+    OfferResourcePacks, ResourcePackAnswered,
+};
+use mcrs_minecraft_protocol::common::{ResourcePackPush, ResourcePackStatus};
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_text::Text;
+
+const PACK: Uuid = Uuid::from_u128(0x5e_a5_0a);
+
+fn offer(mut offer: On<OfferResourcePacks>) {
+    offer.packs.push(ResourcePackPush {
+        id: PACK,
+        url: "https://example.com/pack.zip".to_owned(),
+        hash: String::new().into(),
+        required: true,
+        prompt: Some(Text::text("This server uses its own textures")),
+    });
+}
+
+fn refuse(
+    answer: On<ResourcePackAnswered>,
+    mut connections: Query<&mut ServerSideConnection>,
+    mut commands: Commands,
+) {
+    if answer.id == PACK
+        && answer.status == ResourcePackStatus::Declined
+        && let Ok(mut connection) = connections.get_mut(answer.entity)
+    {
+        connection.kick(
+            commands.entity(answer.entity),
+            DisconnectCause::RefusedByPlugin,
+            Text::text("The pack is required"),
+        );
+    }
+}
+```
+
+Игрок войдет в мир только после окончательного ответа по каждому паку. `Accepted` и `Downloaded` - ответы промежуточные, отличить их помогает `ResourcePackStatus::is_final`. Время ожидания не ограничено. Наблюдатель `ResourcePackAnswered` работает раньше, чем ответ подействует, поэтому отключенный им игрок в мир не попадет.
+
+В игре отправляйте `PacketPayload::ResourcePackPush` или `PacketPayload::ResourcePackPop` из `mcrs_minecraft_engine_bus`. Мир измерения адресует пакет одному игроку через `to`, главное приложение - через `to_target`. `ResourcePackPop` с `id: None` убирает все паки. Ответа сервер в игре не ждет. `ResourcePackAnswered` срабатывает только в главном приложении. В мире измерения наблюдайте за `Received<ServerboundResourcePack>`: это событие несет сущность игрока.
+
+Клиент mcrs пока не отвечает на предложение, поэтому на сервере с ресурспаком он останется в конфигурации. Правила лежат в `docs/spec/resource-pack-offer.md`.
 
 ## Отправка сообщения игроку
 
