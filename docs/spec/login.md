@@ -1882,8 +1882,8 @@ return, so section 14 has no experiment for it.
   not end another hold. No packet of the client ends a hold.
 - **Behavior:** step 4 of LOGIN-JOIN-001 does not end while the connection has a hold. A plugin can
   thus offer a resource pack during its wait (`resource-pack-offer.md`, RPO-CFG-005).
-- **Behavior:** a plugin can put a hold at each moment before `finish_configuration`, also in LOGIN
-  and in the spawn preparation. A hold in the spawn preparation does not open step 4 again.
+- **Behavior:** a plugin can put a hold at each moment before `finish_configuration`, also at the
+  checks of LOGIN-SEQ-002 and in the spawn preparation. A hold in the spawn preparation does not open step 4 again.
 - **Behavior:** when a plugin ends the last hold and puts a new one in the same tick, the connection
   stays in CONFIGURATION.
 - **Edge cases:** a hold after `finish_configuration` does not change the entry.

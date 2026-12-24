@@ -2,14 +2,14 @@ use crate::admission_request::request_entry;
 use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
 use crate::login::NetworkCompressionThreshold;
 use crate::registry_records::RegistryRecords;
-use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
+use crate::session_state::{ConfigurationStep, PendingPacks, SessionsById, duplicate_login_reason};
 use bevy_app::{App, AppExit, Plugin, Update};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
-    Changed, Commands, Component, Entity, Mut, On, Query, ResMut, Resource, With, Without,
-    any_with_component, on_message, resource_exists,
+    Changed, Commands, Entity, On, Query, ResMut, Resource, With, Without, any_with_component,
+    on_message, resource_exists,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::ScheduleSystem;
@@ -24,8 +24,8 @@ use mcrs_minecraft_engine_connection::server_side_connection_event::{
     NotOffered, OfferResourcePacks, ResourcePackAnswered, ResourcePackNotOffered, ResourcePackOffer,
 };
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
-    add_pre_game_pass,
+    ConnectionBuffers, EntryHolds, NetworkSet, PreGame, PreGamePass, ServerSideConnection,
+    TickWake, add_pre_game_pass,
 };
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -53,7 +53,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound;
 use mcrs_minecraft_protocol_serverbound::serverbound;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
-use std::mem;
 use tracing::{debug, error};
 
 pub struct ConfigurationStatePlugin;
@@ -260,70 +259,22 @@ fn send_registries(
 
 pub trait ResourcePackCommandsExt {
     fn offer_resource_pack(&mut self, pack: ResourcePackPush) -> &mut Self;
-
-    fn stop_awaiting_resource_pack(&mut self, id: Uuid) -> &mut Self;
 }
 
 impl ResourcePackCommandsExt for EntityCommands<'_> {
     fn offer_resource_pack(&mut self, pack: ResourcePackPush) -> &mut Self {
         self.queue_silenced(move |connection: EntityWorldMut| {
-            hold_step(connection, |world, connection| {
-                offer_pack(world, connection, pack);
-            });
+            let entity = connection.id();
+            offer_pack(connection.into_world_mut(), entity, pack);
         })
-    }
-
-    fn stop_awaiting_resource_pack(&mut self, id: Uuid) -> &mut Self {
-        self.queue_silenced(move |connection: EntityWorldMut| {
-            hold_step(connection, |world, connection| {
-                if take_awaited(world, connection, id) {
-                    forget_pending(world, connection, id);
-                }
-            });
-        })
-    }
-}
-
-#[derive(Component, Default)]
-struct ResourcePackStep {
-    awaited: Vec<Uuid>,
-    held: bool,
-}
-
-fn hold_step(mut connection: EntityWorldMut, work: impl FnOnce(&mut World, Entity)) {
-    let holds = connection
-        .get_mut::<ResourcePackStep>()
-        .is_some_and(|mut step| !mem::replace(&mut step.held, true));
-    let entity = connection.id();
-    let world = connection.into_world_mut();
-    work(world, entity);
-    if holds {
-        release_step(world, entity);
-    }
-}
-
-fn release_step(world: &mut World, connection: Entity) {
-    let settled = pending_packs(world, connection).is_some_and(|pending| pending.is_empty());
-    let Ok(mut connection) = world.get_entity_mut(connection) else {
-        return;
-    };
-    if settled {
-        connection.remove::<ResourcePackStep>();
-        connection.insert(ConfigurationStep::Preparing);
-    } else if let Some(step) = connection.get_mut::<ResourcePackStep>() {
-        step.map_unchanged(|step| &mut step.held).set_if_neq(false);
     }
 }
 
 fn start_resource_pack_step(mut connection: EntityCommands) {
     connection.queue_silenced(|mut connection: EntityWorldMut| {
-        connection.insert((
-            ConfigurationStep::ResourcePacks {
-                pending: Vec::new(),
-            },
-            ResourcePackStep::default(),
-        ));
-        hold_step(connection, offer_first_packs);
+        connection.insert(ConfigurationStep::ResourcePacks(PendingPacks::default()));
+        let entity = connection.id();
+        offer_first_packs(connection.into_world_mut(), entity);
     });
 }
 
@@ -331,24 +282,32 @@ fn offer_first_packs(world: &mut World, connection: Entity) {
     let mut offer = OfferResourcePacks {
         entity: connection,
         packs: Vec::new(),
-        awaited: Vec::new(),
     };
     world.trigger_ref(&mut offer);
     world.flush();
-    let OfferResourcePacks { packs, awaited, .. } = offer;
-    let Some(mut step) = world.get_mut::<ResourcePackStep>(connection) else {
+    if world.get_entity(connection).is_err() {
         return;
-    };
-    step.awaited.clone_from(&awaited);
-    if let Some(pending) = pending_packs(world, connection) {
-        pending.extend(awaited);
     }
-    let (packs, repeated) = in_send_order(packs);
+    let (packs, repeated) = in_send_order(offer.packs);
     for id in repeated {
         report_not_offered(world, connection, id, NotOffered::SameId);
     }
     for pack in packs {
         offer_pack(world, connection, pack);
+    }
+}
+
+fn any_offers_packs(steps: Query<&ConfigurationStep>) -> bool {
+    steps
+        .iter()
+        .any(|step| matches!(step, ConfigurationStep::ResourcePacks(_)))
+}
+
+fn end_resource_pack_steps(mut steps: Query<&mut ConfigurationStep, Without<EntryHolds>>) {
+    for mut step in &mut steps {
+        if matches!(&*step, ConfigurationStep::ResourcePacks(pending) if pending.is_empty()) {
+            step.set_if_neq(ConfigurationStep::Preparing);
+        }
     }
 }
 
@@ -376,11 +335,10 @@ fn offer_pack(world: &mut World, connection: Entity, pack: ResourcePackPush) {
         report_not_offered(world, connection, id, NotOffered::Invalid);
         return;
     }
-    take_awaited(world, connection, id);
-    if let Some(pending) = pending_packs(world, connection) {
-        if !pending.contains(&id) {
-            pending.push(id);
-        }
+    if let Some(mut step) = world.get_mut::<ConfigurationStep>(connection)
+        && let ConfigurationStep::ResourcePacks(pending) = &mut *step
+    {
+        pending.push(id);
         if let Some(mut con) = world.get_mut::<ServerSideConnection>(connection) {
             con.raw
                 .writer(&mut ConnectionBuffers::default())
@@ -421,94 +379,52 @@ fn report_not_offered(world: &mut World, connection: Entity, id: Uuid, reason: N
     world.flush();
 }
 
-fn pending_packs(world: &mut World, connection: Entity) -> Option<&mut Vec<Uuid>> {
-    let step = world.get_mut::<ConfigurationStep>(connection)?.into_inner();
-    match step {
-        ConfigurationStep::ResourcePacks { pending } => Some(pending),
-        _ => None,
-    }
-}
-
-fn take_awaited(world: &mut World, connection: Entity, id: Uuid) -> bool {
-    let Some(mut step) = world.get_mut::<ResourcePackStep>(connection) else {
-        return false;
-    };
-    let before = step.awaited.len();
-    step.awaited.retain(|pack| *pack != id);
-    step.awaited.len() < before
-}
-
-fn is_awaited(world: &World, connection: Entity, id: Uuid) -> bool {
-    world
-        .get::<ResourcePackStep>(connection)
-        .is_some_and(|step| step.awaited.contains(&id))
-}
-
-fn forget_pending(world: &mut World, connection: Entity, id: Uuid) {
-    if let Some(pending) = pending_packs(world, connection) {
-        pending.retain(|pack| *pack != id);
-    }
-}
-
-fn on_configuration_answer(event: On<Received<ServerboundResourcePack>>, commands: Commands) {
-    if let Some(ServerboundResourcePack(answer)) = event.packet() {
-        report_answer(
-            commands,
-            event.entity,
-            answer,
-            ConnectionState::Configuration,
-        );
-    }
-}
-
-fn on_play_answer(event: On<Received<serverbound::ServerboundResourcePack>>, commands: Commands) {
-    if let Some(serverbound::ServerboundResourcePack(answer)) = event.packet() {
-        report_answer(commands, event.entity, answer, ConnectionState::Game);
-    }
-}
-
-fn report_answer(
+fn on_configuration_answer(
+    event: On<Received<ServerboundResourcePack>>,
+    mut connections: Query<Option<&mut ConfigurationStep>, With<ServerSideConnection>>,
     mut commands: Commands,
-    connection: Entity,
-    ResourcePack { id, status }: ResourcePack,
-    state: ConnectionState,
 ) {
-    commands
-        .entity(connection)
-        .queue_silenced(move |connection: EntityWorldMut| {
-            hold_step(connection, |world, connection| {
-                if status.is_final() && !is_awaited(world, connection, id) {
-                    forget_pending(world, connection, id);
-                }
-                world.trigger(ResourcePackAnswered {
-                    entity: connection,
-                    id,
-                    status,
-                    state,
-                });
-                world.flush();
-            });
-        });
+    let Some(ServerboundResourcePack(ResourcePack { id, status })) = event.packet() else {
+        return;
+    };
+    let Ok(step) = connections.get_mut(event.entity) else {
+        return;
+    };
+    if status.is_final()
+        && let Some(mut step) = step
+        && let ConfigurationStep::ResourcePacks(pending) = &mut *step
+    {
+        pending.settle(id);
+    }
+    commands.trigger(ResourcePackAnswered {
+        entity: event.entity,
+        id,
+        status,
+        state: ConnectionState::Configuration,
+    });
 }
 
-fn finish(
-    con: &mut ServerSideConnection,
-    buffers: &mut ConnectionBuffers,
-    mut step: Mut<ConfigurationStep>,
+fn on_play_answer(
+    event: On<Received<serverbound::ServerboundResourcePack>>,
+    connections: Query<(), With<ServerSideConnection>>,
+    mut commands: Commands,
 ) {
-    con.raw
-        .writer(buffers)
-        .write_packet(&ClientboundFinishConfiguration);
-    con.raw.send_written();
-    step.set_if_neq(ConfigurationStep::Finishing);
+    if let Some(serverbound::ServerboundResourcePack(ResourcePack { id, status })) = event.packet()
+        && connections.contains(event.entity)
+    {
+        commands.trigger(ResourcePackAnswered {
+            entity: event.entity,
+            id,
+            status,
+            state: ConnectionState::Game,
+        });
+    }
 }
 
 fn finish_prepared_joins(
     mut prepared: MessageReader<JoinPrepared>,
     anchors: Res<SessionAnchors>,
     sessions: Query<(&SessionPlacement, &SessionConnection)>,
-    mut connections: Query<(&mut ServerSideConnection, &mut ConfigurationStep)>,
-    mut buffers: Local<ConnectionBuffers>,
     mut commands: Commands,
 ) {
     for message in prepared.read() {
@@ -523,13 +439,45 @@ fn finish_prepared_joins(
             continue;
         }
         commands.entity(anchor).try_insert(join);
-        let connection = connection.entity();
-        if let Ok((mut con, step)) = connections.get_mut(connection)
-            && *step == ConfigurationStep::Preparing
-        {
-            finish(&mut con, &mut buffers, step);
+        commands.trigger(EntryDue {
+            connection: connection.entity(),
+        });
+    }
+}
+
+fn any_prepares(steps: Query<&ConfigurationStep>) -> bool {
+    steps
+        .iter()
+        .any(|step| *step == ConfigurationStep::Preparing)
+}
+
+fn is_prepared(joins: &Query<(&SessionPlacement, &PreparedJoin)>, anchor: Entity) -> bool {
+    joins
+        .get(anchor)
+        .is_ok_and(|(placement, join)| join.is_for(placement.place()))
+}
+
+fn finish_configurations(
+    mut connections: Query<
+        (
+            &HostAnchorRef,
+            &mut ServerSideConnection,
+            &mut ConfigurationStep,
+        ),
+        Without<EntryHolds>,
+    >,
+    joins: Query<(&SessionPlacement, &PreparedJoin)>,
+    mut buffers: Local<ConnectionBuffers>,
+) {
+    for (&HostAnchorRef(anchor), mut con, mut step) in &mut connections {
+        if *step != ConfigurationStep::Preparing || !is_prepared(&joins, anchor) {
+            continue;
         }
-        commands.trigger(EntryDue { connection });
+        con.raw
+            .writer(&mut buffers)
+            .write_packet(&ClientboundFinishConfiguration);
+        con.raw.send_written();
+        step.set_if_neq(ConfigurationStep::Finishing);
     }
 }
 
@@ -575,7 +523,7 @@ fn begin_entry(
         &mut ServerSideConnection,
         &ConfigurationStep,
     )>,
-    joins: Query<(&SessionPlacement, Option<&PreparedJoin>)>,
+    joins: Query<(&SessionPlacement, &PreparedJoin)>,
     sessions: SessionsById,
     mut commands: Commands,
 ) {
@@ -583,10 +531,7 @@ fn begin_entry(
     else {
         return;
     };
-    let ready = joins.get(own).is_ok_and(|(placement, prepared)| {
-        prepared.is_some_and(|prepared| prepared.is_for(placement.place()))
-    });
-    if *step != ConfigurationStep::Acknowledged || !ready {
+    if *step != ConfigurationStep::Acknowledged || !is_prepared(&joins, own) {
         return;
     }
     let in_play = |connection| states.get(connection) == Ok(&ConnectionState::Game);
@@ -614,9 +559,11 @@ fn refuse_configuration_ack(
 fn prepare_joins() -> ScheduleConfigs<ScheduleSystem> {
     (
         send_registries.run_if(any_waits_for_registries),
+        end_resource_pack_steps.run_if(any_offers_packs),
         request_joins,
         place_joins.run_if(resource_exists::<DimensionList>),
         finish_prepared_joins.run_if(on_message::<JoinPrepared>),
+        finish_configurations.run_if(any_prepares),
     )
         .chain()
 }

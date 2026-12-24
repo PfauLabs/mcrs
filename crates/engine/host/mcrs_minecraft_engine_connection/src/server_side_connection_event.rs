@@ -23,7 +23,6 @@ pub struct Auth {
 pub struct OfferResourcePacks {
     pub entity: Entity,
     pub packs: Vec<ResourcePackOffer>,
-    pub awaited: Vec<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

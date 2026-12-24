@@ -21,10 +21,29 @@ pub enum LoginState {
 pub enum ConfigurationStep {
     KnownPacks(Vec<KnownPack>),
     Registries(ClientPacks),
-    ResourcePacks { pending: Vec<uuid::Uuid> },
+    ResourcePacks(PendingPacks),
     Preparing,
     Finishing,
     Acknowledged,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PendingPacks(Vec<uuid::Uuid>);
+
+impl PendingPacks {
+    pub(crate) fn push(&mut self, id: uuid::Uuid) {
+        if !self.0.contains(&id) {
+            self.0.push(id);
+        }
+    }
+
+    pub(crate) fn settle(&mut self, id: uuid::Uuid) {
+        self.0.retain(|pack| *pack != id);
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 pub(crate) fn duplicate_login_reason() -> Text {

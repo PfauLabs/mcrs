@@ -1,8 +1,6 @@
-use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use bevy_app::{App, Update};
 use bevy_ecs::entity::Entity;
@@ -15,32 +13,24 @@ use mcrs_minecraft_engine_bridge::HostAnchorRef;
 use mcrs_minecraft_engine_bus::{
     DisconnectCause, OutboundPlayerPacket, PacketPayload, PacketTarget, to, to_target,
 };
-use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{
     NotOffered, OfferResourcePacks, ResourcePackAnswered, ResourcePackNotOffered, ResourcePackOffer,
 };
+use mcrs_minecraft_engine_connection::{HoldsEntry, ServerSideConnection};
 use mcrs_minecraft_engine_login::ResourcePackCommandsExt;
-use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_network::join::{Configuration, VanillaPack};
-use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::common::{
     ResourcePack, ResourcePackPop, ResourcePackPush, ResourcePackStatus,
 };
-use mcrs_minecraft_protocol::configuration::{self, ServerboundFinishConfiguration};
+use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, ConnectionState, Decode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Bounded, ConnectionState, Decode};
 use mcrs_minecraft_protocol_clientbound::clientbound;
 use mcrs_minecraft_protocol_serverbound::serverbound;
 use mcrs_minecraft_text::Text;
-use tokio::net::TcpStream;
 
-use crate::pre_game_pass::logged_in;
-use crate::server::{RunningServer, server_app};
-
-const TIMEOUT: Duration = Duration::from_secs(60);
-const QUIET: Duration = Duration::from_millis(300);
+use crate::configuration_client::{Client, Configured, TIMEOUT, app, with_client};
 
 const TERRAIN: Uuid = Uuid::from_u128(1);
 const SOUNDS: Uuid = Uuid::from_u128(2);
@@ -99,102 +89,6 @@ fn refuse_a_decline(
     }
 }
 
-struct Client {
-    io: PacketIo<TcpStream>,
-    configuration: Configuration,
-}
-
-#[derive(Debug, PartialEq)]
-enum Configured {
-    Push(ResourcePackPush),
-    Disconnect(Text),
-    Finished,
-}
-
-impl Client {
-    async fn join(address: SocketAddr, name: &str) -> Self {
-        Self {
-            io: logged_in(address, name).await.unwrap(),
-            configuration: Configuration::default(),
-        }
-    }
-
-    async fn configured(&mut self) -> Configured {
-        loop {
-            let (id, body) = self.io.recv_frame().await.unwrap();
-            if id == configuration::ClientboundResourcePackPush::ID {
-                assert!(
-                    !self.configuration.tags.is_empty(),
-                    "RPO-CFG-001: the step starts after `update_tags`"
-                );
-                let push = configuration::ClientboundResourcePackPush::decode(&mut &body[..]);
-                return Configured::Push(push.unwrap().0);
-            }
-            if id == configuration::ClientboundDisconnect::ID {
-                let packet = configuration::ClientboundDisconnect::decode(&mut &body[..]);
-                return Configured::Disconnect(packet.unwrap().reason);
-            }
-            let finished = self
-                .configuration
-                .read(id, &body, VanillaPack::Held, &mut self.io)
-                .unwrap();
-            self.io.flush().await.unwrap();
-            if finished.is_some() {
-                return Configured::Finished;
-            }
-        }
-    }
-
-    async fn answer(&mut self, id: Uuid, status: ResourcePackStatus) {
-        let answer = ResourcePack { id, status };
-        self.io
-            .send_packet(&configuration::ServerboundResourcePack(answer))
-            .await
-            .unwrap();
-    }
-
-    async fn answer_at_once(&mut self, answers: [(Uuid, ResourcePackStatus); 2]) {
-        for (id, status) in answers {
-            let answer = configuration::ServerboundResourcePack(ResourcePack { id, status });
-            self.io.write_packet_fallible(&answer).unwrap();
-        }
-        self.io.flush().await.unwrap();
-    }
-
-    async fn is_quiet(&mut self) -> bool {
-        tokio::time::timeout(QUIET, self.configured())
-            .await
-            .is_err()
-    }
-
-    async fn game_packet<P: Packet>(&mut self) -> Vec<u8> {
-        loop {
-            let (id, body) = self.io.recv_frame().await.unwrap();
-            if id == P::ID {
-                return body.to_vec();
-            }
-        }
-    }
-}
-
-fn app() -> App {
-    server_app(
-        DimensionWorldsPlugin::default(),
-        ServerNetworkPlugin::embedded(),
-    )
-}
-
-fn with_client(app: App, test: impl AsyncFnOnce(SocketAddr)) {
-    let server = RunningServer::start_app(app);
-    let address = server.address;
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        tokio::time::timeout(TIMEOUT, test(address))
-            .await
-            .expect("the client ends within the timeout");
-    });
-    server.stop();
-}
-
 #[test]
 fn rpo_cfg_002_a_player_enters_after_a_final_result_for_each_pack() {
     use ResourcePackStatus::{
@@ -214,13 +108,6 @@ fn rpo_cfg_002_a_player_enters_after_a_final_result_for_each_pack() {
     app.add_observer(record_answers(sender));
     let (sender, failures) = channel();
     app.add_observer(record_failures(sender));
-    app.add_observer(
-        |failure: On<ResourcePackNotOffered>, mut commands: Commands| {
-            commands
-                .entity(failure.entity)
-                .stop_awaiting_resource_pack(failure.id);
-        },
-    );
 
     with_client(app, async |address| {
         let mut client = Client::join(address, "packs").await;
@@ -431,29 +318,41 @@ struct Requests(Mutex<Receiver<Request>>);
 
 enum Request {
     Offer(ResourcePackPush),
-    StopAwaiting(Uuid),
+    Release,
 }
 
 fn serve_requests(
     requests: Res<Requests>,
     connections: Query<Entity, With<ServerSideConnection>>,
+    holds: Query<Entity, With<HoldsEntry>>,
     mut commands: Commands,
 ) {
     for request in requests.0.lock().unwrap().try_iter() {
-        let mut connection = commands.entity(connections.single().unwrap());
         match request {
-            Request::Offer(pack) => connection.offer_resource_pack(pack),
-            Request::StopAwaiting(id) => connection.stop_awaiting_resource_pack(id),
-        };
+            Request::Offer(pack) => {
+                commands
+                    .entity(connections.single().unwrap())
+                    .offer_resource_pack(pack);
+            }
+            Request::Release => commands.entity(holds.single().unwrap()).despawn(),
+        }
     }
+}
+
+fn held_app() -> (App, Sender<Request>) {
+    let mut app = app();
+    app.add_observer(|offer: On<OfferResourcePacks>, mut commands: Commands| {
+        commands.spawn(HoldsEntry(offer.entity));
+    });
+    let (requests, receiver) = channel();
+    app.insert_resource(Requests(Mutex::new(receiver)));
+    app.add_systems(Update, serve_requests);
+    (app, requests)
 }
 
 #[test]
 fn rpo_cfg_005_a_plugin_offers_a_pack_after_the_start_of_the_step() {
-    let mut app = app();
-    app.add_observer(|mut offer: On<OfferResourcePacks>| {
-        offer.awaited.extend([TERRAIN, SOUNDS]);
-    });
+    let (mut app, requests) = held_app();
     app.add_observer(|answer: On<ResourcePackAnswered>, mut commands: Commands| {
         if answer.status == ResourcePackStatus::FailedDownload {
             commands
@@ -461,36 +360,30 @@ fn rpo_cfg_005_a_plugin_offers_a_pack_after_the_start_of_the_step() {
                 .offer_resource_pack(pack(answer.id, "https://example.com/mirror"));
         }
     });
-    let (requests, receiver) = channel();
-    app.insert_resource(Requests(Mutex::new(receiver)));
-    app.add_systems(Update, serve_requests);
 
     with_client(app, async |address| {
         let mut client = Client::join(address, "waits").await;
-        assert!(client.is_quiet().await, "the step waits for the two packs");
+        assert!(client.is_quiet().await, "the step waits for the hold");
         let loaded = ResourcePackStatus::SuccessfullyLoaded;
-        client
-            .answer_at_once([(TERRAIN, loaded), (SOUNDS, loaded)])
-            .await;
-        assert!(
-            client.is_quiet().await,
-            "RPO-CFG-004: an answer does not end the wait for a pack that has no push"
-        );
+        client.answer(TERRAIN, loaded).await;
+        assert!(client.is_quiet().await, "an answer ends no hold");
 
         let late = pack(TERRAIN, "https://example.com/l");
         requests.send(Request::Offer(late.clone())).unwrap();
         assert_eq!(client.configured().await, Configured::Push(late));
+        requests.send(Request::Release).unwrap();
+        assert!(
+            client.is_quiet().await,
+            "RPO-CFG-004: the answer before the push does not count"
+        );
         client
             .answer(TERRAIN, ResourcePackStatus::FailedDownload)
             .await;
         let mirror = Configured::Push(pack(TERRAIN, "https://example.com/mirror"));
         assert_eq!(client.configured().await, mirror);
-        for id in [SOUNDS, TERRAIN] {
-            requests.send(Request::StopAwaiting(id)).unwrap();
-        }
         assert!(
             client.is_quiet().await,
-            "only a final result ends the wait for a pushed pack"
+            "a new offer of the answered id holds the step"
         );
         client.answer(TERRAIN, loaded).await;
         assert_eq!(client.configured().await, Configured::Finished);
@@ -499,25 +392,23 @@ fn rpo_cfg_005_a_plugin_offers_a_pack_after_the_start_of_the_step() {
 
 #[test]
 fn rpo_srv_003_a_plugin_replaces_a_late_pack_that_does_not_encode() {
-    let mut app = app();
-    app.add_observer(|mut offer: On<OfferResourcePacks>| offer.awaited.push(UNKNOWN));
+    let (mut app, requests) = held_app();
     app.add_observer(
-        |failure: On<ResourcePackNotOffered>, mut commands: Commands| {
+        |failure: On<ResourcePackNotOffered>,
+         holds: Query<Entity, With<HoldsEntry>>,
+         mut commands: Commands| {
             if failure.reason == NotOffered::Invalid {
+                commands.entity(holds.single().unwrap()).despawn();
                 commands
                     .entity(failure.entity)
-                    .stop_awaiting_resource_pack(failure.id)
                     .offer_resource_pack(pack(SOUNDS, "https://example.com/mirror"));
             }
         },
     );
-    let (requests, receiver) = channel();
-    app.insert_resource(Requests(Mutex::new(receiver)));
-    app.add_systems(Update, serve_requests);
 
     with_client(app, async |address| {
         let mut client = Client::join(address, "replaces").await;
-        assert!(client.is_quiet().await, "the step waits for the pack");
+        assert!(client.is_quiet().await, "the step waits for the hold");
         requests.send(Request::Offer(unencodable())).unwrap();
         let mirror = Configured::Push(pack(SOUNDS, "https://example.com/mirror"));
         assert_eq!(client.configured().await, mirror);

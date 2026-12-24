@@ -9,6 +9,7 @@ stability: stable
 tracking: [1072]
 sources:
   - crates/engine/host/mcrs_minecraft_engine_connection/src/server_side_connection_event.rs
+  - crates/engine/host/mcrs_minecraft_engine_connection/src/entry_hold.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
   - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
@@ -192,13 +193,41 @@ The engine writes no chat line itself. `JoinAnnouncerPlugin` and `LeaveAnnouncer
 
 The ban list and the whitelist of `AccessPlugin` are observers of `Auth` and `Login`. Bevy gives observers no order, so a plugin cannot reliably lift the refusal of another plugin.
 
+## Keep a player out of the world until data is ready
+
+While an entity with the component `HoldsEntry(connection)` exists, the server keeps the connection in the configuration. Use it when a player needs data before the entry, for example a profile from a database. Put your own component on the same entity, and despawn the entity when the data is there:
+
+```rust
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_connection::HoldsEntry;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
+
+#[derive(Component)]
+struct ProfileLoad;
+
+fn load_profile(auth: On<Auth>, mut commands: Commands) {
+    commands.spawn((ProfileLoad, HoldsEntry(auth.entity)));
+}
+
+fn profile_loaded(load: Entity, commands: &mut Commands) {
+    commands.entity(load).despawn();
+}
+```
+
+Each plugin spawns its own entity, so the holds of two plugins do not meet: the player enters after the last one ends. When the connection closes, the server despawns its holds. Do not put `HoldsEntry` on an entity that must live longer.
+
+`Auth` is the first event where a hold is possible with a known profile, and `OfferResourcePacks` is a later one. `Login` is too late, because the configuration has ended there. A hold has no time limit. For a limit, end the hold or kick the connection yourself.
+
 ## Offer a resource pack
 
 The engine offers no resource pack itself, and it never disconnects a player for an answer. Both choices belong to a plugin. Three more events of `server_side_connection_event` run on the entity of the connection in the host app:
 
 | Event | When | What an observer does |
 |---|---|---|
-| `OfferResourcePacks` | in the configuration, once for a connection, after the registries | pushes a `ResourcePackOffer` into `packs` for each pack, and the id of each pack that it offers later into `awaited` |
+| `OfferResourcePacks` | in the configuration, once for a connection, after the registries | pushes a `ResourcePackOffer` into `packs` for each pack |
 | `ResourcePackAnswered` | at each answer of the client, in the configuration and in the game | reads the `id` of the pack, the `status` and the `state` of the connection |
 | `ResourcePackNotOffered` | for each pack that the engine does not send | reads the `id` and the `reason`: `Invalid`, `SameId` or `NoOpenStep` |
 
@@ -253,12 +282,14 @@ A `ResourcePackPush` becomes an offer of priority 0 with `into()`. The packs go 
 
 ### Offer a pack later
 
-`ResourcePackCommandsExt` of `mcrs_minecraft_engine_login` offers a pack to one connection, in the configuration and in the game. This example waits for an address from a database, and offers a second address when the download fails:
+`ResourcePackCommandsExt` of `mcrs_minecraft_engine_login` offers a pack to one connection, in the configuration and in the game. This example [holds the player](#keep-a-player-out-of-the-world-until-data-is-ready) until a database gives the address, and offers a second address when the download fails:
 
 ```rust
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_connection::HoldsEntry;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{
     OfferResourcePacks, ResourcePackAnswered,
 };
@@ -268,6 +299,9 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 
 const PACK: Uuid = Uuid::from_u128(0x5e_a5_0a);
 const MIRROR: Uuid = Uuid::from_u128(0x5e_a5_0b);
+
+#[derive(Component)]
+struct AddressLookup;
 
 fn pack(id: Uuid, url: &str) -> ResourcePackPush {
     ResourcePackPush {
@@ -279,16 +313,22 @@ fn pack(id: Uuid, url: &str) -> ResourcePackPush {
     }
 }
 
-fn await_pack(mut offer: On<OfferResourcePacks>) {
-    offer.awaited.push(PACK);
+fn look_up_address(offer: On<OfferResourcePacks>, mut commands: Commands) {
+    commands.spawn((AddressLookup, HoldsEntry(offer.entity)));
 }
 
-fn address_found(connection: Entity, url: Option<&str>, commands: &mut Commands) {
-    let mut connection = commands.entity(connection);
-    match url {
-        Some(url) => connection.offer_resource_pack(pack(PACK, url)),
-        None => connection.stop_awaiting_resource_pack(PACK),
-    };
+fn address_found(
+    lookup: Entity,
+    &HoldsEntry(connection): &HoldsEntry,
+    url: Option<&str>,
+    commands: &mut Commands,
+) {
+    if let Some(url) = url {
+        commands
+            .entity(connection)
+            .offer_resource_pack(pack(PACK, url));
+    }
+    commands.entity(lookup).despawn();
 }
 
 fn offer_mirror(answer: On<ResourcePackAnswered>, mut commands: Commands) {
@@ -300,7 +340,7 @@ fn offer_mirror(answer: On<ResourcePackAnswered>, mut commands: Commands) {
 }
 ```
 
-An id in `awaited` keeps the player in the configuration until the plugin offers the pack or calls `stop_awaiting_resource_pack`. Without `awaited`, the step can end before the plugin has the pack. The offer then gives `ResourcePackNotOffered` with `NoOpenStep`. An answer of the client does not end the wait for a pack that the server did not send yet. After the server sends the pack, only a final answer ends the wait.
+Without the hold, the step can end before the plugin has the pack. The offer then gives `ResourcePackNotOffered` with `NoOpenStep`. End the hold in the same system that offers the pack: from then on, the pack itself keeps the player in the configuration until its final answer.
 
 To send the pack after the step ended, read `PlayerEnteredWorld` in the dimension world and write `PacketPayload::ResourcePackPush`, in the same way as [the text of the player list](#set-the-header-and-the-footer-of-the-player-list). An observer of `Join` is too early, because the player is not in the world yet: `offer_resource_pack` gives `NoOpenStep` again. An observer of `ResourcePackNotOffered` that offers another pack must check the `reason`. With `NoOpenStep`, the new offer fails too and raises the event again, without end.
 
