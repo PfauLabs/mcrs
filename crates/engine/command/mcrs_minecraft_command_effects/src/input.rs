@@ -1,3 +1,5 @@
+use bevy_ecs::entity::Entity;
+use bevy_math::DVec3;
 use mcrs_command_reader::StringValue;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -18,7 +20,7 @@ macro_rules! owned {
     )*};
 }
 
-owned!(() bool i32 i64 f32 f64 String);
+owned!(() bool i32 i64 f32 f64 String DVec3 Entity);
 
 impl Input for &str {
     type At<'a> = &'a str;

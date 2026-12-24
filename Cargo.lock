@@ -6022,6 +6022,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "bevy_math",
  "mcrs_command",
  "mcrs_command_graph",
  "mcrs_command_reader",
@@ -8891,7 +8892,6 @@ dependencies = [
  "bevy_ecs",
  "bevy_log",
  "glam",
- "mcrs_atomic_file",
  "mcrs_command_reader",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",

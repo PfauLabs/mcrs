@@ -88,8 +88,8 @@ fn change_member(
     mut edits: ResMut<EffectQueue<EditWhitelist>>,
 ) -> CommandResult {
     let MemberChange { action, name } = call.input;
-    let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
-    let entry = profile(&targets, name);
+    let name = name.to_str();
+    let entry = profile(&targets, &name);
     let listed = whitelist.contains(&entry.uuid);
     let (success, edit) = match action {
         Action::Add if listed => {

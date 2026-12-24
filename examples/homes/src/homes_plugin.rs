@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use bevy_app::{App, Plugin};
@@ -10,8 +10,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::lifetimeless::SQuery;
 use bevy_ecs::system::{Commands, Query, Res, ResMut};
-use glam::DVec3;
-use mcrs_atomic_file::write_atomic;
+use glam::{DVec3, IVec3};
 use mcrs_command_reader::{StringArgument, StringValue};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::PlayerNameArgument;
@@ -77,7 +76,7 @@ impl Plugin for HomesPlugin {
                 .arg("player", PlayerNameArgument::Online)
                 .arg("name", StringArgument::Word)
                 .suggests_with(home_names, |(player,), _| player)
-                .runs_with(go_home, |(player, name), _| (player, name));
+                .runs_with(go_home, |(player, name), _| HomeOf { player, name });
         });
         app.add_command("sethome", |mut set| {
             set.arg("name", StringArgument::Word)
@@ -85,8 +84,7 @@ impl Plugin for HomesPlugin {
         });
         let warps = WarpArgument(self.warps.clone());
         app.add_command("warp", |mut warp| {
-            warp.arg("name", warps)
-                .runs_with(go_to, |(destination,), _| destination);
+            warp.arg("name", warps).runs_with(go_to, |(at,), _| at);
         });
         app.add_command("arena", |mut arena| {
             arena
@@ -97,7 +95,7 @@ impl Plugin for HomesPlugin {
             arena
                 .literal("visit")
                 .arg("arena", ArenaArgument)
-                .runs_with(go_to, |(destination,), _| destination);
+                .runs_with(go_to, |(at,), _| at);
         });
     }
 }
@@ -124,19 +122,59 @@ impl Load for Homes {
 
     fn load(store: &HomeStore, player: Uuid) -> Loading<Self> {
         let file = store.file(player);
+        Loading::new(async move { read_places(&file).await.map(Self) })
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct NewHome {
+    player: Uuid,
+    name: String,
+    block: IVec3,
+}
+
+/// The answer of a write. A command waits for it as it waits for a read, so the tick has no file
+/// access.
+struct Saved;
+
+impl Load for Saved {
+    type Key = NewHome;
+    type Store = HomeStore;
+
+    fn keep(_: &HomeStore) -> Duration {
+        Duration::ZERO
+    }
+
+    fn load(store: &HomeStore, home: NewHome) -> Loading<Self> {
+        let file = store.file(home.player);
         Loading::new(async move {
-            match async_fs::read_to_string(&file).await {
-                Ok(text) => parse_places(&text).map(Self),
-                Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self(Places::new())),
-                Err(error) => Err(error.to_string()),
-            }
+            let mut places = read_places(&file).await?;
+            let at = home.block.as_dvec3() + DVec3::new(0.5, 0.0, 0.5);
+            places.insert(home.name, at);
+            write_places(&file, &places)
+                .await
+                .map_err(|error| error.to_string())?;
+            Ok::<_, String>(Self)
         })
     }
 }
 
-// A `Word` argument has no quotes, so its value is always a part of the line.
-fn word(value: StringValue<'_>) -> &str {
-    value.as_unescaped().unwrap_or_default()
+async fn read_places(file: &Path) -> Result<Places, String> {
+    match async_fs::read_to_string(file).await {
+        Ok(text) => parse_places(&text),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Places::new()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+// The rename keeps a reader from a half of the file.
+async fn write_places(file: &Path, places: &Places) -> std::io::Result<()> {
+    if let Some(folder) = file.parent() {
+        async_fs::create_dir_all(folder).await?;
+    }
+    let new = file.with_extension("new");
+    async_fs::write(&new, format_places(places)).await?;
+    async_fs::rename(&new, file).await
 }
 
 fn failure(text: &str) -> CommandFailure {
@@ -155,7 +193,7 @@ fn home_names(
     targets: Res<CommandTargets>,
     mut homes: Loads<Homes>,
 ) -> Result<(), NotLoaded> {
-    let Some(player) = targets.players.named(word(ask.input)) else {
+    let Some(player) = targets.players.named(&ask.input.to_str()) else {
         return Ok(());
     };
     for (name, at) in &homes.get(player.uuid)?.0 {
@@ -164,23 +202,35 @@ fn home_names(
     Ok(())
 }
 
+struct HomeOf<'a> {
+    player: StringValue<'a>,
+    name: StringValue<'a>,
+}
+
+impl Input for HomeOf<'_> {
+    type At<'a> = HomeOf<'a>;
+}
+
 fn go_home(
-    call: Call<(StringValue, StringValue)>,
+    call: Call<HomeOf>,
     targets: Res<CommandTargets>,
     mut homes: Loads<Homes>,
     mut moves: ResMut<EffectQueue<Move>>,
     mut output: CommandOutput,
 ) -> CommandResult {
-    let (owner, name) = call.input;
+    let HomeOf {
+        player: owner,
+        name,
+    } = call.input;
     let player = player_of(call.invocation)?;
     let owner = targets
         .players
-        .named(word(owner))
+        .named(&owner.to_str())
         .ok_or_else(|| failure("That player is not online"))?;
     let to = *homes
         .get(owner.uuid)?
         .0
-        .get(word(name))
+        .get(&*name.to_str())
         .ok_or_else(|| failure("There is no home with that name"))?;
     output.effect(&mut moves, Move { player, to });
     Ok(1)
@@ -189,8 +239,8 @@ fn go_home(
 fn set_home(
     call: Call<StringValue>,
     targets: Res<CommandTargets>,
-    store: Res<HomeStore>,
-    mut homes: Loads<Homes>,
+    mut saves: Loads<Saved>,
+    homes: Loads<Homes>,
     mut output: CommandOutput,
 ) -> CommandResult {
     let player = player_of(call.invocation)?;
@@ -199,25 +249,17 @@ fn set_home(
         .get(player)
         .ok_or_else(CommandFailure::failed)?
         .uuid;
-    // Load first and write second: the part before the `?` runs again after a wait.
-    let mut places = homes.get(player)?.0.clone();
-    let name = word(call.input);
-    places.insert(name.to_owned(), call.invocation.source.position);
-    // The write is in the tick. A write on another task could end after the next load.
-    write_atomic(&store.file(player), format_places(&places).as_bytes()).map_err(|error| {
-        bevy_log::error!("the homes of {player} are not written: {error}");
-        CommandFailure::failed()
-    })?;
+    let name = call.input.to_str();
+    let home = NewHome {
+        player,
+        name: name.clone().into_owned(),
+        block: call.invocation.source.position.floor().as_ivec3(),
+    };
+    saves.get(home)?;
     homes.forget([player]);
     let message = format!("Home {name} is set").into_text();
     output.success(call.invocation, message, Feedback::Source);
     Ok(1)
-}
-
-struct Destination(DVec3);
-
-impl Input for Destination {
-    type At<'a> = Destination;
 }
 
 #[derive(Clone, PartialEq)]
@@ -225,17 +267,17 @@ struct WarpArgument(Places);
 
 impl CustomArgument for WarpArgument {
     type Native = StringArgument;
-    type Value<'a> = Destination;
+    type Value<'a> = DVec3;
     type Param = ();
 
     fn native(&self) -> StringArgument {
         StringArgument::Word
     }
 
-    fn read<'a>(&self, token: Token<'a, StringArgument>, (): ()) -> Result<Destination, Refusal> {
+    fn read<'a>(&self, token: Token<'a, StringArgument>, (): ()) -> Result<DVec3, Refusal> {
         let found = self.0.get(token.text());
         found
-            .map(|&at| Destination(at))
+            .copied()
             .ok_or_else(|| Refusal::at(0, format!("there is no warp '{}'", token.text())))
     }
 
@@ -256,7 +298,7 @@ struct ArenaArgument;
 
 impl CustomArgument for ArenaArgument {
     type Native = StringArgument;
-    type Value<'a> = Destination;
+    type Value<'a> = DVec3;
     type Param = SQuery<&'static Arena>;
 
     fn native(&self) -> StringArgument {
@@ -267,12 +309,12 @@ impl CustomArgument for ArenaArgument {
         &self,
         token: Token<'a, StringArgument>,
         arenas: Query<&Arena>,
-    ) -> Result<Destination, Refusal> {
+    ) -> Result<DVec3, Refusal> {
         let found = arenas
             .iter()
             .find(|arena| token.value == arena.name.as_str());
         found
-            .map(|arena| Destination(arena.at))
+            .map(|arena| arena.at)
             .ok_or_else(|| Refusal::at(0, format!("there is no arena '{}'", token.text())))
     }
 
@@ -291,7 +333,7 @@ fn create_arena(
     mut commands: Commands,
     mut output: CommandOutput,
 ) -> CommandResult {
-    let name = word(call.input);
+    let name = call.input.to_str();
     let at = call.invocation.source.position;
     match arenas.iter_mut().find(|arena| arena.name == name) {
         Some(arena) => {
@@ -299,7 +341,7 @@ fn create_arena(
         }
         None => {
             commands.spawn(Arena {
-                name: name.to_owned(),
+                name: name.clone().into_owned(),
                 at,
             });
         }
@@ -330,12 +372,12 @@ fn move_player(worlds: &mut Worlds<'_>, Move { player, to }: Move) {
 }
 
 fn go_to(
-    call: Call<Destination>,
+    call: Call<DVec3>,
     mut moves: ResMut<EffectQueue<Move>>,
     mut output: CommandOutput,
 ) -> CommandResult {
     let player = player_of(call.invocation)?;
-    let Destination(to) = call.input;
+    let to = call.input;
     output.effect(&mut moves, Move { player, to });
     Ok(1)
 }

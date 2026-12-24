@@ -99,9 +99,9 @@ The first parameter of a handler is `Call<T>`, and every other parameter is a no
 
 <Example file="examples/homes/src/homes_plugin.rs" from="fn go_to(" title="Example: the handler of /warp and /arena visit" />
 
-`T` implements `Input`. Numbers, strings, tuples of two and `Option` already do. For a type of your own, such as a position, write the implementation:
+`T` implements `Input`. Numbers, strings, tuples of two and `Option` already do. `DVec3` and `Entity` do too. For a type of your own, write the implementation. A struct with names also keeps two strings from changing places:
 
-<Example file="examples/homes/src/homes_plugin.rs" from="struct Destination(DVec3);" to={"type At<'a> = Destination;\n}"} title="Example: a value of your own as handler input" />
+<Example file="examples/homes/src/homes_plugin.rs" from="struct HomeOf<'a> {" to={"type At<'a> = HomeOf<'a>;\n}"} title="Example: a value of your own as handler input" />
 
 **Each node has its own instance of the system.** `/warp` and `/arena visit` run the same function, but they do not share a `Local`. Put state that branches share in a resource. Use a `Local` only as a scratch buffer.
 
@@ -149,8 +149,9 @@ Follow these rules:
 
 - **Load first, write second.** The part before the `?` runs again. Messages and effects of a run that waits are dropped, but a write through `Commands` stays.
 - **Call `forget` after a write,** so that the next read starts a new load.
+- **Do not write a file in the tick.** A write can be a `Load` too: its key is the new value, and the handler waits for its answer.
 
-<Example file="examples/homes/src/homes_plugin.rs" from="fn set_home(" title="Example: load, write, forget" />
+<Example file="examples/homes/src/homes_plugin.rs" from="fn set_home(" title="Example: /sethome waits for the write, then forgets" />
 
 The engine has these limits:
 

@@ -70,8 +70,8 @@ fn run(
     let none = OpList::default();
     let ops = ops.as_deref().unwrap_or(&none);
     let OpChange { action, name } = call.input;
-    let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
-    let entry = profile(&targets, ops, name);
+    let name = name.to_str();
+    let entry = profile(&targets, ops, &name);
     let listed = ops.get(&entry.uuid).is_some();
     let (success, edit) = match action {
         Action::Op if listed => {

@@ -74,14 +74,11 @@ fn pardon_player(
     mut output: CommandOutput,
     mut edits: ResMut<EffectQueue<EditBans>>,
 ) -> CommandResult {
-    let name = call
-        .input
-        .as_unescaped()
-        .ok_or_else(CommandFailure::failed)?;
-    let id = if let Some(entry) = bans.find_by_name(name) {
+    let name = call.input.to_str();
+    let id = if let Some(entry) = bans.find_by_name(&name) {
         entry.uuid
     } else {
-        let (id, _) = online_or_offline(&targets, name);
+        let (id, _) = online_or_offline(&targets, &name);
         id
     };
     let Some(entry) = bans.get(&id) else {
@@ -107,17 +104,9 @@ fn banish(
     mut edits: ResMut<EffectQueue<EditBans>>,
 ) -> CommandResult {
     let Banishment { name, reason } = call.input;
-    let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
-    let reason = match reason {
-        Some(reason) => Some(
-            reason
-                .as_unescaped()
-                .ok_or_else(CommandFailure::failed)?
-                .to_owned(),
-        ),
-        None => None,
-    };
-    let (id, name) = online_or_offline(&targets, name);
+    let name = name.to_str();
+    let reason = reason.map(|reason| reason.to_str().into_owned());
+    let (id, name) = online_or_offline(&targets, &name);
     if bans.active(&id).is_some() {
         return Err(CommandFailure::translate("commands.ban.failed", vec![]));
     }

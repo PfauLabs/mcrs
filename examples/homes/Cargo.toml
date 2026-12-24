@@ -18,7 +18,6 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_log.workspace = true
 glam.workspace = true
-mcrs_atomic_file.workspace = true
 mcrs_command_reader.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument.workspace = true

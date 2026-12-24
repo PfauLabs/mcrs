@@ -54,9 +54,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 <Example file="examples/homes/src/homes_plugin.rs" from="fn go_to(" title="Пример: обработчик /warp и /arena visit" />
 
-`T` реализует `Input`. Числа, строки, кортежи из двух значений и `Option` уже реализуют его. Для своего типа, например позиции, реализацию пишут сами:
+`T` реализует `Input`. Числа, строки, `DVec3`, `Entity`, кортежи из двух значений и `Option` уже реализуют его. Для своего типа реализацию пишут сами. Структура с именами полей заодно не даст перепутать две строки:
 
-<Example file="examples/homes/src/homes_plugin.rs" from="struct Destination(DVec3);" to={"type At<'a> = Destination;\n}"} title="Пример: свое значение на входе обработчика" />
+<Example file="examples/homes/src/homes_plugin.rs" from="struct HomeOf<'a> {" to={"type At<'a> = HomeOf<'a>;\n}"} title="Пример: свое значение на входе обработчика" />
 
 **У каждого узла свой экземпляр системы.** `/warp` и `/arena visit` запускают одну функцию, но `Local` у них разный. Общее состояние веток держите в ресурсе. `Local` годится только для временного буфера.
 
@@ -100,12 +100,13 @@ import { Aside } from '@astrojs/starlight/components';
 
 <Example file="examples/homes/src/homes_plugin.rs" from="fn go_home(" title="Пример: обработчик загружает через ? и перемещает игрока" />
 
-Соблюдайте два правила:
+Соблюдайте три правила:
 
 - **Сначала загрузка, потом запись.** Часть до `?` выполняется повторно. Сообщения и эффекты прерванного запуска отбрасываются, а запись через `Commands` остается.
 - **После записи вызывайте `forget`,** чтобы следующее чтение начало новую загрузку.
+- **Не пишите файл в тике.** Запись тоже может быть `Load`: ключом служит новое значение, а обработчик ждет ответа.
 
-<Example file="examples/homes/src/homes_plugin.rs" from="fn set_home(" title="Пример: загрузить, записать, забыть" />
+<Example file="examples/homes/src/homes_plugin.rs" from="fn set_home(" title="Пример: /sethome ждет записи и сбрасывает старое значение" />
 
 Ограничения движка:
 

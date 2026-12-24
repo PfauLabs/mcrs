@@ -23,7 +23,8 @@ cargo run -p mcrs_minecraft_homes -- 25565
 - homes that a background task reads from a file for each player (`Load`, `Loads`). The
   suggestions of `<name>` depend on the earlier `<player>`, and each one has a tooltip with its
   coordinates;
-- `Loads::forget` after a write;
+- a write that is also a `Load`: `/sethome` waits for it outside the tick, and then calls
+  `Loads::forget`;
 - an argument type whose values come from a file (`/warp`);
 - an argument type that reads the arenas of the world (`/arena visit`).
 
