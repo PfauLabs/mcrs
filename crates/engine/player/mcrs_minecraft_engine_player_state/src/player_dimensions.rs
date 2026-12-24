@@ -20,15 +20,16 @@ impl PlayerBodyItem<'_, '_> {
     }
 
     #[must_use]
+    pub fn range(&self, attribute: Attribute) -> f64 {
+        self.attributes
+            .map_or(attribute.definition().default, |attributes| {
+                attributes.instances().value_or_default(attribute)
+            })
+    }
+
+    #[must_use]
     pub fn reaches_block(&self, feet: DVec3, block: BlockPos) -> bool {
-        let range = self.attributes.map_or(
-            Attribute::BlockInteractionRange.definition().default,
-            |attributes| {
-                attributes
-                    .instances()
-                    .value_or_default(Attribute::BlockInteractionRange)
-            },
-        );
+        let range = self.range(Attribute::BlockInteractionRange);
         in_reach(
             self.dimensions().eye(feet),
             block,

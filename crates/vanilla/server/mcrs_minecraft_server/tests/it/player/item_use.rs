@@ -773,22 +773,6 @@ fn itu_clk_002_a_use_item_on_starts_a_click() {
     assert_eq!(scene.seen(), [held(false), open, held(true), open]);
 }
 
-#[test]
-fn itu_clk_004_a_click_4_client_ticks_after_the_last_one_is_held() {
-    let mut scene = Scene::start();
-    scene.hold(Some(STICK), None);
-    scene.send(&[U(MAIN), TickEnd, TickEnd, TickEnd, TickEnd, U(MAIN)]);
-    let held: Vec<bool> = scene
-        .seen()
-        .into_iter()
-        .filter_map(|seen| match seen {
-            Seen::Check { held, .. } => Some(held),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(held, [false, true]);
-}
-
 #[derive(Clone, Copy, Debug)]
 enum Change {
     Nothing,

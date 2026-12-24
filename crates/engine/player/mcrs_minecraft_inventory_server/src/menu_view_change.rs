@@ -17,8 +17,4 @@ pub enum MenuViewChange {
         player: Entity,
         input: MessageId<InventoryInput>,
     },
-    RejectedSwap {
-        player: Entity,
-        selected: u8,
-    },
 }

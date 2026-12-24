@@ -52,15 +52,7 @@ impl UserItem<'_, '_> {
     }
 
     fn reaches(&self, target: &EntityTarget, point: DVec3) -> bool {
-        let range = self.body.attributes.map_or(
-            Attribute::EntityInteractionRange.definition().default,
-            |attributes| {
-                attributes
-                    .instances()
-                    .value_or_default(Attribute::EntityInteractionRange)
-            },
-        );
-        let limit = range + REACH_MARGIN;
+        let limit = self.body.range(Attribute::EntityInteractionRange) + REACH_MARGIN;
         let eye = self.body.dimensions().eye(self.transform.translation);
         let nearest = eye.max(target.bounds.min).min(target.bounds.max);
         [nearest, point]

@@ -5,13 +5,11 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::SlotResend;
 use mcrs_minecraft_inventory_client_view::ClickSync;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_inventory_server::MenuSlots;
 use mcrs_minecraft_inventory_server::MenuViewChange;
@@ -99,33 +97,16 @@ pub(crate) fn apply_view_change(
                 });
             }
         }
-        MenuViewChange::RejectedSwap { player, selected } => {
-            for index in [u16::from(selected), OFF_HAND] {
-                let slot = SlotRef {
-                    holder: player,
-                    index,
-                };
-                forget(slot, &viewers, menus.reborrow(), &mut work);
-            }
-        }
     }
 }
 
 pub(crate) fn resend_slot(
     resend: On<SlotResend>,
     viewers: Query<&Menus>,
-    menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
+    mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
     mut work: MessageWriter<SyncWork>,
 ) {
-    forget(resend.slot, &viewers, menus, &mut work);
-}
-
-fn forget(
-    slot: SlotRef,
-    viewers: &Query<&Menus>,
-    mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
-    work: &mut MessageWriter<SyncWork>,
-) {
+    let slot = resend.slot;
     let Some(open) = viewers.get(slot.holder).ok().and_then(Menus::open) else {
         return;
     };
