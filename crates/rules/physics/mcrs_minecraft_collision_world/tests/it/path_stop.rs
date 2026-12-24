@@ -51,3 +51,65 @@ fn a_path_stops_at_the_first_collider_or_at_an_unloaded_chunk() {
         "a start inside a block"
     );
 }
+
+#[test]
+fn a_path_that_starts_on_a_face_stops_only_when_it_enters_the_block() {
+    let blocks = TestBlocks::new();
+    let mut world = TestWorld::new();
+    let slab = BlockPos::new(5, 0, 0);
+    let stone = BlockPos::new(8, 0, 0);
+    world.set(slab, blocks.bottom_slab);
+    world.set(stone, blocks.stone);
+    for (start, into, block, axis) in [
+        (DVec3::new(8.0, 0.5, 0.5), DVec3::X, stone, Axis::X),
+        (DVec3::new(9.0, 0.5, 0.5), DVec3::NEG_X, stone, Axis::X),
+        (DVec3::new(8.5, 0.5, 0.0), DVec3::Z, stone, Axis::Z),
+        (DVec3::new(5.5, 0.5, 0.5), DVec3::NEG_Y, slab, Axis::Y),
+    ] {
+        let stop = |to| path_stop(&world, &blocks.table, start, to);
+        let entered = PathStop::Block(BlockHit {
+            block,
+            point: start,
+            axis: Some(axis),
+        });
+        assert_eq!(stop(start + into * 0.4), Some(entered), "into {start}");
+        assert_eq!(stop(start - into * 0.4), None, "away from {start}");
+    }
+}
+
+#[test]
+fn a_path_stops_exactly_on_the_face_of_a_block() {
+    let blocks = TestBlocks::new();
+    let mut world = TestWorld::new();
+    world.fill(
+        BlockPos::new(8, -4, -4),
+        BlockPos::new(8, 4, 4),
+        blocks.stone,
+    );
+    for step in 1..200 {
+        let from = DVec3::new(f64::from(step) * 0.037, 0.3, 0.3);
+        let to = from + DVec3::new(9.1, 0.7, 0.9);
+        let Some(PathStop::Block(hit)) = path_stop(&world, &blocks.table, from, to) else {
+            panic!("the wall stops the path from {from}");
+        };
+        assert_eq!(hit.point.x, 8.0, "from {from}");
+    }
+}
+
+#[test]
+fn a_path_outside_the_numbers_of_the_world_has_no_stop() {
+    let blocks = TestBlocks::new();
+    let mut world = TestWorld::new();
+    world.set(BlockPos::new(0, 0, 0), blocks.stone);
+    let middle = DVec3::splat(0.5);
+    let far = DVec3::new(1.5E9, 1.5E9, 0.5);
+    for (from, to) in [
+        (DVec3::NAN, middle),
+        (middle, DVec3::NAN),
+        (middle, DVec3::INFINITY),
+        (far - DVec3::X, -far),
+    ] {
+        let start = std::panic::catch_unwind(|| path_stop(&world, &blocks.table, from, to));
+        assert_eq!(start.ok(), Some(None), "{from} to {to}");
+    }
+}

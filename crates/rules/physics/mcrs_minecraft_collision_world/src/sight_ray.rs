@@ -75,28 +75,49 @@ pub fn path_stop<W: CollisionWorld>(
             CellState::Outside => return None,
             CellState::Unloaded => {
                 let entry = segment_entry(relative, delta, &UNIT_CUBE)?;
-                return Some(PathStop::Unloaded(from + delta * entry.at));
+                let point = entry_point(from, delta, cell, entry, &UNIT_CUBE);
+                return Some(PathStop::Unloaded(point));
             }
             CellState::Block(state) => state,
         };
         let shape = table.shape_without_context(table.state(state).class)?;
-        let mut nearest: Option<SegmentEntry> = None;
+        let mut nearest: Option<(SegmentEntry, Aabb)> = None;
         shape.any_box(|min, max| {
-            if let Some(entry) = segment_entry(relative, delta, &Aabb::new(min, max))
-                && nearest.is_none_or(|nearest| entry.at < nearest.at)
+            let bounds = Aabb::new(min, max);
+            if let Some(entry) = segment_entry(relative, delta, &bounds)
+                && nearest.is_none_or(|(nearest, _)| entry.at < nearest.at)
             {
-                nearest = Some(entry);
+                nearest = Some((entry, bounds));
             }
             false
         });
-        nearest.map(|entry| {
+        nearest.map(|(entry, bounds)| {
             PathStop::Block(BlockHit {
                 block: BlockPos::new(cell.x, cell.y, cell.z),
-                point: from + delta * entry.at,
+                point: entry_point(from, delta, cell, entry, &bounds),
                 axis: entry.axis,
             })
         })
     })
+}
+
+fn entry_point(
+    from: DVec3,
+    delta: DVec3,
+    cell: IVec3,
+    entry: SegmentEntry,
+    bounds: &Aabb,
+) -> DVec3 {
+    let point = from + delta * entry.at;
+    let Some(axis) = entry.axis else {
+        return point;
+    };
+    let face = if axis.of(delta) > 0.0 {
+        bounds.min
+    } else {
+        bounds.max
+    };
+    axis.with(point, axis.of(cell.as_dvec3() + face))
 }
 
 #[derive(Clone, Copy)]
@@ -112,8 +133,15 @@ fn walk_cells<W: CollisionWorld, T>(
     delta: DVec3,
     mut visit: impl FnMut(IVec3, CellState) -> Option<T>,
 ) -> Option<T> {
+    if !(start.is_finite() && delta.is_finite()) {
+        return None;
+    }
     let mut cell = start.floor().as_ivec3();
     let last = (start + delta).floor().as_ivec3();
+    let crossed = |last: i32, cell: i32| last.checked_sub(cell)?.checked_abs();
+    let blocks_crossed = crossed(last.x, cell.x)?
+        .checked_add(crossed(last.y, cell.y)?)?
+        .checked_add(crossed(last.z, cell.z)?)?;
     let step = IVec3::new(sign(delta.x), sign(delta.y), sign(delta.z));
     let inverse = delta.abs().recip();
     let first_edge = |position: f64, delta: f64, inverse: f64| {
@@ -131,7 +159,6 @@ fn walk_cells<W: CollisionWorld, T>(
         first_edge(start.z, delta.z, inverse.z),
     );
     let mut section: Option<(SectionPos, SectionLookup<W::Section<'_>>)> = None;
-    let blocks_crossed = (last - cell).abs().element_sum();
     for _ in 0..=blocks_crossed {
         let at = BlockPos::new(cell.x, cell.y, cell.z);
         let section_pos = SectionPos::from(at);
@@ -178,6 +205,9 @@ pub fn sign(value: f64) -> i32 {
 
 #[must_use]
 pub fn segment_entry(start: DVec3, delta: DVec3, bounds: &Aabb) -> Option<SegmentEntry> {
+    if !(start.is_finite() && delta.is_finite()) {
+        return None;
+    }
     let mut entry = SegmentEntry {
         at: 0.0,
         axis: None,
@@ -195,14 +225,14 @@ pub fn segment_entry(start: DVec3, delta: DVec3, bounds: &Aabb) -> Option<Segmen
         let low = (min - start) / delta;
         let high = (max - start) / delta;
         let near = low.min(high);
-        if near > entry.at {
+        if near > entry.at || (near == 0.0 && entry.axis.is_none()) {
             entry = SegmentEntry {
                 at: near,
                 axis: Some(axis),
             };
         }
         far = far.min(low.max(high));
-        if entry.at > far {
+        if entry.at > far || far == 0.0 {
             return None;
         }
     }
