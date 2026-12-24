@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Query, Res, ResMut};
@@ -146,8 +147,10 @@ fn move_on(world: &mut World, found: &FoundHit, stop: &Stop) {
         body.position = stop.landing.position;
         body.velocity = stop.landing.velocity;
     }
-    if let Some(mut outcome) = flying.get_mut::<StepOutcome>() {
-        outcome.kernel.bounced = stop.struck.is_some() || found.redirected;
+    if let Some(outcome) = flying.get_mut::<StepOutcome>() {
+        outcome
+            .map_unchanged(|outcome| &mut outcome.kernel.bounced)
+            .set_if_neq(stop.struck.is_some() || found.redirected);
     }
 }
 
