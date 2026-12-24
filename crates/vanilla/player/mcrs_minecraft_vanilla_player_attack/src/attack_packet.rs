@@ -236,7 +236,7 @@ pub(crate) fn on_attack(
     if !reaches(attributes, eye, &target) || held.is_piercing(stacks.as_ref()) {
         return;
     }
-    let class = TargetClass::of(target.kind);
+    let class = TargetClass::of(&target);
     if target.hit.entity == attacker || class == TargetClass::Invalid {
         packets.write(invalid_target(owner));
         return;

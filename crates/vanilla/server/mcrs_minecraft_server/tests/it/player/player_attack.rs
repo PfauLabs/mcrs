@@ -8,8 +8,8 @@ use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, P
 use mcrs_minecraft_engine_damage::{DamageSet, HitRecord, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_entity_motion::{Body, still_body};
+use mcrs_minecraft_engine_entity_motion_state::{MotionId, Movers};
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
@@ -17,9 +17,12 @@ use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::kind::TextDisplay;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
@@ -1356,6 +1359,32 @@ fn a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep() {
 fn add_items(app: &mut App) {
     install_item_table(app.world_mut(), test_item_table()).unwrap();
     app.add_plugins((VanillaItemEntityPlugin, InventoryPersistencePlugin));
+}
+
+#[test]
+fn atk_tgt_002_an_entity_that_no_client_can_aim_at_ignores_the_attack() {
+    let mut arena = Arena::start();
+    arena
+        .server
+        .set_game_mode(arena.alice_player, GameMode::Survival);
+    let at = DVec3::new(6.5, 65.0, 10.5);
+    let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
+    let before = arena.health(pig);
+    let world = arena.server.world();
+    let body = still_body(EntityUuid::from_u128(7), at, OrientationState::default());
+    let display = world.spawn((TextDisplay, body)).id();
+    let _ = arena.server.ticks_all(20);
+    let display = wire_id(arena.server.world().get::<MotionId>(display).unwrap().0).0;
+
+    arena.server.queue(
+        arena.alice,
+        &ServerboundAttack {
+            entity_id: VarInt(display),
+        },
+    );
+    let _ = arena.attack(pig, id);
+
+    assert_eq!(before - arena.health(pig), 1.0);
 }
 
 fn atk_str_002_a_change_of_the_held_item_resets_the_attack_counter() {

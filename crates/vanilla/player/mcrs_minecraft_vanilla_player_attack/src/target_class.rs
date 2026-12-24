@@ -1,3 +1,4 @@
+use mcrs_minecraft_engine_entity_motion_replication::EntityTarget;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -8,8 +9,8 @@ pub(crate) enum TargetClass {
 }
 
 impl TargetClass {
-    pub(crate) const fn of(kind: EntityType) -> Self {
-        match kind {
+    pub(crate) fn of(target: &EntityTarget) -> Self {
+        match target.kind {
             EntityType::Item
             | EntityType::ExperienceOrb
             | EntityType::Arrow
@@ -18,6 +19,7 @@ impl TargetClass {
             EntityType::FallingBlock | EntityType::FireworkRocket | EntityType::EyeOfEnder => {
                 Self::Ignored
             }
+            _ if target.bounds.min == target.bounds.max => Self::Ignored,
             _ => Self::Attackable,
         }
     }
