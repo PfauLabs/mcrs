@@ -113,7 +113,7 @@ pub(crate) fn receive_services_keys(
     time: Res<Time<Real>>,
     mut commands: Commands,
 ) {
-    let Some(answer) = fetch.link.outputs().last() else {
+    let Some(answer) = fetch.link.outputs().next_back() else {
         return;
     };
     let (period, retry) = if answer.is_some() || held.is_some() {
