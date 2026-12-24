@@ -18,6 +18,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
 
 use crate::chat_event::{ChatEvent, ChatSender, Delivery, PlayerBody, send};
+use crate::chat_session::handle_chat_session_update;
 use crate::sender::chat_type_id;
 
 #[derive(Clone)]
@@ -29,6 +30,7 @@ impl Plugin for ChatDimensionPlugin {
             app.add_plugins(ClientInfoPlugin);
         }
         app.add_observer(handle_chat);
+        app.add_observer(handle_chat_session_update);
     }
 }
 
