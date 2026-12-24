@@ -11,7 +11,7 @@ use mcrs_minecraft_loot_condition_bake::{
     ConditionBaker, ConditionProblem, MemberKind, NamedIssue, Reported, add_loot_conditions,
     bake_named_entries,
 };
-use mcrs_minecraft_loot_condition_file::{FloatProviderFile, IntProviderFile};
+use mcrs_minecraft_loot_condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -574,7 +574,7 @@ fn loot_ctx_014_a_cycle_and_a_missing_key_are_faults() {
     for key in ["t:x", "t:y"] {
         let json = format!(r#""{key}""#);
         let (condition, _) = bake(registries, providers, &json, |baker, json| {
-            baker.condition(&serde_json::from_str(json).expect("a condition"))
+            baker.condition(&serde_json::from_str::<ConditionFile>(json).expect("a condition"))
         });
         let context = empty_context();
         let passed = ConditionEvaluation::new(

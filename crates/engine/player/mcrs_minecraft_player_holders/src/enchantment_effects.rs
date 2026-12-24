@@ -49,8 +49,15 @@ fn derive_enchantment_effects(
         _ => None,
     };
     let (baked, issues) = bake_enchantment_effects(&registries, sources);
-    for issue in &issues {
-        tracing::error!("{issue}");
+    match issues {
+        Ok(issues) => {
+            for issue in &issues {
+                tracing::error!("{issue}");
+            }
+        }
+        Err(error) => {
+            tracing::error!("{error}; the requirements of the enchantments are unavailable");
+        }
     }
     effects.set_if_neq(baked);
 }

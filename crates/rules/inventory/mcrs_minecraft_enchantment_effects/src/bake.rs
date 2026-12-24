@@ -8,7 +8,9 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::NamedEntries;
-use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionRejection};
+use mcrs_minecraft_loot_condition_bake::{
+    ConditionBaker, ConditionRejection, LootRegistriesMissing,
+};
 use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -41,19 +43,26 @@ impl fmt::Display for EnchantmentIssue {
 
 impl core::error::Error for EnchantmentIssue {}
 
-#[must_use]
 pub fn bake_enchantment_effects(
     registries: &Registries,
     loot: Option<LootSources<'_>>,
-) -> (EnchantmentEffects, Vec<EnchantmentIssue>) {
+) -> (
+    EnchantmentEffects,
+    Result<Vec<EnchantmentIssue>, LootRegistriesMissing>,
+) {
     let mut issues = Vec::new();
     let Some(registry) = registries.registry::<EnchantmentFile>() else {
-        return (EnchantmentEffects::default(), issues);
+        return (EnchantmentEffects::default(), Ok(issues));
     };
     let names = loot.map(|loot| RegistryNames::new(registries, loot.items));
-    let mut baker = loot.zip(names.as_ref()).and_then(|(loot, names)| {
-        ConditionBaker::new(loot.definitions, registries, names, loot.named).ok()
-    });
+    let (mut baker, missing) = match loot
+        .zip(names.as_ref())
+        .map(|(loot, names)| ConditionBaker::new(loot.definitions, registries, names, loot.named))
+    {
+        Some(Ok(baker)) => (Some(baker), None),
+        Some(Err(missing)) => (None, Some(missing)),
+        None => (None, None),
+    };
     let by_enchantment = registry
         .iter()
         .map(|(_, name, file)| {
@@ -78,7 +87,10 @@ pub fn bake_enchantment_effects(
             }
         })
         .collect();
-    (EnchantmentEffects { by_enchantment }, issues)
+    (
+        EnchantmentEffects { by_enchantment },
+        missing.map_or(Ok(issues), Err),
+    )
 }
 
 fn check_requirements(
@@ -91,8 +103,8 @@ fn check_requirements(
         let Some(key_set) = key_set_of(component) else {
             continue;
         };
-        for condition in requirements_of(file, component).filter_map(inline_condition) {
-            if let Err(problem) = baker.validate(&condition, key_set) {
+        for condition in requirements_of(file, component) {
+            if let Err(problem) = baker.validate(condition, key_set) {
                 issues.push(EnchantmentIssue {
                     enchantment: enchantment.clone(),
                     component,
@@ -109,7 +121,7 @@ fn bake_value_effect(
 ) -> Option<BakedValueEffect> {
     let requirements = match &conditional.requirements {
         None => None,
-        Some(file) => Some(baker?.condition(&inline_condition(file)?).value),
+        Some(file) => Some(baker?.condition(file).value),
     };
     Some(BakedValueEffect {
         requirements,
@@ -118,14 +130,62 @@ fn bake_value_effect(
 }
 
 fn requirements_of(
-    _file: &EnchantmentFile,
-    _component: EnchantmentEffectComponentType,
-) -> impl Iterator<Item = &ConditionFile<NoReference>> {
-    core::iter::empty()
+    file: &EnchantmentFile,
+    component: EnchantmentEffectComponentType,
+) -> Vec<&ConditionFile<NoReference>> {
+    use EnchantmentEffectComponentType as Component;
+    let effects = &file.effects;
+    match component {
+        Component::DamageProtection => conditional(&effects.damage_protection),
+        Component::DamageImmunity => conditional(&effects.damage_immunity),
+        Component::Damage => conditional(&effects.damage),
+        Component::SmashDamagePerFallenBlock => conditional(&effects.smash_damage_per_fallen_block),
+        Component::Knockback => conditional(&effects.knockback),
+        Component::ArmorEffectiveness => conditional(&effects.armor_effectiveness),
+        Component::PostAttack => effects
+            .post_attack
+            .iter()
+            .flatten()
+            .filter_map(|targeted| targeted.requirements.as_ref())
+            .collect(),
+        Component::PostPiercingAttack => conditional(&effects.post_piercing_attack),
+        Component::HitBlock => conditional(&effects.hit_block),
+        Component::ItemDamage => conditional(&effects.item_damage),
+        Component::EquipmentDrops => effects
+            .equipment_drops
+            .iter()
+            .flatten()
+            .filter_map(|drop| drop.requirements.as_ref())
+            .collect(),
+        Component::LocationChanged => conditional(&effects.location_changed),
+        Component::Tick => conditional(&effects.tick),
+        Component::AmmoUse => conditional(&effects.ammo_use),
+        Component::ProjectilePiercing => conditional(&effects.projectile_piercing),
+        Component::ProjectileSpawned => conditional(&effects.projectile_spawned),
+        Component::ProjectileSpread => conditional(&effects.projectile_spread),
+        Component::ProjectileCount => conditional(&effects.projectile_count),
+        Component::TridentReturnAcceleration => conditional(&effects.trident_return_acceleration),
+        Component::FishingTimeReduction => conditional(&effects.fishing_time_reduction),
+        Component::FishingLuckBonus => conditional(&effects.fishing_luck_bonus),
+        Component::BlockExperience => conditional(&effects.block_experience),
+        Component::MobExperience => conditional(&effects.mob_experience),
+        Component::RepairWithXp => conditional(&effects.repair_with_xp),
+        Component::Attributes
+        | Component::CrossbowChargeTime
+        | Component::CrossbowChargingSounds
+        | Component::TridentSound
+        | Component::PreventEquipmentDrop
+        | Component::PreventArmorChange
+        | Component::TridentSpinAttackStrength => Vec::new(),
+    }
 }
 
-fn inline_condition(_file: &ConditionFile<NoReference>) -> Option<ConditionFile> {
-    None
+fn conditional<E>(effects: &Option<Vec<ConditionalEffect<E>>>) -> Vec<&ConditionFile<NoReference>> {
+    effects
+        .iter()
+        .flatten()
+        .filter_map(|conditional| conditional.requirements.as_ref())
+        .collect()
 }
 
 fn key_set_of(component: EnchantmentEffectComponentType) -> Option<ContextKeySet> {

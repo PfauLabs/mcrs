@@ -1,3 +1,4 @@
+use core::borrow::Borrow;
 use core::fmt;
 use core::marker::PhantomData;
 use core::num::NonZeroI64;
@@ -661,6 +662,12 @@ impl<'de> Deserialize<'de> for NoReference {
         Err(D::Error::custom(
             "a key or a tag is not allowed here, only an inline value",
         ))
+    }
+}
+
+impl Borrow<ResourceLocationBuf> for NoReference {
+    fn borrow(&self) -> &ResourceLocationBuf {
+        match *self {}
     }
 }
 
