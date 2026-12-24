@@ -5,6 +5,8 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
+use mcrs_minecraft_container_click::ClickKind;
+use mcrs_minecraft_container_click::EntryPress;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
@@ -52,61 +54,87 @@ fn open_chest(world: &mut World, player: Entity, chest: Entity, buttons: MenuBut
 }
 
 #[test]
-fn a_click_on_a_button_entry_presses_it_and_moves_nothing() {
-    let mut app = app();
-    let world = app.world_mut();
-    let player = joined(world);
-    let chest = world.spawn(Slots::new(27)).id();
-    put(world, chest, 13, STONE, 3);
-    open_chest(world, player, chest, MenuButtons::default().with(13));
-    assert_eq!(sent(world), ["open 1", "content state 1"]);
-    let menu = world
-        .get::<Menus>(player)
-        .and_then(Menus::open)
-        .expect("the chest is open");
+fn inv_mnu_013_a_click_on_a_button_entry_gives_the_press_of_its_gesture_and_moves_nothing() {
+    let cases = [
+        (ClickKind::PickUp, 0, Some(EntryPress::Primary)),
+        (ClickKind::PickUp, 1, Some(EntryPress::Secondary)),
+        (ClickKind::PickUp, 2, None),
+        (ClickKind::QuickMove, 0, Some(EntryPress::ShiftPrimary)),
+        (ClickKind::QuickMove, 1, Some(EntryPress::ShiftSecondary)),
+        (ClickKind::Swap, 8, Some(EntryPress::HotbarKey { slot: 8 })),
+        (ClickKind::Swap, 9, None),
+        (ClickKind::Swap, 40, Some(EntryPress::OffHandKey)),
+        (ClickKind::Throw, 0, Some(EntryPress::DropOneKey)),
+        (ClickKind::Throw, 1, Some(EntryPress::DropStackKey)),
+        (ClickKind::Clone, 2, Some(EntryPress::PickItem)),
+        (ClickKind::PickUpAll, 0, None),
+    ];
+    for (kind, button, press) in cases {
+        let mut app = app();
+        let world = app.world_mut();
+        let player = joined(world);
+        let chest = world.spawn(Slots::new(27)).id();
+        put(world, chest, 13, STONE, 3);
+        open_chest(world, player, chest, MenuButtons::default().with(13));
+        sent(world);
+        let menu = world
+            .get::<Menus>(player)
+            .and_then(Menus::open)
+            .expect("the chest is open");
 
-    click(
-        world,
-        player,
-        Packet::pick_up(1, 13)
-            .in_container(1)
-            .claiming(vec![(13, None)], claim(STONE, 3)),
-    );
-    world.run_schedule(FixedUpdate);
-    click(
-        world,
-        player,
-        Packet::pick_up_all(2, 13)
-            .in_container(1)
-            .claiming(vec![(13, None)], claim(STONE, 3)),
-    );
-    world.run_schedule(FixedUpdate);
+        click(
+            world,
+            player,
+            Packet::of(kind, button, 13)
+                .in_container(1)
+                .claiming(vec![(13, None)], claim(STONE, 3)),
+        );
+        world.run_schedule(FixedUpdate);
 
-    let pressed: Vec<EntryPressed> = world
-        .resource_mut::<Messages<EntryPressed>>()
-        .drain()
-        .collect();
-    assert_eq!(
-        pressed,
-        [EntryPressed {
+        let name = format!("{kind:?} with the button {button}");
+        let expected = press.map(|press| EntryPressed {
             viewer: player,
             menu,
             entry: 13,
-            button: 0,
-        }]
-    );
-    assert_eq!(stacks(world, chest), [(13, STONE, 3)]);
-    assert_eq!(stacks(world, player), [(0, STONE, 5)]);
-    assert_eq!(stacks(world, holders(world, player).cursor), []);
-    assert_eq!(
-        sent(world),
-        [
-            "slot 13 1x3 state 2",
-            "cursor empty",
-            "slot 13 1x3 state 3",
-            "cursor empty"
-        ]
-    );
+            press,
+        });
+        assert_eq!(presses(world), Vec::from_iter(expected), "{name}");
+        assert_eq!(stacks(world, chest), [(13, STONE, 3)], "{name}");
+        assert_eq!(stacks(world, player), [(0, STONE, 5)], "{name}");
+        assert_eq!(stacks(world, holders(world, player).cursor), [], "{name}");
+        let mut corrections = vec!["slot 13 1x3 state 2", "cursor empty"];
+        if press == Some(EntryPress::OffHandKey) {
+            corrections.push("slot 45 empty state 2");
+        }
+        assert_eq!(sent(world), corrections, "{name}");
+    }
+}
+
+#[test]
+fn inv_mnu_015_a_click_on_a_button_entry_in_an_open_drag_only_resets_the_drag() {
+    let mut app = app();
+    let world = app.world_mut();
+    let player = joined(world);
+    let cursor = holders(world, player).cursor;
+    put(world, cursor, 0, DIRT, 2);
+    let chest = world.spawn(Slots::new(27)).id();
+    put(world, chest, 13, STONE, 3);
+    open_chest(world, player, chest, MenuButtons::default().with(13));
+
+    click(world, player, Packet::drag_start(1).in_container(1));
+    let press = || Packet::pick_up(1, 13).in_container(1);
+    click(world, player, press());
+    assert_eq!(presses(world), []);
+
+    click(world, player, press());
+    assert_eq!(presses(world).len(), 1);
+}
+
+fn presses(world: &mut World) -> Vec<EntryPressed> {
+    world
+        .resource_mut::<Messages<EntryPressed>>()
+        .drain()
+        .collect()
 }
 
 #[test]

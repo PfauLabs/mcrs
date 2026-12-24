@@ -4,6 +4,7 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use mcrs_minecraft_container_click::EntryPress;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_slots::SlotRef;
@@ -34,6 +35,8 @@ pub(crate) fn apply_view_change(
         MenuViewChange::Click { menu, input } => {
             let Some((
                 InventoryInput::Click {
+                    player,
+                    click,
                     state_id,
                     changed,
                     carried,
@@ -44,6 +47,18 @@ pub(crate) fn apply_view_change(
             else {
                 return;
             };
+            let key_slot = match click.entry_press() {
+                Some(EntryPress::HotbarKey { slot }) => Some(u16::from(slot)),
+                Some(EntryPress::OffHandKey) => Some(OFF_HAND),
+                _ => None,
+            };
+            if let Some(index) = key_slot {
+                let slot = SlotRef {
+                    holder: *player,
+                    index,
+                };
+                forget_covered(slot, menu, &viewers, menus.reborrow(), &mut work);
+            }
             let Ok((_, _, mut sync)) = menus.get_mut(menu) else {
                 return;
             };
@@ -118,11 +133,33 @@ pub(crate) fn apply_view_change(
     }
 }
 
+fn forget_covered(
+    slot: SlotRef,
+    open: Entity,
+    viewers: &Query<&Menus>,
+    mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
+    work: &mut MessageWriter<SyncWork>,
+) {
+    let shown = menus.get(open).is_ok_and(|(layout, parts, _)| {
+        let menu = MenuSlots { layout, parts };
+        (0..layout.len()).any(|entry| menu.slot(entry) == Some(slot))
+    });
+    if shown {
+        return;
+    }
+    let first = (viewers.get(slot.holder).ok()).and_then(|menus| menus.iter().next());
+    if let Some(first) = first
+        && let Ok((layout, parts, mut sync)) = menus.get_mut(first)
+    {
+        forget(&mut sync, &MenuSlots { layout, parts }, slot, first, work);
+    }
+}
+
 fn forget(
     sync: &mut MenuSync,
     menu: &MenuSlots,
     slot: SlotRef,
-    open: Entity,
+    owner: Entity,
     work: &mut MessageWriter<SyncWork>,
 ) {
     for entry in (0..menu.layout.len()).filter(|&entry| menu.slot(entry) == Some(slot)) {
@@ -132,7 +169,7 @@ fn forget(
         {
             *view = SlotView::Unknown;
             work.write(SyncWork::Entry {
-                menu: open,
+                menu: owner,
                 entry: Entry::Menu(entry),
             });
         }

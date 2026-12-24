@@ -6988,6 +6988,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_container_click",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
@@ -9009,6 +9010,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_container_click",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
@@ -9149,6 +9151,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_container_click",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",

@@ -35,6 +35,9 @@ id.
 - **Container id**: the number that names a menu of a player in the menu packets.
 - **Menu type**: an entry of the `minecraft:menu` registry. The vanilla client selects the screen
   of a menu by its menu type.
+- **Button entry**: an entry of a menu that the opener declares as a button (INV-MNU-012).
+- **Press**: the message that tells the plugins which gesture a player made on a button entry
+  (INV-MNU-013).
 - **Opener**: the block, the entity or the plugin that opens a menu for a player.
 - **State id**: a number of a menu that the server and the client use to find a lost update
   (INV-SYN-001).
@@ -285,6 +288,48 @@ The vanilla server sends the empty stack as the cursor and keeps the stack where
 see it. Reason: each player has one cursor slot (INV-SLT-002), and the player can see each stack
 that the player holds. See deviation D8.
 
+### 2.2 The button entries
+
+**INV-MNU-012** (`design`, semantic). The opener of a menu can declare entries of that menu as
+button entries. A click on a button entry moves no stack and makes no request. A quick move, a
+pick up all and a drag of another entry neither take from a button entry nor put items into it.
+After the click, the server does ITX-JAV-004, so the client gets back each stack that it changed.
+Reason: a button shows a stack as a picture, and the player does not own that stack. See deviation
+D9.
+
+**INV-MNU-013** (`design`, semantic). A click on a button entry that passes the checks of
+ITX-JAV-001 gives at most one press. The press names the player, the menu, the entry and the
+gesture of this table.
+
+| Click kind | Button | Gesture |
+|------------|--------|---------|
+| pick up | 0 | primary |
+| pick up | 1 | secondary |
+| quick move | 0 | primary with Shift |
+| quick move | 1 | secondary with Shift |
+| swap with a hotbar key | `0..8` | the hotbar key of that slot |
+| swap with a hotbar key | 40 | the off-hand key |
+| throw | 0 | the drop key for one item |
+| throw | each other value | the drop key for the full stack |
+| clone | each value | pick item |
+
+Each other pair of a click kind and a button gives no press. Reason: the plugin decides which
+gestures have a result. The server does not discard a gesture without a sign to the plugin.
+
+**INV-MNU-014** (`design`, semantic). Pick up all and quick craft give no press. Reason: the
+vanilla client sends pick up all at the release of a double click, after the click of the first
+press (CCS-DBL-002). A press for it would count one gesture two times. A quick craft packet is a
+part of a drag, and a button entry does not enter a drag.
+
+**INV-MNU-015** (`design`, semantic). A click on a button entry with a click kind other than quick
+craft resets an open drag, as ITX-JAV-016 states. That click gives no press. Reason: ITX-JAV-016
+gives that click no effect on each other entry.
+
+**INV-MNU-016** (`design`, client agreement). A double click with Shift can give a press for more
+than one button entry. The client sends one quick move for each entry of the same holder with an
+equal stack (CCS-DBL-003). The server cannot tell these clicks from single clicks, so each one gives
+a press.
+
 ## 3. The selected slot and the hand actions
 
 **INV-SEL-001** (`source_suggested_black_box_confirmed`, semantic). Each player has a selected
@@ -505,9 +550,18 @@ a respawn after `kill @s` gives `respawn` and then `container_set_content` with 
 **INV-SYN-006** (`source_suggested_black_box_confirmed`, client agreement). The server compares
 only the open menu. While another menu is open, a change of an entry of the inventory menu that
 the open menu does not have sends no packet. Such entries are the armour slots, the off-hand slot
-and the craft grid. The first comparison after that menu closes sends each such entry that
-changed. The craft result is not in this rule. The specification of the craft states when the
-server sends it.
+and the craft grid. INV-SYN-011 states the one exception. The first comparison after that menu
+closes sends each such entry that changed. The craft result is not in this rule. The specification
+of the craft states when the server sends it.
+
+**INV-SYN-011** (`design`, client agreement). A swap with a hotbar key or with the off-hand key can
+change a slot of the player that the open menu does not have. An example is `P[40]` while a chest
+is open. The client changes that slot before the answer of the server, and the `container_click`
+packet does not list it. After such a click, the client view of that slot in the inventory menu
+becomes not known. The next comparison sends the slot in a `container_set_slot` packet with the
+container id 0, also while the other menu is open (CINV-RCV-001). Reason: when the click moves no
+stack, for example on a button entry or after a denial, the client otherwise keeps a stack that the
+server does not hold. See deviation D10.
 
 **INV-SYN-007** (`source_suggested_black_box_confirmed`, client agreement). When a menu closes, the
 inventory menu takes the client view of each slot that the two menus share. Thus the server does
@@ -710,6 +764,20 @@ selected slot that the file holds. The server sends them as INV-SEL-003 and INV-
 - **Reference**: when the server opens a menu while the inventory menu is the open menu, the cursor
   stack stays with the inventory menu. The new menu has the empty stack as its cursor.
 - **Visible to the client**: yes. The stack shows on the cursor of the new screen.
+
+**D9.**
+
+- **Rule**: INV-MNU-012 to INV-MNU-016.
+- **Reference**: the reference has no button entry. Each entry of a menu is a slot.
+- **Visible to the client**: only when a plugin opens a menu with a button entry.
+
+**D10.**
+
+- **Rule**: INV-SYN-011.
+- **Reference**: the server sends the slot only after the menu closes, and only when the stack of the
+  server changed.
+- **Visible to the client**: only when the click moves no stack. The slot then returns to the stack
+  of the server. In each other case, the packet carries the stack that the client already shows.
 
 ## 11. Unresolved
 

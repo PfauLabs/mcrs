@@ -130,12 +130,9 @@ pub(crate) fn sync_menus(
         else {
             continue;
         };
-        let Ok((&Owner(session), viewer_menus, player_holders)) = viewers.get(viewer) else {
+        let Ok((&Owner(session), _, player_holders)) = viewers.get(viewer) else {
             continue;
         };
-        if viewer_menus.open() != Some(menu) {
-            continue;
-        }
         let slot = match entry {
             Entry::Menu(index) => MenuSlots { layout, parts }.slot(index),
             Entry::Cursor => player_holders.map(PlayerHolders::cursor_slot),
@@ -213,6 +210,14 @@ struct Marks<'a, 'w, 's> {
     >,
 }
 
+impl Marks<'_, '_, '_> {
+    fn is_open(&self, menu: Entity, viewer: Entity) -> bool {
+        self.viewers
+            .get(viewer)
+            .is_ok_and(|(_, viewer_menus, _)| viewer_menus.open() == Some(menu))
+    }
+}
+
 fn collect<'m>(
     work: impl Iterator<Item = &'m SyncWork>,
     changes: impl Iterator<Item = SlotRef>,
@@ -224,7 +229,9 @@ fn collect<'m>(
         match *work {
             SyncWork::Entry { menu, entry } => dirty.push(Dirty { menu, entry }),
             SyncWork::Menu { menu } => {
-                if let Ok((_, layout, ..)) = marks.menus.get(menu) {
+                if let Ok((&MenuOf(viewer), layout, ..)) = marks.menus.get(menu)
+                    && marks.is_open(menu, viewer)
+                {
                     dirty.extend(
                         (0..layout.len())
                             .map(Entry::Menu)
@@ -252,16 +259,11 @@ fn mark_slot(slot: SlotRef, marks: &Marks, dirty: &mut Vec<Dirty>) {
         menus,
         viewers,
     } = *marks;
-    let is_open = |menu: Entity, viewer: Entity| {
-        viewers
-            .get(viewer)
-            .is_ok_and(|(_, viewer_menus, _)| viewer_menus.open() == Some(menu))
-    };
     for &menu in index.menus_of(slot.holder) {
         let Ok((&MenuOf(viewer), layout, parts, ..)) = menus.get(menu) else {
             continue;
         };
-        if !is_open(menu, viewer) {
+        if !marks.is_open(menu, viewer) {
             continue;
         }
         let menu_slots = MenuSlots { layout, parts };

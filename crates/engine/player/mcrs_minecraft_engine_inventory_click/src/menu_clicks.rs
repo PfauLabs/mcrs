@@ -97,6 +97,14 @@ impl MenuClicks<'_, '_> {
         planned?;
         Ok(request(clicker.request, &self.ops))
     }
+
+    pub fn cancel_drag(&mut self, menu: Entity) -> bool {
+        let mut drags = self.world_and_drags.p1();
+        let Ok(mut drag) = drags.get_mut(menu) else {
+            return false;
+        };
+        drag.set_if_neq(MenuDrag::default())
+    }
 }
 
 fn request(id: RequestId, ops: &Operations<SlotRef, StackHandle>) -> Request {

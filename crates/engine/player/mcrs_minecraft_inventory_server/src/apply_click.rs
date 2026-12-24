@@ -121,16 +121,21 @@ fn plan_click(
             });
         }
     };
-    if let Clicked::Entry(entry) = click.clicked
+    if click.kind != ClickKind::Drag
+        && let Clicked::Entry(entry) = click.clicked
         && entry < layout.len()
         && buttons.contains(entry)
     {
-        let pressed = (click.kind == ClickKind::PickUp).then_some(EntryPressed {
-            viewer: player,
-            menu,
-            entry,
-            button: click.button,
-        });
+        let pressed = if clicks.cancel_drag(menu) {
+            None
+        } else {
+            click.entry_press().map(|press| EntryPressed {
+                viewer: player,
+                menu,
+                entry,
+                press,
+            })
+        };
         return Some(ClickPlan {
             menu,
             request: None,
