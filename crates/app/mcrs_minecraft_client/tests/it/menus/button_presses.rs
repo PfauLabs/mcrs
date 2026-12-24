@@ -108,7 +108,6 @@ fn answer_entry(press: EntryPress) -> u16 {
 }
 
 fn serve_button_menu(server: &mut App) {
-    test_support::offline_server(server);
     open_chest_on_command(server);
     server
         .world_mut()

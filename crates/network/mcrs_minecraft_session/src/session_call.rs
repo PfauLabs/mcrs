@@ -1,4 +1,4 @@
-use crate::services_keys_call::{ServicesKeysAnswer, ServicesKeysFailure, read_services_keys};
+use crate::services_keys_call::{ServicesKeysAnswer, ServicesKeysFailure, classify_services_keys};
 use crate::session::{
     CLIENT_VERSION_HEADER, HasJoinedClass, HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure,
     JoinRequest, NotCompleted, SessionAnswer, classify_has_joined, classify_join,
@@ -53,15 +53,7 @@ impl SessionCall {
             .send(body)
             .map_err(|_| NotCompleted)
             .and_then(read_answer);
-        classify_join(
-            answered
-                .as_ref()
-                .map(|(status, body)| SessionAnswer {
-                    status: *status,
-                    body,
-                })
-                .map_err(|e| *e),
-        )
+        classify_join(session_answer(&answered))
     }
 
     #[must_use]
@@ -73,29 +65,29 @@ impl SessionCall {
             .call()
             .map_err(|_| NotCompleted)
             .and_then(read_answer);
-        classify_has_joined(
-            answered
-                .as_ref()
-                .map(|(status, body)| SessionAnswer {
-                    status: *status,
-                    body,
-                })
-                .map_err(|e| *e),
-        )
+        classify_has_joined(session_answer(&answered))
     }
 
     pub fn services_keys(&self, url: &str) -> Result<ServicesKeysAnswer, ServicesKeysFailure> {
-        let response = self
+        let answered = self
             .agent
             .get(url)
             .call()
-            .map_err(|_| ServicesKeysFailure::NotCompleted)?;
-        let status = response.status().as_u16();
-        if status != 200 {
-            return Err(ServicesKeysFailure::Status(status));
-        }
-        let (_, body) = read_answer(response).map_err(|_| ServicesKeysFailure::NotCompleted)?;
-        read_services_keys(&body)
+            .map_err(|_| NotCompleted)
+            .and_then(read_answer);
+        classify_services_keys(session_answer(&answered))
+    }
+}
+
+fn session_answer(
+    answered: &Result<(u16, Vec<u8>), NotCompleted>,
+) -> Result<SessionAnswer<'_>, NotCompleted> {
+    match answered {
+        Ok((status, body)) => Ok(SessionAnswer {
+            status: *status,
+            body,
+        }),
+        Err(error) => Err(*error),
     }
 }
 

@@ -13,7 +13,7 @@ use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
-use mcrs_minecraft_engine_login::login::LoginSettings;
+use mcrs_minecraft_engine_login::login::{LoginSettings, ServicesKeysSource};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
@@ -128,7 +128,7 @@ pub fn offline_server(server: &mut App) {
 
 pub fn online_server_without_services(server: &mut App) {
     server.insert_resource(LoginSettings {
-        public_keys_url: Some("http://127.0.0.1:0".to_owned()),
+        services_keys: ServicesKeysSource::Off,
         ..LoginSettings::default()
     });
 }

@@ -4,7 +4,9 @@ use std::sync::Mutex;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_login::HasJoinedCall;
-use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_login::login::{
+    LoginSettings, NetworkCompressionThreshold, ServicesKeysSource,
+};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::WorldHost;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
@@ -80,7 +82,7 @@ fn online_server() -> ServerNetworkPlugin {
         login: LoginSettings {
             prevent_proxy_connections: true,
             has_joined_call: fake_has_joined,
-            public_keys_url: Some("http://127.0.0.1:0".to_owned()),
+            services_keys: ServicesKeysSource::Off,
             ..LoginSettings::default()
         },
         ..ServerNetworkPlugin::embedded()

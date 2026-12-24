@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
-use mcrs_minecraft_engine_shared::{OnlineMode, WallClockStart};
+use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation::Selector;
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
-    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold,
+    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold, ServicesKeysSource,
 };
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
@@ -115,22 +115,23 @@ impl Plugin for ServerNetworkPlugin {
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(insert_online_mode);
-        app.init_resource::<WallClockStart>();
         app.add_systems(Update, refresh_services_keys.run_if(services_keys_due));
     }
 
     fn finish(&self, app: &mut App) {
-        if matches!(app.world().get_resource(), Some(LoginMode::Online)) {
-            let url = (app.world().get_resource::<LoginSettings>())
-                .and_then(LoginSettings::services_keys_url)
-                .map(str::to_owned);
-            if let Some(url) = url {
-                app.insert_resource(ServicesKeysFetch::new(url));
-            } else {
-                tracing::warn!(
-                    "chat sessions are not checked: the session server is not the default one, and public_keys_url is not set"
-                );
-            }
+        if !matches!(app.world().get_resource(), Some(LoginMode::Online)) {
+            return;
+        }
+        let Some(settings) = app.world().get_resource::<LoginSettings>() else {
+            return;
+        };
+        if let Some(url) = settings.services_keys_url() {
+            let fetch = ServicesKeysFetch::new(url.to_owned());
+            app.insert_resource(fetch);
+        } else if settings.services_keys != ServicesKeysSource::Off {
+            tracing::warn!(
+                "chat sessions are not checked: the session server is not the default one, and services_keys names no URL"
+            );
         }
     }
 }

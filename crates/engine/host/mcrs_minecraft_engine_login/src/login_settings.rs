@@ -4,12 +4,20 @@ use std::time::Duration;
 
 use crate::has_joined_stage::{HasJoinedCall, session_has_joined_call};
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum ServicesKeysSource {
+    #[default]
+    WithDefaultSessionServer,
+    Url(String),
+    Off,
+}
+
 #[derive(Resource, Clone, Debug)]
 pub struct LoginSettings {
     pub prevent_proxy_connections: bool,
     pub key_rotation_period: Duration,
     pub has_joined_url: String,
-    pub public_keys_url: Option<String>,
+    pub services_keys: ServicesKeysSource,
     pub max_session_calls: usize,
     pub has_joined_call: HasJoinedCall,
 }
@@ -17,9 +25,13 @@ pub struct LoginSettings {
 impl LoginSettings {
     #[must_use]
     pub fn services_keys_url(&self) -> Option<&str> {
-        self.public_keys_url.as_deref().or_else(|| {
-            (self.has_joined_url == DEFAULT_HAS_JOINED_URL).then_some(DEFAULT_PUBLIC_KEYS_URL)
-        })
+        match &self.services_keys {
+            ServicesKeysSource::WithDefaultSessionServer => {
+                (self.has_joined_url == DEFAULT_HAS_JOINED_URL).then_some(DEFAULT_PUBLIC_KEYS_URL)
+            }
+            ServicesKeysSource::Url(url) => Some(url),
+            ServicesKeysSource::Off => None,
+        }
     }
 }
 
@@ -29,7 +41,7 @@ impl Default for LoginSettings {
             prevent_proxy_connections: false,
             key_rotation_period: Duration::from_secs(60),
             has_joined_url: DEFAULT_HAS_JOINED_URL.to_owned(),
-            public_keys_url: None,
+            services_keys: ServicesKeysSource::default(),
             max_session_calls: 4,
             has_joined_call: session_has_joined_call,
         }

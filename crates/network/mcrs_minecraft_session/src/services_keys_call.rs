@@ -1,3 +1,4 @@
+use crate::session::{NotCompleted, SessionAnswer};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use mcrs_minecraft_profile_key::ServicesKeys;
@@ -47,9 +48,15 @@ struct PublicKeyEntry {
     public_key: String,
 }
 
-pub(crate) fn read_services_keys(body: &[u8]) -> Result<ServicesKeysAnswer, ServicesKeysFailure> {
+pub fn classify_services_keys(
+    answer: Result<SessionAnswer<'_>, NotCompleted>,
+) -> Result<ServicesKeysAnswer, ServicesKeysFailure> {
+    let answer = answer.map_err(|_| ServicesKeysFailure::NotCompleted)?;
+    if answer.status != 200 {
+        return Err(ServicesKeysFailure::Status(answer.status));
+    }
     let body: PublicKeysBody =
-        serde_json::from_slice(body).map_err(|_| ServicesKeysFailure::Body)?;
+        serde_json::from_slice(answer.body).map_err(|_| ServicesKeysFailure::Body)?;
     let encodings = body
         .player_certificate_keys
         .iter()
