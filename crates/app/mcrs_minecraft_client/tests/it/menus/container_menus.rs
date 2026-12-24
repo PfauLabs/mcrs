@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
 use mcrs_minecraft_client_local_server::test_support::connection;
+use mcrs_minecraft_client_local_server::test_support::offline_server;
 use mcrs_minecraft_client_local_server::test_support::player_slot;
 use mcrs_minecraft_client_local_server::test_support::round_trip;
 use mcrs_minecraft_client_local_server::test_support::update_until;
@@ -295,6 +296,7 @@ pub(crate) fn menu_stacks(world: &World, menu: Entity) -> Vec<Option<Stack>> {
 }
 
 pub(crate) fn open_chest_on_command(server: &mut App) {
+    offline_server(server);
     server
         .world_mut()
         .get_resource_or_init::<DimensionBuilders>()

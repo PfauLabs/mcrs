@@ -164,10 +164,7 @@ fn open_local_world(
     mut opens: ResMut<Messages<OpenLocalWorld>>,
     (mut stopped, mut cancels): (MessageWriter<LocalServerStopped>, MessageWriter<CancelJoin>),
     mut commands: Commands,
-    #[cfg(feature = "test-support")] (tap, offline): (
-        Option<Res<crate::test_support::CreativeSlotTap>>,
-        Option<Res<crate::test_support::OfflineServer>>,
-    ),
+    #[cfg(feature = "test-support")] tap: Option<Res<crate::test_support::CreativeSlotTap>>,
 ) {
     for open in opens.drain() {
         if waiting.0.is_none() {
@@ -203,7 +200,7 @@ fn open_local_world(
         column_traces,
     );
     #[cfg(feature = "test-support")]
-    let build = crate::test_support::tap_server(build, tap.as_deref(), offline.as_deref());
+    let build = crate::test_support::tap_server(build, tap.as_deref());
     match ServerThread::start(build) {
         Ok(thread) => {
             commands.insert_resource(LocalServerThread { thread, host });

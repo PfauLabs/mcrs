@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{Commands, Res, ResMut, Resource};
 use mcrs_engine_link::{Link, Placement, Stage, Step};
 use mcrs_minecraft_engine_shared::WallClockStart;
@@ -74,7 +73,6 @@ pub(crate) fn services_keys_due(
 
 pub(crate) fn refresh_services_keys(
     fetch: ResMut<ServicesKeysFetch>,
-    held: Option<ResMut<ServicesKeys>>,
     clock: Res<WallClockStart>,
     mut commands: Commands,
 ) {
@@ -88,12 +86,7 @@ pub(crate) fn refresh_services_keys(
     };
     let wait = match answer {
         Ok(keys) => {
-            match held {
-                Some(mut held) => {
-                    held.set_if_neq(keys);
-                }
-                None => commands.insert_resource(keys),
-            }
+            commands.insert_resource(keys);
             fetch.retry = FIRST_RETRY;
             REFRESH_PERIOD
         }

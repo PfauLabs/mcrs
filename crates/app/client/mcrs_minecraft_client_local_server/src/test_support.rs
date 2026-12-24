@@ -121,21 +121,17 @@ pub fn received_creative_slots(world: &mut World) -> Option<Vec<ReceivedCreative
         .collect()
 }
 
-#[derive(Resource)]
-pub struct OfflineServer;
+pub fn offline_server(server: &mut App) {
+    server.insert_resource(LoginMode::Offline);
+}
 
 pub(crate) fn tap_server(
     build: impl FnOnce() -> Result<App, LocalServerError> + Send + 'static,
     tap: Option<&CreativeSlotTap>,
-    offline: Option<&OfflineServer>,
 ) -> impl FnOnce() -> Result<App, LocalServerError> + Send + 'static {
     let sender = tap.map(|tap| tap.0.clone());
-    let offline = offline.is_some();
     move || {
         let mut app = build()?;
-        if offline {
-            app.insert_resource(LoginMode::Offline);
-        }
         if let Some(sender) = sender {
             app.add_observer(
                 move |received: On<Received<ServerboundSetCreativeModeSlot>>| {

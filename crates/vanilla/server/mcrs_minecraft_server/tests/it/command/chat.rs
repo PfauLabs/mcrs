@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat}
 use mcrs_minecraft_engine_shared::{UnlistedPlayer, WallClockStart};
 use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
-use mcrs_minecraft_profile_key::ServicesKeys;
+use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::ChatMode;
@@ -56,6 +56,13 @@ fn broadcasts(
             PacketPayload::PlayerChat(chat) => Some(chat),
             _ => None,
         })
+        .collect()
+}
+
+fn heard(sent: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket]) -> Vec<(&str, bool)> {
+    broadcasts(sent)
+        .into_iter()
+        .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
         .collect()
 }
 
@@ -175,10 +182,7 @@ fn lines_reach_everyone_unless_rejected_or_hidden(server: &mut PlayServer) {
         server.queue(sender, &line(message));
         let sent = server.ticks_all(2);
 
-        let heard: Vec<(&str, bool)> = broadcasts(&sent)
-            .into_iter()
-            .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
-            .collect();
+        let heard = heard(&sent);
         if broadcast {
             assert_eq!(heard, [(message, false)], "{case}");
         } else {
@@ -310,11 +314,7 @@ fn check_session_updates(
     if reply.is_none() {
         server.queue(sender, &line("hello"));
         let sent = server.ticks_all(2);
-        let heard: Vec<(&str, bool)> = broadcasts(&sent)
-            .into_iter()
-            .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
-            .collect();
-        assert_eq!(heard, [("hello", false)], "{case}");
+        assert_eq!(heard(&sent), [("hello", false)], "{case}");
     }
 }
 
@@ -330,11 +330,13 @@ fn a_chat_session_update_gets_the_answer_of_the_vanilla_server() {
         ServicesKeys::from_der(row.services_keys.iter().map(|key| &key.0)).unwrap()
     };
     for row in &record {
-        let reply = row
-            .events
-            .iter()
-            .find_map(|event| event["disconnect"]["translate"].as_str());
-        check_session_updates(&row.case, Some(services(row)), &[row], reply);
+        let accepted = services(row).verify(
+            row.player.into_bytes(),
+            row.expires_at,
+            &ProfilePublicKey::try_from(&row.public_key.0[..]).unwrap(),
+            &row.key_signature.0,
+        );
+        assert_eq!(accepted, row.events.is_empty(), "{}", row.case);
     }
 
     let valid = record
@@ -353,11 +355,23 @@ fn a_chat_session_update_gets_the_answer_of_the_vanilla_server() {
         public_key: Bytes(Vec::new()),
         ..valid.clone()
     };
+    let refusal = forged
+        .events
+        .iter()
+        .find_map(|event| event["disconnect"]["translate"].as_str());
+    assert!(refusal.is_some(), "{}", forged.case);
     for (case, services, updates, reply) in [
+        (
+            valid.case.as_str(),
+            Some(services(valid)),
+            &[valid][..],
+            None,
+        ),
+        (&forged.case, Some(services(forged)), &[forged], refusal),
         (
             "a public key of 0 bytes",
             Some(services(valid)),
-            &[&empty_key][..],
+            &[&empty_key],
             Some("disconnect.genericReason"),
         ),
         (

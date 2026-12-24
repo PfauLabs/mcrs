@@ -27,7 +27,7 @@ use crate::boot::boot;
 use crate::stacks::{self, Entry, Stack};
 
 pub(crate) fn client() -> App {
-    local_client(|_| {}, |_| {})
+    local_client(test_support::offline_server, |_| {})
 }
 
 pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut App)) -> App {
@@ -62,8 +62,7 @@ pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut 
             },
         ))
         .init_resource::<Time<Real>>()
-        .insert_resource(RequestedViewDistance(2))
-        .insert_resource(test_support::OfflineServer);
+        .insert_resource(RequestedViewDistance(2));
         extra(app);
     })
 }
@@ -236,6 +235,7 @@ impl LocalWorld {
 }
 
 pub(crate) fn discard_thrown_items(server: &mut App) {
+    test_support::offline_server(server);
     server
         .world_mut()
         .get_resource_or_init::<DimensionBuilders>()

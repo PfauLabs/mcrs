@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_packet_events::{Malformed, Received};
-use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_nbt_serde::nbt_byte_array;
 use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
@@ -16,6 +16,14 @@ pub(crate) struct ChatSession {
     public_key: Vec<u8>,
     #[serde(serialize_with = "nbt_byte_array")]
     key_signature: Vec<u8>,
+}
+
+fn refused(session: PlayerSession, key: &'static str) -> OutboundPlayerPacket {
+    disconnect(
+        session,
+        DisconnectCause::ChatValidation,
+        Text::translate(key, Vec::new()),
+    )
 }
 
 pub(crate) fn handle_chat_session_update(
@@ -55,10 +63,9 @@ pub(crate) fn handle_chat_session_update(
         return;
     }
     if held.is_some_and(|held| session.expires_at < held.expires_at) {
-        packet_writer.write(disconnect(
+        packet_writer.write(refused(
             owner.0,
-            DisconnectCause::ChatValidation,
-            Text::translate("multiplayer.disconnect.expired_public_key", Vec::new()),
+            "multiplayer.disconnect.expired_public_key",
         ));
         return;
     }
@@ -75,13 +82,9 @@ pub(crate) fn handle_chat_session_update(
         &public_key,
         &session.key_signature,
     ) {
-        packet_writer.write(disconnect(
+        packet_writer.write(refused(
             owner.0,
-            DisconnectCause::ChatValidation,
-            Text::translate(
-                "multiplayer.disconnect.invalid_public_key_signature",
-                Vec::new(),
-            ),
+            "multiplayer.disconnect.invalid_public_key_signature",
         ));
         return;
     }

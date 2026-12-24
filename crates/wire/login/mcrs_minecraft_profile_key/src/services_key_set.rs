@@ -26,7 +26,7 @@ impl ServicesKeys {
         &self,
         player: [u8; 16],
         expires_at: i64,
-        key: &ProfilePublicKey,
+        key: &ProfilePublicKey<'_>,
         signature: &[u8],
     ) -> bool {
         let signed = Sha1::new()
