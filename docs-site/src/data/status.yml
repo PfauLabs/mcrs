@@ -127,8 +127,8 @@
     ru: "Большинство остальных мобов и их ИИ. Поиск пути для плавающих и летающих мобов и двери, которые моб открывает сам, не реализованы. Бенчмарк на 50 000 свиней автор сам пометил как предварительный, поэтому его цифр мы не публикуем."
   state: partial
   issues: [102, 224, 103, 1067, 1074, 1076, 231]
-  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/mob_ai.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/mob_replication.rs; crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/hit_order.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs; crates/rules/mob/mcrs_minecraft_pathfind/src/path_queries.rs; crates/engine/entity/mcrs_minecraft_engine_mob_navigation/tests/it/navigation.rs; crates/engine/entity/mcrs_minecraft_engine_mob_ai/tests/it/minds.rs"
-  verified: 2026-11-30
+  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/mob_ai.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/mob_replication.rs; crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/hit_order.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/player/player_attack.rs; crates/rules/mob/mcrs_minecraft_pathfind/src/path_queries.rs; crates/engine/entity/mcrs_minecraft_engine_mob_navigation/tests/it/navigation.rs; crates/engine/entity/mcrs_minecraft_engine_mob_ai/tests/it/minds.rs"
+  verified: 2026-12-24
 
 - id: physics
   title: { en: Physics and movement, ru: Физика и движение }

@@ -200,7 +200,7 @@ start-of-tick state.
 |-------|------------------------|------------------------|
 | `DomainInput` | commands (write-through); the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
 | `ClientInput` | client-controlled vehicles | — |
-| `Simulate` | collider groups, the motion pass (the AI writes `Steering` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
+| `Simulate` | collider groups, the motion pass (the navigation of the mobs writes `Steering` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
 | `WorldWrite` | first the block domain (PHY-BLK-001) in block order (`BlockSimulationSet`); then the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; proposal grants at the merge point (AIT-CPL-002); claim grants | the apply step; claim grants |
 | `Project` | none: the publisher derives the tile crossing from the position (`Assigned`, `PublishedTile`, `Departures`) | `RiderPlaced` |
 
@@ -341,7 +341,7 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 ### 5.3 Application
 
 - **Decisions per entity (AIT-LAG-002).** A decision applies in the AI step that computes it, in
-  the same tick. The AI step writes the component `Steering`, and the motion pass of the same tick
+  the same tick. The navigation of the AI step writes the component `Steering`, and the motion pass of the same tick
   reads it. Thus a path that a goal requests moves the mob in that tick. No decision waits for a
   later tick, so no decision is stale at its application.
 - **Which mobs (GOAL-FRM-009, AIT-VAN-001).** A mob that the motion pass does not step in a tick
@@ -867,7 +867,7 @@ short.
 | `ColliderEnds` ready per tile | a main-pass tile waits only for the collider groups that touch it |
 | `BodyGrid` with one owner system | the step reads the grid of the previous tick, and no other system writes it |
 | Mobs as ECS entities | the life cycle spawns and despawns them in batches; no row store (§6.3) |
-| `Steering` component | the AI writes it and the pass reads it (§5.3) |
+| `Steering` component | the navigation of the mob writes it and the pass reads it (§5.3) |
 | `masks()` returns `Option` | the client view and the overlays must force the per-block path |
 | `Side` and `PlayerState` | `tick_player` cannot be bit-exact without them |
 

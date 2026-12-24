@@ -217,8 +217,9 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    requests. These call points have no gate, so they also act in a frozen or paused game.
 4. **Count**: `count_timers` for each entity that is not a player, in `DamageSet::Count`, with the
    freeze gate (DMG-ORD-001 step 1).
-5. **AI**, in three sets: `MobSet::Think` evaluates the minds, which give their orders to the
-   `Navigation` of their mob. `MobSet::Order` holds the other systems that order or stop a mob.
+5. **AI**, in four sets: `MobSet::Think` evaluates the minds, which give their orders to the
+   `Navigation` of their mob. `MobSet::Order` holds the other systems that order or stop a mob, and
+   `MobSet::Override` those that must have the last word.
    `MobSet::Walk` decays the input of each mob that ticks, then follows or searches the path of each
    mob with a `Navigation` and writes its `Steering`. The effect tick of a later domain runs before the
    AI (PHY-ATT-004).

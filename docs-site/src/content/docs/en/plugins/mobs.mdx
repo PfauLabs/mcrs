@@ -20,7 +20,7 @@ sources:
   - docs/spec/pathfinding.md
 verified:
   snapshot: 26.4-snapshot-7
-  commit: b29170d61
+  commit: 35d0847c6
   date: 2026-12-24
 ---
 
@@ -57,15 +57,16 @@ Three rules help here:
 
 ## Choose the phase of your system
 
-The tick of the mobs has three sets, in this order:
+The tick of the mobs has four sets, in this order. No set runs while the ticks are frozen or the game is paused:
 
 | Set | What runs there |
 |---|---|
 | `MobSet::Think` | The minds. They give their orders |
 | `MobSet::Order` | Your systems that send or stop mobs. An order here replaces the order of a mind of the same tick |
+| `MobSet::Override` | Your systems that must have the last word, for example to stop the mob of another plugin |
 | `MobSet::Walk` | The engine follows the paths and searches new ones |
 
-An order moves the mob in the same tick. When two plugins order one mob in one tick, the last order holds. A plugin that must have the last word over all others, for example to stop a mob, runs its system between the last two sets:
+An order moves the mob in the same tick. When two plugins order one mob in one tick, the last order holds, and the others leave no trace. This plugin stops each mob that has its component, whatever the others order:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs" from="impl Plugin for HaltPlugin" to="fn halt(" title="A plugin that stops the mobs of other plugins" />
 
@@ -80,7 +81,7 @@ An order moves the mob in the same tick. When two plugins order one mob in one t
 
 An explicit choice wins over the choice by type, whichever comes first, and the last explicit choice holds. The order of the mob stays when its mind changes. Call `stop()` when you do not want it.
 
-A mob whose type has no mind has no `Navigation`. Call `clear_mind()`, or insert the component, to make it walk.
+A mob whose type has no mind has no `Navigation`. Call `clear_mind()`, or insert the component, to make it walk. Remove the component to take the walk away: the mob stands still, and its mind waits. A mob that was summoned with `NoAI` does not think or walk, whatever you give it.
 
 The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
 
