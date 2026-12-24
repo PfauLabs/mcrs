@@ -45,6 +45,16 @@ states its behaviour in the words of the author. A rule from such a source has t
 `design`, because it is a choice of mcrs and not behaviour of the game. The owner allows GrimAC
 for the specifications of lag compensation and reach.
 
+The owner allows Adventure, the library that defines the MiniMessage format, for the crate
+`mcrs_minecraft_text_minimessage` only. MiniMessage is not a part of the game, so this case has its
+own rules:
+
+- An implementer can use Adventure as a reference for behaviour and ideas.
+- The code is our own and not a port. Adapted code that stays needs the MIT notice of Adventure.
+- The crate has no specification. RFD 72 (`docs/rfd/0072-minimessage-reader.md`) and the fixture
+  that Adventure writes take its place.
+- Only the program that writes the fixture names the classes of Adventure. It calls the public API.
+
 The rules on this page have one purpose. They make sure that nobody copies code or algorithms
 from the original game, or from modifications of the game, by accident.
 
