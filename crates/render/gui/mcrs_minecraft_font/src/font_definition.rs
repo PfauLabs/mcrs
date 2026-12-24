@@ -704,7 +704,7 @@ mod tests {
                     file: DEFAULT.to_owned(),
                     pack: "pack1".to_owned(),
                     reason: DefinitionError::Json {
-                        reason: "missing field `advances` at line 1 column 30".to_owned(),
+                        reason: "providers[0]: missing field `advances`".to_owned(),
                     },
                 }],
             ),
@@ -763,7 +763,7 @@ mod tests {
                     file: DEFAULT.to_owned(),
                     pack: "pack1".to_owned(),
                     reason: DefinitionError::Json {
-                        reason: "invalid type: sequence, expected an object at line 1 column 14"
+                        reason: "providers[0]: expected an object"
                             .to_owned(),
                     },
                 }],
