@@ -689,20 +689,53 @@ fn loot_cnd_014_weather_check_compares_each_present_field() {
 }
 
 #[test]
-fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
+fn loot_cnd_014_flags_decode_from_the_number_tags_of_nbt() {
     let cases = [
-        ("minecraft:weather_check", "raining", 1i8),
-        ("minecraft:weather_check", "thundering", 0),
-        ("minecraft:enchantment_active_check", "active", 1),
+        ("minecraft:weather_check", "raining", NbtTag::Byte(1), true),
+        (
+            "minecraft:weather_check",
+            "thundering",
+            NbtTag::Byte(0),
+            false,
+        ),
+        (
+            "minecraft:enchantment_active_check",
+            "active",
+            NbtTag::Byte(1),
+            true,
+        ),
+        (
+            "minecraft:weather_check",
+            "raining",
+            NbtTag::Float(2.5),
+            true,
+        ),
+        (
+            "minecraft:weather_check",
+            "raining",
+            NbtTag::Double(0.0001),
+            true,
+        ),
+        (
+            "minecraft:weather_check",
+            "raining",
+            NbtTag::Double(0.0),
+            false,
+        ),
     ];
-    for (kind, field, value) in cases {
+    for (kind, field, value, expected) in cases {
         let tag = NbtTag::Compound(NbtCompound::from_iter([
             ("type".to_owned(), kind.into()),
-            (field.to_owned(), NbtTag::Byte(value)),
+            (field.to_owned(), value),
         ]));
+        let decoded = from_tag::<ConditionFile>(tag.clone()).ok();
+        let json = format!(r#"{{"type": "{kind}", "{field}": {expected}}}"#);
+        let same = serde_json::from_str::<ConditionFile>(&json).ok();
+        assert_eq!(decoded, same, "{tag:?}");
+        assert!(decoded.is_some(), "{tag:?}");
         let chance = NbtTag::Compound(NbtCompound::from_iter([
             ("type".to_owned(), "minecraft:conditional".into()),
-            ("condition".to_owned(), tag.clone()),
+            ("condition".to_owned(), tag),
             ("on_true".to_owned(), NbtTag::Int(1)),
             ("on_false".to_owned(), NbtTag::Int(0)),
         ]));
@@ -710,10 +743,8 @@ fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
             ("type".to_owned(), "minecraft:random_chance".into()),
             ("chance".to_owned(), chance),
         ]));
-        for tag in [tag, nested] {
-            let decoded: Result<ConditionFile, _> = from_tag(tag);
-            assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
-        }
+        let decoded: Result<ConditionFile, _> = from_tag(nested);
+        assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
     }
 }
 
