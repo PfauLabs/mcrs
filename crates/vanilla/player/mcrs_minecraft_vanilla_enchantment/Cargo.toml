@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_attribute_key = { workspace = true, features = ["serde"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_enchantment_effects = { workspace = true, features = ["bevy"] }
@@ -26,9 +26,10 @@ mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_entity_attribute.workspace = true
+mcrs_minecraft_entity_attribute = { workspace = true, features = ["serde"] }
 mcrs_minecraft_inventory_menu.workspace = true
 mcrs_minecraft_inventory_player = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_equipment.workspace = true
@@ -38,3 +39,5 @@ mcrs_minecraft_loot_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_resource.workspace = true
+serde.workspace = true
+tracing.workspace = true

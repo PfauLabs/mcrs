@@ -12807,6 +12807,7 @@ dependencies = [
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_player",
  "mcrs_minecraft_engine_player_state",
+ "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_attribute",
@@ -12819,6 +12820,8 @@ dependencies = [
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_resource",
+ "serde",
+ "tracing",
 ]
 
 [[package]]
