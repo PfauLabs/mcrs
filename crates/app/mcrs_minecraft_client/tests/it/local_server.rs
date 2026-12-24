@@ -6,7 +6,7 @@ use bevy::ecs::resource::IsResource;
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_local_server::test_support::{
-    joined, offline_server, open, update_until,
+    joined, offline_server, online_server_without_services, open, update_until,
 };
 use mcrs_minecraft_client_local_world::{
     LocalServer, LocalServerError, LocalServerStopped, LocalWorldOrigin, OpenLocalWorld,
@@ -104,7 +104,7 @@ static HOST_JOINED: AtomicBool = AtomicBool::new(false);
 static HOST_LEVEL: AtomicU8 = AtomicU8::new(0);
 
 fn record_host_grant(server: &mut App) {
-    offline_server(server);
+    online_server_without_services(server);
     server.add_systems(
         FixedLast,
         |profiles: Query<&GameProfile>, ops: Option<Res<OpList>>| {
