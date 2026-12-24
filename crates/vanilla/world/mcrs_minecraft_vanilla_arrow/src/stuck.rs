@@ -33,15 +33,16 @@ impl EntryValue for InGround {
     }
 }
 
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Stuck {
     block: BlockPos,
     state: BlockStateId,
+    position: DVec3,
 }
 
 pub(crate) fn stick_in_block(
     hit: On<ProjectileHit>,
-    mut arrows: Query<&mut Projectile, With<Arrow>>,
+    mut arrows: Query<(&mut Projectile, &Body), With<Arrow>>,
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     mut commands: Commands,
@@ -49,7 +50,7 @@ pub(crate) fn stick_in_block(
     let (HitState::Open, Struck::Block { block, .. }) = (hit.state(), hit.struck) else {
         return;
     };
-    let Ok(mut projectile) = arrows.get_mut(hit.entity) else {
+    let Ok((mut projectile, body)) = arrows.get_mut(hit.entity) else {
         return;
     };
     let Some(state) = world
@@ -59,9 +60,12 @@ pub(crate) fn stick_in_block(
         return;
     };
     projectile.live_for(STUCK_TICKS);
-    commands
-        .entity(hit.entity)
-        .insert((InGround(true), Stuck { block, state }));
+    let stuck = Stuck {
+        block,
+        state,
+        position: body.state().position,
+    };
+    commands.entity(hit.entity).insert((InGround(true), stuck));
 }
 
 pub(crate) fn release_arrows(
@@ -80,10 +84,11 @@ pub(crate) fn release_arrows(
         table: tables.collision(),
     };
     for (entity, &key, stuck, body, mut projectile) in &mut arrows {
-        if !matches!(view.block(stuck.block), Ok(state) if state != stuck.state) {
+        let position = body.state().position;
+        let moved = position != stuck.position;
+        if !moved && !matches!(view.block(stuck.block), Ok(state) if state != stuck.state) {
             continue;
         }
-        let position = body.state().position;
         let around = Aabb::new(position, position).inflate(DVec3::splat(HOLD_DISTANCE));
         let query = QueryEntity {
             key,
@@ -94,7 +99,7 @@ pub(crate) fn release_arrows(
             walks_on_powder_snow: false,
         };
         let held = View::new(&solid, &NoBodies, tables.tables());
-        if intersects(held, &query, around, &mut colliders) {
+        if !moved && intersects(held, &query, around, &mut colliders) {
             continue;
         }
         projectile.live_for(STUCK_TICKS);

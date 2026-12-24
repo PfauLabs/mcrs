@@ -24,4 +24,9 @@ impl DamageTypeRules {
             .copied()
             .unwrap_or_default()
     }
+
+    #[must_use]
+    pub fn knocks_back(&self, damage_type: u32) -> bool {
+        !self.tags(damage_type).contains(DamageTags::NO_KNOCKBACK)
+    }
 }

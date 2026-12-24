@@ -37,7 +37,10 @@ impl Plugin for ArrowPlugin {
                         .in_set(GameTickSystems)
                         .after(MotionSteps)
                         .before(ProjectileSet),
-                    settle_strikes.run_if(has_strikes).in_set(DamageSet::Report),
+                    settle_strikes
+                        .run_if(has_strikes)
+                        .in_set(DamageSet::Report)
+                        .after(ProjectileSet),
                 ),
             );
     }

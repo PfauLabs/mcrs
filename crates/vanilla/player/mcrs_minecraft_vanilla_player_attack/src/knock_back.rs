@@ -5,7 +5,7 @@ use bevy_ecs::{
     system::{Local, Query, Res, ResMut},
 };
 use glam::DVec3;
-use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
+use mcrs_minecraft_damage::{DamageTypeRules, Footing, HitOutcome};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::{Damaged, knockback_resistance};
 use mcrs_minecraft_engine_entity::Transform;
@@ -68,11 +68,9 @@ pub(crate) fn knock_back(
             continue;
         };
         let full = hit.report.outcome == HitOutcome::Full
-            && rules.as_deref().is_none_or(|rules| {
-                !rules
-                    .tags(hit.source.damage_type)
-                    .contains(DamageTags::NO_KNOCKBACK)
-            });
+            && rules
+                .as_deref()
+                .is_none_or(|rules| rules.knocks_back(hit.source.damage_type));
         if let Ok((uuid, owner, transform, on_ground, attributes)) = players.get(hit.target) {
             if full {
                 let velocity = attack.knockback.push(

@@ -2,14 +2,18 @@ use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_damage::{DamageTags, DamageTypeRules};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_damage::damage_type_id;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_projectile::{
     Launch, LaunchedBy, Projectile, ProjectileHitCheck, projectile_body,
 };
+use mcrs_minecraft_entity_data_key::damage_type_keys::ARROW;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::Arrow;
 use mcrs_minecraft_game_mode::GameMode;
@@ -22,6 +26,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundPlayerLoaded,
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_server::{
     VanillaArrowPlugin, VanillaBlocksPlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin,
@@ -133,6 +138,16 @@ impl Field {
             .id()
     }
 
+    fn position(&mut self, entity: Entity) -> DVec3 {
+        let world = self.server.world();
+        world.get::<Body>(entity).unwrap().state().position
+    }
+
+    fn velocity(&mut self, entity: Entity) -> DVec3 {
+        let world = self.server.world();
+        world.get::<Body>(entity).unwrap().state().velocity
+    }
+
     fn health(&mut self, entity: Entity) -> f32 {
         host_app::health_view(self.server.world(), entity)
             .unwrap()
@@ -163,11 +178,32 @@ fn prj_ent_002_an_arrow_hurts_a_mob_by_its_speed_and_pushes_it() {
         world.get_entity(arrow).is_err(),
         "the hit removes the arrow"
     );
-    let moved = world.get::<Body>(pig).unwrap().state().position - TARGET;
+    let push = field.velocity(pig);
     assert!(
-        moved.z > 0.1 && moved.x.abs() < 1.0E-3,
-        "the push is along the flight: {moved}"
+        push.z > 0.1 && push.x.abs() < 1.0E-3,
+        "the push is along the flight: {push}"
     );
+}
+
+#[test]
+fn prj_ent_007_a_damage_type_without_knockback_does_not_push_the_target() {
+    let mut field = Field::new();
+    let pig = field.pig();
+    let before = field.health(pig);
+    let world = field.server.world();
+    let arrow = damage_type_id(world.resource::<CurrentRegistries>(), ARROW).unwrap();
+    let tags = (0..=arrow).map(|id| {
+        if id == arrow {
+            DamageTags::NO_KNOCKBACK
+        } else {
+            DamageTags::default()
+        }
+    });
+    world.insert_resource(DamageTypeRules::new(tags));
+    field.shoot(START, FORWARD);
+    let _ = field.server.ticks_all(3);
+    assert_eq!(before - field.health(pig), 6.0);
+    assert_eq!(field.velocity(pig), DVec3::ZERO);
 }
 
 #[test]
@@ -208,20 +244,16 @@ fn prj_ent_005_an_arrow_bounces_off_a_target_that_rejects_the_hit() {
     let packets = field.server.ticks_all(1);
     assert!(!field.hears_the_hit(packets));
     assert_eq!(field.health(bob), before);
-    let _ = field.server.ticks_all(1);
     let world = field.server.world();
-    let velocity = world.get::<Body>(arrow).unwrap().state().velocity;
+    let turned = world.get::<Orientation>(arrow).unwrap().state().yaw;
+    assert!((170.0..=190.0).contains(&turned), "{turned}");
+    let _ = field.server.ticks_all(1);
+    let velocity = field.velocity(arrow);
     let bounced = FORWARD * -0.1 * f64::from(Flight::ARROW.air_drag);
     let expected = bounced - DVec3::Y * Flight::ARROW.gravity;
     assert!(velocity.abs_diff_eq(expected, 1.0E-9), "{velocity}");
     let _ = field.server.ticks_all(3);
-    let position = field
-        .server
-        .world()
-        .get::<Body>(arrow)
-        .unwrap()
-        .state()
-        .position;
+    let position = field.position(arrow);
     assert!(
         position.z < TARGET.z - 0.4,
         "the arrow flies back: {position}"
@@ -259,4 +291,24 @@ fn prj_blk_001_and_002_an_arrow_sticks_in_a_block_until_the_block_changes() {
     let (in_ground, lower) = ground(&mut field);
     assert_eq!(in_ground, InGround(false));
     assert!(lower < height - 0.2, "the arrow falls from rest: {lower}");
+}
+
+#[test]
+fn prj_blk_002_an_arrow_that_something_moves_leaves_the_block() {
+    let mut field = Field::new();
+    let above = DVec3::new(8.5, 66.0, 12.5);
+    let arrow = field.shoot(above, DVec3::NEG_Y * 3.0);
+    let _ = field.server.ticks_all(5);
+    let world = field.server.world();
+    assert_eq!(world.get::<InGround>(arrow), Some(&InGround(true)));
+    let write = BodyWrite::Position(above);
+    world.write_message(BodyRequest::new(arrow, write));
+    let _ = field.server.ticks_all(4);
+    let world = field.server.world();
+    assert_eq!(world.get::<InGround>(arrow), Some(&InGround(false)));
+    let height = field.position(arrow).y;
+    assert!(height < above.y, "the arrow falls from rest: {height}");
+    let _ = field.server.ticks_all(20);
+    let world = field.server.world();
+    assert_eq!(world.get::<InGround>(arrow), Some(&InGround(true)));
 }

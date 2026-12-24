@@ -4,14 +4,13 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
-use glam::DVec3;
-use mcrs_minecraft_damage::{DamageSource, Footing, Hit, HitOutcome, Knockback};
+use glam::{DVec2, DVec3};
+use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Footing, Hit, HitOutcome, knockback};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, send_own_entity_state, to};
 use mcrs_minecraft_engine_damage::{
     Damaged, HitKey, HitTarget, PendingHits, damage_type_id, knockback_resistance,
 };
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -35,6 +34,9 @@ use mcrs_minecraft_replication::MobSignal;
 const BASE_DAMAGE: f64 = 2.0;
 const MAX_AMOUNT: f64 = 2_147_483_647.0;
 const BOUNCE: f64 = -0.1;
+const BOUNCE_TURN: f32 = 170.0;
+const BOUNCE_TURN_SPREAD: f32 = 20.0;
+const KNOCKBACK: f64 = 0.4;
 const SMALLEST_SPEED_SQUARED: f64 = 1.0E-7;
 
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +45,7 @@ pub(crate) struct Strike {
     owner: Option<Entity>,
     target: HitTarget,
     velocity: DVec3,
+    damage_type: u32,
     hit: HitKey,
     outcome: HitOutcome,
 }
@@ -102,6 +105,7 @@ pub(crate) fn strike_entity(
         owner: owner.and_then(|owner| owner.entity),
         target,
         velocity: hit.velocity,
+        damage_type,
         hit: key,
         outcome: HitOutcome::Rejected,
     });
@@ -115,7 +119,6 @@ fn arrow_amount(velocity: DVec3) -> f32 {
 type StruckPlayer<'a> = (
     &'a EntityUuid,
     &'a Owner,
-    &'a Transform,
     Option<&'a ClientOnGround>,
     Option<&'a Attributes>,
 );
@@ -142,7 +145,8 @@ pub(crate) struct Targets<'w, 's> {
 pub(crate) fn settle_strikes(
     mut strikes: ResMut<Strikes>,
     mut damaged: MessageReader<Damaged>,
-    mut arrows: Query<&mut Projectile>,
+    mut arrows: Query<(&EntityUuid, &mut Projectile, &mut Orientation)>,
+    rules: Option<Res<DamageTypeRules>>,
     mut targets: Targets,
     mut commands: Commands,
 ) {
@@ -150,7 +154,7 @@ pub(crate) fn settle_strikes(
         strikes.record(damaged.hit, damaged.report.outcome);
     }
     for strike in strikes.0.drain(..) {
-        let Ok(mut projectile) = arrows.get_mut(strike.arrow) else {
+        let Ok((key, mut projectile, mut orientation)) = arrows.get_mut(strike.arrow) else {
             continue;
         };
         let velocity = strike.velocity * BOUNCE;
@@ -158,9 +162,14 @@ pub(crate) fn settle_strikes(
             && velocity.length_squared() >= SMALLEST_SPEED_SQUARED
         {
             projectile.resume(velocity);
+            let spread = KeyedStream::new(key, targets.clock.0).unit(0) as f32;
+            orientation.step().yaw += BOUNCE_TURN + BOUNCE_TURN_SPREAD * spread;
             continue;
         }
-        if strike.outcome == HitOutcome::Full {
+        let pushes = rules
+            .as_deref()
+            .is_none_or(|rules| rules.knocks_back(strike.damage_type));
+        if strike.outcome == HitOutcome::Full && pushes {
             targets.knock_back(&strike);
         }
         if strike.outcome != HitOutcome::Rejected {
@@ -173,16 +182,12 @@ pub(crate) fn settle_strikes(
 impl Targets<'_, '_> {
     fn knock_back(&mut self, strike: &Strike) {
         let target = strike.target.entity;
-        let knockback = |at: DVec3| Knockback {
-            strength: 0.0,
-            yaw: 0.0,
-            position: at - strike.velocity,
-        };
-        if let Ok((key, owner, transform, on_ground, attributes)) = self.players.get(target) {
-            let at = transform.translation;
-            let velocity = knockback(at).push(
+        let against = DVec2::new(-strike.velocity.x, -strike.velocity.z);
+        if let Ok((key, owner, on_ground, attributes)) = self.players.get(target) {
+            let velocity = knockback(
                 DVec3::ZERO,
-                Some(at),
+                against,
+                KNOCKBACK,
                 knockback_resistance(attributes),
                 Footing::of(on_ground.is_some_and(|ground| ground.0)),
                 &KeyedStream::new(key, self.clock.0),
@@ -196,9 +201,10 @@ impl Targets<'_, '_> {
                 .write(PlayerSignal::new(target, MobSignal::Motion { velocity }));
         } else if let Ok((key, body, attributes)) = self.mobs.get(target) {
             let state = body.state();
-            let after = knockback(state.position).push(
+            let after = knockback(
                 state.velocity,
-                Some(state.position),
+                against,
+                KNOCKBACK,
                 knockback_resistance(attributes),
                 Footing::of(state.flags.on_ground),
                 &KeyedStream::new(key, self.clock.0),
