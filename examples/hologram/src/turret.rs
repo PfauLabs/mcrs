@@ -6,6 +6,7 @@ use bevy_ecs::system::{Commands, Local, Query};
 use bevy_ecs::{entity::Entity, lifecycle::Remove};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::EntityBirths;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_projectile::{
     Launch, Launched, LaunchedBy, ProjectileHitCheck, ProjectileHitClaim, Struck, projectile_body,
@@ -50,18 +51,19 @@ pub(crate) fn fire(
     }
 }
 
-/// Lets each projectile of an armor stand fly through the holograms. The check only refuses, so do
+/// Lets each projectile of an armor stand fly through the players. The check only refuses, so do
 /// nothing else here: another plugin can deny the same hit for its own reason.
-pub(crate) fn spare_the_holograms(
+pub(crate) fn spare_the_players(
     mut check: On<ProjectileHitCheck>,
     holograms: Query<(), With<Hologram>>,
+    players: Query<(), With<Player>>,
 ) {
     let hit = check.hit();
     let own = hit
         .owner
         .and_then(|owner| owner.entity)
         .is_some_and(|owner| holograms.contains(owner));
-    if own && matches!(hit.struck, Struck::Entity(target) if holograms.contains(target.entity)) {
+    if own && matches!(hit.struck, Struck::Entity(target) if players.contains(target.entity)) {
         check.event_mut().deny();
     }
 }
@@ -90,7 +92,7 @@ pub(crate) fn burst(
     commands.entity(hit.entity).despawn();
 }
 
-/// Removes the snowballs of an armor stand that somebody kills.
+/// Removes the projectiles of an armor stand that somebody kills.
 pub(crate) fn disarm(removed: On<Remove<ArmorStand>>, mut commands: Commands) {
     if let Ok(mut stand) = commands.get_entity(removed.entity) {
         stand.despawn_related::<Launched>();

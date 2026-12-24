@@ -36,7 +36,7 @@ A projectile is an entity that your plugin spawns in a dimension world. The engi
 
 `Flight::ARROW` and `Flight::THROWN` hold the gravity and the drag of an arrow and of a snowball. The vanilla client moves an arrow and a snowball itself between two updates, so other constants give a visible jump. A gravity of 0 is safe: the engine tells the viewers that the entity has no gravity. We have not checked this with a vanilla client yet.
 
-`projectile_body` gives no projectile when the position or the velocity is not a finite number, or when a coordinate is more than 30,000,000 from 0.
+`projectile_body` gives no projectile when the position or the velocity is not a finite number, when a coordinate is more than 30,000,000 from 0, when a drag is not a finite number, or when the gravity is not between -100 and 100. No projectile moves more than 100 blocks in a tick.
 
 ### Choose the entity
 
@@ -69,7 +69,7 @@ A hit has up to three public events on the projectile. `hit()` of the first two 
 
 One denial is enough, whatever the other plugins do. The projectile flies on through the body in the same tick and can hit the next one. Do nothing else in the check:
 
-<Example file="examples/hologram/src/turret.rs" from="pub(crate) fn spare_the_holograms(" title="Let a shot pass its friends" />
+<Example file="examples/hologram/src/turret.rs" from="pub(crate) fn spare_the_players(" title="Let a shot pass its friends" />
 
 A hit on a block has no check, because no projectile can fly through a block. Claim it to do something else there.
 
@@ -79,9 +79,11 @@ A hit on a block has no check, because no projectile can fly through a block. Cl
 
 <Example file="examples/hologram/src/turret.rs" from="pub(crate) fn burst(" title="Claim the hit of a snowball" />
 
-The projectile stops at the hit and gives no second one. If you claim the hit, remove the projectile, or call `resume(velocity)` on its `Projectile` to let it fly on. `velocity` of the hit is the one it had, so `resume(hit.velocity)` pierces a body in the next tick. A projectile hits each body at most once in its life. After a hit on a block, turn the velocity away from `face`, or the next tick hits the same block again.
+The projectile stops at the hit and gives no second one. If you claim the hit, remove the projectile, or call `resume(velocity)` on its `Projectile` to let it fly on. `velocity` of the hit is the one it had, so `resume(hit.velocity)` pierces a body in the next tick. A projectile hits each body at most once in its life. After a hit on a block, turn the velocity away from `face`, or the next tick hits the same block again. For a bounce, call `deflect(velocity)`: it is a `resume` that also applies the drag and the gravity of the tick of the hit, as the vanilla arrow does.
 
 When several projectiles strike one body in a tick, their hits come in the order of their UUIDs. If your observer despawns the body at the first hit, the others give no event and fly on in the same tick.
+
+`ProjectileHit` comes also when the claimer despawns the projectile, so you can count each hit there. The projectile is gone after the event: use `try_insert` and not `insert` on it.
 
 To steer a projectile in flight, write a `BodyRequest` with `BodyWrite::Velocity`. The viewers get the new velocity in the next tick. In the tick of a `resume`, this write wins over the velocity of the `resume`. A write to a stopped projectile has no effect, and a velocity that is not a finite number is ignored.
 

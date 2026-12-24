@@ -23,6 +23,7 @@ use mcrs_minecraft_engine_entity_data::{
     ShownItem, TextShadow, Translation,
 };
 use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_kind::kind::{
@@ -41,7 +42,7 @@ use mcrs_minecraft_protocol_field::entity_data_index;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
 
-use crate::turret::{burst, disarm, fire, spare_the_holograms};
+use crate::turret::{burst, disarm, fire, spare_the_players};
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
@@ -73,7 +74,7 @@ impl Plugin for DimensionHologramPlugin {
             .entry::<FrozenTicks>(entity_data_index::TICKS_FROZEN);
         app.insert_resource(Origin(self.origin))
             .add_observer(report_removal)
-            .add_observer(spare_the_holograms)
+            .add_observer(spare_the_players)
             .add_observer(burst)
             .add_observer(disarm)
             .add_systems(
@@ -82,7 +83,9 @@ impl Plugin for DimensionHologramPlugin {
                     spawn_holograms.run_if(run_once),
                     (age, count_seconds, pulse_block, fire)
                         .chain()
-                        .run_if(a_second_passed),
+                        .run_if(a_second_passed)
+                        // The motion pass writes the bodies that `fire` reads.
+                        .before(MotionPass),
                 )
                     .in_set(TickSet::Simulate),
             );
