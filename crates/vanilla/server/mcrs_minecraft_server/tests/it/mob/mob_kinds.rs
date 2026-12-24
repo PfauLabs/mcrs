@@ -9,6 +9,7 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
 use mcrs_minecraft_mob_view::{Intents, PathIntent};
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
@@ -18,7 +19,10 @@ use crate::mob::mob_ai::{run, start_with};
 use crate::mob::mob_replication::mob_entities;
 use crate::packet_viewer::PacketViewer;
 
+const POSE: u8 = 6;
 const HEALTH: u8 = 9;
+const DEATH_EVENT: i8 = 3;
+const POOF_EVENT: i8 = 60;
 const FLOOR: f64 = 64.0;
 const WALK: f64 = 2.0;
 
@@ -97,6 +101,7 @@ enum Shown {
     Data(Vec<MetadataEntry<'static>>),
     Attributes,
     Equipment,
+    Event(i8),
     Remove,
 }
 
@@ -112,14 +117,21 @@ fn show(viewer: &mut PacketViewer, payloads: Vec<PacketPayload>) -> Vec<Shown> {
             }
             ClientboundGamePacket::ClientboundAddEntity(add) => Some(Shown::Add(add.kind)),
             ClientboundGamePacket::ClientboundSetEntityData(data) => {
-                let floats = data.metadata.0.iter().map(|entry| match entry.value {
-                    MetaDataValue::Float(value) => health_entry(entry.index, value),
-                    _ => panic!("only the health changes: {entry:?}"),
+                let entries = data.metadata.0.iter().map(|entry| MetadataEntry {
+                    index: entry.index,
+                    value: match entry.value {
+                        MetaDataValue::Float(value) => MetaDataValue::Float(value),
+                        MetaDataValue::Pose(pose) => MetaDataValue::Pose(pose),
+                        _ => panic!("only the health and the pose change: {entry:?}"),
+                    },
                 });
-                Some(Shown::Data(floats.collect()))
+                Some(Shown::Data(entries.collect()))
             }
             ClientboundGamePacket::ClientboundUpdateAttributes(_) => Some(Shown::Attributes),
             ClientboundGamePacket::ClientboundSetEquipment(_) => Some(Shown::Equipment),
+            ClientboundGamePacket::ClientboundEntityEvent(event) => {
+                Some(Shown::Event(event.entity_status))
+            }
             ClientboundGamePacket::ClientboundRemoveEntities(_) => Some(Shown::Remove),
             _ => None,
         });
@@ -127,9 +139,9 @@ fn show(viewer: &mut PacketViewer, payloads: Vec<PacketPayload>) -> Vec<Shown> {
     shown
 }
 
-fn health_entry(index: u8, health: f32) -> MetadataEntry<'static> {
+fn health_entry(health: f32) -> MetadataEntry<'static> {
     MetadataEntry {
-        index,
+        index: HEALTH,
         value: MetaDataValue::Float(health),
     }
 }
@@ -155,7 +167,7 @@ fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
             [
                 Shown::Delimiter,
                 Shown::Add(kind.entity_type),
-                Shown::Data(vec![health_entry(HEALTH, kind.max_health)]),
+                Shown::Data(vec![health_entry(kind.max_health)]),
                 Shown::Delimiter,
             ],
             "TRK-DATA-009: {}",
@@ -184,16 +196,33 @@ fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
         packets.extend(server.ticks(operator, 5));
         assert_eq!(
             show(&mut viewer, packets),
-            [Shown::Data(vec![health_entry(
-                HEALTH,
-                kind.max_health - 1.0
-            )])],
+            [Shown::Data(vec![health_entry(kind.max_health - 1.0)])],
             "{}",
             kind.name
         );
     }
-    run(&mut server, operator, "kill @e[type=!minecraft:player]");
-    server.ticks(operator, 25);
+    for kind in &LAND_MOBS {
+        let line = format!("kill @e[type=minecraft:{}]", kind.name);
+        let mut packets = run(&mut server, operator, &line);
+        packets.extend(server.ticks(operator, 25));
+        assert_eq!(
+            show(&mut viewer, packets),
+            [
+                Shown::Event(DEATH_EVENT),
+                Shown::Data(vec![
+                    MetadataEntry {
+                        index: POSE,
+                        value: MetaDataValue::Pose(Pose::Dying),
+                    },
+                    health_entry(0.0),
+                ]),
+                Shown::Event(POOF_EVENT),
+                Shown::Remove,
+            ],
+            "DMG-DTH-003: {}",
+            kind.name
+        );
+    }
     assert_eq!(positions(&mut server), BTreeMap::new());
 }
 
