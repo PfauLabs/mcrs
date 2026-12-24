@@ -1,8 +1,9 @@
-use bevy_app::{App, Plugin};
+use bevy_app::{App, AppExit, Plugin};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
 };
+use mcrs_minecraft_enchantment_effects::{LootSources, bake_enchantment_effects};
 use mcrs_minecraft_engine_block::{
     BakedDrops, BlockBake, BlockSimulationConfig, BlockTablesPlugin,
 };
@@ -10,7 +11,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_loot_table_bake::{add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
@@ -41,6 +42,52 @@ impl Plugin for VanillaBlocksPlugin {
         });
         add_loot_tables(&mut app.world_mut().get_resource_or_init::<RegistryAdditions>());
     }
+
+    fn finish(&self, app: &mut App) {
+        let world = app.world();
+        let (Some(registries), Some(blocks), Some(items)) = (
+            world.get_resource::<CurrentRegistries>(),
+            world.get_resource::<Blocks>(),
+            world.get_resource::<ItemTable>(),
+        ) else {
+            return;
+        };
+        if refuses_loot(blocks, registries, items) {
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
+}
+
+fn refuses_loot(blocks: &Blocks, registries: &Registries, items: &ItemTable) -> bool {
+    let (loot, loot_issues) = match bake_loot_tables(blocks, registries, items) {
+        Ok(baked) => baked,
+        Err(error) => {
+            tracing::error!("{error}");
+            return true;
+        }
+    };
+    for issue in &loot_issues {
+        tracing::error!("{issue}");
+    }
+    let (_, enchantment_issues) = bake_enchantment_effects(
+        registries,
+        Some(LootSources {
+            definitions: blocks,
+            items,
+            named: &loot.named,
+        }),
+    );
+    let enchantment_issues = match enchantment_issues {
+        Ok(issues) => issues,
+        Err(error) => {
+            tracing::error!("{error}");
+            return true;
+        }
+    };
+    for issue in &enchantment_issues {
+        tracing::error!("{issue}");
+    }
+    !(loot_issues.is_empty() && enchantment_issues.is_empty())
 }
 
 fn bake_drops(
