@@ -25,6 +25,15 @@ impl<E> BufferedDeserializer<E> {
             error: PhantomData,
         }
     }
+
+    #[must_use]
+    pub fn text(value: Buffered) -> Self {
+        Self {
+            value,
+            human_readable: true,
+            error: PhantomData,
+        }
+    }
 }
 
 struct Items<E> {

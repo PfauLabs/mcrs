@@ -121,7 +121,7 @@ fn decode_without_nulls<T: DeserializeOwned>(
     if json.end().is_err() {
         return Err(strict);
     }
-    tracked(BufferedDeserializer::<serde_json::Error>::new(value, true)).map_err(|error| {
+    tracked(BufferedDeserializer::<serde_json::Error>::text(value)).map_err(|error| {
         match strict.message.starts_with(&error.message) {
             true => strict,
             false => error,

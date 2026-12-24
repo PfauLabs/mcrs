@@ -35,7 +35,7 @@ enum Variant {
 
 fn decode(json: &str) -> Option<File> {
     let buffered: Buffered = serde_json::from_str(json).expect("the row is JSON");
-    File::deserialize(BufferedDeserializer::<Error>::new(buffered, true)).ok()
+    File::deserialize(BufferedDeserializer::<Error>::text(buffered)).ok()
 }
 
 #[test]

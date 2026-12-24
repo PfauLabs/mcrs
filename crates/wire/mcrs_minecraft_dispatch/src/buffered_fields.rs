@@ -45,8 +45,10 @@ impl BufferedFields {
     }
 
     pub fn take(&mut self, key: &str) -> Option<Buffered> {
-        let at = self.entries.iter().position(|(name, _)| name == key)?;
-        Some(self.entries.remove(at).1)
+        self.entries
+            .extract_if(.., |(name, _)| name == key)
+            .next()
+            .map(|(_, value)| value)
     }
 
     pub fn into_deserializer<E>(self) -> BufferedDeserializer<E> {

@@ -52,7 +52,10 @@ impl<'a> BufferedView<'a> {
 
     #[must_use]
     pub fn text(value: &'a Buffered) -> Self {
-        Self::new(value, true)
+        Self {
+            value,
+            human_readable: true,
+        }
     }
 
     #[must_use]
