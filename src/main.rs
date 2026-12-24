@@ -344,6 +344,24 @@ async fn shutdown_signal() {
             Err(error) => bevy_log::error!("SIGTERM is not handled: {error}"),
         }
     }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_shutdown};
+        match (ctrl_break(), ctrl_close(), ctrl_shutdown()) {
+            (Ok(mut ctrl_break), Ok(mut close), Ok(mut system_shutdown)) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = ctrl_break.recv() => {}
+                    _ = close.recv() => {}
+                    _ = system_shutdown.recv() => {}
+                }
+                return;
+            }
+            (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                bevy_log::error!("the console events are not handled: {error}");
+            }
+        }
+    }
     if let Err(error) = tokio::signal::ctrl_c().await {
         bevy_log::error!("Ctrl+C is not handled: {error}");
         std::future::pending::<()>().await;
