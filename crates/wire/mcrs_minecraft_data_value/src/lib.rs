@@ -19,6 +19,7 @@ pub use data_kind::DataKind;
 pub use data_value::DataValue;
 pub use data_value_ref::DataValueRef;
 pub use held::{Held, ReadHeld, read_held};
+pub use json::whole;
 pub use mcrs_minecraft_data_value_derive::data_value;
 pub use read_error::ReadError;
 

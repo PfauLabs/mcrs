@@ -2,7 +2,7 @@ use core::fmt;
 
 use alloc::boxed::Box;
 
-use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held, whole};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{self, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -40,9 +40,7 @@ impl Number for i32 {
     }
 
     fn from_f64(value: f64) -> Option<Self> {
-        let integral =
-            value.fract() == 0.0 && value >= f64::from(i32::MIN) && value <= f64::from(i32::MAX);
-        integral.then_some(value as i32)
+        whole(value).and_then(|value| i32::try_from(value).ok())
     }
 
     fn from_float_tag(value: f64) -> Option<Self> {

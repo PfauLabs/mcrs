@@ -3,7 +3,7 @@ use mcrs_minecraft_wire::Hex;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::java_integer::int_value;
+use crate::int_value::cut_int_value;
 
 pub(crate) fn argb_from_floats(a: f32, r: f32, g: f32, b: f32) -> i32 {
     let channel = |v: f32| (v * 255.0).floor() as i32 & 0xFF;
@@ -27,7 +27,7 @@ macro_rules! color_int {
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 let value = DataValue::deserialize(d)?;
                 if value.as_ref().kind() != DataKind::List {
-                    return int_value(value.as_ref().into_deserializer())
+                    return cut_int_value(value.as_ref().into_deserializer())
                         .map($name)
                         .map_err(D::Error::custom);
                 }
