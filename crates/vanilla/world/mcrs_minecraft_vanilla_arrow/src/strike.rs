@@ -5,10 +5,11 @@ use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use glam::DVec3;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{DamageSource, Footing, Hit, HitOutcome, Knockback};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, send_own_entity_state, to};
-use mcrs_minecraft_engine_damage::{Damaged, HitKey, HitTarget, PendingHits, damage_type_id};
+use mcrs_minecraft_engine_damage::{
+    Damaged, HitKey, HitTarget, PendingHits, damage_type_id, knockback_resistance,
+};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
@@ -187,8 +188,8 @@ impl Targets<'_, '_> {
             let velocity = knockback(at).push(
                 DVec3::ZERO,
                 Some(at),
-                resistance(attributes),
-                footing(on_ground.is_some_and(|ground| ground.0)),
+                knockback_resistance(attributes),
+                Footing::of(on_ground.is_some_and(|ground| ground.0)),
                 &KeyedStream::new(key, self.clock.0),
             );
             let packet = ClientboundSetEntityMotion {
@@ -203,8 +204,8 @@ impl Targets<'_, '_> {
             let after = knockback(state.position).push(
                 state.velocity,
                 Some(state.position),
-                resistance(attributes),
-                footing(state.flags.on_ground),
+                knockback_resistance(attributes),
+                Footing::of(state.flags.on_ground),
                 &KeyedStream::new(key, self.clock.0),
             );
             self.bodies.write(BodyRequest::new(
@@ -226,21 +227,5 @@ impl Targets<'_, '_> {
                 }),
             ));
         }
-    }
-}
-
-fn resistance(attributes: Option<&Attributes>) -> f64 {
-    attributes.map_or(0.0, |attributes| {
-        attributes
-            .instances()
-            .value_or_default(Attribute::KnockbackResistance)
-    })
-}
-
-const fn footing(on_ground: bool) -> Footing {
-    if on_ground {
-        Footing::Ground
-    } else {
-        Footing::Air
     }
 }

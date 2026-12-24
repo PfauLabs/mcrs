@@ -7,7 +7,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
 use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
-use mcrs_minecraft_engine_entity_motion_replication::{Appearance, ReportsEntries, network_id};
+use mcrs_minecraft_engine_entity_motion_replication::{Appearance, network_id};
 use mcrs_minecraft_engine_entity_motion_state::{MotionId, StepOutcome};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -81,10 +81,7 @@ pub(crate) fn show_launched(
         .and_then(|by| owners.get(by.0).ok())
         .and_then(|(owner, id)| network_id(owner, id))
         .unwrap_or_default();
-    commands.entity(inserted.entity).try_insert((
-        Appearance {
-            look: SpawnLook::Custom { data },
-        },
-        ReportsEntries,
-    ));
+    commands.entity(inserted.entity).try_insert(Appearance {
+        look: SpawnLook::Custom { data },
+    });
 }

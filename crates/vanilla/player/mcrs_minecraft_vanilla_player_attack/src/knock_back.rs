@@ -5,10 +5,9 @@ use bevy_ecs::{
     system::{Local, Query, Res, ResMut},
 };
 use glam::DVec3;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
-use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::{Damaged, knockback_resistance};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
@@ -48,20 +47,6 @@ type Players<'w, 's> = Query<
     ),
 >;
 
-fn footing(on_ground: bool) -> Footing {
-    if on_ground {
-        Footing::Ground
-    } else {
-        Footing::Air
-    }
-}
-
-fn resistance(attributes: Option<&Attributes>) -> f64 {
-    attributes
-        .and_then(|attributes| attributes.instances().value(Attribute::KnockbackResistance))
-        .unwrap_or(0.0)
-}
-
 pub(crate) fn knock_back(
     mut knockbacks: ResMut<AttackKnockbacks>,
     mut hits: MessageReader<Damaged>,
@@ -93,8 +78,8 @@ pub(crate) fn knock_back(
                 let velocity = attack.knockback.push(
                     DVec3::ZERO,
                     Some(transform.translation),
-                    resistance(attributes),
-                    footing(on_ground.is_some_and(|ground| ground.0)),
+                    knockback_resistance(attributes),
+                    Footing::of(on_ground.is_some_and(|ground| ground.0)),
                     &KeyedStream::new(uuid, tick),
                 );
                 let packet = ClientboundSetEntityMotion {
@@ -120,8 +105,8 @@ pub(crate) fn knock_back(
             let after = attack.knockback.push(
                 before,
                 full.then_some(state.position),
-                resistance(attributes),
-                footing(state.flags.on_ground),
+                knockback_resistance(attributes),
+                Footing::of(state.flags.on_ground),
                 &KeyedStream::new(key, tick),
             );
             match earlier {

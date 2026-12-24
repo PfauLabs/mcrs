@@ -84,6 +84,15 @@ impl Defences<'_, '_> {
     }
 }
 
+#[must_use]
+pub fn knockback_resistance(attributes: Option<&Attributes>) -> f64 {
+    attributes.map_or(0.0, |attributes| {
+        attributes
+            .instances()
+            .value_or_default(Attribute::KnockbackResistance)
+    })
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct TargetDefences<'a> {
     pub gate: HitGate,

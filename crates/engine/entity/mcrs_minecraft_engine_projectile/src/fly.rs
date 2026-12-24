@@ -7,7 +7,7 @@ use mcrs_minecraft_block::body_in_water;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_collision_query::{GridFlags, GridRow};
-use mcrs_minecraft_collision_shape::{Aabb, Axis, CollisionTable};
+use mcrs_minecraft_collision_shape::{Aabb, CollisionTable};
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::{
     BlockHit, CollisionWorld, PathStop, path_stop, sight_clear, sign,
@@ -23,7 +23,6 @@ use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::EntitySize;
-use mcrs_minecraft_entity_tick::{MovePath, TickOutcome};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_projectile::{
@@ -208,17 +207,7 @@ impl FlyingItem<'_, '_> {
             velocity,
             ..before
         };
-        *self.outcome = StepOutcome {
-            start: from,
-            kernel: TickOutcome {
-                bounced,
-                ..TickOutcome::default()
-            },
-            path: MovePath {
-                start: from,
-                end: position,
-            },
-        };
+        self.outcome.kernel.bounced = bounced;
         Flew::Moved(struck.map(|(struck, point)| FoundHit {
             key: *self.key,
             hit: ProjectileHit {
@@ -339,19 +328,10 @@ fn signs(velocity: DVec3) -> DVec3 {
 }
 
 fn struck_block(hit: &BlockHit, displacement: DVec3) -> Struck {
-    let face = hit.axis.map(|axis| {
-        let backward = axis.of(displacement) < 0.0;
-        match (axis, backward) {
-            (Axis::X, true) => Direction::East,
-            (Axis::X, false) => Direction::West,
-            (Axis::Y, true) => Direction::Up,
-            (Axis::Y, false) => Direction::Down,
-            (Axis::Z, true) => Direction::South,
-            (Axis::Z, false) => Direction::North,
-        }
-    });
     Struck::Block {
         block: hit.block,
-        face,
+        face: hit
+            .axis
+            .map(|axis| Direction::facing_against(displacement, axis.index())),
     }
 }

@@ -8,12 +8,12 @@ use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_replication::MobReport;
 
+use crate::Appearance;
 use crate::PublishedTile;
-use crate::ReportsEntries;
 use crate::assign_ids::Assigned;
 
 pub(crate) fn read_entry_components<D: QueryData>(
-    builder: &mut QueryBuilder<'_, D, With<ReportsEntries>>,
+    builder: &mut QueryBuilder<'_, D, With<Appearance>>,
 ) {
     let components: Vec<_> = builder
         .world()
@@ -34,7 +34,7 @@ pub(crate) fn ids_assigned(assigned: Res<Assigned>) -> bool {
 }
 
 pub(crate) fn read_spawn_entries(
-    entities: Query<(&EntityType, FilteredEntityRef), With<ReportsEntries>>,
+    entities: Query<(&EntityType, FilteredEntityRef), With<Appearance>>,
     table: Res<EntryTable>,
     mut assigned: ResMut<Assigned>,
 ) {
@@ -47,10 +47,7 @@ pub(crate) fn read_spawn_entries(
 }
 
 pub(crate) fn publish_entity_data(
-    entities: Query<
-        (&EntityType, &MotionId, &PublishedTile, FilteredEntityRef),
-        With<ReportsEntries>,
-    >,
+    entities: Query<(&EntityType, &MotionId, &PublishedTile, FilteredEntityRef), With<Appearance>>,
     table: Res<EntryTable>,
     mut changes: ResMut<EntryChanges>,
     mut events: ResMut<TileEvents>,

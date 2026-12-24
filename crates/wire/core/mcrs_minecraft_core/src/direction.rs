@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{DVec3, IVec3};
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, VarInt};
 use serde::{Deserialize, Serialize};
 use std::fmt::Debug;
@@ -50,6 +50,15 @@ impl Direction {
         Direction::South,
         Direction::West,
     ];
+
+    pub fn facing_against(direction: DVec3, axis: usize) -> Direction {
+        let (along, ahead, behind) = match axis {
+            0 => (direction.x, Direction::West, Direction::East),
+            1 => (direction.y, Direction::Down, Direction::Up),
+            _ => (direction.z, Direction::North, Direction::South),
+        };
+        if along > 0.0 { ahead } else { behind }
+    }
 
     pub(crate) const fn clockwise(self) -> Direction {
         match self {

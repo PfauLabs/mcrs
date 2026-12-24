@@ -218,11 +218,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_client_world::block_target::facing_against",
-      "fingerprint": "894b13ae7aaea1c6"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_edit_box::edit_box::EditBox::replace_selection",
       "fingerprint": "2a668f9b7b22fe21"
     },
