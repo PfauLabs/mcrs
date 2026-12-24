@@ -298,10 +298,13 @@ The bridge counts and logs each player that a packet names and does not reach.
 
 **A disconnect.** `PacketPayload::Disconnect` is the last entry of the queue of a connection. The
 dispatch writes the packets before it, and then ends the connection with the cause of the message.
-It drops the packets after it, a second disconnect included. A disconnect reaches each connection
-of its target, also while the player is joining. This rule is the same for a message of the host
-and of a dimension world. A dimension that closes sends its players the same message, so an
-earlier disconnect keeps its own reason.
+It drops the packets after it, a second disconnect included. The connections of one flush end in
+the order of their disconnects, so the leave messages keep that order.
+
+**The target of a disconnect.** A disconnect reaches each connection of its target, also while the
+player is joining. This rule is the same for a message of the host and of a dimension world. A
+dimension that closes sends its players the same message, so an earlier disconnect keeps its own
+reason.
 
 **What the host sends.** The host sends only what does not depend on the world of the player. This
 is a chat line, a custom payload, a disconnect, and server-wide state. The new world sends the

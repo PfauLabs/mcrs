@@ -19,6 +19,7 @@ pub type BridgeFrames = SharedFrames<Transform>;
 pub struct PendingConnections {
     connections: Vec<Entity>,
     visiting: Vec<Entity>,
+    leaving: Vec<Entity>,
 }
 
 #[cfg_attr(
@@ -295,6 +296,9 @@ fn push_to_connection(
     if queue.total_len() == 0 {
         pending.connections.push(connection);
     }
+    if matches!(packet, QueuedPacket::Disconnect { .. }) {
+        pending.leaving.push(connection);
+    }
     queue.push_queued(packet);
 }
 
@@ -352,6 +356,7 @@ pub fn dispatch_encode(
 ) {
     every.extend(players.iter().map(|(entity, ..)| entity));
     pending.connections.clear();
+    leave_in_order(&mut every, &mut pending.leaving);
     dispatch_listed(
         players.reborrow(),
         placements,
@@ -385,10 +390,12 @@ pub fn dispatch_pending(
     let PendingConnections {
         connections,
         visiting,
+        leaving,
     } = &mut *pending;
     mem::swap(connections, visiting);
     visiting.sort_unstable();
     visiting.dedup();
+    leave_in_order(visiting, leaving);
     dispatch_listed(
         players.reborrow(),
         placements,
@@ -402,6 +409,17 @@ pub fn dispatch_pending(
         Flush::BetweenTicks,
     );
     visiting.clear();
+}
+
+fn leave_in_order(listed: &mut [Entity], leaving: &mut Vec<Entity>) {
+    if leaving.is_empty() {
+        return;
+    }
+    listed.sort_unstable_by_key(|&connection| {
+        let turn = leaving.iter().position(|&left| left == connection);
+        (turn.unwrap_or(leaving.len()), connection)
+    });
+    leaving.clear();
 }
 
 fn writer_wakes(runtime: Option<&NetworkRuntime>) -> WriterWakes {
