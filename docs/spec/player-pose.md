@@ -307,7 +307,7 @@ TRK-DATA-002). The recordings of E2 show the meaning of each bit and entry: bit 
 in `pose_e2_7_riptide`, and index 14 in `pose_e2_6_leave_button`.
 
 **POSE-NET-003** (`source_suggested`, wire, confidence: high). The server sends a changed entry of
-POSE-NET-002 in `set_entity_data` to each viewer, and to the own player (TRK-DATA-005,
+POSE-NET-002 in `set_entity_data` to each viewer, and to the own player (TRK-DATA-005, TRK-DATA-010,
 MVC-PKT-031). CK-SET-003 of `client-knowledge.md` overrides this for index 6 of the own player. A
 viewer that starts to track the player receives the current value of each entry that is not at its
 default value (TRK-SPN-001).

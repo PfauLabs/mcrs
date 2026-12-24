@@ -585,10 +585,15 @@ sends no entry for an instance with the base of the type and no modifier (ATR-NE
 later, the next update sends `update_attributes` with the changed attributes, after
 `set_entity_data` (ATR-NET-002 and ATR-NET-003 of `attributes.md`).
 
-**TRK-DATA-005** (`source_suggested`, wire, confidence: high). Hook. A dirty entry makes the tracker
-tick an update (TRK-UPD-001). The update sends `set_entity_data` with each dirty entry in the
-order of the indices, after the move packet. The entry is then clean. A player subject also
-receives its own `set_entity_data` (MVC-PKT-031).
+**TRK-DATA-005** (`source_suggested_black_box_confirmed`, wire, confidence: high). A dirty entry
+makes the tracker tick an update (TRK-UPD-001). The update sends one `set_entity_data` with each dirty
+entry. The entry is then clean.
+
+The experiment SED-E4 of `still-entity-data.md` shows this for a mob. Its pig has the update interval
+3, and 91 client ticks after the spawn a command changes its name. The next packet of the pig is one
+`set_entity_data` with only the entry 2. Artefact:
+`docs/spec/fixtures/still-entity-data/spawn_packets.json`, summon 18. TRK-DATA-009 and TRK-DATA-010
+state the parts that this artefact does not show.
 
 **TRK-DATA-006** (`source_suggested_black_box_confirmed`, wire, confidence: high). The chain of a
 farm animal is: entity, living entity, mob, ageable mob, then the part of the type. The parts
@@ -636,6 +641,23 @@ A cat has the sitting pose when bit 0 of its entry 18 is set. The client reads t
 a cat from this entry. For example, a cat that sits on a chest blocks the lid of the chest
 (`client-crosshair.md`, CHR-SHOW-002). The type artefact confirms the index and the serializer of
 each entry of `minecraft:cat`. The entries from 20 belong to the cat part, not to the tame mob part.
+
+**TRK-DATA-008** (`black_box_confirmed`, wire, confidence: high). The entries 2 and 3 of TRK-DATA-002
+are state of the entity, not a function of its type. A mob with a custom name has the entry 2 in its
+spawn bundle, and a mob with a visible name has the entry 3. They stand before the health (9) and the
+mob flags (15), in the order of the indices. Artefact: as TRK-DATA-005. SED-BAS-003 states when the
+client shows the name.
+
+**TRK-DATA-009** (`source_suggested`, wire, confidence: high). The `set_entity_data` of an update has
+its entries in the order of the indices and comes after the move packet of the update. The artefact of
+TRK-DATA-005 has one entry and a pig that does not move, so it shows neither.
+
+**TRK-DATA-010** (`source_suggested`, wire, confidence: high). A player subject also receives its own
+`set_entity_data` (MVC-PKT-031).
+
+**TRK-DATA-011** (`unresolved`, wire). A glowing or an invisible mob has the entry 0 in its spawn
+bundle, and a change of it is a dirty entry. This follows from TRK-DATA-002 and TRK-SPN-001, and no
+artefact shows it for a mob (U5).
 
 ## 7. Updates
 
@@ -1074,10 +1096,12 @@ an entity that its own player controls.
 - **U2**: TRK-RNG-004 has no observation of a vanilla client that receives an entity before its
   column. The vanilla server never sends one (TRK-E5).
 - **U3**: the exact entry of the effect particle list (serializer 17) and of the custom name
-  (serializer 6) have no captured bytes. G1 sends neither.
+  (serializer 6) have no captured bytes. The server sends the custom name in the form of
+  `text-component.md`. It does not send the effect particle list.
 - **U4**: the player codec writes the on-ground flag `true` in each move of a player subject. The
   accepted state of a player has the flag, but no rule
   states yet whether a change of the flag of a player forces `entity_position_sync`.
+- **U5**: no artefact shows the entry 0 of a glowing or an invisible mob (TRK-DATA-011).
 
 ## 13. Experiments
 
