@@ -1,7 +1,7 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_tag_keys::{CURSE, TOOLTIP_ORDER};
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::ItemHoverMap;

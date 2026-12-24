@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_enchantment_file.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_enchantment.workspace = true

@@ -118,7 +118,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### enchantment
 
-- `mcrs_minecraft_enchantment`: The enchantment file, its cost and its level-based values
+- `mcrs_minecraft_enchantment`: The level-based values of an enchantment and the enchantments of a stack
+- `mcrs_minecraft_enchantment_file`: The saved form of an enchantment, with its cost and its effects
 - `mcrs_minecraft_enchantment_key`: The keys of the enchantment registries
 
 ### entity

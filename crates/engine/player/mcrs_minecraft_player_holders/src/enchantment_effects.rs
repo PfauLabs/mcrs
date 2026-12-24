@@ -9,7 +9,7 @@ use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

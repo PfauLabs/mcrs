@@ -11,8 +11,8 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_enchantment_file.workspace = true
 mcrs_minecraft_creative_report.workspace = true
-mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true

@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_equipment::SlotGroup;

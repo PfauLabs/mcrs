@@ -4,7 +4,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_creative_report::Group;
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item_component_key::instrument_tag_keys;
 use mcrs_minecraft_item_component_key::painting_variant_tag_keys;
