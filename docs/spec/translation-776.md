@@ -127,9 +127,20 @@ scripts are in `tools/vanilla-server/experiments/translation-776/` and in
 - **Confirmation:** run `run.sh` for 26.2 with `commands-confirmation.txt`,
   `actions-confirmation.txt` and `BOT_SECONDS=10`, one time for each mode of `--confirm`. The mode
   gives the answer of the bot to each teleport. The console teleports the bot, and the bot then
-  sends one probe move. The console reads the position of the bot.
+  sends one probe move. The console reads the position and the rotation of the bot. Run it also for
+  26.3 with `--confirm=none`.
+- **Accept of 26.3:** run `run.sh` for 26.3 with `commands-confirmation.txt`, `--confirm=none` and
+  `BOT_SECONDS=10`, one time with each of these two files:
+  1. With `actions-accept-777.txt`, the accept has the destination, the yaw 190 and the pitch 120.
+     A probe move comes in the same client tick.
+  2. With `actions-accept-far-777.txt`, the accept has a position 1000 blocks from the destination.
 - **Two positions:** run `run.sh` for 26.2 with `commands-confirmation.txt`,
   `actions-two-positions.txt` and `BOT_SECONDS=10`. The bot sends two positions in one client tick.
+  Run it for 26.3 in each of these four states:
+  1. No teleport is pending: the same files.
+  2. A teleport is pending: add `--confirm=none`.
+  3. The bot rides: use `commands-two-positions-ride.txt`.
+  4. The client has not loaded: use `actions-two-positions-load.txt` and `--no-loaded`.
 - **Attack strength:** run `run.sh` for each release with `commands-strength.txt` and
   `actions-strength-776.txt` or `actions-strength-777.txt`. The bot hits a pig with the hand. Two
   seconds later, it swings the arm and hits the pig again one tick after the swing.
@@ -1845,8 +1856,15 @@ medium.
 
 - **Observer:** a player.
 - **26.2 client:** after a `player_position` packet, the client sends `accept_teleportation` with
-  the id. It sends `move_player_pos_rot` at once after it, with the new position and rotation. Some
-  clients send other packets between the two, also `client_tick_end`.
+  the id. It sends `move_player_pos_rot` at once after it. This move has these values:
+  - The position and the rotation are those of the player after the teleport.
+  - While the player rides, the client does not apply the teleport. The move then has the position
+    and the rotation that the player had before the packet.
+  - `flags` is 0: not on the ground, and no horizontal collision.
+- **Time of the answer:** the client handles each `player_position` alone, in the order of the
+  packets. Two teleports thus give an accept, a move, an accept and a move. The client also answers
+  before it has loaded. No `client_tick_end` comes between an accept and its move. The answer to a
+  `keep_alive` is the only packet that can come between them.
 - **26.3 layout:** `accept_teleportation` has the id, x, y and z Doubles, and yaw and pitch Floats.
   The 26.3 client sends no move after it.
 - **Behavior:** the up hop holds the `accept_teleportation` of 26.2. The answer to it is the next
@@ -1856,16 +1874,20 @@ medium.
   - The position is the destination in the `player_position` packet with that id.
   - The rotation is the rotation of the answer.
 - **No answer:** the hold ends at the next `client_tick_end`. The up hop writes the accept before
-  that packet. The rotation is then the rotation of the `player_position` packet. A relative yaw or
-  pitch adds to the last rotation that the client reported.
+  that packet. The rotation is then the result of the `player_position` packet with that id:
+  - An absolute yaw or pitch is the value of the packet.
+  - A relative yaw or pitch is the last value that the client reported plus the value of the packet.
+  - The up hop then limits the pitch to the range from −90 to 90, also an absolute pitch. The
+    client does the same (`entity-physics.md`, PHY-SRV-010). The up hop does not limit the yaw.
 - **No known destination:** the up hop does not know the destination in two cases. The id is not the
   id of the last `player_position`, or that packet has a relative x, y or z. The accept then has the
   position of the answer. With no answer before `client_tick_end`, the up hop drops the accept and
   adds 1 to `dropped` (TR777-GEN-005). The server then sends the teleport again as
   TP-CONFIRM-RES-006 states, with no relative flags.
-- **Packets between:** each other packet that comes during the hold goes through as usual. This
-  includes the other move packets. The teleport is still pending on the server, so these rules apply
-  to them:
+- **Packets between:** a client that is not the vanilla client can send other packets between the
+  accept and the move, also `client_tick_end`. Each other packet that comes during the hold goes
+  through as usual. This includes the other move packets. The teleport is still pending on the
+  server, so these rules apply to them:
   - The server does not apply the position of a move (`teleport-confirmation.md`,
     TP-CONFIRM-MOV-001).
   - A `move_vehicle` changes nothing (TP-CONFIRM-RID-006).
@@ -1895,18 +1917,27 @@ medium.
   two accepts with the newest id, the server disconnects the client with the translation key
   `multiplayer.disconnect.invalid_player_movement`.
 - **Experiment, two positions:** the bot sends two `move_player_pos` packets with no
-  `client_tick_end` between them. The 26.2 server applies the second one and keeps the session. A
-  26.3 server disconnects such a client (MVC-VAN-003).
+  `client_tick_end` between them. The 26.2 server applies the second one and keeps the session. The
+  26.3 server disconnects the client in each of the four states (MVC-VAN-003).
+- **Experiment, accept of 26.3:** the 26.3 server sets the rotation to the yaw −170 and the pitch
+  90, and it applies the probe move. An accept 1000 blocks from the destination gives a new
+  `player_position` with the destination, zero velocity and no relative flags. In the confirmation
+  experiment, a probe move with no accept gives such a packet from 26.2 and from 26.3.
 
-Provenance: `black_box_confirmed` (client capture) for the layouts and the order in the capture,
-`black_box_confirmed` (confirmation, two positions) for the behavior of the 26.2 server, `design`
-for the other statements. Kind: wire. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` (client capture) for the layouts, the order and
+the position of the answer. `source_suggested_black_box_confirmed` (confirmation, two positions,
+accept of 26.3) for the behavior of the two servers. `source_suggested` for `flags`, the answer of a
+player that rides, the time of the answer and the pitch limit of the client. `design` for the other
+statements. Kind: wire. Confidence: high.
 
-Reason: a 26.2 server confirms a teleport on the id alone. The 26.3 layout also needs a position. The
-server accepts only the destination (`movement-checks.md`, MVC-LAT-008). A client that moved
-before its answer reports another position. The vanilla 26.2 client sends the answer in the tick of
-the accept, so the end of that tick ends the hold. An answer that goes through as a move can be the
-second position in one client tick, which disconnects the client (MVC-VAN-003).
+Reason: a 26.2 server confirms a teleport on the id alone. The 26.3 layout also needs a position. A
+vanilla 26.3 server handles this position as a move from the destination (TP-CONFIRM-ACC-009). Other
+servers can accept only the destination (`movement-checks.md`, MVC-LAT-008). The destination is thus
+correct for each server. While the player rides, a vanilla server does not use the position
+(MVC-VAN-006). A client that moved before its answer reports another position. The vanilla 26.2
+client sends the answer in the tick of the accept, so the end of that tick ends the hold. An answer
+that goes through as a move can be the second position in one client tick. That disconnects the
+client (MVC-VAN-003).
 
 ### TR776-SB-003: Sign update
 

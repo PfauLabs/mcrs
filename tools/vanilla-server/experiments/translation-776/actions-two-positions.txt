@@ -1,4 +1,4 @@
-# Bot actions for protocol 776, with commands-confirmation.txt. The bot sends two positions in one
+# Bot actions for each protocol, with commands-confirmation.txt. The bot sends two positions in one
 # client tick. The last console line shows x 1.6 when the server applied the second one.
 5 client_tick_end
 6 move_player_pos 3ff800000000000040594000000000003fe000000000000001  # x 1.5, y 101, z 0.5, on the ground

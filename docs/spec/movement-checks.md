@@ -94,7 +94,8 @@ assigns each rule to one layer.
 - `black_box_confirmed`: shown by a captured result. In this document, only rules of
   `teleport-confirmation.md` have this label, and this document cites them.
 - `source_suggested_black_box_confirmed`: taken from the reference implementation, and consistent
-  with a recording that the rule cites by path.
+  with a recording that the rule cites by path. An experiment in the repository can replace the
+  recording.
 - `documentation`: stated by the public documentation of the protocol on the community wiki
   (minecraft.wiki, the pages "Java Edition protocol/Packets" and "Java Edition protocol/FAQ").
 - `design`: a rule of this server's own design. It does not state vanilla behaviour, and a vanilla
@@ -104,7 +105,7 @@ assigns each rule to one layer.
 - `unresolved`: not decided. Section 13 collects these items.
 
 A rule with the label `design` that states a number gives a default value. Section 10 lists each
-configurable value. Nobody has run the experiments of this document yet.
+configurable value.
 
 ### 0.3 ID prefix
 
@@ -455,16 +456,29 @@ accept has one of these values:
 An infinite position is not in this list. The server checks an accept only when its id is the
 newest id. See experiment E8.
 
-**MVC-VAN-002** (`source_suggested`, semantic, confidence: high). Before other checks, the server
-clamps `x` and `z` to the range from −3.0E7 to 3.0E7, and `y` to the range from −2.0E7 to 2.0E7. It
-wraps `yaw` and `pitch` to the range from −180 to 180 degrees. It does not clamp `pitch` to ±90. See
-experiment E8.
+**MVC-VAN-002** (`source_suggested_black_box_confirmed` for the rotation, `source_suggested` for the
+position, semantic, confidence: high). Before other checks, the server clamps `x` and `z` to the
+range from −3.0E7 to 3.0E7, and `y` to the range from −2.0E7 to 2.0E7. It wraps `yaw` and `pitch` to
+the range from −180 to 180 degrees. When the server sets the rotation of the player, it limits the
+pitch to the range from −90 to 90. Thus a pitch of 120 gives 90, and a pitch of 200 gives −90. A
+pitch out of this range does not disconnect the client.
 
-**MVC-VAN-003** (`source_suggested`, semantic, confidence: high). When the server gets a second
-position packet before a `client_tick_end`, it disconnects the client with the translation key
-`multiplayer.disconnect.invalid_player_movement`. A `client_tick_end` starts the count again. An
-accept is not a position packet. The rule applies also while a teleport is pending. See experiment
-E9.
+See experiment E8. The experiment "Accept of 26.3" of `translation-776.md`, section 0.3, confirms
+the rotation.
+
+**MVC-VAN-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). When the
+server gets a second position packet before a `client_tick_end`, it disconnects the client with the
+translation key `multiplayer.disconnect.invalid_player_movement`. A `client_tick_end` starts the
+count again. An accept is not a position packet. The rule applies also in these states:
+
+- a teleport is pending;
+- the client has not loaded (MVC-VAN-004);
+- the player rides (MVC-VAN-006);
+- the player sees the end credits.
+
+The rule is new in 26.3: a 26.2 server applies each of the two packets. See experiment E9. The
+experiments "Two positions" and "Accept of 26.3" of `translation-776.md`, section 0.3, confirm this
+rule, but not the state of the end credits.
 
 **MVC-VAN-004** (`source_suggested`, semantic, confidence: medium). The server ignores a move packet
 until the client has loaded. BRK-REQ-005 states when the client has loaded.
@@ -1723,8 +1737,8 @@ For a client agreement rule, use a vanilla client and record the serverbound pac
 | E5 | Send `player_command` with action 7. | The server closes the connection. |
 | E6 | With a vanilla client at 5 frames each second, receive `ping` packets from a modified server. Record the positions of `pong` among the tick packets. | Each `pong` is after a `client_tick_end` and before the next tick packets. |
 | E7 | With a vanilla client, record the packets during the load screen. | `client_tick_end` packets, no move packet. |
-| E8 | Send a move packet with `x` NaN. Separately, send one with `x` +∞. Separately, send one with `pitch` 120. | NaN: disconnect. +∞: no disconnect, a correction. Pitch 120: no disconnect. |
-| E9 | Send two `move_player_pos` packets without a `client_tick_end` between them. | Disconnect with `multiplayer.disconnect.invalid_player_movement`. |
+| E8 | Send a move packet with `x` NaN. Separately, send one with `x` +∞. Separately, send one with `pitch` 120. | NaN: disconnect. +∞: no disconnect, a correction. Pitch 120: no disconnect, and the pitch of the player is 90. |
+| E9 | Send two `move_player_pos` packets without a `client_tick_end` between them. Repeat it in each state of MVC-VAN-003. | Disconnect with `multiplayer.disconnect.invalid_player_movement`. |
 | E10 | Do not confirm the first teleport. Send `move_player_pos_rot` with a new yaw. Read the rotation with `data get entity <name> Rotation`. | The rotation changes. The position does not change. |
 | E11 | In survival mode, send one move packet 11 blocks away in the air. Separately, send one 9 blocks away. Repeat after `gamerule player_movement_check false`. | 11 blocks: a correction. 9 blocks: no correction. With the game rule false: no correction. |
 | E12 | In survival mode, stand next to a wall. Send a move packet 1 block into the wall. Separately, stand in front of a stone block and send a move 1.3 blocks through it to the air behind it. Repeat both in creative mode. | Survival: a correction for each. Creative: a correction for the first move only. |

@@ -9,3 +9,4 @@ JOIN
 tp Bot 0.5 101 0.5
 WAIT 6
 data get entity Bot Pos
+data get entity Bot Rotation

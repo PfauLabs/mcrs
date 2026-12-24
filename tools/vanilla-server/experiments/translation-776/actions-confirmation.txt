@@ -1,3 +1,3 @@
-# Bot actions for protocol 776, with commands-confirmation.txt.
+# Bot actions for each protocol, with commands-confirmation.txt.
 6 move_player_pos 3ff800000000000040594000000000003fe000000000000001  # x 1.5, y 101, z 0.5, on the ground
 6.01 client_tick_end
