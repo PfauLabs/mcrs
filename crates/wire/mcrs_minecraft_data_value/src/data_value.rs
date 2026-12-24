@@ -1,5 +1,5 @@
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use serde::de::{self, IntoDeserializer};
+use serde::de;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::data_value_deserializer::DataValueDeserializer;
@@ -16,8 +16,17 @@ impl DataValue {
         DataValueRef::new(&self.0)
     }
 
+    pub fn insert(&mut self, key: &str, text: &str) {
+        self.0.insert(key, text);
+    }
+
     pub fn read<'de, T: Deserialize<'de>, E: de::Error>(self) -> Result<T, E> {
         T::deserialize(Reader(self.0)).map_err(E::custom)
+    }
+
+    #[must_use]
+    pub fn into_deserializer<'de, E: de::Error>(self) -> impl Deserializer<'de, Error = E> {
+        DataValueDeserializer::new(Reader(self.0))
     }
 }
 
@@ -36,13 +45,5 @@ impl Serialize for DataValue {
 impl From<NbtTag> for DataValue {
     fn from(tag: NbtTag) -> Self {
         Self(Node::Nbt(tag))
-    }
-}
-
-impl<'de, E: de::Error> IntoDeserializer<'de, E> for DataValue {
-    type Deserializer = DataValueDeserializer<E>;
-
-    fn into_deserializer(self) -> DataValueDeserializer<E> {
-        DataValueDeserializer::new(Reader(self.0))
     }
 }

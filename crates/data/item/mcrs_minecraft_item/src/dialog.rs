@@ -5,7 +5,7 @@ use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
-use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef, data_value};
+use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -15,8 +15,8 @@ use mcrs_minecraft_registries::{
 use mcrs_minecraft_text::field_name;
 type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<ItemValue<M>>;
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
-use serde::de::value::{MapDeserializer, StrDeserializer};
-use serde::de::{self, Error as _, IntoDeserializer};
+use serde::de::Error as _;
+use serde::de::value::StrDeserializer;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -421,40 +421,9 @@ impl Serialize for Action<Named> {
     }
 }
 
-fn click_fields<E: de::Error>(
-    value: DataValueRef<'_>,
-    action: Option<&str>,
-) -> Result<DataValue, E> {
-    let replaced =
-        |key: &str| action.is_some() && (key == field_name::TYPE || key == field_name::ACTION);
-    if let Some(NbtTag::Compound(compound)) = value.as_nbt() {
-        let mut compound = compound.clone();
-        compound.child_tags.retain(|(key, _)| !replaced(key));
-        if let Some(action) = action {
-            let action = NbtTag::String(action.to_owned());
-            compound
-                .child_tags
-                .push((field_name::ACTION.to_owned(), action));
-        }
-        return Ok(DataValue::from(NbtTag::Compound(compound)));
-    }
-    let mut fields: Vec<(&str, DataValue)> = Vec::new();
-    for (key, field) in value.entries().into_iter().flatten() {
-        fields.retain(|(known, _)| *known != key);
-        if field.kind() != DataKind::Null && !replaced(key) {
-            fields.push((key, field.read()?));
-        }
-    }
-    if let Some(action) = action {
-        let action = DataValue::deserialize(StrDeserializer::<E>::new(action))?;
-        fields.push((field_name::ACTION, action));
-    }
-    DataValue::deserialize(MapDeserializer::new(fields.into_iter()))
-}
-
 impl<'de> Deserialize<'de> for Action<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(d)?;
+        let mut value = DataValue::deserialize(d)?;
         let kind = value
             .as_ref()
             .get(field_name::TYPE)
@@ -466,9 +435,8 @@ impl<'de> Deserialize<'de> for Action<Named> {
 
         match entry {
             DialogActionType::DynamicRunCommand | DialogActionType::DynamicCustom => {
-                return click_fields::<D::Error>(value.as_ref(), None)?
-                    .read::<DynamicAction, D::Error>()
-                    .map(Action::Dynamic);
+                value.insert(field_name::TYPE, entry.as_static_str());
+                return value.read().map(Action::Dynamic);
             }
             DialogActionType::OpenUrl
             | DialogActionType::RunCommand
@@ -478,10 +446,8 @@ impl<'de> Deserialize<'de> for Action<Named> {
             | DialogActionType::CopyToClipboard
             | DialogActionType::Custom => {}
         }
-        let kind = entry.location();
-        click_fields::<D::Error>(value.as_ref(), Some(kind.path()))?
-            .read::<ClickEvent<Named>, D::Error>()
-            .map(Action::Static)
+        value.insert(field_name::ACTION, entry.location().path());
+        value.read().map(Action::Static)
     }
 }
 

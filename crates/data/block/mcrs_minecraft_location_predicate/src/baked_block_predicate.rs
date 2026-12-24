@@ -17,7 +17,7 @@ use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Decode;
 use mcrs_voxel::{BlockPos, BlockStateId};
-use serde::de::{DeserializeSeed, IntoDeserializer, value};
+use serde::de::{DeserializeSeed, value};
 
 use crate::location_issue::LocationIssue;
 use crate::location_view::LocationView;

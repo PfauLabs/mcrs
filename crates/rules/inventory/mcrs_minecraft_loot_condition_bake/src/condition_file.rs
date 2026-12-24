@@ -3,8 +3,7 @@ use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
-use mcrs_minecraft_data_value::DataValue;
-use mcrs_minecraft_dispatch::buffered;
+use mcrs_minecraft_data_value::{DataValue, data_value};
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, PlainValue, default_value, info,
@@ -33,8 +32,9 @@ impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
 
 mcrs_minecraft_registries::resolve_as_is!(ConditionFile);
 
-#[buffered(tag = "type", text = Key)]
+#[data_value(text = Key)]
 #[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type")]
 pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:inverted", alias = "inverted")]
     Inverted {
@@ -383,7 +383,9 @@ pub(crate) enum RangeFile<P> {
     Bounds { min: Option<P>, max: Option<P> },
 }
 
-#[buffered(
+#[data_value]
+#[derive(Deserialize)]
+#[serde(
     untagged,
     expecting = "a provider, or an object with optional `min` and `max`"
 )]

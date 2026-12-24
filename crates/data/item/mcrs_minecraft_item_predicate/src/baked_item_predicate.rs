@@ -19,7 +19,7 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{DeserializeSeed, IntoDeserializer, value};
+use serde::de::{DeserializeSeed, value};
 
 use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;

@@ -1,13 +1,13 @@
 use crate::interval::Interval;
 use mcrs_minecraft_codec::{Validate, validated};
-use mcrs_minecraft_dispatch::buffered;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
 validated!(NoiseParam);
 
-#[buffered(untagged)]
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize)]
+#[data_value]
+#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum NoiseHolder {
     Reference(ResourceLocationBuf),

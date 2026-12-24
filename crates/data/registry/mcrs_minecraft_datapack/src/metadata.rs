@@ -2,6 +2,7 @@ use std::fmt;
 
 use mcrs_minecraft_codec::ObjectOnly;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{self, IgnoredAny, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -40,18 +41,9 @@ pub(crate) struct Metadata {
 #[derive(Deserialize)]
 struct Root {
     pack: ObjectOnly<PackSection>,
-    #[serde(default, deserialize_with = "not_null")]
     features: Option<ObjectOnly<FeaturesSection>>,
-    #[serde(default, deserialize_with = "not_null")]
     filter: Option<Lenient<ObjectOnly<FilterSection>>>,
-    #[serde(default, deserialize_with = "not_null")]
     overlays: Option<ObjectOnly<OverlaysSection>>,
-}
-
-fn not_null<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(deserializer).map(Some)
 }
 
 #[derive(Deserialize)]
@@ -335,7 +327,21 @@ pub(crate) fn read(
     known_features: &[ResourceLocationBuf],
     diagnostics: &mut Vec<PackDiagnostic>,
 ) -> Result<Metadata, String> {
-    let ObjectOnly(root): ObjectOnly<Root> = read_json(bytes).map_err(|e| e.message)?;
+    let value: DataValue = read_json(bytes).map_err(|e| e.message)?;
+    let is_null = |section: &str| {
+        (value.as_ref().entries().into_iter().flatten())
+            .any(|(key, value)| key == section && value.kind() == DataKind::Null)
+    };
+    if let Some(section) = ["features", "overlays"]
+        .into_iter()
+        .find(|key| is_null(key))
+    {
+        return Err(format!("the section `{section}` is null"));
+    }
+    let null_filter = is_null("filter").then_some(Lenient::Invalid(IgnoredAny));
+    let ObjectOnly(root) = value
+        .read::<ObjectOnly<Root>, de::value::Error>()
+        .map_err(|e| e.to_string())?;
 
     let features = root.features.map(|f| f.0.enabled).unwrap_or_default();
     let unknown: Vec<&str> = features
@@ -366,7 +372,7 @@ pub(crate) fn read(
 
     Ok(Metadata {
         features,
-        filter: root.filter,
+        filter: null_filter.or(root.filter),
         overlays: overlays.applied,
     })
 }

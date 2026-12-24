@@ -1,6 +1,6 @@
 use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_wire::Hex;
-use serde::de::{Error as _, IntoDeserializer};
+use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::java_integer::int_value;

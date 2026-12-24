@@ -5,7 +5,7 @@ use serde::de::{self, Visitor};
 
 use crate::reader::Reader;
 
-pub struct DataValueDeserializer<E> {
+pub(crate) struct DataValueDeserializer<E> {
     reader: Reader,
     error: PhantomData<fn() -> E>,
 }

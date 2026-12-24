@@ -22,7 +22,7 @@ use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, regi
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, MapAccess, Visitor, value};
+use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, EffectTest, LivingTest};

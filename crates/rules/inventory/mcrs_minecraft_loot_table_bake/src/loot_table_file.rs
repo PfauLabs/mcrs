@@ -1,6 +1,5 @@
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_dispatch::buffered;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -140,8 +139,9 @@ pub struct ModifierObject {
     pub kind: ModifierKind,
 }
 
-#[buffered(tag = "type")]
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type")]
 pub enum ModifierKind {
     #[serde(rename = "minecraft:set_count", alias = "set_count")]
     SetCount {

@@ -1,10 +1,10 @@
-use mcrs_minecraft_dispatch::buffered;
+use mcrs_minecraft_data_value::data_value;
 use serde::de;
 use serde::{Deserialize, Deserializer};
 
-#[buffered(tag = "mode")]
+#[data_value]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "mode", rename_all = "snake_case")]
 pub enum ListOperation {
     ReplaceAll,
     ReplaceSection {
@@ -19,6 +19,7 @@ pub enum ListOperation {
     Append,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct StandaloneList<T, const MAX: usize = { usize::MAX }> {

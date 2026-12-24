@@ -90,6 +90,18 @@ impl Node {
             _ => Vec::new(),
         }
     }
+
+    pub(crate) fn insert(&mut self, key: &str, text: &str) {
+        self.take_all(key);
+        let (key, text) = (key.to_owned(), text.to_owned());
+        match self {
+            Self::Json(Json::Map(entries)) => entries.push((key, Json::String(text))),
+            Self::Nbt(NbtTag::Compound(compound)) => {
+                compound.child_tags.push((key, NbtTag::String(text)));
+            }
+            _ => {}
+        }
+    }
 }
 
 impl Serialize for Node {

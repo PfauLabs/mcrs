@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 
 use mcrs_minecraft_codec::int_value;
 use mcrs_minecraft_data_value::{DataKind, DataValue};
-use serde::de::{Error as _, IntoDeserializer};
+use serde::de::Error as _;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

@@ -1,25 +1,16 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer};
+use mcrs_minecraft_data_value::DataValue;
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, value};
 use serde_json::error::Category;
+use serde_path_to_error::Track;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsonError {
     pub malformed: bool,
     pub field: Option<String>,
     pub message: String,
-}
-
-impl JsonError {
-    fn new(error: &serde_json::Error, field: Option<String>) -> Self {
-        Self {
-            malformed: !matches!(error.classify(), Category::Data),
-            field,
-            message: error.to_string(),
-        }
-    }
 }
 
 const MAX_DEPTH: usize = 128;
@@ -74,61 +65,38 @@ pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
             message: format!("the value nests deeper than {MAX_DEPTH} levels"),
         });
     }
-    decode(&text).or_else(|error| {
-        if error.malformed {
-            Err(error)
-        } else {
-            decode_without_nulls(&text, error)
-        }
-    })
+    decode(hold(&text)?)
 }
 
-fn parser(text: &str) -> serde_json::Deserializer<serde_json::de::StrRead<'_>> {
+fn hold(text: &str) -> Result<DataValue, JsonError> {
     let mut json = serde_json::Deserializer::from_str(text);
     json.disable_recursion_limit();
-    json
+    DataValue::deserialize(&mut json)
+        .and_then(|value| json.end().map(|()| value))
+        .map_err(|error| JsonError {
+            malformed: !matches!(error.classify(), Category::Data),
+            field: None,
+            message: error.to_string(),
+        })
 }
 
-fn tracked<'de, T, D>(deserializer: D) -> Result<T, JsonError>
-where
-    T: Deserialize<'de>,
-    D: serde::Deserializer<'de, Error = serde_json::Error>,
-{
-    let mut track = serde_path_to_error::Track::new();
+fn decode<T: DeserializeOwned>(value: DataValue) -> Result<T, JsonError> {
+    let mut track = Track::new();
     T::deserialize(serde_path_to_error::Deserializer::new(
-        deserializer,
+        value.into_deserializer::<value::Error>(),
         &mut track,
     ))
     .map_err(|error| {
         let path = track.path();
-        let field = path.iter().next().is_some().then(|| path.to_string());
-        JsonError::new(&error, field)
-    })
-}
-
-fn decode<T: DeserializeOwned>(text: &str) -> Result<T, JsonError> {
-    let mut json = parser(text);
-    let value = tracked(&mut json)?;
-    json.end().map_err(|error| JsonError::new(&error, None))?;
-    Ok(value)
-}
-
-fn decode_without_nulls<T: DeserializeOwned>(
-    text: &str,
-    strict: JsonError,
-) -> Result<T, JsonError> {
-    let mut json = parser(text);
-    let Ok(value) = Buffered::deserialize(&mut json) else {
-        return Err(strict);
-    };
-    if json.end().is_err() {
-        return Err(strict);
-    }
-    tracked(BufferedDeserializer::<serde_json::Error>::text(value)).map_err(|error| {
-        if strict.message.starts_with(&error.message) {
-            strict
-        } else {
-            error
+        let field = path.to_string();
+        let message = error.to_string();
+        let below_field = message
+            .strip_prefix(&field)
+            .and_then(|rest| rest.strip_prefix(": "));
+        JsonError {
+            malformed: false,
+            message: below_field.unwrap_or(&message).to_owned(),
+            field: path.iter().next().is_some().then_some(field),
         }
     })
 }
