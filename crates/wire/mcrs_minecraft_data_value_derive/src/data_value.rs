@@ -22,6 +22,12 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
     let krate = quote!(::mcrs_minecraft_data_value);
     let held = held_type(&input, None);
     let (dropped, body): (&[&str], Tokens) = match (&input.data, &tag) {
+        (Data::Struct(_), None) if has(&serde, "default") => {
+            return Err(Error::new_spanned(
+                serde.iter().find(|meta| meta.path().is_ident("default")),
+                "`data_value` does not support `default` on a struct, put `default` on each field",
+            ));
+        }
         (Data::Struct(data), None)
             if matches!(data.fields, Fields::Named(_)) && read_as_text.is_none() =>
         {

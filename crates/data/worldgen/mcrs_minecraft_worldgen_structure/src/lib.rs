@@ -231,6 +231,7 @@ impl Structure {
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StructureSettings {
     pub biomes: KeySet<Biome>,

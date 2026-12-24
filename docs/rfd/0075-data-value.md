@@ -49,8 +49,10 @@ The owner of the repository accepted these rules.
    `untagged` and `flatten`. `#[data_value(registry = R)]` selects a variant by an entry of a
    registry.
 7. **A flattened struct takes the fields that it declares. A flattened enum takes the rest.** A
-   struct with `deny_unknown_fields` and a flattened enum does not compile. Beside that attribute,
-   the type of a flattened field must be a struct that itself has `data_value`.
+   struct with `deny_unknown_fields` and a flattened enum does not compile. An enum before another
+   flattened field also does not compile, because it takes the entries of that field. In these
+   two places, a flattened field must be a struct with `data_value`. Each flattened field inside
+   that struct must obey the same rule. The attribute refuses `default` on a struct.
 8. **A decoder can choose by hand where the choice has a rule.** `DataValue::as_ref` gives a
    `DataValueRef`, which borrows the value. `kind`, `get`, `entries` and `items` look at the value.
 9. **A recursive type recurses on `DataValueRef`.** A text reads its children, its arguments and its

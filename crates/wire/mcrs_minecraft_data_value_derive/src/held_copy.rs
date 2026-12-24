@@ -10,6 +10,7 @@ use crate::serde_attrs::{has, metas, replace};
 pub(crate) struct HeldCopy {
     pub(crate) definition: Tokens,
     pub(crate) check: Option<Tokens>,
+    pub(crate) flattened: Vec<Type>,
 }
 
 fn held_name(name: &Ident) -> Ident {
@@ -81,16 +82,26 @@ pub(crate) fn held_copy(
         }
     }
     let mut flattened = Vec::new();
+    let mut declaring = Vec::new();
     for fields in fields_of(&mut copy.data) {
+        let mut types = Vec::new();
         for field in fields.iter_mut() {
-            flattened.extend(flattened_type(field)?);
+            types.extend(flattened_type(field)?);
         }
+        let last = types.len().saturating_sub(1);
+        let checked = if deny_unknown_fields {
+            types.len()
+        } else {
+            last
+        };
+        declaring.extend(types.iter().take(checked).cloned());
+        flattened.extend(types);
     }
-    let check = (deny_unknown_fields && !flattened.is_empty()).then(|| {
+    let check = (!declaring.is_empty()).then(|| {
         quote! {
             const fn declares_fields<T: ::mcrs_minecraft_data_value::DeclaresFields>() {}
             const fn _check #impl_generics () #where_clause {
-                #(declares_fields::<#flattened>();)*
+                #(declares_fields::<#declaring>();)*
             }
         }
     });
@@ -100,5 +111,6 @@ pub(crate) fn held_copy(
             #copy
         },
         check,
+        flattened,
     })
 }

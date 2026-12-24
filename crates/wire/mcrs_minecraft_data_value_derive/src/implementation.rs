@@ -12,9 +12,13 @@ pub(crate) fn deserialize(
     mode: Option<&Type>,
     body: &Tokens,
 ) -> Result<Tokens> {
-    let HeldCopy { definition, check } = copy;
+    let HeldCopy {
+        definition,
+        check,
+        flattened,
+    } = copy;
     let name = &input.ident;
-    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    let (impl_generics, ty_generics, _) = input.generics.split_for_impl();
     let mut generics = input.generics.clone();
     let arguments = match mode {
         Some(mode) => {
@@ -31,6 +35,13 @@ pub(crate) fn deserialize(
     generics.params.insert(0, parse_quote!('de));
     let (de_generics, _, de_where) = generics.split_for_impl();
     let declares_fields = matches!(input.data, Data::Struct(_)).then(|| {
+        let mut generics = input.generics.clone();
+        (generics.make_where_clause().predicates).extend(flattened.iter().map(
+            |ty| -> WherePredicate {
+                parse_quote!(for<'__a> #ty: ::mcrs_minecraft_data_value::DeclaresFields)
+            },
+        ));
+        let (_, _, where_clause) = generics.split_for_impl();
         quote! {
             impl #impl_generics ::mcrs_minecraft_data_value::DeclaresFields for #name #ty_generics #where_clause {}
         }

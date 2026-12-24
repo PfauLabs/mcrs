@@ -15,6 +15,7 @@ struct Entry {
     kind: Kind<i32>,
 }
 
+#[data_value]
 #[derive(Debug, PartialEq, Deserialize)]
 struct Place {
     x: Option<i32>,
