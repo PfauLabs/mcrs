@@ -15,36 +15,43 @@ use serde::Deserialize;
 use serde::Serialize;
 
 use crate::error::McpError;
-use crate::handle::Handle;
 
 const WATCHDOG: &str = "trap '' INT TERM HUP; while read run; do set -- \"$@\" \"$run\"; done; \
 for run; do [ -e \"${run#* }/handle.json\" ] && kill -TERM -\"${run%% *}\"; done 2>/dev/null; sleep 5; \
 for run; do [ -e \"${run#* }/handle.json\" ] && kill -KILL -\"${run%% *}\"; done 2>/dev/null";
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub struct Identity {}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Process {
+    pub pid: u32,
+}
+
+impl Process {
+    pub fn alive(&self) -> bool {
+        signal(self.pid, 0) && !is_zombie(self.pid)
+    }
+
+    pub fn open_input(&self, dir: &Path) -> io::Result<File> {
+        OpenOptions::new()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(dir.join("stdin"))
+    }
+
+    pub fn ask_to_stop(&self, _has_console: bool) {
+        signal_group(self.pid, libc::SIGTERM);
+    }
+
+    pub fn kill(&self) {
+        signal_group(self.pid, libc::SIGKILL);
+    }
+
+    pub fn watched(&self, _id: &str, dir: &Path) -> String {
+        format!("{} {}", self.pid, dir.display())
+    }
+}
 
 pub fn create_private_dir(path: &Path) -> io::Result<()> {
     DirBuilder::new().mode(0o700).create(path)
-}
-
-pub fn alive(handle: &Handle) -> bool {
-    signal(handle.pid, 0) && !is_zombie(handle.pid)
-}
-
-pub fn open_input(handle: &Handle) -> io::Result<File> {
-    OpenOptions::new()
-        .write(true)
-        .custom_flags(libc::O_NONBLOCK)
-        .open(handle.dir().join("stdin"))
-}
-
-pub fn ask_to_stop(handle: &Handle) {
-    signal_group(handle.pid, libc::SIGTERM);
-}
-
-pub fn kill(handle: &Handle) {
-    signal_group(handle.pid, libc::SIGKILL);
 }
 
 pub fn watchdog() -> Command {
@@ -58,11 +65,7 @@ pub fn watchdog() -> Command {
     command
 }
 
-pub fn watched(handle: &Handle) -> String {
-    format!("{} {}", handle.pid, handle.dir().display())
-}
-
-pub fn spawn(command: &mut Command, dir: &Path) -> Result<(Child, Identity), McpError> {
+pub fn spawn(command: &mut Command, dir: &Path) -> Result<(Child, Process), McpError> {
     let stdin = dir.join("stdin");
     let made = Command::new("mkfifo").arg(&stdin).status();
     if !made.is_ok_and(|status| status.success()) {
@@ -84,7 +87,8 @@ pub fn spawn(command: &mut Command, dir: &Path) -> Result<(Child, Identity), Mcp
             program: PathBuf::from(command.get_program()),
             source,
         })?;
-    Ok((child, Identity {}))
+    let pid = child.id();
+    Ok((child, Process { pid }))
 }
 
 fn signal(pid: u32, signal: i32) -> bool {

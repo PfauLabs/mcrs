@@ -364,7 +364,7 @@ fn is_socket(metadata: &fs::Metadata) -> bool {
 fn is_socket(metadata: &fs::Metadata) -> bool {
     const REPARSE_POINT: u32 = 0x400;
     let attributes = std::os::windows::fs::MetadataExt::file_attributes(metadata);
-    attributes & REPARSE_POINT != 0 && !metadata.file_type().is_symlink()
+    attributes & REPARSE_POINT != 0 && metadata.len() == 0 && !metadata.file_type().is_symlink()
 }
 
 fn bind_listener(address: &str) -> io::Result<UnixListener> {
@@ -402,6 +402,25 @@ fn remove_listener(address: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_listener_replaces_a_stale_socket_and_keeps_a_file() {
+        let path = std::env::temp_dir().join(format!("mcrs-control-{}", std::process::id()));
+        let address = path.to_str().unwrap();
+        drop(bind_listener(address).unwrap());
+        assert!(path.symlink_metadata().is_ok(), "the socket is stale");
+        let listener = bind_listener(address).unwrap();
+        let served = bind_listener(address).unwrap_err();
+        assert_eq!(served.kind(), io::ErrorKind::AddrInUse);
+        drop(listener);
+        remove_listener(address).unwrap();
+
+        fs::write(&path, "text").unwrap();
+        let file = bind_listener(address).unwrap_err();
+        assert_eq!(file.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "text");
+        fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn only_the_first_line_counts_toward_the_line_limit() {

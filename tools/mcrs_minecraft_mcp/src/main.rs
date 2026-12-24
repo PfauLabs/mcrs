@@ -51,7 +51,7 @@ fn main() -> ExitCode {
         .first()
         .is_some_and(|word| word == windows_process::WATCHDOG)
     {
-        windows_process::watch();
+        handle::stop_when_input_ends();
         return ExitCode::SUCCESS;
     }
     let Some(tool) = args.first() else {

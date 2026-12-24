@@ -330,7 +330,7 @@ fn run_actions(handle: &Handle, actions: &Value) -> Result<Output, McpError> {
 
 fn started_text(handle: &Handle) -> Output {
     Output::Text(
-        json!({ "id": handle.id, "pid": handle.pid, "port": handle.port,
+        json!({ "id": handle.id, "pid": handle.process.pid, "port": handle.port,
                 "dir": handle.dir(), "log": handle.log() })
         .to_string(),
     )

@@ -43,7 +43,8 @@ impl Kind {
 pub struct Handle {
     pub id: String,
     pub kind: Kind,
-    pub pid: u32,
+    #[serde(flatten)]
+    pub process: process::Process,
     pub port: Option<u16>,
     #[serde(default)]
     pub session: String,
@@ -51,8 +52,6 @@ pub struct Handle {
     pub workdir: PathBuf,
     #[serde(default)]
     pub control: Option<PathBuf>,
-    #[serde(default)]
-    pub process: process::Identity,
 }
 
 pub struct RunDir {
@@ -142,7 +141,7 @@ impl Handle {
     }
 
     pub fn alive(&self) -> bool {
-        process::alive(self)
+        self.process.alive()
     }
 
     pub fn send(&self, line: &str) -> Result<(), McpError> {
@@ -151,10 +150,13 @@ impl Handle {
                 id: self.id.clone(),
             });
         }
-        let mut stdin = process::open_input(self).map_err(|source| McpError::NoInput {
-            id: self.id.clone(),
-            source,
-        })?;
+        let mut stdin =
+            self.process
+                .open_input(&self.dir())
+                .map_err(|source| McpError::NoInput {
+                    id: self.id.clone(),
+                    source,
+                })?;
         writeln!(stdin, "{line}").map_err(McpError::InputWrite)
     }
 
@@ -174,11 +176,11 @@ impl Handle {
         if !self.alive() {
             return "had exited";
         }
-        process::ask_to_stop(self);
+        self.process.ask_to_stop(self.kind != Kind::Client);
         if wait_until_dead(self, Duration::from_secs(10)) {
             return "stopped";
         }
-        process::kill(self);
+        self.process.kill();
         wait_until_dead(self, Duration::from_secs(2));
         "killed"
     }
@@ -203,6 +205,16 @@ fn wait_until_dead(handle: &Handle, timeout: Duration) -> bool {
         std::thread::sleep(Duration::from_millis(50));
     }
     true
+}
+
+#[cfg(windows)]
+pub fn stop_when_input_ends() {
+    let ids: Vec<String> = std::io::stdin().lines().map_while(Result::ok).collect();
+    std::thread::scope(|scope| {
+        for handle in ids.iter().filter_map(|id| Handle::load(id).ok()) {
+            scope.spawn(move || handle.stop());
+        }
+    });
 }
 
 pub struct Supervisor {
@@ -246,19 +258,19 @@ impl Supervisor {
             .current_dir(&dir)
             .stdout(log)
             .stderr(log_err);
-        let (mut child, identity) = process::spawn(&mut command, &dir)?;
+        let (mut child, process) = process::spawn(&mut command, &dir)?;
         let handle = Handle {
             id: launch.run.id.clone(),
             kind: launch.kind,
-            pid: child.id(),
+            process,
             port: launch.port,
             session: self.session.clone(),
             workdir: launch.workdir.to_owned(),
             control: launch.control,
-            process: identity,
         };
         if let Some(watchdog) = &mut self.watchdog {
-            writeln!(watchdog, "{}", process::watched(&handle)).map_err(McpError::WatchdogWrite)?;
+            writeln!(watchdog, "{}", handle.process.watched(&handle.id, &dir))
+                .map_err(McpError::WatchdogWrite)?;
             std::thread::spawn(move || child.wait());
         }
         let text = serde_json::to_string(&handle).map_err(McpError::HandleEncode)?;
