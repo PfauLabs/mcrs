@@ -9,8 +9,7 @@ use serde::de::{
 };
 use serde::{Deserializer, forward_to_deserialize_any};
 
-use crate::buffered::Buffered;
-use crate::buffered_view::whole;
+use crate::buffered::{Buffered, whole};
 
 pub struct BufferedDeserializer<E> {
     value: Buffered,
