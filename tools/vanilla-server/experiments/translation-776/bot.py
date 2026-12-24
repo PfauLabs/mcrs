@@ -216,7 +216,7 @@ class Bot:
                         break
                 if self.play_start is None and time.monotonic() - self.start > seconds:
                     break
-        except EOFError:
+        except (EOFError, ConnectionError):
             pass
         self.out.close()
         self.sock.close()
@@ -227,6 +227,8 @@ def main():
     known_packs = "--known-packs" in sys.argv
     accept = "--no-accept" not in sys.argv
     confirm = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--confirm=")), "move")
+    if confirm not in CONFIRMATIONS:
+        sys.exit(f"--confirm={confirm}: the modes are {', '.join(CONFIRMATIONS)}")
     send_loaded = "--no-loaded" not in sys.argv
     port, protocol, packets, out, name, seconds = args[:6]
     actions = []

@@ -47,7 +47,7 @@ if [ -n "${OBSERVER:-}" ]; then
         "$out/observer.cap" Obs "$OBSERVER" >"$out/observer.out" 2>&1 & observer=$!
     until grep -q "Obs joined the game" server.log; do sleep 0.5; done
 fi
-joined=
+joined= status=0
 while IFS= read -r c || [ -n "$c" ]; do
     case "$c" in
         JOIN)
@@ -92,7 +92,8 @@ elif [ -n "$joined" ] && [ -n "${tee:-}" ]; then
     wait $tee || true
     kill $watchdog $bot 2>/dev/null || true
 elif [ -n "$joined" ]; then
-    wait $bot || true
+    wait $bot || { status=$?; cat "$out/bot.out" >&2; }
 fi
 echo stop >in
 wait $server || true
+exit $status

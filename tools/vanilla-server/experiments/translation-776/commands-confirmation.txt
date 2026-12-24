@@ -1,6 +1,7 @@
 # Console lines for run.sh with actions-confirmation.txt, BOT_SECONDS=10 and a mode of --confirm.
-# The console teleports the bot. The bot then sends one move, 1 block to the east. The last line
-# shows whether the server applied that move: x is 1.5 when it did and 0.5 when it did not.
+# The console teleports the bot. The bot then sends one move, 1 block to the east. The answer
+# to "data get entity Bot Pos" shows whether the server applied that move: x is 1.5 when it did and
+# 0.5 when it did not.
 forceload add -16 -16 16 16
 fill -8 100 -8 8 100 8 minecraft:stone
 fill -8 101 -8 8 110 8 minecraft:air
