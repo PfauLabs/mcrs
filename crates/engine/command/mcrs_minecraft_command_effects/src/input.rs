@@ -1,4 +1,5 @@
 use mcrs_command_reader::StringValue;
+use mcrs_minecraft_resource::ResourceLocation;
 
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be the input of a command system",
@@ -25,6 +26,10 @@ impl Input for &str {
 
 impl Input for StringValue<'_> {
     type At<'a> = StringValue<'a>;
+}
+
+impl Input for ResourceLocation<'_> {
+    type At<'a> = ResourceLocation<'a>;
 }
 
 impl<T: Input> Input for Option<T> {

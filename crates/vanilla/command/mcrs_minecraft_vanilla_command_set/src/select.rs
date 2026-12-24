@@ -177,7 +177,7 @@ pub fn select_parsed<'c>(
     out.picked = recycle(picked);
     candidates.clear();
     out.candidates = candidates;
-    selected.map_err(|error| CommandFailure(error.text(context.line())))
+    selected.map_err(|error| CommandFailure(error.text(selector.input())))
 }
 
 #[derive(Clone, Copy)]

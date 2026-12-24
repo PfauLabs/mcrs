@@ -9,8 +9,7 @@ use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_context::{CommandResult, Modified, ModifyResult};
 use mcrs_minecraft_command_effects::{
-    AppNodesExt, Ask, CommandOutput, CommandTreeBuilder, Feedback, Input, NodeCall as Call,
-    Suggested, Target,
+    Ask, CommandOutput, CommandTreeBuilder, Feedback, Input, NodeCall as Call, Suggested, Target,
 };
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
@@ -20,7 +19,7 @@ use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::IntoText;
-use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNodesExt};
 
 #[derive(Component)]
 struct HomeOf {
@@ -121,14 +120,14 @@ fn friends(mut ask: Ask) -> Suggested {
 }
 
 fn add_commands(app: &mut App) {
-    app.add_command::<VanillaCommands>("home", |mut home| {
+    app.add_command("home", |mut home| {
         home.literal("list")
             .requires(CommandLevel::Admins)
             .arg("owner", PlayerNameArgument::Online)
             .arg("home", StringArgument::Phrase)
             .suggests_with(homes, |(owner,), _| owner);
     });
-    app.add_command::<VanillaCommands>("home", |home| {
+    app.add_command("home", |home| {
         home.alias("h")
             .arg("player", PlayerNameArgument::Online)
             .suggests(friends)
@@ -136,7 +135,7 @@ fn add_commands(app: &mut App) {
             .suggests_with(homes, |(player,), _| player)
             .runs_with(go_home, |(owner, home), _| Home { owner, home });
     });
-    app.add_command::<VanillaCommands>("visit", |mut visit| {
+    app.add_command("visit", |mut visit| {
         visit
             .arg("times", IntegerArgument::ANY)
             .suggests_strings(["1", "2"])
@@ -144,16 +143,16 @@ fn add_commands(app: &mut App) {
             .arg("home", StringArgument::Phrase)
             .suggests_with(homes, |(_, owner), _| owner);
     });
-    app.add_command::<VanillaCommands>("land", |mut land| {
+    app.add_command("land", |mut land| {
         land.arg("player", PlayerNameArgument::Online)
             .runs_with(land_everyone, |(player,), _| player);
     });
-    app.add_command::<VanillaCommands>("twice", |mut twice| {
+    app.add_command("twice", |mut twice| {
         let mut who = twice.arg("who", StringArgument::Word);
         who.literal("run")
             .fork(Target::ROOT, say_who, |(who,), _| who);
     });
-    app.add_command::<VanillaCommands>("shop", |mut shop| {
+    app.add_command("shop", |mut shop| {
         let again = shop.target();
         let mut option = shop.literal("category");
         let category = option.arg("category", StringArgument::Word);
@@ -299,7 +298,7 @@ fn a_plugin_command_suggests_from_live_data_and_runs() {
 }
 
 fn add_wrong_commands(app: &mut App) {
-    app.add_command::<VanillaCommands>("home", |mut home| {
+    app.add_command("home", |mut home| {
         home.arg("player", PlayerNameArgument::Online)
             .suggests_strings(["Ada", "not a name"])
             .suggests(friends);
@@ -307,10 +306,10 @@ fn add_wrong_commands(app: &mut App) {
         home.literal("two words");
         home.requires(CommandLevel::Admins).alias("shop");
     });
-    app.add_command::<VanillaCommands>("home", |home| {
+    app.add_command("home", |home| {
         home.requires(CommandLevel::Owners);
     });
-    app.add_command::<VanillaCommands>("shop", |mut shop| {
+    app.add_command("shop", |mut shop| {
         let mut item = shop.arg("item", StringArgument::Greedy);
         let seen = item.seen();
         item.literal("after");
