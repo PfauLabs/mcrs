@@ -1,0 +1,40 @@
+[package]
+name = "mcrs_minecraft_vanilla_enchantment"
+description = "Vanilla enchantment effects on the players of a dimension world: the attribute modifiers of the equipment and the wear of a tool"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_enchantment.workspace = true
+mcrs_minecraft_enchantment_effects = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_block.workspace = true
+mcrs_minecraft_engine_block_update.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity_attribute.workspace = true
+mcrs_minecraft_inventory_menu.workspace = true
+mcrs_minecraft_inventory_player = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_loot_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_player_holders.workspace = true
+mcrs_minecraft_random = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource.workspace = true
