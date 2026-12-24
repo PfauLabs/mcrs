@@ -218,7 +218,7 @@ impl TabTable {
             for row in with(Standing::Made) {
                 let uuid = made_uuid::of_player(place.id, row.player);
                 self.push_row(
-                    TabEntry::new(uuid, EntryName::Empty, row.look),
+                    TabEntry::new(uuid, EntryName::EmptyOf(row.player), row.look),
                     place.audience,
                     row.hidden.then_some(row.player),
                     slots.len(),

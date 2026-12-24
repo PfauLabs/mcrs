@@ -14,7 +14,7 @@ use crate::publish_player_tiles::{publish_player_despawn, publish_player_tiles};
 use crate::replicated::Replicated;
 use mcrs_minecraft_engine_player_swing::PendingPlayerSwings;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_engine_tab_list::{OutboundTabPlayer, TabPlayerChanges};
+use mcrs_minecraft_engine_tab_list::{OutboundTabPlayer, TabTreePlugin};
 use mcrs_minecraft_replication::PlayerData;
 
 pub struct PlayerTrackerPlugin;
@@ -24,7 +24,7 @@ impl Plugin for PlayerTrackerPlugin {
         app.init_resource::<mcrs_minecraft_engine_session::DimPlayerIndex>();
         app.init_resource::<TileEvents>();
         app.init_resource::<PendingPlayerSwings>();
-        app.init_resource::<TabPlayerChanges>();
+        app.add_plugins(TabTreePlugin);
         app.add_message::<OutboundTabPlayer>();
         app.add_message::<PlayerSignal>();
         app.add_message::<PlayerRespawned>();

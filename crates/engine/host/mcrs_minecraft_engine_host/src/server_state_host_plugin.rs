@@ -29,7 +29,7 @@ impl Plugin for ServerStateHostPlugin {
         app.configure_sets(
             Update,
             (
-                HostNoticeSystems::PlayerList,
+                HostNoticeSystems::TabList,
                 HostNoticeSystems::Reports,
                 HostNoticeSystems::TickState,
             )

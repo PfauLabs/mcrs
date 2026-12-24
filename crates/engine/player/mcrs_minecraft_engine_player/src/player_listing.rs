@@ -8,7 +8,9 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_state::ListedGameMode;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
-use mcrs_minecraft_engine_tab_list::{OutboundTabPlayer, TabLookParts, TabPlayerChanges};
+use mcrs_minecraft_engine_tab_list::{
+    OutboundTabPlayer, TabLookParts, TabPlayerChanges, ViewsList,
+};
 use mcrs_minecraft_replication::{Listing, PlayerData, PlayerProfile};
 
 pub(crate) fn note_added_player(add: On<Add<Player>>, mut changes: ResMut<TabPlayerChanges>) {
@@ -40,6 +42,7 @@ pub(crate) fn report_tab_players(
             Option<&ListedGameMode>,
             Option<&HiddenBy>,
             TabLookParts,
+            Option<&ViewsList>,
             Option<&GameProfile>,
             Option<&mut Replicated>,
         ),
@@ -49,7 +52,7 @@ pub(crate) fn report_tab_players(
     mut events: ResMut<TileEvents>,
 ) {
     for player in changes.drain() {
-        let Ok((&Owner(session), game_mode, hidden_by, look, profile, replicated)) =
+        let Ok((&Owner(session), game_mode, hidden_by, look, views, profile, replicated)) =
             players.get_mut(player)
         else {
             continue;
@@ -59,7 +62,8 @@ pub(crate) fn report_tab_players(
             session,
             game_mode: game_mode.copied().unwrap_or_default().0,
             listing,
-            look: look.row_look(profile.map_or("", |profile| &profile.username)),
+            look: look.look(),
+            views: views.map(|views| views.0),
         });
         if let Some(mut replicated) = replicated
             && replicated.listing != listing

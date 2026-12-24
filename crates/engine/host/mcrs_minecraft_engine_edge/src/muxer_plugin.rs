@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
 use crate::backlog;
 use crate::muxer_link;
-use crate::player_list::PlayerListPlugin;
+use crate::tab_list_plugin::TabListPlugin;
 
 pub const GAME_SERVERBOUND: PlayTable = PlayTable::new(
     &game_serverbound::TABLE,
@@ -22,7 +22,7 @@ impl Plugin for MuxerPlugin {
         app.add_plugins(BridgePlugin);
         app.init_resource::<PlayerSessionCounter>();
         app.init_resource::<SessionAnchors>();
-        app.add_plugins(PlayerListPlugin);
+        app.add_plugins(TabListPlugin);
         app.add_observer(muxer_link::acknowledge_batch);
         app.world_mut()
             .get_resource_or_insert_with(PacketDispatcher::serverbound)

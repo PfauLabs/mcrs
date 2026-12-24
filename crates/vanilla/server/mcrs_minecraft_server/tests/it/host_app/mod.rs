@@ -38,7 +38,7 @@ use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
     DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
 };
-use mcrs_minecraft_engine_edge::{Answers, PlayerListPlugin, deliver_answers};
+use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
@@ -117,7 +117,7 @@ pub fn make_host_app() -> App {
 
     app.add_plugins(DimCellsPlugin);
     app.add_plugins(DimInputsPlugin);
-    app.add_plugins(PlayerListPlugin);
+    app.add_plugins(TabListPlugin);
     app.init_resource::<DimSpawnQueue>();
     app.init_resource::<DimDespawnQueue>();
     app.insert_resource(LevelEntropy(0));

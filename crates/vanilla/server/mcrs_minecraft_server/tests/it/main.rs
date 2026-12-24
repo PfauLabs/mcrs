@@ -87,6 +87,7 @@ mod player {
     mod player_pose;
     mod respawn;
     mod swing;
+    mod tab_list;
 }
 mod runtime {
     mod game_pause;

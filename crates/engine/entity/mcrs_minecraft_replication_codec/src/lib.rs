@@ -15,6 +15,6 @@ mod subject_attributes;
 
 pub use entity_codec::EntityCodec;
 pub use list_packets::{
-    ListedProfile, ListedRow, changed_rows, full_rows, remove_packet, unlisted_packet,
+    ListedProfile, ListedRow, RowProfile, changed_rows, full_rows, remove_packet, unlisted_packet,
 };
 pub use player_input::{Backlog, PlayerInput};

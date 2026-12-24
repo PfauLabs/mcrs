@@ -6,12 +6,26 @@ use crate::tab_components::{TabFooter, TabHeader, TabName, TabOrder, TabPing, Ta
 
 #[derive(QueryData)]
 pub struct TabLookParts {
-    pub(crate) prefix: Option<&'static TabPrefix>,
-    pub(crate) name: Option<&'static TabName>,
-    pub(crate) order: Option<&'static TabOrder>,
-    pub(crate) ping: Option<&'static TabPing>,
-    pub(crate) header: Option<&'static TabHeader>,
-    pub(crate) footer: Option<&'static TabFooter>,
+    prefix: Option<&'static TabPrefix>,
+    name: Option<&'static TabName>,
+    order: Option<&'static TabOrder>,
+    ping: Option<&'static TabPing>,
+    header: Option<&'static TabHeader>,
+    footer: Option<&'static TabFooter>,
+}
+
+impl TabLookPartsItem<'_, '_> {
+    #[must_use]
+    pub fn look(&self) -> TabLook {
+        TabLook {
+            prefix: self.prefix.cloned(),
+            name: self.name.cloned(),
+            order: self.order.copied(),
+            ping: self.ping.copied(),
+            header: self.header.cloned(),
+            footer: self.footer.cloned(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

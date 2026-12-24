@@ -177,14 +177,14 @@ fn entries(uuids: &[Uuid]) -> Seen {
     }
 }
 
-struct Lobby {
-    server: PlayServer,
-    far: Entity,
-    near: Entity,
+pub(super) struct Lobby {
+    pub(super) server: PlayServer,
+    pub(super) far: Entity,
+    pub(super) near: Entity,
 }
 
 impl Lobby {
-    fn start() -> Self {
+    pub(super) fn start() -> Self {
         Self::start_with(|_| {})
     }
 
@@ -215,11 +215,11 @@ impl Lobby {
         Self { server, far, near }
     }
 
-    fn session(&self, anchor: Entity) -> PlayerSession {
+    pub(super) fn session(&self, anchor: Entity) -> PlayerSession {
         self.server.session_of(anchor).unwrap()
     }
 
-    fn join(&mut self) -> (Entity, Vec<OutboundPlayerPacket>) {
+    pub(super) fn join(&mut self) -> (Entity, Vec<OutboundPlayerPacket>) {
         let overworld = self.server.dim;
         let joiner = self.server.admit(overworld, JOINER, "Joiner");
         let world = self.server.app.world_mut();
@@ -240,6 +240,11 @@ impl Lobby {
     }
 
     fn move_to_the_end(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
+        self.request_the_end(anchor);
+        self.server.ticks_all(5)
+    }
+
+    pub(super) fn request_the_end(&mut self, anchor: Entity) {
         let player = self.server.player(anchor);
         let world = self.server.world();
         let transform = *world.get::<Transform>(player).unwrap();
@@ -251,7 +256,6 @@ impl Lobby {
                 transform,
                 cause: DimensionChangeCause::Travel,
             });
-        self.server.ticks_all(5)
     }
 
     fn disconnect(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {

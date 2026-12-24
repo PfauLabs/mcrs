@@ -24,15 +24,25 @@ const ALL_ACTIONS: PlayerListActions = PlayerListActions::new()
     .with_update_hat(true);
 const JOIN_PACKET_BUDGET: usize = 512 * 1024;
 const MAX_HEADER_BYTES: usize = 2 * VarInt::MAX_SIZE + 1;
+const MAX_BARE_PROFILE_BYTES: usize = 16 + 3;
 const MAX_STATE_BYTES: usize = 3 * VarInt::MAX_SIZE + 3;
 
 #[derive(Clone, Debug)]
-pub struct ListedProfile(Box<[u8]>);
+pub struct ListedProfile {
+    bytes: Box<[u8]>,
+    skin: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum RowProfile<'a> {
+    Player(&'a ListedProfile),
+    Made { skin: Option<&'a ListedProfile> },
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct ListedRow<'a> {
     pub uuid: Uuid,
-    pub profile: &'a ListedProfile,
+    pub profile: RowProfile<'a>,
     pub game_mode: GameMode,
     pub latency: i32,
     pub display_name: Option<&'a RawText<'static>>,
@@ -45,16 +55,54 @@ impl ListedProfile {
         let mut bytes = Vec::new();
         uuid.encode(&mut bytes)?;
         username.encode(&mut bytes)?;
-        properties.encode(&mut bytes)?;
-        PlayerListEntry::default().chat_session.encode(&mut bytes)?;
-        Ok(Self(bytes.into_boxed_slice()))
+        let skin = bytes.len();
+        encode_skin(properties, &mut bytes)?;
+        Ok(Self {
+            bytes: bytes.into_boxed_slice(),
+            skin,
+        })
+    }
+
+    fn skin(&self) -> &[u8] {
+        self.bytes.get(self.skin..).unwrap_or_default()
+    }
+}
+
+fn encode_skin(properties: &[Property], mut w: impl Write) -> Result<()> {
+    properties.encode(&mut w)?;
+    PlayerListEntry::default().chat_session.encode(w)
+}
+
+impl RowProfile<'_> {
+    fn size(&self) -> usize {
+        match self {
+            Self::Player(profile) => profile.bytes.len(),
+            Self::Made { skin } => {
+                MAX_BARE_PROFILE_BYTES + skin.map_or(0, |profile| profile.skin().len())
+            }
+        }
+    }
+
+    fn encode(&self, uuid: Uuid, mut w: impl Write) -> Result<()> {
+        match self {
+            Self::Player(profile) => w.write_all(&profile.bytes)?,
+            Self::Made { skin } => {
+                uuid.encode(&mut w)?;
+                "".encode(&mut w)?;
+                match skin {
+                    Some(profile) => w.write_all(profile.skin())?,
+                    None => encode_skin(&[], w)?,
+                }
+            }
+        }
+        Ok(())
     }
 }
 
 impl ListedRow<'_> {
     fn size(&self) -> usize {
         let name = self.display_name.map_or(0, |name| name.as_bytes().len());
-        self.profile.0.len() + name + MAX_STATE_BYTES
+        self.profile.size() + name + MAX_STATE_BYTES
     }
 
     fn encode(&self, mut w: impl Write) -> Result<()> {
@@ -100,7 +148,7 @@ fn full_packet<'a>(
     ALL_ACTIONS.into_bits().encode(&mut bytes)?;
     VarInt(count as i32).encode(&mut bytes)?;
     for row in rows {
-        bytes.get_mut().put_slice(&row.profile.0);
+        row.profile.encode(row.uuid, &mut bytes)?;
         row.encode(&mut bytes)?;
     }
     Ok(bytes.into_inner().freeze())
@@ -203,7 +251,7 @@ mod tests {
             .zip(0_i32..)
             .map(|(profile, number)| ListedRow {
                 uuid: Uuid::from_u128(number.unsigned_abs().into()),
-                profile,
+                profile: RowProfile::Player(profile),
                 game_mode: if number % 2 == 0 {
                     GameMode::Survival
                 } else {

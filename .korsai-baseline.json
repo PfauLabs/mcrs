@@ -3128,11 +3128,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::raw_text::RawText::as_bytes",
-      "fingerprint": "8e43cb547e718efd"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_text::text::HoverEvent::map",
       "fingerprint": "d4caf55b581db659"
     },

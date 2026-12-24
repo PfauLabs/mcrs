@@ -6791,7 +6791,6 @@ dependencies = [
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_replication_codec",
- "mcrs_minecraft_tab_list",
  "mcrs_minecraft_text",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -7768,11 +7767,20 @@ dependencies = [
 name = "mcrs_minecraft_engine_tab_list"
 version = "0.6.0"
 dependencies = [
+ "bevy_app",
  "bevy_ecs",
+ "bytes",
+ "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_replication",
+ "mcrs_minecraft_replication_codec",
+ "mcrs_minecraft_tab_list",
  "mcrs_minecraft_text",
+ "rustc-hash 2.1.1",
+ "smallvec",
  "tracing",
 ]
 

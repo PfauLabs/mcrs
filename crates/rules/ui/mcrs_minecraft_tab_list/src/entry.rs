@@ -6,6 +6,7 @@ use crate::look::Look;
 pub enum EntryName {
     Player,
     Empty,
+    EmptyOf(Uuid),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

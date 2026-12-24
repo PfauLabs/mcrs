@@ -97,7 +97,7 @@ impl Client {
         let key = |entry: &&TabEntry| {
             let name = match entry.profile_name {
                 EntryName::Player => profile_name(entry.uuid),
-                EntryName::Empty => String::new(),
+                EntryName::Empty | EntryName::EmptyOf(_) => String::new(),
             };
             let spectates = entry.look.game_mode == GameMode::Spectator;
             (Reverse(entry.order), spectates, name)

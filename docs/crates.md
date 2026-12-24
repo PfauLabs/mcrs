@@ -480,7 +480,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_shared`: The vocabulary that the host and the dimensions share: the inbound player messages, the player values, the op list, the persisted component registry, the background writer, the server edits with the world difficulty, and the encoded command trees
 - `mcrs_minecraft_engine_slot_gate`: The slot gates and the slot policy of a holder: the limit and the take and place filters of each slot
 - `mcrs_minecraft_engine_slots`: The slot table of a holder: its slots, the position of a slot, the message of a change, the selected slot and the relation that fills a slot
-- `mcrs_minecraft_engine_tab_list`: The look of a player in the tab list: the name, prefix, order, ping, header and footer components, the queue of the players whose row changed, and the report that crosses to the host
+- `mcrs_minecraft_engine_tab_list`: The tab list as a tree of entities: the lists, their columns and rows, the look of a row, the relationship of a viewer to its list, the report of the changes that crosses to the host, and the table of each client that the host computes from it
 - `mcrs_minecraft_engine_tick`: The tick sets, the tick pace, the game pause and the birth clock
 - `mcrs_minecraft_engine_world`: The dimension plugin, bundle and builders, and the server loop
 

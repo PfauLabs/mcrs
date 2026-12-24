@@ -1,0 +1,124 @@
+use bevy_ecs::entity::Entity;
+use bytes::Bytes;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to_target};
+use mcrs_minecraft_protocol::Result;
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTabList;
+use mcrs_minecraft_replication_codec::{
+    ListedRow, RowProfile, changed_rows, full_rows, remove_packet, unlisted_packet,
+};
+use mcrs_minecraft_tab_list::{EntryName, Packet, RowLatency, TabEntry, TextId};
+use mcrs_minecraft_text::{RawText, Text};
+
+use crate::tab_player::TabPlayer;
+use crate::tab_texts::{Frame, TabTexts, encoded};
+
+pub(crate) struct Rows<'a, L> {
+    pub(crate) players: &'a [TabPlayer],
+    pub(crate) texts: &'a TabTexts,
+    pub(crate) latency: &'a L,
+}
+
+impl<L: Fn(Entity) -> i32> Rows<'_, L> {
+    fn player(&self, uuid: Uuid) -> Option<&TabPlayer> {
+        let at = self
+            .players
+            .binary_search_by(|player| player.uuid.cmp(&uuid))
+            .ok()?;
+        self.players.get(at)
+    }
+
+    fn row(&self, entry: &TabEntry) -> Option<ListedRow<'_>> {
+        let mut name = entry.look.name.and_then(|name| self.texts.get(name));
+        let profile = match entry.profile_name {
+            EntryName::Player => RowProfile::Player(&self.player(entry.uuid)?.profile),
+            EntryName::Empty => RowProfile::Made { skin: None },
+            EntryName::EmptyOf(player) => {
+                let player = self.player(player)?;
+                name = name.or(Some(&player.plain_name));
+                RowProfile::Made {
+                    skin: Some(&player.profile),
+                }
+            }
+        };
+        Some(ListedRow {
+            uuid: entry.uuid,
+            profile,
+            game_mode: entry.look.game_mode,
+            latency: match entry.look.latency {
+                RowLatency::Fixed(latency) => latency,
+                RowLatency::MeasuredOf(measured) => self
+                    .player(measured)
+                    .map_or(0, |player| (self.latency)(player.connection)),
+            },
+            display_name: name,
+            order: entry.order,
+            hat: entry.look.hat,
+        })
+    }
+
+    pub(crate) fn full<'e>(
+        &self,
+        entries: impl Iterator<Item = &'e TabEntry> + Clone,
+        target: &PacketTarget,
+        packets: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let rows = entries.filter_map(|entry| self.row(entry));
+        let sent = full_rows(rows, |packet| push(target, Ok(packet), packets));
+        if let Err(error) = sent {
+            push(target, Err(error), packets);
+        }
+    }
+
+    pub(crate) fn encode(
+        &self,
+        packet: Packet<'_>,
+        target: &PacketTarget,
+        packets: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let encoded = match packet {
+            Packet::Unlist(players) => {
+                let mut online = players
+                    .iter()
+                    .copied()
+                    .filter(|&uuid| self.player(uuid).is_some())
+                    .peekable();
+                if online.peek().is_none() {
+                    return;
+                }
+                unlisted_packet(online)
+            }
+            Packet::Remove(players) => remove_packet(players),
+            Packet::Update { fields, changes } => changed_rows(
+                fields,
+                changes.iter().filter_map(|change| self.row(&change.entry)),
+            ),
+            Packet::Add(entries) => return self.full(entries.iter(), target, packets),
+        };
+        push(target, encoded, packets);
+    }
+}
+
+pub(crate) fn frame_packet(frame: Frame, texts: &TabTexts) -> Option<PacketPayload> {
+    let text = |id: Option<TextId>| -> Option<RawText<'static>> {
+        match id.and_then(|id| texts.get(id)) {
+            Some(text) => Some(text.clone()),
+            None => encoded(&Text::text("")),
+        }
+    };
+    Some(PacketPayload::TabList(ClientboundTabList {
+        header: text(frame.header)?,
+        footer: text(frame.footer)?,
+    }))
+}
+
+pub(crate) fn push(
+    target: &PacketTarget,
+    encoded: Result<Bytes>,
+    packets: &mut Vec<OutboundPlayerPacket>,
+) {
+    match encoded {
+        Ok(packet) => packets.push(to_target(target.clone(), PacketPayload::PlayerInfo(packet))),
+        Err(error) => tracing::warn!("a tab list packet did not encode: {error:#}"),
+    }
+}

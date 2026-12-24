@@ -10,7 +10,7 @@ use rustc_hash::FxHashMap;
 use crate::column_views::DimColumns;
 use crate::departure_routing;
 use crate::muxer_link::{self, Answers};
-use crate::player_list;
+use crate::tab_list_plugin;
 use mcrs_minecraft_engine_bridge::{Departing, DimInputs, LeaveUnreported};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{ClientOutput, CommandHandoff, DimDelivered, ToDim};
@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 
 #[derive(Resource, Default)]
 struct Buffers {
+    delivered: Vec<DimDelivered>,
     lists: ListBuffers,
     left: Vec<PlayerSession>,
     saved: Vec<PlayerSession>,
@@ -35,10 +36,19 @@ struct ListBuffers {
 }
 
 pub fn receive_dim_outputs(world: &mut World) {
-    let delivered: Vec<DimDelivered> = world
-        .get_resource_mut::<Messages<DimDelivered>>()
-        .map(|mut messages| messages.drain().collect())
-        .unwrap_or_default();
+    let mut buffers = mem::take(&mut *world.get_resource_or_init::<Buffers>());
+    let Buffers {
+        delivered,
+        lists,
+        left,
+        saved,
+        waiting,
+        orders,
+        handoffs,
+    } = &mut buffers;
+    if let Some(mut messages) = world.get_resource_mut::<Messages<DimDelivered>>() {
+        delivered.extend(messages.drain());
+    }
     let departs = delivered
         .iter()
         .any(|delivered| !delivered.departures.is_empty());
@@ -50,15 +60,6 @@ pub fn receive_dim_outputs(world: &mut World) {
             Answers::Ready
         },
     );
-    let mut buffers = mem::take(&mut *world.get_resource_or_init::<Buffers>());
-    let Buffers {
-        lists,
-        left,
-        saved,
-        waiting,
-        orders,
-        handoffs,
-    } = &mut buffers;
     for DimDelivered {
         dim,
         client:
@@ -66,7 +67,7 @@ pub fn receive_dim_outputs(world: &mut World) {
                 packets,
                 left: departed,
                 released,
-                tab_players,
+                tab,
                 tiles,
                 orders: ordered,
                 handoffs: handed_off,
@@ -77,7 +78,7 @@ pub fn receive_dim_outputs(world: &mut World) {
                 block_acks,
             },
         departures,
-    } in delivered
+    } in delivered.drain(..)
     {
         muxer_link::receive(
             world,
@@ -92,10 +93,11 @@ pub fn receive_dim_outputs(world: &mut World) {
         );
         orders.extend(ordered);
         handoffs.extend(handed_off);
-        deliver_client_packets(world, packets, &tab_players, lists);
+        tab_list_plugin::change_nodes(world, dim, tab.nodes);
+        deliver_client_packets(world, dim, packets, &tab.players, lists);
         left.extend(departed);
         saved.extend(released);
-        player_list::change_players(world, &tab_players, &mut lists.packets);
+        tab_list_plugin::change_players(world, dim, &tab.players, &mut lists.packets);
         muxer_link::publish(world, dim, tiles);
         for departure in departures {
             departure_routing::route_departure(world, dim, departure);
@@ -106,7 +108,7 @@ pub fn receive_dim_outputs(world: &mut World) {
         forget_departures(world, |departing| saved.contains(&departing.session));
         saved.clear();
     }
-    player_list::remove_departed(world, &mut lists.packets);
+    tab_list_plugin::finish(world, &mut lists.packets);
     for order in orders.drain(..) {
         route_order(world, order);
     }
@@ -120,12 +122,13 @@ pub fn receive_dim_outputs(world: &mut World) {
 
 fn deliver_client_packets(
     world: &mut World,
+    dim: Entity,
     packets: Vec<OutboundPlayerPacket>,
     reports: &[OutboundTabPlayer],
     lists: &mut ListBuffers,
 ) {
-    player_list::change_listings(world, reports, &mut lists.packets);
-    let joined = player_list::joined(&packets);
+    tab_list_plugin::change_listings(world, dim, reports, &mut lists.packets);
+    let joined = tab_list_plugin::joined(&packets);
     let mut packets = packets.into_iter().enumerate().peekable();
     for joiner in &joined {
         world.write_message_batch(iter::from_fn(|| {
@@ -133,7 +136,14 @@ fn deliver_client_packets(
                 .next_if(|&(at, _)| at <= joiner.at)
                 .map(|(_, packet)| packet)
         }));
-        player_list::join(world, joiner, reports, &mut lists.own, &mut lists.packets);
+        tab_list_plugin::join(
+            world,
+            dim,
+            joiner,
+            reports,
+            &mut lists.own,
+            &mut lists.packets,
+        );
         if !lists.own.is_empty() {
             world.write_message_batch(lists.own.drain(..));
         }
