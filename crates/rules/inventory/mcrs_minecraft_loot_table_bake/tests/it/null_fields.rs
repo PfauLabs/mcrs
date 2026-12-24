@@ -7,9 +7,9 @@ use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
 use serde::de::DeserializeOwned;
 
-fn loads<T: DeserializeOwned + Debug>(with_null: &str, absent: &str) {
+fn loads<T: DeserializeOwned + Debug>(json: &str, same: &str) {
     let read = |json: &str| format!("{:?}", read_json::<T>(json.as_bytes()).expect(json));
-    assert_eq!(read(with_null), read(absent), "{with_null}");
+    assert_eq!(read(json), read(same), "{json}");
 }
 
 fn faults<T: DeserializeOwned + Debug>(json: &str) {
@@ -82,11 +82,28 @@ fn the_examples_of_reg_fld_011_load_as_the_table_says() {
             r#"{{"type":"set_components","components":{components}}}"#
         ));
     }
+}
 
-    faults::<Damage>(r#"{"is_direct":true,"is_direct":false}"#);
-    faults::<Entity>(r#"{"distance":{"x":{},"x":{}}}"#);
-    faults::<LootTableFile>(
-        r#"{"pools":[{"rolls":1,"entries":[{"type":"item","name":"stick","weight":1,"weight":2}]}]}"#,
+#[test]
+fn a_repeated_key_of_a_loot_file_has_its_last_value() {
+    loads::<DamageSourcePredicate<Named>>(
+        r#"{"is_direct":true,"is_direct":false}"#,
+        r#"{"is_direct":false}"#,
     );
-    faults::<ModifierFile>(r#"{"type":"set_count","count":1,"count":2}"#);
+    loads::<EntityPredicate<Named>>(
+        r#"{"distance":3,"distance":{"x":"bad","x":{}}}"#,
+        r#"{"distance":{"x":{}}}"#,
+    );
+    loads::<LootTableFile>(
+        r#"{"pools":[{"rolls":1,"entries":[{"type":"item","name":"stick","weight":"bad","weight":2}]}]}"#,
+        r#"{"pools":[{"rolls":1,"entries":[{"type":"item","name":"stick","weight":2}]}]}"#,
+    );
+    loads::<ModifierFile>(
+        r#"{"type":"set_count","count":"bad","count":2}"#,
+        r#"{"type":"set_count","count":2}"#,
+    );
+    loads::<ModifierFile>(
+        r#"{"type":"bad","count":2,"type":"set_count"}"#,
+        r#"{"type":"set_count","count":2}"#,
+    );
 }

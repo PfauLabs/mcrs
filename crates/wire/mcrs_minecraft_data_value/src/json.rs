@@ -1,5 +1,6 @@
 use std::fmt;
 
+use mcrs_minecraft_nbt::nbt_tag::fold_duplicate_keys;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -122,7 +123,7 @@ impl<'de> Visitor<'de> for Capture {
         while let Some(entry) = map.next_entry()? {
             entries.push(entry);
         }
-        Ok(Json::Map(entries))
+        Ok(Json::Map(fold_duplicate_keys(entries)))
     }
 }
 

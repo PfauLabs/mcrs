@@ -83,8 +83,7 @@ impl<'a> DataValueRef<'a> {
     #[must_use]
     pub fn get(self, key: &str) -> Option<Self> {
         self.entries()?
-            .filter(|(name, _)| *name == key)
-            .last()
+            .find(|(name, _)| *name == key)
             .map(|(_, value)| value)
             .filter(|value| value.kind() != DataKind::Null)
     }

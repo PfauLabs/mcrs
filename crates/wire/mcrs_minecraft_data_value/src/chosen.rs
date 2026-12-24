@@ -50,14 +50,10 @@ fn take_name<E: de::Error>(value: &mut Node, key: &'static str) -> Result<String
             "expected a map with the key `{key}`"
         )));
     }
-    let mut names = value
-        .take_all(key)
-        .into_iter()
-        .filter(|name| !name.is_null());
-    let name = names.next().ok_or_else(|| E::missing_field(key))?;
-    if names.next().is_some() {
-        return Err(E::duplicate_field(key));
-    }
+    let name = value
+        .take(key)
+        .filter(|name| !name.is_null())
+        .ok_or_else(|| E::missing_field(key))?;
     String::deserialize(Reader(name)).map_err(|error| E::custom(error.at_key(key.to_owned())))
 }
 

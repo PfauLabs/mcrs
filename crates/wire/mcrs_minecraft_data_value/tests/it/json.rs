@@ -106,13 +106,17 @@ fn a_held_json_value_reads_by_one_table() {
             Err("unknown field `extra`"),
         ),
         (
-            r#"{"type":"One","type":"One"}"#,
-            Err("duplicate field `type`"),
+            r#"{"type":3,"weight":"a","weight":1,"type":"One"}"#,
+            Ok(entry(Some(1), None, Kind::One { item: None })),
+        ),
+        (
+            r#"{"type":"One","item":{"x":1},"item":4}"#,
+            Ok(entry(None, None, Kind::One { item: Some(4) })),
         ),
         (r#"{"item":1}"#, Err("missing field `type`")),
         (
-            r#"{"type":"One","weight":1,"weight":1}"#,
-            Err("duplicate field `weight`"),
+            r#"{"type":"One","weight":1,"weight":"a"}"#,
+            Err("weight: invalid type"),
         ),
         (
             r#"{"type":"One","weight":"a"}"#,
@@ -150,6 +154,28 @@ fn a_held_json_value_reads_by_one_table() {
     ]);
     check(&[("9223372036854775808", Err::<i64, _>("invalid value"))]);
     check(&[("1", Ok(1.0_f64)), ("1.5", Ok(1.5))]);
+}
+
+#[test]
+fn a_repeated_key_keeps_its_first_position_and_takes_its_last_value_at_each_depth() {
+    let held = |text| serde_json::from_str::<DataValue>(text).unwrap();
+    let many = |last: &str| {
+        let entries: Vec<_> = (0..40).map(|key| format!(r#""{key}":{key}"#)).collect();
+        format!("{{{}{last}}}", entries.join(","))
+    };
+    for (repeated, folded) in [
+        (r#"{"b":1,"a":2,"b":null,"a":[3]}"#, r#"{"b":null,"a":[3]}"#),
+        (
+            r#"[{"in":{"a":"x","b":2,"a":3}}]"#,
+            r#"[{"in":{"a":3,"b":2}}]"#,
+        ),
+        (
+            &many(r#","0":"last""#),
+            &many("").replacen(r#""0":0"#, r#""0":"last""#, 1),
+        ),
+    ] {
+        assert_eq!(held(repeated), held(folded), "{repeated}");
+    }
 }
 
 #[test]

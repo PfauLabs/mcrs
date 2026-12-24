@@ -40,9 +40,9 @@ The owner of the repository accepted these rules.
    time. After that, the value knows its format.
 3. **One place states the rule for `null` (REG-FLD-011).** A struct drops a field with the value
    `null`. A map, a list, a scalar and the root refuse `null`.
-4. **The JSON tree keeps `i64`, `u64` and `f64` apart, and it keeps duplicate keys.** A struct that
-   declares a field refuses a second value for it. A whole number reads as an integer
-   (REG-FLD-007).
+4. **The JSON tree keeps `i64`, `u64` and `f64` apart.** A whole number reads as an integer
+   (REG-FLD-007). A repeated key keeps the position of its first occurrence and takes its last
+   value, at each depth (REG-ENTRY-008). The NBT reader uses the same function for this.
 5. **The rules for NBT numbers come only from `TagDeserializer`.** One table test compares a held
    tag with the direct read of the same bytes.
 6. **The attribute macro `data_value` reads the attributes of serde.** It supports `tag`,

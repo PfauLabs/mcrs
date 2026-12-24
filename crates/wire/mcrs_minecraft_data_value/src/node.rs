@@ -76,23 +76,18 @@ impl Node {
         }
     }
 
-    pub(crate) fn take_all(&mut self, key: &str) -> Vec<Self> {
+    pub(crate) fn take(&mut self, key: &str) -> Option<Self> {
         match self {
-            Self::Json(Json::Map(entries)) => entries
-                .extract_if(.., |(name, _)| name == key)
-                .map(|(_, value)| Self::Json(value))
-                .collect(),
-            Self::Nbt(NbtTag::Compound(compound)) => compound
-                .child_tags
-                .extract_if(.., |(name, _)| name == key)
-                .map(|(_, value)| Self::Nbt(value))
-                .collect(),
-            _ => Vec::new(),
+            Self::Json(Json::Map(entries)) => take_entry(entries, key).map(Self::Json),
+            Self::Nbt(NbtTag::Compound(compound)) => {
+                take_entry(&mut compound.child_tags, key).map(Self::Nbt)
+            }
+            _ => None,
         }
     }
 
     pub(crate) fn insert(&mut self, key: &str, text: &str) {
-        self.take_all(key);
+        self.take(key);
         let (key, text) = (key.to_owned(), text.to_owned());
         match self {
             Self::Json(Json::Map(entries)) => entries.push((key, Json::String(text))),
@@ -102,6 +97,11 @@ impl Node {
             _ => {}
         }
     }
+}
+
+fn take_entry<V>(entries: &mut Vec<(String, V)>, key: &str) -> Option<V> {
+    let at = entries.iter().position(|(name, _)| name == key)?;
+    Some(entries.remove(at).1)
 }
 
 impl Serialize for Node {
