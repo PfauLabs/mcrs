@@ -21,7 +21,7 @@ pub use compact_list::CompactList;
 pub use default_value::{default_true, is_default, is_true};
 pub use either::Either;
 pub use int_array::{CutIntArray, IntArray};
-pub use int_value::{cut_int_value, int_value};
+pub use int_value::{color_value, cut_int_value, int_value};
 pub use non_empty::NonEmpty;
 pub use object_only::ObjectOnly;
 pub use text_entries::text_entries;

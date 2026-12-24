@@ -1,38 +1,60 @@
 use std::fmt;
+use std::ops::RangeInclusive;
 
 use mcrs_minecraft_data_value::whole;
 use serde::Deserializer;
 use serde::de::{Error, Unexpected, Visitor};
 
 pub fn int_value<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
+    ranged_value(d, i64::from(i32::MIN)..=i64::from(i32::MAX)).map(|v| v as i32)
+}
+
+pub fn color_value<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
+    ranged_value(d, i64::from(i32::MIN)..=i64::from(u32::MAX)).map(|v| v as i32)
+}
+
+fn ranged_value<'de, D: Deserializer<'de>>(
+    d: D,
+    range: RangeInclusive<i64>,
+) -> Result<i64, D::Error> {
     struct Value {
         cut_fraction: bool,
+        range: RangeInclusive<i64>,
     }
 
     impl Visitor<'_> for Value {
-        type Value = i32;
+        type Value = i64;
 
         fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-            f.write_str("an integer in the i32 range")
+            let (min, max) = (self.range.start(), self.range.end());
+            write!(f, "an integer from {min} to {max}")
         }
 
-        fn visit_i64<E: Error>(self, v: i64) -> Result<i32, E> {
-            i32::try_from(v).map_err(|_| E::invalid_value(Unexpected::Signed(v), &self))
+        fn visit_i64<E: Error>(self, v: i64) -> Result<i64, E> {
+            Some(v)
+                .filter(|v| self.range.contains(v))
+                .ok_or_else(|| E::invalid_value(Unexpected::Signed(v), &self))
         }
 
-        fn visit_u64<E: Error>(self, v: u64) -> Result<i32, E> {
-            i32::try_from(v).map_err(|_| E::invalid_value(Unexpected::Unsigned(v), &self))
+        fn visit_u64<E: Error>(self, v: u64) -> Result<i64, E> {
+            i64::try_from(v)
+                .ok()
+                .filter(|v| self.range.contains(v))
+                .ok_or_else(|| E::invalid_value(Unexpected::Unsigned(v), &self))
         }
 
-        fn visit_f64<E: Error>(self, v: f64) -> Result<i32, E> {
+        fn visit_f64<E: Error>(self, v: f64) -> Result<i64, E> {
             whole(if self.cut_fraction { v.trunc() } else { v })
-                .and_then(|v| i32::try_from(v).ok())
+                .filter(|v| self.range.contains(v))
                 .ok_or_else(|| E::invalid_value(Unexpected::Float(v), &self))
         }
     }
 
     let cut_fraction = !d.is_human_readable();
-    d.deserialize_any(Value { cut_fraction })
+    d.deserialize_any(Value {
+        cut_fraction,
+        range,
+    })
 }
 
 pub fn cut_int_value<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {

@@ -1,9 +1,11 @@
-use mcrs_minecraft_data_value::{DataKind, DataValue};
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef, ReadError};
 use mcrs_minecraft_wire::Hex;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::int_value::cut_int_value;
+use crate::int_value::{color_value, cut_int_value};
+
+type NumberRead = fn(DataValueRef<'_>) -> Result<i32, ReadError>;
 
 pub(crate) fn argb_from_floats(a: f32, r: f32, g: f32, b: f32) -> i32 {
     let channel = |v: f32| (v * 255.0).floor() as i32 & 0xFF;
@@ -23,13 +25,15 @@ macro_rules! color_int {
             }
         }
 
-        impl<'de> Deserialize<'de> for $name {
-            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        impl $name {
+            pub fn deserialize_cut<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                Self::read(d, |value| cut_int_value(value.into_deserializer()))
+            }
+
+            fn read<'de, D: Deserializer<'de>>(d: D, number: NumberRead) -> Result<Self, D::Error> {
                 let value = DataValue::deserialize(d)?;
                 if value.as_ref().kind() != DataKind::List {
-                    return cut_int_value(value.as_ref().into_deserializer())
-                        .map($name)
-                        .map_err(D::Error::custom);
+                    return number(value.as_ref()).map($name).map_err(D::Error::custom);
                 }
                 let channels: Vec<f32> = value.read()?;
                 let channels: [f32; $channels] = channels.try_into().map_err(|c: Vec<f32>| {
@@ -40,6 +44,12 @@ macro_rules! color_int {
                     ))
                 })?;
                 Ok($name($from(channels)))
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                Self::read(d, |value| color_value(value.into_deserializer()))
             }
         }
     };
@@ -84,8 +94,8 @@ impl<'de> Deserialize<'de> for HexRgb {
             let [r, g, b] = value.read::<[f32; 3], D::Error>()?;
             return Ok(HexRgb::of(argb_from_floats(1.0, r, g, b)));
         }
-        value
-            .read::<i64, D::Error>()
-            .map(|packed| HexRgb::of(packed as i32))
+        color_value(value.as_ref().into_deserializer())
+            .map(HexRgb::of)
+            .map_err(D::Error::custom)
     }
 }

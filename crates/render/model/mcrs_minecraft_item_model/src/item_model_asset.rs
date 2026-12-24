@@ -587,23 +587,39 @@ pub enum CompassTarget {
 #[serde(tag = "type")]
 pub enum TintSource {
     #[serde(rename = "minecraft:constant", alias = "constant")]
-    Constant { value: RgbInt },
+    Constant {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        value: RgbInt,
+    },
     #[serde(rename = "minecraft:dye", alias = "dye")]
-    Dye { default: RgbInt },
+    Dye {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
     #[serde(rename = "minecraft:potion", alias = "potion")]
-    Potion { default: RgbInt },
+    Potion {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
     #[serde(rename = "minecraft:firework", alias = "firework")]
-    Firework { default: RgbInt },
+    Firework {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
     #[serde(rename = "minecraft:grass", alias = "grass")]
     Grass { temperature: f32, downfall: f32 },
     #[serde(rename = "minecraft:custom_model_data", alias = "custom_model_data")]
     CustomModelData {
         #[serde(default, skip_serializing_if = "is_default")]
         index: u32,
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
         default: RgbInt,
     },
     #[serde(rename = "minecraft:team", alias = "team")]
-    Team { default: RgbInt },
+    Team {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
 }
 
 impl Validate for TintSource {

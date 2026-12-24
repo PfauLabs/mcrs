@@ -396,7 +396,11 @@ impl<I: TextSerde> Style<I> {
     fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
         Ok(Style {
             color: read(fields, "color")?,
-            shadow_color: read(fields, "shadow_color")?,
+            shadow_color: fields
+                .get("shadow_color")
+                .map(|color| ArgbInt::deserialize_cut(color.into_deserializer()))
+                .transpose()
+                .map_err(E::custom)?,
             bold: read(fields, "bold")?,
             italic: read(fields, "italic")?,
             underlined: read(fields, "underlined")?,
