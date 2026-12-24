@@ -1,4 +1,5 @@
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::NumberTag;
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{Error as _, MapAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -71,6 +72,30 @@ impl Node {
             Self::Nbt(NbtTag::Compound(compound)) => Ok(compound
                 .into_iter()
                 .map(|(key, value)| (key, Self::Nbt(value)))
+                .collect()),
+            other => Err(other),
+        }
+    }
+
+    pub(crate) fn number(&self) -> Option<NumberTag> {
+        match self {
+            Self::Json(_) => None,
+            Self::Nbt(tag) => NumberTag::of(tag),
+        }
+    }
+
+    pub(crate) fn into_items(self) -> Result<Vec<Self>, Self> {
+        match self {
+            Self::Json(Json::List(items)) => Ok(items.into_iter().map(Self::Json).collect()),
+            Self::Nbt(NbtTag::List(items)) => Ok(items.into_iter().map(Self::Nbt).collect()),
+            Self::Nbt(NbtTag::ByteArray(bytes)) => Ok((bytes.iter())
+                .map(|byte| Self::Nbt(NbtTag::Byte(byte.cast_signed())))
+                .collect()),
+            Self::Nbt(NbtTag::IntArray(values)) => Ok((values.into_iter())
+                .map(|value| Self::Nbt(NbtTag::Int(value)))
+                .collect()),
+            Self::Nbt(NbtTag::LongArray(values)) => Ok((values.into_iter())
+                .map(|value| Self::Nbt(NbtTag::Long(value)))
                 .collect()),
             other => Err(other),
         }

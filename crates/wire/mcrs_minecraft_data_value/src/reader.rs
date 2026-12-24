@@ -1,7 +1,8 @@
 use std::iter::Enumerate;
+use std::vec;
 
-use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::ArrayAccess;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
@@ -14,9 +15,9 @@ use crate::read_error::ReadError;
 
 pub(crate) struct Reader(pub(crate) Node);
 
-struct Items<I>(Enumerate<I>);
+struct Items(Enumerate<vec::IntoIter<Node>>);
 
-impl<'de, I: Iterator<Item = Node>> SeqAccess<'de> for Items<I> {
+impl<'de> SeqAccess<'de> for Items {
     type Error = ReadError;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
@@ -32,17 +33,13 @@ impl<'de, I: Iterator<Item = Node>> SeqAccess<'de> for Items<I> {
     }
 
     fn size_hint(&self) -> Option<usize> {
-        Some(self.0.size_hint().0)
+        Some(self.0.len())
     }
 }
 
-fn visit_items<'de, V, I>(items: I, visitor: V) -> Result<V::Value, ReadError>
-where
-    V: Visitor<'de>,
-    I: ExactSizeIterator<Item = Node>,
-{
+fn visit_items<'de, V: Visitor<'de>>(items: Vec<Node>, visitor: V) -> Result<V::Value, ReadError> {
     let length = items.len();
-    let mut access = Items(items.enumerate());
+    let mut access = Items(items.into_iter().enumerate());
     let value = visitor.visit_seq(&mut access)?;
     match access.0.len() {
         0 => Ok(value),
@@ -53,12 +50,12 @@ where
     }
 }
 
-struct Entries<I> {
-    iter: I,
+struct Entries {
+    iter: vec::IntoIter<(String, Node)>,
     current: Option<(String, Node)>,
 }
 
-impl<'de, I: Iterator<Item = (String, Node)>> MapAccess<'de> for Entries<I> {
+impl<'de> MapAccess<'de> for Entries {
     type Error = ReadError;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
@@ -76,7 +73,7 @@ impl<'de, I: Iterator<Item = (String, Node)>> MapAccess<'de> for Entries<I> {
     }
 
     fn size_hint(&self) -> Option<usize> {
-        Some(self.iter.size_hint().0)
+        Some(self.iter.len())
     }
 }
 
@@ -89,14 +86,13 @@ pub(crate) fn read_entry<'de, V: DeserializeSeed<'de>>(
         .map_err(|error| error.at_key(key))
 }
 
-pub(crate) fn visit_entries<'de, V, I>(entries: I, visitor: V) -> Result<V::Value, ReadError>
-where
-    V: Visitor<'de>,
-    I: ExactSizeIterator<Item = (String, Node)>,
-{
+pub(crate) fn visit_entries<'de, V: Visitor<'de>>(
+    entries: Vec<(String, Node)>,
+    visitor: V,
+) -> Result<V::Value, ReadError> {
     let length = entries.len();
     let mut access = Entries {
-        iter: entries,
+        iter: entries.into_iter(),
         current: None,
     };
     let value = visitor.visit_map(&mut access)?;
@@ -138,6 +134,17 @@ impl<'de> Deserializer<'de> for Key<'_> {
     }
 }
 
+macro_rules! numbers {
+    ($($method:ident),* $(,)?) => {$(
+        fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
+            match self.0.number() {
+                Some(number) => Ok(number.$method(visitor)?),
+                None => self.deserialize_any(visitor),
+            }
+        }
+    )*};
+}
+
 macro_rules! integers {
     ($($method:ident),* $(,)?) => {$(
         fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
@@ -146,19 +153,10 @@ macro_rules! integers {
                     Some(value) => visitor.visit_i64(value),
                     None => visitor.visit_f64(value),
                 },
-                Node::Nbt(tag) => Ok(TagDeserializer(tag).$method(visitor)?),
-                json => Reader(json).deserialize_any(visitor),
-            }
-        }
-    )*};
-}
-
-macro_rules! scalars {
-    ($($method:ident),* $(,)?) => {$(
-        fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
-            match self.0 {
-                Node::Nbt(tag) => Ok(TagDeserializer(tag).$method(visitor)?),
-                json => Reader(json).deserialize_any(visitor),
+                node => match node.number() {
+                    Some(number) => Ok(number.$method(visitor)?),
+                    None => Reader(node).deserialize_any(visitor),
+                },
             }
         }
     )*};
@@ -175,34 +173,19 @@ impl<'de> Deserializer<'de> for Reader {
             Node::Json(Json::Unsigned(value)) => visitor.visit_u64(value),
             Node::Json(Json::Float(value)) => visitor.visit_f64(value),
             Node::Json(Json::String(value)) => visitor.visit_string(value),
-            Node::Json(Json::List(items)) => {
-                visit_items(items.into_iter().map(Node::Json), visitor)
+            Node::Nbt(NbtTag::String(value)) => visitor.visit_string(value),
+            node => {
+                if let Some(number) = node.number() {
+                    return Ok(number.deserialize_any(visitor)?);
+                }
+                match node.into_entries() {
+                    Ok(entries) => visit_entries(entries, visitor),
+                    Err(node) => match node.into_items() {
+                        Ok(items) => visit_items(items, visitor),
+                        Err(_) => Err(ReadError::custom("null is not a value")),
+                    },
+                }
             }
-            Node::Json(Json::Map(entries)) => visit_entries(
-                (entries.into_iter()).map(|(key, value)| (key, Node::Json(value))),
-                visitor,
-            ),
-            Node::Nbt(NbtTag::ByteArray(bytes)) => visit_items(
-                (bytes.into_vec().into_iter())
-                    .map(|byte| Node::Nbt(NbtTag::Byte(byte.cast_signed()))),
-                visitor,
-            ),
-            Node::Nbt(NbtTag::IntArray(values)) => visit_items(
-                (values.into_iter()).map(|value| Node::Nbt(NbtTag::Int(value))),
-                visitor,
-            ),
-            Node::Nbt(NbtTag::LongArray(values)) => visit_items(
-                (values.into_iter()).map(|value| Node::Nbt(NbtTag::Long(value))),
-                visitor,
-            ),
-            Node::Nbt(NbtTag::List(items)) => {
-                visit_items(items.into_iter().map(Node::Nbt), visitor)
-            }
-            Node::Nbt(NbtTag::Compound(compound)) => visit_entries(
-                (compound.child_tags.into_iter()).map(|(key, tag)| (key, Node::Nbt(tag))),
-                visitor,
-            ),
-            Node::Nbt(scalar) => Ok(TagDeserializer(scalar).deserialize_any(visitor)?),
         }
     }
 
@@ -217,13 +200,28 @@ impl<'de> Deserializer<'de> for Reader {
         deserialize_u64,
     }
 
-    scalars! {
+    numbers! {
         deserialize_bool,
         deserialize_f32,
         deserialize_f64,
-        deserialize_bytes,
-        deserialize_byte_buf,
-        deserialize_unit,
+    }
+
+    fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
+        match self.0 {
+            Node::Nbt(tag) => Ok(TagDeserializer(tag).deserialize_bytes(visitor)?),
+            json @ Node::Json(_) => Reader(json).deserialize_any(visitor),
+        }
+    }
+
+    fn deserialize_byte_buf<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
+        self.deserialize_bytes(visitor)
+    }
+
+    fn deserialize_unit<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
+        match self.0 {
+            Node::Nbt(NbtTag::End) => visitor.visit_unit(),
+            node => Reader(node).deserialize_any(visitor),
+        }
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
@@ -258,12 +256,11 @@ impl<'de> Deserializer<'de> for Reader {
         visitor: V,
     ) -> Result<V::Value, ReadError> {
         match self.0 {
-            Node::Nbt(
-                tag @ (NbtTag::ByteArray(_) | NbtTag::IntArray(_) | NbtTag::LongArray(_)),
-            ) if name == NBT_ARRAY_TAG => {
-                Ok(TagDeserializer(tag).deserialize_newtype_struct(name, visitor)?)
-            }
-            _ => visitor.visit_newtype_struct(self),
+            Node::Nbt(tag) => match ArrayAccess::of(name, tag) {
+                Ok(array) => Ok(visitor.visit_enum(array)?),
+                Err(tag) => visitor.visit_newtype_struct(Reader(Node::Nbt(tag))),
+            },
+            json @ Node::Json(_) => visitor.visit_newtype_struct(Reader(json)),
         }
     }
 

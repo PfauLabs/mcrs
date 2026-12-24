@@ -29,4 +29,6 @@ pub use held_struct::HeldStruct;
 #[doc(hidden)]
 pub use mcrs_minecraft_resource as __resource;
 #[doc(hidden)]
+pub use read_error::ReadError;
+#[doc(hidden)]
 pub use tagging::{write, write_tag_last};

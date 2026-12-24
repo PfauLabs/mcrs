@@ -5,7 +5,7 @@ use syn::{Attribute, Data, DeriveInput, Error, Fields, Ident, Path, Result, Toke
 
 use crate::args::{Args, args};
 use crate::held_copy::{held_copy, held_type};
-use crate::implementation::deserialize;
+use crate::implementation::{Body, deserialize};
 use crate::registry::registry;
 use crate::serde_attrs::{has, metas, text};
 
@@ -21,7 +21,8 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
     let tag = text(&serde, "tag")?;
     let krate = quote!(::mcrs_minecraft_data_value);
     let held = held_type(&input, None);
-    let (dropped, body): (&[&str], Tokens) = match (&input.data, &tag) {
+    let owner = &input.ident;
+    let (dropped, body): (&[&str], Body) = match (&input.data, &tag) {
         (Data::Struct(_), None) if has(&serde, "default") => {
             return Err(Error::new_spanned(
                 serde.iter().find(|meta| meta.path().is_ident("default")),
@@ -33,7 +34,7 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
         {
             (
                 &[],
-                quote!(#held::deserialize(#krate::HeldStruct(deserializer))),
+                Body::Streamed(quote!(#held::deserialize(#krate::HeldStruct(deserializer)))),
             )
         }
         (Data::Enum(data), None) if has(&serde, "untagged") && read_as_text.is_none() => {
@@ -52,14 +53,13 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
                 |message| message.value(),
             );
             let body = quote! {
-                let value = <#krate::DataValue as ::serde::Deserialize>::deserialize(deserializer)?;
                 (0..#count)
                     .find_map(|index| {
                         #held::deserialize(#krate::by_index(value.as_ref(), index)).ok()
                     })
-                    .ok_or_else(|| <__D::Error as ::serde::de::Error>::custom(#message))
+                    .ok_or_else(|| <#krate::ReadError as ::serde::de::Error>::custom(#message))
             };
-            (&["untagged", "expecting"], body)
+            (&["untagged", "expecting"], Body::Held(body))
         }
         (Data::Enum(data), Some(tag)) if !has(&serde, "content") => {
             let read_text = read_as_text
@@ -69,18 +69,16 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
                     }
                     Ok(quote! {
                         if value.as_ref().as_str().is_some() {
-                            return value.read::<_, __D::Error>().map(Self::#name);
+                            return value.read::<_, #krate::ReadError>().map(#owner::#name);
                         }
                     })
                 })
                 .transpose()?;
             let body = quote! {
-                let value = <#krate::DataValue as ::serde::Deserialize>::deserialize(deserializer)?;
                 #read_text
-                let chosen = #krate::by_tag::<__D::Error>(value, #tag)?;
-                #held::deserialize(chosen).map_err(<__D::Error as ::serde::de::Error>::custom)
+                #held::deserialize(#krate::by_tag(value, #tag)?)
             };
-            (&["tag"], body)
+            (&["tag"], Body::Held(body))
         }
         _ => {
             return Err(Error::new_spanned(

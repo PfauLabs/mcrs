@@ -6,11 +6,16 @@ use syn::{Data, DeriveInput, Result, Token, Type, WherePredicate, parse_quote};
 use crate::held_copy::HeldCopy;
 use crate::serde_attrs::{metas, nested, text};
 
+pub(crate) enum Body {
+    Streamed(Tokens),
+    Held(Tokens),
+}
+
 pub(crate) fn deserialize(
     input: &DeriveInput,
     copy: &HeldCopy,
     mode: Option<&Type>,
-    body: &Tokens,
+    body: &Body,
 ) -> Result<Tokens> {
     let HeldCopy {
         definition,
@@ -31,6 +36,21 @@ pub(crate) fn deserialize(
     };
     generics.params.insert(0, parse_quote!('de));
     let (de_generics, _, de_where) = generics.split_for_impl();
+    let body = match body {
+        Body::Streamed(body) => body.clone(),
+        Body::Held(body) => quote! {
+            fn read #de_generics(
+                value: ::mcrs_minecraft_data_value::DataValue,
+            ) -> ::core::result::Result<#name #arguments, ::mcrs_minecraft_data_value::ReadError>
+            #de_where
+            {
+                #body
+            }
+            let value =
+                <::mcrs_minecraft_data_value::DataValue as ::serde::Deserialize>::deserialize(deserializer)?;
+            read(value).map_err(<__D::Error as ::serde::de::Error>::custom)
+        },
+    };
     let declares_fields = matches!(input.data, Data::Struct(_)).then(|| {
         let mut generics = input.generics.clone();
         (generics.make_where_clause().predicates).extend(flattened.iter().map(

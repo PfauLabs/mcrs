@@ -2,9 +2,7 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, unknown_entry};
 use serde::de::value::U64Deserializer;
-use serde::de::{
-    self, DeserializeSeed, EnumAccess, Error as _, Unexpected, VariantAccess, Visitor,
-};
+use serde::de::{DeserializeSeed, EnumAccess, Error as _, Unexpected, VariantAccess, Visitor};
 use serde::{Deserialize, Deserializer, forward_to_deserialize_any};
 
 use crate::data_kind::DataKind;
@@ -44,23 +42,23 @@ impl Chosen {
     }
 }
 
-fn take_name<E: de::Error>(value: &mut Node, key: &'static str) -> Result<String, E> {
+fn take_name(value: &mut Node, key: &'static str) -> Result<String, ReadError> {
     if DataValueRef::new(value).kind() != DataKind::Map {
-        return Err(E::custom(format_args!(
+        return Err(ReadError::custom(format_args!(
             "expected a map with the key `{key}`"
         )));
     }
     let name = value
         .take(key)
         .filter(|name| !name.is_null())
-        .ok_or_else(|| E::missing_field(key))?;
-    String::deserialize(Reader(name)).map_err(|error| E::custom(error.at_key(key.to_owned())))
+        .ok_or_else(|| ReadError::missing_field(key))?;
+    String::deserialize(Reader(name)).map_err(|error| error.at_key(key.to_owned()))
 }
 
-pub fn by_tag<'de, E: de::Error>(
+pub fn by_tag<'de>(
     value: DataValue,
     tag: &'static str,
-) -> Result<impl Deserializer<'de>, E> {
+) -> Result<impl Deserializer<'de, Error = ReadError>, ReadError> {
     let DataValue(mut fields) = value;
     let name = take_name(&mut fields, tag)?;
     Ok(Chosen {
@@ -77,16 +75,16 @@ pub fn by_index<'de>(value: DataValueRef<'_>, index: u64) -> impl Deserializer<'
     }
 }
 
-pub fn by_registry<'de, E: de::Error>(
+pub fn by_registry<'de>(
     value: DataValue,
     key: &'static str,
     registry: ResourceLocation<'static>,
     variant: fn(&str) -> Option<&'static str>,
     is_known: fn(&str) -> bool,
-) -> Result<impl Deserializer<'de>, E> {
+) -> Result<impl Deserializer<'de, Error = ReadError>, ReadError> {
     let DataValue(mut fields) = value;
-    let name = take_name::<E>(&mut fields, key)?;
-    let location = ResourceLocationBuf::read(&name).map_err(E::custom)?;
+    let name = take_name(&mut fields, key)?;
+    let location = ResourceLocationBuf::read(&name).map_err(ReadError::custom)?;
     if let Some(variant) = variant(location.as_str()) {
         return Ok(Chosen {
             variant: Variant::Name(Cow::Borrowed(variant)),
@@ -94,9 +92,9 @@ pub fn by_registry<'de, E: de::Error>(
         });
     }
     Err(if is_known(location.as_str()) {
-        E::custom(format_args!("{location} is not supported by {registry}"))
+        ReadError::custom(format_args!("{location} is not supported by {registry}"))
     } else {
-        E::custom(unknown_entry(registry, &location))
+        ReadError::custom(unknown_entry(registry, &location))
     })
 }
 

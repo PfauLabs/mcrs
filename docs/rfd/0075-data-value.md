@@ -43,8 +43,9 @@ The owner of the repository accepted these rules.
 4. **The JSON tree keeps `i64`, `u64` and `f64` apart.** A whole number reads as an integer
    (REG-FLD-007). A repeated key keeps the position of its first occurrence and takes its last
    value, at each depth (REG-ENTRY-008). The NBT reader uses the same function for this.
-5. **The rules for NBT numbers come only from `TagDeserializer`.** One table test compares a held
-   tag with the direct read of the same bytes.
+5. **The rules for NBT numbers come only from `NumberTag`.** `TagDeserializer` and the held value
+   both read a number through it. One table test compares a held tag with the direct read of the
+   same bytes.
 6. **The attribute macro `data_value` reads the attributes of serde.** It supports `tag`,
    `untagged` and `flatten`. `#[data_value(registry = R)]` selects a variant by an entry of a
    registry.
@@ -59,6 +60,11 @@ The owner of the repository accepted these rules.
    hover event in this way. A hostile depth then costs no copy at each level.
 10. **A data pack file is held one time and decoded one time.** `pack.mcmeta` looks at the null
     sections before the decode, because there a null section is malformed.
+11. **The read of a type compiles one time, in the crate of the type.** The attribute puts the read
+    in a function that does not depend on the deserializer. The held value reads a number through
+    `NumberTag` and never through `TagDeserializer`, which compiles each nested type again. Without
+    these two rules, `mcrs_minecraft_worldgen_builtin` compiled 69,678 items in place of 8,763, and
+    `rustc` used 1.3 GB in place of 0.5 GB.
 
 `DataValue::read` gives a value of a type. `DataValue::into_deserializer` returns
 `impl Deserializer`, so its type is not public.
@@ -66,7 +72,7 @@ The owner of the repository accepted these rules.
 ## Rejected options
 
 - **One own node tree for the two formats.** The tree must copy each rule for NBT numbers and
-  arrays. `NbtTag` and `TagDeserializer` already state them.
+  arrays. `NbtTag` and `NumberTag` already state them.
 - **A public tree.** Each user then matches on the format, and the rules leave their one place.
 - **A format answer inside the value.** A reserved key or a marker can be data of a player.
 - **An override of the private content method of serde.** Library code must not depend on a method

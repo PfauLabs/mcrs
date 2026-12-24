@@ -15,7 +15,7 @@ impl<'de> Deserializer<'de> for Rest<'_> {
     type Error = ReadError;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
-        visit_entries(mem::take(&mut self.0.entries).into_iter(), visitor)
+        visit_entries(mem::take(&mut self.0.entries), visitor)
     }
 
     fn deserialize_struct<V: Visitor<'de>>(

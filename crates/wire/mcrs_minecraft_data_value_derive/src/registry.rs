@@ -4,7 +4,7 @@ use syn::{Data, DeriveInput, Error, Ident, LitStr, Path, Result, WherePredicate,
 
 use crate::args::RegistryArgs;
 use crate::held_copy::{held_copy, held_type};
-use crate::implementation::deserialize;
+use crate::implementation::{Body, deserialize};
 
 enum Target {
     Entry(Ident),
@@ -75,17 +75,16 @@ fn read(args: &RegistryArgs, input: &DeriveInput, variants: &[(Ident, Target)]) 
     let lookups = lookups(args, variants);
     let body = quote! {
         #lookups
-        let value = <#krate::DataValue as ::serde::Deserialize>::deserialize(deserializer)?;
-        let chosen = #krate::by_registry::<__D::Error>(
+        let chosen = #krate::by_registry(
             value,
             #key,
             <#registry as #krate::__resource::Registered>::REGISTRY.location(),
             variant,
             is_known,
         )?;
-        #held::deserialize(chosen).map_err(<__D::Error as ::serde::de::Error>::custom)
+        #held::deserialize(chosen)
     };
-    deserialize(input, &copy, mode.as_ref(), &body)
+    deserialize(input, &copy, mode.as_ref(), &Body::Held(body))
 }
 
 fn serialize(args: &RegistryArgs, input: &DeriveInput) -> Tokens {

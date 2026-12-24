@@ -10,7 +10,7 @@ enum Segment {
 }
 
 #[derive(Debug)]
-pub(crate) struct ReadError {
+pub struct ReadError {
     path: Vec<Segment>,
     message: String,
 }
