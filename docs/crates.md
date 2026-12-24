@@ -74,7 +74,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
-- `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, the stream of one connection, and the play pings that tell which tick the client acknowledged
+- `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
 - `mcrs_minecraft_session`: The two calls to the session server of the online login: the requests, the classification of the answers and the blocking call
 
 ## data
