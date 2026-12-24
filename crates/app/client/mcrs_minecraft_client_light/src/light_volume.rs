@@ -21,7 +21,7 @@ use mcrs_minecraft_light_render::{
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use mcrs_minecraft_client_column::{Column, Columns};
+use mcrs_minecraft_client_column::{Column, Columns, Section};
 use mcrs_minecraft_client_column_cache::{ClientTerrainSet, ColumnChange, ColumnStore};
 use mcrs_minecraft_volume::ColumnLayout;
 
@@ -142,17 +142,46 @@ fn column_of(section: IVec3) -> ColumnPos {
     ColumnPos::new(section.x, section.z)
 }
 
+fn section_has_emitter(section: &Section, registry: &LightRegistry) -> bool {
+    section
+        .states
+        .iter()
+        .any(|&state| !registry.emission(state.into()).is_zero())
+        && section
+            .blocks
+            .iter()
+            .any(|&state| !registry.emission(state.into()).is_zero())
+}
+
 fn emitter_rows(column: &Column, registry: &LightRegistry) -> Vec<i32> {
     column
         .sections()
-        .filter_map(|(y, section)| {
-            section?
-                .states
-                .iter()
-                .any(|&state| !registry.emission(state.into()).is_zero())
-                .then_some(y)
-        })
+        .filter_map(|(y, section)| section_has_emitter(section?, registry).then_some(y))
         .collect()
+}
+
+fn row_wanted(
+    scope: &Scope,
+    column: ColumnPos,
+    y: i32,
+    store: &ColumnStore,
+    emitters: &HashMap<ColumnPos, Vec<i32>>,
+) -> bool {
+    if !store.holds(column) || scope.columns_from_camera(column) > scope.radius + 1 {
+        return false;
+    }
+    for dz in -2..=2 {
+        for dx in -2..=2 {
+            let around = ColumnPos::new(column.x + dx, column.z + dz);
+            if emitters
+                .get(&around)
+                .is_some_and(|rows| rows.iter().any(|emitter| (emitter - y).abs() <= 2))
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn wanted_rows<'a>(
@@ -188,6 +217,14 @@ fn rebuilt_by(at: ColumnPos) -> [ColumnPos; 3] {
 fn dirtied_by(at: ColumnPos, extent: ColumnLayout) -> impl Iterator<Item = IVec3> {
     let rows = extent.min_section_y() - 1..=extent.min_section_y() + extent.sections().get() as i32;
     rows.flat_map(move |y| {
+        (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| IVec3::new(at.x + dx, y, at.z + dz)))
+    })
+}
+
+fn dirtied_section(at: SectionPos, scope: &Scope) -> impl Iterator<Item = IVec3> {
+    let low_y = at.y.saturating_sub(1).max(scope.extent.min_section_y());
+    let high_y = at.y.saturating_add(1).min(scope.max_y());
+    (low_y..=high_y).flat_map(move |y| {
         (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| IVec3::new(at.x + dx, y, at.z + dz)))
     })
 }
@@ -361,15 +398,84 @@ impl LightVolumeFeed {
         }
     }
 
+    fn reconcile_column_bricks(
+        &mut self,
+        target: ColumnPos,
+        rebuilt: bool,
+        affected_rows: &RangeInclusive<i32>,
+        scope: &Scope,
+        store: &ColumnStore,
+    ) {
+        for y in scope.brick_rows() {
+            let section = IVec3::new(target.x, y, target.z);
+            if row_wanted(scope, target, y, store, &self.emitters) {
+                if (rebuilt && affected_rows.contains(&y)) || !self.built.contains_key(&section) {
+                    self.to_build.insert(section);
+                }
+            } else {
+                self.to_build.remove(&section);
+                self.building.remove(&section);
+                if self.built.remove(&section).is_some() {
+                    self.evicting.push(section);
+                }
+            }
+        }
+    }
+
     fn reblock(
         &mut self,
-        at: ColumnPos,
+        at: SectionPos,
         store: &ColumnStore,
         scope: &Scope,
-        rows: impl Fn(&Column) -> Vec<i32>,
+        has_emitter: impl Fn(&Section) -> bool,
     ) {
-        if let Some(column) = store.get(at) {
-            self.arrive(at, rows(column), scope, |c| store.holds(c));
+        let col = ColumnPos::new(at.x, at.z);
+        let Some(column) = store.get(col) else {
+            return;
+        };
+        let has = column.section(at.y).is_some_and(has_emitter);
+        let had = self
+            .emitters
+            .get(&col)
+            .is_some_and(|rows| rows.contains(&at.y));
+        let emitters_changed = had != has;
+        if emitters_changed {
+            if has {
+                let entry = self.emitters.entry(col).or_default();
+                entry.push(at.y);
+                entry.sort_unstable();
+            } else if let Some(entry) = self.emitters.get_mut(&col) {
+                entry.retain(|&y| y != at.y);
+                if entry.is_empty() {
+                    self.emitters.remove(&col);
+                }
+            }
+        }
+        let brick_rows = scope.brick_rows();
+        let affected_rows = at.y.saturating_sub(1).max(*brick_rows.start())
+            ..=at.y.saturating_add(1).min(*brick_rows.end());
+        let stale = rebuilt_by(col);
+        if emitters_changed {
+            for dz in -2..=2 {
+                for dx in -2..=2 {
+                    let target = ColumnPos::new(col.x + dx, col.z + dz);
+                    let rebuilt = stale.contains(&target);
+                    self.reconcile_column_bricks(target, rebuilt, &affected_rows, scope, store);
+                }
+            }
+        } else {
+            for target in stale {
+                for y in affected_rows.clone() {
+                    if row_wanted(scope, target, y, store, &self.emitters) {
+                        self.to_build.insert(IVec3::new(target.x, y, target.z));
+                    }
+                }
+            }
+        }
+        for section in dirtied_section(at, scope) {
+            if scope.colours(section) && store.holds(column_of(section)) {
+                self.dirty.insert(section);
+            }
         }
     }
 
@@ -514,12 +620,13 @@ fn feed_light_volume(
         let mut reblocked = HashSet::new();
         for change in changes.read() {
             if let ColumnChange::Reblocked(at, _) = change {
-                reblocked.insert(ColumnPos::from(*at));
+                reblocked.insert(SectionPos::from(*at));
             }
             feed.observe(change, &store, &scope, rows);
         }
+        let section_lit = |section: &Section| section_has_emitter(section, &registry);
         for at in reblocked {
-            feed.reblock(at, &store, &scope, rows);
+            feed.reblock(at, &store, &scope, section_lit);
         }
         feed.follow(&scope, |c| store.holds(c));
         if colours.is_changed() {
@@ -628,23 +735,60 @@ mod tests {
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
         let at = ColumnPos::new(0, 0);
-        store.insert(at, Column::unlit(0, vec![None, None, None, None]));
+        store.insert(at, column(&[2]));
         let mut feed = LightVolumeFeed::default();
         feed.arrive(at, vec![2], &scope, |column| store.holds(column));
         feed.built
             .extend(feed.to_build.drain().map(|section| (section, Vec::new())));
         feed.dirty.clear();
 
-        feed.reblock(at, &store, &scope, |_: &Column| vec![2]);
+        let lamp = glowstone();
+        feed.reblock(SectionPos::new(0, 2, 0), &store, &scope, |section| {
+            section.blocks.contains(&lamp)
+        });
         assert!(
-            scope
-                .brick_rows()
-                .filter(|y| (y - 2).abs() <= 2)
-                .all(|y| feed.to_build.contains(&IVec3::new(at.x, y, at.z))),
+            (1..=3).all(|y| feed.to_build.contains(&IVec3::new(at.x, y, at.z))),
             "{:?}",
             feed.to_build
         );
+        assert!(!feed.to_build.contains(&IVec3::new(at.x, 0, at.z)));
+        assert!(!feed.to_build.contains(&IVec3::new(at.x, -1, at.z)));
         assert!(feed.dirty.contains(&IVec3::new(at.x, 2, at.z)));
+        assert!(!feed.dirty.contains(&IVec3::new(at.x, 0, at.z)));
+    }
+
+    #[test]
+    fn a_block_change_in_a_tall_column_leaves_distant_rows_untouched() {
+        let extent = ColumnLayout::new(0, 16).expect("a column extent");
+        let scope = Scope {
+            camera: IVec3::ZERO,
+            radius: 4,
+            extent,
+        };
+        let mut store = ColumnStore::default();
+        store.enter(extent);
+        let at = ColumnPos::new(0, 0);
+        store.insert(at, column_in(extent, &[0, 10]));
+        let mut feed = LightVolumeFeed::default();
+        feed.arrive(at, vec![0, 10], &scope, |column| store.holds(column));
+        feed.built
+            .extend(feed.to_build.drain().map(|section| (section, Vec::new())));
+        feed.dirty.clear();
+
+        let lamp = glowstone();
+        feed.reblock(SectionPos::new(0, 10, 0), &store, &scope, |section| {
+            section.blocks.contains(&lamp)
+        });
+        assert_eq!(
+            feed.to_build,
+            HashSet::from([
+                IVec3::new(0, 9, 0),
+                IVec3::new(0, 10, 0),
+                IVec3::new(0, 11, 0),
+            ])
+        );
+        assert!(feed.dirty.iter().all(|s| (9..=11).contains(&s.y)));
+        assert!(feed.dirty.contains(&IVec3::new(0, 10, 0)));
     }
 
     #[test]
@@ -910,6 +1054,49 @@ mod tests {
 
     fn row(xs: RangeInclusive<i32>) -> Vec<ColumnPos> {
         xs.map(|x| ColumnPos::new(x, 0)).collect()
+    }
+
+    #[test]
+    fn removing_the_last_emitter_evicts_orphaned_bricks_and_dirties_neighbours() {
+        let mut app = app(2);
+        let at = ColumnPos::new(0, 0);
+        let neighbour = ColumnPos::new(1, 0);
+        store(&mut app).insert(at, column(&[2]));
+        store(&mut app).insert(neighbour, column(&[]));
+        let initial = settle(&mut app);
+        assert!(bricks(&initial).contains(&IVec3::new(0, 2, 0)));
+        assert!(bricks(&initial).contains(&IVec3::new(1, 2, 0)));
+
+        store(&mut app).set_block(mcrs_voxel::BlockPos::new(0, 32, 0), AIR);
+        let commands = settle_commands(&mut app);
+        let sent_after: Vec<Sent> = commands.iter().map(sent).collect();
+        let gone = evicted(&sent_after);
+        assert!(gone.contains(&IVec3::new(0, 2, 0)), "{gone:?}");
+        assert!(gone.contains(&IVec3::new(1, 2, 0)), "{gone:?}");
+        let feed = app.world().resource::<LightVolumeFeed>();
+        assert!(!feed.emitters.contains_key(&at));
+        assert!(!feed.built.contains_key(&IVec3::new(0, 2, 0)));
+        assert!(!feed.built.contains_key(&IVec3::new(1, 2, 0)));
+        for target in [IVec3::new(0, 2, 0), IVec3::new(1, 2, 0)] {
+            let dirty = commands.iter().find_map(|command| match command {
+                VolumeCommand::Dirty { section, lanes } if *section == target => Some(lanes),
+                _ => None,
+            });
+            assert_eq!(dirty.map(Vec::as_slice), Some(&[][..]), "{target:?}");
+        }
+
+        app.world().resource::<VolumeQueue>().restart(3);
+        let restarted = settle(&mut app);
+        assert!(
+            bricks(&restarted).is_empty(),
+            "removed emitter must not resurrect after restart: {:?}",
+            bricks(&restarted)
+        );
+
+        store(&mut app).set_block(mcrs_voxel::BlockPos::new(0, 32, 0), glowstone());
+        let relit = settle(&mut app);
+        assert!(bricks(&relit).contains(&IVec3::new(0, 2, 0)));
+        assert!(bricks(&relit).contains(&IVec3::new(1, 2, 0)));
     }
 
     #[test]
