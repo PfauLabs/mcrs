@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::{ConnectionState, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundEntityPositionSync, PositionPath,
 };
@@ -177,7 +177,9 @@ fn spawn_bots(
         .cycle()
         .take(bots_total)
         .map(|&dim| {
-            let socket = world.spawn(OutboundQueue::default()).id();
+            let socket = world
+                .spawn((OutboundQueue::default(), ConnectionState::Game))
+                .id();
             let player = world.spawn_empty().id();
             let session = world.resource_mut::<PlayerSessionCounter>().next();
             world.entity_mut(player).insert(SessionBundle::placed(
