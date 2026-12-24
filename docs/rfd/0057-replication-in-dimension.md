@@ -135,8 +135,8 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 | `Viewers` | a subject | materialized derived state of positions, view distances, held columns and visibility | the pairing system | a sorted small vector of viewer entities; the encode system reads the session and the epoch from the viewer |
 | last-sent state | a subject | authoritative: what the clients of its viewers hold, the position base included | the encode system | one value for each subject, shared by all its viewers, as the game does |
 | entity data entries | a subject | derived state, written by the crate that knows the type | vanilla or engine systems of that type | the wire-ready entries; the encode system compares them with the last-sent entries |
-| `HiddenPlayer` | a player | authoritative | a plugin | exists today; the publisher derives the removal of a corpse from `Dying` |
-| `UnlistedPlayer` | a player | authoritative | a plugin | exists today; the host gets each change through `DimOutput` |
+| `Hidden<R>`, `HiddenBody<R>`, `Unlisted<R>` | a player | authoritative | the plugin with the type `R` | exist today; the publisher derives the removal of a corpse from `Dying` |
+| `HiddenBy` | a player | materialized derived state of the three components above | the hooks of these components | exists today; the engine reads it, because it cannot name the type `R`; the host gets each change of the listing through `DimOutput` |
 | placement epoch | a player | authoritative copy of a host fact, set once per arrival | the arrival of the player through `DimInput` | the epoch of the placement of the session in this world |
 | `HeldColumns` | a player | authoritative: what the client holds | the system that sends columns | a set of column positions |
 | view distance | a player | authoritative | the serverbound client settings | `PlayerViewDistance`, which exists |
@@ -774,7 +774,7 @@ against the code. All 13 hold and are changed in the text:
    `EntityIdCounter` replaces `CellEntityIds`.
 10. The ranges start at 2 today. The counter covers `[2, 2^31)` and wraps to 2.
 11. `player_network_id` truncates. The session counter now checks the width.
-12. A respawn in the same world toggles `HiddenPlayer` and moves no entity. The cause "respawn"
+12. A respawn in the same world toggles the visibility and moves no entity. The cause "respawn"
     is gone from the events.
 13. `Viewers` now holds only viewer entities. The encode system reads the session and the epoch
     from the viewer.

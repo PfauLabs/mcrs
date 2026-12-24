@@ -4,11 +4,11 @@ mod command_tree_packets;
 mod default_game_mode;
 mod dim_inbox_drain;
 mod game_profile;
+mod hidden_by;
 mod inbound;
 mod ops;
 mod persisted_registry;
 mod player_entered_world;
-mod replicated;
 mod server_edit;
 mod spawn_position;
 mod tile_events;
@@ -20,6 +20,7 @@ pub use command_tree_packets::CommandTreePackets;
 pub use default_game_mode::DefaultGameMode;
 pub use dim_inbox_drain::DimInboxDrain;
 pub use game_profile::{GameProfile, OnlineMode, player_display_name};
+pub use hidden_by::{Hidden, HiddenBody, HiddenBy, Unlisted};
 pub use inbound::{
     InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundGameMode,
     OutboundListing, OutboundPlayerLeft, OutboundPlayerReleased,
@@ -30,7 +31,6 @@ pub use persisted_registry::{
     PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
 };
 pub use player_entered_world::PlayerEnteredWorld;
-pub use replicated::{HiddenPlayer, Replicated, UnlistedPlayer, Visibility};
 pub use server_edit::{
     ServerEdit, Weather, apply_edit, change_difficulty, ticking_state, ticking_step,
     weather_packets,

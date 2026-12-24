@@ -167,10 +167,9 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   crossing of each entity from its position (`Assigned`, `PublishedTile` and `Departures` of
   `mcrs_minecraft_engine_entity_motion_replication`).
 - `Hide` removes a subject from the ranks of its tile, and `Show` puts it back. The cell decides
-  which subjects are hidden: a player is hidden when a plugin gives it `HiddenPlayer`, or when
-  `Dying` states that its corpse is gone. The Muxer applies the decision, and the codec does not
-  know it. A hidden subject has no rank and does not
-  count for the cap. The Muxer ignores `Hide` and `Show` for a subject that did not spawn.
+  which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
+  `HiddenBody<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
+  and the codec does not know it. A hidden subject has no rank and does not count for the cap. The Muxer ignores `Hide` and `Show` for a subject that did not spawn.
   The cell still publishes its moves and its tile crossings, because a hidden player is also a
   viewer.
 - `Respawn` starts a new body with the same id. The subject keeps its rank. Each holder gets the
@@ -334,10 +333,12 @@ dimensions. The Muxer and the codec send no profile entry of a listed player and
   fixed order.
 - The engine sends no header and no footer of the list. A plugin can send them.
 
-A player with the component `UnlistedPlayer` is an unlisted player (PLIST-UNL-001 to
-PLIST-UNL-007). `HiddenPlayer` alone does not change the list.
+A player with at least one `Unlisted<R>` or `Hidden<R>` is an unlisted player (PLIST-UNL-001 to
+PLIST-UNL-007). `R` is a type of the plugin, the reason. `HiddenBody<R>` does not change the list.
+The component `HiddenBy` holds the set of reasons of a player. The set goes to the next dimension
+as a whole, and the save does not hold it.
 
-- A dimension reports a change of `UnlistedPlayer` at the end of the tick, one time for each
+- A dimension reports a change between listed and unlisted at the end of the tick, one time for each
   player that changed. The report of a login goes with the login. Thus the host sends no entry of
   a player that is unlisted from its first tick.
 - The host applies the change before the packets of the same output. Thus the full entry comes
@@ -363,7 +364,7 @@ The implementation today has these limits:
 - The server does not sign chat. A chat line of a player goes out as an unsigned `player_chat`,
   which needs the profile entry of the sender at the recipient. Each client has the entry of
   each listed player.
-- A chat line of a player with `UnlistedPlayer` goes out as `disguised_chat`, which needs no
+- A chat line of an unlisted player goes out as `disguised_chat`, which needs no
   profile entry.
 - A change of dimension sends no join message and no leave message.
 

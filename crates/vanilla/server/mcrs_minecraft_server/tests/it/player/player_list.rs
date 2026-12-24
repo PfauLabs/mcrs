@@ -18,9 +18,7 @@ use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::{
-    GameProfile, HiddenPlayer, UnlistedPlayer, player_display_name,
-};
+use mcrs_minecraft_engine_shared::{GameProfile, HiddenBody, Unlisted, player_display_name};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::join::client_information;
 use mcrs_minecraft_protocol::client_information::{ClientInformation, DisplayedSkinParts};
@@ -42,6 +40,9 @@ use crate::mock_connection;
 const FAR: Uuid = Uuid::from_u128(1);
 const NEAR: Uuid = Uuid::from_u128(2);
 const JOINER: Uuid = Uuid::from_u128(3);
+
+#[derive(Default)]
+struct Crowd;
 
 #[derive(Debug, PartialEq)]
 enum Seen {
@@ -232,8 +233,8 @@ impl Lobby {
         let player = self.server.player(anchor);
         let mut player = self.server.world().entity_mut(player);
         match listing {
-            Listing::Listed => player.remove::<UnlistedPlayer>(),
-            Listing::Unlisted => player.insert(UnlistedPlayer),
+            Listing::Listed => player.remove::<Unlisted<Crowd>>(),
+            Listing::Unlisted => player.insert(Unlisted(Crowd)),
         };
     }
 
@@ -381,7 +382,7 @@ fn unlist_strangers(added: On<Add<Player>>, profiles: Query<&GameProfile>, mut c
         .get(added.entity)
         .is_ok_and(|profile| profile.id.as_u128() >= JOINER.as_u128())
     {
-        commands.entity(added.entity).insert(UnlistedPlayer);
+        commands.entity(added.entity).insert(Unlisted(Crowd));
     }
 }
 
@@ -411,7 +412,7 @@ fn a_player_that_is_unlisted_from_its_first_tick_gives_the_others_no_entry() {
 }
 
 #[test]
-fn a_change_of_the_mark_reaches_the_others_and_not_its_own_client() {
+fn a_change_of_the_reasons_reaches_the_others_and_not_its_own_client() {
     let mut lobby = Lobby::start();
     let (anchor, _) = lobby.join();
     let sessions = [
@@ -446,7 +447,11 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
     let (anchor, _) = lobby.join();
     let player = lobby.server.player(anchor);
 
-    lobby.server.world().entity_mut(player).insert(HiddenPlayer);
+    lobby
+        .server
+        .world()
+        .entity_mut(player)
+        .insert(HiddenBody(Crowd));
     let hidden = lobby.server.ticks_all(3);
     assert_eq!(received(near, hidden), [Seen::EntitiesRemoved]);
 
@@ -454,7 +459,7 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
         .server
         .world()
         .entity_mut(player)
-        .remove::<(HiddenPlayer, UnlistedPlayer)>();
+        .remove::<(HiddenBody<Crowd>, Unlisted<Crowd>)>();
     lobby.server.queue(anchor, &line("hello"));
     let packets = lobby.server.ticks_all(3);
     let received = received(near, packets);
@@ -468,7 +473,11 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
 fn a_hidden_listed_player_stays_in_the_list() {
     let mut lobby = Lobby::start();
     let near = lobby.server.player(lobby.near);
-    lobby.server.world().entity_mut(near).insert(HiddenPlayer);
+    lobby
+        .server
+        .world()
+        .entity_mut(near)
+        .insert(HiddenBody(Crowd));
     let far = lobby.session(lobby.far);
     let packets = lobby.server.ticks_all(3);
     assert_eq!(received(far, packets), []);
@@ -556,7 +565,7 @@ fn a_joiner_gets_the_listed_players_of_a_crowd_and_itself() {
             .get(added.entity)
             .is_ok_and(|profile| (21..=200).contains(&profile.id.as_u128()))
         {
-            commands.entity(added.entity).insert(UnlistedPlayer);
+            commands.entity(added.entity).insert(Unlisted(Crowd));
         }
     }
     server.world().add_observer(unlist_after_twenty);

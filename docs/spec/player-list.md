@@ -307,14 +307,17 @@ mark, the server sends exactly the packets of sections 1 to 6.
 
 ### PLIST-UNL-001: The mark
 
-- **Inputs:** a plugin adds the mark to a player, or removes it. It can do this in each tick
-  from the join to the departure.
-- **Behavior:** a player with the mark is an unlisted player. The server itself never adds the
-  mark and never removes it.
+- **Inputs:** a plugin gives a player a reason to be unlisted, or removes its reason. It can do
+  this in each tick from the join to the departure. A player has the mark while it has at least one
+  reason of a plugin. The removal of one reason does not remove the reasons of other plugins.
+- **Behavior:** a player with the mark is an unlisted player. The server itself never adds a
+  reason, and it removes one only at a dimension change, as the postconditions state.
 - **Postconditions:**
-  - The mark stays with the player at a respawn and at a dimension change. These two events
+  - The reasons stay with the player at a respawn and at a dimension change. These two events
     change no entry.
-  - The save of the player does not hold the mark. A new join starts with no mark.
+  - After a dimension change, the player has exactly the reasons that it had before. A reason that
+    a plugin adds during the arrival does not stay when the player did not have it.
+  - The save of the player does not hold the reasons. A new join starts with no reason.
   - The mark changes only the packets of this section. It does not select who sees the player
     entity, and it does not change the join message, the leave message or the `list` command.
   - A mark that comes and goes in one tick has the result of its state at the end of the tick.

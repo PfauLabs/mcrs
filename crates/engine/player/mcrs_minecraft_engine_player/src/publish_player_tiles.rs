@@ -1,8 +1,6 @@
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
-use bevy_ecs::prelude::{
-    Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With,
-};
+use bevy_ecs::prelude::{Commands, DetectChanges, Entity, Populated, Query, Ref, ResMut, With};
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::{Dying, Health};
@@ -16,10 +14,9 @@ use mcrs_minecraft_replication::{AttributeState, MobSignal, PlayerData, PlayerSp
 
 use crate::player_listing::{listing, spawn_profile};
 use crate::publish_pose::pose_entries;
+use crate::replicated::{Replicated, Visibility};
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
-use mcrs_minecraft_engine_shared::{
-    GameProfile, HiddenPlayer, Replicated, TileEvents, UnlistedPlayer, Visibility,
-};
+use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 
 #[must_use]
 pub fn player_entity_id(session: PlayerSession) -> EntityId {
@@ -65,8 +62,7 @@ pub fn publish_player_tiles(
                 Option<&Air>,
                 Option<&Dying>,
             ),
-            Has<HiddenPlayer>,
-            Has<UnlistedPlayer>,
+            Option<&HiddenBy>,
         ),
         With<Player>,
     >,
@@ -81,8 +77,7 @@ pub fn publish_player_tiles(
         profile,
         attributes,
         (&body_pose, &shift, &sprinting, health, air, dying),
-        hidden,
-        unlisted,
+        hidden_by,
     ) in &mut players
     {
         if !dimensions.contains(dimension.0) {
@@ -90,8 +85,9 @@ pub fn publish_player_tiles(
         }
         let tile = TileKey::at(transform.translation);
         let corpse_removed = dying.is_some_and(|dying| dying.state().corpse_removed());
+        let hidden = hidden_by.is_some_and(HiddenBy::hides_body);
         let visibility = visibility(hidden || corpse_removed);
-        let listing = listing(unlisted);
+        let listing = listing(hidden_by);
         let Some(mut replicated) = replicated else {
             let id = player_entity_id(session);
             events.push(
