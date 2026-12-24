@@ -1178,11 +1178,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_damage::knockback::knockback",
-      "fingerprint": "11668db4ec609144"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_access::banlist::BanList::add",
       "fingerprint": "0a8f3be851981979"
     },
