@@ -12048,6 +12048,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_tab_menu"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_log",
+ "mcrs_minecraft_command_context",
+ "mcrs_minecraft_command_effects",
+ "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_server",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_vanilla_command_set",
+ "tokio",
+]
+
+[[package]]
 name = "mcrs_minecraft_team"
 version = "0.6.0"
 dependencies = [
