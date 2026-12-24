@@ -1,60 +1,70 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_command_reader::StringArgument;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_command_reader::{StringArgument, StringValue};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
 };
 use mcrs_minecraft_engine_access::{EditWhitelist, Whitelist, WhitelistEntry};
 use mcrs_minecraft_engine_channel::edit_whitelist;
 use mcrs_minecraft_text::{IntoText, Text};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    List,
-    Add,
-    Remove,
+#[derive(Clone, Copy)]
+enum Switch {
     On,
     Off,
     Reload,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct WhitelistCommand {
-    add: ArgumentHandle<StringArgument>,
-    remove: ArgumentHandle<StringArgument>,
+impl Input for Switch {
+    type At<'a> = Switch;
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<WhitelistCommand, BuildError> {
-    let whitelist = registrar
-        .literal(NodeId::ROOT, "whitelist")
-        .requires(PermissionCheck::Require(CommandLevel::Admins))
-        .id()?;
-    registrar
-        .literal(whitelist, "list")
-        .runs(Branch::List)
-        .id()?;
-    registrar.literal(whitelist, "on").runs(Branch::On).id()?;
-    registrar.literal(whitelist, "off").runs(Branch::Off).id()?;
-    registrar
-        .literal(whitelist, "reload")
-        .runs(Branch::Reload)
-        .id()?;
-    let add = registrar.literal(whitelist, "add").id()?;
-    let add = registrar
-        .arg(add, "targets", StringArgument::Word)
-        .runs(Branch::Add)
-        .id()?;
-    let remove = registrar.literal(whitelist, "remove").id()?;
-    let remove = registrar
-        .arg(remove, "targets", StringArgument::Word)
-        .runs(Branch::Remove)
-        .id()?;
-    Ok(WhitelistCommand { add, remove })
+struct MemberChange<'a> {
+    action: Action,
+    name: StringValue<'a>,
+}
+
+#[derive(Clone, Copy)]
+enum Action {
+    Add,
+    Remove,
+}
+
+impl Input for MemberChange<'_> {
+    type At<'a> = MemberChange<'a>;
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("whitelist", |whitelist| {
+        let mut whitelist = whitelist.requires(CommandLevel::Admins);
+        whitelist.literal("list").runs(list);
+        whitelist
+            .literal("on")
+            .runs_with(switch, |(), _| Switch::On);
+        whitelist
+            .literal("off")
+            .runs_with(switch, |(), _| Switch::Off);
+        whitelist
+            .literal("reload")
+            .runs_with(switch, |(), _| Switch::Reload);
+        whitelist
+            .literal("add")
+            .arg("targets", StringArgument::Word)
+            .runs_with(change_member, |(name,), _| MemberChange {
+                action: Action::Add,
+                name,
+            });
+        whitelist
+            .literal("remove")
+            .arg("targets", StringArgument::Word)
+            .runs_with(change_member, |(name,), _| MemberChange {
+                action: Action::Remove,
+                name,
+            });
+    });
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, edit: EditWhitelist) {
@@ -72,50 +82,41 @@ fn profile(targets: &CommandTargets, name: &str) -> WhitelistEntry {
     }
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, WhitelistCommand>>,
-    context: VanillaContext,
+fn change_member(
+    call: Call<MemberChange>,
     whitelist: Res<Whitelist>,
     targets: Res<CommandTargets>,
     mut output: CommandOutput,
     mut edits: ResMut<EffectQueue<EditWhitelist>>,
 ) -> CommandResult {
-    let handle = match call.branch {
-        Branch::List => return list(&call, &whitelist, &mut output),
-        Branch::On | Branch::Off | Branch::Reload => {
-            return switch(&call, &whitelist, &mut output, &mut edits);
-        }
-        Branch::Add => call.command.add,
-        Branch::Remove => call.command.remove,
-    };
-    let name = context.arg(&call.invocation, handle)?;
+    let MemberChange { action, name } = call.input;
     let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
     let entry = profile(&targets, name);
     let listed = whitelist.contains(&entry.uuid);
-    let (success, edit) = match call.branch {
-        Branch::Add if listed => {
+    let (success, edit) = match action {
+        Action::Add if listed => {
             return Err(CommandFailure::translate(
                 "commands.whitelist.add.failed",
                 vec![],
             ));
         }
-        Branch::Add => (
+        Action::Add => (
             "commands.whitelist.add.success",
             EditWhitelist::Add(entry.clone()),
         ),
-        _ if !listed => {
+        Action::Remove if !listed => {
             return Err(CommandFailure::translate(
                 "commands.whitelist.remove.failed",
                 vec![],
             ));
         }
-        _ => (
+        Action::Remove => (
             "commands.whitelist.remove.success",
             EditWhitelist::Remove(entry.uuid),
         ),
     };
     output.success(
-        &call.invocation,
+        call.invocation,
         Text::translate(success, vec![entry.name.into_text()]),
         Feedback::SourceAndOperators,
     );
@@ -124,52 +125,48 @@ pub(crate) fn run(
 }
 
 fn switch(
-    call: &Call<Branch, WhitelistCommand>,
-    whitelist: &Whitelist,
-    output: &mut CommandOutput,
-    edits: &mut EffectQueue<EditWhitelist>,
+    call: Call<Switch>,
+    whitelist: Res<Whitelist>,
+    mut output: CommandOutput,
+    mut edits: ResMut<EffectQueue<EditWhitelist>>,
 ) -> CommandResult {
-    let (success, edit) = match call.branch {
-        Branch::On if whitelist.is_enabled() => {
+    let (success, edit) = match call.input {
+        Switch::On if whitelist.is_enabled() => {
             return Err(CommandFailure::translate(
                 "commands.whitelist.alreadyOn",
                 vec![],
             ));
         }
-        Branch::On => (
+        Switch::On => (
             "commands.whitelist.enabled",
             EditWhitelist::SetEnabled(true),
         ),
-        Branch::Off if !whitelist.is_enabled() => {
+        Switch::Off if !whitelist.is_enabled() => {
             return Err(CommandFailure::translate(
                 "commands.whitelist.alreadyOff",
                 vec![],
             ));
         }
-        Branch::Off => (
+        Switch::Off => (
             "commands.whitelist.disabled",
             EditWhitelist::SetEnabled(false),
         ),
-        _ => ("commands.whitelist.reloaded", EditWhitelist::Reload),
+        Switch::Reload => ("commands.whitelist.reloaded", EditWhitelist::Reload),
     };
     output.success(
-        &call.invocation,
+        call.invocation,
         Text::translate(success, vec![]),
         Feedback::SourceAndOperators,
     );
-    output.effect(edits, edit);
+    output.effect(&mut edits, edit);
     Ok(1)
 }
 
-fn list(
-    call: &Call<Branch, WhitelistCommand>,
-    whitelist: &Whitelist,
-    output: &mut CommandOutput,
-) -> CommandResult {
+fn list(call: Call, whitelist: Res<Whitelist>, mut output: CommandOutput) -> CommandResult {
     let names = whitelist.names();
     if names.is_empty() {
         output.success(
-            &call.invocation,
+            call.invocation,
             Text::translate("commands.whitelist.none", vec![]),
             Feedback::Source,
         );
@@ -178,7 +175,7 @@ fn list(
 
     let count = names.len() as i32;
     output.success(
-        &call.invocation,
+        call.invocation,
         Text::translate_args(
             "commands.whitelist.list",
             vec![count.into(), names.join(", ").into()],

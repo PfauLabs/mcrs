@@ -1,6 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_command_effects::{AppCommandsExt, Worlds, report_registration};
+use mcrs_minecraft_command_effects::{AppCommandsExt, Worlds};
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
@@ -52,15 +52,12 @@ impl Plugin for ServerStateCommandsPlugin {
                 worlds.world_mut().write_message(request);
             });
         time::add(app);
-        report_registration("gamerule", app.add_command(gamerule::build, gamerule::run));
-        report_registration("weather", app.add_command(weather::build, weather::run));
-        report_registration("tick", app.add_command(tick::build, tick::run));
-        report_registration(
-            "difficulty",
-            app.add_command(difficulty::build, difficulty::run),
-        );
-        report_registration("list", app.add_command(list::build, list::run));
-        report_registration("stop", app.add_command(stop::build, stop::run));
+        gamerule::add(app);
+        weather::add(app);
+        tick::add(app);
+        difficulty::add(app);
+        list::add(app);
+        stop::add(app);
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(list::copy_join_limits);

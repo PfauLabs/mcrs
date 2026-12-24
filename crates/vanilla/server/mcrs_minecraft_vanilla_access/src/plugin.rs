@@ -32,12 +32,9 @@ impl Plugin for AccessCommandsPlugin {
         app.add_command_effect(whitelist::apply)
             .add_command_effect(ban::apply)
             .add_command_effect(op::apply);
-        report_registration("ban", app.add_command(ban::build, ban::run));
+        ban::add(app);
         report_registration("kick", app.add_command(kick::build, kick::run));
-        report_registration("op", app.add_command(op::build, op::run));
-        report_registration(
-            "whitelist",
-            app.add_command(whitelist::build, whitelist::run),
-        );
+        op::add(app);
+        whitelist::add(app);
     }
 }

@@ -1,73 +1,53 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_command_reader::StringArgument;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_command_reader::{StringArgument, StringValue};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets, SERVER_NAME};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
 };
 use mcrs_minecraft_engine_access::{BanEntry, BanList, EditBans};
 use mcrs_minecraft_engine_channel::edit_bans;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 const DEFAULT_REASON: &str = "multiplayer.disconnect.banned.reason.default";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Ban,
-    BanWithReason,
-    Pardon,
-    List,
+struct Banishment<'a> {
+    name: StringValue<'a>,
+    reason: Option<StringValue<'a>>,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct BanCommand {
-    ban: ArgumentHandle<PlayerNameArgument>,
-    reason: ArgumentHandle<StringArgument>,
-    pardon: ArgumentHandle<PlayerNameArgument>,
+impl Input for Banishment<'_> {
+    type At<'a> = Banishment<'a>;
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<BanCommand, BuildError> {
-    let ban = registrar
-        .literal(NodeId::ROOT, "ban")
-        .requires(PermissionCheck::Require(CommandLevel::Admins))
-        .id()?;
-    let ban = registrar
-        .arg(ban, "targets", PlayerNameArgument::Online)
-        .runs(Branch::Ban)
-        .id()?;
-    let reason = registrar
-        .arg(ban.node(), "reason", StringArgument::Greedy)
-        .runs(Branch::BanWithReason)
-        .id()?;
-    let pardon = registrar
-        .literal(NodeId::ROOT, "pardon")
-        .requires(PermissionCheck::Require(CommandLevel::Admins))
-        .id()?;
-    let pardon = registrar
-        .arg(pardon, "targets", PlayerNameArgument::Banned)
-        .runs(Branch::Pardon)
-        .id()?;
-    let banlist = registrar
-        .literal(NodeId::ROOT, "banlist")
-        .requires(PermissionCheck::Require(CommandLevel::Admins))
-        .runs(Branch::List)
-        .id()?;
-    registrar
-        .literal(banlist, "players")
-        .runs(Branch::List)
-        .id()?;
-    Ok(BanCommand {
-        ban,
-        reason,
-        pardon,
-    })
+pub(crate) fn add(app: &mut App) {
+    app.add_command("ban", |ban| {
+        let mut ban = ban.requires(CommandLevel::Admins);
+        let mut targets = ban
+            .arg("targets", PlayerNameArgument::Online)
+            .runs_with(banish, |(name,), _| Banishment { name, reason: None });
+        targets
+            .arg("reason", StringArgument::Greedy)
+            .runs_with(banish, |(name, reason), _| Banishment {
+                name,
+                reason: Some(reason),
+            });
+    });
+    app.add_command("pardon", |pardon| {
+        pardon
+            .requires(CommandLevel::Admins)
+            .arg("targets", PlayerNameArgument::Banned)
+            .runs_with(pardon_player, |(name,), _| name);
+    });
+    app.add_command("banlist", |banlist| {
+        let mut banlist = banlist.requires(CommandLevel::Admins).runs(list);
+        banlist.literal("players").runs(list);
+    });
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, edit: EditBans) {
@@ -89,100 +69,97 @@ fn reason_text(reason: Option<&str>) -> Text {
     }
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, BanCommand>>,
-    context: VanillaContext,
+fn pardon_player(
+    call: Call<StringValue>,
     bans: Res<BanList>,
     targets: Res<CommandTargets>,
     mut output: CommandOutput,
     mut edits: ResMut<EffectQueue<EditBans>>,
 ) -> CommandResult {
-    match call.branch {
-        Branch::List => list(&call, &bans, &mut output),
-        Branch::Pardon => {
-            let name = context.arg(&call.invocation, call.command.pardon)?;
-            let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
-            let id = if let Some(entry) = bans.find_by_name(name) {
-                entry.uuid
-            } else {
-                let (id, _) = online_or_offline(&targets, name);
-                id
-            };
-            let Some(entry) = bans.get(&id) else {
-                return Err(CommandFailure::translate("commands.pardon.failed", vec![]));
-            };
-            output.success(
-                &call.invocation,
-                Text::translate(
-                    "commands.pardon.success",
-                    vec![entry.name.clone().into_text()],
-                ),
-                Feedback::SourceAndOperators,
-            );
-            output.effect(&mut edits, EditBans::Pardon(id));
-            Ok(1)
-        }
-        Branch::Ban | Branch::BanWithReason => {
-            let name = context.arg(&call.invocation, call.command.ban)?;
-            let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
-            let reason = if call.branch == Branch::BanWithReason {
-                let reason = context.arg(&call.invocation, call.command.reason)?;
-                Some(
-                    reason
-                        .as_unescaped()
-                        .ok_or_else(CommandFailure::failed)?
-                        .to_owned(),
-                )
-            } else {
-                None
-            };
-            let (id, name) = online_or_offline(&targets, name);
-            if bans.active(&id).is_some() {
-                return Err(CommandFailure::translate("commands.ban.failed", vec![]));
-            }
-            let source = output
-                .source_name(&call.invocation.source)
-                .unwrap_or(SERVER_NAME)
-                .to_owned();
-            output.success(
-                &call.invocation,
-                Text::translate(
-                    "commands.ban.success",
-                    vec![name.clone().into_text(), reason_text(reason.as_deref())],
-                ),
-                Feedback::SourceAndOperators,
-            );
-            output.effect(
-                &mut edits,
-                EditBans::Add(BanEntry::new(id, name, source, reason)),
-            );
-            Ok(1)
-        }
-    }
+    let name = call
+        .input
+        .as_unescaped()
+        .ok_or_else(CommandFailure::failed)?;
+    let id = if let Some(entry) = bans.find_by_name(name) {
+        entry.uuid
+    } else {
+        let (id, _) = online_or_offline(&targets, name);
+        id
+    };
+    let Some(entry) = bans.get(&id) else {
+        return Err(CommandFailure::translate("commands.pardon.failed", vec![]));
+    };
+    output.success(
+        call.invocation,
+        Text::translate(
+            "commands.pardon.success",
+            vec![entry.name.clone().into_text()],
+        ),
+        Feedback::SourceAndOperators,
+    );
+    output.effect(&mut edits, EditBans::Pardon(id));
+    Ok(1)
 }
 
-fn list(
-    call: &Call<Branch, BanCommand>,
-    bans: &BanList,
-    output: &mut CommandOutput,
+fn banish(
+    call: Call<Banishment>,
+    bans: Res<BanList>,
+    targets: Res<CommandTargets>,
+    mut output: CommandOutput,
+    mut edits: ResMut<EffectQueue<EditBans>>,
 ) -> CommandResult {
+    let Banishment { name, reason } = call.input;
+    let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
+    let reason = match reason {
+        Some(reason) => Some(
+            reason
+                .as_unescaped()
+                .ok_or_else(CommandFailure::failed)?
+                .to_owned(),
+        ),
+        None => None,
+    };
+    let (id, name) = online_or_offline(&targets, name);
+    if bans.active(&id).is_some() {
+        return Err(CommandFailure::translate("commands.ban.failed", vec![]));
+    }
+    let source = output
+        .source_name(&call.invocation.source)
+        .unwrap_or(SERVER_NAME)
+        .to_owned();
+    output.success(
+        call.invocation,
+        Text::translate(
+            "commands.ban.success",
+            vec![name.clone().into_text(), reason_text(reason.as_deref())],
+        ),
+        Feedback::SourceAndOperators,
+    );
+    output.effect(
+        &mut edits,
+        EditBans::Add(BanEntry::new(id, name, source, reason)),
+    );
+    Ok(1)
+}
+
+fn list(call: Call, bans: Res<BanList>, mut output: CommandOutput) -> CommandResult {
     let count = bans.entries().count() as i32;
     if count == 0 {
         output.success(
-            &call.invocation,
+            call.invocation,
             Text::translate("commands.banlist.none", vec![]),
             Feedback::Source,
         );
         return Ok(0);
     }
     output.success(
-        &call.invocation,
+        call.invocation,
         Text::translate_args("commands.banlist.list", vec![count.into()]),
         Feedback::Source,
     );
     for entry in bans.entries() {
         output.success(
-            &call.invocation,
+            call.invocation,
             Text::translate(
                 "commands.banlist.entry",
                 vec![
