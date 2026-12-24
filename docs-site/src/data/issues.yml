@@ -23,6 +23,7 @@
 105: { state: wip, title: "Carry the cause of a change through mutating events" }
 106: { state: works }
 107: { state: wip, title: "Status effects on entities" }
+111: { state: partial, title: "Projectiles" }
 115: { state: wip, title: "Other players see held items and armour" }
 116: { state: works }
 129: { state: works }
