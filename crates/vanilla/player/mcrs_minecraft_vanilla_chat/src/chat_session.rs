@@ -2,68 +2,20 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_packet_events::{Malformed, Received};
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{GameProfile, PersistedForm};
+use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_nbt_serde::nbt_byte_array;
 use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
-use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatSessionUpdate;
 use mcrs_minecraft_text::Text;
 use serde::{Deserialize, Serialize};
 
-#[derive(Component, Clone, Debug)]
-pub(crate) enum ChatSession {
-    Held(HeldSession),
-    Refused,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct HeldSession {
-    pub(crate) session_id: Uuid,
-    pub(crate) expires_at: i64,
-    pub(crate) public_key: ProfilePublicKey,
-    pub(crate) key_signature: Box<[u8]>,
-}
-
-#[derive(Serialize, Deserialize)]
-pub(crate) struct SavedChatSession {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    held: Option<SavedHeldSession>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct SavedHeldSession {
-    session_id: Uuid,
+#[derive(Component, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ChatSession {
     expires_at: i64,
+    #[serde(serialize_with = "nbt_byte_array")]
     public_key: Vec<u8>,
+    #[serde(serialize_with = "nbt_byte_array")]
     key_signature: Vec<u8>,
-}
-
-impl PersistedForm<ChatSession> for SavedChatSession {
-    fn from_value(session: &ChatSession) -> Self {
-        let held = match session {
-            ChatSession::Held(held) => Some(SavedHeldSession {
-                session_id: held.session_id,
-                expires_at: held.expires_at,
-                public_key: held.public_key.der().to_vec(),
-                key_signature: held.key_signature.to_vec(),
-            }),
-            ChatSession::Refused => None,
-        };
-        Self { held }
-    }
-
-    fn into_value(self) -> Result<ChatSession, String> {
-        let Some(saved) = self.held else {
-            return Ok(ChatSession::Refused);
-        };
-        let public_key = ProfilePublicKey::try_from(saved.public_key.as_slice())
-            .map_err(|error| error.to_string())?;
-        Ok(ChatSession::Held(HeldSession {
-            session_id: saved.session_id,
-            expires_at: saved.expires_at,
-            public_key,
-            key_signature: saved.key_signature.into(),
-        }))
-    }
 }
 
 pub(crate) fn handle_chat_session_update(
@@ -77,18 +29,7 @@ pub(crate) fn handle_chat_session_update(
     else {
         return;
     };
-    let held = match held {
-        Some(ChatSession::Refused) => return,
-        Some(ChatSession::Held(held)) => Some(held),
-        None => None,
-    };
     let update = &packet.0;
-    let mut refuse = |cause: DisconnectCause, reason: Text| {
-        packet_writer.write(disconnect(owner.0, cause, reason));
-        commands
-            .entity(event.entity)
-            .try_insert(ChatSession::Refused);
-    };
     let public_key = match ProfilePublicKey::try_from(update.public_key.0) {
         Ok(public_key) => public_key,
         Err(error) => {
@@ -97,49 +38,48 @@ pub(crate) fn handle_chat_session_update(
                 log: None,
             }
             .reason();
-            refuse(DisconnectCause::MalformedPacket, reason);
+            packet_writer.write(disconnect(
+                owner.0,
+                DisconnectCause::MalformedPacket,
+                reason,
+            ));
             return;
         }
     };
-    if let Some(held) = held {
-        if held.expires_at == update.expires_at
-            && held.public_key == public_key
-            && *held.key_signature == *update.key_signature.0
-        {
-            return;
-        }
-        if update.expires_at < held.expires_at {
-            refuse(
-                DisconnectCause::ChatValidation,
-                Text::translate("multiplayer.disconnect.expired_public_key", Vec::new()),
-            );
-            return;
-        }
+    let session = ChatSession {
+        expires_at: update.expires_at,
+        public_key: public_key.der().to_vec(),
+        key_signature: update.key_signature.0.to_vec(),
+    };
+    if held == Some(&session) {
+        return;
     }
-    let Some(services) = services.filter(|services| !services.is_empty()) else {
+    if held.is_some_and(|held| session.expires_at < held.expires_at) {
+        packet_writer.write(disconnect(
+            owner.0,
+            DisconnectCause::ChatValidation,
+            Text::translate("multiplayer.disconnect.expired_public_key", Vec::new()),
+        ));
+        return;
+    }
+    let Some(services) = services else {
         return;
     };
     if !services.verify(
         profile.id.into_bytes(),
-        update.expires_at,
+        session.expires_at,
         &public_key,
-        update.key_signature.0,
+        &session.key_signature,
     ) {
-        refuse(
+        packet_writer.write(disconnect(
+            owner.0,
             DisconnectCause::ChatValidation,
             Text::translate(
                 "multiplayer.disconnect.invalid_public_key_signature",
                 Vec::new(),
             ),
-        );
+        ));
         return;
     }
-    commands
-        .entity(event.entity)
-        .try_insert(ChatSession::Held(HeldSession {
-            session_id: update.session_id,
-            expires_at: update.expires_at,
-            public_key,
-            key_signature: update.key_signature.0.into(),
-        }));
+    commands.entity(event.entity).try_insert(session);
 }

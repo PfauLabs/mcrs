@@ -99,7 +99,7 @@ two more crates take them out of `network`.
 | Crate | Layer | Content | Dependencies |
 |---|---|---|---|
 | `mcrs_minecraft_key_exchange` | Wire | The exchanges of both forms for the server and the client, and the cipher keys that they establish. It is `no_std` with `alloc`. | `cipher`, `login_x25519`, `login_rsa`, `rand` |
-| `mcrs_minecraft_session` | Network | The requests of the two session calls, the classification of the answers, and the blocking call outside wasm. | `protocol`, `serde`, `serde_json`, `ureq` |
+| `mcrs_minecraft_session` | Network | The requests of the two session calls and of the services keys, the classification of the answers, and the blocking call outside wasm. | `protocol`, `profile_key`, `serde`, `serde_json`, `ureq` |
 
 `key_exchange` has its own users, an engine that runs the server side and a client that runs the
 other side. `session` owns `ureq`, so `network` does not take it. A user that only relays frames

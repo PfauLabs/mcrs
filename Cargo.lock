@@ -5409,6 +5409,7 @@ dependencies = [
  "mcrs_minecraft_client_world_time",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_engine_column_lifecycle",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_login",
@@ -7668,6 +7669,7 @@ dependencies = [
  "mcrs_minecraft_network",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
+ "mcrs_minecraft_profile_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
@@ -10567,7 +10569,6 @@ name = "mcrs_minecraft_profile_key"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
- "rand 0.10.0",
  "rsa",
  "sha1",
 ]
@@ -11628,6 +11629,7 @@ name = "mcrs_minecraft_server"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "bevy_app",
  "bevy_asset",
  "bevy_ecs",
@@ -11825,12 +11827,9 @@ dependencies = [
  "mcrs_minecraft_worldgen_terrain",
  "mcrs_schedule_fixtures",
  "mcrs_voxel",
- "rand 0.10.0",
- "rsa",
  "rustc-hash 2.1.1",
  "serde",
  "serde_json",
- "sha1",
  "smallvec",
  "tokio",
  "tracing",
@@ -11859,6 +11858,7 @@ version = "0.6.0"
 dependencies = [
  "base64 0.22.1",
  "mcrs_minecraft_profile",
+ "mcrs_minecraft_profile_key",
  "mcrs_minecraft_protocol",
  "serde",
  "serde_json",
@@ -12226,8 +12226,6 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
- "bevy_time",
- "mcrs_engine_link",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument_vanilla",
  "mcrs_minecraft_command_context",
@@ -12241,13 +12239,13 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_game_registries",
+ "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_profile_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
- "mcrs_minecraft_session",
  "mcrs_minecraft_text",
  "mcrs_minecraft_vanilla_command_set",
  "serde",

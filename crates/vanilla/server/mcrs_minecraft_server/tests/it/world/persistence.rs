@@ -314,7 +314,7 @@ fn a_dimension_closed_at_run_time_keeps_its_edits_when_it_opens_again() {
 fn an_inventory_crosses_a_dimension_change() {
     let mut app = host_app::make_host_app();
     app.add_plugins(InventoryPersistencePlugin)
-        .add_plugins(ChatPlugin::default());
+        .add_plugins(ChatPlugin);
     install_item_table(app.world_mut(), test_item_table()).unwrap();
     let mut server = PlayServer::start_in(
         app,

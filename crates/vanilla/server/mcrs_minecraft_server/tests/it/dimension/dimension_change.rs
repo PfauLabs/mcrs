@@ -711,7 +711,7 @@ fn a_change_a_player_cannot_complete_leaves_it_where_it_is(
 #[test]
 fn a_player_keeps_its_state_across_a_dimension_change() {
     let mut app = host_app::make_host_app();
-    app.add_plugins(ChatPlugin::default());
+    app.add_plugins(ChatPlugin);
     let mut server = PlayServer::start_in(
         app,
         &[

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_session"
-description = "The two calls to the session server of the online login: the requests, the classification of the answers and the blocking call"
+description = "The calls of the online login to the session server and to the Minecraft services: the join, the check of a join and the services keys, with the classification of the answers and the blocking call"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,4 +19,5 @@ serde.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+mcrs_minecraft_profile_key.workspace = true
 ureq.workspace = true

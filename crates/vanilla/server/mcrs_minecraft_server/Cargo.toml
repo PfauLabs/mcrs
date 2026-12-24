@@ -43,7 +43,6 @@ mcrs_minecraft_engine_mob_effect.workspace = true
 mcrs_minecraft_engine_player_death.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
-mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_generation.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -110,12 +109,10 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+base64.workspace = true
 mcrs_metrics.workspace = true
 serde.workspace = true
 mcrs_minecraft_profile_key = { workspace = true, features = ["bevy"] }
-rand.workspace = true
-rsa = { workspace = true, features = ["encoding", "pkcs1v15"] }
-sha1 = { workspace = true, features = ["oid"] }
 mcrs_schedule_fixtures.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
@@ -242,6 +239,7 @@ mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
 mcrs_minecraft_engine_access.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true
 
 [features]

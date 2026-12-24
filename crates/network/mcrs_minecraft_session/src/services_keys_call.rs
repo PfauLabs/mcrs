@@ -1,5 +1,6 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use mcrs_minecraft_profile_key::ServicesKeys;
 use serde::Deserialize;
 use std::fmt;
 
@@ -10,6 +11,7 @@ pub enum ServicesKeysFailure {
     NotCompleted,
     Status(u16),
     Body,
+    NoUsableKey,
 }
 
 impl fmt::Display for ServicesKeysFailure {
@@ -20,6 +22,7 @@ impl fmt::Display for ServicesKeysFailure {
                 write!(formatter, "the services answered with the status {status}")
             }
             Self::Body => formatter.write_str("the answer is not a list of public keys"),
+            Self::NoUsableKey => formatter.write_str("the answer has no usable key"),
         }
     }
 }
@@ -38,14 +41,12 @@ struct PublicKeyEntry {
     public_key: String,
 }
 
-pub(crate) fn read_player_certificate_keys(
-    body: &[u8],
-) -> Result<Vec<Vec<u8>>, ServicesKeysFailure> {
+pub(crate) fn read_services_keys(body: &[u8]) -> Result<ServicesKeys, ServicesKeysFailure> {
     let body: PublicKeysBody =
         serde_json::from_slice(body).map_err(|_| ServicesKeysFailure::Body)?;
-    body.player_certificate_keys
+    let encodings = body
+        .player_certificate_keys
         .iter()
-        .map(|entry| STANDARD.decode(&entry.public_key))
-        .collect::<Result<_, _>>()
-        .map_err(|_| ServicesKeysFailure::Body)
+        .filter_map(|entry| STANDARD.decode(&entry.public_key).ok());
+    ServicesKeys::from_der(encodings).ok_or(ServicesKeysFailure::NoUsableKey)
 }

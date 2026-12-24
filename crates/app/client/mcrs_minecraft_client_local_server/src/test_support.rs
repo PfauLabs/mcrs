@@ -10,10 +10,10 @@ use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_connection::ClientSession;
 use mcrs_minecraft_client_local_world::{LocalServerError, LocalWorldOrigin, OpenLocalWorld};
 use mcrs_minecraft_client_session::JoinedGame;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -134,7 +134,7 @@ pub(crate) fn tap_server(
     move || {
         let mut app = build()?;
         if offline {
-            app.insert_resource(OnlineMode(false));
+            app.insert_resource(LoginMode::Offline);
         }
         if let Some(sender) = sender {
             app.add_observer(

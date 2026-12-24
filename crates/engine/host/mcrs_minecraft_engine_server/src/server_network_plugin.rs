@@ -1,12 +1,13 @@
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
-use bevy_app::{App, Plugin, SubApp};
+use bevy_app::{App, Plugin, SubApp, Update};
+use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
-use mcrs_minecraft_engine_shared::OnlineMode;
+use mcrs_minecraft_engine_shared::{OnlineMode, WallClockStart};
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
@@ -20,6 +21,7 @@ use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
 use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
 use crate::require::require;
+use crate::services_key_fetch::{ServicesKeysFetch, refresh_services_keys, services_keys_due};
 
 pub struct ServerNetworkPlugin {
     pub bind_address: SocketAddr,
@@ -98,7 +100,6 @@ impl Plugin for ServerNetworkPlugin {
             disconnect: self.disconnect.clone(),
             selector: self.selector,
         });
-        app.insert_resource(OnlineMode(matches!(self.login_mode, LoginMode::Online)));
         app.insert_resource(self.compression_threshold);
         app.add_plugins(LoginPlugin {
             settings: self.login.clone(),
@@ -113,13 +114,22 @@ impl Plugin for ServerNetworkPlugin {
         app.insert_resource(self.profile);
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
-            .add(copy_online_mode);
+            .add(insert_online_mode);
+        app.init_resource::<WallClockStart>();
+        app.add_systems(Update, refresh_services_keys.run_if(services_keys_due));
+    }
+
+    fn finish(&self, app: &mut App) {
+        if matches!(app.world().get_resource(), Some(LoginMode::Online)) {
+            let url = self.login.public_keys_url.clone();
+            app.insert_resource(ServicesKeysFetch::new(url));
+        }
     }
 }
 
-fn copy_online_mode(host: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
-    if let Some(online) = host.get_resource::<OnlineMode>() {
-        sub_app.insert_resource(*online);
+fn insert_online_mode(host: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
+    if let Some(mode) = host.get_resource::<LoginMode>() {
+        sub_app.insert_resource(OnlineMode(matches!(mode, LoginMode::Online)));
     }
 }
 

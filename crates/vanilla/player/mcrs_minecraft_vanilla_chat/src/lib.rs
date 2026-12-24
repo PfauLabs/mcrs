@@ -9,7 +9,6 @@ mod leave_announcer;
 mod msg;
 mod presence_line;
 mod sender;
-mod services_keys_stage;
 
 pub use chat_commands::ChatCommandsPlugin;
 pub use chat_event::{ChatEvent, ChatSender, Delivery, PlayerBody};

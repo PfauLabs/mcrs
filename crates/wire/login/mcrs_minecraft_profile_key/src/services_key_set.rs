@@ -5,24 +5,20 @@ use sha1::{Digest, Sha1};
 
 use crate::profile_public_key::{ProfilePublicKey, parse};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct ServicesKeys {
     keys: Vec<PublicKey>,
 }
 
 impl ServicesKeys {
-    pub fn from_der(encodings: impl IntoIterator<Item = impl AsRef<[u8]>>) -> Self {
-        let keys = encodings
+    #[must_use]
+    pub fn from_der(encodings: impl IntoIterator<Item = impl AsRef<[u8]>>) -> Option<Self> {
+        let keys: Vec<_> = encodings
             .into_iter()
             .filter_map(|der| parse(der.as_ref()).ok())
             .collect();
-        Self { keys }
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.keys.is_empty()
+        (!keys.is_empty()).then_some(Self { keys })
     }
 
     #[must_use]
