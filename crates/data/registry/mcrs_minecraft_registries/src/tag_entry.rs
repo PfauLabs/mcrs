@@ -1,3 +1,4 @@
+use mcrs_minecraft_dispatch::buffered;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -32,22 +33,24 @@ fn required_by_default() -> bool {
     true
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
+#[buffered(untagged)]
 enum RawMember {
     Plain(String),
-    Full {
-        id: String,
-        #[serde(default = "required_by_default")]
-        required: bool,
-    },
+    Full(FullMember),
+}
+
+#[derive(Deserialize)]
+struct FullMember {
+    id: String,
+    #[serde(default = "required_by_default")]
+    required: bool,
 }
 
 impl<'de> Deserialize<'de> for TagEntry {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let (text, required) = match RawMember::deserialize(deserializer)? {
             RawMember::Plain(text) => (text, true),
-            RawMember::Full { id, required } => (id, required),
+            RawMember::Full(FullMember { id, required }) => (id, required),
         };
         let (tag, id) = match text.strip_prefix('#') {
             Some(id) => (true, id),

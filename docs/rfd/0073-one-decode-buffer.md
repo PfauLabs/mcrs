@@ -38,6 +38,9 @@ so it could not use `Buffered`.
 4. **The registry crate keeps no re-export.** Each user names the crate of the buffer.
 5. **A `null` in a field of a JSON struct reads as an absent field (REG-FLD-011).** The buffer
    drops the entry when it reads a struct, and it keeps the entry when it reads a map.
+6. **A type that serde would buffer itself uses the `buffered` attribute.** The rule covers an
+   untagged enum, an internally tagged enum and a struct with a flattened field. The buffer of serde
+   keeps a `null` entry, so the decoder reads `Buffered` and decodes the chosen form from it.
 
 ## Rejected options
 

@@ -13,11 +13,11 @@ pub use buffered::Buffered;
 pub use buffered_deserializer::BufferedDeserializer;
 pub use buffered_fields::BufferedFields;
 pub use buffered_view::{BufferedValue, BufferedView};
-pub use mcrs_minecraft_dispatch_derive::dispatch;
+pub use mcrs_minecraft_dispatch_derive::{buffered, dispatch};
 
 #[doc(hidden)]
 pub use mcrs_minecraft_resource as __resource;
 #[doc(hidden)]
-pub use read::read;
+pub use read::{read, read_tagged};
 #[doc(hidden)]
 pub use tagging::{write, write_tag_last};

@@ -3,7 +3,7 @@ use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
-use mcrs_minecraft_dispatch::BufferedValue;
+use mcrs_minecraft_dispatch::{BufferedValue, buffered};
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, PlainValue, default_value, info,
@@ -32,17 +32,25 @@ impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
 
 mcrs_minecraft_registries::resolve_as_is!(ConditionFile);
 
+#[buffered(tag = "type", text = Key)]
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "type")]
 pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:inverted", alias = "inverted")]
-    Inverted { term: ConditionFile },
+    Inverted {
+        term: ConditionFile,
+    },
     #[serde(rename = "minecraft:any_of", alias = "any_of")]
-    AnyOf { terms: SetFile<ConditionFile> },
+    AnyOf {
+        terms: SetFile<ConditionFile>,
+    },
     #[serde(rename = "minecraft:all_of", alias = "all_of")]
-    AllOf { terms: SetFile<ConditionFile> },
+    AllOf {
+        terms: SetFile<ConditionFile>,
+    },
     #[serde(rename = "minecraft:random_chance", alias = "random_chance")]
-    RandomChance { chance: FloatProviderFile },
+    RandomChance {
+        chance: FloatProviderFile,
+    },
     #[serde(
         rename = "minecraft:random_chance_with_enchanted_bonus",
         alias = "random_chance_with_enchanted_bonus"
@@ -71,7 +79,9 @@ pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:match_block", alias = "match_block")]
     MatchBlock(BufferedValue),
     #[serde(rename = "minecraft:match_tool", alias = "match_tool")]
-    MatchTool { predicate: Option<BufferedValue> },
+    MatchTool {
+        predicate: Option<BufferedValue>,
+    },
     #[serde(rename = "minecraft:table_bonus", alias = "table_bonus")]
     TableBonus {
         enchantment: ResourceLocationBuf,
@@ -130,7 +140,6 @@ pub(crate) enum ConditionShape {
         alias = "environment_attribute_check"
     )]
     EnvironmentAttributeCheck(AttributeCheck),
-    #[serde(untagged)]
     Key(ResourceLocationBuf),
 }
 
@@ -373,29 +382,31 @@ pub(crate) enum RangeFile<P> {
     Bounds { min: Option<P>, max: Option<P> },
 }
 
-#[derive(Deserialize)]
-#[serde(
+#[buffered(
     untagged,
     expecting = "a provider, or an object with optional `min` and `max`"
 )]
 enum RangeShape<P> {
-    Bounds {
-        min: Option<P>,
-        max: Option<P>,
-        #[serde(rename = "type", default, deserialize_with = "provider_type")]
-        provider_type: (),
-    },
+    Bounds(BoundsShape<P>),
     Point(P),
+}
+
+#[derive(Deserialize)]
+struct BoundsShape<P> {
+    min: Option<P>,
+    max: Option<P>,
+    #[serde(rename = "type", default, deserialize_with = "provider_type")]
+    provider_type: (),
 }
 
 impl<P> From<RangeShape<P>> for RangeFile<P> {
     fn from(shape: RangeShape<P>) -> Self {
         match shape {
-            RangeShape::Bounds {
+            RangeShape::Bounds(BoundsShape {
                 min,
                 max,
                 provider_type: (),
-            } => RangeFile::Bounds { min, max },
+            }) => RangeFile::Bounds { min, max },
             RangeShape::Point(point) => RangeFile::Point(point),
         }
     }

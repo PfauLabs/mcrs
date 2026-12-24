@@ -1,8 +1,8 @@
+use mcrs_minecraft_dispatch::buffered;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::Deserialize;
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
+#[buffered(untagged)]
+#[derive(Debug, Clone)]
 pub enum ElementFile<T> {
     Key(ResourceLocationBuf),
     Inline(Box<T>),

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -26,6 +27,55 @@ impl<'de> Visitor<'de> for MapEntries {
     }
 }
 
+fn take_text<E: serde::de::Error>(
+    entries: &mut Vec<(Buffered, Buffered)>,
+    key: &'static str,
+    expected: &'static str,
+) -> Result<String, E> {
+    let (_, text) = entries
+        .extract_if(
+            ..,
+            |(name, _)| matches!(name, Buffered::Str(name) if name == key),
+        )
+        .next()
+        .ok_or_else(|| E::missing_field(key))?;
+    let Buffered::Str(text) = text else {
+        return Err(E::invalid_type(
+            Unexpected::Other("a value that is no text"),
+            &expected,
+        ));
+    };
+    Ok(text)
+}
+
+#[doc(hidden)]
+pub fn read_tagged<'de, D, B>(
+    deserializer: D,
+    tag: &'static str,
+    body: B,
+) -> Result<B::Value, D::Error>
+where
+    D: Deserializer<'de>,
+    B: DeserializeSeed<'de>,
+{
+    let human_readable = deserializer.is_human_readable();
+    let mut entries = deserializer.deserialize_map(MapEntries)?;
+    let variant = take_text(&mut entries, tag, "a variant name")?;
+    if entries
+        .iter()
+        .any(|(name, _)| matches!(name, Buffered::Str(name) if name == tag))
+    {
+        return Err(D::Error::duplicate_field(tag));
+    }
+    body.deserialize(Chosen {
+        variant: Cow::Owned(variant),
+        body: entries,
+        human_readable,
+        lifetime: PhantomData,
+    })
+    .map_err(D::Error::custom)
+}
+
 #[doc(hidden)]
 pub fn read<'de, D, B>(
     deserializer: D,
@@ -41,24 +91,12 @@ where
 {
     let human_readable = deserializer.is_human_readable();
     let mut entries = deserializer.deserialize_map(MapEntries)?;
-    let (_, text) = entries
-        .extract_if(
-            ..,
-            |(name, _)| matches!(name, Buffered::Str(name) if name == key),
-        )
-        .next()
-        .ok_or_else(|| D::Error::missing_field(key))?;
-    let Buffered::Str(text) = text else {
-        return Err(D::Error::invalid_type(
-            Unexpected::Other("a value that is no text"),
-            &"a registry entry name",
-        ));
-    };
+    let text = take_text(&mut entries, key, "a registry entry name")?;
     let location = ResourceLocationBuf::read(&text).map_err(D::Error::custom)?;
     if let Some(variant) = variant(location.as_str()) {
         return body
             .deserialize(Chosen {
-                variant,
+                variant: Cow::Borrowed(variant),
                 body: entries,
                 human_readable,
                 lifetime: PhantomData,

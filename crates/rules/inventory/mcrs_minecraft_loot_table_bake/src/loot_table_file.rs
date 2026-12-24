@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::BufferedValue;
+use mcrs_minecraft_dispatch::{BufferedValue, buffered};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -8,7 +8,7 @@ use mcrs_minecraft_loot_condition_bake::{
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 use crate::element_file::ElementFile;
 use crate::list_operation::{self, ListOperation, StandaloneList};
@@ -53,8 +53,8 @@ pub struct PoolFile {
     pub entries: Vec<EntryFile>,
 }
 
+#[buffered]
 #[derive(Debug, Clone, Deserialize)]
-#[serde(remote = "Self")]
 pub struct EntryFile {
     pub condition: Option<ConditionFile>,
     pub modifier: Option<ModifierFile>,
@@ -66,12 +66,6 @@ pub struct EntryFile {
     pub kind: EntryKind,
 }
 
-impl<'de> Deserialize<'de> for EntryFile {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::deserialize(BufferedValue::deserialize(d)?.into_struct_deserializer())
-    }
-}
-
 fn generic() -> ContextKeySet {
     ContextKeySet::Generic
 }
@@ -80,8 +74,8 @@ fn one() -> i32 {
     1
 }
 
+#[buffered(tag = "type")]
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "type")]
 pub enum EntryKind {
     #[serde(rename = "minecraft:item", alias = "item")]
     Item { name: ResourceLocationBuf },
@@ -136,21 +130,14 @@ pub enum SlotSourceFile {
 pub struct ModifierFile(pub SetFile<ElementFile<ModifierObject>>);
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(remote = "Self")]
 pub struct ModifierObject {
     pub condition: Option<ConditionFile>,
     #[serde(flatten)]
     pub kind: ModifierKind,
 }
 
-impl<'de> Deserialize<'de> for ModifierObject {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::deserialize(BufferedValue::deserialize(d)?.into_struct_deserializer())
-    }
-}
-
+#[buffered(tag = "type")]
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "type")]
 pub enum ModifierKind {
     #[serde(rename = "minecraft:set_count", alias = "set_count")]
     SetCount {

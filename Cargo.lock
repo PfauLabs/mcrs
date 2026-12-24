@@ -5853,6 +5853,7 @@ dependencies = [
 name = "mcrs_minecraft_codec"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_resource_id",
@@ -10240,6 +10241,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
@@ -11182,6 +11184,7 @@ dependencies = [
  "hashbrown 0.16.1",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_datapack",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_registries_derive",

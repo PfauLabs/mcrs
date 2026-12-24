@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::marker::PhantomData;
 
 use serde::de::{
@@ -10,7 +11,7 @@ use crate::buffered_deserializer::BufferedDeserializer;
 use crate::dispatch_error::Error;
 
 pub(crate) struct Chosen<'de> {
-    pub(crate) variant: &'static str,
+    pub(crate) variant: Cow<'static, str>,
     pub(crate) body: Vec<(Buffered, Buffered)>,
     pub(crate) human_readable: bool,
     pub(crate) lifetime: PhantomData<&'de ()>,
@@ -48,9 +49,11 @@ impl<'de> EnumAccess<'de> for Chosen<'de> {
     type Variant = Body;
 
     fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> Result<(V::Value, Body), Error> {
-        let name = <&str as IntoDeserializer<'de, Error>>::into_deserializer(self.variant);
+        let name = <&str as IntoDeserializer<'de, Error>>::into_deserializer(&self.variant);
+        let mut fields = Buffered::Map(self.body);
+        fields.drop_null_fields(self.human_readable);
         let body = Body {
-            entries: self.body,
+            fields,
             human_readable: self.human_readable,
         };
         Ok((seed.deserialize(name)?, body))
@@ -58,7 +61,7 @@ impl<'de> EnumAccess<'de> for Chosen<'de> {
 }
 
 pub(crate) struct Body {
-    entries: Vec<(Buffered, Buffered)>,
+    fields: Buffered,
     human_readable: bool,
 }
 
@@ -70,10 +73,7 @@ impl<'de> VariantAccess<'de> for Body {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, Error> {
-        seed.deserialize(BufferedDeserializer::new(
-            Buffered::Map(self.entries),
-            self.human_readable,
-        ))
+        seed.deserialize(BufferedDeserializer::new(self.fields, self.human_readable))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, _len: usize, _visitor: V) -> Result<V::Value, Error> {
@@ -85,7 +85,7 @@ impl<'de> VariantAccess<'de> for Body {
         fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
-        BufferedDeserializer::new(Buffered::Map(self.entries), self.human_readable)
+        BufferedDeserializer::new(self.fields, self.human_readable)
             .deserialize_struct("", fields, visitor)
     }
 }

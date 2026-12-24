@@ -6,7 +6,7 @@ use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
-use mcrs_minecraft_dispatch::{Buffered, BufferedFields, dispatch};
+use mcrs_minecraft_dispatch::{Buffered, BufferedFields, buffered, dispatch};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -79,8 +79,7 @@ pub struct Description<M: Refs = Resolved>(pub PlainMessage<M>);
 
 impl<'de> Deserialize<'de> for Description<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
+        #[buffered(untagged)]
         enum Repr {
             Message(PlainMessage<Named>),
             Contents(Text<Named>),

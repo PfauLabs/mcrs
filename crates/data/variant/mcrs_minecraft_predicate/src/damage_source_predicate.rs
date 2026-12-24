@@ -1,7 +1,6 @@
 use fixedbitset::FixedBitSet;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_location_predicate::LocationView;
@@ -63,7 +62,7 @@ impl<'de> Deserialize<'de> for DamageSourcePredicate<Named> {
             direct_entity,
             source_entity,
             is_direct,
-        } = Repr::deserialize(BufferedValue::deserialize(d)?.into_struct_deserializer())?;
+        } = Repr::deserialize(d)?;
         Ok(DamageSourcePredicate {
             tags,
             direct_entity,

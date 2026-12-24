@@ -11,6 +11,7 @@ doctest = false
 bevy = ["dep:bevy_ecs"]
 
 [dependencies]
+mcrs_minecraft_dispatch.workspace = true
 hashbrown.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true

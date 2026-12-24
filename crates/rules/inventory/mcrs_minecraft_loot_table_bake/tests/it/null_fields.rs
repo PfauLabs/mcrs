@@ -39,6 +39,15 @@ fn the_examples_of_reg_fld_011_load_as_the_table_says() {
         );
     }
 
+    loads::<LootTableFile>(
+        r#"{"pools":[{"rolls":1,"entries":[{"type":"loot_table","value":{"pools":null}}]}]}"#,
+        r#"{"pools":[{"rolls":1,"entries":[{"type":"loot_table","value":{}}]}]}"#,
+    );
+    loads::<ModifierFile>(
+        r#"{"type":"set_fireworks","explosions":{"values":[],"mode":"insert","offset":null}}"#,
+        r#"{"type":"set_fireworks","explosions":{"values":[],"mode":"insert"}}"#,
+    );
+
     loads::<ModifierFile>(
         r#"{"type":"set_count","count":1,"add":null}"#,
         r#"{"type":"set_count","count":1}"#,
