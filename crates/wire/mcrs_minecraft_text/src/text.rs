@@ -543,16 +543,6 @@ pub enum TextContent<I: TextTypes = ItemHover> {
     },
 }
 
-const TYPES: [&str; 7] = [
-    "text",
-    "translatable",
-    "keybind",
-    "score",
-    "selector",
-    "nbt",
-    "object",
-];
-
 impl<I: TextSerde> TextContent<I> {
     fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
         match fields.get(field_name::TYPE) {
@@ -562,13 +552,46 @@ impl<I: TextSerde> TextContent<I> {
                     .ok_or_else(|| E::custom("'type' is not a string"))?;
                 Self::of_kind(kind, fields)
             }
-            None => TYPES
-                .iter()
-                .find_map(|kind| Self::of_kind::<E>(kind, fields).ok())
-                .ok_or_else(|| {
-                    E::custom("data did not match any variant of untagged enum TextContent")
-                }),
+            None => {
+                let attempt = |kind| Self::of_kind::<de::value::Error>(kind, fields).ok();
+                (["text", "translatable", "keybind", "score"].into_iter())
+                    .find_map(attempt)
+                    .or_else(|| Self::selector_or_nbt(fields))
+                    .or_else(|| attempt("object"))
+                    .ok_or_else(|| {
+                        E::custom("data did not match any variant of untagged enum TextContent")
+                    })
+            }
         }
+    }
+
+    fn selector_or_nbt(fields: DataValueRef<'_>) -> Option<Self> {
+        let separator = read_text::<I, de::value::Error>(fields, field_name::SEPARATOR);
+        let selector = required::<_, de::value::Error>(fields, field_name::SELECTOR);
+        match (selector, separator) {
+            (Ok(selector), Ok(separator)) => Some(TextContent::EntityNames {
+                selector,
+                separator,
+            }),
+            (_, separator) => Self::nbt::<de::value::Error>(fields, separator.ok().flatten()).ok(),
+        }
+    }
+
+    fn nbt<E: de::Error>(fields: DataValueRef<'_>, separator: Option<Text<I>>) -> Result<Self, E> {
+        let nbt = required(fields, field_name::NBT)?;
+        let source = DataSource::from_held(fields)?;
+        let interpret = lenient_flag(fields, field_name::INTERPRET);
+        let plain = lenient_flag(fields, field_name::PLAIN);
+        if interpret && plain {
+            return Err(E::custom("'interpret' and 'plain' flags can't be both on"));
+        }
+        Ok(TextContent::Nbt {
+            nbt,
+            interpret,
+            plain,
+            separator,
+            source,
+        })
     }
 
     fn of_kind<E: de::Error>(kind: &str, fields: DataValueRef<'_>) -> Result<Self, E> {
@@ -602,22 +625,8 @@ impl<I: TextSerde> TextContent<I> {
                 separator: read_text(fields, field_name::SEPARATOR)?,
             },
             "nbt" => {
-                let nbt = required(fields, field_name::NBT)?;
-                let source = DataSource::from_held(fields)?;
-                let interpret = lenient_flag(fields, field_name::INTERPRET);
-                let plain = lenient_flag(fields, field_name::PLAIN);
-                if interpret && plain {
-                    return Err(E::custom("'interpret' and 'plain' flags can't be both on"));
-                }
-                TextContent::Nbt {
-                    nbt,
-                    interpret,
-                    plain,
-                    separator: read_text::<I, E>(fields, field_name::SEPARATOR)
-                        .ok()
-                        .flatten(),
-                    source,
-                }
+                let separator = read_text::<I, E>(fields, field_name::SEPARATOR);
+                Self::nbt(fields, separator.ok().flatten())?
             }
             "object" => TextContent::Object {
                 object: ObjectInfo::from_held(fields)?,
