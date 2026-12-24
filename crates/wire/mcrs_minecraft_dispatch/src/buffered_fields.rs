@@ -1,10 +1,11 @@
 use std::fmt;
 
-use serde::de::{DeserializeOwned, Error, MapAccess, Visitor};
+use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use crate::buffered::Buffered;
 use crate::buffered_deserializer::BufferedDeserializer;
+use crate::buffered_view::BufferedView;
 
 #[derive(Debug)]
 pub struct BufferedFields {
@@ -20,6 +21,11 @@ impl BufferedFields {
         }
     }
 
+    #[must_use]
+    pub fn is_human_readable(&self) -> bool {
+        self.human_readable
+    }
+
     pub fn insert(&mut self, key: String, value: Buffered) {
         if matches!(value, Buffered::Unit | Buffered::Absent) {
             self.take(&key);
@@ -30,40 +36,17 @@ impl BufferedFields {
         }
     }
 
-    pub fn get(&self, key: &str) -> Option<&Buffered> {
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<BufferedView<'_>> {
         self.entries
             .iter()
             .find(|(name, _)| name == key)
-            .map(|(_, value)| value)
+            .map(|(_, value)| BufferedView::new(value, self.human_readable))
     }
 
     pub fn take(&mut self, key: &str) -> Option<Buffered> {
         let at = self.entries.iter().position(|(name, _)| name == key)?;
         Some(self.entries.remove(at).1)
-    }
-
-    pub fn read<T: DeserializeOwned, E: Error>(&self, key: &str) -> Result<Option<T>, E> {
-        self.get(key)
-            .map(|value| {
-                T::deserialize(BufferedDeserializer::new(
-                    value.clone(),
-                    self.human_readable,
-                ))
-            })
-            .transpose()
-    }
-
-    #[must_use]
-    pub fn subset(&self, keys: &[&str]) -> Self {
-        Self {
-            entries: self
-                .entries
-                .iter()
-                .filter(|(name, _)| keys.contains(&name.as_str()))
-                .cloned()
-                .collect(),
-            human_readable: self.human_readable,
-        }
     }
 
     pub fn into_deserializer<E>(self) -> BufferedDeserializer<E> {

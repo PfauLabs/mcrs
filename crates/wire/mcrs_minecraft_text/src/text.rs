@@ -7,7 +7,7 @@ use std::ops::{self, Deref, DerefMut};
 use std::str::FromStr;
 
 use mcrs_minecraft_codec::{ArgbInt, IntArray, NonEmpty};
-use mcrs_minecraft_dispatch::{Buffered, BufferedFields};
+use mcrs_minecraft_dispatch::{Buffered, BufferedFields, BufferedView};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::optional_flag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -405,7 +405,7 @@ impl<'de, I: TextSerde> Visitor<'de> for TextVisitor<I> {
                 }
             }
         }
-        text.content = match fields.get(field_name::TYPE) {
+        text.content = match fields.get(field_name::TYPE).map(BufferedView::value) {
             Some(Buffered::Str(kind)) => TextContent::read(kind, &fields)?,
             Some(_) => return Err(de::Error::custom("'type' is not a string")),
             None => TYPES
@@ -690,7 +690,7 @@ impl<I: TextSerde> TextContent<I> {
             },
             "selector" => TextContent::EntityNames {
                 selector: required::<String, E>(fields, field_name::SELECTOR)?.into(),
-                separator: fields.read(field_name::SEPARATOR)?,
+                separator: read(fields, field_name::SEPARATOR)?,
             },
             "nbt" => {
                 let nbt = required::<String, E>(fields, field_name::NBT)?;
@@ -698,14 +698,16 @@ impl<I: TextSerde> TextContent<I> {
                 let plain = flag(fields, field_name::PLAIN);
                 let separator = lenient::<Text<I>>(fields, field_name::SEPARATOR);
                 let source = DataSource::deserialize(
-                    fields
-                        .subset(&[
+                    subset(
+                        fields,
+                        &[
                             field_name::SOURCE,
                             field_name::ENTITY,
                             field_name::BLOCK,
                             field_name::STORAGE,
-                        ])
-                        .into_deserializer(),
+                        ],
+                    )
+                    .into_deserializer(),
                 )?;
                 if interpret && plain {
                     return Err(E::custom("'interpret' and 'plain' flags can't be both on"));
@@ -720,17 +722,19 @@ impl<I: TextSerde> TextContent<I> {
             }
             "object" => TextContent::Object {
                 object: ObjectInfo::deserialize(
-                    fields
-                        .subset(&[
+                    subset(
+                        fields,
+                        &[
                             field_name::OBJECT,
                             field_name::ATLAS,
                             field_name::SPRITE,
                             field_name::PLAYER,
                             field_name::HAT,
-                        ])
-                        .into_deserializer(),
+                        ],
+                    )
+                    .into_deserializer(),
                 )?,
-                fallback: fields.read(field_name::FALLBACK)?,
+                fallback: read(fields, field_name::FALLBACK)?,
             },
             other => {
                 return Err(E::custom(format_args!("Unknown element id: {other}")));
@@ -903,7 +907,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for HoverEvent<I> {
             field_name::SHOW_ENTITY => HoverEvent::ShowEntity {
                 id: required(&fields, field_name::ID)?,
                 uuid: read_uuid(&fields)?,
-                name: fields.read(field_name::NAME)?,
+                name: read(&fields, field_name::NAME)?,
             },
             other => {
                 return Err(de::Error::unknown_variant(
@@ -945,15 +949,35 @@ fn required<T: DeserializeOwned, E: de::Error>(
     fields: &BufferedFields,
     key: &'static str,
 ) -> Result<T, E> {
-    fields.read(key)?.ok_or_else(|| E::missing_field(key))
+    read(fields, key)?.ok_or_else(|| E::missing_field(key))
+}
+
+fn read<T: DeserializeOwned, E: de::Error>(
+    fields: &BufferedFields,
+    key: &str,
+) -> Result<Option<T>, E> {
+    fields
+        .get(key)
+        .map(|value| T::deserialize(value.deserializer()).map_err(E::custom))
+        .transpose()
+}
+
+fn subset(fields: &BufferedFields, keys: &[&str]) -> BufferedFields {
+    let mut subset = BufferedFields::new(fields.is_human_readable());
+    for key in keys {
+        if let Some(value) = fields.get(key) {
+            subset.insert((*key).to_owned(), value.value().clone());
+        }
+    }
+    subset
 }
 
 fn lenient<T: DeserializeOwned>(fields: &BufferedFields, key: &str) -> Option<T> {
-    fields.read::<T, de::value::Error>(key).ok().flatten()
+    read::<T, de::value::Error>(fields, key).ok().flatten()
 }
 
 fn flag(fields: &BufferedFields, key: &str) -> bool {
-    match fields.get(key) {
+    match fields.get(key).map(BufferedView::value) {
         Some(&Buffered::F32(number)) => number != 0.0,
         Some(&Buffered::F64(number)) => number != 0.0,
         _ => lenient::<Flag>(fields, key)
@@ -975,7 +999,7 @@ pub fn parse_hyphenated_uuid(v: &str) -> Option<Uuid> {
 }
 
 fn read_uuid<E: de::Error>(fields: &BufferedFields) -> Result<Uuid, E> {
-    match fields.get(field_name::UUID) {
+    match fields.get(field_name::UUID).map(BufferedView::value) {
         Some(Buffered::Str(v)) => parse_hyphenated_uuid(v)
             .ok_or_else(|| E::custom(format_args!("Invalid UUID {v}: Invalid UUID string: {v}"))),
         _ => required::<IntArray<4>, E>(fields, field_name::UUID)

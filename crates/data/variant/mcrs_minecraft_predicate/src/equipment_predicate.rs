@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
@@ -11,14 +11,14 @@ use mcrs_minecraft_item_predicate::BakedItemPredicate;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub(crate) struct EquipmentPredicate {
-    head: Option<BufferedView>,
-    chest: Option<BufferedView>,
-    legs: Option<BufferedView>,
-    feet: Option<BufferedView>,
-    body: Option<BufferedView>,
-    saddle: Option<BufferedView>,
-    mainhand: Option<BufferedView>,
-    offhand: Option<BufferedView>,
+    head: Option<BufferedValue>,
+    chest: Option<BufferedValue>,
+    legs: Option<BufferedValue>,
+    feet: Option<BufferedValue>,
+    body: Option<BufferedValue>,
+    saddle: Option<BufferedValue>,
+    mainhand: Option<BufferedValue>,
+    offhand: Option<BufferedValue>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +48,7 @@ impl EquipmentPredicate {
         .map(|(slot, item)| {
             Ok(BakedEquipmentTest {
                 slot,
-                item: BakedItemPredicate::read(item, names, registries)?,
+                item: BakedItemPredicate::read(item.view(), names, registries)?,
             })
         })
         .collect()

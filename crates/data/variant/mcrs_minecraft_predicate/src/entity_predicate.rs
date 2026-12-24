@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_dispatch::{BufferedValue, BufferedView};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 
@@ -55,7 +55,7 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     movement_affected_by: Option<LocationPredicate<M>>,
     distance: Option<DistancePredicate>,
     movement: Option<MovementPredicate>,
-    effects: Option<BufferedView>,
+    effects: Option<BufferedValue>,
     nbt: Option<NbtPredicate>,
     flags: Option<EntityFlagsPredicate>,
     equipment: Option<EquipmentPredicate>,
@@ -65,8 +65,8 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     targeted_entity: Option<Box<EntityPredicate<M>>>,
     team: Option<String>,
     slots: Option<SlotsPredicate>,
-    components: Option<BufferedView>,
-    predicates: Option<BufferedView>,
+    components: Option<BufferedValue>,
+    predicates: Option<BufferedValue>,
     entity_tags: Option<EntityTagsPredicate>,
     type_specific: Vec<TypeSpecificPredicate<M>>,
 }
@@ -239,8 +239,16 @@ impl EntityPredicate {
                     .ok_or(PredicateIssue::UnloadedEntityTypeTags)
             })
             .transpose()?;
-        let components = holds_entries(self.components.as_ref(), ENTITY_COMPONENTS_ROOT, names)?;
-        let predicates = holds_entries(self.predicates.as_ref(), ENTITY_PREDICATES_ROOT, names)?;
+        let components = holds_entries(
+            self.components.as_ref().map(BufferedValue::view),
+            ENTITY_COMPONENTS_ROOT,
+            names,
+        )?;
+        let predicates = holds_entries(
+            self.predicates.as_ref().map(BufferedValue::view),
+            ENTITY_PREDICATES_ROOT,
+            names,
+        )?;
         let mut deferred = if components || predicates {
             DeferredTest::Unmatched
         } else {
@@ -284,7 +292,7 @@ impl EntityPredicate {
             effects: self
                 .effects
                 .as_ref()
-                .map(|effects| read_effects(effects, names))
+                .map(|effects| read_effects(effects.view(), names))
                 .transpose()?,
             nbt: self.nbt.as_ref().map(|nbt| nbt.0.clone()),
             flags: self.flags,
@@ -303,7 +311,7 @@ impl EntityPredicate {
 }
 
 fn saved_bytes<L: NameLookup>(
-    saved: &BufferedView,
+    saved: BufferedView<'_>,
     root: RootId,
     names: &L,
 ) -> Result<Vec<u8>, PredicateIssue> {
@@ -320,7 +328,7 @@ fn unreadable(error: ShapeError) -> PredicateIssue {
 }
 
 fn holds_entries<L: NameLookup>(
-    saved: Option<&BufferedView>,
+    saved: Option<BufferedView<'_>>,
     root: RootId,
     names: &L,
 ) -> Result<bool, PredicateIssue> {
@@ -336,7 +344,7 @@ fn holds_entries<L: NameLookup>(
 }
 
 fn read_effects<L: NameLookup>(
-    saved: &BufferedView,
+    saved: BufferedView<'_>,
     names: &L,
 ) -> Result<Box<[EffectTest]>, PredicateIssue> {
     let bytes = saved_bytes(saved, MOB_EFFECTS_PREDICATE_ROOT, names)?;

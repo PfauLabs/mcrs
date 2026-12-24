@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_dispatch::{BufferedValue, BufferedView};
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Deserializer, Serialize, Serializer};
@@ -243,7 +243,7 @@ impl Track {
     }
 }
 
-fn read_track(attribute: EnvironmentAttribute, source: &BufferedView) -> Result<Track, String> {
+fn read_track(attribute: EnvironmentAttribute, source: BufferedView<'_>) -> Result<Track, String> {
     if !source.is_map() {
         return Err("a track is an object".to_owned());
     }
@@ -256,11 +256,11 @@ fn read_track(attribute: EnvironmentAttribute, source: &BufferedView) -> Result<
         None => Operation::Override,
     };
     let ease = match source.get("ease") {
-        Some(ease) => Easing::read(&ease)?,
+        Some(ease) => Easing::read(ease)?,
         None => Easing::default(),
     };
     let keyframe_list = source.get("keyframes");
-    let Some(items) = keyframe_list.as_ref().and_then(BufferedView::items) else {
+    let Some(items) = keyframe_list.and_then(BufferedView::items) else {
         return Err("missing `keyframes`".to_owned());
     };
     let mut keyframes = Vec::with_capacity(items.len());
@@ -278,7 +278,7 @@ fn read_track(attribute: EnvironmentAttribute, source: &BufferedView) -> Result<
             let value = keyframe.get("value").ok_or("missing `value`")?;
             Ok(Keyframe {
                 ticks,
-                argument: read_argument(attribute, modifier, &value)
+                argument: read_argument(attribute, modifier, value)
                     .map_err(|error| error.to_string())?,
             })
         };
@@ -342,8 +342,8 @@ pub(crate) fn deserialize_tracks<'de, D: Deserializer<'de>>(
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
             let mut tracks = BTreeMap::new();
             while let Some(attribute) = map.next_key::<EnvironmentAttribute>()? {
-                let source: BufferedView = map.next_value()?;
-                let track = read_track(attribute, &source).map_err(|message| {
+                let source: BufferedValue = map.next_value()?;
+                let track = read_track(attribute, source.view()).map_err(|message| {
                     de::Error::custom(format!("{}: {message}", attribute.as_static_str()))
                 })?;
                 tracks.insert(attribute, track);

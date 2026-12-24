@@ -48,7 +48,7 @@ enum ComponentTest {
 
 impl BakedBlockPredicate {
     pub fn read<L: NameLookup>(
-        saved: &BufferedView,
+        saved: BufferedView<'_>,
         names: &L,
         registries: &Registries,
         definitions: &BlockDefinitions,

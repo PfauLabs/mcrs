@@ -1,7 +1,7 @@
 use core::fmt;
 
 use glam::DVec3;
-use mcrs_minecraft_dispatch::{Buffered, BufferedView};
+use mcrs_minecraft_dispatch::{Buffered, BufferedValue};
 use mcrs_minecraft_environment_attribute::{
     AttributeReadError, AttributeType, AttributeValue, PlainValue, default_value, info,
 };
@@ -21,7 +21,7 @@ pub struct AttributeCheck {
 #[derive(Deserialize)]
 struct AttributeCheckFile {
     attribute: EnvironmentAttribute,
-    value: BufferedView,
+    value: BufferedValue,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,10 +54,10 @@ impl TryFrom<AttributeCheckFile> for AttributeCheck {
 
     fn try_from(file: AttributeCheckFile) -> Result<Self, AttributeCheckError> {
         let kind = info(file.attribute).kind;
-        if !accepts(kind, file.value.value()) {
+        if !accepts(kind, file.value.view().value()) {
             return Err(AttributeCheckError::ValueType(kind));
         }
-        let value = AttributeValue::read(kind, &file.value)?;
+        let value = AttributeValue::read(kind, file.value.view())?;
         Ok(AttributeCheck {
             attribute: file.attribute,
             matches_default: same_value(&default_value(file.attribute), &value),

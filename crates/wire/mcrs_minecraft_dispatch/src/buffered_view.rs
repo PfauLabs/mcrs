@@ -5,12 +5,19 @@ use crate::buffered::Buffered;
 use crate::buffered_deserializer::BufferedDeserializer;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct BufferedView {
+pub struct BufferedValue {
     value: Buffered,
     human_readable: bool,
 }
 
-impl<'de> Deserialize<'de> for BufferedView {
+impl BufferedValue {
+    #[must_use]
+    pub fn view(&self) -> BufferedView<'_> {
+        BufferedView::new(&self.value, self.human_readable)
+    }
+}
+
+impl<'de> Deserialize<'de> for BufferedValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let human_readable = deserializer.is_human_readable();
         match Buffered::deserialize(deserializer)? {
@@ -23,45 +30,47 @@ impl<'de> Deserialize<'de> for BufferedView {
     }
 }
 
-impl BufferedView {
-    pub fn text(value: Buffered) -> Self {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BufferedView<'a> {
+    value: &'a Buffered,
+    human_readable: bool,
+}
+
+impl<'a> BufferedView<'a> {
+    pub(crate) fn new(value: &'a Buffered, human_readable: bool) -> Self {
         Self {
             value,
-            human_readable: true,
+            human_readable,
         }
     }
 
-    pub fn binary(value: Buffered) -> Self {
-        Self {
-            value,
-            human_readable: false,
-        }
+    #[must_use]
+    pub fn text(value: &'a Buffered) -> Self {
+        Self::new(value, true)
     }
 
-    fn part(&self, value: &Buffered) -> Self {
-        Self {
-            value: value.clone(),
-            human_readable: self.human_readable,
-        }
+    #[must_use]
+    pub fn value(self) -> &'a Buffered {
+        self.value
     }
 
-    pub fn value(&self) -> &Buffered {
-        &self.value
-    }
-
-    pub fn is_human_readable(&self) -> bool {
+    #[must_use]
+    pub fn is_human_readable(self) -> bool {
         self.human_readable
     }
 
-    pub fn deserializer(&self) -> BufferedDeserializer<value::Error> {
+    #[must_use]
+    pub fn deserializer(self) -> BufferedDeserializer<value::Error> {
         BufferedDeserializer::new(self.value.clone(), self.human_readable)
     }
 
-    pub fn is_map(&self) -> bool {
+    #[must_use]
+    pub fn is_map(self) -> bool {
         matches!(self.value, Buffered::Map(_))
     }
 
-    pub fn get(&self, name: &str) -> Option<Self> {
+    #[must_use]
+    pub fn get(self, name: &str) -> Option<Self> {
         self.entries()?
             .filter(|(key, _)| *key == name)
             .last()
@@ -69,33 +78,36 @@ impl BufferedView {
             .filter(|value| !matches!(value.value, Buffered::Unit | Buffered::Absent))
     }
 
-    pub fn entries(&self) -> Option<impl Iterator<Item = (&str, Self)>> {
-        let Buffered::Map(entries) = &self.value else {
+    #[must_use]
+    pub fn entries(self) -> Option<impl Iterator<Item = (&'a str, Self)>> {
+        let Buffered::Map(entries) = self.value else {
             return None;
         };
-        Some(entries.iter().filter_map(|(key, value)| match key {
-            Buffered::Str(key) => Some((key.as_str(), self.part(value))),
+        Some(entries.iter().filter_map(move |(key, value)| match key {
+            Buffered::Str(key) => Some((key.as_str(), Self { value, ..self })),
             _ => None,
         }))
     }
 
-    pub fn items(&self) -> Option<impl ExactSizeIterator<Item = Self>> {
-        let Buffered::Seq(items) = &self.value else {
+    #[must_use]
+    pub fn items(self) -> Option<impl ExactSizeIterator<Item = Self>> {
+        let Buffered::Seq(items) = self.value else {
             return None;
         };
-        Some(items.iter().map(|item| self.part(item)))
+        Some(items.iter().map(move |value| Self { value, ..self }))
     }
 
-    pub fn as_str(&self) -> Option<&str> {
-        match &self.value {
+    #[must_use]
+    pub fn as_str(self) -> Option<&'a str> {
+        match self.value {
             Buffered::Str(text) => Some(text),
             _ => None,
         }
     }
 
-    pub fn integer(&self) -> Option<i64> {
-        match self.value {
-            Buffered::Bool(value) => Some(i64::from(value)),
+    #[must_use]
+    pub fn integer(self) -> Option<i64> {
+        match *self.value {
             Buffered::I8(value) => Some(i64::from(value)),
             Buffered::I16(value) => Some(i64::from(value)),
             Buffered::I32(value) => Some(i64::from(value)),

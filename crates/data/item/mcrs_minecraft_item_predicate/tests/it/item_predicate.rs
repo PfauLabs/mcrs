@@ -1,6 +1,6 @@
 use std::num::NonZeroU8;
 
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -52,9 +52,9 @@ fn stack(name: &str, count: u8) -> ItemStack {
 }
 
 pub(crate) fn bake(json: &str) -> BakedItemPredicate {
-    let saved: BufferedView =
+    let saved: BufferedValue =
         serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    BakedItemPredicate::read(&saved, &RegistryLookup, registries())
+    BakedItemPredicate::read(saved.view(), &RegistryLookup, registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
 }
 

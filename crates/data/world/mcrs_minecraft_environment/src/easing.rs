@@ -262,7 +262,7 @@ impl Easing {
         }
     }
 
-    pub(crate) fn read(source: &BufferedView) -> Result<Easing, String> {
+    pub(crate) fn read(source: BufferedView<'_>) -> Result<Easing, String> {
         if let Some(name) = source.as_str() {
             return NamedEasing::ALL
                 .into_iter()
@@ -274,7 +274,7 @@ impl Easing {
             return Err("expected an easing name or `cubic_bezier`".to_owned());
         }
         let curve = source.get("cubic_bezier");
-        let Some(mut points) = curve.as_ref().and_then(BufferedView::items) else {
+        let Some(mut points) = curve.and_then(BufferedView::items) else {
             return Err("expected an easing name or `cubic_bezier`".to_owned());
         };
         let (Some(x1), Some(y1), Some(x2), Some(y2), None) = (
@@ -286,7 +286,7 @@ impl Easing {
         ) else {
             return Err("`cubic_bezier` holds four numbers".to_owned());
         };
-        let number = |point: BufferedView| read_float(&point).map_err(|error| error.to_string());
+        let number = |point: BufferedView<'_>| read_float(point).map_err(|error| error.to_string());
         let curve = [number(x1)?, number(y1)?, number(x2)?, number(y2)?];
         if !(0.0..=1.0).contains(&curve[0]) || !(0.0..=1.0).contains(&curve[2]) {
             return Err("the x of a cubic Bézier control point is not in [0; 1]".to_owned());

@@ -1,10 +1,10 @@
-use mcrs_minecraft_dispatch::{Buffered, BufferedView};
+use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer, BufferedView};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_trig::wrap_degrees;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, value};
 use serde::{Serialize, Serializer};
 
 use crate::attribute_table::{HeapAttribute, PlainAttribute, info};
@@ -154,21 +154,21 @@ fn default_heap(attribute: HeapAttribute) -> AttributeValue {
     }
 }
 
-fn decode<T: DeserializeOwned>(source: &BufferedView) -> Result<T, AttributeReadError> {
+fn decode<T: DeserializeOwned>(source: BufferedView<'_>) -> Result<T, AttributeReadError> {
     let buffered = source.value().clone();
     let buffered = if source.is_human_readable() {
         narrow_numbers(buffered)
     } else {
         buffered
     };
-    T::deserialize(BufferedView::binary(buffered).deserializer())
+    T::deserialize(BufferedDeserializer::<value::Error>::new(buffered, false))
         .map_err(|error| AttributeReadError::Decode(error.to_string()))
 }
 
 fn narrow_numbers(buffered: Buffered) -> Buffered {
     match buffered {
         Buffered::U64(number) => i64::try_from(number).map_or(buffered, Buffered::I64),
-        Buffered::F64(number) => BufferedView::text(Buffered::F64(number))
+        Buffered::F64(number) => BufferedView::text(&Buffered::F64(number))
             .integer()
             .map_or(Buffered::F64(number), Buffered::I64),
         Buffered::Seq(items) => Buffered::Seq(items.into_iter().map(narrow_numbers).collect()),
@@ -182,7 +182,7 @@ fn narrow_numbers(buffered: Buffered) -> Buffered {
     }
 }
 
-fn boolean(source: &BufferedView, form: Form) -> Result<bool, AttributeReadError> {
+fn boolean(source: BufferedView<'_>, form: Form) -> Result<bool, AttributeReadError> {
     let read = match form {
         Form::File => color::byte_flag(source),
         Form::Network => color::number(source).map(Number::boolean),
@@ -190,13 +190,13 @@ fn boolean(source: &BufferedView, form: Form) -> Result<bool, AttributeReadError
     read.ok_or(AttributeReadError::Expected("a boolean"))
 }
 
-pub fn read_float(source: &BufferedView) -> Result<f32, AttributeReadError> {
+pub fn read_float(source: BufferedView<'_>) -> Result<f32, AttributeReadError> {
     color::number(source)
         .map(Number::float)
         .ok_or(AttributeReadError::Expected("a number"))
 }
 
-fn read_integer(source: &BufferedView, form: Form) -> Result<i32, AttributeReadError> {
+fn read_integer(source: BufferedView<'_>, form: Form) -> Result<i32, AttributeReadError> {
     let read = match form {
         Form::File => source.integer().and_then(|value| i32::try_from(value).ok()),
         Form::Network => color::number(source).map(Number::integer),
@@ -204,7 +204,7 @@ fn read_integer(source: &BufferedView, form: Form) -> Result<i32, AttributeReadE
     read.ok_or(AttributeReadError::Expected("an int"))
 }
 
-fn tri_state(source: &BufferedView) -> Result<TriState, AttributeReadError> {
+fn tri_state(source: BufferedView<'_>) -> Result<TriState, AttributeReadError> {
     let read = match source.as_str() {
         Some("default") => Some(TriState::Default),
         Some("true") => Some(TriState::True),
@@ -224,21 +224,21 @@ fn tri_state(source: &BufferedView) -> Result<TriState, AttributeReadError> {
 impl AttributeValue {
     pub fn read(
         kind: AttributeType,
-        source: &BufferedView,
+        source: BufferedView<'_>,
     ) -> Result<AttributeValue, AttributeReadError> {
         Self::read_in(kind, source, Form::File)
     }
 
     pub fn read_network(
         kind: AttributeType,
-        source: &BufferedView,
+        source: BufferedView<'_>,
     ) -> Result<AttributeValue, AttributeReadError> {
         Self::read_in(kind, source, Form::Network)
     }
 
     pub(crate) fn read_in(
         kind: AttributeType,
-        source: &BufferedView,
+        source: BufferedView<'_>,
         form: Form,
     ) -> Result<AttributeValue, AttributeReadError> {
         use AttributeType as T;

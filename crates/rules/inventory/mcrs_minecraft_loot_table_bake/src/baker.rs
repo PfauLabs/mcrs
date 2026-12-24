@@ -862,7 +862,12 @@ impl Baker<'_, '_> {
                 item_filter,
                 on_pass,
                 on_fail,
-            } => self.filtered(item_filter, on_pass.as_deref(), on_fail.as_deref(), path),
+            } => self.filtered(
+                item_filter.view(),
+                on_pass.as_deref(),
+                on_fail.as_deref(),
+                path,
+            ),
             ModifierKind::Discard => ModifierOp::Discard,
             ModifierKind::SetItem { item } => self.set_item(item, path),
             ModifierKind::SetDamage { damage, add } => ModifierOp::SetDamage {
@@ -1011,7 +1016,7 @@ impl Baker<'_, '_> {
 
     fn filtered(
         &mut self,
-        filter: &BufferedView,
+        filter: BufferedView<'_>,
         on_pass: Option<&ModifierFile>,
         on_fail: Option<&ModifierFile>,
         path: &str,

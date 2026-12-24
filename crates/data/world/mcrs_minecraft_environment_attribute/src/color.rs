@@ -31,7 +31,7 @@ pub(crate) enum Form {
     Network,
 }
 
-pub(crate) fn number(value: &BufferedView) -> Option<Number> {
+pub(crate) fn number(value: BufferedView<'_>) -> Option<Number> {
     match *value.value() {
         Buffered::F32(number) => Some(Number::Float(f64::from(number))),
         Buffered::F64(number) => Some(Number::Float(number)),
@@ -42,9 +42,10 @@ pub(crate) fn number(value: &BufferedView) -> Option<Number> {
     }
 }
 
-pub(crate) fn byte_flag(value: &BufferedView) -> Option<bool> {
+pub(crate) fn byte_flag(value: BufferedView<'_>) -> Option<bool> {
     let byte = match *value.value() {
         Buffered::I8(byte) => Some(i64::from(byte)),
+        Buffered::Bool(flag) if value.is_human_readable() => Some(i64::from(flag)),
         _ if value.is_human_readable() => value.integer(),
         _ => None,
     };
@@ -55,19 +56,19 @@ pub(crate) fn byte_flag(value: &BufferedView) -> Option<bool> {
     }
 }
 
-fn list_channels<const N: usize>(value: &BufferedView) -> Option<[f32; N]> {
+fn list_channels<const N: usize>(value: BufferedView<'_>) -> Option<[f32; N]> {
     let items = value.items()?;
     let mut out = [0.0; N];
     if items.len() != N {
         return None;
     }
     for (slot, item) in out.iter_mut().zip(items) {
-        *slot = number(&item)?.float();
+        *slot = number(item)?.float();
     }
     Some(out)
 }
 
-fn array_channels<const N: usize>(value: &BufferedView) -> Option<[f32; N]> {
+fn array_channels<const N: usize>(value: BufferedView<'_>) -> Option<[f32; N]> {
     let Buffered::Array(kind, payload) = value.value() else {
         return None;
     };
@@ -86,14 +87,14 @@ fn array_channels<const N: usize>(value: &BufferedView) -> Option<[f32; N]> {
     items.try_into().ok()
 }
 
-fn channels<const N: usize>(value: &BufferedView, form: Form) -> Option<[f32; N]> {
+fn channels<const N: usize>(value: BufferedView<'_>, form: Form) -> Option<[f32; N]> {
     match form {
         Form::File => list_channels(value),
         Form::Network => list_channels(value).or_else(|| array_channels(value)),
     }
 }
 
-fn packed(value: &BufferedView, form: Form) -> Option<u32> {
+fn packed(value: BufferedView<'_>, form: Form) -> Option<u32> {
     let number = match form {
         Form::File => value.integer().map(Number::Integer),
         Form::Network => number(value),
@@ -101,7 +102,10 @@ fn packed(value: &BufferedView, form: Form) -> Option<u32> {
     number.map(|number| number.integer() as u32)
 }
 
-pub(crate) fn read_rgb(value: &BufferedView, form: Form) -> Result<[f32; 3], AttributeReadError> {
+pub(crate) fn read_rgb(
+    value: BufferedView<'_>,
+    form: Form,
+) -> Result<[f32; 3], AttributeReadError> {
     let read = match value.as_str() {
         Some(text) => hex_rgb(text),
         None => packed(value, form)
@@ -113,7 +117,10 @@ pub(crate) fn read_rgb(value: &BufferedView, form: Form) -> Result<[f32; 3], Att
     ))
 }
 
-pub(crate) fn read_argb(value: &BufferedView, form: Form) -> Result<[f32; 4], AttributeReadError> {
+pub(crate) fn read_argb(
+    value: BufferedView<'_>,
+    form: Form,
+) -> Result<[f32; 4], AttributeReadError> {
     let read = match value.as_str() {
         Some(text) => hex_argb(text),
         None => packed(value, form)

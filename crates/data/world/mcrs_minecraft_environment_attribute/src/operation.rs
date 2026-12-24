@@ -78,8 +78,8 @@ impl From<PlainArgument> for Argument {
     }
 }
 
-fn unit(name: &'static str, source: Option<BufferedView>) -> Result<f32, AttributeReadError> {
-    let value = read_float(&source.ok_or(AttributeReadError::Missing(name))?)?;
+fn unit(name: &'static str, source: Option<BufferedView<'_>>) -> Result<f32, AttributeReadError> {
+    let value = read_float(source.ok_or(AttributeReadError::Missing(name))?)?;
     if Bounds::UNIT.contains(value) {
         Ok(value)
     } else {
@@ -228,7 +228,7 @@ impl Argument {
 
     pub(crate) fn read_in(
         kind: ArgumentKind,
-        source: &BufferedView,
+        source: BufferedView<'_>,
         form: Form,
     ) -> Result<Argument, AttributeReadError> {
         match kind {
@@ -237,7 +237,7 @@ impl Argument {
             }
             ArgumentKind::FloatBlend if source.is_map() => {
                 let value = read_float(
-                    &source
+                    source
                         .get("value")
                         .ok_or(AttributeReadError::Missing("value"))?,
                 )?;

@@ -40,7 +40,7 @@ pub struct BakedItemPredicate {
 
 impl BakedItemPredicate {
     pub fn read<L: NameLookup>(
-        saved: &BufferedView,
+        saved: BufferedView<'_>,
         names: &L,
         registries: &Registries,
     ) -> Result<Self, ItemPredicateIssue> {
@@ -116,11 +116,11 @@ impl BakedItemPredicate {
 }
 
 fn exact_components<L: NameLookup>(
-    saved: &BufferedView,
+    saved: BufferedView<'_>,
     names: &L,
 ) -> Result<Box<[ExactComponent]>, ItemPredicateIssue> {
     let predicate = saved.get("components");
-    let Some(components) = predicate.as_ref().and_then(BufferedView::entries) else {
+    let Some(components) = predicate.and_then(BufferedView::entries) else {
         return Ok(Box::default());
     };
     components
