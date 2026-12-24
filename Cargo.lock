@@ -10090,7 +10090,6 @@ dependencies = [
  "criterion",
  "glam",
  "mcrs_minecraft_core",
- "mcrs_minecraft_move_report",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_wire",
 ]

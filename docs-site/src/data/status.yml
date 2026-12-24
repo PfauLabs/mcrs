@@ -136,11 +136,11 @@
     en: "Entity physics handles collisions, and the server and client share the player movement kernel."
     ru: "Физика сущностей учитывает коллизии; сервер и клиент используют общее ядро движения игрока."
   works:
-    en: "Physics kernel with collisions and impulses, a movement check for players, comparison with recordings of the vanilla client. Results do not depend on the thread count. The client moves the local player with the same movement kernel, and a public kernel selects the pose of a player. Teleport confirmation follows its specification, and scripted-client tests check it."
-    ru: "Ядро физики с коллизиями и импульсами, проверка движения игрока, сверка с записями ванильного клиента. Результат не зависит от числа потоков. Клиент двигает локального игрока тем же ядром движения, а позу игрока выбирает публичное ядро. Подтверждение телепорта работает по спецификации, его проверяют тесты со скриптовым клиентом."
+    en: "Physics kernel with collisions and impulses, a check of the form and the order of the movement packets of a player, comparison with recordings of the vanilla client. Results do not depend on the thread count. The client moves the local player with the same movement kernel, and a public kernel selects the pose of a player. Teleport confirmation follows its specification, and scripted-client tests check it."
+    ru: "Ядро физики с коллизиями и импульсами, проверка формы и порядка пакетов движения игрока, сверка с записями ванильного клиента. Результат не зависит от числа потоков. Клиент двигает локального игрока тем же ядром движения, а позу игрока выбирает публичное ядро. Подтверждение телепорта работает по спецификации, его проверяют тесты со скриптовым клиентом."
   missing:
-    en: "The teleport confirmation spec still has open questions about Bedrock clients."
-    ru: "В спецификации подтверждения телепорта остались открытые вопросы про клиентов Bedrock."
+    en: "The server does not check the speed, the collisions or the flight of a player. The teleport confirmation spec still has open questions about Bedrock clients."
+    ru: "Сервер не проверяет скорость, столкновения и полет игрока. В спецификации подтверждения телепорта остались открытые вопросы про клиентов Bedrock."
   state: works
   issues: [85, 623]
   evidence: "cargo nextest run -p mcrs_minecraft_engine_physics -p mcrs_minecraft_server tick_determinism"

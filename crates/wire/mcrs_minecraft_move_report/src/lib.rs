@@ -1,5 +1,5 @@
 #![no_std]
 
-mod serverbound;
+mod client_move;
 
-pub use serverbound::{Move, Serverbound};
+pub use client_move::Move;

@@ -39,7 +39,9 @@ The vanilla server sends no `ping`, and it ignores each `pong`.
    changes and the tick rate check are deleted. Each report without a reader is deleted too: the
    report of MVC-CHK-020 for a second move, the report rows of MVC-CHK-023, the silent ticks of
    MVC-TICK-004 and the unknown answer of MVC-LAT-011. The rules stay in the specification. Their
-   code returns in the pull request of the first check that reads it.
+   code returns in the pull request of the first check that reads it. The guard no longer
+   drops a `player_input` that comes before the client has loaded. A handler of that packet reads
+   `UnloadedClient` itself, as the handler of the shift key does.
 2. **There are three levels of checks.** No switch turns "the anticheat" on or off.
 
    | Level | Content | Play pings | Presence |
@@ -55,8 +57,8 @@ The vanilla server sends no `ping`, and it ignores each `pong`.
    check has no record and no ping.
 4. **`MoveGuard` is mandatory for each connection.** It holds the rules for the packets of one client
    tick (`docs/lag-compensation.md`). The reader of the connection owns it, because it needs only the
-   packets of that connection. The login of the server starts it, so no plugin can remove these
-   rules.
+   packets of that connection. Each reader of a server connection has it from the start, so no
+   plugin can remove these rules, and no packet of the play state passes before them.
 5. **A `pong` is an ordinary packet.** The bridge raises it as each other packet.
 
 ## Rules for the client knowledge

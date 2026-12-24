@@ -232,7 +232,6 @@ fn finish(
         .writer(buffers)
         .write_packet(&ClientboundFinishConfiguration);
     con.raw.send_written();
-    con.raw.check_play_moves();
     step.set_if_neq(ConfigurationStep::Finishing);
 }
 

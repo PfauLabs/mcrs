@@ -4,8 +4,6 @@ use mcrs_minecraft_protocol::table::game_serverbound::NAMES;
 use mcrs_minecraft_protocol::table::row_of;
 use mcrs_minecraft_wire::{Decode, VarInt};
 
-use mcrs_minecraft_move_report::{Move, Serverbound};
-
 use crate::Disconnect;
 
 const fn id(name: &str) -> i32 {
@@ -31,6 +29,12 @@ const PLAYER_LOADED: i32 = id("player_loaded");
 const PONG: i32 = id("pong");
 
 const LAST_PLAYER_ACTION: i32 = 6;
+
+pub(crate) enum Serverbound {
+    Move { positioned: bool },
+    ClientTickEnd,
+    Other,
+}
 
 fn check_pose(position: Option<DVec3>, look: Option<Look>) -> Result<(), Disconnect> {
     if position.is_some_and(|position| !position.is_finite())
@@ -147,15 +151,12 @@ impl Fields<'_> {
         position: Option<DVec3>,
         look: Option<Look>,
     ) -> Result<Serverbound, Disconnect> {
-        let flags = self.byte()?;
+        self.byte()?;
         self.end()?;
         check_pose(position, look)?;
-        Ok(Serverbound::Move(Move {
-            position,
-            look,
-            on_ground: flags & 0x01 != 0,
-            horizontal_collision: flags & 0x02 != 0,
-        }))
+        Ok(Serverbound::Move {
+            positioned: position.is_some(),
+        })
     }
 }
 

@@ -1,13 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Serverbound {
-    Move(Move),
-    ClientTickEnd,
-    Other,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Move {
     pub position: Option<DVec3>,

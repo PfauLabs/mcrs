@@ -28,7 +28,11 @@ impl Plugin for BridgePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BridgeTelemetry>();
         app.add_message::<OutboundPlayerPacket>();
-        app.register_required_components::<ServerSideConnection, OutboundQueue>();
+        if let Err(error) =
+            app.try_register_required_components::<ServerSideConnection, OutboundQueue>()
+        {
+            tracing::error!("a connection does not require its outbound queue: {error}");
+        }
         app.add_observer(measure_latency::<configuration::ServerboundKeepAlive>);
         app.add_observer(measure_latency::<game::ServerboundKeepAlive>);
 

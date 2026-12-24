@@ -589,7 +589,7 @@ struct InboundState {
     compression: CompressionThreshold,
     compression_after: Option<(i32, CompressionThreshold)>,
     client_state: Option<ConnectionState>,
-    move_guard: Option<MoveGuard>,
+    move_guard: MoveGuard,
     cipher: Option<StreamDecryptor>,
     cipher_after: Option<(i32, StreamKey)>,
     hold_after: Option<i32>,
@@ -602,7 +602,7 @@ impl InboundState {
             compression,
             compression_after: None,
             client_state,
-            move_guard: None,
+            move_guard: MoveGuard::default(),
             cipher: None,
             cipher_after: None,
             hold_after: None,
@@ -641,9 +641,6 @@ impl InboundState {
                 packet_id,
                 threshold,
             } => self.compression_after = Some((packet_id, threshold)),
-            InboundSwitch::CheckPlay => {
-                self.move_guard.get_or_insert_default();
-            }
             InboundSwitch::Cipher(key) => self.start_cipher(&key, raw),
             InboundSwitch::Resume(cipher) => self.cipher = Some(*cipher),
             InboundSwitch::CipherAfter { packet_id, key } => {
@@ -674,15 +671,14 @@ impl InboundState {
     }
 
     fn judge(&mut self, frame_id: i32, body: &[u8]) -> Option<Verdict> {
-        let in_play = self.client_state == Some(ConnectionState::Game);
-        let verdict = self
-            .move_guard
-            .as_mut()
-            .filter(|_| in_play)
-            .map(|guard| guard.check(frame_id, body));
+        let verdict = (self.client_state == Some(ConnectionState::Game))
+            .then(|| self.move_guard.check(frame_id, body));
         self.client_state = self
             .client_state
             .map(|state| client_state_after(state, frame_id));
+        if self.client_state != Some(ConnectionState::Game) {
+            self.move_guard = MoveGuard::default();
+        }
         verdict
     }
 
@@ -972,7 +968,6 @@ enum InboundSwitch {
         packet_id: i32,
         threshold: CompressionThreshold,
     },
-    CheckPlay,
     Cipher(StreamKey),
     Resume(Box<StreamDecryptor>),
     CipherAfter {
@@ -1187,12 +1182,6 @@ impl<T: FrameTransform> RawConnection<T> {
                     }
                 }
             }
-        }
-    }
-
-    pub fn check_play_moves(&mut self) {
-        if let Some(switches) = &self.play_switch {
-            let _ = switches.send(InboundSwitch::CheckPlay);
         }
     }
 
@@ -2293,7 +2282,6 @@ mod tests {
         runtime.block_on(async {
             let (mut connection, mut peer) = loopback(v26_3()).await;
             connection.finish_login(steve(), Uuid::nil());
-            connection.check_play_moves();
             let wire = [
                 frame(ServerboundLoginAcknowledged::ID, &[]),
                 frame(move_player_pos, &not_finite),

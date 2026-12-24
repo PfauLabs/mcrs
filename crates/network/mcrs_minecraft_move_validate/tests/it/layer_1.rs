@@ -19,6 +19,13 @@ fn a_second_move_in_one_client_tick_is_dropped_and_a_second_position_disconnects
             position,
             Verdict::Disconnect(Disconnect::InvalidPlayerMovement),
         ),
+        (tick_end, Verdict::Forward),
+        (rotation, Verdict::Forward),
+        (position, Verdict::Drop),
+        (
+            position,
+            Verdict::Disconnect(Disconnect::InvalidPlayerMovement),
+        ),
     ]
     .into_iter()
     .enumerate()

@@ -15,8 +15,9 @@ packet to the guard in stream order, after the frame decode:
 - A second position disconnects the client (MVC-VAN-003).
 - The guard refuses another second move packet, and the bridge drops it.
 
-The verdict travels in `ReceivedPacket`, and the bridge applies it. The login starts the guard with
-`check_play_moves` when it finishes the configuration.
+The verdict travels in `ReceivedPacket`, and the bridge applies it. The reader of a
+server connection has the guard from the start, and the guard starts again when the client leaves
+the play state.
 
 ## 2. The order of packets
 
