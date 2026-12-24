@@ -147,6 +147,7 @@ pub enum EntityKind {
     },
 }
 
+#[data_value]
 #[derive(Deserialize)]
 struct EntityTag {
     #[serde(rename = "Rotation", default)]

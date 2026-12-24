@@ -12,7 +12,6 @@ use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttri
 use mcrs_minecraft_location_predicate::LocationPredicate;
 use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_nbt_path::NbtPath;
-use mcrs_minecraft_nbt_serde::{nbt_flag, optional_flag};
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -107,9 +106,7 @@ pub(crate) enum ConditionShape {
     },
     #[serde(rename = "minecraft:weather_check", alias = "weather_check")]
     WeatherCheck {
-        #[serde(default, deserialize_with = "optional_flag")]
         raining: Option<bool>,
-        #[serde(default, deserialize_with = "optional_flag")]
         thundering: Option<bool>,
     },
     #[serde(rename = "minecraft:time_check", alias = "time_check")]
@@ -133,7 +130,6 @@ pub(crate) enum ConditionShape {
         alias = "enchantment_active_check"
     )]
     EnchantmentActiveCheck {
-        #[serde(deserialize_with = "nbt_flag")]
         active: bool,
     },
     #[serde(
@@ -156,6 +152,7 @@ mcrs_minecraft_registries::resolve_as_is!(IntProviderFile);
 
 type Int = IntProviderFile;
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub(crate) enum TypedInt {
@@ -241,6 +238,7 @@ mcrs_minecraft_registries::resolve_as_is!(FloatProviderFile);
 
 type Float = FloatProviderFile;
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub(crate) enum TypedFloat {
@@ -446,6 +444,7 @@ impl<'de, P: Deserialize<'de>> Deserialize<'de> for DistributionFile<P> {
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub(crate) enum ScoreTargetFile {
@@ -453,6 +452,7 @@ pub(crate) enum ScoreTargetFile {
     Typed(TypedScoreTarget),
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub(crate) enum TypedScoreTarget {
@@ -462,6 +462,7 @@ pub(crate) enum TypedScoreTarget {
     Context { target: EntityTarget },
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SetFile<T> {

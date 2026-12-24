@@ -116,6 +116,7 @@ pub enum EntryKind {
     },
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SlotSourceFile {

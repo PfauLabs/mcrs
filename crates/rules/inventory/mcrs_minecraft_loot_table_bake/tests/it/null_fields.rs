@@ -82,6 +82,31 @@ fn the_examples_of_reg_fld_011_load_as_the_table_says() {
             r#"{{"type":"set_components","components":{components}}}"#
         ));
     }
+
+    loads::<ModifierFile>(
+        r#"{"type":"apply_bonus","enchantment":"fortune","formula":"ore_drops","parameters":null}"#,
+        r#"{"type":"apply_bonus","enchantment":"fortune","formula":"ore_drops"}"#,
+    );
+    loads::<ConditionFile>(
+        r#"{"type":"weather_check","raining":null,"thundering":true}"#,
+        r#"{"type":"weather_check","thundering":true}"#,
+    );
+}
+
+#[test]
+fn a_whole_float_of_a_loot_file_reads_as_an_integer() {
+    loads::<ModifierFile>(
+        r#"{"type":"apply_bonus","enchantment":"fortune","formula":"uniform_bonus_count","parameters":{"bonusMultiplier":1.0}}"#,
+        r#"{"type":"apply_bonus","enchantment":"fortune","formula":"uniform_bonus_count","parameters":{"bonusMultiplier":1}}"#,
+    );
+    loads::<ModifierFile>(
+        r#"{"type":"limit_count","limit":3.0}"#,
+        r#"{"type":"limit_count","limit":3}"#,
+    );
+    loads::<ModifierFile>(
+        r#"{"type":"set_count","count":{"type":"weighted_list","distribution":[{"data":2,"weight":1.0}]}}"#,
+        r#"{"type":"set_count","count":{"type":"weighted_list","distribution":[{"data":2,"weight":1}]}}"#,
+    );
 }
 
 #[test]
