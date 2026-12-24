@@ -86,28 +86,28 @@ impl<'de, I: TextSerde> Deserialize<'de> for ClickEvent<I> {
             payload: Option<NbtTag>,
         }
 
-        let (action, compound) = tagged_compound(d, field_name::ACTION)?;
+        let (action, fields) = tagged_compound(d, field_name::ACTION)?;
         Ok(match action.as_str() {
             "open_url" => ClickEvent::OpenUrl {
-                url: variant::<D, Url>(compound)?.url.into(),
+                url: variant::<D, Url>(fields)?.url.into(),
             },
             "run_command" => ClickEvent::RunCommand {
-                command: variant::<D, Command>(compound)?.command.into(),
+                command: variant::<D, Command>(fields)?.command.into(),
             },
             "suggest_command" => ClickEvent::SuggestCommand {
-                command: variant::<D, Command>(compound)?.command.into(),
+                command: variant::<D, Command>(fields)?.command.into(),
             },
             field_name::SHOW_DIALOG => ClickEvent::ShowDialog {
-                dialog: variant::<D, Dialog<I>>(compound)?.dialog,
+                dialog: variant::<D, Dialog<I>>(fields)?.dialog,
             },
             "change_page" => ClickEvent::ChangePage {
-                page: variant::<D, Page>(compound)?.page,
+                page: variant::<D, Page>(fields)?.page,
             },
             "copy_to_clipboard" => ClickEvent::CopyToClipboard {
-                value: variant::<D, Value>(compound)?.value.into(),
+                value: variant::<D, Value>(fields)?.value.into(),
             },
             "custom" => {
-                let Custom { id, payload } = variant::<D, Custom>(compound)?;
+                let Custom { id, payload } = variant::<D, Custom>(fields)?;
                 ClickEvent::Custom { id, payload }
             }
             other => {

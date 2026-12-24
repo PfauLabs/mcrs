@@ -1,29 +1,21 @@
 use crate::field_name;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_dispatch::{Buffered, BufferedFields};
 use serde::{Deserialize, Deserializer, de};
 
 pub(crate) fn tagged_compound<'de, D: Deserializer<'de>>(
     d: D,
     tag: &str,
-) -> Result<(String, NbtCompound), D::Error> {
-    let mut compound = NbtCompound::deserialize(d)?;
-    let Some((_, value)) = compound
-        .child_tags
-        .extract_if(.., |(key, _)| key == tag)
-        .next()
-    else {
-        return Err(de::Error::missing_field(field_name::ACTION));
-    };
-    match value {
-        NbtTag::String(name) => Ok((name, compound)),
-        _ => Err(de::Error::custom(format_args!("'{tag}' is not a string"))),
+) -> Result<(String, BufferedFields), D::Error> {
+    let mut fields = BufferedFields::deserialize(d)?;
+    match fields.take(tag) {
+        Some(Buffered::Str(name)) => Ok((name, fields)),
+        Some(_) => Err(de::Error::custom(format_args!("'{tag}' is not a string"))),
+        None => Err(de::Error::missing_field(field_name::ACTION)),
     }
 }
 
 pub(crate) fn variant<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    compound: NbtCompound,
+    fields: BufferedFields,
 ) -> Result<T, D::Error> {
-    from_tag(NbtTag::Compound(compound)).map_err(de::Error::custom)
+    T::deserialize(fields.into_deserializer())
 }
