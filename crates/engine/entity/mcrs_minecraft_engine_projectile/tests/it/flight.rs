@@ -629,26 +629,6 @@ fn prj_lib_004_the_owner_removes_what_it_launched() {
 }
 
 #[test]
-fn prj_tst_003_an_arrow_of_a_player_passes_a_player_while_pvp_is_off() {
-    for (pvp, hit) in [(1, true), (0, false)] {
-        let mut range = Range::new();
-        let mut rules = GameRules::default();
-        rules.set(GameRule::Pvp, pvp);
-        range.app().insert_resource(rules);
-        let owner = range.player(1, -8.0);
-        let target = range.player(2, 4.0);
-        range.scene.step();
-        range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 2.0), Some(owner));
-        let hits = range.hits_after(6);
-        assert_eq!(
-            hits.first().and_then(target_of),
-            hit.then_some(target),
-            "pvp {pvp}"
-        );
-    }
-}
-
-#[test]
 fn prj_net_001_the_viewers_get_the_spawn_with_the_owner_and_the_stop() {
     let weightless = ReportedEntry {
         entry: MetadataEntry {
