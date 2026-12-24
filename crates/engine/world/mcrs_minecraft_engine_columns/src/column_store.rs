@@ -51,7 +51,7 @@ impl DecodedBytes {
 
 const SUPPLY_REPORT_PASSES: u64 = 20;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 struct SupplyTally {
     passes: u64,
     store_answers: u64,
@@ -380,7 +380,8 @@ impl ColumnStoreLink {
         self.supply.arrived_bytes_max = self.supply.arrived_bytes_max.max(self.arrived_bytes);
     }
 
-    pub(crate) fn has_arrived(&self) -> bool {
+    #[must_use]
+    pub fn has_arrived(&self) -> bool {
         !self.answers.is_empty()
     }
 
@@ -508,6 +509,10 @@ impl ColumnStoreLink {
 
     pub(crate) fn note_landed(&mut self) {
         self.supply.landed_in_pass = self.supply.landed_in_pass.saturating_add(1);
+    }
+
+    pub(crate) fn has_open_supply(&self) -> bool {
+        !self.is_idle() || self.supply != SupplyTally::default()
     }
 
     pub(crate) fn close_supply_pass(&mut self) {

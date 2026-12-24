@@ -26,8 +26,8 @@ pub use column_store::{
     ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput, Delivery, ViewedColumn,
 };
 pub use column_store_plugin::{
-    ColdStageLandSet, ColumnProductionSet, ColumnSaveSet, ColumnStorePlugin, ColumnStreamSet,
-    StoredColumnLandSet,
+    ColdStageLandSet, ColumnLanding, ColumnProductionSet, ColumnSaveSet, ColumnStorePlugin,
+    ColumnStreamSet,
 };
 pub use column_unproduced::ColumnUnproduced;
 pub use heightmap::{
@@ -37,4 +37,4 @@ pub use heightmap::{
 pub use scheduled_ticks::ScheduledTicks;
 pub use section_edits::SectionEdits;
 pub use stored_column::{ColumnRecord, ColumnStructures};
-pub use stored_columns_landing::{PendingColumnFacts, TakenFromStore};
+pub use stored_columns_landing::{LandingPace, PendingColumnFacts, TakenFromStore};

@@ -6489,6 +6489,7 @@ dependencies = [
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",
  "mcrs_minecraft_command",
  "mcrs_minecraft_core",
@@ -6623,7 +6624,6 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
- "bevy_platform",
  "mcrs_engine_cell",
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",

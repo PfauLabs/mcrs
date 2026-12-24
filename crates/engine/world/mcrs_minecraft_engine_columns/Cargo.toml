@@ -14,7 +14,6 @@ workspace = true
 mcrs_minecraft_chunk_key.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-bevy_platform.workspace = true
 mcrs_engine_cell = { workspace = true, features = ["bevy"] }
 mcrs_engine_store.workspace = true
 mcrs_minecraft_anvil.workspace = true

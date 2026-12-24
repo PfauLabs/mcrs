@@ -5,7 +5,6 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
     Commands, Component, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
-use bevy_platform::time::Instant;
 use mcrs_engine_store::{ChunkVersion, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_engine_bus::WallClock;
@@ -32,61 +31,46 @@ use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
 #[component(storage = "SparseSet")]
 pub struct TakenFromStore;
 
-const LANDING_TARGET: Duration = Duration::from_millis(10);
-const FIRST_NANOS_PER_UNIT: u64 = 7_000;
+const LANDING_TARGET: Duration = Duration::from_millis(7);
+const FIRST_NANOS_PER_UNIT: u64 = 5_000;
 const MIN_LANDING_UNITS: u64 = 64;
 const MAX_LANDING_UNITS: u64 = 1 << 20;
 const AVERAGE_WEIGHT: u64 = 4;
 
 #[derive(Resource, Debug)]
-pub(crate) struct LandingPace {
-    target_nanos: u64,
+pub struct LandingPace {
     nanos_per_unit: u64,
-    budget: u64,
     landed: u64,
-    started: Option<Instant>,
 }
 
 impl Default for LandingPace {
     fn default() -> Self {
-        Self::new(LANDING_TARGET)
+        Self {
+            nanos_per_unit: FIRST_NANOS_PER_UNIT,
+            landed: 0,
+        }
     }
 }
 
 impl LandingPace {
-    pub(crate) fn new(target: Duration) -> Self {
-        let mut pace = Self {
-            target_nanos: nanos(target),
-            nanos_per_unit: FIRST_NANOS_PER_UNIT,
-            budget: 0,
-            landed: 0,
-            started: None,
-        };
-        pace.budget = pace.units();
-        pace
+    fn budget(&self) -> u64 {
+        nanos(LANDING_TARGET)
+            .checked_div(self.nanos_per_unit)
+            .unwrap_or(MAX_LANDING_UNITS)
+            .clamp(MIN_LANDING_UNITS, MAX_LANDING_UNITS)
     }
 
-    fn units(&self) -> u64 {
-        (self.target_nanos / self.nanos_per_unit.max(1)).clamp(MIN_LANDING_UNITS, MAX_LANDING_UNITS)
+    fn note_landed(&mut self, units: u64) {
+        self.landed = units;
     }
 
-    fn start(&mut self, now: Instant) {
-        self.started = Some(now);
-    }
-
-    fn add_landed(&mut self, units: u64) {
-        self.landed = self.landed.saturating_add(units);
-    }
-
-    fn record(&mut self, elapsed: Duration) {
+    pub fn record(&mut self, elapsed: Duration) {
         let landed = core::mem::take(&mut self.landed);
-        if landed == 0 {
+        let Some(sample) = nanos(elapsed).checked_div(landed) else {
             return;
-        }
-        let sample = nanos(elapsed) / landed;
+        };
         self.nanos_per_unit = (self.nanos_per_unit - self.nanos_per_unit / AVERAGE_WEIGHT)
             .saturating_add(sample / AVERAGE_WEIGHT);
-        self.budget = self.units();
     }
 }
 
@@ -96,34 +80,6 @@ fn nanos(duration: Duration) -> u64 {
 
 pub(crate) fn landing_waits(store: Res<ColumnStoreLink>) -> bool {
     store.has_arrived()
-}
-
-pub(crate) fn landing_clock_runs(pace: Res<LandingPace>) -> bool {
-    pace.started.is_some()
-}
-
-#[cfg_attr(
-    all(mcrs_lint, not(target_family = "wasm")),
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the landing budget is calibrated from the measured landing time of earlier ticks, the one clock input that RFD 71 accepts; the landing loop reads no clock"
-    )
-)]
-pub(crate) fn start_landing_clock(mut pace: ResMut<LandingPace>) {
-    pace.start(Instant::now());
-}
-
-#[cfg_attr(
-    all(mcrs_lint, not(target_family = "wasm")),
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the landing budget is calibrated from the measured landing time of earlier ticks, the one clock input that RFD 71 accepts; the landing loop reads no clock"
-    )
-)]
-pub(crate) fn measure_landing(mut pace: ResMut<LandingPace>) {
-    if let Some(started) = pace.started.take() {
-        pace.record(Instant::now().saturating_duration_since(started));
-    }
 }
 
 #[derive(Resource, Default, Debug)]
@@ -207,11 +163,11 @@ pub(crate) fn land_stored_columns(
     let (dim, section_index, simulation) = dim.into_inner();
     let section_index = section_index.into_inner();
     let units = store.take_landing(
-        pace.budget,
+        pace.budget(),
         |column| production.view_distance(column),
         &mut answers,
     );
-    pace.add_landed(units);
+    pace.note_landed(units);
     for arrived in answers.drain(..) {
         let Some((column, found)) = read_arrived(&mut store, &production, &mut stages, arrived)
         else {
@@ -293,6 +249,13 @@ pub(crate) fn land_stored_columns(
             store.push_fetched(column, Ok(chunk));
         }
     }
+}
+
+pub(crate) fn supply_is_open(store: Res<ColumnStoreLink>) -> bool {
+    store.has_open_supply()
+}
+
+pub(crate) fn close_supply_pass(mut store: ResMut<ColumnStoreLink>) {
     store.close_supply_pass();
 }
 
@@ -1067,6 +1030,7 @@ pub(crate) mod tests {
                 held_while_over += 1;
             }
             world.run_system_once(land_stored_columns).unwrap();
+            world.run_system_once(close_supply_pass).unwrap();
         }
 
         assert!(held_while_over > 0, "the budget never held a Get");
@@ -1110,7 +1074,10 @@ pub(crate) mod tests {
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
-        world.insert_resource(LandingPace::new(Duration::ZERO));
+        world.insert_resource(LandingPace {
+            nanos_per_unit: nanos(LANDING_TARGET),
+            ..LandingPace::default()
+        });
         let dim = world.spawn_empty().id();
         let mut index = SectionIndex::new();
         let sections: Vec<Entity> = (0..COLUMNS)
@@ -1254,5 +1221,26 @@ pub(crate) mod tests {
             production.holds(column),
             "the view waits for the column of the dimension"
         );
+    }
+
+    #[test]
+    fn the_measured_cost_of_a_unit_sets_the_landing_budget() {
+        for (nanos_per_unit, landed, elapsed, next) in [
+            (8_000, 1_000, Duration::from_millis(8), 875),
+            (8_000, 1_000, Duration::from_millis(16), 700),
+            (8_000, 1_000, Duration::from_millis(4), 1_000),
+            (8_000, 0, Duration::from_secs(1), 875),
+            (8_000, 1, Duration::MAX, MIN_LANDING_UNITS),
+            (4, 1_000, Duration::ZERO, MAX_LANDING_UNITS),
+        ] {
+            let mut pace = LandingPace {
+                nanos_per_unit,
+                landed,
+            };
+            pace.record(elapsed);
+            assert_eq!(pace.budget(), next, "{landed} units in {elapsed:?}");
+            pace.record(Duration::MAX);
+            assert_eq!(pace.budget(), next, "one landing sets the budget once");
+        }
     }
 }

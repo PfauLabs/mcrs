@@ -224,8 +224,8 @@ The maintainer decided these points on 2026-12-16.
    migration step 7 are decided but not built in the branch. Section "5. Light" gives the reason.
 4. **The build defaults change.** Section "Build defaults" gives the change and its
    measurements. The benchmark builds the default release profile.
-5. **The landing budget is in units of cost.** A system sets it once for each tick from the
-   measured landing time of earlier ticks. The landing loop reads no clock.
+5. **The landing budget is in units of cost.** The driver of the cell sets it from the
+   measured landing time of earlier ticks. No system reads a clock for it.
 6. **The process has one set of compute threads.** Generation, light and the store encoder are
    tasks of one pool with the CPU count minus one threads. A pool task does not start a nested
    parallel iterator. The unit of parallel work is a task. Section "7. One compute pool" records
@@ -287,7 +287,8 @@ Proposed. Each value has one owner, as the rules of `bevy-ecs` ask.
 | The bytes of the staging store | derived; reported on the supply line, bounded by no budget | the generator | at each report |
 | The bytes that a cell has not landed | materialized sum | the cell | on each arrival and landing |
 | An arrived column that waits for landing | temporal fact | the cell | when it lands |
-| The landing time of one unit of cost, as a moving average | materialized from the measured landing time of earlier ticks | the cell (`LandingPace`) | on each tick that lands a unit |
+| The landing time of one unit of cost, as a moving average | materialized from the measured landing time of earlier ticks | the cell (`LandingPace`) | when the driver records a landing |
+| The units of cost that the landing of the tick took | temporal fact | the cell (`LandingPace`) | when the driver records the landing |
 
 ### 1. Interest: a Get with a conditional want
 
@@ -511,15 +512,22 @@ the throughput.
   then the order of arrival. The rest wait for the next tick. The writes and their order do not
   depend on the threads; only the tick of a column does. This is choice 3 of
   `docs/minecraft-bevy-sharding-architecture.md`, section 18, which generation uses now.
+- The landing is a schedule of its own, `ColumnLanding`. The driver of the cell runs it at the start
+  of the tick, before the other schedules. Thus the results of generation and of the disk apply at
+  the start of a tick. A paused or frozen dimension also lands its columns. When no column has
+  arrived, the driver does not run the schedule and does not read the clock.
+- An app that runs the main schedules of Bevy without the driver has `ColumnLanding` before
+  `FixedFirst`. Nothing measures the landing there, so the budget keeps its first value.
 - The budget is in units of cost: the sections of a column plus its block entities. It is the
   target time divided by the moving average of the nanoseconds for each unit, and it stays between
-  64 and 2^20 units. The target is 10 ms.
-  The average has the weight 1/4 for each tick that landed a unit, and it starts at 7 µs for each
-  unit. The first column of a tick always lands, so that a column of a cost above the budget
-  lands. The landing loop reads no clock, and the value of each tick can be recorded for a replay.
-  Two systems around the landing read the clock to measure the landing time of the tick. The
-  measured landing time of earlier ticks is the one input from the clock. The maintainer accepted
-  it, and the lint expectation of `mcrs::blocking_in_system` grows by two for these systems.
+  64 and 2^20 units. The target is 7 ms. The average has the weight 1/4 for each tick that landed
+  a unit, and it starts at 5 µs for each unit. The first column of a tick always lands, so that a
+  column of a cost above the budget lands.
+- The driver measures the landing from outside and gives the time to `LandingPace`. No system reads
+  a clock. The value of each tick can be recorded for a replay.
+- A budget from the length of the whole tick was measured and not taken. With 100 000 mobs the
+  base tick is over the target, and the landing fell from 1315 to 692 columns each second. For a
+  world from disk the budget was too large, and the p99 of the tick rose from 25.9 ms to 43.5 ms.
 - A generated column that lands in its sections moves into the cell with no copy. The cell keeps
   no provisional copy of it, and the store gets no `Put` at the delivery. A view that wants the
   same column reads it through the dimension after the column is loaded.
@@ -778,8 +786,9 @@ example only.
 |---|---|
 | `tools/genbench` | the benchmark tool, a binary crate; `xtask/src` is at the limit of the check `wide-directory` |
 | `.cargo/config.toml`, workspace `Cargo.toml` | the build defaults |
-| `mcrs_minecraft_engine_columns` | `GET_WINDOW`, `waiting_gets` and `gets_in_flight` are gone; the want goes out with the Get; the held Gets and the byte budget of arrived columns; the landing order and the landing budget; a generated column that lands in sections moves and is written once |
-| `mcrs_minecraft_engine_cells` | the host keeps conditional wants until the store answer and routes them on `Missing`; `DimOutput.coverage`; the host writes a generated column that no cell asks for any more |
+| `mcrs_minecraft_engine_columns` | `GET_WINDOW`, `waiting_gets` and `gets_in_flight` are gone; the want goes out with the Get; the held Gets and the byte budget of arrived columns; the schedule `ColumnLanding`, the landing order and the landing budget; a generated column that lands in sections moves and is written once |
+| `mcrs_engine_cell` | `SubAppWorld::with_opening`: a function that the driver of a cell calls at the start of each tick that is not idle |
+| `mcrs_minecraft_engine_cells` | the host keeps conditional wants until the store answer and routes them on `Missing`; `DimOutput.coverage`; the host writes a generated column that no cell asks for any more; the driver of a cell runs `ColumnLanding` at the start of the tick and gives its time to the landing budget |
 | `mcrs_minecraft_engine_generation` | the host gives the coverage of each cell to the generator; the want has a kind, `IfMissing` or `PinRaise`, and a raise reaches only an asker that holds the column |
 | `mcrs_minecraft_engine_column_streams` | follows the kind of the want (`WantKind`) when it answers `Failed` |
 | `mcrs_minecraft_engine_column_lifecycle` | the span `world::section_spawns` |

@@ -62,6 +62,8 @@ mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_chunk_key.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_heightmap.workspace = true

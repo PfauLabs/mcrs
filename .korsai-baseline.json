@@ -523,11 +523,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_engine_cell::cell_world::CellWorld",
-      "fingerprint": "3897484e64267167"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_engine_cell::cells::Cells::new",
       "fingerprint": "2682def20ce222b2"
     },
