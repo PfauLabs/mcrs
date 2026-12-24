@@ -23,7 +23,7 @@ struct Prepared {
 #[derive(Debug)]
 enum Entry {
     Running,
-    Ready(Prepared),
+    Ready(Box<Prepared>),
 }
 
 #[derive(Debug)]
@@ -37,7 +37,7 @@ pub struct PreparedConfiguration {
 #[derive(Debug)]
 pub enum Installed {
     Parts(Vec<PreparedPart>),
-    Start(PrepareJob),
+    Start(Box<PrepareJob>),
     Running,
 }
 
@@ -116,19 +116,19 @@ impl PreparedConfiguration {
             }
             None => {
                 self.translated.insert(*hop, Entry::Running);
-                Ok(Installed::Start(PrepareJob {
+                Ok(Installed::Start(Box::new(PrepareJob {
                     hop: *hop,
                     session: Session::clone(session),
                     records: self.records.clone(),
                     threshold,
-                }))
+                })))
             }
         }
     }
 
     pub fn finish(&mut self, version: PreparedVersion) {
         self.translated
-            .insert(version.hop, Entry::Ready(version.prepared));
+            .insert(version.hop, Entry::Ready(Box::new(version.prepared)));
     }
 }
 
