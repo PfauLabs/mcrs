@@ -305,8 +305,7 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
             .released
             .extend(released.drain().map(|released| released.session));
     }
-    drain_into(world, &mut output.client.game_modes);
-    drain_into(world, &mut output.client.listings);
+    drain_into(world, &mut output.client.tab_players);
     output.player_save_failed = world
         .get_resource_mut::<PlayerSaveQueue>()
         .is_some_and(|mut queue| queue.take_failed());

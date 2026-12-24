@@ -1,6 +1,5 @@
-use mcrs_minecraft_tab_list::{KeptPlayer, TabEntry};
-
-use crate::session::{Sent, Session, Watching};
+use crate::client::Holds;
+use crate::session::{Session, Watching};
 use crate::spec::{Spec, Spot, SpotRows, Watcher, look, player, row, rows};
 
 fn with_hidden(hidden: u64, players: std::ops::Range<u64>) -> Spot {
@@ -36,8 +35,7 @@ fn an_exception_reaches_only_its_viewer() {
                     panic!("three viewers");
                 };
                 assert_eq!(stranger.patch.own().packets().count(), 0);
-                let has =
-                    |watching: &Watching| watching.client.entries.contains_key(&player(hidden));
+                let has = |watching: &Watching| watching.client.holds(player(hidden)) == Holds::Row;
                 assert!(!has(stranger));
                 assert_eq!(has(friend), hidden == 3);
                 private.rows = SpotRows::Text(look(61));
@@ -47,27 +45,18 @@ fn an_exception_reaches_only_its_viewer() {
 }
 
 #[test]
-fn a_kept_player_stays_without_a_row() {
-    let kept = |id| KeptPlayer {
-        player: player(id),
-        look: look(id),
-    };
-    let watcher = Watcher {
-        kept: vec![kept(1), kept(25), kept(77)],
-        ..Watcher::new(9)
-    };
-    let mut session = Session::new(&Spec::Columns(vec![vec![rows(0..30)]]), vec![watcher]);
-    let unlisted = |session: &Session| {
-        let entries = session.watchers[0].client.entries.values();
-        let unlisted = entries.filter(|entry: &&TabEntry| !entry.listed);
-        let mut ids: Vec<_> = unlisted.map(|entry| entry.uuid.as_u128()).collect();
-        ids.sort_unstable();
-        ids
-    };
-    assert_eq!(unlisted(&session), [25, 77]);
-    session.step(&Spec::Columns(vec![vec![rows(10..30)]]));
-    assert_eq!(unlisted(&session), [1, 77]);
-    assert_eq!(Sent::of(session.watchers[0].patch.own()).removed.len(), 9);
+fn a_player_without_a_row_stays_in_the_client_until_its_row_comes_back() {
+    let columns = |ids| Spec::Columns(vec![vec![rows(ids)]]);
+    let mut session = Session::new(&columns(0..30), vec![Watcher::new(9)]);
+    let holds = |session: &Session, id| session.watchers[0].client.holds(player(id));
+    assert_eq!(holds(&session, 1), Holds::Row);
+    assert_eq!(holds(&session, 25), Holds::Nothing);
+    session.step(&columns(10..30));
+    assert_eq!(holds(&session, 1), Holds::Unlisted);
+    assert_eq!(holds(&session, 25), Holds::Row);
+    session.step(&columns(0..30));
+    assert_eq!(holds(&session, 1), Holds::Row);
+    assert_eq!(holds(&session, 25), Holds::Unlisted);
 }
 
 #[test]

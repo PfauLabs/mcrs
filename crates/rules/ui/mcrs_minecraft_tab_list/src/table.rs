@@ -187,7 +187,7 @@ impl TabTable {
                 PlaceRows::Text(look) => {
                     let uuid = made_uuid::of_text(place.id);
                     self.push_row(
-                        TabEntry::listed(uuid, EntryName::Empty, *look),
+                        TabEntry::new(uuid, EntryName::Empty, *look),
                         place.audience,
                         None,
                         slots.len(),
@@ -218,7 +218,7 @@ impl TabTable {
             for row in with(Standing::Made) {
                 let uuid = made_uuid::of_player(place.id, row.player);
                 self.push_row(
-                    TabEntry::listed(uuid, EntryName::Empty, row.look),
+                    TabEntry::new(uuid, EntryName::Empty, row.look),
                     place.audience,
                     row.hidden.then_some(row.player),
                     slots.len(),
@@ -234,7 +234,7 @@ impl TabTable {
             let first = self.rows.len();
             for row in with(Standing::Real) {
                 self.push_row(
-                    TabEntry::listed(row.player, EntryName::Player, row.look),
+                    TabEntry::new(row.player, EntryName::Player, row.look),
                     place.audience,
                     row.hidden.then_some(row.player),
                     slots.len(),
@@ -271,7 +271,7 @@ impl TabTable {
         for row in 0..MAX_HEIGHT {
             let uuid = made_uuid::of_blank(column, row);
             self.rows.push(Row {
-                entry: TabEntry::listed(uuid, EntryName::Empty, look),
+                entry: TabEntry::new(uuid, EntryName::Empty, look),
                 slot: slots.len(),
             });
             slots.push(Slot::new(Key::Blank { column, row }, 1));

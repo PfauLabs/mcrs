@@ -7,6 +7,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
 use mcrs_minecraft_replication::{PlayerProfile, record};
+use mcrs_minecraft_tab_list::{Field, Fields};
+use mcrs_minecraft_text::RawText;
 use std::borrow::Cow;
 use std::io::Write;
 use uuid::Uuid;
@@ -28,9 +30,13 @@ const MAX_STATE_BYTES: usize = 3 * VarInt::MAX_SIZE + 3;
 pub struct ListedProfile(Box<[u8]>);
 
 #[derive(Clone, Copy, Debug)]
-pub struct ListedState {
+pub struct ListedRow<'a> {
+    pub uuid: Uuid,
+    pub profile: &'a ListedProfile,
     pub game_mode: GameMode,
     pub latency: i32,
+    pub display_name: Option<&'a RawText<'static>>,
+    pub order: i32,
     pub hat: bool,
 }
 
@@ -45,57 +51,47 @@ impl ListedProfile {
     }
 }
 
-impl ListedState {
-    fn encode(self, mut w: impl Write) -> Result<()> {
-        let unset = PlayerListEntry::default();
+impl ListedRow<'_> {
+    fn size(&self) -> usize {
+        let name = self.display_name.map_or(0, |name| name.as_bytes().len());
+        self.profile.0.len() + name + MAX_STATE_BYTES
+    }
+
+    fn encode(&self, mut w: impl Write) -> Result<()> {
         self.game_mode.encode(&mut w)?;
         true.encode(&mut w)?;
         VarInt(self.latency).encode(&mut w)?;
-        unset.display_name.encode(&mut w)?;
-        VarInt(unset.list_order).encode(&mut w)?;
+        self.display_name.map(RawText::reborrow).encode(&mut w)?;
+        VarInt(self.order).encode(&mut w)?;
         self.hat.encode(&mut w)
     }
 }
 
-#[must_use]
-pub fn latency_entry(uuid: Uuid, latency: i32) -> PlayerListEntry<'static> {
-    PlayerListEntry {
-        player_uuid: uuid,
-        ping: latency,
-        ..Default::default()
-    }
-}
-
-pub fn join_packets<'a>(
-    mut entries: impl Iterator<Item = (&'a ListedProfile, ListedState)> + Clone,
-) -> Result<Vec<Bytes>> {
-    let mut packets = Vec::new();
+pub fn full_rows<'a>(
+    mut rows: impl Iterator<Item = ListedRow<'a>> + Clone,
+    mut send: impl FnMut(Bytes),
+) -> Result<()> {
     loop {
         let mut size = 0_usize;
-        let count = entries
+        let count = rows
             .clone()
-            .take_while(|(profile, _)| {
+            .take_while(|row| {
                 let fits = size < JOIN_PACKET_BUDGET;
                 if fits {
-                    size = size.saturating_add(profile.0.len() + MAX_STATE_BYTES);
+                    size = size.saturating_add(row.size());
                 }
                 fits
             })
             .count();
         if count == 0 {
-            return Ok(packets);
+            return Ok(());
         }
-        packets.push(full_entries(entries.by_ref().take(count), count, size)?);
+        send(full_packet(rows.by_ref().take(count), count, size)?);
     }
 }
 
-pub fn entry_packet(profile: &ListedProfile, state: ListedState) -> Result<Bytes> {
-    let size = profile.0.len() + MAX_STATE_BYTES;
-    full_entries(core::iter::once((profile, state)), 1, size)
-}
-
-fn full_entries<'a>(
-    entries: impl Iterator<Item = (&'a ListedProfile, ListedState)>,
+fn full_packet<'a>(
+    rows: impl Iterator<Item = ListedRow<'a>>,
     count: usize,
     size: usize,
 ) -> Result<Bytes> {
@@ -103,60 +99,59 @@ fn full_entries<'a>(
     VarInt(ClientboundPlayerInfoUpdate::ID).encode(&mut bytes)?;
     ALL_ACTIONS.into_bits().encode(&mut bytes)?;
     VarInt(count as i32).encode(&mut bytes)?;
-    for (profile, state) in entries {
-        bytes.get_mut().put_slice(&profile.0);
-        state.encode(&mut bytes)?;
+    for row in rows {
+        bytes.get_mut().put_slice(&row.profile.0);
+        row.encode(&mut bytes)?;
     }
     Ok(bytes.into_inner().freeze())
 }
 
-pub fn game_mode_packet(uuid: Uuid, game_mode: GameMode) -> Result<Bytes> {
-    encode(&ClientboundPlayerInfoUpdate {
-        actions: PlayerListActions::new().with_update_game_mode(true),
-        entries: Cow::Borrowed(&[PlayerListEntry {
-            player_uuid: uuid,
-            game_mode,
+pub fn changed_rows<'a>(
+    fields: Fields,
+    rows: impl Iterator<Item = ListedRow<'a>>,
+) -> Result<Bytes> {
+    let actions = PlayerListActions::new()
+        .with_update_game_mode(fields.contains(Field::GameMode))
+        .with_update_latency(fields.contains(Field::Latency))
+        .with_update_display_name(fields.contains(Field::Name))
+        .with_update_list_order(fields.contains(Field::Order))
+        .with_update_hat(fields.contains(Field::Hat));
+    let entries = rows
+        .map(|row| PlayerListEntry {
+            player_uuid: row.uuid,
+            game_mode: row.game_mode,
+            ping: row.latency,
+            display_name: row.display_name.map(RawText::reborrow),
+            list_order: row.order,
+            show_hat: row.hat,
             ..Default::default()
-        }]),
-    })
+        })
+        .collect();
+    encode(&ClientboundPlayerInfoUpdate { actions, entries })
 }
 
-pub fn unlisted_packet(uuid: Uuid) -> Result<Bytes> {
+pub fn unlisted_packet(players: impl Iterator<Item = Uuid>) -> Result<Bytes> {
+    let entries = players
+        .map(|player_uuid| PlayerListEntry {
+            player_uuid,
+            game_mode: GameMode::Survival,
+            listed: false,
+            ..Default::default()
+        })
+        .collect();
     encode(&ClientboundPlayerInfoUpdate {
         actions: PlayerListActions::new()
             .with_update_game_mode(true)
             .with_update_listed(true),
-        entries: Cow::Borrowed(&[PlayerListEntry {
-            player_uuid: uuid,
-            game_mode: GameMode::Survival,
-            listed: false,
-            ..Default::default()
-        }]),
+        entries,
     })
 }
 
-pub fn hat_packet(uuid: Uuid, hat: bool) -> Result<Bytes> {
-    encode(&ClientboundPlayerInfoUpdate {
-        actions: PlayerListActions::new().with_update_hat(true),
-        entries: Cow::Borrowed(&[PlayerListEntry {
-            player_uuid: uuid,
-            show_hat: hat,
-            ..Default::default()
-        }]),
-    })
-}
-
-pub fn latency_packet(entries: &[PlayerListEntry<'_>]) -> Result<Bytes> {
-    encode(&ClientboundPlayerInfoUpdate {
-        actions: PlayerListActions::new().with_update_latency(true),
-        entries: Cow::Borrowed(entries),
-    })
-}
-
-pub fn remove_packet(uuid: Uuid) -> Result<Bytes> {
-    encode(&ClientboundPlayerInfoRemove {
-        players: vec![uuid],
-    })
+pub fn remove_packet(players: &[Uuid]) -> Result<Bytes> {
+    let mut bytes = BytesMut::new().writer();
+    VarInt(ClientboundPlayerInfoRemove::ID).encode(&mut bytes)?;
+    players.encode(&mut bytes)?;
+    Ok(bytes.into_inner().freeze())
 }
 
 pub(crate) fn profile_record(uuid: Uuid, profile: &PlayerProfile) -> Result<Bytes> {
@@ -180,6 +175,7 @@ fn encode<P: Packet + Encode>(packet: &P) -> Result<Bytes> {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_protocol::Decode;
+    use mcrs_minecraft_text::Text;
 
     use super::*;
 
@@ -190,35 +186,45 @@ mod tests {
             value: "s".repeat(30_000),
             signature: Some("g".repeat(684)),
         };
-        let players: Vec<(ListedProfile, ListedState)> = (0..50_u32)
+        let profiles: Vec<ListedProfile> = (0..50_u32)
             .map(|number| {
-                let profile = ListedProfile::encode(
+                ListedProfile::encode(
                     Uuid::from_u128(number.into()),
                     &format!("Player{number}"),
                     core::slice::from_ref(&skin),
-                );
-                let state = ListedState {
-                    game_mode: if number % 2 == 0 {
-                        GameMode::Survival
-                    } else {
-                        GameMode::Creative
-                    },
-                    latency: i32::try_from(number).unwrap() * 100,
-                    hat: number % 3 == 0,
-                };
-                (profile.unwrap(), state)
+                )
+                .unwrap()
             })
             .collect();
-        let largest = players.iter().map(|(profile, _)| profile.0.len()).max();
+        let name: Text = Text::text("A name");
+        let name = RawText::from_text(&name).unwrap();
+        let rows: Vec<ListedRow<'_>> = profiles
+            .iter()
+            .zip(0_i32..)
+            .map(|(profile, number)| ListedRow {
+                uuid: Uuid::from_u128(number.unsigned_abs().into()),
+                profile,
+                game_mode: if number % 2 == 0 {
+                    GameMode::Survival
+                } else {
+                    GameMode::Creative
+                },
+                latency: number * 100,
+                display_name: (number % 5 == 0).then_some(&name),
+                order: number - 25,
+                hat: number % 3 == 0,
+            })
+            .collect();
+        let largest = rows.iter().map(ListedRow::size).max();
 
-        let packets =
-            join_packets(players.iter().map(|(profile, state)| (profile, *state))).unwrap();
+        let mut packets = Vec::new();
+        full_rows(rows.iter().copied(), |packet| packets.push(packet)).unwrap();
 
         assert_eq!(packets.len(), 3, "1.5 MB of entries");
         let mut next = 0_u32;
         for packet in &packets {
             assert!(
-                packet.len() <= JOIN_PACKET_BUDGET + largest.unwrap() + MAX_STATE_BYTES,
+                packet.len() <= JOIN_PACKET_BUDGET + largest.unwrap(),
                 "at most one entry above the budget"
             );
             let mut body = &packet[..];
@@ -230,13 +236,17 @@ mod tests {
             assert!(body.is_empty(), "the count covers every entry");
             assert_eq!(update.actions.into_bits(), ALL_ACTIONS.into_bits());
             for entry in update.entries.iter() {
-                let state = players[next as usize].1;
+                let row = &rows[next as usize];
                 assert_eq!(entry.player_uuid, Uuid::from_u128(next.into()));
                 assert_eq!(entry.username, format!("Player{next}"));
                 assert_eq!(entry.properties[..], *core::slice::from_ref(&skin));
                 assert_eq!(
                     (entry.game_mode, entry.ping, entry.show_hat),
-                    (state.game_mode, state.latency, state.hat)
+                    (row.game_mode, row.latency, row.hat)
+                );
+                assert_eq!(
+                    (entry.display_name.as_ref(), entry.list_order),
+                    (row.display_name, row.order)
                 );
                 next += 1;
             }

@@ -44,6 +44,7 @@ mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }

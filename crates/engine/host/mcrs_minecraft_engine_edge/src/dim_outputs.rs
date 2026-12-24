@@ -1,4 +1,4 @@
-use core::{iter, mem, slice};
+use core::{iter, mem};
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{ClientOutput, CommandHandoff, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::TickWake;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
-use mcrs_minecraft_engine_shared::{OutboundGameMode, OutboundListing};
+use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 
 #[derive(Resource, Default)]
 struct Buffers {
@@ -66,8 +66,7 @@ pub fn receive_dim_outputs(world: &mut World) {
                 packets,
                 left: departed,
                 released,
-                game_modes,
-                listings,
+                tab_players,
                 tiles,
                 orders: ordered,
                 handoffs: handed_off,
@@ -93,10 +92,10 @@ pub fn receive_dim_outputs(world: &mut World) {
         );
         orders.extend(ordered);
         handoffs.extend(handed_off);
-        deliver_client_packets(world, packets, &game_modes, &listings, lists);
+        deliver_client_packets(world, packets, &tab_players, lists);
         left.extend(departed);
         saved.extend(released);
-        player_list::change_game_modes(world, &game_modes, &mut lists.packets);
+        player_list::change_players(world, &tab_players, &mut lists.packets);
         muxer_link::publish(world, dim, tiles);
         for departure in departures {
             departure_routing::route_departure(world, dim, departure);
@@ -122,11 +121,10 @@ pub fn receive_dim_outputs(world: &mut World) {
 fn deliver_client_packets(
     world: &mut World,
     packets: Vec<OutboundPlayerPacket>,
-    game_modes: &[OutboundGameMode],
-    listings: &[OutboundListing],
+    reports: &[OutboundTabPlayer],
     lists: &mut ListBuffers,
 ) {
-    player_list::change_listings(world, listings, &mut lists.packets);
+    player_list::change_listings(world, reports, &mut lists.packets);
     let joined = player_list::joined(&packets);
     let mut packets = packets.into_iter().enumerate().peekable();
     for joiner in &joined {
@@ -135,14 +133,7 @@ fn deliver_client_packets(
                 .next_if(|&(at, _)| at <= joiner.at)
                 .map(|(_, packet)| packet)
         }));
-        player_list::join(
-            world,
-            slice::from_ref(joiner),
-            game_modes,
-            listings,
-            &mut lists.own,
-            &mut lists.packets,
-        );
+        player_list::join(world, joiner, reports, &mut lists.own, &mut lists.packets);
         if !lists.own.is_empty() {
             world.write_message_batch(lists.own.drain(..));
         }

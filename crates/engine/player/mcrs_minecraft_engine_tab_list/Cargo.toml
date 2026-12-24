@@ -1,0 +1,20 @@
+[package]
+name = "mcrs_minecraft_engine_tab_list"
+description = "The look of a player in the tab list: the name, prefix, order, ping, header and footer components, the queue of the players whose row changed, and the report that crosses to the host"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_text.workspace = true
+tracing.workspace = true

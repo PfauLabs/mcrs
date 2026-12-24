@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_entity::{
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{GameProfile, HiddenBody, Unlisted, player_display_name};
+use mcrs_minecraft_engine_tab_list::{TabFooter, TabHeader, TabName, TabOrder, TabPing, TabPrefix};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::join::client_information;
 use mcrs_minecraft_protocol::client_information::{ClientInformation, DisplayedSkinParts};
@@ -236,6 +237,21 @@ impl Lobby {
             Listing::Listed => player.remove::<Unlisted<Crowd>>(),
             Listing::Unlisted => player.insert(Unlisted(Crowd)),
         };
+    }
+
+    fn move_to_the_end(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
+        let player = self.server.player(anchor);
+        let world = self.server.world();
+        let transform = *world.get::<Transform>(player).unwrap();
+        world
+            .resource_mut::<Messages<ChangeDimensionRequest>>()
+            .write(ChangeDimensionRequest {
+                player,
+                to: "minecraft:the_end".parse().unwrap(),
+                transform,
+                cause: DimensionChangeCause::Travel,
+            });
+        self.server.ticks_all(5)
     }
 
     fn disconnect(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
@@ -534,18 +550,7 @@ fn an_unlisted_player_stays_unlisted_in_another_dimension() {
     lobby.mark(lobby.near, Listing::Unlisted);
     lobby.server.ticks_all(1);
 
-    let player = lobby.server.player(lobby.near);
-    let world = lobby.server.world();
-    let transform = *world.get::<Transform>(player).unwrap();
-    world
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: "minecraft:the_end".parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
-    let packets = lobby.server.ticks_all(5);
+    let packets = lobby.move_to_the_end(lobby.near);
     assert_eq!(
         received(far, packets),
         [Seen::Profile(NEAR), Seen::Added(NEAR)],
@@ -658,4 +663,177 @@ fn a_uuid_that_leaves_and_joins_again_as_unlisted_is_seen_as_unlisted() {
         "{between:?}"
     );
     assert!(!between[1..].contains(&entries(&[JOINER])), "{between:?}");
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Row {
+    uuid: Uuid,
+    name: Option<Text>,
+    order: i32,
+    ping: i32,
+}
+
+const PING: u8 = 0x10;
+const NAME: u8 = 0x20;
+const ORDER: u8 = 0x40;
+const EVERY_FIELD: u8 = u8::MAX;
+
+fn rows(session: PlayerSession, packets: &[OutboundPlayerPacket]) -> Vec<(u8, Vec<Row>)> {
+    host_app::player_info(&sent_to(session, packets.to_vec()))
+        .into_iter()
+        .map(|(id, body)| {
+            assert_eq!(id, ClientboundPlayerInfoUpdate::ID);
+            let update = ClientboundPlayerInfoUpdate::decode(&mut &body[..]).unwrap();
+            let mut rows: Vec<Row> = update
+                .entries
+                .iter()
+                .map(|entry| Row {
+                    uuid: entry.player_uuid,
+                    name: entry
+                        .display_name
+                        .as_ref()
+                        .map(|name| name.to_text().unwrap()),
+                    order: entry.list_order,
+                    ping: entry.ping,
+                })
+                .collect();
+            rows.sort_by_key(|row| row.uuid);
+            (update.actions.into_bits(), rows)
+        })
+        .collect()
+}
+
+fn headers(session: PlayerSession, packets: &[OutboundPlayerPacket]) -> Vec<(Text, Text)> {
+    sent_to(session, packets.to_vec())
+        .iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::TabList(list) => Some((
+                list.header.to_text().unwrap(),
+                list.footer.to_text().unwrap(),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+fn vanilla_row(uuid: Uuid) -> Row {
+    Row {
+        uuid,
+        name: None,
+        order: 0,
+        ping: 0,
+    }
+}
+
+#[test]
+fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() {
+    let mut lobby = Lobby::start();
+    let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
+    let player = lobby.server.player(lobby.near);
+    let red = Text::text("[A] ").color(Color::RED);
+    lobby.server.world().entity_mut(player).insert((
+        TabPrefix(red.clone()),
+        TabName(Text::text("Neo")),
+        TabOrder(5),
+        TabHeader(Text::text("top")),
+    ));
+    let packets = lobby.server.ticks_all(3);
+    let far_rows = rows(far, &packets);
+    let [(fields, changed)] = &far_rows[..] else {
+        panic!("one update of one row: {far_rows:?}");
+    };
+    assert_eq!(*fields, NAME | ORDER);
+    let shown = changed[0].clone();
+    assert!(shown.order > 0, "above the players without an order");
+    assert_eq!(
+        *changed,
+        [Row {
+            name: Some(Text::text("").add_child(red).add_child(Text::text("Neo"))),
+            order: shown.order,
+            ..vanilla_row(NEAR)
+        }]
+    );
+    assert_eq!(rows(near, &packets), far_rows);
+    assert_eq!(
+        headers(near, &packets),
+        [(Text::text("top"), Text::text(""))]
+    );
+    assert_eq!(headers(far, &packets), []);
+
+    let packets = lobby.move_to_the_end(lobby.near);
+    for session in [far, near] {
+        assert_eq!(rows(session, &packets), [], "the row did not change");
+        assert_eq!(headers(session, &packets), []);
+    }
+    let (joiner, packets) = lobby.join();
+    let joined = rows(lobby.session(joiner), &packets);
+    assert_eq!(
+        joined,
+        [(
+            EVERY_FIELD,
+            vec![vanilla_row(FAR), shown, vanilla_row(JOINER)]
+        )]
+    );
+
+    let end = host_app::label_of(&lobby.server.app, "minecraft:the_end");
+    let player = lobby.server.player_in(end, lobby.near).unwrap();
+    lobby
+        .server
+        .world_in(end)
+        .entity_mut(player)
+        .remove::<(TabPrefix, TabName, TabOrder, TabHeader)>();
+    let packets = lobby.server.ticks_all(3);
+    assert_eq!(
+        rows(far, &packets),
+        [(NAME | ORDER, vec![vanilla_row(NEAR)])]
+    );
+    assert_eq!(headers(near, &packets), [(Text::text(""), Text::text(""))]);
+}
+
+#[test]
+fn a_look_of_an_unlisted_player_reaches_the_others_only_with_its_new_entry() {
+    let mut lobby = Lobby::start();
+    let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
+    lobby.mark(lobby.near, Listing::Unlisted);
+    lobby.server.ticks_all(1);
+
+    let player = lobby.server.player(lobby.near);
+    let name = Text::text("Neo");
+    lobby.server.world().entity_mut(player).insert((
+        TabName(name.clone()),
+        TabPing(77),
+        TabFooter(Text::text("bottom")),
+    ));
+    let packets = lobby.server.ticks_all(3);
+    let shown = Row {
+        name: Some(name),
+        ping: 77,
+        ..vanilla_row(NEAR)
+    };
+    assert_eq!(rows(far, &packets), []);
+    assert_eq!(rows(near, &packets), [(PING | NAME, vec![shown.clone()])]);
+
+    let packets = lobby.server.ticks_all(600);
+    for session in [far, near] {
+        assert_eq!(
+            rows(session, &packets),
+            [(PING, vec![vanilla_row(FAR)])],
+            "the period repeats only a measured ping"
+        );
+    }
+
+    lobby.mark(lobby.near, Listing::Listed);
+    let packets = lobby.server.ticks_all(3);
+    assert_eq!(rows(far, &packets), [(EVERY_FIELD, vec![shown])]);
+    assert_eq!(rows(near, &packets), []);
+
+    lobby.disconnect(lobby.near);
+    let overworld = lobby.server.dim;
+    lobby.near = lobby.server.admit(overworld, NEAR, "Near");
+    let packets = lobby.server.ticks_all(3);
+    assert_eq!(
+        rows(far, &packets),
+        [(EVERY_FIELD, vec![vanilla_row(NEAR)])],
+        "a look ends with the visit"
+    );
 }

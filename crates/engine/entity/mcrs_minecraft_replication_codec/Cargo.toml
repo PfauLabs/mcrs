@@ -27,6 +27,8 @@ mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_tab_list.workspace = true
+mcrs_minecraft_text.workspace = true
 mcrs_voxel.workspace = true
 bytes.workspace = true
 glam = { workspace = true, features = ["std"] }

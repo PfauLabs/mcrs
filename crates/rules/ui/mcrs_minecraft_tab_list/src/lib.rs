@@ -22,6 +22,6 @@ pub use content::{
 };
 pub use diff::TabDiff;
 pub use entry::{EntryName, Field, Fields, TabEntry};
-pub use look::{Look, SkinId, TextId};
+pub use look::{Look, RowLatency, SkinId, TextId};
 pub use table::{TabRows, TabScratch, TabTable};
-pub use viewer::{KeptPlayer, TabPatch, TabViewer, Viewer};
+pub use viewer::{TabPatch, TabViewer, Viewer};

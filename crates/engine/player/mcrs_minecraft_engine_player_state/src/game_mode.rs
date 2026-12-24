@@ -4,9 +4,8 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{
-    AnnounceOpLevel, OutboundGameMode, PlayerFlying, PlayerOpLevel,
-};
+use mcrs_minecraft_engine_shared::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
+use mcrs_minecraft_engine_tab_list::TabPlayerChanges;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -59,7 +58,7 @@ pub struct GameModePlugin;
 
 impl Plugin for GameModePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<OutboundGameMode>();
+        app.init_resource::<TabPlayerChanges>();
         app.add_observer(change_game_mode)
             .add_observer(handle_change_game_mode)
             .add_observer(handle_player_abilities);
@@ -141,6 +140,7 @@ fn handle_player_abilities(
 fn send_abilities(
     mut players: Populated<
         (
+            Entity,
             &PlayerGameMode,
             &mut ListedGameMode,
             &AbilitySpeeds,
@@ -155,9 +155,9 @@ fn send_abilities(
         )>,
     >,
     mut writer: MessageWriter<OutboundPlayerPacket>,
-    mut listed_modes: MessageWriter<OutboundGameMode>,
+    mut changes: ResMut<TabPlayerChanges>,
 ) {
-    for (mode, listed, &speeds, mut sent, mut flying, &Owner(session)) in &mut players {
+    for (player, mode, listed, &speeds, mut sent, mut flying, &Owner(session)) in &mut players {
         let mode_changed = listed
             .map_unchanged(|listed| &mut listed.0)
             .set_if_neq(mode.0);
@@ -168,10 +168,7 @@ fn send_abilities(
             continue;
         }
         if mode_changed {
-            listed_modes.write(OutboundGameMode {
-                session,
-                game_mode: mode.0,
-            });
+            changes.note(player);
             writer.write(to(
                 session,
                 PacketPayload::GameEvent(ClientboundGameEvent {

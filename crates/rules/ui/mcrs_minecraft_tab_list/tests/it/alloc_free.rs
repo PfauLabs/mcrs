@@ -24,7 +24,6 @@ fn a_list_without_a_change_allocates_nothing() {
             let who = Viewer {
                 id: player(1),
                 sees: &[],
-                kept: &[],
             };
             viewer.patch(&who, &table, &diff, &mut scratch, &mut patch);
             table.commit();

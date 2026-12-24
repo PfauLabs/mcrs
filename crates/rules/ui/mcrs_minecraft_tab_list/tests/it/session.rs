@@ -11,6 +11,7 @@ use crate::spec::{Spec, Watcher};
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Sent {
+    pub unlisted: Vec<Uuid>,
     pub removed: Vec<Uuid>,
     pub changed: Vec<TabEntry>,
     pub added: Vec<TabEntry>,
@@ -21,6 +22,7 @@ impl Sent {
         let mut sent = Self::default();
         for packet in changes.packets() {
             match packet {
+                Packet::Unlist(unlisted) => sent.unlisted.extend(unlisted),
                 Packet::Remove(removed) => sent.removed.extend(removed),
                 Packet::Update { changes, .. } => {
                     sent.changed
@@ -60,9 +62,9 @@ impl Watching {
     }
 
     pub fn read(&mut self, table: &TabTable, diff: &TabDiff, scratch: &mut TabScratch) {
-        let Watcher { id, sees, kept } = &self.watcher;
+        let Watcher { id, sees } = &self.watcher;
         let id = *id;
-        let viewer = Viewer { id, sees, kept };
+        let viewer = Viewer { id, sees };
         self.state
             .patch(&viewer, table, diff, scratch, &mut self.patch);
         for packet in diff.changes().packets() {
@@ -131,27 +133,22 @@ impl Session {
                 spec.picture(watcher),
                 "{watcher:?} of {spec:?}"
             );
-            for kept in &watcher.kept {
-                assert!(watching.client.entries.contains_key(&kept.player));
-            }
-            for entry in watching
-                .client
-                .entries
-                .values()
-                .filter(|entry| !entry.listed)
-            {
-                assert!(watcher.kept.iter().any(|kept| kept.player == entry.uuid));
-            }
             let mut joiner = Watching::new(watcher.clone());
             joiner.read(&self.table, &full, &mut self.scratch);
-            assert_eq!(joiner.client, watching.client);
+            let rows = |client: &Client| {
+                let mut rows: Vec<TabEntry> = client.rows().copied().collect();
+                rows.sort_unstable_by_key(|entry| entry.uuid);
+                rows
+            };
+            assert_eq!(rows(&joiner.client), rows(&watching.client));
         }
     }
 
     pub fn touched(&mut self, spec: &Spec) -> BTreeSet<Option<TextId>> {
         let held = self.table.held().clone();
         let changes = self.step(spec);
-        let removed = changes.removed.iter().filter_map(|uuid| held.get(uuid));
+        let removed = changes.unlisted.iter().chain(&changes.removed);
+        let removed = removed.filter_map(|uuid| held.get(uuid));
         removed
             .chain(&changes.changed)
             .chain(&changes.added)

@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_player_swing::PlayerSwing;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, HiddenBy, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
 };
+use mcrs_minecraft_engine_tab_list::TabLook;
 
 #[derive(Debug)]
 pub struct Departure {
@@ -38,6 +39,7 @@ pub struct CarriedPlayer {
     snapshot: PersistedSnapshot,
     swing: Option<PlayerSwing>,
     hidden_by: HiddenBy,
+    tab_look: TabLook,
     unreadable: bool,
 }
 
@@ -67,6 +69,7 @@ impl CarriedPlayer {
         let id = player.id();
         let swing = player.get::<PlayerSwing>().copied();
         let hidden_by = player.get::<HiddenBy>().cloned().unwrap_or_default();
+        let tab_look = TabLook::of(player.as_readonly());
         let unreadable = player.contains::<UnreadablePlayerDat>();
         let snapshot = player.world_scope(|world| {
             let Some(registry) = world.get_resource::<PersistedRegistry>() else {
@@ -82,6 +85,7 @@ impl CarriedPlayer {
             snapshot,
             swing,
             hidden_by,
+            tab_look,
             unreadable,
         })
     }
@@ -117,7 +121,9 @@ impl CarriedPlayer {
             error!("player transfer has no persisted-component registry");
         }
         world.flush();
-        self.hidden_by.restore(&mut world.entity_mut(player));
+        let mut player = world.entity_mut(player);
+        self.hidden_by.restore(&mut player);
+        self.tab_look.restore(&mut player);
     }
 }
 

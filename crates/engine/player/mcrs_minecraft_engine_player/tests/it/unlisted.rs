@@ -9,8 +9,9 @@ use mcrs_minecraft_engine_player::{PlayerRespawned, PlayerTrackerPlugin};
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
-    GameProfile, Hidden, HiddenBody, InboundPlayerDespawn, OutboundListing, TileEvents, Unlisted,
+    GameProfile, Hidden, HiddenBody, InboundPlayerDespawn, TileEvents, Unlisted,
 };
+use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -80,7 +81,7 @@ fn joined(app: &mut App) -> Option<Joined> {
 
 fn listings(app: &mut App) -> Vec<Listing> {
     app.world_mut()
-        .resource_mut::<Messages<OutboundListing>>()
+        .resource_mut::<Messages<OutboundTabPlayer>>()
         .drain()
         .map(|change| {
             assert_eq!(change.session, PlayerSession(1));

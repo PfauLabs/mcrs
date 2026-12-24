@@ -14,27 +14,15 @@ pub struct TabEntry {
     pub profile_name: EntryName,
     pub look: Look,
     pub order: i32,
-    pub listed: bool,
 }
 
 impl TabEntry {
-    pub(crate) const fn listed(uuid: Uuid, profile_name: EntryName, look: Look) -> Self {
+    pub(crate) const fn new(uuid: Uuid, profile_name: EntryName, look: Look) -> Self {
         Self {
             uuid,
             profile_name,
             look,
             order: 0,
-            listed: true,
-        }
-    }
-
-    pub(crate) const fn unlisted(player: Uuid, look: Look) -> Self {
-        Self {
-            uuid: player,
-            profile_name: EntryName::Player,
-            look,
-            order: 0,
-            listed: false,
         }
     }
 
@@ -47,7 +35,6 @@ impl TabEntry {
 #[repr(u8)]
 pub enum Field {
     GameMode,
-    Listed,
     Latency,
     Name,
     Order,
@@ -63,6 +50,10 @@ impl Fields {
         self.0 & 1 << field as u8 != 0
     }
 
+    pub(crate) const fn with(self, field: Field) -> Self {
+        Self(self.0 | 1 << field as u8)
+    }
+
     pub(crate) const fn is_empty(self) -> bool {
         self.0 == 0
     }
@@ -75,7 +66,6 @@ impl Fields {
         let (a, b) = (&held.look, &wanted.look);
         let differences = [
             (Field::GameMode, a.game_mode != b.game_mode),
-            (Field::Listed, held.listed != wanted.listed),
             (Field::Latency, a.latency != b.latency),
             (Field::Name, a.name != b.name),
             (Field::Order, held.order != wanted.order),

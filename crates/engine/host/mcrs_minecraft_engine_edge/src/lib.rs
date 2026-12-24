@@ -12,6 +12,8 @@ mod muxer_link;
 mod muxer_plugin;
 mod muxer_stage;
 mod player_list;
+mod tab_lists;
+mod tab_texts;
 
 pub use column_views::ColumnViews;
 pub use dim_lifecycle::{disconnect_players, receive_dim_lifecycle};

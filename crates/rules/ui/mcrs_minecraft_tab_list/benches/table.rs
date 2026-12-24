@@ -74,7 +74,6 @@ impl List {
             let who = Viewer {
                 id: player(id),
                 sees: &[],
-                kept: &[],
             };
             viewer.patch(
                 &who,

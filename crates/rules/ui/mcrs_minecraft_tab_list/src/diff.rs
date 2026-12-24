@@ -3,7 +3,7 @@ use core::cmp::Ordering;
 
 use uuid::Uuid;
 
-use crate::changes::{Changes, Step};
+use crate::changes::{Changes, Occasion, Step};
 use crate::entry::TabEntry;
 use crate::table::TabRows;
 
@@ -12,17 +12,13 @@ pub(crate) struct Moved {
     pub(crate) uuid: Uuid,
     pub(crate) held: Option<TabEntry>,
     pub(crate) wanted: Option<TabEntry>,
-}
-
-impl Moved {
-    pub(crate) fn step(&self) -> Step {
-        Step::between(self.held.as_ref(), self.wanted.as_ref())
-    }
+    pub(crate) step: Step,
 }
 
 #[derive(Debug, Default)]
 pub struct TabDiff {
     pub(crate) moved: Vec<Moved>,
+    pub(crate) occasion: Occasion,
     changes: Changes,
 }
 
@@ -33,6 +29,15 @@ impl TabDiff {
     }
 
     pub fn compute(&mut self, held: &TabRows, wanted: &TabRows) {
+        self.fill(Occasion::Change, held, wanted);
+    }
+
+    pub fn measure(&mut self, rows: &TabRows) {
+        self.fill(Occasion::Measurement, rows, rows);
+    }
+
+    fn fill(&mut self, occasion: Occasion, held: &TabRows, wanted: &TabRows) {
+        self.occasion = occasion;
         self.moved.clear();
         self.changes.clear();
         let mut held = held.entries().iter().copied().peekable();
@@ -46,11 +51,17 @@ impl TabDiff {
             };
             let held = held.next_if(|_| first.is_le());
             let wanted = wanted.next_if(|_| first.is_ge());
-            if held != wanted
+            let step = Step::between(occasion, held.as_ref(), wanted.as_ref());
+            if step != Step::Keep
                 && let Some(uuid) = held.or(wanted).map(|entry| entry.uuid)
             {
-                self.changes.push(held.as_ref(), wanted.as_ref());
-                self.moved.push(Moved { uuid, held, wanted });
+                self.changes.push(step, held.as_ref(), wanted.as_ref());
+                self.moved.push(Moved {
+                    uuid,
+                    held,
+                    wanted,
+                    step,
+                });
             }
         }
         self.changes.finish();

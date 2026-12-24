@@ -1,7 +1,7 @@
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_tab_list::{Audience, KeptPlayer, PlayerRow, SkinId};
+use mcrs_minecraft_tab_list::{Audience, PlayerRow, RowLatency, SkinId};
 
 use crate::session::Session;
 use crate::spec::{Spec, Spot, SpotRows, Watcher, look, player, row};
@@ -37,7 +37,7 @@ impl Author {
         match self.below(6) {
             0 => row.hidden = !row.hidden,
             1 => row.look.game_mode = GameMode::ALL[self.below(4)],
-            2 => row.look.latency = self.below(500) as i32,
+            2 => row.look.latency = RowLatency::Fixed(self.below(500) as i32),
             3 => row.look.name = look(self.fresh()).name,
             4 => row.look.skin = Some(SkinId(self.below(3) as u64)),
             _ => row.order = self.below(9) as i32 - 4,
@@ -109,16 +109,8 @@ impl Author {
     }
 
     fn watch(&mut self, watcher: &mut Watcher) {
-        let ids = |author: &mut Self| {
-            let count = author.below(5);
-            (0..count).map(|_| player(author.id())).collect::<Vec<_>>()
-        };
-        watcher.sees = ids(self);
-        let kept = ids(self).into_iter().map(|player| KeptPlayer {
-            player,
-            look: look(player.as_u128() as u64),
-        });
-        watcher.kept = kept.collect();
+        let count = self.below(5);
+        watcher.sees = (0..count).map(|_| player(self.id())).collect();
     }
 }
 

@@ -43,6 +43,8 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_tab_list.workspace = true
+mcrs_minecraft_tab_list.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 
 [features]

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_tab_list::{
-    Audience, KeptPlayer, Look, PlaceId, PlaceWriter, PlayerRow, TabContent, TextId,
+    Audience, Look, PlaceId, PlaceWriter, PlayerRow, TabContent, TextId,
 };
 use uuid::Uuid;
 
@@ -95,7 +95,6 @@ pub enum Spec {
 pub struct Watcher {
     pub id: Uuid,
     pub sees: Vec<Uuid>,
-    pub kept: Vec<KeptPlayer>,
 }
 
 impl Watcher {
