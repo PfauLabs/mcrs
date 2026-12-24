@@ -1,0 +1,276 @@
+# The offer of a resource pack: behavioural specification
+
+Version: see `assets/minecraft/version.json`.
+
+This document states how a server offers resource packs to a client, how the client answers, and
+how the server takes an offer back. It states the packets of CONFIGURATION and PLAY and the effect
+of an answer on the join. `login.md`, LOGIN-JOIN-001, states the place of the offer in the join.
+
+## 0. Conventions
+
+### 0.1 Terms
+
+- **Server**, **client**, **vanilla client**, **CONFIGURATION**, **PLAY**, **entry**: as
+  `login.md`, section 0.1, defines them.
+- **Pack**: a resource pack that a client can download from a URL.
+- **Pack id**: the UUID that names a pack in one session. The server selects it.
+- **Push**: the packet `resource_pack_push`. It offers one pack.
+- **Pop**: the packet `resource_pack_pop`. It takes back one pack or all packs.
+- **Answer**: the serverbound packet `resource_pack`. It holds a pack id and a result.
+- **Result**: the state of a pack on the client (RPO-WIRE-004).
+- **Final result**: a result that ends the wait of the server for a pack (RPO-ANS-001).
+- **Pack step**: step 4 of `login.md`, LOGIN-JOIN-001.
+- **Pending pack**: a pack of the pack step with no final result.
+- **Plugin**: code of a user of the library that runs in the server.
+
+### 0.2 Provenance
+
+The labels of `registry.md`, section 0.3, apply. The kinds are those of `README.md`, section
+"Semantics, not accidents". The author of this document did not read the reference. No rule has the
+label `source_suggested`. Section 6 lists each claim that no artefact confirms.
+
+### 0.3 Artefacts cited
+
+- `assets/mcrs/reports/packets.json` and
+  `assets/mcrs/protocol_translation/<protocol>/packets.json`: the packet names and ids.
+- `login.md`, experiment LOGIN-JOIN-E1: one push of a vanilla server and one answer.
+- `docs/spec/translation-<protocol>.md`: the changes of a text for an older client.
+
+### 0.4 ID prefixes
+
+| Prefix | Subject |
+|--------|---------|
+| `RPO-WIRE` | the layouts of the packets |
+| `RPO-ANS` | the results and their order |
+| `RPO-CFG` | the pack step |
+| `RPO-PLAY` | an offer in PLAY |
+| `RPO-SRV` | what a plugin sees and decides |
+| `RPO-DEV` | intentional deviations |
+| `RPO-E` | experiments |
+
+### 0.5 Scope
+
+Out of scope: the server that hosts the file, the content of a pack, the order in which the client
+applies packs, the screens of the client, and the behaviour of the client of mcrs.
+
+---
+
+## 1. Packets
+
+### RPO-WIRE-001: States and ids
+
+- **Behavior:** the push, the pop and the answer exist in CONFIGURATION and in PLAY. The layout of
+  each is the same in the two states. Only the packet id differs.
+- **Behavior:** the packets exist in each protocol version from `769` to `778`.
+
+Provenance: `black_box_confirmed`: `assets/mcrs/reports/packets.json` and the `packets.json` of each
+protocol, for the names and the ids. `unresolved` for equal layouts in the two states. Kind: wire.
+Confidence: high.
+
+### RPO-WIRE-002: Layout of the push
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| pack id | UUID | names the pack in the pop and in the answer |
+| URL | String (32767) | where the client downloads the pack |
+| hash | String (40) | the SHA-1 of the file in hexadecimal, or the empty text when the server states none |
+| required | Boolean | `true` when the client must not decline the pack |
+| prompt | Optional text component | the text that the client shows with its question |
+
+- **Behavior:** the types are those of `login.md`, section 0.2. The text component is network NBT.
+- **Edge cases:** a push with a hash of more than 40 characters is not valid. The server must not
+  send it.
+
+Provenance: `documentation` for the fields and their meaning. `unresolved` for the limit of the hash.
+Kind: wire. Confidence: medium.
+
+### RPO-WIRE-003: Layout of the pop
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| pack id | Optional UUID | the pack to remove |
+
+- **Behavior:** a pop with a pack id removes that pack. A pop with no pack id removes each pack that
+  the server pushed.
+
+Provenance: `documentation`. Kind: wire. Confidence: medium.
+
+### RPO-WIRE-004: Layout of the answer
+
+| Field | Type |
+|-------|------|
+| pack id | UUID |
+| result | VarInt |
+
+| Value | Result | Meaning |
+|-------|--------|---------|
+| `0` | `successfully_loaded` | the client uses the pack |
+| `1` | `declined` | the player refused the pack |
+| `2` | `failed_download` | the download failed, or the file does not have the hash |
+| `3` | `accepted` | the player accepted the pack |
+| `4` | `downloaded` | the client has the file |
+| `5` | `invalid_url` | the client cannot use the URL |
+| `6` | `failed_reload` | the client has the file and cannot load it |
+| `7` | `discarded` | the client dropped the pack |
+
+- **Edge cases:** another value is a decode error. The server closes the connection as for each other
+  packet that it cannot decode.
+
+Provenance: `documentation`. Kind: wire. Confidence: medium.
+
+## 2. Answers
+
+### RPO-ANS-001: Final results
+
+- **Behavior:** `accepted` and `downloaded` are not final. Each other result is final.
+
+Provenance: that of `login.md`, LOGIN-JOIN-001. Kind: semantic. Confidence: high.
+
+### RPO-ANS-002: The order of the answers of one pack
+
+- **Behavior:** a pack that the player accepts and that loads gives `accepted`, then `downloaded`,
+  then `successfully_loaded`.
+- **Behavior:** a pack that the player refuses gives only `declined`.
+- **Behavior:** the server must not depend on this order. A client can send a final result with no
+  earlier answer. A client can send an answer after a final result, for example `discarded` after a
+  pop.
+
+Provenance: `documentation` for the first two lines, `design` for the last line. Reason: a client
+that is not the vanilla client selects its own order. Kind: semantic. Confidence: low. Experiments:
+RPO-E1 and RPO-E2.
+
+## 3. The pack step
+
+### RPO-CFG-001: The offers of the step
+
+- **Observer:** the client, through the packets of CONFIGURATION, and a plugin.
+- **Inputs:** a list of packs that plugins give for one connection. Each connection has its own list.
+- **Behavior:** the pack step starts after `update_tags`. The server sends one push for each pack, in
+  the order of the list. It does not wait for an answer between two of them.
+- **Behavior:** with an empty list, the server sends no push, and the step ends at once.
+- **Edge cases:** when two packs of the list have the same pack id, the server sends only the last
+  one. An answer could not tell which of the two it names.
+- **Edge cases:** a push that the server cannot encode is not sent, and the step does not wait for
+  it.
+
+Provenance: `design` for more than one pack. Reason: the game offers one pack that its operator sets,
+and a library has more than one source of packs. `login.md`, LOGIN-JOIN-001, gives the place of the
+step. Kind: semantic. Confidence: high.
+
+### RPO-CFG-002: The end of the step
+
+- **Observer:** the client, through the time of `finish_configuration`.
+- **Behavior:** the pack step ends when each pack of the step has a final result. The results can
+  arrive in each order.
+- **Behavior:** the server sends no `finish_configuration` before the end of the step. A player thus
+  never enters the world with a pending pack.
+- **Behavior:** a final result ends the wait for its pack, also when it is a refusal or a failure
+  (RPO-SRV-002).
+
+Provenance: that of `login.md`, LOGIN-JOIN-001, for one pack. `design` for more than one pack.
+Kind: semantic. Confidence: high.
+
+### RPO-CFG-003: No time limit
+
+- **Behavior:** the wait for an answer has no time limit. The player can read the question of the
+  client for a long time. `keep_alive` runs during the wait (`login.md`, LOGIN-JOIN-005).
+- **Behavior:** a plugin that wants a limit closes the connection itself.
+
+Provenance: `design`. Reason: `keep_alive` already closes a connection that does not live. Kind:
+semantic. Confidence: medium.
+
+### RPO-CFG-004: An answer that names no pending pack
+
+- **Behavior:** an answer whose pack id is not that of a pending pack does not change the step. The
+  server does not close the connection. A plugin gets the answer (RPO-SRV-001).
+- **Behavior:** this applies in each step of CONFIGURATION. It is an exception to `login.md`,
+  LOGIN-JOIN-007, rows 2 and 3.
+
+Provenance: `design`. Reason: a proxy moves a player between servers with one connection of the
+client. An answer to a push of the proxy or of the earlier server can then arrive at this server.
+Kind: deviation (RPO-DEV-002). Confidence: medium.
+
+## 4. PLAY
+
+### RPO-PLAY-001: Push and pop in PLAY
+
+- **Behavior:** after the entry, a plugin can push a pack to one player, to some players or to all
+  players. It can also send a pop. The packets keep their order with the other packets of PLAY.
+- **Behavior:** the server does not wait for the answer. The player stays in the world.
+
+Provenance: `documentation` for the packets, `design` for the choice of the players. Kind: semantic.
+Confidence: high.
+
+### RPO-PLAY-002: Translated sessions
+
+- **Behavior:** a client of a version from `769` to `777` gets the push and the pop with the ids of
+  its version, in CONFIGURATION and in PLAY. The pack id, the URL, the hash and the flag do not
+  change.
+- **Behavior:** the prompt follows the text rules of each hop, for example `translation-769.md`,
+  TR769-TXT-001.
+- **Behavior:** an answer of such a client arrives with the same pack id and the same result.
+
+Provenance: `black_box_confirmed` for the ids. `design` for the text. Kind: wire. Confidence: high.
+
+## 5. What a plugin sees
+
+### RPO-SRV-001: One event for each answer
+
+- **Observer:** a plugin.
+- **Behavior:** the server raises one public event for each answer, in CONFIGURATION and in PLAY. The
+  event holds the player, the pack id and the result.
+- **Behavior:** the server raises the event before the answer has an effect on the pack step. When a
+  plugin closes the connection in the event, the player does not enter the world.
+
+Provenance: `design`. Reason: a plugin must be able to refuse a player before the entry. Kind:
+semantic. Confidence: high.
+
+### RPO-SRV-002: The engine has no policy
+
+- **Behavior:** the server sends no push when no plugin gives a pack.
+- **Behavior:** the server never closes a connection because of a result, also for a required pack.
+  A plugin decides what a refusal means.
+
+Provenance: `design`. Reason: an owner decision (issue #1418). Kind: deviation (RPO-DEV-001).
+Confidence: high.
+
+### RPO-DEV-001: A refusal of a required pack does not close the connection
+
+- **Rule:** RPO-SRV-002.
+- **Reference:** `login.md`, LOGIN-JOIN-001: the server sends `disconnect` with
+  `multiplayer.requiredTexturePrompt.disconnect`.
+- **Reason:** an owner decision (issue #1418) gives the choice to the plugin.
+- **Visible to the client:** yes, when no plugin closes the connection. The player enters the world
+  without the pack.
+- **Bug reference:** none.
+- **Test:** a differential test does not decline a required pack.
+
+### RPO-DEV-002: An answer that names no pending pack does not close the connection
+
+- **Rule:** RPO-CFG-004.
+- **Reference:** `login.md`, LOGIN-JOIN-007, states a close for the answer of a step that is not the
+  current step. Its experiment does not send an answer to a pack.
+- **Reason:** a player behind a proxy must not lose the connection because of a pack of another
+  server.
+- **Visible to the client:** only for a client that sends such an answer.
+- **Bug reference:** none.
+- **Test:** a differential test does not send such an answer.
+
+## 6. Experiments and unresolved items
+
+No experiment of this section has a record yet.
+
+| Id | Actions | Rules |
+|----|---------|-------|
+| RPO-E1 | Set `resource-pack` on a vanilla server. Join with a vanilla client and accept the pack. Record the serverbound packets. | RPO-WIRE-002, RPO-WIRE-004, RPO-ANS-002 |
+| RPO-E2 | As RPO-E1, but decline the pack. Repeat with `require-resource-pack` set to `true`. | RPO-ANS-002, RPO-DEV-001 |
+| RPO-E3 | Offer two packs from an mcrs server to a vanilla client. Accept them. Record the order of the answers of the two packs. | RPO-CFG-001, RPO-CFG-002 |
+| RPO-E4 | In PLAY, send a pop with a pack id, and then a pop with none. Record the answers. | RPO-WIRE-003, RPO-ANS-002 |
+| RPO-E5 | Send a push with a hash of 41 characters to a vanilla client. | RPO-WIRE-002 |
+
+- **RPQ-01:** the limit of 40 characters of the hash (RPO-WIRE-002).
+- **RPQ-02:** the order of the answers when the server pushes a second pack before the answer to the
+  first one (RPO-ANS-002).
+- **RPQ-03:** the answer of a client to a pop of a pack that it uses (RPO-ANS-002).
+- **RPQ-04:** the layouts in PLAY of an older client (RPO-WIRE-001). The translation tables have the
+  same layout in each version, and no capture holds the packet.

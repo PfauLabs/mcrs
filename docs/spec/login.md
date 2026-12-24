@@ -1639,6 +1639,8 @@ order of the steps, the wait and the entry to PLAY.
 - **Behavior:** the results `accepted` and `downloaded` of a `resource_pack` answer are not final.
   Each other result is final. When the server requires the pack and the client declines it, the
   server sends `disconnect` with `multiplayer.requiredTexturePrompt.disconnect`.
+- **Extension:** step 4 can offer more than one pack, and a plugin decides what a refusal means.
+  `resource-pack-offer.md`, RPO-CFG-001, RPO-CFG-002 and RPO-DEV-001, states this step for mcrs.
 - **Behavior:** the server can start the spawn preparation before the end of steps 1 to 4. No
   observer can see this start, so its time has the kind unspecified. The server sends
   `finish_configuration` only after the end of all the steps 1 to 5.
@@ -1821,6 +1823,8 @@ LOGIN-JOIN-E6. `source_suggested` for row 4. `design` for the player limit
 
 - **Edge cases:** an unreadable player file is not a failure. It gives the default player
   (`persistence.md`, SAVE-PLAYER-001).
+- **Edge cases:** the second and the third row do not apply to a `resource_pack` answer
+  (`resource-pack-offer.md`, RPO-CFG-004).
 
 Provenance: `source_suggested_black_box_confirmed` for the second row: experiment LOGIN-JOIN-E8.
 `design` for the third row: the client reads PLAY packets after it receives `finish_configuration`,
