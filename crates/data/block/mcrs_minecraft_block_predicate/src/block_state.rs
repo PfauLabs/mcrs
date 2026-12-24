@@ -60,10 +60,17 @@ impl From<StatedBlockState> for BlockState {
 
 impl<'de> Deserialize<'de> for BlockState {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match Form::deserialize(deserializer)? {
-            Form::Bare(name) => Ok(BlockState::bare(name)),
-            Form::Stated(state) => Ok(state.into()),
-        }
+        of_a_known_block(match Form::deserialize(deserializer)? {
+            Form::Bare(name) => BlockState::bare(name),
+            Form::Stated(state) => state.into(),
+        })
+    }
+}
+
+pub(crate) fn of_a_known_block<E: serde::de::Error>(state: BlockState) -> Result<BlockState, E> {
+    match Block::get(state.name.as_location()) {
+        Some(_) => Ok(state),
+        None => Err(E::custom(format_args!("unknown block: {}", state.name))),
     }
 }
 
@@ -150,6 +157,11 @@ mod tests {
         );
         read(r#"{"type":"minecraft:simple","state":"minecraft:dirt","id":"minecraft:stone"}"#)
             .unwrap_err();
+        assert_eq!(
+            read(r#"{"type":"minecraft:simple","state":"minecraft:nope","id":"minecraft:stone"}"#)
+                .as_deref(),
+            Ok(r#"{"id":"minecraft:stone"}"#)
+        );
         read("{}").unwrap_err();
     }
 

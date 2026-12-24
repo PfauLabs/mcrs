@@ -13,7 +13,7 @@ use serde::de::Error as _;
 use serde::de::{MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::block_state::{BlockState, StatedBlockState, serialize_stated};
+use crate::block_state::{BlockState, StatedBlockState, of_a_known_block, serialize_stated};
 use crate::predicate::BlockPredicate;
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -137,13 +137,7 @@ impl<'de> Deserialize<'de> for DirectBlockStateProvider<Named> {
         let read = |value| BufferedDeserializer::<D::Error>::new(value, human_readable);
         let state = StatedBlockState::deserialize(read(value.clone()))
             .map(BlockState::from)
-            .and_then(|state| match Block::get(state.name.as_location()) {
-                Some(_) => Ok(state),
-                None => Err(D::Error::custom(format_args!(
-                    "unknown block: {}",
-                    state.name
-                ))),
-            });
+            .and_then(of_a_known_block);
         let typed = <TypedBlockStateProvider<Named> as Deserialize>::deserialize(read(value));
         match (state, typed) {
             (Ok(_), Ok(_)) => Err(D::Error::custom(
