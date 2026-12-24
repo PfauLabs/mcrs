@@ -20,8 +20,11 @@ pub fn route_departure(host: &mut World, source: Entity, routed: RoutedDeparture
         departure,
         destination,
     } = routed;
-    let anchor = placed_anchor(host, departure.session, source);
-    let (Some(anchor), Some(destination)) = (anchor, destination) else {
+    let arrives_in = placed_anchor(host, departure.session, source)
+        .zip(destination)
+        .filter(|&(anchor, destination)| hand_over(host, anchor, destination, departure.session))
+        .map(|(_, destination)| destination);
+    let Some(destination) = arrives_in else {
         tracing::error!(
             to = %departure.to,
             session = ?departure.session,
@@ -30,7 +33,6 @@ pub fn route_departure(host: &mut World, source: Entity, routed: RoutedDeparture
         send(host, source, PlayerTransfer::Return(departure));
         return;
     };
-    hand_over(host, anchor, destination, departure.session);
     send(host, destination, PlayerTransfer::Arrive(departure));
 }
 
@@ -43,14 +45,21 @@ fn send(host: &mut World, dim: Entity, transfer: PlayerTransfer) {
     }
 }
 
-fn hand_over(host: &mut World, anchor: Entity, destination: Entity, session: PlayerSession) {
+fn hand_over(
+    host: &mut World,
+    anchor: Entity,
+    destination: Entity,
+    session: PlayerSession,
+) -> bool {
     muxer_link::leave(host, session);
     muxer_link::flush(host);
     muxer_link::deliver_answers(host, Answers::All);
     if let Err(error) = host.try_run_schedule(OutboundFlush) {
         tracing::warn!("the packets of a player leaving were not flushed: {error}");
     }
-    if let Some(mut placement) = host.get_mut::<SessionPlacement>(anchor) {
-        placement.set(Place::InDim(destination));
-    }
+    let Some(mut placement) = host.get_mut::<SessionPlacement>(anchor) else {
+        return false;
+    };
+    placement.set(Place::InDim(destination));
+    true
 }

@@ -12,6 +12,8 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
   - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
+  - crates/engine/core/mcrs_minecraft_engine_bus/src/system_message.rs
+  - crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/player_entered_world.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
@@ -196,7 +198,9 @@ mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
 
-`to` works in a dimension world and in the host app. A packet from the host app reaches only a player who is in the world.
+`system_message(session, &text)` builds a chat line, `to(session, payload)` builds any other packet, and `disconnect(session, cause, reason)` ends the connection of the player. All three are functions of `mcrs_minecraft_engine_bus`. Write their result with a `MessageWriter<OutboundPlayerPacket>`.
+
+The three work in a dimension world and in the host app. A packet from the host app reaches only a player who is in the world. The server counts a dropped packet in the metric `mcrs_undeliverable_packets_total` and logs it at the level `debug`. `disconnect` also ends the connection of a player who is still joining.
 
 A friendlier layer for this does not exist yet. We know of no issue for it, so we promise nothing.
 

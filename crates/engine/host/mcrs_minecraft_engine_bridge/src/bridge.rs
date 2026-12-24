@@ -5,6 +5,7 @@ use bevy_ecs::lifecycle::Add;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Local, Populated, Query, Res, ResMut};
 use bevy_ecs::world::World;
@@ -62,7 +63,6 @@ use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCustomPayload, ClientboundPing, ClientboundPlayerChat, ClientboundPlayerInfoUpdate,
@@ -72,7 +72,7 @@ use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
 use std::mem;
-use tracing::{trace, warn};
+use tracing::{debug, trace, warn};
 
 use crate::bridge_queue::{
     EncodedPacket, OutboundQueue, QueuedPacket, payload_changes_prediction, payload_kind,
@@ -115,10 +115,10 @@ type PlacedSessions<'w, 's> = Query<
     'w,
     's,
     (
-        &'static Session,
         &'static mut SessionPlacement,
         Option<&'static SessionConnection>,
     ),
+    With<Session>,
 >;
 
 pub fn bridge_outbound(
@@ -127,6 +127,8 @@ pub fn bridge_outbound(
     mut sessions: PlacedSessions,
     states: Query<&ConnectionState>,
     mut queues: Query<&mut OutboundQueue>,
+    mut connections: Query<&mut ServerSideConnection>,
+    mut commands: Commands,
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
     mut scratch: Local<OutboundScratch>,
@@ -143,6 +145,14 @@ pub fn bridge_outbound(
             recipients,
             &mut telemetry,
         );
+        if let PacketPayload::Disconnect { cause, reason } = msg.data {
+            for &recipient in recipients.iter() {
+                if let Ok(mut connection) = connections.get_mut(recipient) {
+                    connection.kick(commands.entity(recipient), cause, reason.clone());
+                }
+            }
+            continue;
+        }
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
@@ -190,19 +200,20 @@ fn attach_and_resolve(
     };
     let mut add = |connection: Option<&SessionConnection>| match connection {
         Some(connection) => recipients.push(connection.entity()),
-        None => telemetry.outbound_no_queue_total += 1,
+        None => telemetry.outbound_undelivered_total += 1,
     };
     match &msg.target {
         PacketTarget::SinglePlayer(target) => {
             let Some(anchor) = anchors.get(*target) else {
                 return;
             };
-            let Ok((_, mut placement, connection)) = sessions.get_mut(anchor) else {
+            let Ok((mut placement, connection)) = sessions.get_mut(anchor) else {
                 return;
             };
-            let delivers = match msg.epoch {
-                Some(epoch) => epoch == placement.epoch(),
-                None => takes_broadcasts(&placement, connection),
+            let delivers = match (&msg.data, msg.epoch) {
+                (PacketPayload::Disconnect { .. }, _) => true,
+                (_, Some(epoch)) => epoch == placement.epoch(),
+                (_, None) => takes_broadcasts(&placement, connection),
             };
             if delivers {
                 if let (PacketPayload::PlayerLogin(_), Place::Joining(dim)) =
@@ -211,10 +222,18 @@ fn attach_and_resolve(
                     placement.set(Place::InDim(dim));
                 }
                 add(connection);
+            } else {
+                telemetry.outbound_undelivered_total += 1;
+                debug!(
+                    session = ?target,
+                    place = ?placement.place(),
+                    epoch = ?msg.epoch,
+                    "a packet for one player was dropped"
+                );
             }
         }
         PacketTarget::AllInDim(dim_entity) => {
-            for (_, placement, connection) in &sessions {
+            for (placement, connection) in &sessions {
                 if placement.place().attached() == Some(*dim_entity)
                     && takes_broadcasts(placement, connection)
                 {
@@ -223,7 +242,7 @@ fn attach_and_resolve(
             }
         }
         PacketTarget::AllPlayers => {
-            for (_, placement, connection) in &sessions {
+            for (placement, connection) in &sessions {
                 if takes_broadcasts(placement, connection) {
                     add(connection);
                 }
@@ -232,7 +251,7 @@ fn attach_and_resolve(
         PacketTarget::PlayerSet(set) => {
             for &target in set {
                 if let Some(anchor) = anchors.get(target)
-                    && let Ok((_, placement, connection)) = sessions.get(anchor)
+                    && let Ok((placement, connection)) = sessions.get(anchor)
                     && takes_broadcasts(placement, connection)
                 {
                     add(connection);
@@ -291,7 +310,7 @@ fn push_to_connection(
     packet: QueuedPacket,
 ) {
     let Ok(mut queue) = queues.get_mut(connection) else {
-        telemetry.outbound_no_queue_total += 1;
+        telemetry.outbound_undelivered_total += 1;
         return;
     };
     if queue.total_len() == 0 {
@@ -595,9 +614,7 @@ fn write_queue(
                 QueuedPacket::Payload(payload) => {
                     if matches!(
                         payload,
-                        PacketPayload::Respawn(_)
-                            | PacketPayload::PlayerLogin(_)
-                            | PacketPayload::Disconnect { .. }
+                        PacketPayload::Respawn(_) | PacketPayload::PlayerLogin(_)
                     ) {
                         raw.fence();
                     }
@@ -719,9 +736,10 @@ where
         PacketPayload::LevelEvent(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockChangedAck(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockDestruction(p) => sink.write_packet_fallible(&p),
-        PacketPayload::Disconnect { reason, .. } => {
-            sink.write_packet_fallible(&ClientboundDisconnect { reason })
-        }
+        PacketPayload::Disconnect { .. } => Err(mcrs_minecraft_protocol::Error::invalid(
+            "a disconnect reached the encoder instead of its connection",
+        )
+        .into()),
         PacketPayload::ChunkUnload(p) => sink.write_packet_fallible(&p),
         PacketPayload::EntityPosSync(p) => sink.write_packet_fallible(&p),
         PacketPayload::GameEvent(p) => sink.write_packet_fallible(&p),

@@ -3,11 +3,11 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 
 use crate::muxer_link::MuxerLink;
-use crate::packet_delivery;
-use mcrs_minecraft_engine_bridge::DimInputs;
+use mcrs_minecraft_engine_bridge::{DimInputs, SessionConnection};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened};
-use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_text::Text;
 
 pub fn receive_dim_lifecycle(world: &mut World) {
@@ -37,24 +37,29 @@ pub fn disconnect_players(world: &mut World, closing: &[Entity]) {
         return;
     }
     let mut in_world = Vec::new();
-    for (&Session(session), mut placement) in world
-        .query::<(&Session, &mut SessionPlacement)>()
+    for (mut placement, connection) in world
+        .query::<(&mut SessionPlacement, Option<&SessionConnection>)>()
         .iter_mut(world)
     {
         match placement.place() {
             Place::Preparing(dim) if closing.contains(&dim) => placement.set(Place::Unplaced),
             Place::Joining(dim) | Place::InDim(dim) if closing.contains(&dim) => {
-                in_world.push(session);
+                in_world.extend(connection.map(SessionConnection::entity));
             }
             _ => {}
         }
     }
-    for session in in_world {
-        packet_delivery::disconnect(
-            world,
-            session,
-            DisconnectCause::DimensionClosed,
-            Text::text("The dimension closed."),
-        );
+    let (mut entities, mut commands) = world.entities_and_commands();
+    for connection in in_world {
+        if let Ok(mut entity) = entities.get_mut(connection)
+            && let Some(mut socket) = entity.get_mut::<ServerSideConnection>()
+        {
+            socket.kick(
+                commands.entity(connection),
+                DisconnectCause::DimensionClosed,
+                Text::text("The dimension closed."),
+            );
+        }
     }
+    world.flush();
 }

@@ -70,7 +70,7 @@ row says something else.
 | Throttle | `BEHIND_BYTES = 512 KiB`, `CLEAR_BYTES = 64 KiB` | `grep -n const .../edge/src/backlog.rs` |
 | End of a stalled writer | The writer task: one batch not taken in `STALLED_WRITE` = 30 s. The bridge: `MAX_UNSENT_BYTES` = 256 MiB | `grep -rn 'STALLED_WRITE\|MAX_UNSENT' crates/network/mcrs_minecraft_network/src crates/engine/host/mcrs_minecraft_engine_bridge/src` |
 | Entity bytes today | `PacketPayload::Replication` becomes `QueuedPacket::Records` and goes to `append_deferred` per connection, a separate lane. Only `Encoded` payloads reach `append_shared` and `SharedFrames` | `crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge_queue.rs`, `bridge.rs` |
-| The fence of a target | `SinglePlayer` checks the session and the epoch of the placement. `PlayerSet` checks neither | `bridge.rs`, the match on `PacketTarget` |
+| The fence of a target | `SinglePlayer` with an epoch checks the epoch of the placement. Without an epoch, it reaches a player who is in the world, as `PlayerSet` does. A `Disconnect` for one player has no fence | `bridge.rs`, the match on `PacketTarget` |
 | Ids | Players take odd ids from the session. Other entities take even ids from a range that the host grants at the creation of a world and on request. `wire_id` truncates the id to 32 bits without a check | `network_id.rs`, `entity_ids.rs`, `sub_app_builder.rs`, `wire_id.rs` |
 | `MotionHold` | The server freezes an entity without an id. The client uses the same marker to keep an entity out of the motion step | `grep -rn MotionHold crates` |
 | View distance | `PlayerViewDistance` stores the request of the client, not clamped. No crate implements the property `entity-broadcast-range-percentage` | `chunk_view.rs`; `grep -rn broadcast crates` |
@@ -275,8 +275,8 @@ failed change (`Return`). The dimension world stores it on the player. Every pac
 dimension world with listed recipients carries the session and the stored epoch of each:
 
 - a packet in the batch: the session and epoch of each recipient;
-- an `OutboundPlayerPacket` in `ClientOutput.packets`, the own-client path included: its fields
-  `session` and `epoch`, filled from the player;
+- an `OutboundPlayerPacket` in `ClientOutput.packets`, the own-client path included: the session
+  in its target and the field `epoch`, filled from the player;
 - a packet for a set of players in `ClientOutput.packets`: a session and epoch for each
   recipient.
 
@@ -284,8 +284,16 @@ The bridge drops a recipient whose epoch is not the current epoch of its session
 of the old world then cannot reach a client after its move, also when the new world gives the
 same id to another entity. A packet with the dimension as its target keeps that target. The
 bridge fences it by the placement: it goes only to the sessions that are placed in that
-dimension now. The host stops stamping `DimOutput` packets. It still stamps its own packets, such
-as the respawn packet and the column output of the host stage, from the current placement.
+dimension now. The host stops stamping `DimOutput` packets. It still stamps the output of its
+Muxer, the columns included, from the current placement.
+
+**A packet without an epoch.** A host system writes a packet with `to` and gives no epoch, because
+it has no copy of the placement that can become old. The bridge delivers the packet by the
+placement at the flush: the player is in a dimension, and the connection is in the play state.
+The bridge counts and logs a packet for one player that it drops. `PacketPayload::Disconnect` is
+an action on the connection, not a packet in its queue. The bridge ends the connection with the
+cause of the message, also for a player who is still joining. This rule is the same for a message
+of the host and of a dimension world.
 
 **The order of the parts.** For each `DimOutput`, the host writes `ClientOutput.packets` first,
 then the batch, then routes the departures. After the column step, columns, block changes and
@@ -418,7 +426,7 @@ By the end of the migration these go. A re-export of an old path is not a deleti
 | `MuxerStage`, `MuxerLink` | `mcrs_minecraft_engine_edge`, in the column step |
 | `PacketPayload::Replication`, `QueuedPacket::Records`, `append_deferred` and the deferred lane | `mcrs_minecraft_engine_bus`, `mcrs_minecraft_engine_bridge`, `mcrs_minecraft_network` |
 | `ClientOutput.tiles` | `mcrs_minecraft_engine_channel`, in step 3 |
-| the host-side stamp of `DimOutput` packets; `Stamp::of` stays for the host's own packets | `mcrs_minecraft_engine_edge`, in step 3 |
+| the host-side stamp of `DimOutput` packets; the stamp of the Muxer output stays | `mcrs_minecraft_engine_edge`, in step 3 |
 | `TileEvents`, `Replicated` | `mcrs_minecraft_engine_shared` |
 | `MobNews`, `Departures`, `PublishedTile`, `hold_unseen` | `mcrs_minecraft_engine_entity_motion_replication` |
 | The id grant, `EntityIdRanges`, `EntityIdRange`, `ENTITY_ID_RANGE_LEN`, `CellEntityIds`, `GlobalEntityId`, `assign_global_entity_id`, `DimInput.entity_id_grant`, `DimOutput.wants_entity_ids` | `mcrs_minecraft_engine_cells`, `mcrs_minecraft_engine_dimension` |
@@ -635,8 +643,8 @@ The maintainer accepted these points of the review on 2026-12-16.
     come with that step.
 18. Every packet of a dimension world with listed recipients carries the session and the stored
     epoch of each recipient. A packet with the dimension as its target is fenced by the placement.
-    Step 3 stops the host stamping `DimOutput` packets; the host still stamps its own packets from
-    the current placement. Every player spawn from `DimInput`, at a login, an `Arrive` or a
+    Step 3 stops the host stamping `DimOutput` packets; the host still stamps the output of its
+    Muxer from the current placement. A packet of a host system has no epoch. Every player spawn from `DimInput`, at a login, an `Arrive` or a
     `Return`, carries the current epoch.
 19. For each `DimOutput`, the host writes `ClientOutput.packets`, then the batch, then routes the
     departures.

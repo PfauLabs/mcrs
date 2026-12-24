@@ -118,7 +118,9 @@ import Example from '~/components/Example.astro';
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
 
-`to` работает и в мире измерения, и в приложении хоста. Пакет из приложения хоста доходит только до игрока, который уже в мире.
+`system_message(session, &text)` собирает строку чата, `to(session, payload)` - любой другой пакет, а `disconnect(session, cause, reason)` закрывает соединение игрока. Все три функции лежат в `mcrs_minecraft_engine_bus`. Их результат записывайте через `MessageWriter<OutboundPlayerPacket>`.
+
+Они работают и в мире измерения, и в приложении хоста. Пакет из приложения хоста доходит только до игрока, который уже в мире. Отброшенный пакет сервер считает в метрике `mcrs_undeliverable_packets_total` и пишет в лог на уровне `debug`. `disconnect` закрывает соединение и того игрока, который еще входит.
 
 Более удобного слоя для этого пока нет. Issue о нем мы не знаем, поэтому ничего не обещаем.
 

@@ -76,7 +76,7 @@ fn packet_target_missing_queue_counted() {
 
     let before = world
         .resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>()
-        .outbound_no_queue_total;
+        .outbound_undelivered_total;
 
     write_packet(&mut world, PacketTarget::SinglePlayer(session), Some(0), 0);
 
@@ -84,12 +84,12 @@ fn packet_target_missing_queue_counted() {
 
     let after = world
         .resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>()
-        .outbound_no_queue_total;
+        .outbound_undelivered_total;
 
     assert_eq!(
         after - before,
         1,
-        "missing OutboundQueue should increment outbound_no_queue_total"
+        "missing OutboundQueue should increment outbound_undelivered_total"
     );
 }
 

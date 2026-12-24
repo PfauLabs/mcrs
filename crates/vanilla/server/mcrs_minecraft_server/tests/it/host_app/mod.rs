@@ -28,10 +28,12 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, SessionBundle, SessionConnection,
+    BridgeFrames, DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, PendingConnections,
+    SessionBundle, SessionConnection, run_pending_flush,
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
     DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
@@ -108,6 +110,9 @@ pub fn make_host_app() -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.init_resource::<SessionAnchors>();
     app.add_schedule(Schedule::new(OutboundFlush));
+    app.init_resource::<BridgeTelemetry>();
+    app.init_resource::<BridgeFrames>();
+    app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);
     app.add_plugins(DimInputsPlugin);
@@ -462,11 +467,13 @@ impl PlayServer {
 pub fn tick(app: &mut App) -> Vec<OutboundPlayerPacket> {
     app.update();
     mcrs_minecraft_engine_server::runner::between_ticks(app);
-    deliver_answers(app.world_mut(), Answers::All);
-    app.world_mut()
-        .resource_mut::<Messages<OutboundPlayerPacket>>()
-        .drain()
-        .collect()
+    let world = app.world_mut();
+    deliver_answers(world, Answers::All);
+    let mut messages = world.resource_mut::<Messages<OutboundPlayerPacket>>();
+    let sent: Vec<OutboundPlayerPacket> = messages.drain().collect();
+    messages.write_batch(sent.iter().cloned());
+    run_pending_flush(world);
+    sent
 }
 
 pub fn submit_to(app: &mut App, dim: Entity, message: ToDim) {
