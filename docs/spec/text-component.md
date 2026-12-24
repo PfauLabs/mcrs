@@ -745,9 +745,15 @@ checks the range of the field after the conversion. A string is an error.
 not apply to JSON. A `payload` that has an NBT array is a JSON array of numbers. A read of that
 JSON gives a List tag, not the array. Thus JSON does not keep each `payload`.
 
-**TXT-JSN-007** (`source_suggested`, semantic). In JSON, a key with the value `null` is an absent
-key, in the map form, in the map of `score`, in a click event and in a hover event. This has these
-results:
+**TXT-JSN-007** (`source_suggested`, semantic). In JSON, a key with the value `null` is an absent key.
+This rule applies in these places:
+
+- the map form;
+- the map of `score`;
+- a click event;
+- a hover event.
+
+It has these results:
 
 | Key with `null` | Result |
 |-----------------|--------|

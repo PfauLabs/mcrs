@@ -6635,7 +6635,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Elements that fail the load:** a `#` tag key inside a list, and a list inside a list.
 - **Nested types:** context int provider `constant` and context float provider `constant` (REG-FLD-724), context int provider unary types and context float provider unary types (REG-FLD-725), context int provider binary types and context float provider binary types (REG-FLD-726), context int provider `pow` and context float provider `pow` (REG-FLD-727), context int provider `uniform` and context float provider `uniform` (REG-FLD-728), context int provider aggregate types and context float provider aggregate types (REG-FLD-729), context int provider `conditional` and context float provider `conditional` (REG-FLD-730), context int provider `number_dispatcher` and context float provider `number_dispatcher` (REG-FLD-731), context int provider `weighted_list` and context float provider `weighted_list` (REG-FLD-732), context int provider `environment_attribute` and context float provider `environment_attribute` (REG-FLD-733), context int provider `storage` and context float provider `storage` (REG-FLD-734), context int provider `binomial` (REG-FLD-735), context int provider `score` (REG-FLD-736).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the list forms: in a context int provider `add`, set `inputs` to each form of the two lists above, one form for each decode. `tools/vanilla-oracle` can call the decoder with no server. Record the decoded value or the error. Expected: each form of "Forms of the list form" decodes, and each element of "Elements that fail the load" fails. The decode runs through `tools/vanilla-oracle`.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009. Experiment for the list forms: in a context int provider `add`, set `inputs` to each form of the two lists above, one form for each decode. `tools/vanilla-oracle` can call the decoder with no server. Record the decoded value or the error. Expected: each form of "Forms of the list form" decodes, and each element of "Elements that fail the load" fails. The decode runs through `tools/vanilla-oracle`.
 
 ### REG-FLD-723: context float provider
 
@@ -7435,7 +7435,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Evaluation:** LOOT-MOD-030 of `loot-functions.md` states the result of each mode and the effect of M.
 - **Examples:** a `set_lore` with a value list of 257 lines fails the decode. A `set_writable_book_pages` with a `size` of 101 fails the decode.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the maximum: decode the item modifiers of the examples with `tools/vanilla-oracle`, and apply each one to a stack with the given list. Record the decode error, or the length of the list after the item modifier. The decode runs through `tools/vanilla-oracle`.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009. Experiment for the maximum: decode the item modifiers of the examples with `tools/vanilla-oracle`, and apply each one to a stack with the given list. Record the decode error, or the length of the list after the item modifier. The decode runs through `tools/vanilla-oracle`.
 
 ### REG-FLD-770: standalone list operation
 
@@ -7644,7 +7644,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - All three fields are optional and have no default.
 - **Nested types:** item component `written_book_content` (REG-FLD-561) (the filterable form of `title`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the title: decode `set_book_cover` with each title of the examples with `tools/vanilla-oracle`. Record the decode error. The decode runs through `tools/vanilla-oracle`.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009. Experiment for the title: decode `set_book_cover` with each title of the examples with `tools/vanilla-oracle`. Record the decode error. The decode runs through `tools/vanilla-oracle`.
 
 ### REG-FLD-785: item modifier `set_written_book_pages`
 
@@ -7682,7 +7682,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Exp
   - A character outside the Basic Multilingual Plane counts as 2 code units. Thus 1024 `a` decode, and 1025 fail. 512 such characters decode, and 513 fail.
 - **Nested types:** item component `writable_book_content` (REG-FLD-560) (the page form of `pages`), list operation (REG-FLD-769).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: decode `set_writable_book_pages` with each page and each list of the examples with `tools/vanilla-oracle`. Record the decode error. The decode runs through `tools/vanilla-oracle`.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: decode `set_writable_book_pages` with each page and each list of the examples with `tools/vanilla-oracle`. Record the decode error. The decode runs through `tools/vanilla-oracle`.
 
 ### REG-FLD-787: item modifier `toggle_tooltips`
 

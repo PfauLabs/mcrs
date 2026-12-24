@@ -403,8 +403,7 @@ experiment of CHAT-CHK-001, the vanilla client gets `player_chat` packets with n
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join an online server
 with a signed-in vanilla client. Record `chat_session_update` and `player_info_update`, and
-confirm the four fields. Then send a `chat_session_update` with an empty public key, and record the
-disconnect reason.
+confirm the four fields.
 
 ### CHAT-CHK-001: Checks of `chat_command_signed` on a connection with no signed message
 
