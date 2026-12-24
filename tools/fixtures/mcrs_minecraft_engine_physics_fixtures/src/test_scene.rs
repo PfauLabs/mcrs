@@ -1,6 +1,7 @@
 use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
+use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -15,10 +16,11 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
 use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionPlugins, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{
@@ -82,6 +84,14 @@ pub struct TestScene {
 }
 
 impl TestScene {
+    pub fn add_host_plugin(&mut self, plugin: impl Plugin) {
+        let mut host = App::new();
+        host.add_plugins(plugin);
+        if let Some(plugins) = host.world().get_resource::<DimensionPlugins>() {
+            plugins.build(&OVERWORLD.into(), self.app.main_mut());
+        }
+    }
+
     #[must_use]
     pub fn new(half: i32, walkers: u32, items: u32, seed: u64) -> Self {
         let mut scene = Self::flat(half);

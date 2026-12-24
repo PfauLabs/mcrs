@@ -1,4 +1,5 @@
 use bevy_ecs::batching::BatchingStrategy;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{QueryData, With, Without};
 use bevy_ecs::system::{If, Query, Res, Single, SystemParam};
@@ -27,7 +28,7 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_projectile::{MAX_MARGIN, ProjectileFamily, body_hit, hit_margin, turned};
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_volume::BlockVolume;
-use smallvec::{SmallVec, smallvec};
+use smallvec::SmallVec;
 
 use crate::hit::{ProjectileOwner, Struck};
 use crate::launch::LaunchedBy;
@@ -154,7 +155,7 @@ impl FlyingItem<'_, '_> {
                 landing,
             };
             return Some(Course {
-                stops: smallvec![stop],
+                stops: [stop].into_iter().collect(),
                 at_hit: step.at_hit,
                 turns: false,
                 redirected,
@@ -240,7 +241,10 @@ impl FlyingItem<'_, '_> {
         let body = self.body.step();
         body.position = first.landing.position;
         body.velocity = first.landing.velocity;
-        self.outcome.kernel.bounced = first.struck.is_some() || course.redirected;
+        self.outcome
+            .reborrow()
+            .map_unchanged(|outcome| &mut outcome.kernel.bounced)
+            .set_if_neq(first.struck.is_some() || course.redirected);
         flown.moved.scope(|list| list.push(self.entity));
         if first.struck.is_none() {
             return;
