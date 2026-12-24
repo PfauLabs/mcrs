@@ -448,7 +448,8 @@ impl<'de> Deserialize<'de> for Action<Named> {
                     field_name::TYPE.to_owned(),
                     Buffered::Str(entry.as_static_str().to_owned()),
                 );
-                return DynamicAction::deserialize(fields.into_deserializer()).map(Action::Dynamic);
+                return <DynamicAction as Deserialize>::deserialize(fields.into_deserializer())
+                    .map(Action::Dynamic);
             }
             DialogActionType::OpenUrl
             | DialogActionType::RunCommand
