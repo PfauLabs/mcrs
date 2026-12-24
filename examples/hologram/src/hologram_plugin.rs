@@ -41,7 +41,7 @@ use mcrs_minecraft_protocol_field::entity_data_index;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
 
-use crate::turret::{burst, disarm, fire};
+use crate::turret::{burst, disarm, fire, spare_the_holograms};
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
@@ -73,6 +73,7 @@ impl Plugin for DimensionHologramPlugin {
             .entry::<FrozenTicks>(entity_data_index::TICKS_FROZEN);
         app.insert_resource(Origin(self.origin))
             .add_observer(report_removal)
+            .add_observer(spare_the_holograms)
             .add_observer(burst)
             .add_observer(disarm)
             .add_systems(

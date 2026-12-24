@@ -29,11 +29,12 @@ use mcrs_minecraft_projectile::{
 };
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_volume::BlockVolume;
+use smallvec::SmallVec;
 
-use crate::hit::{HitState, ProjectileHit, ProjectileOwner, Struck};
+use crate::hit::{ProjectileOwner, Struck};
 use crate::launch::LaunchedBy;
-use crate::projectile::{Launcher, Progress, Projectile};
-use crate::settle::{Flown, FoundHit};
+use crate::projectile::{Landing, Launcher, Progress, Projectile};
+use crate::settle::{Flown, FoundHit, Stop};
 
 const BATCHES_PER_THREAD: usize = 4;
 const BACK_FROM_BLOCK: f64 = 0.05_f32 as f64;
@@ -96,22 +97,26 @@ pub(crate) fn fly(
         .batching_strategy(BatchingStrategy::new().batches_per_thread(BATCHES_PER_THREAD))
         .for_each(|flying| {
             let entity = flying.entity;
-            match flying.step(&solid, table, &bodies, in_water) {
-                Flew::Rested => {}
-                Flew::Expired => flown.expired.scope(|list| list.push(entity)),
-                Flew::Moved(hit) => {
+            let mut flying = flying;
+            flying.age.advance();
+            let flights_left = flying.projectile.ticks_left;
+            if flights_left > 0 {
+                flying.projectile.ticks_left = flights_left.saturating_sub(1);
+                if let Flew::Moved(hit) = flying.step(&solid, table, &bodies, in_water) {
                     flown.moved.scope(|list| list.push(entity));
                     if let Some(hit) = hit {
                         flown.found.scope(|list| list.push(hit));
                     }
                 }
             }
+            if flights_left <= 1 {
+                flown.spent.scope(|list| list.push(entity));
+            }
         });
 }
 
 enum Flew {
     Rested,
-    Expired,
     Moved(Option<FoundHit>),
 }
 
@@ -123,12 +128,7 @@ impl FlyingItem<'_, '_> {
         bodies: &Bodies<'_, '_>,
         in_water: impl Fn(&Aabb) -> bool,
     ) -> Flew {
-        self.age.advance();
         let projectile = &mut *self.projectile;
-        projectile.ticks_left = projectile.ticks_left.saturating_sub(1);
-        if projectile.ticks_left == 0 {
-            return Flew::Expired;
-        }
         let before = *self.body.state();
         let from = before.position;
         let Some(velocity) = projectile.velocity_to_fly(before.velocity) else {
@@ -168,59 +168,71 @@ impl FlyingItem<'_, '_> {
             by_player: launcher.is_some_and(|launcher| launcher.player),
             struck: &projectile.struck,
         };
-        let candidate = bodies.first_struck(&shot, |a, b| sight_clear(world, table, a, b));
-        let (position, after, struck) = match (candidate, stop) {
-            (Some(Candidate { target, point, .. }), _) => {
-                (point, DVec3::ZERO, Some((Struck::Entity(target), point)))
-            }
-            (None, Some(PathStop::Block(hit))) => (
-                match family {
+        let left_owner = projectile.left_owner;
+        let land = |position, velocity| Landing {
+            position,
+            velocity,
+            in_water: in_water(&bounds(position)),
+            left_owner: left_owner
+                || (family == ProjectileFamily::Thrown
+                    && bodies.is_clear_of(launcher, bounds(position), velocity)),
+        };
+        let candidates = bodies.struck(&shot, |a, b| sight_clear(world, table, a, b));
+        let mut stops: SmallVec<[Stop; 2]> = candidates
+            .into_iter()
+            .map(|Candidate { target, point, .. }| Stop {
+                struck: Some(Struck::Entity(target)),
+                point,
+                landing: land(point, DVec3::ZERO),
+            })
+            .collect();
+        stops.push(match stop {
+            None => Stop {
+                struck: None,
+                point: to,
+                landing: land(to, step.after),
+            },
+            Some(PathStop::Unloaded(point)) => Stop {
+                struck: None,
+                point,
+                landing: land(point, velocity),
+            },
+            Some(PathStop::Block(hit)) => {
+                let back = match family {
                     ProjectileFamily::Arrow if hit.axis.is_some() => {
-                        hit.point - signs(step.at_hit) * BACK_FROM_BLOCK
+                        signs(step.at_hit) * BACK_FROM_BLOCK
                     }
-                    ProjectileFamily::Arrow | ProjectileFamily::Thrown => hit.point,
-                },
-                DVec3::ZERO,
-                Some((struck_block(&hit, step.displacement), hit.point)),
-            ),
-            (None, Some(PathStop::Unloaded(point))) => (point, velocity, None),
-            (None, None) => (to, step.after, None),
+                    ProjectileFamily::Arrow | ProjectileFamily::Thrown => DVec3::ZERO,
+                };
+                Stop {
+                    struck: Some(struck_block(&hit, step.displacement)),
+                    point: hit.point,
+                    landing: land(hit.point - back, DVec3::ZERO),
+                }
+            }
+        });
+        let Some(first) = stops.first().copied() else {
+            return Flew::Rested;
         };
-        if family == ProjectileFamily::Thrown && !projectile.left_owner {
-            projectile.left_owner = bodies.is_clear_of(launcher, bounds(position), after);
-        }
-        projectile.in_water = in_water(&bounds(position));
-        if let Some((Struck::Entity(target), _)) = struck {
-            projectile.struck.push(target.key);
-        }
-        projectile.progress = if struck.is_some() {
-            Progress::Stopped
-        } else {
-            Progress::Flying
-        };
+        projectile.land(first.landing, first.progress());
         let next = turned(self.orientation.state(), step.at_hit);
         *self.orientation.step() = next;
         *self.body.step() = BodyState {
-            position,
-            velocity: after,
+            position: first.landing.position,
+            velocity: first.landing.velocity,
             ..before
         };
-        projectile.velocity = after;
-        self.outcome.kernel.bounced = struck.is_some() || redirected;
-        Flew::Moved(struck.map(|(struck, point)| FoundHit {
+        self.outcome.kernel.bounced = first.struck.is_some() || redirected;
+        Flew::Moved(first.struck.is_some().then(|| FoundHit {
+            entity: self.entity,
             key: *self.key,
-            hit: ProjectileHit {
-                entity: self.entity,
-                owner: launcher.map(|Launcher { key, player }| ProjectileOwner {
-                    entity: self.launched_by.map(|by| by.0),
-                    key,
-                    player,
-                }),
-                struck,
-                point,
-                velocity: step.at_hit,
-                state: HitState::Open,
-            },
+            owner: launcher.map(|Launcher { key, player }| ProjectileOwner {
+                entity: self.launched_by.map(|by| by.0),
+                key,
+                player,
+            }),
+            velocity: step.at_hit,
+            stops,
         }))
     }
 }
@@ -249,28 +261,25 @@ impl Bodies<'_, '_> {
         clear
     }
 
-    fn first_struck(
+    fn struck(
         &self,
         shot: &Shot<'_>,
         clear: impl Fn(DVec3, DVec3) -> bool,
-    ) -> Option<Candidate> {
+    ) -> SmallVec<[Candidate; 2]> {
         let start = Aabb::new(shot.from, shot.from);
         let path = start
             .expand_towards(shot.displacement)
             .inflate(DVec3::splat(f64::from(MAX_MARGIN)));
-        let mut first: Option<Candidate> = None;
+        let mut struck = SmallVec::new();
         self.grid.rows_in(path, |row| {
-            let Some(candidate) = self.candidate(shot, row, &clear) else {
-                return;
-            };
-            let nearer = first.is_none_or(|first| {
-                (candidate.distance, candidate.target.key) < (first.distance, first.target.key)
-            });
-            if nearer {
-                first = Some(candidate);
-            }
+            struck.extend(self.candidate(shot, row, &clear));
         });
-        first
+        struck.sort_unstable_by(|left: &Candidate, right| {
+            left.distance
+                .total_cmp(&right.distance)
+                .then(left.target.key.cmp(&right.target.key))
+        });
+        struck
     }
 
     fn candidate(

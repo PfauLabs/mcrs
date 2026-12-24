@@ -1,5 +1,5 @@
-use bevy_ecs::entity::Entity;
-use bevy_ecs::event::{EntityEvent, Event};
+use bevy_ecs::entity::{ContainsEntity, Entity};
+use bevy_ecs::event::EntityEvent;
 use glam::DVec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_damage::HitTarget;
@@ -46,12 +46,45 @@ impl ProjectileHit {
     }
 }
 
-#[derive(Event, Debug)]
+impl ContainsEntity for ProjectileHit {
+    fn entity(&self) -> Entity {
+        self.entity
+    }
+}
+
+#[derive(EntityEvent, Debug)]
 pub struct ProjectileHitCheck {
+    #[event_target]
     hit: ProjectileHit,
+    denied: bool,
 }
 
 impl ProjectileHitCheck {
+    pub(crate) const fn new(hit: ProjectileHit) -> Self {
+        Self { hit, denied: false }
+    }
+
+    #[must_use]
+    pub const fn hit(&self) -> &ProjectileHit {
+        &self.hit
+    }
+
+    pub const fn deny(&mut self) {
+        self.denied = true;
+    }
+
+    pub(crate) const fn is_denied(&self) -> bool {
+        self.denied
+    }
+}
+
+#[derive(EntityEvent, Debug)]
+pub struct ProjectileHitClaim {
+    #[event_target]
+    hit: ProjectileHit,
+}
+
+impl ProjectileHitClaim {
     pub(crate) const fn new(hit: ProjectileHit) -> Self {
         Self { hit }
     }
@@ -63,8 +96,8 @@ impl ProjectileHitCheck {
 
     #[must_use]
     pub const fn claim(&mut self) -> bool {
-        let open = matches!(self.hit.state, HitState::Open);
+        let first = matches!(self.hit.state, HitState::Open);
         self.hit.state = HitState::Claimed;
-        open
+        first
     }
 }

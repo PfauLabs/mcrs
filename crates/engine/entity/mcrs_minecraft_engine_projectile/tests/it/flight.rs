@@ -7,7 +7,7 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange, GameRules};
+use mcrs_minecraft_engine_dimension::{CellEntityIds, DimensionPlugins, EntityIdRange, GameRules};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion::{Body, BodyStart};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_physics_fixtures::{FLOOR, TestScene};
 use mcrs_minecraft_engine_projectile::{
     HitState, Launch, Launched, LaunchedBy, Projectile, ProjectileHit, ProjectileHitCheck,
-    ProjectileOwner, ProjectilePlugin, Struck, projectile_body,
+    ProjectileHitClaim, ProjectileOwner, ProjectilePlugin, Struck, projectile_body,
 };
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -37,6 +37,12 @@ const GROUND: f64 = FLOOR as f64;
 const PIG_HALF_WIDTH: f64 = 0.45_f32 as f64;
 const HEIGHT: DVec3 = DVec3::new(0.5, GROUND + 0.5, 0.5);
 
+#[derive(Component)]
+struct Spared;
+
+#[derive(Resource, Default)]
+struct Asked(usize);
+
 #[derive(Resource, Default)]
 struct Hits(Vec<ProjectileHit>);
 
@@ -47,12 +53,33 @@ enum OnHit {
     Pierce,
     RemoveTarget,
     Turn,
+    Keep,
 }
 
-fn claim(mut check: On<ProjectileHitCheck>, on_hit: Res<OnHit>) {
+fn add_projectiles(app: &mut App) {
+    let mut host = App::new();
+    host.add_plugins(ProjectilePlugin);
+    let overworld = "minecraft:overworld".parse().expect("a valid name");
+    host.world()
+        .resource::<DimensionPlugins>()
+        .build(&overworld, app.main_mut());
+}
+
+fn deny(
+    mut check: On<ProjectileHitCheck>,
+    spared: Query<(), With<Spared>>,
+    mut asked: ResMut<Asked>,
+) {
+    asked.0 += 1;
+    if target_of(check.hit()).is_some_and(|target| spared.contains(target)) {
+        check.event_mut().deny();
+    }
+}
+
+fn claim(mut claim: On<ProjectileHitClaim>, on_hit: Res<OnHit>) {
     if *on_hit == OnHit::Claim {
-        assert!(check.event_mut().claim(), "the first claim succeeds");
-        assert!(!check.event_mut().claim(), "the second claim fails");
+        assert!(claim.event_mut().claim(), "the first claim succeeds");
+        assert!(!claim.event_mut().claim(), "the second claim fails");
     }
 }
 
@@ -71,6 +98,7 @@ fn record(
             .unwrap()
             .resume(hit.velocity),
         (OnHit::RemoveTarget, Some(target)) => commands.entity(target).despawn(),
+        (OnHit::Keep, _) => projectiles.get_mut(hit.entity).unwrap().live_for(20),
         (OnHit::Turn, _) => {
             let write = BodyWrite::Velocity(DVec3::Y);
             bodies.write(BodyRequest::new(hit.entity, write));
@@ -107,11 +135,14 @@ impl Range {
     fn in_scene(mut scene: TestScene) -> Self {
         scene
             .app
-            .add_plugins((EntityMotionReplicationPlugin, ProjectilePlugin))
+            .add_plugins(EntityMotionReplicationPlugin)
             .init_resource::<Hits>()
+            .init_resource::<Asked>()
             .insert_resource(OnHit::Stop)
+            .add_observer(deny)
             .add_observer(claim)
             .add_observer(record);
+        add_projectiles(&mut scene.app);
         let mut ids = CellEntityIds::default();
         ids.add(EntityIdRange::starting_at(4096).expect("a small range"));
         scene.app.insert_resource(ids);
@@ -397,6 +428,120 @@ fn prj_lib_002_a_resumed_projectile_flies_with_the_velocity_that_it_gets() {
     assert_eq!(range.hits_after(3), []);
     let position = range.body(arrow).position;
     assert!(position.abs_diff_eq(point + DVec3::Y * 1.5, 1.0E-9));
+}
+
+#[test]
+fn prj_lib_002_a_denied_hit_lets_the_projectile_fly_on_in_the_same_tick() {
+    let wall = BlockPos::new(8, FLOOR, 0);
+    for flight in [straight(), straight_throw()] {
+        for (spared, second_pig, end) in [
+            (2, true, HEIGHT + DVec3::X * 6.0),
+            (1, true, HEIGHT.with_x(5.0 - PIG_HALF_WIDTH)),
+            (1, false, HEIGHT + DVec3::X * 6.0),
+        ] {
+            let mut range = Range::new();
+            range
+                .scene
+                .set_block(wall, TestBlocks::new().stone)
+                .unwrap();
+            let pigs = [3.0, 5.0].map(|x| range.pig(x));
+            let world = range.app().world_mut();
+            for &pig in &pigs[..spared] {
+                world.entity_mut(pig).insert(Spared);
+            }
+            if !second_pig {
+                world.despawn(pigs[1]);
+            }
+            range.scene.step();
+            let arrow = range.launch(Launch::new(flight, HEIGHT, DVec3::X * 6.0), None);
+            let hits = range.hits_after(1);
+            let struck = (spared == 1 && second_pig).then_some(pigs[1]);
+            let case = (flight.family, spared, second_pig);
+            assert_eq!(hits.first().and_then(target_of), struck, "{case:?}");
+            let body = range.body(arrow);
+            assert!(body.position.abs_diff_eq(end, 1.0E-6), "{case:?}: {body:?}");
+            let asked = std::mem::take(&mut range.app().world_mut().resource_mut::<Asked>().0);
+            assert_eq!(asked, if second_pig { 2 } else { 1 }, "{case:?}");
+            if struck.is_some() {
+                continue;
+            }
+            assert_eq!(body.velocity, DVec3::X * 6.0, "{case:?}");
+            let hits = range.hits_after(1);
+            assert!(matches!(hits[..], [hit] if matches!(hit.struck, Struck::Block { .. })));
+            assert_eq!(
+                range.app().world().resource::<Asked>().0,
+                0,
+                "a block has no check"
+            );
+        }
+    }
+}
+
+#[test]
+fn prj_lib_002_a_denied_hit_ends_at_the_block_behind_the_body() {
+    let mut range = Range::new();
+    let wall = BlockPos::new(8, FLOOR, 0);
+    range
+        .scene
+        .set_block(wall, TestBlocks::new().stone)
+        .unwrap();
+    let pig = range.pig(3.0);
+    range.app().world_mut().entity_mut(pig).insert(Spared);
+    range.scene.step();
+    let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 20.0), None);
+    let hits = range.hits_after(1);
+    let block = Struck::Block {
+        block: wall,
+        face: Some(Direction::West),
+    };
+    assert_eq!(
+        hits.iter().map(|hit| hit.struck).collect::<Vec<_>>(),
+        [block]
+    );
+    let body = range.body(arrow);
+    assert_eq!(body.velocity, DVec3::ZERO);
+    assert!((body.position.x - 7.95).abs() < 1.0E-6, "{body:?}");
+}
+
+#[test]
+fn prj_lib_004_a_lifetime_of_n_ticks_is_n_flights() {
+    for lifetime in [0, 1, 3] {
+        let mut range = Range::new();
+        let launch = Launch {
+            lifetime,
+            ..Launch::new(straight(), HEIGHT, DVec3::X * 2.0)
+        };
+        let arrow = range.launch(launch, None);
+        for flights in 1..lifetime {
+            range.scene.step();
+            let position = range.body(arrow).position;
+            let expected = HEIGHT + DVec3::X * 2.0 * f64::from(flights);
+            assert!(
+                position.abs_diff_eq(expected, 1.0E-9),
+                "{lifetime}: {position}"
+            );
+        }
+        range.scene.step();
+        assert!(range.app().world().get_entity(arrow).is_err(), "{lifetime}");
+    }
+}
+
+#[test]
+fn prj_lib_004_the_last_flight_still_hits() {
+    for on_hit in [OnHit::Stop, OnHit::Keep] {
+        let mut range = Range::new();
+        range.on_hit(on_hit);
+        let pig = range.pig(4.0);
+        range.scene.step();
+        let launch = Launch {
+            lifetime: 1,
+            ..Launch::new(straight(), HEIGHT, DVec3::X * 6.0)
+        };
+        let arrow = range.launch(launch, None);
+        assert_eq!(range.hits_after(1).first().and_then(target_of), Some(pig));
+        let stays = range.app().world().get_entity(arrow).is_ok();
+        assert_eq!(stays, on_hit == OnHit::Keep);
+    }
 }
 
 #[test]

@@ -8,7 +8,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_projectile::{
-    Launch, Launched, LaunchedBy, ProjectileHitCheck, Struck, projectile_body,
+    Launch, Launched, LaunchedBy, ProjectileHitCheck, ProjectileHitClaim, Struck, projectile_body,
 };
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource};
 use mcrs_minecraft_entity_kind::kind::{ArmorStand, Arrow, Snowball};
@@ -50,14 +50,30 @@ pub(crate) fn fire(
     }
 }
 
+/// Lets each projectile of an armor stand fly through the holograms. The check only refuses, so do
+/// nothing else here: another plugin can deny the same hit for its own reason.
+pub(crate) fn spare_the_holograms(
+    mut check: On<ProjectileHitCheck>,
+    holograms: Query<(), With<Hologram>>,
+) {
+    let hit = check.hit();
+    let own = hit
+        .owner
+        .and_then(|owner| owner.entity)
+        .is_some_and(|owner| holograms.contains(owner));
+    if own && matches!(hit.struck, Struck::Entity(target) if holograms.contains(target.entity)) {
+        check.event_mut().deny();
+    }
+}
+
 /// Claims the hit of each snowball, so no other plugin and no vanilla effect acts on it.
 pub(crate) fn burst(
-    mut check: On<ProjectileHitCheck>,
+    mut claim: On<ProjectileHitClaim>,
     snowballs: Query<(), With<Snowball>>,
     mut commands: Commands,
 ) {
-    let hit = *check.hit();
-    if !snowballs.contains(hit.entity) || !check.event_mut().claim() {
+    let hit = *claim.hit();
+    if !snowballs.contains(hit.entity) || !claim.event_mut().claim() {
         return;
     }
     match hit.struck {

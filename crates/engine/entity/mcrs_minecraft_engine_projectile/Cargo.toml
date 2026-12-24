@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_projectile"
-description = "The projectiles of a dimension world: the launch, one parallel flight pass over blocks and bodies, the hit event that a plugin can claim, and the lifetime"
+description = "The projectiles of a dimension world: the launch, one parallel flight pass over blocks and bodies, the hit that a plugin can deny or claim, and the lifetime"
 version.workspace = true
 edition.workspace = true
 

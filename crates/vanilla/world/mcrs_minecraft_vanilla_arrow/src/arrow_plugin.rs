@@ -4,7 +4,7 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
 use mcrs_minecraft_engine_entity_data::EntityDataAppExt;
 use mcrs_minecraft_engine_entity_motion_state::{MotionPass, MotionSteps};
-use mcrs_minecraft_engine_projectile::{ProjectilePlugin, ProjectileSet};
+use mcrs_minecraft_engine_projectile::ProjectileSet;
 use mcrs_minecraft_engine_tick::{BirthClock, GameTickSystems};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_field::entity_data_index::ARROW_IN_GROUND;
@@ -17,9 +17,6 @@ pub struct ArrowPlugin;
 
 impl Plugin for ArrowPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<ProjectilePlugin>() {
-            app.add_plugins(ProjectilePlugin);
-        }
         app.entity_data(&[EntityType::Arrow])
             .entry::<InGround>(ARROW_IN_GROUND);
         app.init_resource::<PendingHits>()

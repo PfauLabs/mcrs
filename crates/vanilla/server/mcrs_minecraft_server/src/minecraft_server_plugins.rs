@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
+use mcrs_minecraft_engine_projectile::ProjectilePlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_arrow::ArrowPlugin;
@@ -114,6 +115,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaBlockPlacePlugin)
             .add(VanillaSwingPlugin)
             .add(VanillaPlayerAttackPlugin)
+            .add(ProjectilePlugin)
             .add(VanillaArrowPlugin)
             .add(GenerationPlugin)
             .add(self.world_gen)

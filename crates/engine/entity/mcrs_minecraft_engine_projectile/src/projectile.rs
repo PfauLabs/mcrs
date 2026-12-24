@@ -23,6 +23,14 @@ pub(crate) struct Launcher {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Landing {
+    pub(crate) position: DVec3,
+    pub(crate) velocity: DVec3,
+    pub(crate) in_water: bool,
+    pub(crate) left_owner: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Progress {
     Flying,
     Stopped,
@@ -41,6 +49,13 @@ impl Projectile {
             launcher: None,
             struck: SmallVec::new_const(),
         }
+    }
+
+    pub(crate) const fn land(&mut self, landing: Landing, progress: Progress) {
+        self.progress = progress;
+        self.velocity = landing.velocity;
+        self.in_water = landing.in_water;
+        self.left_owner = landing.left_owner;
     }
 
     pub(crate) const fn launched_by(&mut self, launcher: Option<Launcher>) {

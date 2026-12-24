@@ -11,7 +11,8 @@ use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_projectile::{
-    Launch, LaunchedBy, Projectile, ProjectileHitCheck, projectile_body,
+    Launch, LaunchedBy, Projectile, ProjectileHitCheck, ProjectileHitClaim, ProjectilePlugin,
+    Struck, projectile_body,
 };
 use mcrs_minecraft_entity_data_key::damage_type_keys::ARROW;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -50,9 +51,9 @@ const TARGET: DVec3 = DVec3::new(8.5, 64.0, 12.0);
 #[derive(Resource)]
 struct Claims;
 
-fn claim(mut check: On<ProjectileHitCheck>, claims: Option<Res<Claims>>) {
+fn claim(mut claim: On<ProjectileHitClaim>, claims: Option<Res<Claims>>) {
     if claims.is_some() {
-        let _ = check.event_mut().claim();
+        let _ = claim.event_mut().claim();
     }
 }
 
@@ -69,6 +70,10 @@ struct Field {
 
 impl Field {
     fn new() -> Self {
+        Self::with(|_| {})
+    }
+
+    fn with(plugins: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         app.add_plugins(BirthClockPlugin);
         app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -78,8 +83,10 @@ impl Field {
             VanillaEntityPhysicsPlugin,
             VanillaEntityAttributesPlugin,
             VanillaArrowPlugin,
+            ProjectilePlugin,
         ));
         app.add_dimension_plugin(claims_plugin);
+        app.add_dimension_plugin(plugins);
         let mut server = PlayServer::start(app, &[(ALICE, 2)], 0);
         load_stone_column(&mut server);
         let (alice, _) = server.join(ALICE, "Alice");
@@ -311,4 +318,84 @@ fn prj_blk_002_an_arrow_that_something_moves_leaves_the_block() {
     let _ = field.server.ticks_all(20);
     let world = field.server.world();
     assert_eq!(world.get::<InGround>(arrow), Some(&InGround(true)));
+}
+
+#[derive(Component)]
+struct Blue;
+
+#[derive(Resource, Debug, Default, PartialEq, Eq)]
+struct Blasts(usize);
+
+fn teams(app: &mut App) {
+    app.add_observer(
+        |mut check: On<ProjectileHitCheck>, teams: Query<(), With<Blue>>| {
+            let hit = check.hit();
+            let owner = hit.owner.and_then(|owner| owner.entity);
+            if let Struck::Entity(target) = hit.struck
+                && teams.contains(target.entity)
+                && owner.is_some_and(|owner| teams.contains(owner))
+            {
+                check.event_mut().deny();
+            }
+        },
+    );
+}
+
+fn grenades(app: &mut App) {
+    app.init_resource::<Blasts>().add_observer(
+        |mut claim: On<ProjectileHitClaim>, mut blasts: ResMut<Blasts>, mut commands: Commands| {
+            if claim.event_mut().claim() {
+                blasts.0 += 1;
+                commands.entity(claim.hit().entity).despawn();
+            }
+        },
+    );
+}
+
+#[test]
+fn prj_lib_002_a_denial_wins_over_a_claim_in_each_order_of_the_plugins() {
+    let orders: [fn(&mut App); 2] = [
+        |app| {
+            teams(app);
+            grenades(app);
+        },
+        |app| {
+            grenades(app);
+            teams(app);
+        },
+    ];
+    for plugins in orders {
+        let mut field = Field::with(plugins);
+        let friend = field.pig();
+        let bob = field.bob_at_target(GameMode::Survival);
+        let archer = field.archer;
+        let world = field.server.world();
+        world.get_mut::<Transform>(bob).unwrap().translation = TARGET + DVec3::Z * 3.0;
+        world.entity_mut(friend).insert(Blue);
+        world.entity_mut(archer).insert(Blue);
+        let _ = field.server.ticks_all(1);
+        let before = (field.health(friend), field.health(bob));
+        let arrow = field.shoot(START, FORWARD * 2.0);
+        let _ = field.server.ticks_all(1);
+        let world = field.server.world();
+        assert_eq!(world.resource::<Blasts>(), &Blasts(1), "the enemy behind");
+        assert!(world.get_entity(arrow).is_err());
+        assert_eq!((field.health(friend), field.health(bob)), before);
+    }
+}
+
+#[test]
+fn prj_ent_002_a_friend_that_a_plugin_spares_takes_no_vanilla_damage() {
+    let mut field = Field::with(teams);
+    let friend = field.pig();
+    let archer = field.archer;
+    let world = field.server.world();
+    world.entity_mut(friend).insert(Blue);
+    world.entity_mut(archer).insert(Blue);
+    let before = field.health(friend);
+    let arrow = field.shoot(START, FORWARD);
+    let _ = field.server.ticks_all(3);
+    assert_eq!(field.health(friend), before);
+    assert_eq!(field.velocity(friend), DVec3::ZERO);
+    assert!(field.position(arrow).z > TARGET.z + 1.0);
 }
