@@ -41,8 +41,13 @@ all hops share, live once.
   that type changes with the next release, and the compiler does not find the difference.
 - **A held packet has a stated end.** Do not hold a packet when a fact and the kept state already give
   the values that it needs: write it at once. When a hop holds a packet until a later packet comes, the
-  specification states four cases: the later packet never comes, it comes after other packets,
-  a second packet to hold comes first, and the game state ends first. A held packet that another
+  specification states these four cases:
+  - the later packet never comes;
+  - the later packet comes after other packets;
+  - a second packet to hold comes first;
+  - the game state ends first.
+
+  A held packet that another
   one replaces adds 1 to `dropped`. A held packet that ends with the game state adds nothing.
   For the packets between, the specification cites each server rule that the delay changes.
 - **A rewrite that changes nothing passes the frame.** Replace a field only when its bytes

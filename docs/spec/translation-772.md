@@ -1056,8 +1056,8 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
 - **Value of `player_rotation`:** the down hop keeps the result that it writes.
 - **Behavior:** a relative yaw becomes the kept yaw plus the value. A relative pitch becomes the
   kept pitch plus the value. An absolute yaw does not change.
-- **Pitch limit:** the hop limits each resulting pitch to the range from −90 to 90, also the kept
-  pitch and an absolute pitch. The client does the same (`entity-physics.md`, PHY-SRV-010).
+- **Pitch limit:** the hop limits the pitch of each result to the range from −90 to 90. This applies
+  also to the kept pitch and to an absolute pitch. The client does the same (`entity-physics.md`, PHY-SRV-010).
 - **Source of a relative value:** a server of 773 writes a relative value as the target rotation
   minus its own rotation of the player. A server of 772 writes the target rotation.
 - **Degradation:** the server knows each turn of the player from the serverbound moves. The kept
