@@ -3,7 +3,7 @@ use std::io::Cursor;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::is_default;
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -33,7 +33,7 @@ fn air_id() -> String {
     Block::Air.as_static_str().to_owned()
 }
 
-#[dispatch(registry = mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType, key = "id", only)]
+#[data_value(registry = mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum GeneratedBlockEntity {
     Beehive {

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_dispatch_derive"
-description = "The dispatch attribute of mcrs_minecraft_dispatch"
+description = "The buffered attribute of mcrs_minecraft_dispatch"
 version.workspace = true
 edition.workspace = true
 

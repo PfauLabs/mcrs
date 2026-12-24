@@ -6,7 +6,8 @@ use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
-use mcrs_minecraft_dispatch::{Buffered, BufferedFields, MapFormDeserializer, buffered, dispatch};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_dispatch::{Buffered, BufferedFields, MapFormDeserializer, buffered};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -112,7 +113,7 @@ pub struct ItemBody<M: Refs = Resolved> {
 }
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType)]
+#[data_value(registry = mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DialogBody<M: Refs = Resolved> {
     Item(ItemBody<M>),
@@ -319,7 +320,7 @@ impl<M: Refs> Validate for TextInput<M> {
 }
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_item_component_key::input_control_type_keys::InputControlType)]
+#[data_value(registry = mcrs_minecraft_item_component_key::input_control_type_keys::InputControlType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Input<M: Refs = Resolved> {
     Boolean(BooleanInput<M>),
@@ -368,12 +369,12 @@ impl<'de> Deserialize<'de> for CommandTemplate {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType, unsupported(OpenUrl, RunCommand, SuggestCommand, ShowDialog, ChangePage, CopyToClipboard, Custom))]
+#[data_value(registry = mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType, unsupported(OpenUrl, RunCommand, SuggestCommand, ShowDialog, ChangePage, CopyToClipboard, Custom))]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DynamicAction {
-    #[dispatch(DynamicRunCommand)]
+    #[data_value(DynamicRunCommand)]
     RunCommand { template: CommandTemplate },
-    #[dispatch(DynamicCustom)]
+    #[data_value(DynamicCustom)]
     Custom {
         id: ResourceLocationBuf,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -572,7 +573,7 @@ dialog_type!(DialogList {
 });
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_item_component_key::dialog_type_keys::DialogType)]
+#[data_value(registry = mcrs_minecraft_item_component_key::dialog_type_keys::DialogType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Dialog<M: Refs = Resolved> {
     Notice(Notice<M>),

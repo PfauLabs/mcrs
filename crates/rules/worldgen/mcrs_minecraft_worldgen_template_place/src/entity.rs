@@ -4,7 +4,7 @@ use std::io::Cursor;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -33,7 +33,7 @@ pub struct GeneratedEntity {
     pub passengers: Vec<GeneratedEntity>,
 }
 
-#[dispatch(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
+#[data_value(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum GeneratedKind {
     Witch {

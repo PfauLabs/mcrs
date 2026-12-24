@@ -4,8 +4,8 @@ use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, default_true, int_value, is_default, is_true};
 use mcrs_minecraft_core::Rotation;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
@@ -18,7 +18,7 @@ pub type EnvironmentRef<M = Resolved> =
     Ref<M, crate::registry_keys::TestEnvironment, TestEnvironment<M>>;
 
 #[registry_value]
-#[dispatch(registry = crate::test_environment_definition_type_keys::TestEnvironmentDefinitionType)]
+#[data_value(registry = crate::test_environment_definition_type_keys::TestEnvironmentDefinitionType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum TestEnvironment<M: Refs = Resolved> {
     AllOf {
@@ -28,22 +28,22 @@ pub enum TestEnvironment<M: Refs = Resolved> {
         clock: M::Id<WorldClock>,
         time: Bounded<0, { i32::MAX }>,
     },
-    #[dispatch(Difficulty)]
+    #[data_value(Difficulty)]
     SetDifficulty {
         difficulty: Difficulty,
     },
-    #[dispatch(Function)]
+    #[data_value(Function)]
     Functions {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         setup: Option<ResourceLocationBuf>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         teardown: Option<ResourceLocationBuf>,
     },
-    #[dispatch(GameRules)]
+    #[data_value(GameRules)]
     SetGameRules {
         rules: GameRuleMap,
     },
-    #[dispatch(TimelineAttributes)]
+    #[data_value(TimelineAttributes)]
     Timelines {
         timelines: Vec<M::Id<Timeline>>,
     },
@@ -205,7 +205,7 @@ test_instance!(FunctionTest {
 });
 
 #[registry_value]
-#[dispatch(registry = crate::test_instance_type_keys::TestInstanceType)]
+#[data_value(registry = crate::test_instance_type_keys::TestInstanceType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum TestInstance<M: Refs = Resolved> {
     BlockBased(BlockBasedTest<M>),

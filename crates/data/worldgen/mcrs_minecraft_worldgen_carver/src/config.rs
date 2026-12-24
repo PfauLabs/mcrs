@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_value_provider::{FloatProvider, HeightProvider, IntProvider};
@@ -13,7 +13,7 @@ fn is_one(provider: &FloatProvider) -> bool {
     *provider == one()
 }
 
-#[dispatch(registry = crate::carver_type_keys::CarverType)]
+#[data_value(registry = crate::carver_type_keys::CarverType)]
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_reflect::TypePath))]
 pub enum CarverConfig {
@@ -37,7 +37,7 @@ pub enum CarverConfig {
         vertical_rotation: FloatProvider,
         shape: CanyonShape,
     },
-    #[dispatch(id = "mcrs:beta_cave")]
+    #[data_value(id = "mcrs:beta_cave")]
     BetaCave,
 }
 

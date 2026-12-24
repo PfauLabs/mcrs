@@ -18,6 +18,7 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_structure_piece.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_dispatch.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_value_provider.workspace = true

@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::{
@@ -44,7 +44,7 @@ struct Side {
     length: u32,
 }
 
-#[dispatch(registry = Shape, unsupported(Blob))]
+#[data_value(registry = Shape, unsupported(Blob))]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 enum Figure {
@@ -55,7 +55,7 @@ enum Figure {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
-    #[dispatch(id = "mcrs:wobbly")]
+    #[data_value(id = "mcrs:wobbly")]
     Wobbly {
         jitter: f32,
     },
@@ -64,7 +64,7 @@ enum Figure {
 const UNKNOWN: &str = "Unknown registry key in ResourceKey[minecraft:root / minecraft:shape]";
 
 #[test]
-fn a_dispatched_value_reads_and_writes_through_its_generated_enum() {
+fn a_registry_value_reads_and_writes_by_its_entry() {
     let square = Figure::Square(Side { length: 3 });
     let hexagon = Figure::Hexagon {
         edge: 6,
@@ -132,7 +132,7 @@ fn a_dispatched_value_reads_and_writes_through_its_generated_enum() {
     assert_eq!(Wide::KINDS, [Shape::Circle, Shape::Square, Shape::Hexagon]);
 }
 
-#[dispatch(registry = Shape, unsupported(Blob))]
+#[data_value(registry = Shape, unsupported(Blob))]
 #[derive(Debug, Clone, PartialEq)]
 enum Wide {
     Circle {
@@ -154,7 +154,7 @@ enum Wide {
 }
 
 #[test]
-fn a_dispatched_body_keeps_its_nbt_tag_types() {
+fn a_registry_value_keeps_its_nbt_tag_types() {
     let mut tags = NbtCompound::new();
     tags.put_byte("byte", -3);
     tags.put_short("short", 300);

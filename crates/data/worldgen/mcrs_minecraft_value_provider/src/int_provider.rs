@@ -1,7 +1,7 @@
 use crate::WeightedDistribution;
 use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
 use crate::sample::normal;
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_random::Random;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -83,7 +83,7 @@ impl DispatchedIntProvider {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_value_provider_key::int_provider_type_keys::IntProviderType)]
+#[data_value(registry = mcrs_minecraft_value_provider_key::int_provider_type_keys::IntProviderType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DispatchedIntProvider {
     Constant {

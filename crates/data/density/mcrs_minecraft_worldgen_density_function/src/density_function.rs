@@ -10,7 +10,7 @@ use crate::tiling::Tiling;
 use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_core::Axis;
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_noise::proto::{HashableF64, NoiseHolder};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use serde::de::{Error, IgnoredAny, MapAccess, Visitor};
@@ -57,7 +57,7 @@ impl DensityFunctionHolder {
     }
 }
 
-#[dispatch(
+#[data_value(
     registry = crate::density_function_type_keys::DensityFunctionType,
     unsupported(DomainWarp)
 )]

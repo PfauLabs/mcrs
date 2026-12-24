@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
@@ -121,7 +121,7 @@ pub struct FrozenEntity {
     pub kind: EntityKind,
 }
 
-#[dispatch(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
+#[data_value(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityKind {
     Allay,

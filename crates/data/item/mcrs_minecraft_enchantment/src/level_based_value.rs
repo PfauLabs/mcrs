@@ -1,4 +1,5 @@
-use mcrs_minecraft_dispatch::{MapFormDeserializer, dispatch};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_dispatch::MapFormDeserializer;
 use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
 use std::fmt;
 
@@ -49,7 +50,7 @@ impl LevelBasedValue {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType)]
+#[data_value(registry = mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DispatchedLevelBasedValue {
     Clamped {

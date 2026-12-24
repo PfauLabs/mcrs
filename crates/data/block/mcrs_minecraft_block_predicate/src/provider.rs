@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer, MapFormDeserializer};
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, registry_value};
@@ -165,7 +165,7 @@ impl RegistryValue for DirectBlockStateProvider {
 }
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType)]
+#[data_value(registry = mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypedBlockStateProvider<M: Refs = Resolved> {
     Simple {

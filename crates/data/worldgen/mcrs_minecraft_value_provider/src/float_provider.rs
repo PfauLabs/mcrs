@@ -1,7 +1,7 @@
 use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
 use crate::int_provider::span_ordered;
 use crate::sample::normal;
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_random::Random;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -49,7 +49,7 @@ impl DispatchedFloatProvider {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_value_provider_key::float_provider_type_keys::FloatProviderType)]
+#[data_value(registry = mcrs_minecraft_value_provider_key::float_provider_type_keys::FloatProviderType)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DispatchedFloatProvider {
     Constant {

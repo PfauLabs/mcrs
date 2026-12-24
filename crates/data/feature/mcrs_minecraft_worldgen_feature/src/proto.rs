@@ -1,5 +1,6 @@
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer, dispatch};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer};
 use mcrs_minecraft_registries::{KeySet, Named};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::fmt;
@@ -220,13 +221,13 @@ impl PlacedFeature {
     }
 }
 
-#[dispatch(registry = crate::feature_type_keys::FeatureType)]
+#[data_value(registry = crate::feature_type_keys::FeatureType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Feature {
     Bamboo {
         probability: UnitFloat,
     },
-    #[dispatch(id = "mcrs:beta_populate")]
+    #[data_value(id = "mcrs:beta_populate")]
     BetaPopulate,
     BlockBlob {
         state: BlockState,
@@ -266,7 +267,7 @@ pub enum Feature {
     CoralTree {
         feature: Holder<PlacedFeature>,
     },
-    #[dispatch(DeltaFeature)]
+    #[data_value(DeltaFeature)]
     Delta {
         contents: BlockState,
         rim: BlockState,
@@ -290,7 +291,7 @@ pub enum Feature {
         #[serde(default, skip_serializing_if = "is_default")]
         active: bool,
     },
-    #[dispatch(EndSpike)]
+    #[data_value(EndSpike)]
     EndSpikes {
         spikes: Vec<EndSpike>,
         #[serde(default, skip_serializing_if = "is_default")]
@@ -530,7 +531,7 @@ pub enum Feature {
         can_place_on: BlockPredicate<Named>,
         can_replace: BlockPredicate<Named>,
     },
-    #[dispatch(SpringFeature)]
+    #[data_value(SpringFeature)]
     Spring {
         state: FluidState,
         #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -714,7 +715,7 @@ pub fn processor_list(list: &ProcessorList) -> &[StructureProcessor] {
     }
 }
 
-#[dispatch(registry = crate::structure_processor_keys::StructureProcessorType, key = "processor_type")]
+#[data_value(registry = crate::structure_processor_keys::StructureProcessorType, key = "processor_type")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum StructureProcessor {
     BlackstoneReplace,
@@ -761,7 +762,7 @@ pub struct ProcessorRule {
     pub block_entity_modifier: Option<RuleBlockEntityModifier>,
 }
 
-#[dispatch(registry = crate::pos_rule_test_keys::PosRuleTestType, key = "predicate_type")]
+#[data_value(registry = crate::pos_rule_test_keys::PosRuleTestType, key = "predicate_type")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum PosRuleTest {
     AlwaysTrue,
@@ -786,7 +787,7 @@ pub struct LinearPos {
     pub max_dist: i32,
 }
 
-#[dispatch(registry = crate::rule_block_entity_modifier_keys::RuleBlockEntityModifierType, unsupported(AppendStatic))]
+#[data_value(registry = crate::rule_block_entity_modifier_keys::RuleBlockEntityModifierType, unsupported(AppendStatic))]
 #[derive(Debug, Clone, PartialEq)]
 pub enum RuleBlockEntityModifier {
     Clear,

@@ -2,7 +2,7 @@ use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
 use crate::sample::next_int_guarded;
 use crate::{HeightContext, VerticalAnchor};
 use mcrs_minecraft_codec::{Bounded, is_default};
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_random::Random;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -25,7 +25,7 @@ impl<'de> Deserialize<'de> for HeightProvider {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_value_provider_key::height_provider_type_keys::HeightProviderType, unsupported(BiasedToBottom, WeightedList))]
+#[data_value(registry = mcrs_minecraft_value_provider_key::height_provider_type_keys::HeightProviderType, unsupported(BiasedToBottom, WeightedList))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DispatchedHeightProvider {
     Constant {

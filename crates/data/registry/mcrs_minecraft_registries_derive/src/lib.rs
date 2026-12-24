@@ -112,8 +112,8 @@ fn name_mode(attrs: &mut [Attribute]) {
     for attr in attrs {
         if let Meta::List(list) = &mut attr.meta
             && let Some(segment) = list.path.segments.last()
-            && (segment.ident == "dispatch"
-                || segment.ident == "data_value" && reads_registry(&list.tokens))
+            && segment.ident == "data_value"
+            && reads_registry(&list.tokens)
         {
             let args = &list.tokens;
             list.tokens = quote!(mode = ::mcrs_minecraft_registries::Named, #args);

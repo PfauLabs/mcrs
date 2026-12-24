@@ -28,7 +28,7 @@ use mcrs_minecraft_codec::{
     Bounded, NonEmpty, NonNegativeInt, PositiveFloat, PositiveInt, is_default,
 };
 use mcrs_minecraft_core::HeightmapName;
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
 use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
@@ -51,7 +51,7 @@ pub struct StructureSelectionEntry {
     pub weight: PositiveInt,
 }
 
-#[dispatch(registry = mcrs_minecraft_worldgen_key::structure_placement_keys::StructurePlacementType)]
+#[data_value(registry = mcrs_minecraft_worldgen_key::structure_placement_keys::StructurePlacementType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum StructurePlacement {
     RandomSpread {
@@ -113,7 +113,7 @@ pub enum SpreadType {
     Triangular,
 }
 
-#[dispatch(registry = mcrs_minecraft_worldgen_key::structure_type_keys::StructureType)]
+#[data_value(registry = mcrs_minecraft_worldgen_key::structure_type_keys::StructureType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Structure {
     BuriedTreasure {
@@ -373,7 +373,7 @@ fn is_unit_1_0(value: &UnitFloat) -> bool {
     *value == UnitFloat(1.0)
 }
 
-#[dispatch(registry = mcrs_minecraft_worldgen_key::pool_alias_binding_keys::PoolAliasBindingType)]
+#[data_value(registry = mcrs_minecraft_worldgen_key::pool_alias_binding_keys::PoolAliasBindingType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum PoolAlias {
     Direct {
