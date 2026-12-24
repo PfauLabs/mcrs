@@ -12031,7 +12031,6 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
- "mcrs_command_graph",
  "mcrs_command_reader",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
@@ -12148,7 +12147,6 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
- "mcrs_command_graph",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument_vanilla",
  "mcrs_minecraft_command_context",
@@ -12178,7 +12176,6 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bevy_math",
- "mcrs_command_graph",
  "mcrs_command_reader",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
@@ -12253,7 +12250,6 @@ dependencies = [
  "bevy_ecs",
  "bevy_math",
  "glam",
- "mcrs_command_graph",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_command",

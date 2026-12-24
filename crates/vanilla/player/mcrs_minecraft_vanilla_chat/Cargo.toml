@@ -25,7 +25,6 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_session.workspace = true
-mcrs_command_graph.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_command_context.workspace = true

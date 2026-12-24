@@ -20,7 +20,7 @@ use mcrs_minecraft_resource::{TagKey, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
-    VanillaNodesExt, parsed_targets_or_self,
+    VanillaNodesExt, targets_or_self,
 };
 
 const DEFAULT_TICKS: u32 = 600;
@@ -293,7 +293,7 @@ impl EffectView<'_, '_> {
         mut change: impl FnMut(Living, Option<&ActiveEffects>, Option<&CurrentRegistries>) -> usize,
     ) -> Result<Tally, CommandFailure> {
         self.found.with(|targets| {
-            parsed_targets_or_self(
+            targets_or_self(
                 &self.context,
                 &invocation.source,
                 selector,

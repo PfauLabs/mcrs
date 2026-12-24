@@ -1,49 +1,50 @@
 use crate::broadcast::player_body;
 use crate::chat_event::{ChatEvent, Delivery};
 use crate::sender::{chat_type, source};
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command_argument_vanilla::{EntityArgument, MessageArgument};
+use mcrs_minecraft_command_argument_vanilla::{
+    EntityArgument, MessageArgument, MessageText, Selector,
+};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, EffectQueue};
+use mcrs_minecraft_command_effects::{CommandOutput, EffectQueue, Input, NodeCall as Call};
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select_players,
+    DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, message_content, select_players,
 };
 
-#[derive(Clone, Copy)]
-pub(crate) struct MsgCommand {
-    targets: ArgumentHandle<EntityArgument>,
-    message: ArgumentHandle<MessageArgument>,
+struct Whisper<'a> {
+    targets: Selector<'a>,
+    message: MessageText<'a>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, ()>,
-) -> Result<MsgCommand, BuildError> {
-    let msg = registrar.literal(NodeId::ROOT, "msg").id()?;
-    let targets = registrar
-        .arg(msg, "targets", EntityArgument::PLAYERS)
-        .id()?;
-    let message = registrar
-        .arg(targets.node(), "message", MessageArgument)
-        .runs(())
-        .id()?;
-    registrar.literal(NodeId::ROOT, "tell").redirect(msg).id()?;
-    registrar.literal(NodeId::ROOT, "w").redirect(msg).id()?;
-    Ok(MsgCommand { targets, message })
+impl Input for Whisper<'_> {
+    type At<'a> = Whisper<'a>;
 }
 
-pub(crate) fn run(
-    In(call): In<Call<(), MsgCommand>>,
+pub(crate) fn add(app: &mut App) {
+    app.add_command("msg", |msg| {
+        let mut msg = msg.alias("tell").alias("w");
+        msg.arg("targets", EntityArgument::PLAYERS)
+            .arg("message", MessageArgument)
+            .runs_with(run, |(targets, message), _| Whisper { targets, message });
+    });
+}
+
+fn run(
+    call: Call<Whisper>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut chat: ResMut<EffectQueue<ChatEvent>>,
     mut found: Local<SelectionBuffers>,
     mut content_found: Local<SelectionBuffers>,
 ) -> CommandResult {
-    let invocation = &call.invocation;
-    let message = context.arg(invocation, call.command.message)?;
+    let Whisper {
+        targets: selector,
+        message,
+    } = call.input;
+    let invocation = call.invocation;
     let outgoing = chat_type(&context, rl!("minecraft:msg_command_outgoing"))?;
     let incoming = chat_type(&context, rl!("minecraft:msg_command_incoming"))?;
     let content = message_content(&context, invocation, message, &mut content_found)?;
@@ -51,8 +52,8 @@ pub(crate) fn run(
     found.with(|targets| {
         select_players(
             &context,
-            invocation,
-            call.command.targets,
+            &invocation.source,
+            &selector,
             DeadPlayers::Select,
             targets,
         )?;

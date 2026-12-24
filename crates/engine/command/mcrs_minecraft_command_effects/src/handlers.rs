@@ -137,7 +137,12 @@ impl<S: CommandSet, P: Path<S>, F: Send + Sync + 'static> Given<S, P, F> {
     {
         |world, system, running, invocation| {
             let input = Self::input::<T>(world, system, running, invocation)?;
-            let call = Call { input, invocation };
+            let line = &running.line;
+            let call = Call {
+                input,
+                invocation,
+                line,
+            };
             run_system::<Call<'static, T>, _>(world, system, call)
                 .unwrap_or_else(|| Err(CommandFailure::failed()))
         }

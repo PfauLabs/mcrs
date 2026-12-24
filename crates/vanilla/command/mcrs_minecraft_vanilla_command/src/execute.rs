@@ -32,7 +32,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
     CommandLootHost, DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaCommands,
-    VanillaContext, VanillaNode, VanillaNodesExt, select_parsed, unloaded,
+    VanillaContext, VanillaNode, VanillaNodesExt, select, unloaded,
 };
 
 const TARGETS: EntityArgument = EntityArgument::ENTITIES;
@@ -267,7 +267,7 @@ impl ExecuteView<'_, '_> {
         };
         match test {
             Test::Entity(entities) => self.found.with(|out| {
-                select_parsed(context, state, &entities, DeadPlayers::Select, out)?;
+                select(context, state, &entities, DeadPlayers::Select, out)?;
                 Ok(Outcome::Count(i32::try_from(out.len()).unwrap_or(i32::MAX)))
             }),
             Test::Dimension(id) => {
@@ -345,7 +345,7 @@ fn fork_source(
     let state = &call.invocation.source;
     let from = context.source(state)?.anchor_position();
     found.with(|out| {
-        select_parsed(&context, state, &targets, DeadPlayers::Select, out)?;
+        select(&context, state, &targets, DeadPlayers::Select, out)?;
         for target in out.iter() {
             output.fork(match each {
                 Each::As => target.run_as(state),

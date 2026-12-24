@@ -5,7 +5,7 @@ use crate::{
     kill, summon, teleport,
 };
 use bevy_app::{App, Plugin};
-use mcrs_minecraft_command_effects::{AppCommandsExt, report_registration};
+use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 
 pub struct VanillaCommandsPlugin;
@@ -31,7 +31,7 @@ impl Plugin for VanillaCommandsPlugin {
         environment_attribute::add(app);
         effect::add(app);
         data::add(app);
-        report_registration("fill", app.add_command(fill::build, fill::run));
+        fill::add(app);
         forceload::add(app);
         app.add_dimension_plugin(ForcedColumnsPlugin);
         app.add_dimension_plugin(fill::FillAnswerPlugin);

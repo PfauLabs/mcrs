@@ -13,7 +13,7 @@ use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNodesExt,
-    parsed_targets_or_self,
+    targets_or_self,
 };
 
 use crate::damage::damage_type_id;
@@ -73,7 +73,7 @@ fn kill_victims(
     let damage_type = damage_type_id(&context, rl!("minecraft:generic_kill"))?;
     let hit = Hit::new(f32::MAX, DamageSource::of(damage_type));
     found.with(|targets| {
-        parsed_targets_or_self(
+        targets_or_self(
             &context,
             &call.invocation.source,
             selector.as_ref(),

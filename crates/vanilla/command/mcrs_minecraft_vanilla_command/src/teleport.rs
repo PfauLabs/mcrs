@@ -26,7 +26,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, 
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
-    VanillaNodesExt, parsed_targets_or_self, select_parsed,
+    VanillaNodesExt, select, targets_or_self,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -174,7 +174,7 @@ fn one<'c>(
     found: &mut SelectionBuffers,
 ) -> Result<EntityView<'c>, CommandFailure> {
     let first = found.with(|out| {
-        select_parsed(context, &call.source, selector, DeadPlayers::Select, out)?;
+        select(context, &call.source, selector, DeadPlayers::Select, out)?;
         Ok::<_, CommandFailure>(out.first())
     })?;
     first.ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))
@@ -281,7 +281,7 @@ fn teleport_victims(
         goal,
     } = call.input;
     found_victims.with(|victims| {
-        parsed_targets_or_self(
+        targets_or_self(
             &context,
             &call.invocation.source,
             selector.as_ref(),

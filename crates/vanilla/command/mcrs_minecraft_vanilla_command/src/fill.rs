@@ -1,15 +1,14 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{WriteIdRange, WriteResult};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
-use mcrs_minecraft_command_context::{CommandContext, CommandFailure, CommandResult, Invocation};
+use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command_argument_vanilla::{BlockStateArgument, BlockStateInput};
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
-use mcrs_minecraft_command_effects::{Call, CommandAnswer, CommandRegistrar, Feedback};
+use mcrs_minecraft_command_effects::{CommandAnswer, Feedback, Input, NodeCall as Call};
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_block_update::{BlockWriteOutcome, WriteAnswerSet, WriteIds};
@@ -21,7 +20,7 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::DimensionView;
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::forceload::ForcedColumns;
@@ -41,35 +40,46 @@ pub(crate) enum Mode {
     Strict,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct FillCommand {
-    from: ArgumentHandle<BlockPosArgument>,
-    to: ArgumentHandle<BlockPosArgument>,
-    block: ArgumentHandle<BlockStateArgument>,
+struct Filling<'a> {
+    from: Coordinates,
+    to: Coordinates,
+    block: BlockStateInput<'a>,
+    mode: Mode,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Mode>,
-) -> Result<FillCommand, BuildError> {
-    let fill = registrar
-        .literal(NodeId::ROOT, "fill")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let from = registrar.arg(fill, "from", BlockPosArgument).id()?;
-    let to = registrar.arg(from.node(), "to", BlockPosArgument).id()?;
-    let block = registrar
-        .arg(to.node(), "block", BlockStateArgument)
-        .runs(Mode::Plain)
-        .id()?;
-    for (name, mode) in [
-        ("outline", Mode::Outline),
-        ("hollow", Mode::Hollow),
-        ("replace", Mode::Plain),
-        ("strict", Mode::Strict),
-    ] {
-        let _ = registrar.literal(block.node(), name).runs(mode).id()?;
-    }
-    Ok(FillCommand { from, to, block })
+impl Input for Filling<'_> {
+    type At<'a> = Filling<'a>;
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("fill", |fill| {
+        let mut fill = fill.requires(CommandLevel::Gamemasters);
+        let mut from = fill.arg("from", BlockPosArgument);
+        let mut to = from.arg("to", BlockPosArgument);
+        let mut block =
+            to.arg("block", BlockStateArgument)
+                .runs_with(run, |(from, to, block), _| Filling {
+                    from,
+                    to,
+                    block,
+                    mode: Mode::Plain,
+                });
+        for (name, mode) in [
+            ("outline", Mode::Outline),
+            ("hollow", Mode::Hollow),
+            ("replace", Mode::Plain),
+            ("strict", Mode::Strict),
+        ] {
+            block
+                .literal(name)
+                .runs_with(run, move |(from, to, block), _| Filling {
+                    from,
+                    to,
+                    block,
+                    mode,
+                });
+        }
+    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,8 +154,8 @@ pub(crate) struct FillWorld<'w, 's> {
     label: Res<'w, DimensionLabel>,
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Mode, FillCommand>>,
+fn run(
+    call: Call<Filling>,
     context: VanillaContext,
     world: FillWorld,
     mut commands: Commands,
@@ -160,22 +170,26 @@ pub(crate) fn run(
         forced,
         label,
     } = world;
-    let command = call.command;
+    let Filling {
+        from,
+        to,
+        block,
+        mode,
+    } = call.input;
     let source = context.source(&call.invocation.source)?;
-    let corner = |handle: ArgumentHandle<BlockPosArgument>| -> Result<BlockPos, CommandFailure> {
-        let coordinates: Coordinates = context.arg(&call.invocation, handle)?;
+    let corner = |coordinates: Coordinates| {
         let [x, y, z] = block_floor(coordinates.position(
             source.position,
             source.anchor_position(),
             source.look(),
         ));
-        Ok(BlockPos::new(x, y, z))
+        BlockPos::new(x, y, z)
     };
-    let (from, to) = (corner(command.from)?, corner(command.to)?);
+    let (from, to) = (corner(from), corner(to));
     let landing =
         |pos: BlockPos| !view.loaded(pos.x, pos.z) && forced.contains(ColumnPos::from(pos));
     if landing(from) || landing(to) {
-        run_next_tick(commands.reborrow(), &context, &label, &call.invocation);
+        run_next_tick(commands.reborrow(), call.line, &label, call.invocation);
         return Ok(0);
     }
     view.readable([from.x, from.y, from.z])?;
@@ -186,7 +200,6 @@ pub(crate) fn run(
         |rules| rules.get(GameRule::MaxBlockModifications),
     );
     region.check(limit)?;
-    let block = context.arg(&call.invocation, command.block)?;
     let state = blocks
         .as_deref()
         .and_then(|blocks| block.state(blocks))
@@ -195,12 +208,12 @@ pub(crate) fn run(
         .listed(blocks.as_deref().ok_or_else(CommandFailure::failed)?)
         .ok_or_else(CommandFailure::failed)?;
     let dimension = view.dimension().ok_or_else(CommandFailure::failed)?;
-    let strict = call.branch == Mode::Strict;
+    let strict = mode == Mode::Strict;
     let flags = if strict { COMMAND_STRICT } else { COMMAND_SET };
     let mut first = None;
     let mut len: u32 = 0;
     for pos in region.positions() {
-        let Some(target) = region.target(call.branch, pos, state) else {
+        let Some(target) = region.target(mode, pos, state) else {
             continue;
         };
         let id = ids.allocate();
@@ -229,7 +242,7 @@ pub(crate) fn run(
         ));
     }
     pending.0.push(PendingFill {
-        invocation: call.invocation,
+        invocation: call.invocation.clone(),
         ids: WriteIdRange::new(first, len),
         changed: 0,
     });
@@ -305,14 +318,14 @@ impl Plugin for FillAnswerPlugin {
 
 pub(crate) fn run_next_tick(
     mut commands: Commands<'_, '_>,
-    context: &CommandContext<VanillaCommands>,
+    line: &str,
     label: &DimensionLabel,
     invocation: &Invocation,
 ) {
     let handoff = CommandHandoff::single(
         label.0,
         invocation.output,
-        context.line().to_owned(),
+        line.to_owned(),
         invocation.source.clone(),
         invocation.stage(),
     );

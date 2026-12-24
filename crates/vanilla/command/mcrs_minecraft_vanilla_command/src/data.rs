@@ -19,7 +19,7 @@ use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
     BodyView, DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaContext,
-    VanillaNodesExt, select_parsed,
+    VanillaNodesExt, select,
 };
 
 pub(crate) enum Holder {
@@ -115,7 +115,7 @@ fn get_entity(
     } = call.input;
     let world = access.p0();
     let (name, data) = found.with(|targets| {
-        select_parsed(
+        select(
             &context,
             &call.invocation.source,
             &target,

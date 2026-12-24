@@ -1,5 +1,5 @@
 use bevy_app::{App, Plugin};
-use mcrs_minecraft_command_effects::{AppCommandsExt, report_registration};
+use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 
 use crate::ban_list_host_plugin::BanListHostPlugin;
@@ -33,7 +33,7 @@ impl Plugin for AccessCommandsPlugin {
             .add_command_effect(ban::apply)
             .add_command_effect(op::apply);
         ban::add(app);
-        report_registration("kick", app.add_command(kick::build, kick::run));
+        kick::add(app);
         op::add(app);
         whitelist::add(app);
     }

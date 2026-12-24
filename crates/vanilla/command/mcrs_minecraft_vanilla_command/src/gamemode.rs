@@ -11,8 +11,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, SelfSource, VanillaContext, VanillaNodesExt,
-    parsed_targets_or_self,
+    DeadPlayers, SelectionBuffers, SelfSource, VanillaContext, VanillaNodesExt, targets_or_self,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +58,7 @@ fn change_mode(
 ) -> CommandResult {
     let Order { mode, target } = call.input;
     found.with(|targets| {
-        parsed_targets_or_self(
+        targets_or_self(
             &context,
             &call.invocation.source,
             target.as_ref(),

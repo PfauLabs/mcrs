@@ -188,9 +188,11 @@ impl<T: Input> SystemInput for Ask<'_, T> {
     }
 }
 
+#[non_exhaustive]
 pub struct Call<'a, T: Input = ()> {
     pub input: T::At<'a>,
     pub invocation: &'a Invocation,
+    pub line: &'a str,
 }
 
 impl<T: Input> SystemInput for Call<'_, T> {

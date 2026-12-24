@@ -1,8 +1,7 @@
 use crate::{BodyView, EntityView, VanillaContext};
-use mcrs_command_graph::ArgumentHandle;
 use mcrs_minecraft_command::ErrorText;
-use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector, SelectorKind, Target};
-use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
+use mcrs_minecraft_command_argument_vanilla::{Selector, SelectorKind, Target};
+use mcrs_minecraft_command_context::{CommandFailure, PlayerEntry};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 
@@ -86,17 +85,6 @@ impl DeadPlayers {
 }
 
 pub fn select<'c>(
-    context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
-    dead: DeadPlayers,
-    out: &mut Selection<'c>,
-) -> Result<(), CommandFailure> {
-    let selector = context.arg(call, arg)?;
-    select_parsed(context, &call.source, &selector, dead, out)
-}
-
-pub fn select_parsed<'c>(
     context: &'c VanillaContext,
     state: &SourceState,
     selector: &Selector<'_>,
@@ -189,12 +177,12 @@ impl SelfSource {
 
 pub fn select_players<'c>(
     context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
+    state: &SourceState,
+    selector: &Selector<'_>,
     dead: DeadPlayers,
     out: &mut Selection<'c>,
 ) -> Result<(), CommandFailure> {
-    select(context, call, arg, dead, out)?;
+    select(context, state, selector, dead, out)?;
     out.found
         .retain(|found| matches!(found, EntityView::Player(_)));
     if out.is_empty() {
@@ -208,28 +196,6 @@ pub fn select_players<'c>(
 
 pub fn targets_or_self<'c>(
     context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
-    none_found: &'static str,
-    needs: SelfSource,
-    dead: DeadPlayers,
-    out: &mut Selection<'c>,
-) -> Result<(), CommandFailure> {
-    let selector = context.opt(call, arg)?;
-    let selector = selector.as_ref();
-    parsed_targets_or_self(
-        context,
-        &call.source,
-        selector,
-        none_found,
-        needs,
-        dead,
-        out,
-    )
-}
-
-pub fn parsed_targets_or_self<'c>(
-    context: &'c VanillaContext,
     state: &SourceState,
     selector: Option<&Selector<'_>>,
     none_found: &'static str,
@@ -238,7 +204,7 @@ pub fn parsed_targets_or_self<'c>(
     out: &mut Selection<'c>,
 ) -> Result<(), CommandFailure> {
     if let Some(selector) = selector {
-        select_parsed(context, state, selector, dead, out)?;
+        select(context, state, selector, dead, out)?;
     } else {
         out.found.clear();
         let session = state.player;

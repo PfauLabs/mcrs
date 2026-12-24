@@ -15,7 +15,7 @@ use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, select_parsed,
+    DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, select,
 };
 
 const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
@@ -110,7 +110,7 @@ fn harm(
     } = call.input;
     let damage_type = damage_type_id(&context, damage_type.unwrap_or(rl!("minecraft:generic")))?;
     found.with(|targets| {
-        select_parsed(
+        select(
             &context,
             &call.invocation.source,
             &target,

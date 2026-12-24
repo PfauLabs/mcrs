@@ -16,7 +16,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, EntityView, SelectionBuffers, VanillaContext, VanillaNodesExt, select_parsed,
+    DeadPlayers, EntityView, SelectionBuffers, VanillaContext, VanillaNodesExt, select,
 };
 
 static NO_INSTANCES: AttributeSet = AttributeSet::new();
@@ -118,7 +118,7 @@ fn access_attribute(
             Action::Get { .. } | Action::BaseGet { .. } => DeadPlayers::Select,
             Action::BaseSet(_) | Action::BaseReset => DeadPlayers::Skip,
         };
-        select_parsed(&context, &call.invocation.source, &target, dead, targets)?;
+        select(&context, &call.invocation.source, &target, dead, targets)?;
         let view = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
