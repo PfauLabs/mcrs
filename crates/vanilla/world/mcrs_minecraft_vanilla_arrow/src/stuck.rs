@@ -52,7 +52,7 @@ pub(crate) fn stick_in_block(
     };
     let mut arrow = commands.entity(hit.entity);
     if was_stuck {
-        leave_block(&mut arrow);
+        leave_block(arrow.reborrow());
     }
     let (HitState::Open, Struck::Block { block, .. }) = (hit.state(), hit.struck) else {
         return;
@@ -72,7 +72,7 @@ pub(crate) fn stick_in_block(
     arrow.try_insert((InGround(true), stuck));
 }
 
-fn leave_block(arrow: &mut EntityCommands<'_>) {
+fn leave_block(mut arrow: EntityCommands<'_>) {
     arrow.try_remove::<Stuck>().try_insert(InGround(false));
 }
 
@@ -93,7 +93,7 @@ pub(crate) fn release_arrows(
     };
     for (entity, &key, stuck, body, mut projectile) in &mut arrows {
         if !projectile.is_stopped() {
-            leave_block(&mut commands.entity(entity));
+            leave_block(commands.entity(entity));
             continue;
         }
         let position = body.state().position;
@@ -116,6 +116,6 @@ pub(crate) fn release_arrows(
         }
         projectile.live_for(STUCK_TICKS);
         projectile.resume(DVec3::ZERO);
-        leave_block(&mut commands.entity(entity));
+        leave_block(commands.entity(entity));
     }
 }
