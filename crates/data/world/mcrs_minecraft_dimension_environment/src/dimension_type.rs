@@ -47,7 +47,6 @@ fn monster_spawn_light_level<'de, D: Deserializer<'de>>(d: D) -> Result<IntProvi
 #[derive(Debug, Clone, Serialize, Deserialize, Resolve)]
 #[serde(
     remote = "Self",
-    deny_unknown_fields,
     bound(
         serialize = "M::Set<Block>: Serialize, M::Set<Timeline>: Serialize + Default + PartialEq, \
                      M::Id<WorldClock>: Serialize",

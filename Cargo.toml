@@ -588,6 +588,9 @@ mcrs_minecraft_vanilla_mob_ai.workspace = true
 mcrs_minecraft_vanilla_respawn.workspace = true
 bevy_diagnostic = { version = "0.20.1", optional = true }
 
+[target.'cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))'.dependencies]
+tikv-jemallocator = "0.7"
+
 [dev-dependencies]
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_client_connection.workspace = true

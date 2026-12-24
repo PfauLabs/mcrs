@@ -9,7 +9,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[registry_value]
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct EnchantmentFile<M: Refs = Resolved> {
     pub description: Text<M>,
     pub min_cost: EnchantmentCost,
@@ -32,7 +31,6 @@ impl mcrs_minecraft_resource::RegistryValue for EnchantmentFile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct EnchantmentCost {
     pub base: u32,
     pub per_level_above_first: u32,

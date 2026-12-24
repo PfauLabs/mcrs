@@ -35,7 +35,6 @@ use mcrs_minecraft_value_provider::{HeightProvider, Weighted};
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct StructureSet {
     pub structures: Vec<StructureSelectionEntry>,
     pub placement: StructurePlacement,
@@ -46,7 +45,6 @@ impl mcrs_minecraft_resource::RegistryValue for StructureSet {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct StructureSelectionEntry {
     pub structure: ResourceLocationBuf,
     pub weight: PositiveInt,
@@ -54,7 +52,6 @@ pub struct StructureSelectionEntry {
 
 #[dispatch(registry = mcrs_minecraft_worldgen_key::structure_placement_keys::StructurePlacementType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum StructurePlacement {
     RandomSpread {
         #[serde(flatten)]
@@ -89,7 +86,6 @@ pub struct Spreading {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ExclusionZone {
     pub other_set: ResourceLocationBuf,
     pub chunk_count: Bounded<1, 16>,
@@ -118,7 +114,6 @@ pub enum SpreadType {
 
 #[dispatch(registry = mcrs_minecraft_worldgen_key::structure_type_keys::StructureType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum Structure {
     BuriedTreasure {
         #[serde(flatten)]
@@ -245,7 +240,6 @@ pub struct StructureSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SpawnOverride {
     pub bounding_box: SpawnBoundingBox,
     pub spawns: Vec<SpawnerData>,
@@ -277,7 +271,6 @@ pub enum MineshaftType {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct RuinedPortalSetup {
     pub placement: PortalPlacement,
     pub air_pocket_probability: UnitFloat,
@@ -313,7 +306,6 @@ pub struct JigsawConfig {
 pub struct MaxDistance(pub Either<Bounded<1, 128>, MaxDistanceFull>);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct MaxDistanceFull {
     pub horizontal: Bounded<1, 128>,
     #[serde(default, skip_serializing_if = "is_default")]
@@ -341,7 +333,6 @@ impl MaxDistance {
 pub struct DimensionPadding(pub Either<NonNegativeInt, DimensionPaddingFull>);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct DimensionPaddingFull {
     #[serde(default, skip_serializing_if = "is_default")]
     pub bottom: NonNegativeInt,
@@ -383,7 +374,6 @@ fn is_unit_1_0(value: &UnitFloat) -> bool {
 
 #[dispatch(registry = mcrs_minecraft_worldgen_key::pool_alias_binding_keys::PoolAliasBindingType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum PoolAlias {
     Direct {
         alias: ResourceLocationBuf,
@@ -448,7 +438,7 @@ mod tests {
     }
 
     #[test]
-    fn a_field_the_type_does_not_declare_is_refused() {
+    fn a_field_the_type_does_not_declare_is_ignored() {
         let cases: &[(Codec, &str, &str)] = &[
             (
                 codec::<Structure>,
@@ -472,9 +462,9 @@ mod tests {
             ),
         ];
         for (codec, json, extra) in cases {
-            codec(json).unwrap();
             let with_extra = format!("{},{extra}}}", &json[..json.len() - 1]);
-            assert!(codec(&with_extra).is_err(), "{with_extra}");
+            assert_eq!(codec(&with_extra), codec(json), "{with_extra}");
+            codec(json).unwrap();
         }
     }
 

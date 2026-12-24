@@ -6428,11 +6428,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_protocol_field::wire_lookup::WireLookup::with_blocks",
-      "fingerprint": "b7bddf1f693b5eac"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_protocol_translation::selector::Selector::with_entity_cap",
       "fingerprint": "5175b579d3edb4ee"
     },

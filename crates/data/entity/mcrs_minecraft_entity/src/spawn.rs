@@ -36,7 +36,6 @@ mob_categories! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SpawnerData {
     #[serde(rename = "type")]
     pub entity: ResourceLocationBuf,

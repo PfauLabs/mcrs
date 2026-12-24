@@ -108,7 +108,6 @@ pub enum BedRuleCondition {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BedRule {
     pub can_sleep: BedRuleCondition,
     pub can_set_spawn: BedRuleCondition,
@@ -130,7 +129,6 @@ fn unit_f32<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error>
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AmbientParticle {
     pub particle: ParticleOptions<Named>,
     #[serde(deserialize_with = "unit_f32")]
@@ -138,7 +136,6 @@ pub struct AmbientParticle {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Music {
     pub sound: NamedSound,
     pub min_delay: NonNegativeInt,
@@ -148,7 +145,6 @@ pub struct Music {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BackgroundMusic {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Music>,
@@ -159,7 +155,6 @@ pub struct BackgroundMusic {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AmbientMood {
     pub sound: NamedSound,
     pub tick_delay: Int,
@@ -168,14 +163,12 @@ pub struct AmbientMood {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AmbientAdditions {
     pub sound: NamedSound,
     pub tick_chance: f64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AmbientSounds {
     #[serde(default, rename = "loop", skip_serializing_if = "Option::is_none")]
     pub loop_sound: Option<NamedSound>,

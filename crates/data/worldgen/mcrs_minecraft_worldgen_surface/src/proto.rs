@@ -34,7 +34,6 @@ impl mcrs_minecraft_resource::RegistryValue for MaterialConditionHolder {
 
 #[dispatch(registry = crate::material_rule_type_keys::MaterialRuleType)]
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
-#[serde(deny_unknown_fields)]
 #[expect(
     clippy::large_enum_variant,
     reason = "boxing the vein would add a pointer to every block rule"
@@ -64,7 +63,6 @@ pub enum MaterialRule {
 
 #[dispatch(registry = crate::material_condition_type_keys::MaterialConditionType)]
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
-#[serde(deny_unknown_fields)]
 pub enum MaterialCondition {
     Biome {
         biome_is: KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
