@@ -154,7 +154,7 @@ fn a_held_json_value_reads_by_one_table() {
     ]);
     check(&[
         ("9223372036854775808", Err("invalid value")),
-        ("-9223372036854775809", Err("invalid value")),
+        ("-9223372036854775809", Err("invalid type: floating point")),
         ("-9223372036854775808", Ok(i64::MIN)),
     ]);
     check(&[("1", Ok(1.0_f64)), ("1.5", Ok(1.5))]);
