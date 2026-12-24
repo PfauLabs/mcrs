@@ -402,7 +402,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             Shape::FixedInt(form) => {
                 let int = match form {
                     IntForm::Plain => scalar.int(),
-                    IntForm::Colour => scalar.colour(),
+                    IntForm::Colour | IntForm::IntColour => scalar.colour(),
                 };
                 out.extend(int.ok_or_else(|| self.bad())?.to_be_bytes());
             }

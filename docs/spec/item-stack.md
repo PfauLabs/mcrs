@@ -2267,12 +2267,17 @@ forms in addition to the forms of STK-SHP-002:
 | string | String tag | string | string | String (32767) of `login.md`, section 0.2 |
 | int of 4 bytes | as int | as int | int | 4 bytes, two's complement, big-endian |
 | colour | Int tag | number | int | 4 bytes, two's complement, big-endian |
+| integer colour | Int tag | number | int | 4 bytes, two's complement, big-endian |
 | list of X | List tag of the NBT of X | array | list | VarInt: the number of elements, then each element in the wire form of X |
 
 A string has no limit in the saved form. A server must not send a string that is longer than
 32767 UTF-16 code units (STK-SHP-005). An int of 4 bytes and a colour have the range of an int. In
 JSON, the reader converts a number to an int as STK-SHP-002 states. Thus `2147483648` gives
 `-2147483648`. In a data pack file, a colour is a colour place of REG-FLD-007.
+
+An integer colour is a colour that has only the integer form. Its reader does not accept the list
+of 3 numbers. In a data pack file, an integer colour is a colour place of REG-FLD-007. Elsewhere,
+its reader converts a number as for a colour. Provenance: `design`. Kind: semantic.
 
 A colour is an int with 4 channels of 8 bits. Alpha is in the bits 24 to 31, and red is in the
 bits 16 to 23. Green is in the bits 8 to 15, and blue is in the bits 0 to 7. The reader of the saved form also
@@ -2464,13 +2469,13 @@ equal (STK-SHP-033). Prototypes: no prototype has this component.
 | Field | Saved form | Range | Absent | Wire form |
 |-------|------------|-------|--------|-----------|
 | `potion` | entry of the registry `minecraft:potion` | each entry | no value | one boolean byte, then VarInt: the numeric id when the byte is `01` |
-| `custom_color` | int of 4 bytes (STK-SHP-032) | each int | no value | one boolean byte, then 4 bytes when the byte is `01` |
+| `custom_color` | integer colour (STK-SHP-032) | each int | no value | one boolean byte, then 4 bytes when the byte is `01` |
 | `custom_effects` | list of effect instance (STK-SHP-034) | STK-SHP-034 and STK-SHP-042 | the empty list | list of effect instance |
 | `custom_name` | string | each string | no value | one boolean byte, then String (32767) when the byte is `01` |
 
 `minecraft:potion` is a static registry. `assets/mcrs/reports/registries.json` gives the numeric
-ids. The wire form of `potion` is the numeric id, not the numeric id plus 1. `custom_color` is not
-a colour: a list of 3 numbers is an error.
+ids. The wire form of `potion` is the numeric id, not the numeric id plus 1. `custom_color` is an
+integer colour: a list of 3 numbers is an error.
 
 The reader of the saved form also accepts a string. It reads the string as the value with that
 `potion` and with each other field absent. The writer always writes the map. For example,
@@ -2884,14 +2889,14 @@ the empty list `[]`. The other 1684 prototypes do not have it.
 | Field | Saved form | Range | Absent | Wire form |
 |-------|------------|-------|--------|-----------|
 | `shape` | name of the list "firework shape" (below) | below | necessary | VarInt: the id |
-| `colors` | list of int of 4 bytes (STK-SHP-032) | each int | the empty list | list of 4 bytes |
-| `fade_colors` | list of int of 4 bytes (STK-SHP-032) | each int | the empty list | list of 4 bytes |
+| `colors` | list of integer colour (STK-SHP-032) | each int | the empty list | list of 4 bytes |
+| `fade_colors` | list of integer colour (STK-SHP-032) | each int | the empty list | list of 4 bytes |
 | `has_trail` | boolean | `false`, `true` | `false` | one byte |
 | `has_twinkle` | boolean | `false`, `true` | `false` | one byte |
 
 The list "firework shape" has the names `small_ball` 0, `large_ball` 1, `star` 2, `creeper` 3 and
 `burst` 4. The comparison of a name is exact. Thus `STAR` is an error. An element of `colors` or
-`fade_colors` is an int. It is not a colour of STK-SHP-032, so a list of 3 numbers is an error. In
+`fade_colors` is an integer colour of STK-SHP-032, so a list of 3 numbers is an error. In
 NBT, each list is a List tag of Int tags.
 
 For example, `{"shape":"star","colors":[16711680,65280],"fade_colors":[255],"has_trail":true,"has_twinkle":true}`
@@ -3695,7 +3700,7 @@ to 8.12 that states the wire form of a type gives the same bytes as this table.
 | `bool` | one Boolean byte. The writer writes `00` or `01`. The reader takes `00` as false and each other byte as true | none | STK-SHP-002 |
 | `int` | VarInt | `wire: checked`: the reader checks `min` and `max`. Without it, `min` and `max` are checks of the saved reader only | STK-SHP-002, STK-SHP-080 |
 | `byte` | VarInt with a number in `0..255` | default: a number out of range is a decode error. `wire: clamp`: the reader takes the nearest limit | STK-SHP-034, STK-SHP-065 |
-| `fixed_int` | 4 bytes, two's complement, big-endian | none; `colour` changes only the saved reader | STK-SHP-032 |
+| `fixed_int` | 4 bytes, two's complement, big-endian | none; `colour` and `int_colour` change only the saved reader | STK-SHP-032 |
 | `long` | 8 bytes, two's complement, big-endian | none | STK-SHP-055 |
 | `float` | 4 bytes, IEEE 754, big-endian | none; `min`, `max`, `min_exclusive` and `any` are checks of the saved reader | STK-SHP-002 |
 | `double` | 8 bytes, IEEE 754, big-endian | none | STK-SHP-002 |

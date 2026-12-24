@@ -312,6 +312,8 @@ pub(crate) enum IntForm {
     Plain,
     #[serde(rename = "colour")]
     Colour,
+    #[serde(rename = "int_colour")]
+    IntColour,
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]

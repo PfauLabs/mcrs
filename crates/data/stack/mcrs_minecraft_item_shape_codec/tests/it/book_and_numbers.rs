@@ -95,6 +95,8 @@ fn a_json_number_of_an_int_place_is_whole_and_in_the_range_of_the_place() {
     let loot = || Place::Component("minecraft:container_loot");
     let colour = || Place::Component("minecraft:dyed_color");
     let fireworks = || Place::Component("minecraft:fireworks");
+    let explosion = || Place::Component("minecraft:firework_explosion");
+    let potion = || Place::Component("minecraft:potion_contents");
     let stew = || Place::Component("minecraft:suspicious_stew_effects");
     let effects = || Place::Root(MOB_EFFECTS_PREDICATE_ROOT);
     let same =
@@ -125,6 +127,30 @@ fn a_json_number_of_an_int_place_is_whole_and_in_the_range_of_the_place() {
         same(colour(), "-2147483648", "-2147483648"),
         fault(colour(), "4294967296"),
         fault(colour(), "1.5"),
+        same(
+            potion(),
+            r#"{"custom_color":4294901760}"#,
+            r#"{"custom_color":-65536}"#,
+        ),
+        same(
+            potion(),
+            r#"{"custom_color":-2147483648}"#,
+            r#"{"custom_color":-2147483648}"#,
+        ),
+        fault(potion(), r#"{"custom_color":4294967296}"#),
+        fault(potion(), r#"{"custom_color":1.5}"#),
+        fault(potion(), r#"{"custom_color":[1.0,0.0,0.0]}"#),
+        same(
+            explosion(),
+            r#"{"shape":"star","colors":[4294901760],"fade_colors":[4294967295]}"#,
+            r#"{"shape":"star","colors":[-65536],"fade_colors":[-1]}"#,
+        ),
+        fault(explosion(), r#"{"shape":"star","colors":[4294967296]}"#),
+        fault(
+            explosion(),
+            r#"{"shape":"star","fade_colors":[-2147483649]}"#,
+        ),
+        fault(explosion(), r#"{"shape":"star","colors":[[1.0,0.0,0.0]]}"#),
         same(
             fireworks(),
             r#"{"flight_duration":-1}"#,

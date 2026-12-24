@@ -42,7 +42,7 @@ const DEVIATING: [Deviating; 1] = [Deviating {
     json: r#"{"loot_table":"minecraft:chests/x","seed":9223372036854775807}"#,
 }];
 
-const NOT_READ_FROM_A_DATA_PACK: [(&str, &str); 17] = [
+const NOT_READ_FROM_A_DATA_PACK: [(&str, &str); 16] = [
     ("max_stack_size", "16.9"),
     ("map_id", "2.7"),
     ("profile", r#"{"id":[1.9,2,3,4]}"#),
@@ -57,7 +57,6 @@ const NOT_READ_FROM_A_DATA_PACK: [(&str, &str); 17] = [
         r#"{"shape":"star","colors":[1.5,-2.7],"fade_colors":[3.9]}"#,
     ),
     ("potion_contents", r#"{"custom_color":1.5}"#),
-    ("potion_contents", r#"{"custom_color":2147483648}"#),
     (
         "suspicious_stew_effects",
         r#"[{"id":"minecraft:speed","duration":1.9}]"#,
