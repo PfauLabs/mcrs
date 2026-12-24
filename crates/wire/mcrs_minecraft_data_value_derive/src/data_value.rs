@@ -105,7 +105,7 @@ fn is_named(path: &Path, name: &str) -> bool {
     path.segments.last().is_some_and(|last| last.ident == name)
 }
 
-fn take_deserialize(attrs: &mut Vec<Attribute>) -> Result<Vec<Path>> {
+fn take_deserialize(attrs: &mut [Attribute]) -> Result<Vec<Path>> {
     let mut all = Vec::new();
     for attr in attrs
         .iter_mut()

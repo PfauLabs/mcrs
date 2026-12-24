@@ -103,21 +103,20 @@ fn serialize(args: &RegistryArgs, input: &DeriveInput) -> Tokens {
     };
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
-    let (codec_generics, codec_type, ser_where) = match mode {
-        Some(mode) => (quote!(), quote!(#name<#mode>), quote!()),
-        None => {
-            let own = where_clause
-                .into_iter()
-                .flat_map(|clause| &clause.predicates);
-            let params = input.generics.type_params().map(|param| &param.ident);
-            let bounds =
-                params.map(|param| -> WherePredicate { parse_quote!(#param: ::serde::Serialize) });
-            (
-                quote!(#impl_generics),
-                quote!(#name #ty_generics),
-                quote!(where #(#own,)* #(#bounds,)*),
-            )
-        }
+    let (codec_generics, codec_type, ser_where) = if let Some(mode) = mode {
+        (quote!(), quote!(#name<#mode>), quote!())
+    } else {
+        let own = where_clause
+            .into_iter()
+            .flat_map(|clause| &clause.predicates);
+        let params = input.generics.type_params().map(|param| &param.ident);
+        let bounds =
+            params.map(|param| -> WherePredicate { parse_quote!(#param: ::serde::Serialize) });
+        (
+            quote!(#impl_generics),
+            quote!(#name #ty_generics),
+            quote!(where #(#own,)* #(#bounds,)*),
+        )
     };
     quote! {
         #[automatically_derived]

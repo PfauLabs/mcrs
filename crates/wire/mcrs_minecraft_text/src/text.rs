@@ -545,24 +545,18 @@ pub enum TextContent<I: TextTypes = ItemHover> {
 
 impl<I: TextSerde> TextContent<I> {
     fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
-        match fields.get(field_name::TYPE) {
-            Some(kind) => {
-                let kind = kind
-                    .as_str()
-                    .ok_or_else(|| E::custom("'type' is not a string"))?;
-                Self::of_kind(kind, fields)
-            }
-            None => {
-                let attempt = |kind| Self::of_kind::<de::value::Error>(kind, fields).ok();
-                (["text", "translatable", "keybind", "score"].into_iter())
-                    .find_map(attempt)
-                    .or_else(|| Self::selector_or_nbt(fields))
-                    .or_else(|| attempt("object"))
-                    .ok_or_else(|| {
-                        E::custom("data did not match any variant of untagged enum TextContent")
-                    })
-            }
+        if let Some(kind) = fields.get(field_name::TYPE) {
+            let kind = kind
+                .as_str()
+                .ok_or_else(|| E::custom("'type' is not a string"))?;
+            return Self::of_kind(kind, fields);
         }
+        let attempt = |kind| Self::of_kind::<de::value::Error>(kind, fields).ok();
+        (["text", "translatable", "keybind", "score"].into_iter())
+            .find_map(attempt)
+            .or_else(|| Self::selector_or_nbt(fields))
+            .or_else(|| attempt("object"))
+            .ok_or_else(|| E::custom("data did not match any variant of untagged enum TextContent"))
     }
 
     fn selector_or_nbt(fields: DataValueRef<'_>) -> Option<Self> {

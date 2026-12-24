@@ -20,9 +20,10 @@ fn held_name(name: &Ident) -> Ident {
 pub(crate) fn held_type(input: &DeriveInput, mode: Option<&Type>) -> Tokens {
     let name = held_name(&input.ident);
     let (_, ty_generics, _) = input.generics.split_for_impl();
-    match mode {
-        Some(mode) => quote!(<#name<#mode>>),
-        None => quote!(<#name #ty_generics>),
+    if let Some(mode) = mode {
+        quote!(<#name<#mode>>)
+    } else {
+        quote!(<#name #ty_generics>)
     }
 }
 

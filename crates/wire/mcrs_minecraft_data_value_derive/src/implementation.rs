@@ -20,17 +20,14 @@ pub(crate) fn deserialize(
     let name = &input.ident;
     let (impl_generics, ty_generics, _) = input.generics.split_for_impl();
     let mut generics = input.generics.clone();
-    let arguments = match mode {
-        Some(mode) => {
-            generics.params.clear();
-            generics.where_clause = None;
-            quote!(<#mode>)
-        }
-        None => {
-            let bounds = de_bounds(input)?;
-            generics.make_where_clause().predicates.extend(bounds);
-            quote!(#ty_generics)
-        }
+    let arguments = if let Some(mode) = mode {
+        generics.params.clear();
+        generics.where_clause = None;
+        quote!(<#mode>)
+    } else {
+        let bounds = de_bounds(input)?;
+        generics.make_where_clause().predicates.extend(bounds);
+        quote!(#ty_generics)
     };
     generics.params.insert(0, parse_quote!('de));
     let (de_generics, _, de_where) = generics.split_for_impl();

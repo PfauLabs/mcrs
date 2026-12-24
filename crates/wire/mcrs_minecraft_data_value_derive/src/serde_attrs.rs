@@ -46,7 +46,11 @@ pub(crate) fn replace(
         .filter(|meta| !dropped.iter().any(|name| meta.path().is_ident(name)))
         .collect();
     metas.extend(added);
-    attrs.retain(|attr| attr.path().is_ident("cfg"));
+    attrs.retain(|attr| {
+        ["cfg", "allow", "expect"]
+            .iter()
+            .any(|name| attr.path().is_ident(name))
+    });
     if !metas.is_empty() {
         attrs.push(parse_quote!(#[serde(#metas)]));
     }

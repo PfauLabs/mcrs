@@ -13,7 +13,7 @@ pub(crate) struct RegistryArgs {
 
 pub(crate) enum Args {
     Serde { text: Option<Ident> },
-    Registry(RegistryArgs),
+    Registry(Box<RegistryArgs>),
 }
 
 pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
@@ -56,14 +56,14 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
     match (registry, text) {
         (None, None) if serde_only => Ok(Args::Serde { text: None }),
         (None, Some(text)) if count == 1 => Ok(Args::Serde { text: Some(text) }),
-        (Some(registry), None) => Ok(Args::Registry(RegistryArgs {
+        (Some(registry), None) => Ok(Args::Registry(Box::new(RegistryArgs {
             registry,
             key: key.unwrap_or_else(|| LitStr::new("type", Span::call_site())),
             unsupported,
             only,
             key_last,
             mode,
-        })),
+        }))),
         _ => Err(Error::new(
             Span::call_site(),
             "these arguments do not go together",

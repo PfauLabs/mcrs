@@ -100,8 +100,8 @@ impl Node {
 }
 
 fn take_entry<V>(entries: &mut Vec<(String, V)>, key: &str) -> Option<V> {
-    let at = entries.iter().position(|(name, _)| name == key)?;
-    Some(entries.remove(at).1)
+    let mut taken = entries.extract_if(.., |(name, _)| name == key);
+    taken.next().map(|(_, value)| value)
 }
 
 impl Serialize for Node {
