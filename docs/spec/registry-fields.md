@@ -1979,7 +1979,8 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The load ignores a property that the block does not have.
   - The write always writes every property of the block in `properties`.
   - The load reads an absent property as its value in the default state of the block.
-  - Property values are strings, integers or booleans. They are not references.
+  - Property values are strings. A value of another type is an invalid value.
+  - These rules apply also to a block state in a structure template and in the data of an entity.
 - **Nested types:** none.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as REG-FLD-304.

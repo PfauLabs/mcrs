@@ -180,9 +180,32 @@ the id of the clock, for example `minecraft:overworld`.
 | `legacy_custom_options` | string | none | The generator options of a very old world. |
 | `dimensions` | compound | required | One compound for each dimension key. |
 
-A compound in `dimensions` has the two required keys `type` and `generator`. The key `type` is the
-id of a dimension type. The key `generator` is a compound in the data pack format of a chunk
-generator: its string `type` and the keys of that type.
+A compound in `dimensions` has the two required keys `type` and `generator`. The compound has the
+same format as a dimension of a world preset and as a dimension file of a data pack. `dimensions`
+must have the key `minecraft:overworld`, as a world preset must. These are all the fields:
+
+| Place | Fields |
+| --- | --- |
+| a dimension | `type`, `generator` |
+| `generator` | `type`, and the fields of that type |
+| `generator`, `minecraft:noise` | `biome_source`, `settings` |
+| `generator`, `minecraft:flat` | `settings`, with the fields of `flat-generator.md`, FLAT-SET-001 |
+| `generator`, `minecraft:debug` | none |
+| `biome_source` | `type`, and the fields of that type |
+| `biome_source`, `minecraft:multi_noise` | `preset`, or `biomes`: a list of compounds with `biome` and `parameters` |
+| `parameters` | `temperature`, `humidity`, `continentalness`, `erosion`, `depth`, `weirdness`, `offset` |
+| `biome_source`, `minecraft:fixed` | `biome` |
+| `biome_source`, `minecraft:checkerboard` | `biomes`, `scale` |
+| `biome_source`, `minecraft:the_end` | none |
+
+The `type` of a dimension, the `settings` of a noise generator and `preset` have two forms. The value
+is a key of a registry, or an inline entry with the fields of the file of that registry.
+Each field of `parameters` other than `offset` is a number, a list of two numbers, or a compound with
+`min` and `max`.
+
+The saved form has no field that the data pack form does not have. The two forms differ only in
+which optional fields are present. The save always writes `lakes`, `features` and `biome` of the flat
+settings. It leaves out `scale` when the value is 2, the default value.
 
 `data/mcrs/birth_clock.dat`. Only the server uses this file. The compound `data` has the required
 long `tick`, the value of the birth clock. The game does not read the file.
@@ -207,9 +230,16 @@ file or the new file, never a partial file.
 An unknown field in `level.dat`, in a saved data file, in a column record or in a player file is a
 loud error. The server reports the file and the field name, and it does not load that file. The
 server keeps no raw bag of unknown fields, and it does not write an unknown field back. This is
-decision #388. Two exceptions exist: the compounds of block entities (SAVE-CHUNK-001) and the
-entity save compounds in a player file (SAVE-PLAYER-001). Issue #738 removes both. The known field
+decision #388. Three exceptions exist: the compounds of block entities (SAVE-CHUNK-001), the entity
+save compounds in a player file (SAVE-PLAYER-001) and the part `dimensions` (below). Issue #738
+removes the first two. The known field
 set of each file is in SAVE-LEVEL-001, SAVE-DATA-001, SAVE-CHUNK-001 and SAVE-PLAYER-001.
+
+The part `dimensions` of `world_gen_settings.dat` has another rule. It has the format of a data pack
+file, and the reader ignores an unknown field in it, as the game does. The save writes only the
+fields of SAVE-DATA-001. Thus the next save removes the unknown field. Such a field comes only from a
+tool or an edit by hand, because the `DataVersion` of the save is exact. The other fields of
+`world_gen_settings.dat` keep the strict rule.
 
 A file that exists and does not read back is not replaced with defaults. In the list `attributes` of
 a player file, only an unknown key is such a failure; the other rows of ATR-SAV-002 of `attributes.md`
