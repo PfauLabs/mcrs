@@ -29,6 +29,11 @@ pub struct InboundPlayerDespawn {
 }
 
 #[derive(Message, Clone, Debug)]
+pub struct OutboundPlayerLeft {
+    pub session: PlayerSession,
+}
+
+#[derive(Message, Clone, Debug)]
 pub struct OutboundPlayerReleased {
     pub session: PlayerSession,
 }

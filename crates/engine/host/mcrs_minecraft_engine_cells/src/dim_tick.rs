@@ -40,7 +40,7 @@ use mcrs_minecraft_engine_player_flow::PlayerSaveQueue;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_shared::{
     EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
-    OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
+    OutboundPlayerLeft, OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickState, TickTiming};
 
@@ -293,12 +293,20 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
     drain_into(world, &mut output.prepared);
     drain_into(world, &mut output.client.packets);
+    if let Some(mut left) = world.get_resource_mut::<Messages<OutboundPlayerLeft>>() {
+        output
+            .client
+            .left
+            .extend(left.drain().map(|left| left.session));
+    }
     if let Some(mut released) = world.get_resource_mut::<Messages<OutboundPlayerReleased>>() {
         output
             .client
             .released
             .extend(released.drain().map(|released| released.session));
     }
+    drain_into(world, &mut output.client.tab.players);
+    drain_into(world, &mut output.client.tab.nodes);
     output.player_save_failed = world
         .get_resource_mut::<PlayerSaveQueue>()
         .is_some_and(|mut queue| queue.take_failed());

@@ -1,7 +1,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat};
-use mcrs_minecraft_engine_shared::{UnlistedPlayer, WallClockStart};
+use mcrs_minecraft_engine_shared::{Unlisted, WallClockStart};
 use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
@@ -89,12 +89,15 @@ fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
     assert!(broadcasts(&sent).is_empty());
 }
 
+#[derive(Default)]
+struct Quiet;
+
 #[test]
 fn a_chat_line_of_an_unlisted_player_names_no_profile() {
     let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
     let player = server.player(sender);
-    server.world().entity_mut(player).insert(UnlistedPlayer);
+    server.world().entity_mut(player).insert(Unlisted(Quiet));
     server.queue(sender, &line("hello"));
 
     let sent = server.ticks_all(2);

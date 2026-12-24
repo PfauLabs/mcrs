@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     AnnounceOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn, OpList,
-    OutboundPlayerReleased, PlayerEnteredWorld,
+    OutboundPlayerLeft, OutboundPlayerReleased, PlayerEnteredWorld,
 };
 use mcrs_minecraft_engine_tick::TickSet;
 
@@ -38,6 +38,7 @@ impl Plugin for PlayerFlowPlugin {
         app.add_message::<EnterLevel>();
         app.add_message::<PlayerEnteredWorld>();
         app.add_message::<OrderedPlayer>();
+        app.add_message::<OutboundPlayerLeft>();
         app.add_message::<OutboundPlayerReleased>();
         app.add_observer(on_client_view_distance);
         app.add_systems(
