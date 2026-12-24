@@ -46,8 +46,8 @@ document states what they compute.
 - **Reach range**: the largest Manhattan distance from a node to a target at which the search ends.
 - **Path length limit**: the value `L` of PATH-SRC-001.
 - **Node budget**: the number of node pops after which a search stops (PATH-SRC-001).
-- **Order**: an instruction of the AI of a mob to go to one block or to one entity (PATH-ORD-001).
-- **Progress**: the state of the order of a mob, as the AI reads it (PATH-ORD-002).
+- **Order**: an instruction to a mob to go to one block or to one entity (PATH-ORD-001).
+- **Progress**: the state of the order of a mob (PATH-ORD-002).
 - **Search region**: the block columns that a search can read (PATH-REQ-003).
 - **Floor level**: the `y` of the top of the floor under a block position (PATH-NOD-002).
 - **Jump size**: the number of blocks that a node evaluator can step up from one node
@@ -117,7 +117,7 @@ This document states:
 - the ground node evaluator, which each mob with ground navigation uses;
 - the path search, its limits and its result;
 - the navigation requests of a mob on the ground;
-- the orders that the AI of a mob gives, their progress and the node budget of a tick;
+- the orders of a mob, their progress, the choice of its mind and the node budget of a tick;
 - the path follower, the move control and the jump control;
 - the recompute of a path after a block change;
 - the determinism, the cost and the caches.
@@ -274,6 +274,9 @@ on magma.
 **PATH-MAL-002** (`source_suggested`, semantic, confidence: medium). A mob type that a later
 specification adds must give its rows of the table of PATH-MAL-001. A goal can change a malus while
 it runs. Such a change applies to the next search, not to a search that runs.
+
+The malus table is a value of the mob, and not of its AI. A mob keeps its table when it gets another mind
+(PATH-ORD-010). A mob with no table of its own uses the default malus of each path type.
 
 ## 3. The ground node evaluator
 
@@ -669,18 +672,20 @@ follows PATH-RCP-002.
 
 ### 5.1 Orders
 
-An order is the form in which the AI of a mob uses the requests of this section. The rules of this
-section are choices of mcrs. No experiment confirms them.
+An order is the form in which the rest of the server uses the requests of this section. The mind of a mob
+(PATH-ORD-010) gives orders, and so does each system of the server or of a plugin. The rules of this
+section call each of them an orderer. They are choices of mcrs. No experiment confirms them.
 
 **PATH-ORD-001** (`design`, semantic, confidence: medium). An order has a target, a reach range, a
 speed modifier and optionally a search length. The target is a block position or an entity. An order
 for a block makes a request for a point, and an order for an entity makes a request for an entity
 (PATH-REQ-001). A mob has at most one order:
 
-- A new order replaces the order of the mob.
+- A new order replaces the order of the mob, also the order of another orderer. The last order of a tick
+  holds.
 - An order with the target, the reach range and the search length of the order that holds changes only
   the speed modifier. It makes no request.
-- The AI can clear the order. This also clears the path.
+- Each orderer can stop the mob. This clears the order and the path.
 
 The search length is an integer. It takes the place of the path length limit of the navigation in
 PATH-SRC-001, also in the node budget (PATH-DEV-010). It can be more or less than the path length
@@ -691,12 +696,12 @@ The path length limit bounds the walked distance of a detour, not only the dista
 example, a mob 3 blocks in front of a house of 11 by 11 blocks finds the block behind it with the
 length 48, but not with 32.
 
-**PATH-ORD-002** (`design`, semantic, confidence: medium). The AI reads one of these values of the
-progress:
+**PATH-ORD-002** (`design`, semantic, confidence: medium). Each orderer reads one of these values of the
+progress. The value is "running" from the moment of the order, before the first search:
 
 | Progress | Meaning |
 |----------|---------|
-| idle | the AI gave no order, or cleared it |
+| idle | the mob has no order, or an orderer stopped it |
 | running | an order holds; the mob walks, or a request of the order waits |
 | arrived | the mob came to the end of a reached path |
 | unreachable, no way | the mob came to the end of a partial path with this reason (PATH-SRC-006), or the search gave no path |
@@ -708,22 +713,21 @@ progress:
 An entity of the dimension is a player, a mob, or another entity with a body, for example an item on the
 ground.
 
-Each value after "running" ends the order. The value stays until the AI gives the next order or
-clears it. Thus a mob with a partial path walks to the end of that path before its AI reads
-"unreachable".
+Each value after "running" ends the order. The value stays until the next order or the next stop. Thus a
+mob with a partial path walks to the end of that path before an orderer reads "unreachable".
 
 "No way" is a proof: the mob cannot come to the target while the blocks stay as they are. "Search limit"
 is not a proof of the opposite. A target that is far on open ground gives it, and so does a target in a
 closed room on open ground, because the search never comes to the end of the ground. After "search
-limit", an AI can give the same order again when the mob came nearer to the target. When it did not, the
-AI must treat the target as one with no way, or give a larger search length.
+limit", an orderer can give the same order again when the mob came nearer to the target. When it did not,
+the orderer must treat the target as one with no way, or give a larger search length.
 
 "Arrived" is about the target of PATH-REQ-002, not about the target of the order. That target is the
-position on the ground below an entity in the air. Thus the AI of a mob below a player that flies reads
+position on the ground below an entity in the air. Thus a mob below a player that flies has the progress
 "arrived". The reach range is a Manhattan distance between block positions. A player on a fence is
 one block position higher than a player next to it, so the reach range 1 can give "unreachable" where 2
-gives "arrived". An AI that needs the distance to an entity, for example for an attack, must measure
-it.
+gives "arrived". An orderer that needs the distance to an entity, for example for an attack, must
+measure it.
 
 **PATH-ORD-003** (`design`, semantic, confidence: medium). A request of an order waits while the mob
 cannot update a path (PATH-REQ-001, step 2). It also waits while the node budget of the tick does not
@@ -770,8 +774,8 @@ list always runs. Each other request waits for the next tick and keeps its place
 The list, the budget and `B` do not depend on the thread count or on wall time. Thus the tick of each
 search does not depend on them.
 
-An AI that repeats an order in each tick after "unreachable" takes a part of the budget in each tick,
-and the searches of the other mobs wait longer. Thus an AI must wait before it repeats an order that
+An orderer that repeats an order in each tick after "unreachable" takes a part of the budget in each tick,
+and the searches of the other mobs wait longer. Thus an orderer must wait before it repeats an order that
 failed. A pause of 20 ticks is sufficient for a mob that has another behaviour in this time. A pause
 is not necessary after "search limit" when the mob moved.
 
@@ -788,7 +792,7 @@ separate from the stuck window of the path (PATH-FOL-006):
 A new path of the same order does not change the window, and an advance does not change it. Thus a mob
 that cannot follow a target that moves reads "stuck", although its path changes. When `s` is 0, the
 window starts again in each tick, as PATH-FOL-003 never drops the path of such a mob. Thus the order of
-a mob with the movement speed 0 stays "running" until the mob can move again. An AI that must notice
+a mob with the movement speed 0 stays "running" until the mob can move again. An orderer that must notice
 this reads the attribute.
 
 **PATH-ORD-008** (`design`, semantic, confidence: medium). A mob can leave its path. Examples are the
@@ -803,6 +807,32 @@ can update a path and one of these is true:
 Then the order drops the path in that AI step and makes a request, with no pause. The mob does not walk
 while the request waits, because the old next node can be behind a wall or a drop. A mob in the air
 is checked when it lands.
+
+**PATH-ORD-009** (`design`, semantic, confidence: medium). The orders of one tick have three phases:
+
+1. The minds of the mobs evaluate (`entity-ai-timing.md`, AIT-CDN-001) and give their orders.
+2. The other systems that order or stop a mob in the tick do it. An order of this phase replaces the order
+   of a mind of the same tick.
+3. Each mob with a navigation follows its path, or searches when its order needs a path.
+
+Thus an order of phase 1 or 2 moves the mob in the same tick, when its search gets its place in the budget
+(PATH-ORD-006). No phase runs while the
+ticks are frozen. The order of two systems of phase 2 is the choice of their plugins.
+
+**PATH-ORD-010** (`design`, semantic, confidence: medium). A mob has at most one mind. The mind evaluates
+the goals of the mob and gives its orders. The choice of the mind has these rules:
+
+- An explicit choice names one mob. It gives the mob a mind or states that the mob has none. It holds
+  before each choice by the type of the mob, whichever comes first. The last explicit choice holds.
+- With no explicit choice, each AI plugin names a mind for the types that it knows. The first registered
+  plugin that names one gives it.
+
+A mob gets a navigation with its mind. An explicit choice of no mind also leaves the mob with a
+navigation, so another orderer can drive it. A plugin can also give a navigation to a mob with no mind.
+A mob with no navigation has no guidance and does not walk by itself.
+
+A change of the mind keeps the order, the path and the progress, because they belong to the mob. A new
+orderer that does not want the old order stops the mob.
 
 ## 6. The path follower
 
@@ -1061,10 +1091,11 @@ PATH-DEV-002.
 run of the AI step of the mob, on the state of AIT-LAG-001. The result applies at the point of the
 request in the same AI step (AIT-LAG-002, PATH-REQ-005).
 
-**PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob is a part of the AI
-state of that mob. It holds the order with its waiting request, the path, the stored target, the reach
-range, the speed modifier, the leg of PATH-ORD-008, the timers of PATH-FOL-003, PATH-FOL-004 and
-PATH-ORD-007, and the tick of the last recompute. A mob with no AI has no navigation. The navigation of a mob goes away with its AI state.
+**PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob is a part of the state
+of that mob, beside its AI state (AIT-DEC-008) and not in it. It holds the order with its waiting
+request, the path, the stored target, the reach range, the speed modifier, the leg of PATH-ORD-008, the timers of PATH-FOL-003, PATH-FOL-004 and
+PATH-ORD-007, and the tick of the last recompute. A mob with no mind can have a navigation
+(PATH-ORD-010). The navigation stays when the AI state goes away. A save does not hold it.
 
 **PATH-DET-006** (`design`, semantic, confidence: high). A mob whose navigation has a path that is
 not done or a waiting recompute does not rest (`physics-architecture.md`,
