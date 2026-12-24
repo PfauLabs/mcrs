@@ -4,13 +4,9 @@ use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use flate2::read::{GzDecoder, ZlibDecoder};
-use lz4_java_wrc::Lz4BlockInput;
 use mcrs_atomic_file::{force_directory, temp_path};
 
 use crate::directory_entry::DirectoryEntry;
-use crate::record_method::MethodRecovery;
-use crate::record_method::RecordMethod;
 use crate::record_payload::RecordPayload;
 use crate::record_read::RecordRead;
 use crate::record_write::{RegionRecord, SynchronousWrites, WrittenBatch};
@@ -22,6 +18,9 @@ use crate::region_layout::Stored;
 use crate::region_layout::external_file_name;
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
+};
+use crate::stored_record::{
+    RecordLocation, StoredPayload, StoredRecord, decompress, record_method,
 };
 use crate::unforced::Unforced;
 use mcrs_minecraft_numeric::{OnEqual, SortedVec};
@@ -185,42 +184,20 @@ impl RegionFile {
         pos: ColumnPos,
         parse: impl Fn(&[u8]) -> Result<Option<T>, E>,
     ) -> Result<Option<RecordRead<T>>, RegionError<E>> {
-        self.decode_record(pos, parse).map_err(|kind| RegionError {
-            path: self.path.clone(),
-            kind,
-        })
+        let stored = self.stored_record(pos).map_err(|error| RegionError {
+            path: error.path,
+            kind: error.kind.widen(),
+        })?;
+        stored.map_or(Ok(None), |stored| stored.decode(parse))
     }
 
-    fn decode_record<T, E>(
-        &self,
-        pos: ColumnPos,
-        parse: impl Fn(&[u8]) -> Result<Option<T>, E>,
-    ) -> Result<Option<RecordRead<T>>, RegionErrorKind<E>> {
-        let ColumnPos { x, z } = pos;
-        let Some(stored) = self.stored_payload(pos).map_err(RegionErrorKind::widen)? else {
-            return Ok(None);
-        };
-        let payload = stored.payload();
-        let decode = |method: RecordMethod| {
-            decompress(method, payload, x, z)
-                .map_err(RegionErrorKind::widen)
-                .and_then(|bytes| parse(&bytes).map_err(RegionErrorKind::Parse))
-        };
-        let stub = record_method(stored.method, x, z).map_err(RegionErrorKind::widen)?;
-        let error = match decode(stub) {
-            Ok(value) => return Ok(value.map(|value| RecordRead::new(value, None))),
-            Err(error) => error,
-        };
-        if stored.location == RecordLocation::Inline {
-            return Err(error);
-        }
-        let Some(selected) = select_method(payload).filter(|&method| method != stub) else {
-            return Err(error);
-        };
-        let recovery = MethodRecovery { stub, selected };
-        decode(selected)
-            .map(|value| value.map(|value| RecordRead::new(value, Some(recovery))))
-            .map_err(|_| error)
+    pub fn stored_record(&self, pos: ColumnPos) -> Result<Option<StoredRecord>, RegionError> {
+        self.stored_payload(pos)
+            .map(|stored| stored.map(|stored| StoredRecord::new(self.path.clone(), pos, stored)))
+            .map_err(|kind| RegionError {
+                path: self.path.clone(),
+                kind,
+            })
     }
 
     fn header_entry(&self, slot: usize) -> i32 {
@@ -632,50 +609,6 @@ impl RegionFile {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RecordLocation {
-    Inline,
-    External,
-}
-
-struct StoredPayload {
-    method: u8,
-    location: RecordLocation,
-    bytes: Vec<u8>,
-    start: usize,
-    end: usize,
-}
-
-impl StoredPayload {
-    fn payload(&self) -> &[u8] {
-        self.bytes.get(self.start..self.end).unwrap_or_default()
-    }
-}
-
-fn select_method(payload: &[u8]) -> Option<RecordMethod> {
-    if payload.starts_with(b"LZ4Block") {
-        return Some(RecordMethod::Lz4);
-    }
-    let &[first, second, ..] = payload else {
-        return None;
-    };
-    if u16::from_be_bytes([first, second]) % 31 == 0 && first & 0x0f == 8 {
-        return Some(RecordMethod::Zlib);
-    }
-    if [first, second] == [0x1f, 0x8b] {
-        return Some(RecordMethod::Gzip);
-    }
-    None
-}
-
-fn record_method(id: u8, x: i32, z: i32) -> Result<RecordMethod, RegionErrorKind> {
-    match (RecordMethod::from_id(id), id) {
-        (Some(method), _) => Ok(method),
-        (None, 127) => Err(RegionErrorKind::CustomCompression { x, z }),
-        (None, id) => Err(RegionErrorKind::UnknownCompression { x, z, id }),
-    }
-}
-
 fn absence_or(source: io::Error, path: &Path) -> io::Error {
     if is_absent(path) {
         io::ErrorKind::NotFound.into()
@@ -807,25 +740,6 @@ fn parse_region_name(path: &Path) -> Option<RegionPos> {
         return None;
     };
     Some(RegionPos::new(x.parse().ok()?, z.parse().ok()?))
-}
-
-pub(crate) fn decompress(
-    method: RecordMethod,
-    payload: &[u8],
-    x: i32,
-    z: i32,
-) -> Result<Vec<u8>, RegionErrorKind> {
-    let mut out = Vec::new();
-    let read =
-        |mut reader: Box<dyn Read + '_>, out: &mut Vec<u8>| reader.read_to_end(out).map(drop);
-    let result = match method {
-        RecordMethod::Gzip => read(Box::new(GzDecoder::new(payload)), &mut out),
-        RecordMethod::Zlib => read(Box::new(ZlibDecoder::new(payload)), &mut out),
-        RecordMethod::Uncompressed => read(Box::new(payload), &mut out),
-        RecordMethod::Lz4 => read(Box::new(Lz4BlockInput::new(payload)), &mut out),
-    };
-    result.map_err(|source| RegionErrorKind::Decompress { x, z, source })?;
-    Ok(out)
 }
 
 #[cfg(test)]
