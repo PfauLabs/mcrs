@@ -12,10 +12,12 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_enchantment_file.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_enchantment.workspace = true
+mcrs_minecraft_enchantment_effects = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_loot_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
@@ -31,6 +33,7 @@ mcrs_minecraft_inventory_transaction.workspace = true
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
@@ -41,4 +44,3 @@ mcrs_minecraft_engine_entity.workspace = true
 [dev-dependencies]
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
-mcrs_minecraft_item_table.workspace = true

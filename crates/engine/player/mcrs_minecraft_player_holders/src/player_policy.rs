@@ -1,8 +1,8 @@
-use crate::enchantment_effects::EnchantmentEffects;
 use crate::player_entity_type::PlayerEntityType;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_enchantment::Enchantments;
+use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_slot_gate::Gate;

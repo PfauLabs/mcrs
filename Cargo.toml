@@ -292,6 +292,7 @@ mcrs_minecraft_location_predicate = { path = "crates/data/block/mcrs_minecraft_l
 mcrs_minecraft_particle = { path = "crates/data/variant/mcrs_minecraft_particle" }
 mcrs_minecraft_particle_key = { path = "crates/data/variant/mcrs_minecraft_particle_key" }
 mcrs_minecraft_enchantment = { path = "crates/data/item/mcrs_minecraft_enchantment" }
+mcrs_minecraft_enchantment_effects = { path = "crates/rules/inventory/mcrs_minecraft_enchantment_effects" }
 mcrs_minecraft_enchantment_file = { path = "crates/data/variant/mcrs_minecraft_enchantment_file" }
 mcrs_minecraft_enchantment_key = { path = "crates/data/item/mcrs_minecraft_enchantment_key" }
 mcrs_minecraft_biome_file = { path = "crates/data/worldgen/mcrs_minecraft_biome_file" }
@@ -360,6 +361,7 @@ mcrs_minecraft_vanilla_swing = { path = "crates/vanilla/player/mcrs_minecraft_va
 mcrs_minecraft_vanilla_player_attack = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_player_attack" }
 mcrs_minecraft_vanilla_respawn = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_respawn" }
 mcrs_minecraft_vanilla_death = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_death" }
+mcrs_minecraft_vanilla_enchantment = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_enchantment" }
 mcrs_minecraft_player_holders = { path = "crates/engine/player/mcrs_minecraft_player_holders" }
 mcrs_minecraft_inventory_server = { path = "crates/engine/player/mcrs_minecraft_inventory_server" }
 mcrs_minecraft_inventory_server_decode = { path = "crates/engine/player/mcrs_minecraft_inventory_server_decode" }

@@ -6043,11 +6043,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_loot_condition_bake::condition_baker::ConditionBaker::validate",
-      "fingerprint": "a3891c7a10738796"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_menu_geometry::menu_geometry::MenuGeometry::entry",
       "fingerprint": "7c5b04678c60083e"
     },

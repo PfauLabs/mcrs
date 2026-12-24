@@ -1,66 +1,20 @@
-use alloc::vec::Vec;
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_enchantment_file::EnchantmentFile;
-use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
+use mcrs_minecraft_enchantment_effects::LootSources;
+use mcrs_minecraft_enchantment_effects::bake_enchantment_effects;
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registries::Registries;
-
-#[derive(Resource, Clone, Debug, PartialEq, Eq)]
-pub struct EnchantmentEffects {
-    by_enchantment: Vec<Vec<EnchantmentEffectComponentType>>,
-}
-
-impl EnchantmentEffects {
-    const NONE: Self = Self {
-        by_enchantment: Vec::new(),
-    };
-
-    fn of(registries: &Registries) -> Self {
-        let Some(registry) = registries.registry::<EnchantmentFile>() else {
-            return Self::NONE;
-        };
-        Self {
-            by_enchantment: registry.values().iter().map(effects_of).collect(),
-        }
-    }
-
-    #[must_use]
-    pub fn any_has(
-        &self,
-        enchantments: &Enchantments<'_>,
-        effect: EnchantmentEffectComponentType,
-    ) -> bool {
-        enchantments.iter().any(|entry| {
-            self.by_enchantment
-                .get(entry.enchantment.index())
-                .is_some_and(|effects| effects.contains(&effect))
-        })
-    }
-}
-
-fn effects_of(file: &EnchantmentFile) -> Vec<EnchantmentEffectComponentType> {
-    EnchantmentEffectComponentType::ALL
-        .iter()
-        .copied()
-        .filter(|&component| file.effects.contains(component))
-        .collect()
-}
-
-impl Default for EnchantmentEffects {
-    fn default() -> Self {
-        Self::NONE
-    }
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct EnchantmentEffectsPlugin;
@@ -70,7 +24,10 @@ impl Plugin for EnchantmentEffectsPlugin {
         app.init_resource::<EnchantmentEffects>().add_systems(
             FixedUpdate,
             derive_enchantment_effects
-                .run_if(resource_exists_and_changed::<CurrentRegistries>)
+                .run_if(
+                    resource_exists_and_changed::<CurrentRegistries>
+                        .or_eager(resource_exists_and_changed::<BakedLoot>),
+                )
                 .in_set(TickSet::DomainInput),
         );
     }
@@ -78,7 +35,22 @@ impl Plugin for EnchantmentEffectsPlugin {
 
 fn derive_enchantment_effects(
     registries: Res<CurrentRegistries>,
+    blocks: Option<Res<Blocks>>,
+    items: Option<Res<ItemTable>>,
+    loot: Option<Res<BakedLoot>>,
     mut effects: ResMut<EnchantmentEffects>,
 ) {
-    effects.set_if_neq(EnchantmentEffects::of(&registries));
+    let sources = match (&blocks, &items, &loot) {
+        (Some(blocks), Some(items), Some(loot)) => Some(LootSources {
+            definitions: blocks,
+            items,
+            named: &loot.named,
+        }),
+        _ => None,
+    };
+    let (baked, issues) = bake_enchantment_effects(&registries, sources);
+    for issue in &issues {
+        tracing::error!("{issue}");
+    }
+    effects.set_if_neq(baked);
 }

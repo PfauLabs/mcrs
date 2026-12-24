@@ -19,6 +19,7 @@ use mcrs_minecraft_vanilla_chat::{
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
+use mcrs_minecraft_vanilla_enchantment::EnchantmentPlugin;
 use mcrs_minecraft_vanilla_environment_damage::DrowningPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
@@ -104,6 +105,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaDeathMessagesPlugin)
             .add(VanillaEnvironmentDamagePlugin)
             .add(VanillaSprintAttributePlugin)
+            .add(EnchantmentPlugin)
             .add(VanillaCreativeRangePlugin)
             .add(VanillaItemEntityPlugin)
             .add(VanillaFallingBlockPlugin)
