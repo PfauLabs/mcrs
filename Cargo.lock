@@ -8836,7 +8836,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_health_names"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
