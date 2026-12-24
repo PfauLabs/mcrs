@@ -154,7 +154,8 @@ The packet chain:
 2. `PacketFilter`. A user system takes `ResMut<PendingHits>`. It changes amounts with `map_amounts` or
    removes requests with `retain`. A changed amount keeps the key, the place in the order, the
    knockback and the follow-up hits of the hit. `map_amounts` keeps the old amount when the new one is
-   NaN or infinite, because DMG-HIT-002 turns such an amount into the largest one. An amount of 0 does
+   NaN or infinite, because DMG-HIT-002 turns such an amount into the largest one. A negative amount
+   stays in the queue, a later filter reads it, and the apply step counts it as 0. An amount of 0 does
    not cancel a hit: the hit starts the cooldown and is a full hit. Only `retain` cancels. The system
    sees the hits of all packets of the tick as one batch, in the order of the packets.
    The engine adds no system to this set.

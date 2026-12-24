@@ -188,14 +188,24 @@ app.entity_data(&[EntityType::TextDisplay])
 - `restart` is an `entry` that goes out on each insert, also with an equal value. Entry 8 of a
   display needs this, because each arrival starts a transition (SED-NET-002).
 
-**Open: the entities that move.** This paragraph waits for the decision of the maintainer (section
-"Status"). The system reads each entity that has a network id and a published tile: a still body, a
+**Open: the entities that move.** This part, up to the custom name, waits for the decision of the
+maintainer (section "Status"). The system reads each entity that has a network id and a published tile: a still body, a
 mob, an item and a falling block. Without this, the name of a mob is a component that reaches no
 viewer. A moving entity also has values that the engine sends: the health, the pose and the looks of
 a mob, the stack of an item, the start of a falling block. The codec keeps them apart from the
-components of the table, and one index goes out once. A component wins over the value of the engine,
-also when it holds its default. After a `remove`, the value of the engine goes out again. Players do
-not use the table (#1421), and the looks of mobs stay in `MobLooks`.
+components of the table, and one index goes out once. The value of a row wins over the value of the
+engine with the same index, also when it is the default. After the `remove` of the last component of
+the row, the value of the engine goes out again.
+
+A flag component of a `bits` row owns its bits and not the byte. One plugin can insert `Glowing` and
+another one `Invisible`, and a `remove` of the first one leaves the bit of the second one. The other
+bits of the byte come from the row too, not from the engine. Today no `bits` row has the index of a
+value of the engine. The byte 15 of a mob holds two values of the engine, "no AI" and "left-handed", so
+an `entry` that a plugin binds to 15 replaces both.
+
+The table does not serve players yet. A player has no `MotionId` and no `PublishedTile`, and another
+system sends its flags, so these components send nothing on a player. The looks of mobs stay in
+`MobLooks`.
 
 The custom name moves from `Mob` to the new
 component, so that the selectors of commands find a named entity of each kind. The component holds a
@@ -416,6 +426,6 @@ the text. These objections remain:
 
 ## Status
 
-2026-12-24: the paragraph "Open: the entities that move" of section 2 is a proposal. The maintainer
+2026-12-24: the part "Open: the entities that move" of section 2 is a proposal. The maintainer
 accepted this RFD without it: the table served still bodies only. The decision is open. If the answer
 is no, the queries of the table take `With<Still>` again, and a mob keeps an empty list of entries.
