@@ -286,7 +286,7 @@ fn switch_generation(
         return;
     }
     let dimension = request.dimension.as_str();
-    error!(
+    warn!(
         dimension,
         "no generator claims this dimension; a column that is not saved is air"
     );

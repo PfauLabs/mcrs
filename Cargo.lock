@@ -13042,14 +13042,15 @@ dependencies = [
  "bevy_app",
  "bevy_asset",
  "bevy_ecs",
- "bevy_reflect",
  "bevy_state",
- "bevy_tasks",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_assets",
- "mcrs_minecraft_client_jar",
+ "mcrs_minecraft_biome",
+ "mcrs_minecraft_block",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_engine_columns",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_nbt",
@@ -13060,15 +13061,13 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_vanilla_worldgen_noise",
+ "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_builtin",
- "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_generator",
  "mcrs_minecraft_worldgen_generator_fixtures",
- "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
- "thiserror 2.0.18",
  "tracing",
 ]
 
@@ -13105,6 +13104,7 @@ name = "mcrs_minecraft_vanilla_worldgen_noise"
 version = "0.6.0"
 dependencies = [
  "bevy_app",
+ "bevy_asset",
  "bevy_ecs",
  "bevy_math",
  "bevy_state",
@@ -13122,6 +13122,7 @@ dependencies = [
  "mcrs_minecraft_command_context",
  "mcrs_minecraft_command_effects",
  "mcrs_minecraft_dimension_environment",
+ "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_columns",
@@ -13143,9 +13144,11 @@ dependencies = [
  "mcrs_minecraft_volume",
  "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_aquifer",
+ "mcrs_minecraft_worldgen_builtin",
  "mcrs_minecraft_worldgen_corpus_fixtures",
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_generator",
  "mcrs_minecraft_worldgen_generator_fixtures",
  "mcrs_minecraft_worldgen_key",
@@ -13241,7 +13244,6 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_biome",
  "mcrs_minecraft_data_value",
- "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_registries",
@@ -13766,7 +13768,6 @@ dependencies = [
 name = "mcrs_minecraft_worldgen_staging"
 version = "0.6.0"
 dependencies = [
- "bevy_ecs",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_support",
@@ -13774,7 +13775,6 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_numeric",
- "mcrs_minecraft_resource",
  "mcrs_minecraft_scheduled_tick",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_volume",
@@ -13824,7 +13824,6 @@ dependencies = [
 name = "mcrs_minecraft_worldgen_structure_place"
 version = "0.6.0"
 dependencies = [
- "fixedbitset",
  "glam",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",

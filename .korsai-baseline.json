@@ -3323,11 +3323,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_worldgen::template_asset::WorldgenAssetsPlugin",
-      "fingerprint": "3a528d2f47aad380"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_volume::block::Palette::len",
       "fingerprint": "84a1cbf26f019018"
     },
@@ -3890,11 +3885,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::pool",
       "fingerprint": "0861d7ad8fd8f927"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::sized_template",
-      "fingerprint": "ec06d4bfa0aabb9f"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -5618,11 +5608,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_dimensions::dimension_generators::DimensionGenerators::iter",
-      "fingerprint": "d7911c0ff8793e72"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_entity::physics::Transform::from_xyz",
       "fingerprint": "3ec5208c7afd2998"
     },
@@ -6800,16 +6785,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_wire::var_long::VarLong::written_size",
       "fingerprint": "f43bd38c7eda8d7a"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_world_preset::dimension::DimensionEntry<Resolved>::join",
-      "fingerprint": "dd2fab693a84e1af"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_world_preset::dimension::DimensionEntry<Resolved>::split",
-      "fingerprint": "81d5c483dc250ded"
     },
     {
       "rule": "unwired-code",

@@ -3,7 +3,6 @@ mod column_region;
 mod ring_cubes;
 mod staging;
 mod stored_biomes;
-mod worldgen_templates;
 
 pub use column_blocks::ColumnBlocks;
 pub use column_region::{ColumnRegion, PlaceBuffers, RegionInputs, RegionWrites, run_region};
@@ -12,4 +11,3 @@ pub use staging::{
     TerrainHeightmaps, cell_index, ladder_reach, merge_column, rank, region_column,
 };
 pub use stored_biomes::{present_biomes, stored_biome, stored_biomes_between};
-pub use worldgen_templates::WorldgenTemplates;
