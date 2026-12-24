@@ -29,7 +29,7 @@ use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, re
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 fn stored(answer: GenerationAnswer) -> Option<StoredColumn> {
     match answer.outcome {
@@ -93,12 +93,16 @@ fn machine_parallelism() -> usize {
 }
 
 fn pool(threads: usize) -> &'static TaskPool {
-    Box::leak(Box::new(
-        TaskPoolBuilder::new()
-            .thread_name("ChunkGen".to_string())
-            .num_threads(threads)
-            .build(),
-    ))
+    static POOLS: Mutex<BTreeMap<usize, &'static TaskPool>> = Mutex::new(BTreeMap::new());
+    let mut pools = POOLS.lock().expect("no test panics while it builds a pool");
+    pools.entry(threads).or_insert_with(|| {
+        Box::leak(Box::new(
+            TaskPoolBuilder::new()
+                .thread_name("ChunkGen".to_string())
+                .num_threads(threads)
+                .build(),
+        ))
+    })
 }
 
 const EVICT_FIRINGS: usize = 6;

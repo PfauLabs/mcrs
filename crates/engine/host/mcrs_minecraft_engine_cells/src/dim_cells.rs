@@ -689,10 +689,10 @@ impl DimCells {
             .any(|retiring| retiring.stage == RetireStage::Leaving);
         let save_all =
             matches!(self.save, SavePhase::Requested | SavePhase::LastRequested) && !players_leave;
-        let request = if save_all {
-            Some(SaveRequest::All)
-        } else {
-            autosave.then_some(SaveRequest::Dirty)
+        let request = match self.save {
+            SavePhase::LastRequested if save_all => Some(SaveRequest::Last),
+            _ if save_all => Some(SaveRequest::All),
+            _ => autosave.then_some(SaveRequest::Dirty),
         };
         self.route_store_answers();
         let worlds = self.worlds.get();
@@ -708,7 +708,7 @@ impl DimCells {
                 .and_then(|place| retiring.get(&place.label))
                 .is_some_and(|retiring| retiring.stage != RetireStage::Leaving);
             let save = if saves_last {
-                Some(SaveRequest::All)
+                Some(SaveRequest::Last)
             } else {
                 request
             };
@@ -1061,9 +1061,13 @@ struct CellInput {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
+    use mcrs_minecraft_anvil::StoredSection;
+    use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_columns::{ColumnWant, GenerationPin};
+    use mcrs_minecraft_engine_section::SectionStates;
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+    use mcrs_voxel::BlockStateId;
 
     #[test]
     fn a_new_disk_set_before_a_close_in_the_same_frame_waits_for_that_close() {
@@ -1155,6 +1159,73 @@ mod tests {
             })
             .collect();
         assert_eq!(kept, [7], "the write held for the pending disk was lost");
+    }
+
+    #[test]
+    fn the_last_save_of_a_dimension_writes_the_generated_columns_that_wait_for_landing() {
+        const COLUMNS: i32 = 4;
+        const SECTIONS_OVER_HALF_A_LANDING: usize = 1_000;
+        for close in [true, false] {
+            let host = World::new();
+            let label = Entity::PLACEHOLDER;
+            let mut cells = DimCells::default();
+            let (sub_app, _) = crate::dim_tick::tests::column_sub_app();
+            let cell = cells.add(label, sub_app, Placement::Inline);
+            let globals = Globals::read(&host);
+            let tick = |cells: &mut DimCells| {
+                cells.tick(false, |_, save| globals.input(None, None, None, save, None));
+                cells.take_outputs();
+            };
+            tick(&mut cells);
+            if close {
+                assert!(cells.remove(label), "the dimension had an entry");
+                tick(&mut cells);
+            } else {
+                cells.request_last_save();
+            }
+            let columns: Vec<ColumnPos> = (0..COLUMNS).map(|x| ColumnPos::new(x, 0)).collect();
+            for &key in &columns {
+                let mut generated = column(7);
+                generated.sections = vec![
+                    StoredSection::new(
+                        ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                        VoxelPalette::default(),
+                        None,
+                        None,
+                    );
+                    SECTIONS_OVER_HALF_A_LANDING
+                ];
+                let answer = GenerationAnswer {
+                    column: key,
+                    outcome: GenerationOutcome::Generated(Box::new(generated)),
+                };
+                cells.deliver_generated(label, answer, &[cell]);
+            }
+            tick(&mut cells);
+
+            let store = if close {
+                cells.retire_saved();
+                let [closing] = cells.closing.as_mut_slice() else {
+                    panic!("the closed dimension has no closing store");
+                };
+                &mut closing.store
+            } else {
+                &mut cells.dims.get_mut(&label).expect("the dimension").store
+            };
+            for &key in &columns {
+                store.send(cell, StoreInput::Get { key });
+            }
+            block_on(store.answered());
+            let mut found: Vec<ColumnPos> = store
+                .answers()
+                .filter_map(|answer| match answer.output {
+                    StoreOutput::Found { key, .. } => Some(key),
+                    _ => None,
+                })
+                .collect();
+            found.sort_unstable();
+            assert_eq!(found, columns, "close: {close}");
+        }
     }
 
     #[test]

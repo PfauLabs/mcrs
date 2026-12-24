@@ -309,6 +309,8 @@ the generated column or `Failed`.
 The window `GET_WINDOW` and the queue behind it are gone. In their place, the cell counts the bytes
 of the arrived columns that wait for landing. It adds an estimate for each Get that the store did
 not answer: the moving average of the bytes of a stored column. The average starts at 320 KiB. The
+bytes of a column are its section palettes, its light, its heightmaps and the rows of its block
+entities and ticks. The count does not walk the data inside a block entity or a structure. The
 budget is 256 MiB. When the sum exceeds it, the cell holds each new Get in a queue in the order of
 the requests. It sends the held Gets in that order when an answer or the landing frees bytes. A
 `Missing` answer has no bytes. The first estimate admits about 800 Gets in flight, so this limit
@@ -327,10 +329,12 @@ the spawn of an entity.
 Determination 9 names this step. Its details are proposed unless a determination states them. The
 store keeps the existence knowledge that it has now. It checks the dirty versions, the provisional
 versions and the owner asks first, and the region header last. `RegionDisk` asks the file system
-for the region file on each Get and before each write, as before this RFD. A file that appears
-later is thus never written over. The two calls cost about 2 µs for each missing column. A memory
-of the missing files is not taken: it saves only this cost, and it is a second copy of a fact that
-the file system owns.
+for the region file on each Get and before each write, as before this RFD. A write into a file
+that appeared later opens that file, and its other records stay. One limit remains. If the read of
+a column finds no file and the file then appears with that column, the write of the generated
+column replaces the record. The two calls cost about 2 µs for each missing column. A memory of the
+missing files is not taken: it saves only this cost, and it is a second copy of a fact that the
+file system owns.
 
 The decode of a present record stays on the store thread in this RFD. A world on disk will make
 that thread the next limit, because it parses each record. A later RFD moves the decode to the

@@ -21,6 +21,14 @@ use mcrs_minecraft_random_tick::GameTick;
 pub enum SaveRequest {
     Dirty,
     All,
+    Last,
+}
+
+impl SaveRequest {
+    #[must_use]
+    pub fn writes_all(self) -> bool {
+        matches!(self, Self::All | Self::Last)
+    }
 }
 
 pub(crate) fn mark_changed_sections(
@@ -218,11 +226,62 @@ pub(crate) fn save_loaded_columns(
     commands.remove_resource::<SaveRequest>();
 }
 
-fn has_unsaved(column: &ColumnSections, marks: &Query<SectionMarks>) -> bool {
-    column.iter().any(|lookup| {
-        matches!(lookup, SectionLookup::Loaded(section)
-            if marks.get(section).is_ok_and(|(_, _, edits)| *edits == SectionEdits::Unsaved))
-    })
+fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> Vec<Entity> {
+    column
+        .iter()
+        .filter_map(|lookup| match lookup {
+            SectionLookup::Loaded(section) if unsaved(section) => Some(section),
+            _ => None,
+        })
+        .collect()
+}
+
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "runs only on a save request, and each snapshot moves into the column store"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
+pub(crate) fn save_all_loaded_columns(
+    dims: Query<(&ColumnLoading, &ColumnIndex)>,
+    columns: Query<&ColumnSections>,
+    snapshots: ColumnSnapshots,
+    mut store: ResMut<ColumnStoreLink>,
+    scheduled: Option<Res<ScheduledTicks>>,
+    time: Res<GameTime>,
+    mut commands: Commands,
+    request: Option<Res<SaveRequest>>,
+    mut edits: Query<&mut SectionEdits>,
+) {
+    let Some(request) = request.filter(|request| request.writes_all()) else {
+        return;
+    };
+    let now = GameTick(time.0);
+    for (loading, index) in &dims {
+        for column in loading.loaded_columns() {
+            let Some(slot) = index.get(&column) else {
+                continue;
+            };
+            let Some(rows) = columns.get(slot.entity).ok().and_then(section_rows) else {
+                continue;
+            };
+            let copied = scheduled
+                .as_deref()
+                .map(|scheduled| scheduled.copy_column(column, rows, now));
+            if let Some(stored) = snapshots.take_unlit(slot.entity) {
+                store.put(column, restamp(stored, copied, now));
+            }
+        }
+    }
+    if *request == SaveRequest::Last {
+        store.put_waiting_generated();
+    }
+    for mut edits in &mut edits {
+        edits.set_if_neq(SectionEdits::Saved);
+    }
+    commands.remove_resource::<SaveRequest>();
 }
 
 fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin> {

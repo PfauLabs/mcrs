@@ -410,8 +410,9 @@ pub(crate) fn inbox_holds_messages(inbox: Res<DimInbox>) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use bevy_ecs::entity::Entity;
     use mcrs_engine_cell::CellWorld;
     use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
@@ -470,6 +471,27 @@ mod tests {
         assert!(!world.contains_resource::<SaveRequest>());
     }
 
+    pub(crate) fn column_sub_app() -> (SubApp, Entity) {
+        let mut sub_app = SubApp::new();
+        sub_app.init_resource::<PendingColumnHeightmaps>();
+        sub_app.insert_resource(GameTime(0));
+        sub_app.add_message::<BlockPlaced>();
+        sub_app.add_plugins(DimensionPlugin);
+        sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
+        sub_app
+            .world_mut()
+            .resource_mut::<ColumnStoreLink>()
+            .generate_through_world();
+        let dim = sub_app
+            .world_mut()
+            .spawn(DimensionBundle::new(
+                "minecraft:overworld".parse().expect("a dimension key"),
+                DimensionTypeConfig::new(0, 16),
+            ))
+            .id();
+        (sub_app, dim)
+    }
+
     #[test]
     fn a_paused_or_frozen_dimension_lands_its_columns() {
         let mut frozen = TickPace::new(20);
@@ -482,23 +504,7 @@ mod tests {
             let tick_state = pace.state();
             let column = ColumnPos::new(1, 2);
             let pos = SectionPos::new(column.x, 0, column.z);
-            let mut sub_app = SubApp::new();
-            sub_app.init_resource::<PendingColumnHeightmaps>();
-            sub_app.insert_resource(GameTime(0));
-            sub_app.add_message::<BlockPlaced>();
-            sub_app.add_plugins(DimensionPlugin);
-            sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
-            sub_app
-                .world_mut()
-                .resource_mut::<ColumnStoreLink>()
-                .generate_through_world();
-            let dim = sub_app
-                .world_mut()
-                .spawn(DimensionBundle::new(
-                    "minecraft:overworld".parse().expect("a dimension key"),
-                    DimensionTypeConfig::new(0, 16),
-                ))
-                .id();
+            let (mut sub_app, dim) = column_sub_app();
             sub_app
                 .world_mut()
                 .write_message(ColumnTicket::Raise(column));

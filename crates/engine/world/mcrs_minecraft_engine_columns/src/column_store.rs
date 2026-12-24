@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
+use std::mem;
 use std::vec;
 
 use bevy_ecs::entity::Entity;
@@ -202,10 +203,26 @@ fn landing_units(column: &StoredColumn) -> u64 {
 }
 
 fn column_bytes(column: &StoredColumn) -> usize {
+    let maps = &column.heightmaps;
+    let heights = [
+        &maps.surface.0,
+        &maps.solid.0,
+        &maps.motion.0,
+        &maps.no_leaves.0,
+    ]
+    .map(|heights| size_of_val(heights.raw_longs()));
+    let rows = [
+        size_of_val(column.block_entities.as_slice()),
+        size_of_val(column.unknown_block_entities.as_slice()),
+        size_of_val(column.ticks.block.as_slice()),
+        size_of_val(column.ticks.fluid.as_slice()),
+    ];
     column
         .sections
         .iter()
         .map(section_bytes)
+        .chain(heights)
+        .chain(rows)
         .fold(size_of::<StoredColumn>(), usize::saturating_add)
 }
 
@@ -673,6 +690,19 @@ impl ColumnStoreLink {
                     chunk,
                 },
             );
+        }
+    }
+
+    pub(crate) fn put_waiting_generated(&mut self) {
+        self.arrived_bytes = 0;
+        for arrived in mem::take(&mut self.answers) {
+            if let Answer::Generated(GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Generated(chunk),
+            }) = arrived.answer
+            {
+                self.put_generated(column, *chunk);
+            }
         }
     }
 
