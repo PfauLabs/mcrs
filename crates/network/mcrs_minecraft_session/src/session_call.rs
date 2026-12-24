@@ -85,14 +85,17 @@ impl SessionCall {
     }
 
     pub fn player_certificate_keys(&self, url: &str) -> Result<Vec<Vec<u8>>, ServicesKeysFailure> {
-        let (status, body) = self
+        let response = self
             .agent
             .get(url)
             .call()
-            .ok()
-            .and_then(|response| read_answer(response).ok())
-            .ok_or(ServicesKeysFailure::NotCompleted)?;
-        read_player_certificate_keys(status, &body)
+            .map_err(|_| ServicesKeysFailure::NotCompleted)?;
+        let status = response.status().as_u16();
+        if status != 200 {
+            return Err(ServicesKeysFailure::Status(status));
+        }
+        let (_, body) = read_answer(response).map_err(|_| ServicesKeysFailure::NotCompleted)?;
+        read_player_certificate_keys(&body)
     }
 }
 

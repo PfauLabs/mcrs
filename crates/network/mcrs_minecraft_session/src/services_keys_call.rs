@@ -39,12 +39,8 @@ struct PublicKeyEntry {
 }
 
 pub(crate) fn read_player_certificate_keys(
-    status: u16,
     body: &[u8],
 ) -> Result<Vec<Vec<u8>>, ServicesKeysFailure> {
-    if status != 200 {
-        return Err(ServicesKeysFailure::Status(status));
-    }
     let body: PublicKeysBody =
         serde_json::from_slice(body).map_err(|_| ServicesKeysFailure::Body)?;
     body.player_certificate_keys

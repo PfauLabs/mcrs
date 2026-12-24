@@ -116,7 +116,7 @@ pub(crate) fn receive_services_keys(
     let Some(answer) = fetch.link.outputs().next_back() else {
         return;
     };
-    let (period, retry) = if answer.is_some() || held.is_some() {
+    let (period, retry) = if answer.is_some() {
         (REFRESH_PERIOD, FIRST_RETRY)
     } else {
         let next = fetch.retry.saturating_mul(2).min(LONGEST_RETRY);
