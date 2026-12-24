@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::{RegistrySnapshot, install_item_table};
 use mcrs_minecraft_engine_section::{
-    BlockEntity, BlockEntityPos, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
+    BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
@@ -910,8 +910,6 @@ fn block_entity_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) ->
         .unwrap();
     world
         .spawn((
-            BlockEntityPos(pos),
-            InDimension(breaker.dimension),
             BlockEntity(GeneratedBlockEntity::chest(pos, "loot".to_owned(), 0)),
             InSection(section),
         ))

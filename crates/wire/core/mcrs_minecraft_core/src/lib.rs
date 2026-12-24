@@ -22,7 +22,7 @@ pub use difficulty::{Difficulty, DifficultyEdit, WorldDifficulty};
 pub use direction::{Axis, Direction, DirectionSet};
 pub use heightmap::HeightmapName;
 pub use light_level::LightLevel;
-pub use look::Look;
+pub use look::{Look, RelativeFlags};
 pub use look_anchor::LookAnchor;
 pub use mirror::Mirror;
 pub use rotation::Rotation;

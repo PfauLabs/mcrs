@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use crate::column_views::DimColumns;
 use crate::departure_routing;
 use crate::muxer_link::{self, Answers};
-use crate::packet_delivery;
 use mcrs_minecraft_engine_bridge::{Departing, DimInputs};
 use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::TickWake;
@@ -62,7 +61,7 @@ pub fn receive_dim_outputs(world: &mut World) {
         orders.extend(ordered);
         handoffs.extend(handed_off);
         if !packets.is_empty() {
-            packet_delivery::deliver_all(world, packets);
+            world.write_message_batch(packets);
         }
         if !released.is_empty() {
             forget_departures(world, |departing| {

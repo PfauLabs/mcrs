@@ -22,7 +22,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, Decode, VarInt};
+use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundSetEntityMotion,
 };
@@ -41,7 +41,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 use crate::command::commands::load_stone_column;
-use crate::host_app::{self, HealthView, PlayServer, decoded, own_bodies, sent_to};
+use crate::host_app::{self, HealthView, PlayServer, decoded, own_decoded, sent_to};
 use crate::mob::mob_replication::mob_entities;
 use crate::mob::pig_watch::{PigWatch, add_pig_watch};
 
@@ -557,9 +557,8 @@ fn the_server_accepts_or_refuses_an_attack() {
             assert_pushed_away(&mut arena, case.name, id, near, summoned, &to_bob);
         }
         if let Target::Bob { pvp: true, gait } = case.target {
-            let pushed = own_bodies::<ClientboundSetEntityMotion>(&to_bob)
+            let pushed = own_decoded::<ClientboundSetEntityMotion>(&to_bob)
                 .next()
-                .map(|mut body| ClientboundSetEntityMotion::decode(&mut body).unwrap())
                 .expect("bob receives his knockback")
                 .velocity
                 .0
@@ -904,14 +903,9 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
     );
     let packets = arena.server.ticks_all(2);
     let bob_packets = host_app::sent_to(arena.server.session_of(arena.bob).unwrap(), packets);
-    let sent_velocity = own_bodies::<ClientboundSetEntityMotion>(&bob_packets)
+    let sent_velocity = own_decoded::<ClientboundSetEntityMotion>(&bob_packets)
         .next()
-        .map(|mut body| {
-            ClientboundSetEntityMotion::decode(&mut body)
-                .unwrap()
-                .velocity
-                .0
-        })
+        .map(|motion| motion.velocity.0)
         .expect("bob must receive knockback velocity");
     let expected = DVec3::new(-DEFAULT_KNOCKBACK, 0.4, 0.0);
     assert!(

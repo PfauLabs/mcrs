@@ -24,7 +24,7 @@ labels!(PacketKind {
 pub struct BridgeTelemetry {
     pub disconnects: Tally<DisconnectCause, 36>,
     pub outbound_messages_consumed_total: u64,
-    pub outbound_no_queue_total: u64,
+    pub outbound_undelivered_total: u64,
     pub encode_calls_total: u64,
     pub shared_appends_total: u64,
     pub shared_bytes_total: u64,

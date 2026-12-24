@@ -2493,16 +2493,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_move_validate::reports::Reports::contains",
-      "fingerprint": "c1db35730716072a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_move_validate::reports::Reports::iter",
-      "fingerprint": "54d9dc775a5c0b89"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper::read_boxed_slice",
       "fingerprint": "20e24e30452ea03d"
     },
@@ -2848,11 +2838,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol_clientbound::teleport_flags::PositionFlags::insert",
-      "fingerprint": "9c843b2c7612a511"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_protocol_field::swing_animation_kind::SwingAnimationKind::ALL",
       "fingerprint": "df6c49038231fbcb"
     },
@@ -3085,11 +3070,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_simulation::message::UpdateRequest::pos",
       "fingerprint": "a11bfaa8fdc4fb4f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_simulation_queue::tick_queue::TickQueue::collect_head",
-      "fingerprint": "28cb5b9d72df937a"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -5743,11 +5723,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_section::palette::air_section",
-      "fingerprint": "421ce0867852ab4a"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_section::palette::non_air_block_count",
       "fingerprint": "6a8613f07675e528"
     },
@@ -6363,16 +6338,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_move_validate::move_guard::MoveGuard::changes",
-      "fingerprint": "2169167cb4255053"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_move_validate::reports::Reports::is_empty",
-      "fingerprint": "31eddf561b381b6f"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_nbt::nbt::Nbt::read_unnamed",
       "fingerprint": "7b678ef615cfed48"
     },
@@ -6470,11 +6435,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_protocol_clientbound::recipe::RecipeBookEntry<Resolved>::FLAG_NOTIFICATION",
       "fingerprint": "7f199b79c1705a40"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_protocol_clientbound::teleport_flags::PositionFlags::iter",
-      "fingerprint": "49a2f04d7d0c4cf4"
     },
     {
       "rule": "unwired-code",

@@ -32,7 +32,7 @@ const FRAME: Duration = Duration::from_millis(300);
 const WINDOW_CORNER: IVec2 = IVec2::new((640 - 176) / 2, (360 - 166) / 2);
 
 #[derive(Clone, Copy, Debug)]
-enum Pointer {
+pub(crate) enum Pointer {
     Entry(u16),
     ChestEntry(u16),
     EmptyArea,
@@ -41,7 +41,7 @@ enum Pointer {
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Event {
+pub(crate) enum Event {
     Move(Pointer),
     Press(MouseButton),
     Release(MouseButton),
@@ -86,11 +86,11 @@ const fn over(entry: u16) -> Event {
     Event::Move(Pointer::Entry(entry))
 }
 
-const LEFT: MouseButton = MouseButton::Left;
-const RIGHT: MouseButton = MouseButton::Right;
-const MIDDLE: MouseButton = MouseButton::Middle;
-const SHIFT: KeyCode = KeyCode::ShiftLeft;
-const CONTROL: KeyCode = KeyCode::ControlLeft;
+pub(crate) const LEFT: MouseButton = MouseButton::Left;
+pub(crate) const RIGHT: MouseButton = MouseButton::Right;
+pub(crate) const MIDDLE: MouseButton = MouseButton::Middle;
+pub(crate) const SHIFT: KeyCode = KeyCode::ShiftLeft;
+pub(crate) const CONTROL: KeyCode = KeyCode::ControlLeft;
 
 const fn row(name: &'static str) -> Row {
     Row {
@@ -682,7 +682,7 @@ fn collect_inputs(
         .extend(hand.read().map(|input| Sent::Hand(input.action)));
 }
 
-fn add_input(app: &mut App) {
+pub(crate) fn add_input(app: &mut App) {
     if !app.is_plugin_added::<InputPlugin>() {
         app.add_plugins(InputPlugin);
     }
@@ -698,7 +698,7 @@ fn add_input(app: &mut App) {
         .spawn((Window::default(), CursorOptions::default(), PrimaryWindow));
 }
 
-fn play(app: &mut App, frame: &[Event]) {
+pub(crate) fn play(app: &mut App, frame: &[Event]) {
     let world = app.world_mut();
     let window = world
         .query_filtered::<Entity, With<PrimaryWindow>>()

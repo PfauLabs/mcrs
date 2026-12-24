@@ -68,8 +68,9 @@ and does not state them again.
   or `set_player_inventory` packet.
 - **Click**: one `container_click` packet that the client sends. A click has a click kind, a slot
   index and a button (`inventory-transactions.md`, section 6).
-- **Local result**: the stacks of the entries of the open menu and the cursor stack after the
-  client applies a click to its own stacks (CINV-PRD-001).
+- **Uncovered slot**: as `inventory.md`, section 0, defines it.
+- **Local result**: the stacks after the client applies a click to its own stacks (CINV-PRD-001). It
+  holds the stacks of the entries of the open menu, of the uncovered slots and of the cursor.
 - **Unhashable component**: a component whose type is not a saved type (STK-HSH-008).
 - **Unhashable stack**: a stack that has one or more unhashable components.
 
@@ -356,6 +357,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
   - An entry that changes and then returns to its first stack in one click is not in the list.
   - For each entry that is not in the list, the server compares the stack that it sent last
     (ITX-JAV-004).
+  - An uncovered slot has no menu index in the open menu. The list never holds it, also when the
+    click changes it. INV-SYN-011 states what the server sends for it.
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 
@@ -378,7 +381,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 - **Behavior:** the client sends the click. By CINV-PKT-004 and CINV-PKT-005, the list of changed
   slots is empty, and the cursor field holds the cursor stack before the click.
 - **Postconditions:** the server applies its own request. When its result differs from the stacks
-  of the client, it sends each stack that differs (ITX-JAV-004).
+  of the client, it sends each entry of the open menu that differs, and the cursor stack
+  (ITX-JAV-004). INV-SYN-011 states the uncovered slots.
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Reason: the stacks of
 the server can differ from the stacks of the client. Thus only the server can decide that a
@@ -421,7 +425,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
      `inventory.md`, section 1. The take filter of INV-SLT-004 reads the HUD game mode.
   3. The client applies the request with the operations of `inventory-transactions.md`, section 3,
      and the `set` operation of INV-CRE-005 for a clone. The result is the local result.
-  4. The stacks of the entries and the cursor stack become the local result at once.
+  4. The stacks of the entries, of the uncovered slots and of the cursor become the local result at
+     once. For example, a swap with the button 40 in a chest changes `P[40]`.
 - **Postconditions:**
   - The inventory screen shows the local result in the next frame. It does not wait for the
     server.
@@ -462,7 +467,8 @@ at all (ITX-ATM-002), on the client as on the server.
     at any time.
   - The server can hold a game mode that is not spectator, for example after a change of the game
     mode that the client has not received yet. The server then applies the click. It sends each
-    stack that differs from the claim of the click (ITX-JAV-004). The client applies these packets.
+    entry of the open menu that differs from the claim of the click, and the cursor stack
+    (ITX-JAV-004). INV-SYN-011 states the uncovered slots. The client applies these packets.
   - A gesture after a change of the game mode follows the new game mode.
 
 Provenance: `design`. Kind: deviation (CINV-DEV-003). Confidence: high. Steps 1 and 2, the send of
@@ -506,13 +512,17 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
      packet.
 - **Postconditions:**
   - A packet with the container id 0 while another menu is open changes the entries of the
-    inventory menu. The cursor stack after it is unspecified.
+    inventory menu and its state id. The cursor stack that the player sees does not change. The
+    cursor stack after the other menu closes is the empty stack (CINV-CLS-004, step 3).
   - CINV-RCV-006 states a list whose length is not the number of entries of the menu.
 
-Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. The cursor stack of
-the first postcondition: kind unspecified. Reason: the client has one cursor, and the open menu
-owns it. A vanilla server sends this packet with the container id 0 only while the inventory menu
-is open (INV-SYN-005). Thus a parity test must not compare the cursor stack of the other case.
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. The last sentence of the
+first postcondition: kind unspecified.
+
+Reason: the vanilla client can show the cursor stack of that packet after the other menu closes. The
+client of mcrs has one cursor, and the open menu owns it. The vanilla server sends this packet with
+the container id 0 while another menu is open only in rare cases (`inventory.md`, D11). Thus a
+parity test must not compare the cursor stack after that close.
 
 ### CINV-RCV-003: `set_cursor_item`
 
@@ -878,14 +888,16 @@ None.
 ### CINV-DEV-003: A click of a spectator
 
 - **Rule:** CINV-PRD-003.
-- **Reference:** the vanilla client applies the click of a spectator to its own stacks, as for
-  each other player. The click carries the changed slots and the cursor stack of that local result.
-  The `container_set_content` of the server then puts back the stacks before the click.
+- **Reference:** the vanilla client applies the click of a spectator to its own stacks, as for each
+  other player. The click carries the changed slots and the cursor stack of that local result. The
+  `container_set_content` of the server then puts back the stacks of the open menu and the cursor
+  stack. It has no uncovered slot. Thus `P[40]` keeps a wrong stack after a swap with the button 40
+  in a chest, also after the close.
 - **Reason:** a spectator cannot change a slot on a vanilla server (ITX-JAV-001, check 2). The
   local result shows a stack in a place that the server does not fill.
 - **Visible to the client:** yes. With the reference, the player sees the stack move, and the stack
-  goes back after one round trip. With CINV-PRD-003, the player sees no change. On the wire, the
-  claim of the click is empty.
+  goes back after one round trip. `P[40]` can stay wrong. With CINV-PRD-003, the player sees no
+  change. On the wire, the claim of the click is empty.
 - **Bug reference:** none.
 - **Test:** a differential test does not compare the changed slots and the cursor field of a click
   of a spectator. It does not compare the stacks of the screen before the answer of the server.

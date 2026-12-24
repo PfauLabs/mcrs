@@ -13,7 +13,6 @@ pub struct InboundPlayerPacket {
     pub id: i32,
     pub data: Bytes,
     pub trigger: Trigger,
-    pub acknowledged_tick: u64,
     pub arrival: Instant,
 }
 

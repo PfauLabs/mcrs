@@ -4293,7 +4293,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -4323,6 +4323,7 @@ dependencies = [
  "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_login",
  "mcrs_minecraft_engine_metrics",
+ "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_server",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_lang",
@@ -4330,6 +4331,7 @@ dependencies = [
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
@@ -4352,11 +4354,11 @@ dependencies = [
 
 [[package]]
 name = "mcrs_atomic_file"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_command"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_command_graph",
  "mcrs_command_reader",
@@ -4366,22 +4368,22 @@ dependencies = [
 
 [[package]]
 name = "mcrs_command_graph"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_command_reader"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_command_syntax",
 ]
 
 [[package]]
 name = "mcrs_command_syntax"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_engine_cell"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -4392,7 +4394,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_engine_link"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_tasks",
  "flume",
@@ -4401,7 +4403,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_engine_muxer"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "mcrs_engine_tile_delta",
@@ -4412,7 +4414,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_engine_store"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_tasks",
  "mcrs_engine_link",
@@ -4422,7 +4424,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_engine_tile_delta"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "mcrs_minecraft_entity_key",
@@ -4430,14 +4432,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_metrics"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
 ]
 
 [[package]]
 name = "mcrs_minecraft_anvil"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "criterion",
  "flate2",
@@ -4464,7 +4466,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_assets"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -4478,14 +4480,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_attack_cooldown"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
 ]
 
 [[package]]
 name = "mcrs_minecraft_attribute_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_resource",
@@ -4498,7 +4500,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_biome"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_codec",
@@ -4516,7 +4518,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_biome_file"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_biome",
  "mcrs_minecraft_codec",
@@ -4530,7 +4532,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bitflags 2.10.0",
@@ -4556,7 +4558,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block_behaviour"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
@@ -4573,11 +4575,11 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block_break"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_minecraft_block_entity"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
@@ -4595,7 +4597,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block_entity_oracle"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block",
@@ -4606,7 +4608,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -4615,7 +4617,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block_model"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "getrandom 0.4.1",
@@ -4640,7 +4642,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block_predicate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
@@ -4662,7 +4664,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_block_support"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitflags 2.10.0",
  "fixedbitset",
@@ -4691,7 +4693,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_body_grid"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -4709,7 +4711,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_boss_bar"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bitfield-struct",
@@ -4721,7 +4723,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_chat_client"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_command",
@@ -4748,14 +4750,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_chat_message"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_command_reader",
 ]
 
 [[package]]
 name = "mcrs_minecraft_chunk"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_wire",
@@ -4765,7 +4767,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_chunk_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -4774,7 +4776,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_cipher"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "aes",
  "cfb8",
@@ -4782,7 +4784,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytes",
@@ -4920,7 +4922,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_camera"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_attribute_key",
@@ -4950,7 +4952,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_capture"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_camera",
@@ -4962,7 +4964,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_chat"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_block",
@@ -4993,7 +4995,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_column"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block_entity",
@@ -5007,7 +5009,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_column_cache"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "getrandom 0.4.1",
@@ -5043,7 +5045,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_connection"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -5064,7 +5066,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_control"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -5095,7 +5097,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_dev"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_block",
@@ -5138,7 +5140,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_entity"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -5200,7 +5202,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_entity_view"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "glam",
@@ -5215,6 +5217,7 @@ dependencies = [
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_entity_visual",
@@ -5238,6 +5241,7 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_player_motion_state",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
@@ -5258,7 +5262,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -5268,7 +5272,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_headless"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_assets",
@@ -5289,7 +5293,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_jar"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "flate2",
  "js-sys",
@@ -5309,7 +5313,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_light"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_assets",
@@ -5333,7 +5337,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_local_player"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "getrandom 0.4.1",
@@ -5384,7 +5388,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_local_server"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_connection",
@@ -5429,7 +5433,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_local_world"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_protocol",
@@ -5441,7 +5445,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_mob_effect"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -5464,7 +5468,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_options"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "serde",
@@ -5474,7 +5478,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_options_file"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_atomic_file",
@@ -5484,7 +5488,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_player"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "getrandom 0.4.1",
@@ -5530,7 +5534,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_recorder"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -5556,7 +5560,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_scene_capture"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_camera",
@@ -5585,7 +5589,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_session"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytes",
@@ -5634,7 +5638,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_session_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bevy",
@@ -5664,7 +5668,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_sky"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_biome_file",
@@ -5702,7 +5706,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_terrain"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_biome",
@@ -5746,7 +5750,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_ticks"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_resource",
@@ -5755,7 +5759,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_widget"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_edit_box",
  "mcrs_minecraft_gui_geometry",
@@ -5764,7 +5768,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_world"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytes",
@@ -5812,7 +5816,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_client_world_time"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_connection",
@@ -5833,7 +5837,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_codec"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
@@ -5845,7 +5849,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_collision_query"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitflags 2.10.0",
  "glam",
@@ -5859,7 +5863,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_collision_shape"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitflags 2.10.0",
  "glam",
@@ -5869,7 +5873,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_collision_table"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_attribute_key",
@@ -5900,7 +5904,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_collision_world"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_collision_shape",
@@ -5912,7 +5916,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_command_graph",
@@ -5930,7 +5934,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_argument"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_command",
  "mcrs_command_graph",
@@ -5945,7 +5949,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_argument_vanilla"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_command",
@@ -5981,7 +5985,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_context"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_command",
@@ -6004,7 +6008,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_coordinate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_command_reader",
@@ -6016,7 +6020,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_effects"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6040,7 +6044,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_engine"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6077,7 +6081,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_registry"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_command_argument",
@@ -6092,7 +6096,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_command_tree"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_keys",
  "mcrs_minecraft_resource",
@@ -6102,7 +6106,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_console"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bevy_app",
@@ -6141,14 +6145,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_container_click"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_wire",
 ]
 
 [[package]]
 name = "mcrs_minecraft_container_gesture"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_inventory_drag",
@@ -6156,9 +6160,10 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_core"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "bitflags 2.10.0",
  "glam",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_wire",
@@ -6169,7 +6174,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_creative_content"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_creative_report",
  "mcrs_minecraft_enchantment",
@@ -6190,7 +6195,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_creative_geometry"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_keys",
@@ -6200,7 +6205,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_creative_report"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack_saved",
@@ -6214,7 +6219,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_damage"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -6227,7 +6232,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_datapack"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fancy-regex",
  "mcrs_minecraft_client_jar",
@@ -6241,7 +6246,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_dimension"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
@@ -6255,7 +6260,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_dimension_environment"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_block_key",
@@ -6280,7 +6285,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_dimension_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -6289,7 +6294,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_edit_box"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "libm",
  "mcrs_minecraft_gui_geometry",
@@ -6297,7 +6302,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_enchantment"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_item",
@@ -6315,7 +6320,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_enchantment_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -6324,7 +6329,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_access"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_atomic_file",
@@ -6339,7 +6344,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_block"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6397,7 +6402,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_block_update"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_block",
@@ -6411,7 +6416,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_bridge"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6424,7 +6429,6 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
- "mcrs_minecraft_move_report",
  "mcrs_minecraft_move_validate",
  "mcrs_minecraft_network",
  "mcrs_minecraft_protocol",
@@ -6437,7 +6441,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_bus"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bevy_math",
@@ -6461,7 +6465,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_cells"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -6510,6 +6514,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
  "thiserror 2.0.18",
@@ -6518,7 +6523,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_channel"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bevy_math",
@@ -6542,7 +6547,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_column_lifecycle"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6564,7 +6569,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_column_streams"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6603,7 +6608,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_columns"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6611,6 +6616,7 @@ dependencies = [
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",
@@ -6638,7 +6644,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_connection"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bevy_app",
@@ -6665,7 +6671,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_damage"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6697,7 +6703,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_dimension"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_derive",
@@ -6718,7 +6724,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_dimensions"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_dimension_key",
@@ -6729,7 +6735,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_edge"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6766,7 +6772,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_entity"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_derive",
  "bevy_ecs",
@@ -6779,7 +6785,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_entity_data"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6801,7 +6807,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_entity_motion"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6838,7 +6844,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_entity_motion_replication"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6885,7 +6891,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_entity_motion_state"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -6897,7 +6903,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_entity_visual"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6915,7 +6921,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_generation"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6934,7 +6940,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_host"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6960,7 +6966,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_inventory_click"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -6984,10 +6990,11 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_inventory_menu"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_container_click",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
@@ -6996,7 +7003,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_item"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7014,7 +7021,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_item_commit"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7031,7 +7038,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_item_request"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7042,7 +7049,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_login"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7090,7 +7097,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_metrics"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7111,7 +7118,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_mob"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7133,7 +7140,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_mob_ai"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7174,7 +7181,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_mob_attributes"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7201,7 +7208,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_mob_effect"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7224,7 +7231,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_packet_events"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bytes",
@@ -7236,7 +7243,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_physics"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7294,7 +7301,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_physics_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7341,7 +7348,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_player"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7381,7 +7388,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_player_death"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7411,7 +7418,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_player_flow"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7462,7 +7469,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_player_state"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7503,7 +7510,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_player_swing"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7521,7 +7528,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_registries"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -7571,7 +7578,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_section"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_derive",
@@ -7599,7 +7606,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_server"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -7658,7 +7665,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_session"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7668,7 +7675,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_shared"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7709,7 +7716,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_slot_gate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -7720,7 +7727,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_slots"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_numeric",
@@ -7728,7 +7735,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_tick"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_metrics",
@@ -7737,7 +7744,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_engine_world"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -7756,7 +7763,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_codec",
@@ -7777,7 +7784,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_animation"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "criterion",
@@ -7792,7 +7799,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_attribute"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_entity_attribute",
@@ -7809,7 +7816,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_data_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -7818,7 +7825,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_geometry"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_entity_model",
@@ -7830,7 +7837,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_gpu"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -7868,7 +7875,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -7878,7 +7885,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_kind"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_entity_type_key",
@@ -7889,7 +7896,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_library"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "criterion",
@@ -7919,7 +7926,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_model"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -7927,7 +7934,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_render"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_core",
@@ -7942,7 +7949,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_tick"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_collision_query",
@@ -7958,7 +7965,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_type_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_resource",
@@ -7968,7 +7975,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_view"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "glam",
@@ -8000,7 +8007,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_visual"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -8028,7 +8035,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_entity_visual_frame"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -8043,7 +8050,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_environment"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_codec",
@@ -8063,7 +8070,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_environment_attribute"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_entity",
@@ -8089,7 +8096,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_environment_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -8098,7 +8105,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_environment_modifier"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_wire",
@@ -8106,14 +8113,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_experience"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
 ]
 
 [[package]]
 name = "mcrs_minecraft_falling_block"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitflags 2.10.0",
  "glam",
@@ -8131,7 +8138,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_numeric",
@@ -8145,7 +8152,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_fog"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "libm",
@@ -8154,7 +8161,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_font"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bevy_math",
@@ -8176,7 +8183,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_game_mode"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "derive_more",
@@ -8186,7 +8193,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_game_registries"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_biome",
@@ -8228,7 +8235,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_game_rule"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_registries",
@@ -8238,7 +8245,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_game_rule_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -8247,7 +8254,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_goals"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_entity_key",
@@ -8259,7 +8266,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_atlas"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_jar",
@@ -8278,7 +8285,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_chat"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_chat_client",
@@ -8310,7 +8317,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_container"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_attribute_key",
@@ -8367,7 +8374,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_creative"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_chat_client",
@@ -8428,7 +8435,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_debug"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_chat",
@@ -8453,7 +8460,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_figure"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_player",
@@ -8475,7 +8482,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_font",
@@ -8493,14 +8500,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_geometry"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
 ]
 
 [[package]]
 name = "mcrs_minecraft_gui_hud"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_attack_cooldown",
@@ -8551,6 +8558,8 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
+ "mcrs_minecraft_mob_effect",
+ "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_serverbound",
@@ -8563,7 +8572,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_in_world"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_connection",
@@ -8598,7 +8607,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_item_icon"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_font",
@@ -8614,7 +8623,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_layout"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "libm",
  "mcrs_minecraft_gui_geometry",
@@ -8622,7 +8631,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_menu"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_chat_client",
@@ -8638,7 +8647,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_menu_draw"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_widget",
@@ -8656,7 +8665,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_options"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_options",
@@ -8675,7 +8684,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_primitives"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_font",
@@ -8688,7 +8697,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_render"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -8718,7 +8727,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_scene"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_font",
@@ -8729,7 +8738,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_screen"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -8739,7 +8748,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_session"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_column_cache",
@@ -8765,7 +8774,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_slots"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_connection",
@@ -8797,7 +8806,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_gui_worlds"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_local_world",
@@ -8827,7 +8836,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_heightmap"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bitflags 2.10.0",
@@ -8842,7 +8851,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_hologram"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -8876,7 +8885,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_instrument"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_codec",
@@ -8892,7 +8901,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_bot_click"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -8922,7 +8931,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_click"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_inventory_drag",
@@ -8933,7 +8942,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_client"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -8954,7 +8963,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_client_view"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
@@ -8964,14 +8973,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_drag"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_inventory_transaction",
 ]
 
 [[package]]
 name = "mcrs_minecraft_inventory_file"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_item_shape",
@@ -8984,7 +8993,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_input"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_container_click",
@@ -8995,7 +9004,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_menu"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_inventory_player",
@@ -9005,10 +9014,11 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_minigame"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_container_click",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
@@ -9028,7 +9038,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_player"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_inventory_transaction",
@@ -9036,7 +9046,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_predict"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -9085,7 +9095,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_save_viewer"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_minecraft_inventory_file",
@@ -9098,7 +9108,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_server"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -9124,7 +9134,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_server_decode"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -9145,7 +9155,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_server_sync"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -9175,11 +9185,11 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_inventory_transaction"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_minecraft_item"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "hashbrown 0.16.1",
@@ -9211,7 +9221,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_component_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -9220,7 +9230,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_entity"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -9231,7 +9241,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_equipment"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_item_component_key",
@@ -9244,7 +9254,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_icon"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bytemuck",
@@ -9271,7 +9281,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -9280,7 +9290,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_model"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "getrandom 0.4.1",
@@ -9318,7 +9328,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_predicate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "mcrs_minecraft_attribute_key",
@@ -9349,7 +9359,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_registries"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_item",
@@ -9366,7 +9376,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_shape"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
@@ -9380,7 +9390,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_shape_codec"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
@@ -9399,7 +9409,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_stack"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_item_component_key",
@@ -9412,7 +9422,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_stack_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_fixtures",
@@ -9426,7 +9436,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_stack_hash"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "criterion",
  "mcrs_minecraft_enchantment",
@@ -9455,7 +9465,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_stack_saved"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
@@ -9469,7 +9479,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_stack_wire"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
@@ -9482,7 +9492,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_table"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_enchantment",
@@ -9502,7 +9512,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_item_tooltip"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_attribute_key",
@@ -9528,7 +9538,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_key_exchange"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_cipher",
  "mcrs_minecraft_login_rsa",
@@ -9539,14 +9549,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_keys"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
 ]
 
 [[package]]
 name = "mcrs_minecraft_keys_generator"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
@@ -9560,7 +9570,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_lang"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -9568,7 +9578,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_light_color"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -9596,7 +9606,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_light_engine"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -9615,7 +9625,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_light_render"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -9627,7 +9637,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_location_predicate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
@@ -9656,7 +9666,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_login_rsa"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "rand 0.10.0",
  "rsa",
@@ -9665,7 +9675,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_login_x25519"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "hmac",
  "mcrs_minecraft_cipher",
@@ -9676,7 +9686,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_loot"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -9685,7 +9695,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_loot_condition"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_dimension_environment",
@@ -9714,7 +9724,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_loot_condition_bake"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block",
@@ -9756,7 +9766,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_loot_table"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_attribute_key",
@@ -9784,7 +9794,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_loot_table_bake"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_attribute_key",
@@ -9833,7 +9843,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_loot_validate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_minecraft_block",
@@ -9849,7 +9859,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_map_decoration"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -9858,7 +9868,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mcp"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "base64 0.22.1",
  "libc",
@@ -9872,7 +9882,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_menu_geometry"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_gui_geometry",
@@ -9883,7 +9893,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_menu_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -9892,7 +9902,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mesh"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_core",
@@ -9907,7 +9917,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mesh_block"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_core",
@@ -9920,7 +9930,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mesh_format"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "mcrs_minecraft_core",
@@ -9929,7 +9939,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mob_ai"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "libm",
@@ -9941,7 +9951,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mob_bench"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "glam",
@@ -9960,7 +9970,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mob_control"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
@@ -9978,7 +9988,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mob_effect"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "libm",
@@ -9992,7 +10002,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mob_effect_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -10001,7 +10011,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mob_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_mob_ai",
@@ -10010,7 +10020,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_mob_view"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_entity_key",
@@ -10018,7 +10028,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_model_file"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block",
@@ -10031,7 +10041,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_motion_state"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -10044,7 +10054,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_move_predict"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
@@ -10053,6 +10063,7 @@ dependencies = [
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_motion_state",
@@ -10066,27 +10077,26 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_move_report"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_core",
 ]
 
 [[package]]
 name = "mcrs_minecraft_move_validate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
- "bevy_ecs",
  "criterion",
  "glam",
- "mcrs_minecraft_move_report",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_wire",
- "proptest",
 ]
 
 [[package]]
 name = "mcrs_minecraft_nbt"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "cesu8",
@@ -10098,7 +10108,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_nbt_path"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_snbt",
@@ -10106,7 +10116,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_nbt_serde"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "flate2",
  "mcrs_minecraft_fixtures",
@@ -10119,7 +10129,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_network"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bytes",
@@ -10149,7 +10159,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_network_server"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "base64 0.22.1",
  "bevy_ecs",
@@ -10177,7 +10187,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_noise"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_codec",
@@ -10193,11 +10203,11 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_numeric"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_minecraft_pack_file"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_molang",
  "serde",
@@ -10206,7 +10216,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_particle"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
@@ -10222,7 +10232,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_particle_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -10231,7 +10241,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_path"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_voxel",
@@ -10239,7 +10249,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_pathfind"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
@@ -10256,13 +10266,15 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_physics_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_client_ticks",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
@@ -10277,7 +10289,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_player_attributes"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_atomic_file",
@@ -10292,7 +10304,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_player_file_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_protocol",
@@ -10301,7 +10313,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_player_holders"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -10335,12 +10347,12 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_player_motion_state"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
- "bitflags 2.10.0",
  "glam",
  "mcrs_minecraft_collision_world",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_pose",
@@ -10349,7 +10361,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_player_tick"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
@@ -10371,7 +10383,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_pose"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -10381,7 +10393,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_potion"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_registries",
@@ -10391,7 +10403,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_predicate"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
@@ -10427,7 +10439,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_predicate_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -10436,7 +10448,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_probe"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_minecraft_container_click",
@@ -10460,7 +10472,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_probe_trace"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_minecraft_command_tree",
@@ -10488,7 +10500,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_profile"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_codec",
@@ -10502,7 +10514,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bitfield-struct",
@@ -10526,7 +10538,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_clientbound"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bitfield-struct",
@@ -10599,7 +10611,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_field"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "derive_more",
  "glam",
@@ -10627,7 +10639,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_layout"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block_key",
@@ -10659,7 +10671,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_serverbound"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitfield-struct",
  "derive_more",
@@ -10678,12 +10690,13 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "criterion",
  "glam",
  "mcrs_minecraft_boss_bar",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
@@ -10719,7 +10732,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_769"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_component_key",
@@ -10742,7 +10755,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_770"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_command_tree",
@@ -10764,7 +10777,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_771"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
@@ -10782,9 +10795,10 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_772"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component_key",
@@ -10806,7 +10820,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_773"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension",
@@ -10835,7 +10849,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_774"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_chunk",
@@ -10862,7 +10876,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_775"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
@@ -10889,10 +10903,12 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_776"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
+ "glam",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_command_tree",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item_component_key",
@@ -10921,7 +10937,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_777"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_command_tree",
@@ -10954,9 +10970,10 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_core"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
@@ -10972,7 +10989,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_protocol_translation_rules"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_command_tree",
@@ -11000,7 +11017,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_proxy_frames"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_log",
@@ -11014,7 +11031,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_random"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -11027,7 +11044,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_random_tick"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitflags 2.10.0",
  "mcrs_minecraft_numeric",
@@ -11039,7 +11056,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_recipe"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_item_key",
@@ -11052,7 +11069,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_recipe_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -11061,7 +11078,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_region_disk"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_atomic_file",
  "mcrs_engine_store",
@@ -11093,7 +11110,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_region_file"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "flate2",
  "lz4-java-wrc",
@@ -11105,7 +11122,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_registries"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "derive-where",
@@ -11126,7 +11143,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_registries_derive"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -11135,7 +11152,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_registry_catalog"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block_key",
@@ -11165,7 +11182,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_registry_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "mcrs_minecraft_attribute_key",
@@ -11217,7 +11234,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_registry_load"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_client_jar",
@@ -11233,7 +11250,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_registry_receive"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_nbt",
@@ -11245,7 +11262,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bitflags 2.10.0",
@@ -11265,7 +11282,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_controller"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_entity_animation",
  "mcrs_minecraft_pack_file",
@@ -11275,7 +11292,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_deferred"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -11291,7 +11308,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "futures-lite",
  "wesl",
@@ -11300,7 +11317,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_format"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "wgpu",
@@ -11308,7 +11325,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_frame"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "mcrs_minecraft_core",
@@ -11320,7 +11337,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_layout"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -11334,7 +11351,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_panorama"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -11347,7 +11364,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_probe"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -11360,7 +11377,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_sprites"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -11372,7 +11389,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_render_terrain"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -11390,7 +11407,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_replication"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
@@ -11417,7 +11434,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_replication_codec"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
@@ -11448,7 +11465,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_reports"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -11457,7 +11474,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_resource"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "equivalent",
@@ -11469,14 +11486,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_resource_id"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
 ]
 
 [[package]]
 name = "mcrs_minecraft_resource_pack"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
@@ -11487,7 +11504,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_resource_set"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy",
  "getrandom 0.4.1",
@@ -11512,7 +11529,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_save"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "icu_properties",
  "libc",
@@ -11539,7 +11556,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_scheduled_tick"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_volume",
  "mcrs_voxel",
@@ -11547,7 +11564,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_server"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bevy_app",
@@ -11677,7 +11694,6 @@ dependencies = [
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_motion_state",
- "mcrs_minecraft_move_validate",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",
@@ -11757,7 +11773,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_server_settings"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_game_mode",
@@ -11765,7 +11781,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_server_ticking"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -11773,7 +11789,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_session"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
@@ -11784,7 +11800,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_simulation"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitflags 2.10.0",
  "glam",
@@ -11809,7 +11825,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_simulation_queue"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_random",
@@ -11822,7 +11838,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_skin_textures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "base64 0.22.1",
  "mcrs_minecraft_profile",
@@ -11832,7 +11848,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_snbt"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
@@ -11845,7 +11861,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_sound"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_codec",
@@ -11858,14 +11874,14 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_sound_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
 ]
 
 [[package]]
 name = "mcrs_minecraft_static_registry"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -11876,7 +11892,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_status_ping"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_minecraft_core",
@@ -11889,7 +11905,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_structure_piece"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_nbt",
@@ -11902,7 +11918,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_swing"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_mob_effect_key",
@@ -11910,7 +11926,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_team"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bitfield-struct",
  "mcrs_minecraft_text",
@@ -11919,7 +11935,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_text"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_nbt",
@@ -11936,7 +11952,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_text_flatten"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_lang",
@@ -11948,7 +11964,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_translation_generator"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_command_tree",
  "mcrs_minecraft_fixtures",
@@ -11962,11 +11978,11 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_trig"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_minecraft_trim"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_item",
@@ -11979,7 +11995,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_update"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity_oracle",
@@ -11999,7 +12015,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_value_provider"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_random",
@@ -12012,7 +12028,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_value_provider_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -12021,7 +12037,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_access"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12033,9 +12049,11 @@ dependencies = [
  "mcrs_minecraft_command_context",
  "mcrs_minecraft_command_effects",
  "mcrs_minecraft_engine_access",
+ "mcrs_minecraft_engine_bridge",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
@@ -12046,7 +12064,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_attributes"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12062,7 +12080,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_block_drops"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -12081,7 +12099,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_block_place"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12138,7 +12156,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_chat"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12167,7 +12185,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_command"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12242,7 +12260,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_command_set"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bevy_math",
@@ -12306,7 +12324,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_death"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12343,7 +12361,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_environment_damage"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12372,7 +12390,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_falling_block"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12421,7 +12439,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_inventory"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12454,7 +12472,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_inventory_persistence"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12529,7 +12547,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_item_entity"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12579,7 +12597,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_item_launch"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -12592,7 +12610,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_light"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12617,7 +12635,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_mob_ai"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12654,7 +12672,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_player_attack"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12713,7 +12731,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_respawn"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12757,7 +12775,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_server_state"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12796,7 +12814,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_swing"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12832,7 +12850,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_worldgen"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_asset",
@@ -12869,7 +12887,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_worldgen_flat"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12897,7 +12915,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_vanilla_worldgen_noise"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
@@ -12957,7 +12975,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_variant_file"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_entity",
@@ -12969,7 +12987,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_volume"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
@@ -12980,7 +12998,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_volume_paletted"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_volume",
@@ -12989,7 +13007,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_voxel_shape"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "libm",
@@ -12999,7 +13017,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_widget_kernel"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "libm",
  "mcrs_minecraft_edit_box",
@@ -13008,7 +13026,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_wire"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "derive-where",
  "glam",
@@ -13024,7 +13042,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_wire_macros"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -13033,7 +13051,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_world_preset"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_biome",
  "mcrs_minecraft_dimension",
@@ -13047,7 +13065,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
@@ -13074,7 +13092,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_aquifer"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_chunk",
@@ -13091,7 +13109,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_blueprint"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block_key",
@@ -13103,7 +13121,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_builtin"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_biome",
@@ -13146,7 +13164,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_carver"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_reflect",
  "fixedbitset",
@@ -13163,7 +13181,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_corpus_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_minecraft_biome",
@@ -13183,7 +13201,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_density"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_core",
@@ -13196,7 +13214,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_density_function"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_asset",
  "bevy_reflect",
@@ -13216,7 +13234,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_density_jit"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -13229,7 +13247,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_density_jit_emit"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -13242,7 +13260,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_density_router"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
@@ -13266,7 +13284,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_feature"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "fixedbitset",
@@ -13306,7 +13324,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_feature_place"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
@@ -13330,7 +13348,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "mcrs_minecraft_chunk",
@@ -13344,7 +13362,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_flat"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block",
@@ -13366,7 +13384,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_generator"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -13437,7 +13455,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_generator_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
@@ -13473,7 +13491,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_key"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -13482,7 +13500,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_preview"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "glam",
@@ -13523,7 +13541,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_seed_map"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -13556,7 +13574,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_staging"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_block",
@@ -13581,7 +13599,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_structure"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "fixedbitset",
@@ -13613,7 +13631,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_structure_place"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
@@ -13637,7 +13655,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_surface"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_asset",
  "bevy_reflect",
@@ -13663,7 +13681,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_template_place"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
@@ -13695,7 +13713,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_terrain"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_biome",
@@ -13737,7 +13755,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_tree_place"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "fixedbitset",
@@ -13768,7 +13786,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_underground_place"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
@@ -13792,7 +13810,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_minecraft_worldgen_vegetation_place"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block",
@@ -13811,7 +13829,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_molang"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "hashbrown 0.16.1",
  "libm",
@@ -13822,7 +13840,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_molang_corpus"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "mcrs_molang",
@@ -13832,7 +13850,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_molang_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_molang",
  "proptest",
@@ -13840,7 +13858,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_molang_gpu"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -13858,7 +13876,7 @@ dependencies = [
 
 [[package]]
 name = "mcrs_molang_vm"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "criterion",
@@ -13873,18 +13891,18 @@ dependencies = [
 
 [[package]]
 name = "mcrs_schedule_fixtures"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
 ]
 
 [[package]]
 name = "mcrs_test_alloc"
-version = "0.5.8"
+version = "0.6.0"
 
 [[package]]
 name = "mcrs_voxel"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -17881,7 +17899,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "proc-macro2",
  "ra-ap-rustc_lexer",

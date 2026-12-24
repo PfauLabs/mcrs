@@ -298,7 +298,7 @@ fn remove(
         return 1;
     };
     let mut removed = 0;
-    for &kind in kinds.iter().filter(|&&kind| active.get(kind).is_some()) {
+    for &kind in kinds.iter().filter(|&&kind| active.contains(kind)) {
         removed += 1;
         output.effect(
             edits,

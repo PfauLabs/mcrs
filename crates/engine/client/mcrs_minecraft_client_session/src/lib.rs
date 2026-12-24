@@ -20,8 +20,7 @@ pub use game_packets::GAME_CLIENTBOUND;
 pub use joined_game::{CurrentDimension, JoinSettings, JoinedGame, JoinedGamePlugin};
 pub use player::{LocalPlayer, LocalPlayerSpawned, PlayerSpawn, look_direction};
 pub use player_view::{
-    ChunkCacheCenter, ChunkCacheRadius, PendingTeleports, PlayerViewPlugin, RequestedViewDistance,
-    ServerTeleport,
+    ChunkCacheCenter, ChunkCacheRadius, PlayerViewPlugin, RequestedViewDistance,
 };
 pub use receive_error::ReceiveError;
 pub use registries::{

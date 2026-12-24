@@ -1194,7 +1194,7 @@ mod tests {
             ("generated with no asker", generated(), 0, 1),
             ("generated for one asker", generated(), 1, 1),
             ("generated for two askers", generated(), 2, 1),
-            ("missing", GenerationOutcome::Missing, 1, 0),
+            ("abandoned", GenerationOutcome::Abandoned, 1, 0),
             ("failed", GenerationOutcome::Failed, 0, 0),
         ];
         for (name, outcome, asked, stored) in cases {

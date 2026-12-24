@@ -182,10 +182,9 @@ mod wire {
     use mcrs_minecraft_client_fixtures::Server;
     use mcrs_minecraft_client_player::PreviousPosition;
     use mcrs_minecraft_client_session_fixtures::{Joined, joined, take_column};
-    use mcrs_minecraft_core::Look;
+    use mcrs_minecraft_core::{Look, RelativeFlags};
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::Packet;
-    use mcrs_minecraft_protocol_clientbound::PositionFlags;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundGameEvent, ClientboundPlayerPosition,
     };
@@ -474,7 +473,7 @@ mod wire {
                     yaw: 0.0,
                     pitch: 0.0,
                 },
-                flags: PositionFlags::default(),
+                flags: RelativeFlags::default(),
             },
         )
         .unwrap();
@@ -530,7 +529,7 @@ mod wire {
                     yaw: 0.0,
                     pitch: 0.0,
                 },
-                flags: PositionFlags::default(),
+                flags: RelativeFlags::default(),
             },
         )
         .unwrap();
@@ -580,7 +579,7 @@ mod wire {
                     yaw: 30.0,
                     pitch: 10.0,
                 },
-                flags: PositionFlags::default(),
+                flags: RelativeFlags::default(),
             },
         )
         .unwrap();

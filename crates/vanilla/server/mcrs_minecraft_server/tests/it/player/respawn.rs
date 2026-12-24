@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use bevy_app::Last;
+use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, Messages};
 use bevy_ecs::resource::Resource;
@@ -10,7 +10,6 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
-use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
@@ -45,6 +44,13 @@ use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 const PLAYER: Uuid = Uuid::from_u128(1);
+
+const SPAWN_COLUMNS: [ColumnPos; 4] = [
+    ColumnPos::new(-1, -1),
+    ColumnPos::new(0, -1),
+    ColumnPos::new(-1, 0),
+    ColumnPos::new(0, 0),
+];
 
 struct Case {
     name: &'static str,
@@ -91,16 +97,7 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
             requests: 1,
         },
     ] {
-        let mut app = host_app::make_host_app();
-        app.insert_resource(TickPace::new(20));
-        app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-        app.add_plugins(VanillaCommandsPlugin);
-        app.add_plugins((
-            VanillaEntityPhysicsPlugin,
-            VanillaEntityAttributesPlugin,
-            VanillaRespawnPlugin::default(),
-        ));
-        let mut server = PlayServer::start(app, &[(PLAYER, 2)], 0);
+        let mut server = PlayServer::start(respawn_app(), &[(PLAYER, 2)], 0);
         load_stone_column(&mut server);
         let (anchor, _) = server.join(PLAYER, "player");
         let _ = server.ticks_all(5);
@@ -117,6 +114,7 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
             fly_in_creative(server.world(), player);
             let _ = server.ticks_all(1);
         }
+        server.land_stored_columns(SPAWN_COLUMNS);
         let before = host_app::health_view(server.world(), player).unwrap();
         let from = server.world().get::<Transform>(player).unwrap().translation;
 
@@ -178,7 +176,7 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
     }
 }
 
-fn overworld_and_end() -> PlayServer {
+fn respawn_app() -> App {
     let mut app = host_app::make_host_app();
     app.insert_resource(TickPace::new(20));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -188,8 +186,12 @@ fn overworld_and_end() -> PlayServer {
         VanillaEntityAttributesPlugin,
         VanillaRespawnPlugin::default(),
     ));
+    app
+}
+
+fn overworld_and_end() -> PlayServer {
     let mut server = PlayServer::start_in(
-        app,
+        respawn_app(),
         &[
             ("minecraft:overworld", "minecraft:overworld"),
             ("minecraft:the_end", "minecraft:the_end"),
@@ -307,10 +309,7 @@ fn a_spawn_search_that_ends_at_the_arrival_position_starts_a_teleport_and_tells_
 fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
     let mut server = overworld_and_end();
     let overworld = server.dim;
-    server
-        .world_in(overworld)
-        .resource_mut::<ColumnStoreLink>()
-        .generate_through_world();
+    server.leave_missing_columns_unanswered(overworld);
     let (anchor, _) = respawn_from_the_end(&mut server);
     let session = server.session_of(anchor).unwrap();
     let player = server
@@ -490,10 +489,7 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
             pos: [case.spawn_x, 0, 0],
             ..RespawnData::default()
         }));
-        server
-            .world()
-            .resource_mut::<ColumnStoreLink>()
-            .generate_through_world();
+        server.leave_missing_columns_unanswered(dim);
         let arrival = Arrival {
             uuid: PLAYER,
             name: "player",
@@ -543,6 +539,37 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
             case.name
         );
     }
+}
+
+#[test]
+fn a_player_enters_at_the_world_spawn_of_an_empty_dimension_without_a_generator() {
+    let mut server = PlayServer::start(respawn_app(), &[], 0);
+    let dim = server.dim;
+    server.world().insert_resource(SavedSpawn(RespawnData {
+        pos: [0, 64, 0],
+        ..RespawnData::default()
+    }));
+    let arrival = Arrival {
+        uuid: PLAYER,
+        name: "player",
+        position: DVec3::ZERO,
+        view_distance: 2,
+    };
+    let anchor = host_app::prepare_unplaced(&mut server.app, dim, &arrival);
+    let session = server.session_of(anchor).unwrap();
+    server.land_stored_columns(SPAWN_COLUMNS);
+
+    let (_, prepared) = ticks_with_joins(&mut server, 5);
+
+    assert_eq!(
+        prepared,
+        [JoinPrepared {
+            dim,
+            session,
+            pose: JoinPose::At(Transform::from_translation(DVec3::new(0.5, 64.0, 0.5))),
+        }],
+        "PLD-DEV-010: a column of air gives the bottom centre of the world spawn"
+    );
 }
 
 #[test]

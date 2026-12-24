@@ -17,4 +17,8 @@ impl MenuSlots<'_> {
     pub fn slot(&self, index: u16) -> Option<SlotRef> {
         self.parts.slot(self.layout.entry(index)?)
     }
+
+    pub fn entries_of(&self, slot: SlotRef) -> impl Iterator<Item = u16> + '_ {
+        (0..self.len()).filter(move |&index| self.slot(index) == Some(slot))
+    }
 }

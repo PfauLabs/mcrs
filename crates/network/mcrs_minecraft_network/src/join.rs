@@ -1,7 +1,7 @@
 use crate::JoinError;
 use crate::RawConnection;
 use crate::identity;
-use crate::packet_io::{ByteStream, Inbound, PacketIo, Peer, decode_body, decode_whole};
+use crate::packet_io::{ByteStream, Inbound, PacketIo, Peer, decode_body, decode_named};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
@@ -242,7 +242,7 @@ pub async fn log_in<S: ByteStream>(
         } else if id == ClientboundLoginFinished::ID {
             let (profile, options) = match switch_mode {
                 SwitchMode::Immediate if endpoint.protocol() < PROTOCOL_26_2 => {
-                    let profile: GameProfile = decode_whole(&body, ClientboundLoginFinished::NAME)?;
+                    let profile: GameProfile = decode_named(&body, ClientboundLoginFinished::NAME)?;
                     (profile, OptionFlags::new())
                 }
                 SwitchMode::Immediate => (

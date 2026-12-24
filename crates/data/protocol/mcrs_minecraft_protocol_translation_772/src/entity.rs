@@ -8,8 +8,9 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::LpVec3;
@@ -55,28 +56,20 @@ pub(crate) struct NpcData {
 }
 
 pub(crate) fn spawn(body: &[u8]) -> Result<Spawn, TranslateError> {
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let uuid = u128::decode(&mut input).map_err(|_| MALFORMED)?;
-    let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
-    let position = <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
-    let motion = LpVec3::decode(&mut input).map_err(|_| MALFORMED)?;
-    let [pitch, yaw, head_yaw] = <[u8; ANGLES]>::decode(&mut input).map_err(|_| MALFORMED)?;
-    let data = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let ((entity, uuid, kind, position), (motion, [pitch, yaw, head_yaw], data)) = decode_whole::<(
+        (VarInt, u128, VarInt, [f64; 3]),
+        (LpVec3, [u8; ANGLES], VarInt),
+    )>(body)?;
     Ok(Spawn {
-        entity,
+        entity: entity.0,
         uuid,
-        kind,
+        kind: u32::try_from(kind.0).map_err(|_| MALFORMED)?,
         position,
         motion,
         pitch,
         yaw,
         head_yaw,
-        data,
+        data: data.0,
     })
 }
 

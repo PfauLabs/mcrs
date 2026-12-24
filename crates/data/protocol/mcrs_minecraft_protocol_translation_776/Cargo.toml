@@ -11,6 +11,8 @@ doctest = false
 workspace = true
 
 [dependencies]
+glam.workspace = true
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_command_tree.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_chunk.workspace = true

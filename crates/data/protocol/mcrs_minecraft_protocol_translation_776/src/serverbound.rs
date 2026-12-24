@@ -1,11 +1,12 @@
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     DROP_ITEM_776, DROP_STACK_776, LAST_ACTION_776, SIGN_BACK_776, SIGN_FRONT_776,
 };
-use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
@@ -13,41 +14,78 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
 
 use crate::renames;
-use crate::state::State;
+use crate::state::{State, TeleportAnswer};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776,
 };
 
 const SWING_WINDOW_TICKS: u8 = 3;
 const SIGN_LINES: usize = 4;
-const MOVE_BODY_LEN: usize = 33;
 const POSITION_LEN: usize = 8;
+const OF_CLIENT: RelativeFlags = RelativeFlags::POSITION.union(RelativeFlags::ROTATION);
 
-pub(crate) fn pending_teleport(
+pub(crate) fn accept_teleportation(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let Some(teleport) = c.state.inbound.pending_teleport.take() else {
-        return Ok(Handled::Pass);
-    };
-    if frame.id != serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT {
-        return Err(TranslateError::Internal);
+    let id = decode_whole::<VarInt>(frame.body)?;
+    match c.state.inbound.answer {
+        TeleportAnswer::Repeats(due, _) | TeleportAnswer::Completes(due) if due == id => {
+            c.session.count_drop();
+            return Ok(Handled::Done);
+        }
+        TeleportAnswer::Completes(_) => c.session.count_drop(),
+        TeleportAnswer::Repeats(..) | TeleportAnswer::NotDue => {}
     }
-    accept_teleportation(teleport, frame.body, &mut c.out)?;
+    let sent = c.session.teleport.get().filter(|sent| sent.id == id);
+    c.state.inbound.answer = match sent {
+        Some(sent) if !sent.flags.intersects(OF_CLIENT) => {
+            confirm(id, sent.position, sent.look.limit_pitch(), &mut c.out)?;
+            TeleportAnswer::Repeats(id, sent.position)
+        }
+        _ => TeleportAnswer::Completes(id),
+    };
     Ok(Handled::Done)
 }
 
-pub(crate) fn accept_teleportation_packet(
+pub(crate) fn move_player_pos_rot(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = frame.body;
-    let teleport = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    if !input.is_empty() {
-        return Err(MALFORMED);
+    let ((position, look), _) = decode_whole::<((DVec3, Look), u8)>(frame.body)?;
+    match c.state.inbound.answer {
+        TeleportAnswer::Completes(id) => {
+            let sent = c.session.teleport.get().filter(|sent| sent.id == id);
+            let (position, look) = match sent {
+                Some(sent) => (
+                    sent.flags.select_position(position, sent.position),
+                    sent.flags.select_look(look, sent.look.limit_pitch()),
+                ),
+                None => (position, look),
+            };
+            confirm(id, position, look, &mut c.out)?;
+        }
+        TeleportAnswer::Repeats(_, accepted) if accepted == position && look.is_finite() => {}
+        TeleportAnswer::Repeats(..) | TeleportAnswer::NotDue => return Ok(Handled::Pass),
     }
-    c.state.inbound.pending_teleport = Some(teleport);
+    c.state.inbound.answer = TeleportAnswer::NotDue;
     Ok(Handled::Done)
+}
+
+fn confirm(
+    teleport_id: VarInt,
+    position: DVec3,
+    look: Look,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    out.edit(
+        serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
+        &[],
+        |e| {
+            let here = e.here();
+            e.insert(&here, &(teleport_id, position, look))
+        },
+    )
 }
 
 pub(crate) fn client_tick_end(
@@ -70,32 +108,9 @@ pub(crate) fn sign_update_packet(
     sign_update(frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
-fn accept_teleportation(
-    teleport: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    if body.len() != MOVE_BODY_LEN {
-        return Err(MALFORMED);
-    }
-    let placement = body.get(..MOVE_BODY_LEN - 1).ok_or(MALFORMED)?;
-    out.edit(
-        serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
-        &[],
-        |e| {
-            let here = e.here();
-            e.insert(&here, &(VarInt(teleport), RawBytes(placement)))
-        },
-    )
-}
-
 pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let out = &mut c.out;
-    let mut input = frame.body;
-    let hand = Hand::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let hand: Hand = decode_whole(frame.body)?;
     if hand == Hand::Main && c.state.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
         out.edit(serverbound_v777::play_serverbound::PUNCH, &[], |_| Ok(()))?;
     }

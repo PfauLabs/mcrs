@@ -130,22 +130,15 @@ pub(crate) fn cancel_preparations(
 
 pub(crate) fn place_preparations(
     mut preparations: Query<(&mut JoinPreparation, &mut HotTicket)>,
-    store: Option<Res<ColumnStoreLink>>,
     site: SpawnSite,
     distance: Res<JoinDistance>,
     mut tickets: MessageWriter<ColumnTicket>,
 ) {
-    let searches = store.is_some_and(|store| store.generates());
     for (mut preparation, mut hold) in &mut preparations {
         let Stage::Placing(rotation) = preparation.stage else {
             continue;
         };
-        let found = if searches {
-            site.placement()
-        } else {
-            Some(site.spawn_centre())
-        };
-        let Some(translation) = found else {
+        let Some(translation) = site.placement() else {
             continue;
         };
         let at = Transform {

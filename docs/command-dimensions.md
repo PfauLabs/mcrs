@@ -132,8 +132,8 @@ changed in tick T reaches the viewers before the despawn.
 The host reads the departures when it takes the outputs, in the dimension order. For each
 departure, the steps are:
 
-1. The host runs its outbound flush. The packets that already have the old epoch leave first.
-2. The host places the session in the new dimension, which changes its epoch.
+1. The host runs its outbound flush. The packets of the old dimension leave first.
+2. The host places the session in the new dimension.
 3. The host claims the teleport id of the arrival from the carried state.
 4. The host sends `respawn`, the packets that a join sends after `login`
    (`enter_level_packets`), in the order of DIM-CHG-003, and then the `player_look_at` of the

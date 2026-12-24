@@ -174,7 +174,7 @@ The author checks the client on an Apple M4 Max with macOS and Metal. On Linux t
 
 ## Health and death
 
-The native HUD draws normal or hardcore hearts, including half hearts, extra rows for higher maximum health and a shake at low health. It does not yet draw absorption, poisoned, withered or frozen hearts, damage blinking or the regeneration wave. The food bar has no hunger-effect appearance or shake, and it stays visible on a living vehicle. The death screen has no score line.[^1085]
+The native HUD draws normal, hardcore, poisoned, withered and frozen hearts (including half hearts), absorption hearts, extra rows for higher maximum health, damage blinking, the regeneration wave and a shake at low health. The food bar shows hunger-effect sprites and shakes when saturation is empty, but it stays visible on a living vehicle. The death screen has no score line.[^1085]
 
 On death, Respawn asks the server to revive the player; Title Screen leaves the world. In hardcore mode the first button is labeled Spectate and sends the same request. The screen closes when the player is alive again. If the server asks for immediate respawn, the client sends the request without opening the screen. The mcrs server currently returns the player to the world spawn; beds and respawn anchors are treated as missing, and hardcore rules, the full reset and packet resend after death are unfinished.[^1082]
 
