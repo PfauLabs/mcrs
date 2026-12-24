@@ -26,7 +26,7 @@ use mcrs_minecraft_session::{
 
 use tokio::net::TcpStream;
 
-use crate::connection_limits::{send_proxy_header, with_server, with_worlds};
+use crate::connection_limits::{in_play, send_proxy_header, with_server, with_worlds};
 use crate::server::begin_login;
 
 const TOKEN: &str = "token-that-must-stay-secret";
@@ -272,7 +272,10 @@ fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_
             },
             ..online_server()
         };
-    let offline: &[(&str, Ipv4Addr, bool)] = &[("offline", NOT_VERIFIED_PEER, false)];
+    let offline: &[(&str, Ipv4Addr, bool)] = &[
+        ("offline", NOT_VERIFIED_PEER, false),
+        ("offline loopback client", Ipv4Addr::LOCALHOST, true),
+    ];
     let online: &[(&str, Ipv4Addr, bool)] = &[
         ("not verified", NOT_VERIFIED_PEER, false),
         ("unavailable", Ipv4Addr::new(203, 0, 113, 8), false),
@@ -283,6 +286,7 @@ fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_
         (LoginMode::Online, not_verified_or_unavailable, online),
     ];
     for (login_mode, has_joined_call, peers) in servers {
+        let online_mode = matches!(login_mode, LoginMode::Online);
         with_worlds(
             DimensionWorldsPlugin {
                 host: Some(WorldHost {
@@ -303,7 +307,11 @@ fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_
                     .await
                     .map_err(|error| format!("{error:#}"));
                     match (owner, joined) {
-                        (true, Ok(joined)) => assert_eq!(joined.profile.id, owner_id, "{case}"),
+                        (true, Ok(mut joined)) => {
+                            assert_eq!(joined.profile.id, owner_id, "{case}");
+                            let login = in_play(&mut joined).await;
+                            assert_eq!(login.online_mode, online_mode, "{case}");
+                        }
                         (false, Err(reason)) => assert!(
                             reason.contains("multiplayer.disconnect.unverified_username"),
                             "{case}: {reason}"
