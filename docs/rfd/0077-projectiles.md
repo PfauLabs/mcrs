@@ -45,8 +45,8 @@ the tick at the first block, and then it tests the rows of the body grid along t
 covers the whole move, so no speed skips a body. A serial system sorts the hits by the key of the
 projectile and triggers the events.
 
-**The hit has a check, a claim and a report**, as RFD 76 proposes for each action that a plugin can stop or take
-over. An observer of the check can only deny, and one denial wins in each order of the plugins. The projectile
+**The hit has a check, a claim and a report**, as RFD 76 (pull request 1526) proposes for each action that a
+plugin can stop or take over. An observer of the check can only deny, and one denial wins in each order of the plugins. The projectile
 then flies on through that body in the same tick, so a team mate in the line of fire costs a shot nothing. The first
 observer that claims acts in place of the vanilla effect, which acts on an open hit only. A hit on a block has no
 check: a projectile that ignores a wall has no next point to go to. The projectile stops at each hit that

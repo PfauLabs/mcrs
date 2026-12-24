@@ -345,7 +345,7 @@ progress.
 fire ticks of the target return to the value of PRJ-ENT-003, step 2. The arrow does not damage
 the target. Its velocity is multiplied by `-0.1` on each axis. Its yaw increases by a random
 value between 170 and 190 degrees. The owner does not change. The arrow stays in flight at the hit point. The steps 8 and 9
-of PRJ-FLT-001 still follow in the tick of the hit, so the next tick moves the arrow by
+of PRJ-FLT-001 still follow in the tick of the hit, with the water state that the steps before the hit used, so the next tick moves the arrow by
 `-0.1 × v × drag - gravity`. Then the squared speed can be less than `1.0E-7`. If the pickup status
 is `allowed`, the server creates an item entity with the arrow item at the arrow position
 (`item-entity.md`). The arrow is removed. If the status is another one, the server removes
@@ -443,6 +443,9 @@ The arrow then does three things. It multiplies each velocity component by a sep
 is zero, so the arrow falls from rest. It does not fly in the tick in which it leaves the state: its first flight is
 in the next tick. An arrow also leaves the in-ground state and resets the
 despawn counter when another source moves it, for example a piston.
+
+When a user of the library starts the flight of such an arrow again, the arrow also leaves the in-ground state.
+The server then keeps the lifetime and the velocity of that user, and it does not touch the next hit of the arrow.
 
 **PRJ-BLK-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The shake counter is 0 for an
 arrow that flies. The hit of PRJ-BLK-001 sets it to 7. It decreases by 1 at the start of each tick
@@ -605,19 +608,20 @@ entry 5 of `entity-tracking.md`) with the spawn, so the client does not lower th
 can be each type that is not living and that the server sends as an entity without a motion of its own, for
 example an item display. A client moves a display only from the packets, so it shows no gravity and no drag of its own.
 
-**PRJ-LIB-002** (`design`, semantic, confidence: high). A hit follows the rule of
-`docs/rfd/0076-actions-that-a-plugin-can-stop.md`: a check, a claim and a report. Each of the three events has the
-projectile, the owner, the struck entity or the struck block with its face, the hit point and the velocity at the
-hit.
+**PRJ-LIB-002** (`design`, semantic, confidence: high). A hit has a check, a claim and a report. Each of the three
+events has the projectile, the owner, the struck entity or the struck block with its face, the hit point and the
+velocity at the hit.
 
 1. A hit on an entity gives one check event. A user of the library can deny the hit there. One denial is enough,
    and nothing lifts it. The projectile then flies on through that entity in the same tick: it takes the next
    entity on its path of the tick, then the block, then the end of the path. A denied hit is no hit, so there is no
    claim event and no hit event for it. A hit on a block gives no check event, because no projectile can fly
-   through a block.
+   through a block. When an observer of the check removes the entity, the projectile flies on as after a denial.
+   When it removes the projectile, there is no claim event and no hit event.
 2. When nobody denied the hit, the server gives one claim event. A user of the library can claim the hit there. Only
    the first claim succeeds, and the vanilla effect of the hit does not occur.
-3. The server gives one hit event with its state: open or claimed. The vanilla effect acts on an open hit.
+3. The server gives one hit event with its state: open or claimed. The vanilla effect acts on an open hit. The
+   event also comes when an observer of the claim removes the projectile. The removal then follows the event.
 
 The projectile stops at the hit with the velocity zero. Only an arrow that a block stops moves back from the hit
 point (PRJ-BLK-001, step 2). It gives no more hits until a user of the library, or the vanilla effect, starts its
@@ -631,7 +635,8 @@ whose boxes touch would take turns.
 
 **PRJ-LIB-004** (`design`, deviation, confidence: high). Each projectile has a lifetime in ticks, and the
 server removes it at the end. A lifetime of N ticks is N flights: the projectile moves in each of the N ticks, and
-the server removes it at the end of the last one, after the hit of that tick. A lifetime of 0 gives no flight. The
+the server removes it at the end of the last one, after the hit of that tick. That hit has its whole effect: the
+damage, the knockback and the sound for the owner. A lifetime of 0 gives no flight. The
 default is 1200 ticks from the launch. An arrow that sticks in a block starts the 1200 ticks of PRJ-BLK-003 again. A
 tick in which the projectile is stopped or waits (PRJ-LIB-006) counts too. A user of the library can remove a projectile, or all the
 projectiles of an owner, at each moment.
@@ -640,7 +645,8 @@ projectiles of an owner, at each moment.
 tick. The server refuses a launch when the velocity or the position is not a finite number, and when a
 coordinate of the position is more than 30000000 from 0. It also refuses a launch when a drag is not a
 finite number, or when the gravity is not a number between -100 and 100. A velocity that is not a finite number does not
-start a stopped projectile. In flight, the projectile ignores it and keeps its last velocity.
+start a stopped projectile. In flight, the projectile ignores it and keeps its last velocity. The viewers get no
+velocity above 100 blocks in a tick, and a drag above 1 does not make a projectile faster than that.
 
 **PRJ-LIB-006** (`design`, semantic, confidence: medium). A projectile that reaches a chunk that is not
 loaded stops at the border of that chunk and gives no hit. It continues when the chunk is loaded, with
@@ -653,9 +659,11 @@ the owner.
 
 **PRJ-LIB-008** (`design`, semantic, confidence: medium). The hits of one tick apply in the order of the
 UUIDs of the projectiles. When an earlier hit has removed the struck entity, the later hit gives no event, and
-its projectile flies on through that place in the same tick, as after a denial.
+its projectile flies on through that place in the same tick, as after a denial. When an earlier hit has removed the
+later projectile, its hit gives no event. When it has removed the owner, the later hit names the UUID of the owner
+and no entity.
 
-**PRJ-LIB-009** (`design`, wire, confidence: medium). When a user of the library changes the velocity of a
+**PRJ-LIB-009** (`design`, wire, confidence: medium). A denied hit is not a change of the velocity. When a user of the library changes the velocity of a
 projectile, or starts its flight again, the next tick sends the position and the velocity at once. It does
 not wait for the next update of PRJ-NET-005. When both happen in one tick, the changed velocity wins over
 the velocity of the new start. A write of the velocity that the projectile already has is not a change.
