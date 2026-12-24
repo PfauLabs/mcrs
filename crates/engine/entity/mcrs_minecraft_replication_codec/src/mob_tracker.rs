@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, position_delta};
 use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;
-use crate::mob_bundle::{Entries, SyncedEntries, write_entries};
+use crate::mob_bundle::{SyncedEntries, write_entries};
 use crate::move_choice::{
     Contact, Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC,
 };
@@ -63,7 +63,7 @@ impl Sent {
 }
 
 impl MobTracker {
-    pub(crate) fn new(spawn: &MobSpawn, entries: Entries, tick: u64) -> Self {
+    pub(crate) fn new(spawn: &MobSpawn, entries: SyncedEntries, tick: u64) -> Self {
         let state = spawn.state;
         Self {
             entity_type: spawn.entity_type,
@@ -75,7 +75,7 @@ impl MobTracker {
             last: tick.wrapping_sub(1),
             latest: state,
             sent: Sent::of(&state),
-            entries: SyncedEntries::new(entries, &spawn.entries),
+            entries,
             since_sync: 0,
             open: 0,
         }
@@ -474,7 +474,7 @@ mod tests {
         let states = fall(70);
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::of_mob(LivingEntries::of(&states[0]), &MobLooks::default()),
+            SyncedEntries::of_mob(LivingEntries::of(&states[0]), &MobLooks::default(), &[]),
             0,
         );
         let mut updates: Vec<(u64, Bytes)> = Vec::new();
@@ -559,7 +559,7 @@ mod tests {
         }
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::of_mob(LivingEntries::of(&states[0]), &MobLooks::default()),
+            SyncedEntries::of_mob(LivingEntries::of(&states[0]), &MobLooks::default(), &[]),
             0,
         );
         let mut found = false;
@@ -619,7 +619,7 @@ mod tests {
     fn simulated(entity_type: EntityType, spawn: MobState) -> MobTracker {
         MobTracker::new(
             &mob_spawn(entity_type, spawn),
-            Entries::of_kind(KindEntries::FallingBlock(BlockPos::new(0, 0, 0))),
+            SyncedEntries::of_kind(KindEntries::FallingBlock(BlockPos::new(0, 0, 0)), &[]),
             0,
         )
     }
@@ -905,7 +905,7 @@ mod tests {
         };
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::Item, spawn),
-            Entries::of_kind(KindEntries::Custom),
+            SyncedEntries::of_kind(KindEntries::Custom, &[]),
             0,
         );
         tracker
@@ -958,7 +958,7 @@ mod tests {
         };
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::Item, state),
-            Entries::of_kind(KindEntries::Item(stack(3))),
+            SyncedEntries::of_kind(KindEntries::Item(stack(3)), &[]),
             0,
         );
         let mut out = BytesMut::new();

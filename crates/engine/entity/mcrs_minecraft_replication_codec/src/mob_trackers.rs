@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::delivery::Delivery;
 use crate::hold_set::HoldSet;
-use crate::mob_bundle::{Entries, KindEntries, LivingEntries};
+use crate::mob_bundle::{KindEntries, LivingEntries, SyncedEntries};
 use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
@@ -49,18 +49,21 @@ impl MobTrackers {
     pub(crate) fn spawn(&mut self, subject: EntityId, spawn: &MobSpawn, tick: u64) {
         let (entries, spawn_data) = match &spawn.look {
             SpawnLook::Mob(looks) => (
-                Entries::of_mob(LivingEntries::of(&spawn.state), looks),
+                SyncedEntries::of_mob(LivingEntries::of(&spawn.state), looks, &spawn.entries),
                 VarInt(0),
             ),
             SpawnLook::Item(stack) => (
-                Entries::of_kind(KindEntries::Item(stack.clone())),
+                SyncedEntries::of_kind(KindEntries::Item(stack.clone()), &spawn.entries),
                 VarInt(0),
             ),
             SpawnLook::FallingBlock { state, start } => (
-                Entries::of_kind(KindEntries::FallingBlock(*start)),
+                SyncedEntries::of_kind(KindEntries::FallingBlock(*start), &spawn.entries),
                 VarInt(i32::from(state.0)),
             ),
-            SpawnLook::Custom { data } => (Entries::of_kind(KindEntries::Custom), VarInt(*data)),
+            SpawnLook::Custom { data } => (
+                SyncedEntries::of_kind(KindEntries::Custom, &spawn.entries),
+                VarInt(*data),
+            ),
             _ => {
                 tracing::warn!("a mob spawn has a look that the codec does not know");
                 return;
@@ -552,15 +555,18 @@ mod tests {
             let case = format!("{state:?} {shown:?}");
             let covered = |own_health| {
                 let own = [health(own_health), entry(19, 7)];
+                let covered = own.map(|own| {
+                    if own.index == shown.index {
+                        shown.clone()
+                    } else {
+                        own
+                    }
+                });
                 data(
-                    own.map(|own| {
-                        if own.index == shown.index {
-                            shown.clone()
-                        } else {
-                            own
-                        }
-                    })
-                    .to_vec(),
+                    covered
+                        .into_iter()
+                        .filter(|entry| *entry != self::entry(19, 0))
+                        .collect(),
                 )
             };
             let mut world = World::default();
@@ -607,6 +613,44 @@ mod tests {
                 "{case}: later, after the removal"
             );
         }
+    }
+
+    #[test]
+    fn trk_spn_001_a_component_at_the_default_hides_the_pose_of_a_dying_mob_and_the_start() {
+        let standing = MetadataEntry {
+            index: 6,
+            value: MetaDataValue::Pose(Pose::Standing),
+        };
+        let dying = MobSpawn {
+            entries: vec![component(standing, EntryState::Default)],
+            ..mob_spawn(
+                EntityType::Pig,
+                MobState {
+                    health: 0.0,
+                    dying: true,
+                    ..at(0.5)
+                },
+            )
+        };
+        let mut world = World::default();
+        world.mobs.spawn(MOB, &dying, 0);
+        assert_eq!(world.gain(KEEPS_UP, 0)[2], data(vec![health(0.0)]));
+
+        let no_start = MetadataEntry {
+            index: 8,
+            value: MetaDataValue::BlockPos(BlockPos::new(0, 0, 0)),
+        };
+        let falling = MobSpawn {
+            look: SpawnLook::FallingBlock {
+                state: BlockStateNumber(118),
+                start: BlockPos::new(0, -59, 0),
+            },
+            entries: vec![component(no_start, EntryState::Default)],
+            ..mob_spawn(EntityType::FallingBlock, at(0.5))
+        };
+        let mut world = World::default();
+        world.mobs.spawn(MOB, &falling, 0);
+        assert_eq!(world.gain(KEEPS_UP, 0)[2], Bytes::new());
     }
 
     #[test]

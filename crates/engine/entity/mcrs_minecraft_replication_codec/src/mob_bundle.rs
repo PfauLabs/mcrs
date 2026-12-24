@@ -51,9 +51,8 @@ pub(crate) enum KindEntries {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Entries {
+struct Entries {
     kind: KindEntries,
-    looks: Vec<MetadataEntry<'static>>,
     components: SortedVec<ReportedEntry, ByIndex>,
 }
 
@@ -134,15 +133,66 @@ impl KindEntries {
 }
 
 impl Entries {
-    pub(crate) fn of_kind(kind: KindEntries) -> Self {
-        Self {
-            kind,
-            looks: Vec::new(),
-            components: SortedVec::new(),
+    fn merge(&mut self, reported: &[ReportedEntry]) {
+        for entry in reported {
+            self.components.insert(entry.clone(), OnEqual::Replace);
         }
     }
 
-    pub(crate) fn of_mob(living: LivingEntries, looks: &MobLooks) -> Self {
+    fn shown<'a>(&'a self, looks: &'a [MetadataEntry<'static>]) -> Vec<Shown<'a>> {
+        let mut shown = self.kind.shown();
+        shown.extend(looks.iter().map(|entry| Shown::own(Cow::Borrowed(entry))));
+        for reported in &self.components {
+            let component = Shown::component(reported);
+            let own = shown
+                .iter_mut()
+                .find(|own| own.entry.index == reported.entry.index);
+            match own {
+                None => shown.push(component),
+                Some(_) if reported.state == EntryState::Removed => {}
+                Some(own) => {
+                    *own = Shown {
+                        at_default: component.at_default && own.entry.index != HEALTH,
+                        ..component
+                    }
+                }
+            }
+        }
+        shown.sort_unstable_by_key(|shown| shown.entry.index);
+        shown
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct SyncedEntries {
+    looks: Vec<MetadataEntry<'static>>,
+    now: Entries,
+    sent: Entries,
+    pending_restarts: EntryIndices,
+    components_unsent: bool,
+}
+
+impl SyncedEntries {
+    pub(crate) fn of_kind(kind: KindEntries, components: &[ReportedEntry]) -> Self {
+        let mut now = Entries {
+            kind,
+            components: SortedVec::new(),
+        };
+        now.merge(components);
+        Self {
+            looks: Vec::new(),
+            sent: now.clone(),
+            now,
+            pending_restarts: EntryIndices::default(),
+            components_unsent: false,
+        }
+    }
+
+    pub(crate) fn of_mob(
+        living: LivingEntries,
+        looks: &MobLooks,
+        components: &[ReportedEntry],
+    ) -> Self {
         let flags = if looks.no_ai { MOB_FLAG_NO_AI } else { 0 }
             | if looks.left_handed {
                 MOB_FLAG_LEFT_HANDED
@@ -158,83 +208,7 @@ impl Entries {
                 .into_iter()
                 .chain(looks.type_entries.iter().cloned())
                 .collect(),
-            ..Self::of_kind(KindEntries::Living(living))
-        }
-    }
-
-    fn merge(&mut self, reported: &[ReportedEntry]) {
-        for entry in reported {
-            self.components.insert(entry.clone(), OnEqual::Replace);
-        }
-    }
-
-    fn shown(&self) -> Vec<Shown<'_>> {
-        let mut shown = self.kind.shown();
-        shown.extend(
-            self.looks
-                .iter()
-                .map(|entry| Shown::own(Cow::Borrowed(entry))),
-        );
-        for reported in &self.components {
-            let component = Shown::component(reported);
-            let own = shown
-                .iter_mut()
-                .find(|own| own.entry.index == reported.entry.index);
-            match own {
-                None => shown.push(component),
-                Some(_) if reported.state == EntryState::Removed => {}
-                Some(own) => {
-                    *own = Shown {
-                        at_default: own.at_default && component.at_default,
-                        ..component
-                    }
-                }
-            }
-        }
-        shown.sort_unstable_by_key(|shown| shown.entry.index);
-        shown
-    }
-
-    fn at_spawn(&self) -> Vec<MetadataEntry<'static>> {
-        self.shown()
-            .into_iter()
-            .filter(|shown| !shown.at_default)
-            .map(|shown| shown.entry.into_owned())
-            .collect()
-    }
-
-    fn changed_from(&self, sent: &Self, restarting: EntryIndices) -> Vec<MetadataEntry<'static>> {
-        let sent = sent.shown();
-        self.shown()
-            .into_iter()
-            .filter(|now| {
-                restarting.contains(now.entry.index)
-                    || sent
-                        .iter()
-                        .find(|sent| sent.entry.index == now.entry.index)
-                        .map_or(!now.at_default, |sent| sent.entry != now.entry)
-            })
-            .map(|now| now.entry.into_owned())
-            .collect()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct SyncedEntries {
-    now: Entries,
-    sent: Entries,
-    pending_restarts: EntryIndices,
-    components_unsent: bool,
-}
-
-impl SyncedEntries {
-    pub(crate) fn new(mut now: Entries, components: &[ReportedEntry]) -> Self {
-        now.merge(components);
-        Self {
-            sent: now.clone(),
-            now,
-            pending_restarts: EntryIndices::default(),
-            components_unsent: false,
+            ..Self::of_kind(KindEntries::Living(living), components)
         }
     }
 
@@ -269,11 +243,22 @@ impl SyncedEntries {
     }
 
     pub(crate) fn unsent(&self) -> Vec<MetadataEntry<'static>> {
-        if self.touched() {
-            self.now.changed_from(&self.sent, self.pending_restarts)
-        } else {
-            Vec::new()
+        if !self.touched() {
+            return Vec::new();
         }
+        let sent = self.sent.shown(&self.looks);
+        self.now
+            .shown(&self.looks)
+            .into_iter()
+            .filter(|now| {
+                self.pending_restarts.contains(now.entry.index)
+                    || sent
+                        .iter()
+                        .find(|sent| sent.entry.index == now.entry.index)
+                        .map_or(!now.at_default, |sent| sent.entry != now.entry)
+            })
+            .map(|now| now.entry.into_owned())
+            .collect()
     }
 
     pub(crate) fn mark_sent(&mut self) {
@@ -289,12 +274,17 @@ impl SyncedEntries {
     }
 
     pub(crate) fn at_spawn(&self) -> Vec<MetadataEntry<'static>> {
-        self.sent.at_spawn()
+        self.sent
+            .shown(&self.looks)
+            .into_iter()
+            .filter(|shown| !shown.at_default)
+            .map(|shown| shown.entry.into_owned())
+            .collect()
     }
 
     pub(crate) fn resent(&self) -> Vec<MetadataEntry<'static>> {
         self.sent
-            .shown()
+            .shown(&self.looks)
             .into_iter()
             .filter(|shown| !shown.restart)
             .map(|shown| shown.entry.into_owned())
