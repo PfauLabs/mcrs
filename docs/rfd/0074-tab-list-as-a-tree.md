@@ -156,10 +156,10 @@ fn hide(joined: On<Add<Player>>, mut commands: Commands) {
 
 ## Steps
 
-Each step is one pull request that works alone.
+The steps are the commits of one pull request. The workspace builds after each of them.
 
 1. `Hidden<R>` and `Unlisted<R>` replace `HiddenPlayer` and `UnlistedPlayer`. The set travels as a whole.
 2. The field of the changed players, and `TabName`, `TabPrefix`, `TabOrder`, `TabPing`, `TabHeader` and `TabFooter` on a player.
 3. The table of a client and the difference. `TabList`, `DefaultTabList`, `TabText` and `TabPlayers`.
 4. `ViewsList`, `TabColumn`, `TabPlayer`, `TabLimit`, `OnlyFor`, `TabSkin` and `TabGameMode`.
-5. `Sees<R>`, together with the pairs of RFD 57.
+5. `Sees<R>` for the rows. The bodies follow with the pairs of RFD 57.
