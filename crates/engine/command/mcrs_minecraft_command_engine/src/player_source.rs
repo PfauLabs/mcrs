@@ -16,14 +16,13 @@ pub(crate) fn player_level(world: &World, player: PlayerSession) -> Option<Comma
         .get_resource::<CommandTargets>()?
         .players
         .get(player)?;
-    let level = match entry.entity {
-        Some(entity) => *world.get_entity(entity).ok()?.get::<PlayerOpLevel>()?,
-        None => {
-            let default = *world.get_resource::<DefaultOpLevel>()?;
-            world
-                .get_resource::<OpList>()?
-                .level_of(&entry.uuid, default)
-        }
+    let level = if let Some(entity) = entry.entity {
+        *world.get_entity(entity).ok()?.get::<PlayerOpLevel>()?
+    } else {
+        let default = *world.get_resource::<DefaultOpLevel>()?;
+        world
+            .get_resource::<OpList>()?
+            .level_of(&entry.uuid, default)
     };
     Some(CommandLevel::from(level.clamped()))
 }

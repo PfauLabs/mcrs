@@ -274,7 +274,7 @@ impl CustomArgument for WarpArgument {
         StringArgument::Word
     }
 
-    fn read<'a>(&self, token: Token<'a, StringArgument>, (): ()) -> Result<DVec3, Refusal> {
+    fn read(&self, token: Token<'_, StringArgument>, (): ()) -> Result<DVec3, Refusal> {
         let found = self.0.get(token.text());
         found
             .copied()
@@ -305,9 +305,9 @@ impl CustomArgument for ArenaArgument {
         StringArgument::Word
     }
 
-    fn read<'a>(
+    fn read(
         &self,
-        token: Token<'a, StringArgument>,
+        token: Token<'_, StringArgument>,
         arenas: Query<&Arena>,
     ) -> Result<DVec3, Refusal> {
         let found = arenas

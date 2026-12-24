@@ -334,7 +334,7 @@ fn read_token<'a, T: CustomArgument>(
             let param = param
                 .get(world)
                 .inspect_err(|error| {
-                    tracing::error!("the argument type {name} is not read: {error}")
+                    tracing::error!("the argument type {name} is not read: {error}");
                 })
                 .ok()?;
             Some(value.read(token, param.into_inner()))

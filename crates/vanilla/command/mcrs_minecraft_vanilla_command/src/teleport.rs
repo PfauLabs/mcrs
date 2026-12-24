@@ -63,17 +63,18 @@ enum Goal<'a> {
     Entity(Selector<'a>),
     Location {
         location: Coordinates,
-        turn: Turn<'a>,
+        turn: Turn,
     },
-}
-
-enum Turn<'a> {
-    Keep,
-    Rotate(RotationValue),
-    FaceEntity {
+    LocationFacing {
+        location: Coordinates,
         entity: Selector<'a>,
         anchor: LookAnchor,
     },
+}
+
+enum Turn {
+    Keep,
+    Rotate(RotationValue),
     FacePosition(Coordinates),
 }
 
@@ -82,10 +83,26 @@ impl Input for Move<'_> {
 }
 
 impl<'a> Move<'a> {
-    fn victims(victims: Selector<'a>, location: Coordinates, turn: Turn<'a>) -> Self {
+    fn victims(victims: Selector<'a>, location: Coordinates, turn: Turn) -> Self {
         Self {
             victims: Some(victims),
             goal: Goal::Location { location, turn },
+        }
+    }
+
+    fn victims_facing(
+        victims: Selector<'a>,
+        location: Coordinates,
+        entity: Selector<'a>,
+        anchor: LookAnchor,
+    ) -> Self {
+        Self {
+            victims: Some(victims),
+            goal: Goal::LocationFacing {
+                location,
+                entity,
+                anchor,
+            },
         }
     }
 }
@@ -142,15 +159,14 @@ fn location_tree(node: VanillaNode<LocationPath, AtArgument>) {
         .arg("facingEntity", EntityArgument::ONE_ENTITY)
         .in_any_world()
         .runs_with(teleport_victims, |(victims, location, entity), _| {
-            let anchor = LookAnchor::default();
-            Move::victims(victims, location, Turn::FaceEntity { entity, anchor })
+            Move::victims_facing(victims, location, entity, LookAnchor::default())
         })
         .arg("facingAnchor", EntityAnchorArgument)
         .in_any_world()
         .runs_with(
             teleport_victims,
             |(victims, location, entity, anchor), _| {
-                Move::victims(victims, location, Turn::FaceEntity { entity, anchor })
+                Move::victims_facing(victims, location, entity, anchor)
             },
         );
     facing
@@ -217,28 +233,28 @@ fn destination(
     found: &mut SelectionBuffers,
 ) -> Result<Destination, CommandFailure> {
     let source = context.source(&call.source)?;
-    let (location, turn) = match goal {
+    let (location, rotation, facing) = match goal {
         Goal::Entity(selector) => return to_entity(context, call, &selector, found),
-        Goal::Location { location, turn } => (location, turn),
-    };
-    let (rotation, facing) = match turn {
-        Turn::Keep => (None, None),
-        Turn::Rotate(rotation) => (Some(rotation), None),
-        Turn::FaceEntity { entity, anchor } => {
+        Goal::LocationFacing {
+            location,
+            entity,
+            anchor,
+        } => {
             let EntityView::Player(entity) = one(context, call, &entity, found)? else {
                 return Err(mob_not_supported());
             };
             let player = entity.session;
-            (None, Some(Facing::Player { player, at: anchor }))
+            (location, None, Some(Facing::Player { player, at: anchor }))
         }
-        Turn::FacePosition(position) => (
-            None,
-            Some(Facing::Position(position.position(
-                source.position,
-                source.anchor_position(),
-                source.look(),
-            ))),
-        ),
+        Goal::Location { location, turn } => match turn {
+            Turn::Keep => (location, None, None),
+            Turn::Rotate(rotation) => (location, Some(rotation), None),
+            Turn::FacePosition(position) => {
+                let at =
+                    position.position(source.position, source.anchor_position(), source.look());
+                (location, None, Some(Facing::Position(at)))
+            }
+        },
     };
     Ok(Destination {
         to: Teleport {

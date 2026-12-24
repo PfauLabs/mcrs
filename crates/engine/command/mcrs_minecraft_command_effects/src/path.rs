@@ -18,7 +18,7 @@ pub struct Reading<'v, 'r, 'w, S: CommandSet> {
     pub(crate) invocation: &'v Invocation,
 }
 
-impl<'v, 'r, S: CommandSet> Reading<'v, 'r, '_, S> {
+impl<'r, S: CommandSet> Reading<'_, 'r, '_, S> {
     pub(crate) fn last(
         &self,
         slot: Slot,
