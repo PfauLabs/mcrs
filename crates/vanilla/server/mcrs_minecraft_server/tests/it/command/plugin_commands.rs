@@ -415,7 +415,7 @@ impl CustomArgument for Duration {
         StringArgument::Word
     }
 
-    fn read<'a>(&self, token: Token<'a, StringArgument>, (): ()) -> Result<i32, Refusal> {
+    fn read(&self, token: Token<'_, StringArgument>, (): ()) -> Result<i32, Refusal> {
         token.parse(|reader| {
             let mut seconds = 0;
             while reader.peek().is_some() {
@@ -450,9 +450,9 @@ impl CustomArgument for Neighbour {
         PlayerNameArgument::Online
     }
 
-    fn read<'a>(
+    fn read(
         &self,
-        token: Token<'a, PlayerNameArgument>,
+        token: Token<'_, PlayerNameArgument>,
         homes: Query<(Entity, &HomeOf)>,
     ) -> Result<Entity, Refusal> {
         let found = homes.iter().find(|(_, home)| token.value == home.owner);
@@ -605,8 +605,7 @@ impl CustomArgument for Unwritable {
     }
 }
 
-#[test]
-fn a_plugin_type_reads_live_data_refuses_and_suggests() {
+fn typed_server() -> (PlayServer, Entity, Vec<PacketPayload>) {
     let mut app = command_host(Limits::default());
     add_typed_commands(&mut app);
     let dimensions = [("minecraft:overworld", "minecraft:overworld")];
@@ -618,7 +617,12 @@ fn a_plugin_type_reads_live_data_refuses_and_suggests() {
         name: "mine",
         distance: 7,
     });
+    (server, op, joined)
+}
 
+#[test]
+fn a_plugin_type_sends_its_native_type_and_suggests_live_data() {
+    let (mut server, op, joined) = typed_server();
     type NativeArgument = <VanillaCommands as CommandSet>::Argument;
     let names = ["spire", "\"old pit\""].map(Into::into).to_vec();
     let phrase = NativeArgument::from(StringArgument::Phrase);
@@ -658,7 +662,11 @@ fn a_plugin_type_reads_live_data_refuses_and_suggests() {
         let expected = (start, expected.collect());
         assert_eq!(ask(&mut server, op, text), expected, "{text}");
     }
+}
 
+#[test]
+fn a_plugin_type_reads_live_data_and_refuses() {
+    let (mut server, op, _) = typed_server();
     let refused = |message: Text<Named>, before: &str, rest: &str| {
         vec![
             red(message),
@@ -716,7 +724,10 @@ fn a_plugin_type_reads_live_data_refuses_and_suggests() {
     for (line, expected) in ran {
         assert_eq!(replies(&mut server, op, line), expected, "{line}");
     }
+}
 
+#[test]
+fn a_wrong_plugin_type_is_an_error_of_the_tree() {
     let mut app = App::new();
     app.add_command("book", |mut book| {
         book.arg("arena", arenas());
