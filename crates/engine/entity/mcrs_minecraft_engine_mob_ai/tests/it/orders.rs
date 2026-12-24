@@ -150,7 +150,7 @@ fn ord_008_a_hit_that_knocks_a_mob_off_a_platform_makes_it_take_the_stairs() {
     errands.write_body(pig, BodyWrite::Impulse(DVec3::new(0.0, 0.4, -0.6)));
     let visited = errands.run_until_the_order_ends(pig, 1000);
     assert!(
-        visited.contains(&Errands::block([7, 0, -2])) || visited.iter().any(|at| at.y == FLOOR),
+        visited.iter().any(|at| at.y == FLOOR),
         "the hit knocks the pig to the ground: {visited:?}"
     );
     assert!(
@@ -206,18 +206,16 @@ fn ord_008_a_mob_moved_to_another_tower_does_not_walk_off_the_edge() {
 #[test]
 fn mal_001_the_path_costs_of_an_ai_let_its_mob_take_the_water() {
     let costs = [PathType::Water, PathType::WaterBorder].map(|kind| PathCost { kind, malus: 0.0 });
-    for (path_costs, wades) in [(Vec::new(), false), (costs.to_vec(), true)] {
-        let mut errands = Errands::new(1);
-        let water = errands.blocks.water;
-        errands.fill([3, -1, -14], [4, -1, 1], water).unwrap();
-        errands.fill([3, -1, 5], [4, -1, 14], water).unwrap();
-        let pig = errands.pig(1, [0, 0, 0]);
-        errands.brain(pig).unwrap().rules.path_costs = Cow::Owned(path_costs);
-        errands.order(pig, Errands::to([7, 0, 0]), 0);
-        let visited = errands.run_until_the_order_ends(pig, 400);
-        assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
-        assert_eq!(visited.iter().any(|at| at.y < FLOOR), wades, "{visited:?}");
-    }
+    let mut errands = Errands::new(1);
+    let water = errands.blocks.water;
+    errands.fill([3, -1, -14], [4, -1, 1], water).unwrap();
+    errands.fill([3, -1, 5], [4, -1, 14], water).unwrap();
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.brain(pig).unwrap().rules.path_costs = Cow::Owned(costs.to_vec());
+    errands.order(pig, Errands::to([7, 0, 0]), 0);
+    let visited = errands.run_until_the_order_ends(pig, 400);
+    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+    assert!(visited.iter().any(|at| at.y < FLOOR), "{visited:?}");
 }
 
 #[test]

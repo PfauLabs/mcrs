@@ -1,7 +1,7 @@
 use crate::GroundEvaluator;
 use crate::targets;
 use mcrs_minecraft_collision_world::CollisionWorld;
-use mcrs_minecraft_path::NodeId;
+use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_path::PathStatus;
 use mcrs_voxel::BlockPos;
@@ -19,13 +19,6 @@ pub struct PathSearch<'e, 'a, 'w, W: CollisionWorld + 'w> {
     reach: u32,
     popped: usize,
     status: SearchStatus,
-    reach_of_search: ReachOfSearch,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ReachOfSearch {
-    Whole,
-    Cut,
 }
 
 impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
@@ -59,7 +52,6 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             reach,
             popped: 0,
             status: SearchStatus::Pending,
-            reach_of_search: ReachOfSearch::Whole,
         })
     }
 
@@ -103,7 +95,6 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             return;
         }
         if targets::distance(at, self.start) >= self.limits.length {
-            self.reach_of_search = ReachOfSearch::Cut;
             return;
         }
         let mut neighbours = [None; 8];
@@ -116,11 +107,8 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             let distance = targets::distance(at, node.position);
             node.walked = walked + distance;
             let tentative = cost + distance + node.malus;
-            if node.walked >= self.limits.length {
-                if node.heap_index.is_none() {
-                    scratch.too_long.push(neighbour);
-                }
-            } else if (node.heap_index.is_none() || tentative < node.g)
+            if node.walked < self.limits.length
+                && (node.heap_index.is_none() || tentative < node.g)
                 && self.evaluator.region.contains(node.position)
             {
                 node.previous = Some(id);
@@ -139,11 +127,9 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
 
     fn partial_status(&self) -> PathStatus {
         let scratch = &self.evaluator.scratch;
-        let left_out = |id: &NodeId| scratch.node(*id).is_some_and(|node| !node.closed);
-        if self.reach_of_search == ReachOfSearch::Cut
-            || !scratch.open.is_empty()
-            || scratch.too_long.iter().any(left_out)
-        {
+        let length = self.limits.length;
+        let left_out = |node: &Node| !node.closed && node.walked >= length;
+        if length <= 0.0 || !scratch.open.is_empty() || scratch.nodes.iter().any(left_out) {
             PathStatus::SearchLimit
         } else {
             PathStatus::NoWay
