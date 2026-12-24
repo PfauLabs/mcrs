@@ -3,9 +3,7 @@ use bevy_ecs::prelude::*;
 use mcrs_command_reader::{BoolArgument, IntegerArgument};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{
-    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};

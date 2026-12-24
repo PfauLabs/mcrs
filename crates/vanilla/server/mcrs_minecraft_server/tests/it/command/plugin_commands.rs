@@ -12,8 +12,8 @@ use mcrs_minecraft_command::{CommandLevel, WireArgument};
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_context::{CommandResult, CommandSet, Modified, ModifyResult};
 use mcrs_minecraft_command_effects::{
-    Ask, CommandOutput, CommandTreeBuilder, Custom, CustomArgument, Feedback, Input,
-    NodeCall as Call, Refusal, Suggested, SuggestionChoice, Target, Token, TypeNode,
+    Ask, Call, CommandOutput, CommandTreeBuilder, Custom, CustomArgument, Feedback, Input, Refusal,
+    Suggested, SuggestionChoice, Target, Token, TypeNode,
 };
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};

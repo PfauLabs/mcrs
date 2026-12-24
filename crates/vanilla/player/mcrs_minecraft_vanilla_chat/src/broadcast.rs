@@ -5,7 +5,7 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument_vanilla::{MessageArgument, MessageText};
 use mcrs_minecraft_command_context::{CommandResult, Invocation};
-use mcrs_minecraft_command_effects::{CommandOutput, EffectQueue, Input, NodeCall as Call};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Input};
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_vanilla_command_set::{

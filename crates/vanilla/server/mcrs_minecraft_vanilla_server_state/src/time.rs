@@ -5,7 +5,7 @@ use mcrs_minecraft_command::{CommandLevel, identifier_matches};
 use mcrs_minecraft_command_argument::{ResourceArgument, ResourceLocationArgument, TimeArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
-    Ask, CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Optional,
+    Ask, Call, CommandOutput, EffectQueue, Feedback, Input, Optional,
 };
 use mcrs_minecraft_command_registry::DimensionClock;
 use mcrs_minecraft_engine_bus::{EditClock, GameTime};

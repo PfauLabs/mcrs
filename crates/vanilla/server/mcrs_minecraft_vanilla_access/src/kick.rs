@@ -5,7 +5,7 @@ use mcrs_minecraft_command_argument_vanilla::{
     EntityArgument, MessageArgument, MessageText, Selector,
 };
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{CommandOutput, Feedback, Input, NodeCall as Call};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_bus::{DisconnectCause, disconnect};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{

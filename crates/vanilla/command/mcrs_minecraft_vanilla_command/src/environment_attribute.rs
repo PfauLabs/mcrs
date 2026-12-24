@@ -3,7 +3,7 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{CommandOutput, Feedback, NodeCall as Call};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback};
 use mcrs_minecraft_dimension_environment::attribute_trace::{AttributeTrace, TraceRow};
 use mcrs_minecraft_dimension_environment::environment::{DimensionAttributes, EnvironmentContext};
 use mcrs_minecraft_environment::WorldClocks;

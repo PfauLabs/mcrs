@@ -19,9 +19,7 @@ use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, Coordinates, RotationArgument, RotationValue, SwizzleArgument, Vec3Argument,
     align, block_floor, rotation_toward,
 };
-use mcrs_minecraft_command_effects::{
-    CommandOutput, Feedback, Input, NodeCall as Call, Path, Target,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input, Path, Target};
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_channel::SourceState;

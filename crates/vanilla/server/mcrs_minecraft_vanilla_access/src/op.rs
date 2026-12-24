@@ -4,9 +4,7 @@ use mcrs_command_reader::StringValue;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets};
-use mcrs_minecraft_command_effects::{
-    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_engine_channel::edit_ops;
 use mcrs_minecraft_engine_shared::{EditOps, OpList, OpListEntry};
 use mcrs_minecraft_profile::offline_player_uuid;

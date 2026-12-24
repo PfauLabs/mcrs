@@ -13,7 +13,7 @@ mod path;
 mod worlds;
 
 pub use app_commands::AppCommandsExt;
-pub use ask::{Ask, Call as NodeCall, Candidate, SourceRequest, Suggested, TextForm};
+pub use ask::{Ask, Call, Candidate, SourceRequest, Suggested, TextForm};
 pub use command_outbox::{CommandOutbox, deliver_outbox};
 pub use command_output::{CommandAnswer, CommandOutput, Feedback};
 pub use command_tree_builder::{CommandTreeBuilder, CommandTreeError, TreeFault};

@@ -7,7 +7,7 @@ use mcrs_command_syntax::{ErrorKind, LibraryError};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_context::{CommandResult, CommandTargets};
 use mcrs_minecraft_command_effects::{
-    AppCommandsExt, CommandOutput, EffectQueue, Feedback, NodeCall, Worlds,
+    AppCommandsExt, Call, CommandOutput, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_command_engine::{CommandEvent, CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::CommandNodeKind;
@@ -75,7 +75,7 @@ fn add_echo(app: &mut bevy_app::App, name: &str) {
     });
 }
 
-fn run_echo(call: NodeCall<i32>, mut feedback: CommandOutput) -> CommandResult {
+fn run_echo(call: Call<i32>, mut feedback: CommandOutput) -> CommandResult {
     let times = call.input;
     feedback.success(
         call.invocation,
@@ -1690,7 +1690,7 @@ fn mark(worlds: &mut Worlds, Mark(player): Mark) {
 }
 
 fn bounce(
-    call: NodeCall,
+    call: Call,
     context: VanillaContext,
     mut output: CommandOutput,
     mut teleports: ResMut<EffectQueue<TeleportPlayer>>,

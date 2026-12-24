@@ -7,7 +7,7 @@ use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_effects::{
-    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Optional, Worlds,
+    Call, CommandOutput, EffectQueue, Feedback, Input, Optional, Worlds,
 };
 use mcrs_minecraft_engine_mob_effect::{EffectAction, EffectEdit};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

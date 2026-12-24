@@ -9,7 +9,7 @@ use mcrs_minecraft_command_coordinate::{
     Coordinates, RotationArgument, RotationValue, Vec3Argument,
 };
 use mcrs_minecraft_command_effects::{
-    AtArgument, CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
+    AtArgument, Call, CommandOutput, EffectQueue, Feedback, Input, Worlds,
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
