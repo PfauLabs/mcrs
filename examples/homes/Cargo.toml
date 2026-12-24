@@ -1,0 +1,37 @@
+[package]
+name = "mcrs_minecraft_homes"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "mcrs_minecraft_homes"
+path = "src/main.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+async-fs.workspace = true
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+bevy_log.workspace = true
+glam.workspace = true
+mcrs_atomic_file.workspace = true
+mcrs_command_reader.workspace = true
+mcrs_minecraft_command.workspace = true
+mcrs_minecraft_command_argument.workspace = true
+mcrs_minecraft_command_context.workspace = true
+mcrs_minecraft_command_effects.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_server.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_server.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_vanilla_command_set.workspace = true
+tokio.workspace = true
