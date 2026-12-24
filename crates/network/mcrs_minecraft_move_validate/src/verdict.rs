@@ -1,15 +1,8 @@
-use mcrs_minecraft_move_report::Serverbound;
+use crate::Disconnect;
 
-use crate::{Disconnect, Reports};
-
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    Pass(Checked),
+    Forward,
+    Drop,
     Disconnect(Disconnect),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Checked {
-    pub packet: Serverbound,
-    pub reports: Reports,
 }

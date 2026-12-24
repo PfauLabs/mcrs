@@ -18,6 +18,7 @@ use mcrs_minecraft_client_chat::DebugFeedback;
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_menu::{CursorGrab, grab};
 use mcrs_minecraft_gui_primitives::draw_centered_text;
@@ -55,6 +56,10 @@ const ICON_ITEMS: [Item; ICONS.len()] = [
     Item::BuriedTreasureMap,
     Item::EnderEye,
 ];
+const WINDOW: IVec2 = IVec2::new(125, 75);
+const WINDOW_REGION: &str = "container/gamemode_switcher";
+const SLOT_SPRITE: &str = "gamemode_switcher/slot";
+const SELECTION_SPRITE: &str = "gamemode_switcher/selection";
 const SLOT_SIZE: i32 = 26;
 const ICON_INSET: i32 = 5;
 const SLOT_AREA_PADDED: i32 = 31;
@@ -118,6 +123,12 @@ impl Plugin for GameModeSwitcherPlugin {
         let mut keys = app.world_mut().get_resource_or_init::<DebugChordKeys>();
         keys.register(SWITCH);
         keys.register(SPECTATE);
+        let mut requests = app.world_mut().get_resource_or_init::<StitchRequests>();
+        requests.extend([StitchRequest::Background {
+            region: WINDOW_REGION,
+            extent: WINDOW.as_uvec2(),
+        }]);
+        requests.extend([SLOT_SPRITE, SELECTION_SPRITE]);
         app.add_message::<DebugFeedback>()
             .init_resource::<SwitcherText>()
             .add_observer(despawn_without_entry::<GameModeSwitcher>)
@@ -305,8 +316,8 @@ fn draw_switcher(
     let mut out = layer.redraw();
     out.push(sprite(
         IVec2::new(cx - 62, cy - SLOT_AREA_PADDED - 27),
-        IVec2::new(125, 75),
-        "container/gamemode_switcher",
+        WINDOW,
+        WINDOW_REGION,
     ));
     let name = text
         .names
@@ -320,17 +331,9 @@ fn draw_switcher(
             cx - ALL_SLOTS_WIDTH / 2 + index as i32 * SLOT_AREA_PADDED,
             cy - SLOT_AREA_PADDED,
         );
-        layer.push(sprite(
-            at,
-            IVec2::splat(SLOT_SIZE),
-            "gamemode_switcher/slot",
-        ));
+        layer.push(sprite(at, IVec2::splat(SLOT_SIZE), SLOT_SPRITE));
         if mode == selected {
-            layer.push(sprite(
-                at,
-                IVec2::splat(SLOT_SIZE),
-                "gamemode_switcher/selection",
-            ));
+            layer.push(sprite(at, IVec2::splat(SLOT_SIZE), SELECTION_SPRITE));
         }
         if let Some(stack) = stack {
             icons.draw_stack(layer, at + ICON_INSET, stack, Overlays::None);

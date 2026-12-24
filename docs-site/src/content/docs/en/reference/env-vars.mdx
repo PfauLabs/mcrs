@@ -117,6 +117,6 @@ The MCP launcher's client workflow is described in [Automate the client](/docs/e
 | `MCRS_BIN` | [`mob-bench/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/mob-bench/run.sh) | Path to the `mcrs` binary. The bench sets the server variables itself. |
 | `MCRS_VANILLA_SERVER` | [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh) | Address of a vanilla server that the script gives to the `mcrs` join test. |
 | `MCRS_DRAW_ONLY`, `MCRS_GPU_HOT`, `MCRS_SPLIT_DRAW` | `stress_field` example of entity render | Draw only `full_rigs` or `impostors`, GPU hold workgroups (default 16384), and split the draw in two passes. |
-| `MCRS_COMMIT_HASH` | build time of the network crate | Commit hash that the server reports. The crate reads it with `option_env!` when it is built, so the value at run time does not matter. |
+| `MCRS_COMMIT_HASH` | build of the server binary and of the network crate | Commit hash that the build reports; the value at run time does not matter. The brand of the server ends with its first 7 characters, for example `PfauLabs/mcrs@0.6.0+0123456`. Without the variable the server binary takes the hash from git, and leaves it out when the commit has the tag of the release, such as `v0.6.0`. An empty value always leaves the hash out. |
 
 [^82]: <Status issue={82} /> Tracks online mode: encryption and session authentication.

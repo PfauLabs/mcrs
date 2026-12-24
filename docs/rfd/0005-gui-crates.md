@@ -421,7 +421,9 @@ backgrounds from `menu_geometry`. The new design:
 - `gui_container` registers the container backgrounds. `menu_background` moves to
   `gui_container` and keeps only the containers.
 - `gui_creative` registers the tab sprites, the scroller sprites and the creative backgrounds.
-- The atlas keeps its list of generic GUI sprites, for example the widgets and the glint.
+- The plugin of each HUD element and the plugin of the chat register the sprites that they draw.
+- The atlas keeps only `GuiSpriteId`, `GuiTextureId` and the glint. `StitchRequests` is the only
+  way to add another texture.
 - `gui_atlas` loses its edges to `menu_geometry` and `menu_key`.
 
 **The model crate.** The atlas uses `ResourceSet`, `decode_png`, `missing_pixels` and
@@ -1353,7 +1355,7 @@ The step is done.
   the atlas load. It does not depend on `bevy_render`. `GuiImages` has no extract derive.
   `GuiPlugin` holds the extract of `GuiImages` and adds its `ExtractResourcePlugin`. The texture
   types come from `wgpu-types`. Step 8 gives that extract to `GuiRenderPlugin`.
-- The atlas also makes these names public: `build_gui_atlas`, `BLANK`, `GUI_TEXTURES`, `Border`,
+- The atlas also makes these names public: `build_gui_atlas`, `BLANK`, `Border`,
   `background_region` and the accessors of `GuiAtlasLayout`, `GuiSprite` and `GuiImages`.
 - `mcrs_minecraft_gui_scene` holds the size, the pointer, the layers, the quads, the phases, the
   fade, the generic draw gates and the state of the F3 chord. `GuiScenePlugin` has the field

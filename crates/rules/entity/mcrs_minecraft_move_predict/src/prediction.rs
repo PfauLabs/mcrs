@@ -6,11 +6,11 @@ use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::BlockOverlay;
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_player_tick::Observation;
@@ -38,12 +38,7 @@ use crate::kept_changes::KeptChanges;
 use crate::rollback::Edit;
 use crate::rollback::Rollback;
 
-const KEPT_FROM_CLIENT: Relative = Relative::X
-    .union(Relative::Y)
-    .union(Relative::Z)
-    .union(Relative::VELOCITY_X)
-    .union(Relative::VELOCITY_Y)
-    .union(Relative::VELOCITY_Z);
+const KEPT_FROM_CLIENT: RelativeFlags = RelativeFlags::POSITION.union(RelativeFlags::VELOCITY);
 
 #[derive(Clone, Debug)]
 pub struct Prediction {
@@ -443,7 +438,7 @@ impl Prediction {
             velocity: state.body.velocity,
             yaw: 0.0,
             pitch: 0.0,
-            relative: Relative::YAW | Relative::PITCH,
+            relative: RelativeFlags::ROTATION,
         };
         self.pending = Some(correction);
         self.records.clear();

@@ -14,7 +14,7 @@ use mcrs_minecraft_client_chat::{Chat, ChatOptions};
 use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_font::{ClientLanguage, Font, Hover, Span, SpanEvents, Wrap, text_spans, wrap};
-use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_atlas::{GuiAtlasLayout, StitchRequests};
 use mcrs_minecraft_gui_hud::{HudVisibility, hud_hidden};
 use mcrs_minecraft_gui_menu_draw::{EditBoxRun, draw_edit_box_part};
 use mcrs_minecraft_gui_primitives::Tooltip;
@@ -61,7 +61,7 @@ pub(crate) struct ChatPointer<'a> {
     pub at: IVec2,
     pub language: &'a ClientLanguage,
     pub tooltip: &'a mut Tooltip,
-    pub icon: IVec2,
+    pub atlas: &'a GuiAtlasLayout,
 }
 
 impl ChatPointer<'_> {
@@ -147,7 +147,8 @@ pub(crate) fn chat_lines<'c>(
         }
         if tag.has_icon() && line.last {
             let left = origin.x + font.width(&line.content) + 4;
-            let icon = IRect::new(left, origin.y - 1, left + pointer.icon.x, origin.y + 9);
+            let size = pointer.atlas.region(MODIFIED_ICON).size();
+            let icon = IRect::new(left, origin.y - 1, left + size.x, origin.y + 9);
             let over = icon.contains(pointer.at);
             if over {
                 pointer.tag_tooltip(tag, font);
@@ -155,7 +156,7 @@ pub(crate) fn chat_lines<'c>(
             if over || hovered_message == Some(message) {
                 out.push(mcrs_minecraft_gui_scene::sprite(
                     icon.min,
-                    pointer.icon,
+                    size,
                     MODIFIED_ICON,
                 ));
             }
@@ -314,7 +315,7 @@ pub(crate) fn draw(
         at: mouse,
         language: &language,
         tooltip: &mut *tooltip,
-        icon: atlas.chat_modified().size(),
+        atlas: &atlas,
     });
     let hovered = chat_lines(
         size,
@@ -412,6 +413,9 @@ pub struct ChatDrawPlugin;
 impl Plugin for ChatDrawPlugin {
     fn build(&self, app: &mut App) {
         app.world_mut().spawn(ChatLayer);
+        app.world_mut()
+            .get_resource_or_init::<StitchRequests>()
+            .extend([MODIFIED_ICON]);
         app.add_systems(
             PostUpdate,
             draw.in_set(GuiPhase::Draw).run_if(

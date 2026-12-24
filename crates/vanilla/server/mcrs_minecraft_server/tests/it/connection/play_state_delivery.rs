@@ -77,7 +77,7 @@ fn play_login_targets_host_anchor() {
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::Joining(dim_label), 0),
+            SessionPlacement::new(Place::Joining(dim_label)),
         ));
 
     {

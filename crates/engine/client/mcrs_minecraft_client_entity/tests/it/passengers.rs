@@ -3,14 +3,13 @@ use bevy_ecs::relationship::RelationshipTarget;
 use glam::DVec3;
 use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRemoveEntities, ClientboundSetPassengers, ClientboundTeleportEntity,
 };
@@ -227,7 +226,7 @@ fn teleport(id: i32, position: DVec3) -> ClientboundTeleportEntity {
             yaw: 90.0,
             pitch: 20.0,
         },
-        relatives: PositionFlags::default(),
+        relatives: RelativeFlags::default(),
         on_ground: false,
     }
 }

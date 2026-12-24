@@ -18,7 +18,6 @@ use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKi
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
@@ -36,7 +35,7 @@ use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column;
-use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, own_bodies};
+use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, own_decoded};
 
 const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
 
@@ -120,9 +119,8 @@ impl Arena {
 }
 
 fn air_updates(packets: &[PacketPayload]) -> Vec<i32> {
-    own_bodies::<ClientboundSetEntityData>(packets)
-        .filter_map(|mut body| {
-            let data = ClientboundSetEntityData::decode(&mut body).unwrap();
+    own_decoded::<ClientboundSetEntityData>(packets)
+        .filter_map(|data| {
             data.metadata.0.iter().find_map(|entry| {
                 (entry.index == AIR_SUPPLY).then_some(match entry.value {
                     MetaDataValue::VarInt(value) => value.0,

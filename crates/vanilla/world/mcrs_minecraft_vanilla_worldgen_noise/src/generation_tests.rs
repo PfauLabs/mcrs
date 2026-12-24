@@ -31,7 +31,7 @@ use std::sync::Arc;
 fn stored(answer: GenerationAnswer) -> Option<StoredColumn> {
     match answer.outcome {
         GenerationOutcome::Generated(stored) => Some(*stored),
-        GenerationOutcome::Missing | GenerationOutcome::Failed => None,
+        GenerationOutcome::Abandoned | GenerationOutcome::Failed => None,
     }
 }
 
@@ -645,7 +645,7 @@ fn a_column_that_left_every_view_is_abandoned() {
     block_on(link.answered());
     let abandoned: Vec<ColumnPos> = link
         .outputs()
-        .filter(|answer| matches!(answer.outcome, GenerationOutcome::Missing))
+        .filter(|answer| matches!(answer.outcome, GenerationOutcome::Abandoned))
         .map(|answer| answer.column)
         .collect();
     assert_eq!(abandoned, [stale], "a stale column is dropped");
@@ -775,7 +775,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
                 );
                 match answer.outcome {
                     GenerationOutcome::Generated(_) => generated = true,
-                    GenerationOutcome::Missing | GenerationOutcome::Failed => {
+                    GenerationOutcome::Abandoned | GenerationOutcome::Failed => {
                         panic!("{centers:?}, step {step}: the pinned column was given up")
                     }
                 }
@@ -911,7 +911,7 @@ fn a_column_that_fails_after_a_neighbour_merged_is_generated_after_its_retry() {
     for step in 0..2_000 {
         answered.extend(end.step(&mut stage).map(|answer| match answer.outcome {
             GenerationOutcome::Generated(_) => Ok(answer.column),
-            GenerationOutcome::Missing | GenerationOutcome::Failed => Err(answer.column),
+            GenerationOutcome::Abandoned | GenerationOutcome::Failed => Err(answer.column),
         }));
         if failed.is_none()
             && let Some(col) = wanted
@@ -1394,7 +1394,7 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], config: Scheduler
                 let column = answer.column;
                 match answer.outcome {
                     GenerationOutcome::Failed => failed.push((at, column)),
-                    GenerationOutcome::Missing => {}
+                    GenerationOutcome::Abandoned => {}
                     GenerationOutcome::Generated(stored) => {
                         *answers.entry(column).or_default() += 1;
                         let references: BTreeMap<String, BTreeSet<ColumnPos>> = stored

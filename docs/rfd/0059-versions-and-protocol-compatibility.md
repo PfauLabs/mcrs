@@ -296,6 +296,7 @@ today:
 | id of the session clock | 774 | queue, `registry_data` | writer, `set_time` | the clock with the id 0 sets the day time; the key order of the server hides it |
 | keys of three synchronized registries | 774 | queue, `registry_data` | reader, `set_creative_mode_slot` | a holder by key is malformed, and the session closes |
 | game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | correct: the fact is `SessionState::spectator` |
+| last teleport | 776 | queue, `player_position` | reader, `accept_teleportation` and `move_player_pos_rot` | correct: the fact is `SessionState::teleport`. A newer teleport can replace it between the two packets, so each read compares the id |
 
 The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
 connection does. They show each result of the table.
@@ -374,10 +375,11 @@ this design accepts the difference.
 - **Path.** The fact moves on the switch channel of the reader, which is the only path from the
   connection to the reader task. The connection holds its sender: `inbound_switch` before
   `finish_login`, then `play_switch`. The queue copy is in the same connection.
-- **Value.** The facts for the reader copy are the registry keys in `RegistryFacts` and the spectator
-  mode in `SessionState`. Each has its own version. When one of the versions changes, the core encodes
-  both as one pair with the same codec as rule 1. The fact moves as owned `Bytes`, so
-  no state is shared.
+- **Value.** The facts for the reader copy are the registry keys in `RegistryFacts`, and the spectator
+  mode and the last teleport in `SessionState`. Each has its own version. When a version changes, the
+  core encodes one message with the codec of rule 1. Each fact is an optional field of that message,
+  and only a changed fact is present. Thus a teleport does not send the registry keys again. The
+  message moves as owned `Bytes`, so no state is shared.
 - **Trait change.** `FrameTransform` gets two methods with default bodies:
   - `take_inbound_fact(&mut self) -> Option<Bytes>`. The queue copy returns the encoded facts
     when their version changed since the last call. The default returns `None`.
@@ -398,6 +400,9 @@ before it receives the packet can get the new fact. Results:
 
 - **Registry keys.** The client sends `set_creative_mode_slot` only in the play phase, after it
   receives `finish_configuration`. The facts come before that packet, so no frame sees old keys.
+- **Teleport.** An accept of an older teleport can see the newer one. The rule compares the id, so
+  it does not use the destination of another teleport. The hop then writes the accept of the older id
+  with the values of the client, and the server ignores it.
 - **Game mode.** An attack that the client sends between the append and the receipt of the new game
   mode is translated with the new game mode. A server of 1.21.11 uses its own game mode when it
   handles the attack, so the result is the same.

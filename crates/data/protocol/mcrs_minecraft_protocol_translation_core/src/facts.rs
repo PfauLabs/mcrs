@@ -4,9 +4,12 @@ use std::io::Write;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, Error, VarInt};
 
 use crate::records::seal;
@@ -45,26 +48,30 @@ impl<T> Tracked<T> {
         if self.is_published() {
             return None;
         }
-        Some(self.mark_published())
+        self.published = self.version;
+        Some(&self.value)
     }
 
-    pub(crate) fn mark_published(&mut self) -> &T {
-        self.published = self.version;
-        &self.value
+    pub(crate) fn receive(&mut self, changed: Option<T>) {
+        if let Some(value) = changed {
+            self.value = value;
+        }
     }
 }
 
 impl<T: for<'a> Decode<'a>> Tracked<T> {
     pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let mut input = body;
-        self.decode_from(&mut input)?;
-        finish(input)
-    }
-
-    pub(crate) fn decode_from(&mut self, input: &mut &[u8]) -> Result<(), TranslateError> {
-        self.value = T::decode(input).map_err(|_| TranslateError::Internal)?;
+        self.value = decode_whole(body).map_err(|_| TranslateError::Internal)?;
         Ok(())
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Teleport {
+    pub id: VarInt,
+    pub position: DVec3,
+    pub look: Look,
+    pub flags: RelativeFlags,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,20 +145,30 @@ impl Tracked<WriterFacts> {
     }
 }
 
-pub(crate) fn finish(input: &[u8]) -> Result<(), TranslateError> {
-    if input.is_empty() {
-        Ok(())
-    } else {
-        Err(TranslateError::Internal)
-    }
-}
-
 const HOLDER_ID_RANGE: &str = "a holder id is out of the VarInt range";
 
 fn id(value: u32) -> mcrs_minecraft_protocol::Result<VarInt> {
     i32::try_from(value)
         .map(VarInt)
         .map_err(|_| Error::invalid(HOLDER_ID_RANGE))
+}
+
+impl Encode for Teleport {
+    fn encode(&self, w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
+        (self.id, self.position, self.look, self.flags).encode(w)
+    }
+}
+
+impl Decode<'_> for Teleport {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
+        let (id, position, look, flags) = Decode::decode(r)?;
+        Ok(Self {
+            id,
+            position,
+            look,
+            flags,
+        })
+    }
 }
 
 impl Encode for HolderId {

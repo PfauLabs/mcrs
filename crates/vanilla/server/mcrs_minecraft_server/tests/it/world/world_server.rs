@@ -10,19 +10,21 @@ use bevy_math::DVec3;
 use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_block::DimensionBlockRules;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
 use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
 use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::connection::configuration_registries::assets;
 
@@ -133,6 +135,17 @@ pub fn dimension_of(world: &mut World) -> Entity {
         .query_filtered::<Entity, With<Dimension>>()
         .single(world)
         .expect("the dimension entity")
+}
+
+pub fn place_block_entity(world: &mut World, entry: GeneratedBlockEntity) {
+    let pos = entry.position();
+    let dimension = dimension_of(world);
+    let section = world
+        .get::<SectionIndex>(dimension)
+        .and_then(|index| index.get(SectionPos::from(pos)))
+        .unwrap_or_else(|| panic!("the section of {pos:?} is loaded"));
+    spawn_block_entities(world.commands(), section, [entry]);
+    world.flush();
 }
 
 pub fn spawn_viewer(

@@ -8,7 +8,9 @@ use mcrs_minecraft_engine_damage::{DamageSet, Health, HurtTimers, player_max_hea
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -36,38 +38,78 @@ const BLINK_DECREASE_TICKS: u64 = 20;
 const BLINK_INCREASE_TICKS: u64 = 10;
 const BLINK_PERIOD: u64 = 3;
 const OLD_HEALTH_REFRESH_MS: u64 = 1000;
+const REGENERATION_PERIOD_OFFSET: f32 = 5.0;
+const REGENERATION_LIFT: i32 = 2;
 
-type FillTable = [[[[&'static str; 2]; 2]; 2]; 2];
+type FillTable = [[[[&'static str; 2]; 2]; 2]; 4];
 
 const FILLS: FillTable = [
     [
         [
-            ["hud/heart/full", "hud/heart/full_blinking"],
-            ["hud/heart/half", "hud/heart/half_blinking"],
+            ["hud/heart/full", "hud/heart/half"],
+            ["hud/heart/full_blinking", "hud/heart/half_blinking"],
         ],
         [
+            ["hud/heart/hardcore_full", "hud/heart/hardcore_half"],
             [
-                "hud/heart/hardcore_full",
                 "hud/heart/hardcore_full_blinking",
-            ],
-            [
-                "hud/heart/hardcore_half",
                 "hud/heart/hardcore_half_blinking",
             ],
         ],
     ],
     [
         [
-            ["hud/heart/frozen_full", "hud/heart/frozen_full_blinking"],
-            ["hud/heart/frozen_half", "hud/heart/frozen_half_blinking"],
+            ["hud/heart/poisoned_full", "hud/heart/poisoned_half"],
+            [
+                "hud/heart/poisoned_full_blinking",
+                "hud/heart/poisoned_half_blinking",
+            ],
+        ],
+        [
+            [
+                "hud/heart/poisoned_hardcore_full",
+                "hud/heart/poisoned_hardcore_half",
+            ],
+            [
+                "hud/heart/poisoned_hardcore_full_blinking",
+                "hud/heart/poisoned_hardcore_half_blinking",
+            ],
+        ],
+    ],
+    [
+        [
+            ["hud/heart/withered_full", "hud/heart/withered_half"],
+            [
+                "hud/heart/withered_full_blinking",
+                "hud/heart/withered_half_blinking",
+            ],
+        ],
+        [
+            [
+                "hud/heart/withered_hardcore_full",
+                "hud/heart/withered_hardcore_half",
+            ],
+            [
+                "hud/heart/withered_hardcore_full_blinking",
+                "hud/heart/withered_hardcore_half_blinking",
+            ],
+        ],
+    ],
+    [
+        [
+            ["hud/heart/frozen_full", "hud/heart/frozen_half"],
+            [
+                "hud/heart/frozen_full_blinking",
+                "hud/heart/frozen_half_blinking",
+            ],
         ],
         [
             [
                 "hud/heart/frozen_hardcore_full",
-                "hud/heart/frozen_hardcore_full_blinking",
+                "hud/heart/frozen_hardcore_half",
             ],
             [
-                "hud/heart/frozen_hardcore_half",
+                "hud/heart/frozen_hardcore_full_blinking",
                 "hud/heart/frozen_hardcore_half_blinking",
             ],
         ],
@@ -90,6 +132,15 @@ const ABSORBING: [[&str; 2]; 2] = [
     ],
 ];
 
+const FOOD: [[&str; 3]; 2] = [
+    ["hud/food_empty", "hud/food_full", "hud/food_half"],
+    [
+        "hud/food_empty_hunger",
+        "hud/food_full_hunger",
+        "hud/food_half_hunger",
+    ],
+];
+
 pub struct HealthHudPlugin;
 
 impl Plugin for HealthHudPlugin {
@@ -102,7 +153,7 @@ impl Plugin for HealthHudPlugin {
         app.world_mut().spawn(HealthLayer);
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
-            .extend(heart_stitch_requests());
+            .extend(hud_sprites());
         app.add_systems(
             FixedUpdate,
             tick_health_hud
@@ -119,14 +170,10 @@ impl Plugin for HealthHudPlugin {
                         resource_changed::<GuiTick>
                             .and_then(on_message::<BlinkStarted>.or_else(old_health_due)),
                     )
-                    .before(draw_health_hud),
-                draw_health_hud
+                    .before(project_survival_bars),
+                project_survival_bars
                     .run_if(
-                        resource_changed::<GuiTick>
-                            .and_then(hearts_animating)
-                            .or_else(layer_stale::<HealthLayer>())
-                            .or_else(heart_kind_changed)
-                            .or_else(redraws_on::<(HidesHud,)>)
+                        redraws_on::<(HidesHud,)>
                             .or_else(resource_exists_and_changed::<HudVisibility>)
                             .or_else(resource_exists_and_changed::<BlinkEnd>)
                             .or_else(resource_exists_and_changed::<OldHealth>)
@@ -139,6 +186,8 @@ impl Plugin for HealthHudPlugin {
                                         Changed<FoodLevel>,
                                         Changed<Attributes>,
                                         Changed<HardcoreMode>,
+                                        Changed<SyncedData>,
+                                        Changed<ActiveEffects>,
                                     )>,
                                 )>,
                             )
@@ -147,7 +196,21 @@ impl Plugin for HealthHudPlugin {
                             .or_else(any_component_removed::<Health>)
                             .or_else(any_component_removed::<FoodLevel>)
                             .or_else(any_component_removed::<Attributes>)
-                            .or_else(any_component_removed::<HardcoreMode>),
+                            .or_else(any_component_removed::<HardcoreMode>)
+                            .or_else(any_component_removed::<SyncedData>)
+                            .or_else(any_component_removed::<ActiveEffects>),
+                    )
+                    .before(project_bars_frame),
+                project_bars_frame
+                    .run_if(
+                        resource_changed::<GuiTick>
+                            .or_else(any_match_filter::<Changed<SurvivalBars>>),
+                    )
+                    .before(draw_health_hud),
+                draw_health_hud
+                    .run_if(
+                        layer_stale::<HealthLayer>()
+                            .or_else(redraws_on::<(SurvivalBars, BarsFrame)>),
                     )
                     .in_set(GuiPhase::Draw),
             ),
@@ -156,20 +219,58 @@ impl Plugin for HealthHudPlugin {
 }
 
 #[derive(Component, Default)]
-#[require(GuiLayer = GuiLayer::new(GuiBand::Hud, 0), LastDraw)]
+#[require(GuiLayer = GuiLayer::new(GuiBand::Hud, 0), SurvivalBars, BarsFrame)]
 pub struct HealthLayer;
 
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+enum SurvivalBars {
+    #[default]
+    Hidden,
+    Shown(Bars),
+}
+
+impl SurvivalBars {
+    fn frame(&self, tick: u64) -> BarsFrame {
+        match self {
+            Self::Hidden => BarsFrame::default(),
+            Self::Shown(bars) => bars.frame(tick),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Bars {
+    hearts: Hearts,
+    food: Food,
+}
+
+impl Bars {
+    fn frame(&self, tick: u64) -> BarsFrame {
+        BarsFrame {
+            hearts: self.hearts.frame(tick),
+            food_shake: self.food.shakes(tick).then_some(tick),
+        }
+    }
+}
+
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct LastDraw {
-    motion: Motion,
-    kind: HeartKind,
+struct BarsFrame {
+    hearts: HeartsFrame,
+    food_shake: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Motion {
-    #[default]
-    Still,
-    Moving,
+struct HeartsFrame {
+    blinking: BlinkForm,
+    lifted: Option<i32>,
+    shake: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct HudEffects {
+    kind: HeartKind,
+    regeneration: Regeneration,
+    food: FoodKind,
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -204,6 +305,8 @@ fn blink_length(health: i32, ticked_health: i32, hurt_cooldown: u8) -> Option<u6
 enum HeartKind {
     #[default]
     Normal,
+    Poisoned,
+    Withered,
     Frozen,
 }
 
@@ -220,21 +323,100 @@ enum BlinkForm {
     Blinking,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Hearts {
-    health: f32,
-    max_health: f32,
-    absorption: f32,
-    old_health: i32,
-    hardcore: HardcoreMode,
-    kind: HeartKind,
-    blinking: BlinkForm,
-    tick: u64,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Regeneration {
+    #[default]
+    Off,
+    On,
 }
 
-fn of_kind([normal, frozen]: FillTable, kind: HeartKind) -> [[[&'static str; 2]; 2]; 2] {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum FoodKind {
+    #[default]
+    Normal,
+    Hunger,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Hearts {
+    health: i32,
+    max_health: f32,
+    absorption: i32,
+    old_health: i32,
+    blink_end: u64,
+    hardcore: HardcoreMode,
+    kind: HeartKind,
+    regeneration: Regeneration,
+}
+
+impl Hearts {
+    fn health_limit(&self) -> f32 {
+        self.max_health
+            .clamp(0.0, max_health_limit())
+            .max(self.old_health.max(self.health) as f32)
+    }
+
+    fn health_hearts(&self) -> i32 {
+        (self.health_limit() / 2.0).ceil() as i32
+    }
+
+    fn lifted(&self, tick: u64) -> Option<i32> {
+        if self.regeneration == Regeneration::Off {
+            return None;
+        }
+        let period = (self.health_limit() + REGENERATION_PERIOD_OFFSET).ceil() as u64;
+        i32::try_from(tick % period)
+            .ok()
+            .filter(|&index| index < self.health_hearts())
+    }
+
+    fn frame(&self, tick: u64) -> HeartsFrame {
+        HeartsFrame {
+            blinking: blink_phase(tick, self.blink_end),
+            lifted: self.lifted(tick),
+            shake: shakes(self.health, self.absorption).then_some(tick),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Saturation {
+    Empty,
+    Left,
+}
+
+impl Saturation {
+    fn of(saturation: f32) -> Self {
+        if saturation <= 0.0 {
+            Self::Empty
+        } else {
+            Self::Left
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Food {
+    points: i32,
+    saturation: Saturation,
+    kind: FoodKind,
+}
+
+impl Food {
+    fn shakes(&self, tick: u64) -> bool {
+        let period = (3 * u64::from(self.points.max(0).cast_unsigned())).saturating_add(1);
+        self.saturation == Saturation::Empty && tick.is_multiple_of(period)
+    }
+}
+
+fn of_kind(
+    [normal, poisoned, withered, frozen]: FillTable,
+    kind: HeartKind,
+) -> [[[&'static str; 2]; 2]; 2] {
     match kind {
         HeartKind::Normal => normal,
+        HeartKind::Poisoned => poisoned,
+        HeartKind::Withered => withered,
         HeartKind::Frozen => frozen,
     }
 }
@@ -246,7 +428,7 @@ fn of_hardcore<T>([off, on]: [T; 2], hardcore: HardcoreMode) -> T {
     }
 }
 
-fn of_shape<T>([full, half]: [T; 2], shape: HeartShape) -> T {
+fn of_shape([full, half]: [&'static str; 2], shape: HeartShape) -> &'static str {
     match shape {
         HeartShape::Full => full,
         HeartShape::Half => half,
@@ -260,26 +442,6 @@ fn of_form([plain, blinking]: [&'static str; 2], form: BlinkForm) -> &'static st
     }
 }
 
-fn fill_sprite(
-    kind: HeartKind,
-    hardcore: HardcoreMode,
-    shape: HeartShape,
-    form: BlinkForm,
-) -> &'static str {
-    of_form(
-        of_shape(of_hardcore(of_kind(FILLS, kind), hardcore), shape),
-        form,
-    )
-}
-
-fn container_sprite(hardcore: HardcoreMode, form: BlinkForm) -> &'static str {
-    of_form(of_hardcore(CONTAINERS, hardcore), form)
-}
-
-fn absorbing_sprite(hardcore: HardcoreMode, shape: HeartShape) -> &'static str {
-    of_shape(of_hardcore(ABSORBING, hardcore), shape)
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct HeartSprites {
     container: &'static str,
@@ -288,20 +450,22 @@ struct HeartSprites {
     absorbing: [&'static str; 2],
 }
 
-const SHAPES: [HeartShape; 2] = [HeartShape::Full, HeartShape::Half];
-
-fn heart_sprites(hearts: &Hearts) -> HeartSprites {
+fn heart_sprites(hearts: &Hearts, blinking: BlinkForm) -> HeartSprites {
     let hardcore = hearts.hardcore;
-    let fill = |form| SHAPES.map(|shape| fill_sprite(hearts.kind, hardcore, shape, form));
+    let [fill, blink] = of_hardcore(of_kind(FILLS, hearts.kind), hardcore);
     HeartSprites {
-        container: container_sprite(hardcore, hearts.blinking),
-        fill: fill(BlinkForm::Plain),
-        blink: fill(BlinkForm::Blinking),
-        absorbing: SHAPES.map(|shape| absorbing_sprite(hardcore, shape)),
+        container: of_form(of_hardcore(CONTAINERS, hardcore), blinking),
+        fill,
+        blink,
+        absorbing: if hearts.kind == HeartKind::Withered {
+            fill
+        } else {
+            of_hardcore(ABSORBING, hardcore)
+        },
     }
 }
 
-fn heart_stitch_requests() -> impl Iterator<Item = StitchRequest> {
+fn hud_sprites() -> impl Iterator<Item = &'static str> {
     FILLS
         .into_iter()
         .flatten()
@@ -309,14 +473,34 @@ fn heart_stitch_requests() -> impl Iterator<Item = StitchRequest> {
         .flatten()
         .chain(CONTAINERS.into_iter().flatten())
         .chain(ABSORBING.into_iter().flatten())
-        .map(|region| StitchRequest::Sprite { region })
+        .chain(FOOD.into_iter().flatten())
 }
 
-fn heart_kind(synced: Option<&SyncedData>) -> HeartKind {
-    if synced.is_some_and(SyncedData::is_fully_frozen) {
+fn hud_effects(synced: Option<&SyncedData>, effects: Option<&ActiveEffects>) -> HudEffects {
+    let has = |kind| effects.is_some_and(|effects| effects.contains(kind));
+    let kind = if has(MobEffect::Poison) {
+        HeartKind::Poisoned
+    } else if has(MobEffect::Wither) {
+        HeartKind::Withered
+    } else if synced.is_some_and(SyncedData::is_fully_frozen) {
         HeartKind::Frozen
     } else {
         HeartKind::Normal
+    };
+    let regeneration = if has(MobEffect::Regeneration) {
+        Regeneration::On
+    } else {
+        Regeneration::Off
+    };
+    let food = if has(MobEffect::Hunger) {
+        FoodKind::Hunger
+    } else {
+        FoodKind::Normal
+    };
+    HudEffects {
+        kind,
+        regeneration,
+        food,
     }
 }
 
@@ -353,23 +537,12 @@ fn tick_health_hud(
         return;
     };
     let health = ceil_health(health.state().health);
-    let Some(length) = blink_length(health, ticked.0, timers.state().damage_cooldown) else {
-        ticked.set_if_neq(TickedHealth(health));
-        return;
-    };
-    started.write(BlinkStarted);
-    blink_end.set_if_neq(BlinkEnd(ticks.0.saturating_add(length)));
+    let length = blink_length(health, ticked.0, timers.state().damage_cooldown);
     ticked.set_if_neq(TickedHealth(health));
-}
-
-fn heart_kind_changed(
-    player: Query<Option<&SyncedData>, With<LocalPlayer>>,
-    drawn: Query<&LastDraw, With<HealthLayer>>,
-) -> bool {
-    player.single().is_ok_and(|synced| {
-        let kind = heart_kind(synced);
-        drawn.iter().any(|last| last.kind != kind)
-    })
+    if let Some(length) = length {
+        started.write(BlinkStarted);
+        blink_end.set_if_neq(BlinkEnd(ticks.0.saturating_add(length)));
+    }
 }
 
 fn old_health_due(time: Res<Time<Real>>, refresh: Res<RefreshTime>) -> bool {
@@ -383,20 +556,17 @@ fn refresh_old_health(
     mut old: ResMut<OldHealth>,
     mut refresh: ResMut<RefreshTime>,
 ) {
-    let now_ms = gui_clock(&time);
-    let mut at_ms = refresh.at_ms;
-    if !started.is_empty() {
-        started.clear();
-        at_ms = now_ms;
-    }
-    if now_ms.saturating_sub(at_ms) > OLD_HEALTH_REFRESH_MS {
+    if started.is_empty() {
         old.set_if_neq(OldHealth(ticked.0));
-        at_ms = now_ms;
+    } else {
+        started.clear();
     }
-    refresh.set_if_neq(RefreshTime { at_ms });
+    refresh.set_if_neq(RefreshTime {
+        at_ms: gui_clock(&time),
+    });
 }
 
-fn draw_health_hud(
+fn project_survival_bars(
     player: Query<
         (
             &PlayerGameMode,
@@ -405,6 +575,7 @@ fn draw_health_hud(
             Option<&Attributes>,
             Option<&HardcoreMode>,
             Option<&SyncedData>,
+            Option<&ActiveEffects>,
         ),
         With<LocalPlayer>,
     >,
@@ -412,85 +583,83 @@ fn draw_health_hud(
     hud: Option<Res<HudVisibility>>,
     blink_end: Res<BlinkEnd>,
     old: Res<OldHealth>,
-    ticks: Res<GuiTick>,
-    size: Res<GuiSize>,
-    layer: Single<(&mut GuiLayer, &mut LastDraw), With<HealthLayer>>,
+    mut bars: Single<&mut SurvivalBars, With<HealthLayer>>,
 ) {
-    let (mut layer, mut last) = layer.into_inner();
+    let next = match player.single() {
+        Ok((mode, health, food, attributes, hardcore, synced, effects))
+            if has_survival_hud(mode.0) && !hud_blocked(hud.as_deref(), &hides_hud) =>
+        {
+            let state = health.state();
+            let effects = hud_effects(synced, effects);
+            SurvivalBars::Shown(Bars {
+                hearts: Hearts {
+                    health: ceil_health(state.health),
+                    max_health: player_max_health(attributes),
+                    absorption: ceil_absorption(state.absorption),
+                    old_health: old.0,
+                    blink_end: blink_end.0,
+                    hardcore: hardcore.copied().unwrap_or_default(),
+                    kind: effects.kind,
+                    regeneration: effects.regeneration,
+                },
+                food: Food {
+                    points: food.food,
+                    saturation: Saturation::of(food.saturation),
+                    kind: effects.food,
+                },
+            })
+        }
+        _ => SurvivalBars::Hidden,
+    };
+    bars.set_if_neq(next);
+}
+
+fn project_bars_frame(
+    ticks: Res<GuiTick>,
+    layer: Single<(&SurvivalBars, &mut BarsFrame), With<HealthLayer>>,
+) {
+    let (bars, mut frame) = layer.into_inner();
+    frame.set_if_neq(bars.frame(ticks.0));
+}
+
+fn draw_health_hud(
+    size: Res<GuiSize>,
+    layer: Single<(&mut GuiLayer, &SurvivalBars, &BarsFrame), With<HealthLayer>>,
+) {
+    let (mut layer, bars, frame) = layer.into_inner();
     let mut out = layer.redraw();
-    let Ok((mode, health, food, attributes, hardcore, synced)) = player.single() else {
-        last.set_if_neq(LastDraw::default());
-        return;
-    };
-    let kind = heart_kind(synced);
-    if !has_survival_hud(mode.0) || hud_blocked(hud.as_deref(), &hides_hud) {
-        last.set_if_neq(LastDraw {
-            motion: Motion::Still,
-            kind,
-        });
-        return;
-    }
-    let state = health.state();
-    let hearts = Hearts {
-        health: state.health,
-        max_health: player_max_health(attributes),
-        absorption: state.absorption,
-        old_health: old.0,
-        hardcore: hardcore.copied().unwrap_or_default(),
-        kind,
-        blinking: blink_phase(ticks.0, blink_end.0),
-        tick: ticks.0,
-    };
-    let sprites = heart_sprites(&hearts);
-    push_hearts(hearts, sprites, *size, &mut out);
-    push_food_bar(*food, ticks.0, *size, &mut out);
-    last.set_if_neq(LastDraw {
-        motion: motion_of(&hearts, *food),
-        kind,
-    });
-}
-
-fn motion_of(hearts: &Hearts, food: FoodLevel) -> Motion {
-    if hearts.blinking == BlinkForm::Blinking
-        || shakes(
-            ceil_health(hearts.health),
-            ceil_absorption(hearts.absorption),
-        )
-        || food_shakes(food, hearts.tick)
-    {
-        Motion::Moving
-    } else {
-        Motion::Still
+    if let SurvivalBars::Shown(bars) = bars {
+        push_hearts(&bars.hearts, frame.hearts, *size, &mut out);
+        push_food_bar(bars.food, frame.food_shake, *size, &mut out);
     }
 }
 
-fn push_hearts(hearts: Hearts, sprites: HeartSprites, size: GuiSize, quads: &mut impl QuadSink) {
-    let limit = max_health_limit();
-    let health = ceil_health(hearts.health);
-    let absorption = ceil_absorption(hearts.absorption);
-    let old_health = hearts.old_health.max(0);
-    let health_limit = hearts
-        .max_health
-        .clamp(0.0, limit)
-        .max(old_health as f32)
-        .max(health as f32);
-    let health_hearts = (health_limit / 2.0).ceil() as i32;
+fn push_hearts(hearts: &Hearts, frame: HeartsFrame, size: GuiSize, quads: &mut impl QuadSink) {
+    let blinking = frame.blinking;
+    let sprites = heart_sprites(hearts, blinking);
+    let Hearts {
+        health,
+        absorption,
+        old_health,
+        ..
+    } = *hearts;
+    let health_hearts = hearts.health_hearts();
     let absorption_hearts = (absorption as f32 / 2.0).ceil() as i32;
     let total_hearts = health_hearts.saturating_add(absorption_hearts);
-    let rows = ((health_limit + absorption as f32) / HEALTH_PER_ROW).ceil() as i32;
+    let rows = ((hearts.health_limit() + absorption as f32) / HEALTH_PER_ROW).ceil() as i32;
     let row_height = (ROW_HEIGHT_BASE - rows).max(MIN_ROW_HEIGHT);
-    let is_shaking = shakes(health, absorption);
     let left = (size.width >> 1) - HALF_HOTBAR_WIDTH;
     let bottom = size.height - ROW_ZERO_ABOVE_BOTTOM;
     for index in (0..total_hearts).rev() {
-        let shake = if is_shaking {
-            shake(hearts.tick, index)
+        let shake = frame.shake.map_or(0, |tick| shake(tick, index));
+        let lift = if frame.lifted == Some(index) {
+            REGENERATION_LIFT
         } else {
             0
         };
         let at = IVec2::new(
             left + ICON_STEP * (index % ICONS_PER_ROW),
-            bottom - row_height * (index / ICONS_PER_ROW) + shake,
+            bottom - row_height * (index / ICONS_PER_ROW) + shake - lift,
         );
         quads.push(sprite(at, ICON, sprites.container));
         if index >= health_hearts {
@@ -501,7 +670,7 @@ fn push_hearts(hearts: Hearts, sprites: HeartSprites, size: GuiSize, quads: &mut
             }
         }
         let points = 2 * index;
-        if hearts.blinking == BlinkForm::Blinking && points < old_health {
+        if blinking == BlinkForm::Blinking && points < old_health {
             let shape = shape_for(points, old_health);
             quads.push(sprite(at, ICON, of_shape(sprites.blink, shape)));
         }
@@ -516,18 +685,21 @@ pub(crate) const fn food_column(size: GuiSize, index: i32) -> i32 {
     (size.width >> 1) + HALF_HOTBAR_WIDTH - ICON.x - ICON_STEP * index
 }
 
-fn push_food_bar(food: FoodLevel, tick: u64, size: GuiSize, quads: &mut impl QuadSink) {
+fn push_food_bar(food: Food, shake: Option<u64>, size: GuiSize, quads: &mut impl QuadSink) {
+    let [empty, full, half] = match food.kind {
+        FoodKind::Normal => FOOD[0],
+        FoodKind::Hunger => FOOD[1],
+    };
     let top = size.height - ROW_ZERO_ABOVE_BOTTOM;
-    let shaking = food_shakes(food, tick);
     for index in 0..ICONS_PER_ROW {
-        let offset = if shaking { food_shake(tick, index) } else { 0 };
+        let offset = shake.map_or(0, |tick| food_shake(tick, index));
         let at = IVec2::new(food_column(size, index), top + offset);
-        quads.push(sprite(at, ICON, "hud/food_empty"));
+        quads.push(sprite(at, ICON, empty));
         let points = 2 * index + 1;
-        if points < food.food {
-            quads.push(sprite(at, ICON, "hud/food_full"));
-        } else if points == food.food {
-            quads.push(sprite(at, ICON, "hud/food_half"));
+        if points < food.points {
+            quads.push(sprite(at, ICON, full));
+        } else if points == food.points {
+            quads.push(sprite(at, ICON, half));
         }
     }
 }
@@ -550,27 +722,6 @@ fn ceil_absorption(absorption: f32) -> i32 {
 
 fn shakes(health: i32, absorption: i32) -> bool {
     health.saturating_add(absorption) <= SHAKE_HEALTH
-}
-
-fn food_shakes(food: FoodLevel, tick: u64) -> bool {
-    let period = (3 * u64::from(food.food.max(0).cast_unsigned())).saturating_add(1);
-    food.saturation <= 0.0 && tick.is_multiple_of(period)
-}
-
-fn hearts_animating(
-    players: Query<(&Health, &FoodLevel), With<LocalPlayer>>,
-    drawn: Query<&LastDraw, With<HealthLayer>>,
-    blink_end: Res<BlinkEnd>,
-    ticks: Res<GuiTick>,
-) -> bool {
-    let tick = ticks.0;
-    drawn.iter().any(|last| last.motion == Motion::Moving)
-        || blink_end.0 > tick
-        || players.iter().any(|(health, food)| {
-            let state = health.state();
-            shakes(ceil_health(state.health), ceil_absorption(state.absorption))
-                || food_shakes(*food, tick)
-        })
 }
 
 fn hash_icon(tick: u64, index: i32) -> u32 {
@@ -600,11 +751,12 @@ mod tests {
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
     use mcrs_minecraft_gui_scene::GuiQuad;
+    use mcrs_minecraft_mob_effect::{Effect, EffectDuration, EffectFlags};
 
     #[derive(Clone, Copy)]
     enum Bar {
-        Hearts(Hearts),
-        Food(FoodLevel, u64),
+        Hearts(Hearts, u64),
+        Food(Food, u64),
     }
 
     struct Case {
@@ -615,23 +767,40 @@ mod tests {
         first: &'static [(i32, i32, &'static str)],
     }
 
-    const fn hearts(health: f32, max_health: f32, hardcore: HardcoreMode) -> Bar {
-        Bar::Hearts(Hearts {
-            health,
-            max_health,
-            hardcore,
-            ..BASE_HEARTS
-        })
-    }
-
-    const fn steady_food(food: i32) -> Bar {
-        Bar::Food(
-            FoodLevel {
-                food,
-                saturation: 5.0,
+    const fn hearts(health: i32, max_health: f32, hardcore: HardcoreMode) -> Bar {
+        Bar::Hearts(
+            Hearts {
+                health,
+                max_health,
+                hardcore,
+                ..BASE_HEARTS
             },
             0,
         )
+    }
+
+    const fn absorbed(health: i32, absorption: i32) -> Bar {
+        Bar::Hearts(
+            Hearts {
+                health,
+                max_health: health as f32,
+                absorption,
+                ..BASE_HEARTS
+            },
+            0,
+        )
+    }
+
+    const fn food_of(points: i32, saturation: Saturation, kind: FoodKind) -> Food {
+        Food {
+            points,
+            saturation,
+            kind,
+        }
+    }
+
+    const fn steady_food(points: i32, kind: FoodKind) -> Bar {
+        Bar::Food(food_of(points, Saturation::Left, kind), 0)
     }
 
     fn draw_bar(bar: Bar, width: i32, height: i32) -> Vec<(i32, i32, &'static str)> {
@@ -643,10 +812,13 @@ mod tests {
         };
         let mut quads = Vec::new();
         match bar {
-            Bar::Hearts(hearts) => {
-                push_hearts(hearts, heart_sprites(&hearts), size, &mut quads);
+            Bar::Hearts(hearts, tick) => {
+                push_hearts(&hearts, hearts.frame(tick), size, &mut quads);
             }
-            Bar::Food(food, tick) => push_food_bar(food, tick, size, &mut quads),
+            Bar::Food(food, tick) => {
+                let shake = food.shakes(tick).then_some(tick);
+                push_food_bar(food, shake, size, &mut quads);
+            }
         }
         quads
             .iter()
@@ -660,14 +832,14 @@ mod tests {
     }
 
     const BASE_HEARTS: Hearts = Hearts {
-        health: 0.0,
+        health: 0,
         max_health: 20.0,
-        absorption: 0.0,
+        absorption: 0,
         old_health: 0,
+        blink_end: 0,
         hardcore: HardcoreMode::Off,
         kind: HeartKind::Normal,
-        blinking: BlinkForm::Plain,
-        tick: 0,
+        regeneration: Regeneration::Off,
     };
 
     const FULL_FOOD: FoodLevel = FoodLevel {
@@ -711,9 +883,17 @@ mod tests {
             .collect()
     }
 
-    const CASES: [Case; 7] = [
+    fn layer_changed(app: &mut App) -> bevy::ecs::change_detection::Tick {
+        app.world_mut()
+            .query_filtered::<Ref<GuiLayer>, With<HealthLayer>>()
+            .single(app.world())
+            .unwrap()
+            .last_changed()
+    }
+
+    const CASES: [Case; 12] = [
         Case {
-            bar: hearts(6.5, 8.0, HardcoreMode::Off),
+            bar: hearts(7, 8.0, HardcoreMode::Off),
             width: 480,
             height: 270,
             count: 8,
@@ -729,7 +909,7 @@ mod tests {
             ],
         },
         Case {
-            bar: hearts(5.0, 7.0, HardcoreMode::On),
+            bar: hearts(5, 7.0, HardcoreMode::On),
             width: 479,
             height: 260,
             count: 7,
@@ -744,7 +924,7 @@ mod tests {
             ],
         },
         Case {
-            bar: hearts(22.0, 22.0, HardcoreMode::Off),
+            bar: hearts(22, 22.0, HardcoreMode::Off),
             width: 480,
             height: 270,
             count: 22,
@@ -756,7 +936,7 @@ mod tests {
             ],
         },
         Case {
-            bar: hearts(21.5, 2.0, HardcoreMode::Off),
+            bar: hearts(22, 2.0, HardcoreMode::Off),
             width: 480,
             height: 270,
             count: 22,
@@ -766,7 +946,7 @@ mod tests {
             ],
         },
         Case {
-            bar: hearts(200.0, 200.0, HardcoreMode::Off),
+            bar: hearts(200, 200.0, HardcoreMode::Off),
             width: 480,
             height: 270,
             count: 200,
@@ -776,7 +956,47 @@ mod tests {
             ],
         },
         Case {
-            bar: steady_food(7),
+            bar: absorbed(20, 4),
+            width: 480,
+            height: 270,
+            count: 24,
+            first: &[
+                (157, 221, "hud/heart/container"),
+                (157, 221, "hud/heart/absorbing_full"),
+            ],
+        },
+        Case {
+            bar: absorbed(19, 1),
+            width: 480,
+            height: 270,
+            count: 22,
+            first: &[
+                (149, 220, "hud/heart/container"),
+                (149, 220, "hud/heart/absorbing_half"),
+            ],
+        },
+        Case {
+            bar: absorbed(20, 20),
+            width: 480,
+            height: 270,
+            count: 40,
+            first: &[
+                (221, 221, "hud/heart/container"),
+                (221, 221, "hud/heart/absorbing_full"),
+            ],
+        },
+        Case {
+            bar: absorbed(160, 20),
+            width: 480,
+            height: 270,
+            count: 180,
+            first: &[
+                (221, 207, "hud/heart/container"),
+                (221, 207, "hud/heart/absorbing_full"),
+            ],
+        },
+        Case {
+            bar: steady_food(7, FoodKind::Normal),
             width: 480,
             height: 270,
             count: 14,
@@ -793,16 +1013,33 @@ mod tests {
             ],
         },
         Case {
-            bar: steady_food(0),
+            bar: steady_food(0, FoodKind::Normal),
             width: 481,
             height: 270,
             count: 10,
             first: &[(322, 231, "hud/food_empty"), (314, 231, "hud/food_empty")],
         },
+        Case {
+            bar: steady_food(7, FoodKind::Hunger),
+            width: 480,
+            height: 270,
+            count: 14,
+            first: &[
+                (322, 231, "hud/food_empty_hunger"),
+                (322, 231, "hud/food_full_hunger"),
+                (314, 231, "hud/food_empty_hunger"),
+                (314, 231, "hud/food_full_hunger"),
+                (306, 231, "hud/food_empty_hunger"),
+                (306, 231, "hud/food_full_hunger"),
+                (298, 231, "hud/food_empty_hunger"),
+                (298, 231, "hud/food_half_hunger"),
+                (290, 231, "hud/food_empty_hunger"),
+            ],
+        },
     ];
 
     #[test]
-    fn hearts_and_food_follow_the_layout() {
+    fn chh_cnt_and_chh_src_003_and_chh_food_hearts_and_food_follow_the_layout() {
         for (number, case) in CASES.iter().enumerate() {
             let drawn = draw_bar(case.bar, case.width, case.height);
             assert_eq!(drawn.len(), case.count, "case {number}");
@@ -815,74 +1052,102 @@ mod tests {
     }
 
     #[test]
-    fn chh_cnt_001_002_and_chh_src_003_absorption_and_row_compression() {
-        let cases = [
-            (20.0, 4.0, 157, 221, 12, "hud/heart/absorbing_full"),
-            (19.0, 1.0, 149, 220, 11, "hud/heart/absorbing_half"),
-            (20.0, 20.0, 221, 221, 20, "hud/heart/absorbing_full"),
-            (160.0, 20.0, 221, 207, 90, "hud/heart/absorbing_full"),
-        ];
-        for (max_health, absorption, expected_x, expected_y, expected_hearts, top_sprite) in cases {
-            let drawn = draw_bar(
-                Bar::Hearts(Hearts {
-                    health: max_health,
-                    max_health,
-                    absorption,
-                    ..BASE_HEARTS
-                }),
-                480,
-                270,
-            );
-            assert_eq!(drawn.len(), expected_hearts as usize * 2);
-            assert_eq!(drawn[0], (expected_x, expected_y, "hud/heart/container"));
-            assert_eq!(drawn[1], (expected_x, expected_y, top_sprite));
-        }
-    }
-
-    #[test]
-    fn chh_spr_001_002_hardcore_frozen_and_absorption_fill_variants() {
+    fn chh_spr_001_002_heart_kind_hardcore_and_absorption_fill_variants() {
         let cases = [
             (
                 HeartKind::Normal,
                 HardcoreMode::Off,
-                BlinkForm::Plain,
+                "hud/heart/container_blinking",
                 &[
-                    "hud/heart/container",
                     "hud/heart/absorbing_full",
-                    "hud/heart/container",
+                    "hud/heart/half_blinking",
                     "hud/heart/half",
+                    "hud/heart/full_blinking",
+                    "hud/heart/full",
                 ][..],
             ),
             (
                 HeartKind::Frozen,
                 HardcoreMode::On,
-                BlinkForm::Blinking,
+                "hud/heart/container_hardcore_blinking",
                 &[
-                    "hud/heart/container_hardcore_blinking",
                     "hud/heart/absorbing_hardcore_full",
-                    "hud/heart/container_hardcore_blinking",
-                    "hud/heart/frozen_hardcore_full_blinking",
+                    "hud/heart/frozen_hardcore_half_blinking",
                     "hud/heart/frozen_hardcore_half",
+                    "hud/heart/frozen_hardcore_full_blinking",
+                    "hud/heart/frozen_hardcore_full",
+                ][..],
+            ),
+            (
+                HeartKind::Poisoned,
+                HardcoreMode::Off,
+                "hud/heart/container_blinking",
+                &[
+                    "hud/heart/absorbing_full",
+                    "hud/heart/poisoned_half_blinking",
+                    "hud/heart/poisoned_half",
+                    "hud/heart/poisoned_full_blinking",
+                    "hud/heart/poisoned_full",
+                ][..],
+            ),
+            (
+                HeartKind::Poisoned,
+                HardcoreMode::On,
+                "hud/heart/container_hardcore_blinking",
+                &[
+                    "hud/heart/absorbing_hardcore_full",
+                    "hud/heart/poisoned_hardcore_half_blinking",
+                    "hud/heart/poisoned_hardcore_half",
+                    "hud/heart/poisoned_hardcore_full_blinking",
+                    "hud/heart/poisoned_hardcore_full",
+                ][..],
+            ),
+            (
+                HeartKind::Withered,
+                HardcoreMode::Off,
+                "hud/heart/container_blinking",
+                &[
+                    "hud/heart/withered_full",
+                    "hud/heart/withered_half_blinking",
+                    "hud/heart/withered_half",
+                    "hud/heart/withered_full_blinking",
+                    "hud/heart/withered_full",
+                ][..],
+            ),
+            (
+                HeartKind::Withered,
+                HardcoreMode::On,
+                "hud/heart/container_hardcore_blinking",
+                &[
+                    "hud/heart/withered_hardcore_full",
+                    "hud/heart/withered_hardcore_half_blinking",
+                    "hud/heart/withered_hardcore_half",
+                    "hud/heart/withered_hardcore_full_blinking",
+                    "hud/heart/withered_hardcore_full",
                 ][..],
             ),
         ];
-        for (kind, hardcore, blinking, expected) in cases {
-            let drawn = draw_bar(
-                Bar::Hearts(Hearts {
-                    health: 1.0,
-                    max_health: 2.0,
-                    absorption: 2.0,
-                    old_health: 2,
-                    hardcore,
-                    kind,
-                    blinking,
-                    tick: 0,
-                }),
-                480,
-                270,
+        for (kind, hardcore, container, fills) in cases {
+            let hearts = Hearts {
+                health: 3,
+                max_health: 4.0,
+                absorption: 2,
+                old_health: 3,
+                blink_end: BLINK_PERIOD,
+                hardcore,
+                kind,
+                ..BASE_HEARTS
+            };
+            let drawn = draw_bar(Bar::Hearts(hearts, 0), 480, 270);
+            let drawn: (Vec<_>, Vec<_>) = drawn
+                .iter()
+                .map(|quad| quad.2)
+                .partition(|&name| name == container);
+            assert_eq!(
+                drawn,
+                (vec![container; 3], fills.to_vec()),
+                "{kind:?} {hardcore:?}"
             );
-            let names: Vec<_> = drawn.iter().map(|q| q.2).collect();
-            assert_eq!(names, expected, "{kind:?} {hardcore:?} {blinking:?}");
         }
     }
 
@@ -904,13 +1169,15 @@ mod tests {
         assert_eq!(flashes(20), vec![3, 4, 5, 9, 10, 11, 15, 16, 17]);
         assert_eq!(flashes(10), vec![3, 4, 5, 9, 10]);
         let drawn = draw_bar(
-            Bar::Hearts(Hearts {
-                health: 13.0,
-                old_health: 20,
-                blinking: BlinkForm::Blinking,
-                tick: 5,
-                ..BASE_HEARTS
-            }),
+            Bar::Hearts(
+                Hearts {
+                    health: 13,
+                    old_health: 20,
+                    blink_end: 5 + BLINK_PERIOD,
+                    ..BASE_HEARTS
+                },
+                5,
+            ),
             480,
             270,
         );
@@ -932,22 +1199,16 @@ mod tests {
 
     #[test]
     fn chh_food_003_food_bar_shakes_when_saturation_is_empty() {
-        let full_sat = FoodLevel {
-            food: 0,
-            saturation: 1.0,
-        };
-        let empty = FoodLevel {
-            food: 0,
-            saturation: 0.0,
-        };
-        let full = FoodLevel {
-            food: 20,
-            saturation: 0.0,
-        };
-        assert!(!food_shakes(full_sat, 0));
-        assert!((0..4).all(|tick| food_shakes(empty, tick)));
+        let [saturated, empty, full] = [
+            (0, Saturation::Left),
+            (0, Saturation::Empty),
+            (20, Saturation::Empty),
+        ]
+        .map(|(points, saturation)| food_of(points, saturation, FoodKind::Normal));
+        assert!(!saturated.shakes(0));
+        assert!((0..4).all(|tick| empty.shakes(tick)));
         assert_eq!(
-            [0, 1, 60, 61].map(|tick| food_shakes(full, tick)),
+            [0, 1, 60, 61].map(|tick| full.shakes(tick)),
             [true, false, false, true]
         );
         let steady = draw_bar(Bar::Food(full, 1), 480, 270);
@@ -955,26 +1216,6 @@ mod tests {
         let shaking = draw_bar(Bar::Food(empty, 0), 480, 270);
         assert!(shaking.iter().all(|q| (230..=232).contains(&q.1)));
         assert!(shaking.iter().any(|q| q.1 != 231));
-
-        let (mut app, _) = hud_app((), InitialHealth::new(20.0), full);
-        for tick in 2..20 {
-            app.world_mut().resource_mut::<GuiTick>().0 = tick;
-            app.world_mut().run_schedule(PostUpdate);
-        }
-        for (tick, shaking, name) in [
-            (20, false, "a steady tick"),
-            (61, true, "a shake tick"),
-            (63, false, "a frame of two ticks after a shake tick"),
-            (64, false, "a steady tick"),
-        ] {
-            app.world_mut().resource_mut::<GuiTick>().0 = tick;
-            app.world_mut().run_schedule(PostUpdate);
-            assert_eq!(
-                ys_of(&mut app, "hud/food_empty").iter().any(|&y| y != 231),
-                shaking,
-                "{name}"
-            );
-        }
     }
 
     const HUNGRY: FoodLevel = FoodLevel {
@@ -982,57 +1223,28 @@ mod tests {
         saturation: 0.0,
     };
 
+    fn redraws_at(app: &mut App, tick: u64) -> bool {
+        let drawn = layer_changed(app);
+        app.world_mut().resource_mut::<GuiTick>().0 = tick;
+        app.world_mut().run_schedule(PostUpdate);
+        layer_changed(app) != drawn
+    }
+
     #[test]
-    fn chh_mov_001_and_chh_food_003_hearts_animating_follows_the_tick() {
-        use Motion::{Moving, Still};
+    fn chh_mov_and_chh_blk_and_chh_food_003_a_tick_redraws_only_a_new_frame() {
         let rows = [
-            (20.0, 0.0, FULL_FOOD, 0, 0, Still, false, "steady"),
-            (
-                2.0,
-                2.0,
-                FULL_FOOD,
-                0,
-                0,
-                Still,
-                true,
-                "hearts at the shake threshold",
-            ),
-            (
-                2.0,
-                3.0,
-                FULL_FOOD,
-                0,
-                0,
-                Still,
-                false,
-                "hearts above the shake threshold",
-            ),
-            (20.0, 0.0, FULL_FOOD, 5, 6, Still, true, "a blink runs"),
-            (20.0, 0.0, FULL_FOOD, 6, 6, Still, false, "a blink ended"),
-            (
-                20.0,
-                0.0,
-                FULL_FOOD,
-                6,
-                6,
-                Moving,
-                true,
-                "the last draw blinked",
-            ),
-            (20.0, 0.0, HUNGRY, 61, 0, Still, true, "the food shakes"),
-            (
-                20.0,
-                0.0,
-                HUNGRY,
-                63,
-                0,
-                Moving,
-                true,
-                "the last draw shook",
-            ),
-            (20.0, 0.0, HUNGRY, 63, 0, Still, false, "the food is steady"),
+            (20.0, 0.0, FULL_FOOD, 0, [0, 1], false, "steady"),
+            (1.5, 2.0, FULL_FOOD, 0, [0, 1], true, "hearts shake at 4"),
+            (1.5, 3.0, FULL_FOOD, 0, [0, 1], false, "no shake at 5"),
+            (20.0, 0.0, FULL_FOOD, 6, [0, 1], true, "a flash starts"),
+            (20.0, 0.0, FULL_FOOD, 6, [1, 2], false, "a flash goes on"),
+            (20.0, 0.0, FULL_FOOD, 6, [3, 4], true, "a flash ends"),
+            (20.0, 0.0, FULL_FOOD, 6, [4, 5], false, "after a flash"),
+            (20.0, 0.0, HUNGRY, 0, [60, 61], true, "the food shakes"),
+            (20.0, 0.0, HUNGRY, 0, [61, 63], true, "the food returns"),
+            (20.0, 0.0, HUNGRY, 0, [63, 64], false, "steady food"),
         ];
-        for (health, absorption, food, tick, blink_end, drawn, expected, name) in rows {
+        for (health, absorption, food, blink_end, [from, to], expected, name) in rows {
             let (mut app, _) = hud_app(
                 (),
                 InitialHealth {
@@ -1041,22 +1253,11 @@ mod tests {
                 },
                 food,
             );
-            app.world_mut().resource_mut::<GuiTick>().0 = tick;
             app.world_mut().resource_mut::<BlinkEnd>().0 = blink_end;
-            let layer = app
-                .world_mut()
-                .query_filtered::<Entity, With<HealthLayer>>()
-                .single(app.world())
-                .unwrap();
-            app.world_mut().entity_mut(layer).insert(LastDraw {
-                motion: drawn,
-                kind: HeartKind::Normal,
-            });
-            assert_eq!(
-                app.world_mut().run_system_cached(hearts_animating).unwrap(),
-                expected,
-                "{name}"
-            );
+            for _ in 0..5 {
+                redraws_at(&mut app, from);
+            }
+            assert_eq!(redraws_at(&mut app, to), expected, "{name}");
         }
     }
 
@@ -1274,5 +1475,201 @@ mod tests {
             !ys_of(&mut app, "hud/heart/frozen_full").is_empty(),
             "a freeze between two ticks shows in the same frame"
         );
+    }
+
+    fn effects_with(entries: &[(MobEffect, EffectDuration)]) -> ActiveEffects {
+        let mut active = ActiveEffects::default();
+        for &(kind, duration) in entries {
+            active.replace(Effect::new(kind, 0, duration, EffectFlags::default()));
+        }
+        active
+    }
+
+    #[test]
+    fn chh_src_005_and_spr_001_hud_effects_priority_and_durations() {
+        use EffectDuration::{Infinite, Ticks};
+        use MobEffect::{Hunger, Poison, Regeneration as Regen, Wither};
+        let of_kind = |kind| HudEffects {
+            kind,
+            ..HudEffects::default()
+        };
+        let cases = [
+            (
+                Some(140),
+                &[
+                    (Poison, Ticks(10)),
+                    (Wither, Ticks(10)),
+                    (Regen, Ticks(10)),
+                    (Hunger, Infinite),
+                ][..],
+                HudEffects {
+                    kind: HeartKind::Poisoned,
+                    regeneration: Regeneration::On,
+                    food: FoodKind::Hunger,
+                },
+            ),
+            (
+                Some(140),
+                &[(Wither, Ticks(10))][..],
+                of_kind(HeartKind::Withered),
+            ),
+            (Some(140), &[][..], of_kind(HeartKind::Frozen)),
+            (Some(139), &[][..], HudEffects::default()),
+            (
+                None,
+                &[(Poison, Ticks(0))][..],
+                of_kind(HeartKind::Poisoned),
+            ),
+            (
+                None,
+                &[(Regen, Infinite)][..],
+                HudEffects {
+                    regeneration: Regeneration::On,
+                    ..HudEffects::default()
+                },
+            ),
+            (
+                None,
+                &[(Hunger, Ticks(0))][..],
+                HudEffects {
+                    food: FoodKind::Hunger,
+                    ..HudEffects::default()
+                },
+            ),
+        ];
+        for (frozen, effects, expected) in cases {
+            let synced = frozen.map(|ticks_frozen| SyncedData {
+                ticks_frozen,
+                ..SyncedData::default()
+            });
+            assert_eq!(
+                hud_effects(synced.as_ref(), Some(&effects_with(effects))),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn chh_mov_002_regeneration_wave_lifts_health_hearts_and_stops_when_removed() {
+        let heart_ys = |tick, health, max_health, absorption, regeneration| -> Vec<i32> {
+            let hearts = Hearts {
+                health,
+                max_health,
+                absorption,
+                regeneration,
+                ..BASE_HEARTS
+            };
+            draw_bar(Bar::Hearts(hearts, tick), 480, 270)
+                .into_iter()
+                .rev()
+                .filter_map(|(_, y, region)| (region == "hud/heart/container").then_some(y))
+                .collect()
+        };
+        for (max_health, absorption, tick, lifted) in [
+            (20.0, 4, 0, Some(0)),
+            (20.0, 4, 9, Some(9)),
+            (20.0, 4, 10, None),
+            (20.0, 4, 24, None),
+            (20.0, 4, 25, Some(0)),
+            (20.5, 0, 10, Some(10)),
+            (20.5, 0, 25, None),
+            (20.5, 0, 26, Some(0)),
+        ] {
+            let mut expected = heart_ys(tick, 20, max_health, absorption, Regeneration::Off);
+            if let Some(index) = lifted {
+                expected[index] -= 2;
+            }
+            assert_eq!(
+                heart_ys(tick, 20, max_health, absorption, Regeneration::On),
+                expected,
+                "max_health={max_health} tick={tick}"
+            );
+        }
+        let shaken = (0..10)
+            .find(|&tick| shake(tick, tick as i32) == 1)
+            .expect("shake tick in 0..10");
+        assert_eq!(
+            heart_ys(shaken, 2, 20.0, 0, Regeneration::On)[shaken as usize],
+            230
+        );
+
+        let (mut app, player) = hud_app((), InitialHealth::new(20.0), FULL_FOOD);
+        app.world_mut().entity_mut(player).insert(effects_with(&[(
+            MobEffect::Regeneration,
+            EffectDuration::Infinite,
+        )]));
+        app.world_mut().run_schedule(PostUpdate);
+        assert!(ys_of(&mut app, "hud/heart/container").contains(&229));
+        assert_eq!(
+            [1, 9, 10, 11, 24, 25].map(|tick| redraws_at(&mut app, tick)),
+            [true, true, true, false, false, true],
+            "the pause of the wave draws nothing"
+        );
+
+        app.world_mut().entity_mut(player).remove::<ActiveEffects>();
+        app.world_mut().run_schedule(PostUpdate);
+        assert!(
+            ys_of(&mut app, "hud/heart/container")
+                .iter()
+                .all(|&y| y == 231)
+        );
+
+        app.world_mut()
+            .entity_mut(player)
+            .insert(PlayerGameMode(GameMode::Creative))
+            .insert(effects_with(&[(
+                MobEffect::Regeneration,
+                EffectDuration::Infinite,
+            )]));
+        app.world_mut().run_schedule(PostUpdate);
+        assert!(
+            !redraws_at(&mut app, 26),
+            "hidden bars have no frame to redraw"
+        );
+    }
+
+    #[test]
+    fn chh_food_002_and_src_005_hud_effects_transitions_and_skip_unrelated() {
+        use EffectDuration::Ticks;
+        const UNRELATED: (MobEffect, EffectDuration) = (MobEffect::NightVision, Ticks(200));
+        let (mut app, player) = hud_app((), InitialHealth::new(20.0), FULL_FOOD);
+        let mut frame = |effects: Option<&[(MobEffect, EffectDuration)]>| {
+            app.world_mut().increment_change_tick();
+            let mut player = app.world_mut().entity_mut(player);
+            match effects {
+                Some(effects) => player.insert(effects_with(effects)),
+                None => player.remove::<ActiveEffects>(),
+            };
+            app.world_mut().run_schedule(PostUpdate);
+            let quads = layer_quads::<HealthLayer>(&mut app).len();
+            let sprites = |region| ys_of(&mut app, region).len();
+            let counts = [
+                "hud/heart/full",
+                "hud/heart/poisoned_full",
+                "hud/food_full",
+                "hud/food_empty_hunger",
+                "hud/food_full_hunger",
+            ]
+            .map(sprites);
+            (quads, counts, layer_changed(&mut app))
+        };
+        for _ in 0..5 {
+            frame(None);
+        }
+        for (effect, counts) in [
+            (None, [10, 0, 10, 0, 0]),
+            (Some((MobEffect::Poison, Ticks(10))), [0, 10, 10, 0, 0]),
+            (Some((MobEffect::Hunger, Ticks(0))), [10, 0, 0, 10, 10]),
+            (None, [10, 0, 10, 0, 0]),
+        ] {
+            let drawn = frame(effect.as_ref().map(core::slice::from_ref));
+            assert_eq!((drawn.0, drawn.1), (40, counts), "{effect:?}");
+            let with_unrelated: Vec<_> = effect.into_iter().chain([UNRELATED]).collect();
+            assert_eq!(
+                frame(Some(&with_unrelated)),
+                drawn,
+                "an effect that the HUD does not read draws nothing: {effect:?}"
+            );
+        }
     }
 }

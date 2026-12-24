@@ -1,13 +1,15 @@
-use bevy_app::{App, AppExit, Plugin, Update};
+use bevy_app::{App, AppExit, Plugin, PostUpdate, Update};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::query::With;
+use bevy_ecs::query::{With, Without};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{not, resource_exists};
 use bevy_ecs::system::{Commands, Local, Query, ResMut};
-use mcrs_minecraft_engine_bridge::Departing;
-use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef};
+use mcrs_minecraft_engine_bus::{
+    DisconnectCause, OutboundPlayerPacket, PacketPayload, PacketTarget, to_target,
+};
 use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::{
@@ -23,7 +25,7 @@ impl Plugin for ShutdownPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<ShutdownRequest>();
         app.init_resource::<WorldStateWriter>();
-        app.add_systems(Update, shutdown_system.run_if(shutdown_requested));
+        app.add_systems(PostUpdate, shutdown_system.run_if(shutdown_requested));
         add_pre_game_pass(app);
         app.configure_sets(
             PreGamePass,
@@ -31,9 +33,7 @@ impl Plugin for ShutdownPlugin {
         );
         app.add_systems(
             Update,
-            forward_shutdown
-                .run_if(resource_exists::<ShutdownSignal>)
-                .before(shutdown_system),
+            forward_shutdown.run_if(resource_exists::<ShutdownSignal>),
         );
     }
 }
@@ -64,7 +64,7 @@ fn forward_shutdown(
 }
 
 #[derive(Default)]
-pub(crate) enum ShutdownPhase {
+enum ShutdownPhase {
     #[default]
     Running,
     Draining,
@@ -73,6 +73,10 @@ pub(crate) enum ShutdownPhase {
         failed: bool,
     },
     Done,
+}
+
+fn shutdown_reason() -> Text {
+    Text::translate("multiplayer.disconnect.server_shutdown", Vec::new())
 }
 
 fn shutdown_requested(requests: MessageReader<ShutdownRequest>, mut seen: Local<bool>) -> bool {
@@ -90,10 +94,12 @@ fn shutdown_requested(requests: MessageReader<ShutdownRequest>, mut seen: Local<
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
-pub(crate) fn shutdown_system(
+fn shutdown_system(
     requests: MessageReader<ShutdownRequest>,
     mut phase: Local<ShutdownPhase>,
-    mut connections: Query<(Entity, &mut ServerSideConnection)>,
+    mut strangers: Query<(Entity, &mut ServerSideConnection), Without<HostAnchorRef>>,
+    players: Query<(), (With<ServerSideConnection>, With<HostAnchorRef>)>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
     departing: Query<(), With<Departing>>,
     mut commands: Commands,
     mut cells: Option<ResMut<DimCells>>,
@@ -107,14 +113,24 @@ pub(crate) fn shutdown_system(
         }
         *phase = ShutdownPhase::Draining;
     }
-    for (entity, mut side_connection) in connections.iter_mut() {
-        side_connection.kick(
-            commands.entity(entity),
-            DisconnectCause::Shutdown,
-            Text::translate("multiplayer.disconnect.server_shutdown", Vec::new()),
-        );
+    let cause = DisconnectCause::Shutdown;
+    for (entity, mut stranger) in &mut strangers {
+        stranger.kick(commands.entity(entity), cause, shutdown_reason());
     }
-    if matches!(*phase, ShutdownPhase::Draining) && connections.is_empty() && departing.is_empty() {
+    if !players.is_empty() {
+        packets.write(to_target(
+            PacketTarget::AllPlayers,
+            PacketPayload::Disconnect {
+                cause,
+                reason: shutdown_reason(),
+            },
+        ));
+    }
+    if matches!(*phase, ShutdownPhase::Draining)
+        && strangers.is_empty()
+        && players.is_empty()
+        && departing.is_empty()
+    {
         if let Some(cells) = &mut cells {
             cells.request_last_save();
         }
@@ -153,6 +169,7 @@ mod tests {
     #[test]
     fn a_shutdown_request_exits_the_app() {
         let mut app = App::new();
+        app.add_message::<OutboundPlayerPacket>();
         app.add_plugins(ShutdownPlugin);
         app.world_mut().write_message(ShutdownRequest);
         app.update();
@@ -164,6 +181,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mcrs-shutdown-world-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut app = App::new();
+        app.add_message::<OutboundPlayerPacket>();
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(mcrs_minecraft_engine_dimension::WorldSave(dir.clone()));
         app.world_mut().write_message(ShutdownRequest);
@@ -177,6 +195,7 @@ mod tests {
     #[test]
     fn the_app_waits_for_a_departing_player() {
         let mut app = App::new();
+        app.add_message::<OutboundPlayerPacket>();
         app.add_plugins(ShutdownPlugin);
         let player = app
             .world_mut()
@@ -216,6 +235,7 @@ mod tests {
             return;
         }
         let mut app = App::new();
+        app.add_message::<OutboundPlayerPacket>();
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(mcrs_minecraft_engine_dimension::WorldSave(dir.clone()));
         app.world_mut().write_message(ShutdownRequest);

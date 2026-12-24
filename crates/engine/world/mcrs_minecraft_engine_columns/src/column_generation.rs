@@ -33,6 +33,6 @@ pub struct GenerationAnswer {
 #[derive(Clone, Debug)]
 pub enum GenerationOutcome {
     Generated(Box<StoredColumn>),
-    Missing,
+    Abandoned,
     Failed,
 }

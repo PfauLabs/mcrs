@@ -3,11 +3,12 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::Query;
 use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, In, Res, ResMut, SystemParam};
-use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, LoginRefusal};
 use mcrs_minecraft_engine_shared::GameProfile;
@@ -116,7 +117,7 @@ pub(crate) struct Admission<'w, 's> {
         'w,
         's,
         (
-            &'static mut ServerSideConnection,
+            &'static ServerSideConnection,
             &'static ConnectionState,
             &'static LoginState,
             &'static GameProfile,
@@ -126,6 +127,7 @@ pub(crate) struct Admission<'w, 's> {
     replies: LoginReplies<'w>,
     limits: Res<'w, JoinLimits>,
     join_buckets: ResMut<'w, JoinBuckets>,
+    packets: MessageWriter<'w, OutboundPlayerPacket>,
     commands: Commands<'w, 's>,
 }
 
@@ -178,23 +180,22 @@ impl Admission<'_, '_> {
         tracing::debug!(?profile, "login hello");
         self.replies.announce_compression(con);
         let mut must_wait = self.sessions.saving(profile.id);
-        for (_, place, other) in self.sessions.of(profile.id) {
-            let other = other.and_then(|entity| {
-                let (con, &state, ..) = self.session_connections.get_mut(entity).ok()?;
-                Some((entity, con, state))
-            });
-            let in_play = matches!(other, Some((_, _, ConnectionState::Game)));
-            if !place.in_world() && !in_play {
+        for known in self.sessions.of(profile.id) {
+            let state = known
+                .connection
+                .and_then(|entity| self.session_connections.get(entity).ok())
+                .map(|(_, &state, ..)| state);
+            if !known.place.in_world() && state != Some(ConnectionState::Game) {
                 continue;
             }
             must_wait = true;
-            if let Some((other_connection, mut other, _)) = other {
+            if state.is_some() {
                 tracing::info!(name = %profile.username, "a new login under the same id ends the session");
-                other.kick(
-                    self.commands.entity(other_connection),
+                self.packets.write(disconnect(
+                    known.session,
                     DisconnectCause::ReplacedByLogin,
                     duplicate_login_reason(),
-                );
+                ));
             }
         }
         if must_wait {

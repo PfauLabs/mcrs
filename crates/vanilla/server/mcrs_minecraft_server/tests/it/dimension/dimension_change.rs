@@ -25,8 +25,10 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundChangeDifficulty, ClientboundChunkCacheRadius,
+    ClientboundSetEntityData,
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
+use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, HEALTH, POSE, SHARED_FLAGS};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
@@ -40,7 +42,7 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::chat::line;
-use crate::host_app::{self, PlayServer};
+use crate::host_app::{self, PlayServer, own_decoded};
 use crate::support::{
     LevelStep, changes, client_information, level_steps, op_statuses, row, rows_hold,
 };
@@ -49,15 +51,6 @@ fn player_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> Option<(En
     let player = server.player_in(dim, anchor)?;
     let transform = *server.world_in(dim).get::<Transform>(player)?;
     Some((player, transform))
-}
-
-fn epoch_of(server: &PlayServer, anchor: Entity) -> u32 {
-    server
-        .app
-        .world()
-        .get::<SessionPlacement>(anchor)
-        .unwrap()
-        .epoch()
 }
 
 fn position_of(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> bool) -> usize {
@@ -141,6 +134,11 @@ fn the_change_packets_carry_the_player(
         respawn < event && event < moved && moved < loading,
         "respawn {respawn}, level {event}, position {moved}, chunk load start {loading}"
     );
+    let first = own_decoded::<ClientboundSetEntityData>(&packets[respawn..])
+        .next()
+        .expect("the client keeps its old entries, so the server states them again");
+    let told: Vec<u8> = first.metadata.0.iter().map(|entry| entry.index).collect();
+    assert_eq!(told, [SHARED_FLAGS, AIR_SUPPLY, POSE, HEALTH]);
 }
 
 fn the_level_packets_are_in_the_order_of_the_spec(
@@ -423,7 +421,7 @@ fn a_join_and_a_dimension_change_send_their_packets_as_the_client_needs_them() {
 }
 
 #[test]
-fn the_dimension_left_reaches_the_mover_before_its_respawn_under_the_old_epoch() {
+fn the_dimension_left_reaches_the_mover_before_its_respawn() {
     for muxer in [Placement::Inline, Placement::Thread] {
         muxer_bytes_precede_the_respawn(muxer);
     }
@@ -447,7 +445,6 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
     let session = server.session_of(mover).unwrap();
     let (player, transform) = player_in(&mut server, overworld, mover).unwrap();
     let (walker, walked) = player_in(&mut server, overworld, watched).unwrap();
-    let epoch = epoch_of(&server, mover);
     let world = server.world();
     world.get_mut::<Transform>(walker).unwrap().translation = walked.translation + DVec3::X;
     world
@@ -484,9 +481,6 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
             )
         })
         .unwrap_or_else(|| panic!("{muxer:?}: the held packet left with the change: {sent:?}"));
-    assert_eq!(sent[held].epoch, epoch, "{muxer:?}");
-    let arrived = epoch_of(&server, mover);
-    assert_ne!(arrived, epoch, "{muxer:?}");
 
     sent.extend(server.ticks_all(2));
     let respawned = sent
@@ -494,16 +488,6 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
         .position(|packet| matches!(packet.data, PacketPayload::Respawn(_)))
         .unwrap();
     assert!(held < respawned, "{muxer:?}");
-    let to_mover = |packet: &&OutboundPlayerPacket| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session);
-    let epochs: Vec<u32> = sent[respawned..]
-        .iter()
-        .filter(to_mover)
-        .map(|packet| packet.epoch)
-        .collect();
-    assert!(
-        !epochs.is_empty() && epochs.iter().all(|&at| at == arrived),
-        "{muxer:?}: the respawn and every later packet carry the new epoch {arrived}: {epochs:?}"
-    );
     let packets = host_app::sent_to(session, sent);
     let respawn = position_of(&packets, |packet| {
         matches!(packet, PacketPayload::Respawn(_))

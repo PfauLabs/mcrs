@@ -4,8 +4,9 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::system::SystemParam;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::ColumnStore;
-use mcrs_minecraft_client_player::LocalMotion;
+use mcrs_minecraft_client_player::{LocalMotion, teleport_local_player};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{Body, OrbTarget, PendingBodies};
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyTeleport, BodyWrite};
@@ -18,8 +19,7 @@ use mcrs_minecraft_entity_visual::{
 };
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{Relative, apply_teleport};
-use mcrs_minecraft_protocol_clientbound::PositionFlag;
+use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
     ClientboundMoveEntityPosRot, ClientboundMoveEntityRot, ClientboundSetEntityMotion,
@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::position_delta;
 
 use crate::network_entities::NetworkEntities;
-use crate::passengers::{teleport_local_player, teleport_of};
+use crate::passengers::teleport_of;
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::tracked_velocity::TrackedVelocity;
 
@@ -197,8 +197,10 @@ fn on_teleport_entity(
         return;
     };
     let Some(entity) = entities.get(packet.entity_id.0) else {
-        if remembered.is(packet.entity_id.0) {
-            teleport_local_player(&packet, local_player.reborrow());
+        if remembered.is(packet.entity_id.0)
+            && let Ok((transform, velocity, motion)) = local_player.single_mut()
+        {
+            teleport_local_player(&teleport_of(&packet), motion, transform, velocity);
         }
         return;
     };
@@ -222,18 +224,9 @@ fn on_teleport_entity(
     if snaps(current.position, position) {
         let previous = moved.motion.previous.position;
         let moved_by = position - current.position;
-        let previous_axis = |flag: PositionFlag, previous: f64, moved_by: f64, new: f64| {
-            if packet.relatives.contains(flag) {
-                previous + moved_by
-            } else {
-                new
-            }
-        };
-        let previous_position = DVec3::new(
-            previous_axis(PositionFlag::X, previous.x, moved_by.x, position.x),
-            previous_axis(PositionFlag::Y, previous.y, moved_by.y, position.y),
-            previous_axis(PositionFlag::Z, previous.z, moved_by.z, position.z),
-        );
+        let previous_position = packet
+            .relatives
+            .select_position(previous + moved_by, position);
         moved.snap(
             placement,
             previous_position,
@@ -550,10 +543,7 @@ impl MovedEntityItem<'_, '_> {
 }
 
 fn teleport_velocity(request: BodyTeleport) -> BodyWrite {
-    let turns = Relative::VELOCITY_X
-        | Relative::VELOCITY_Y
-        | Relative::VELOCITY_Z
-        | Relative::ROTATE_VELOCITY;
+    let turns = RelativeFlags::VELOCITY | RelativeFlags::ROTATE_VELOCITY;
     if request.teleport.relative.intersects(turns) {
         BodyWrite::TeleportVelocity(request)
     } else {

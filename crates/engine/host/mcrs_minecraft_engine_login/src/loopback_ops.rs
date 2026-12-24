@@ -42,6 +42,7 @@ pub(crate) mod tests {
     use crate::login::LoginPlugin;
     use bevy_app::App;
     use bevy_ecs::entity::Entity;
+    use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
     use mcrs_minecraft_engine_connection::LoginMode;
     use mcrs_minecraft_engine_packet_events::Received;
     use mcrs_minecraft_engine_session::PlayerSessionCounter;
@@ -62,6 +63,7 @@ pub(crate) mod tests {
         app.insert_resource(LoginMode::Offline);
         app.add_plugins(LoginPlugin::default());
         app.init_resource::<PlayerSessionCounter>();
+        app.add_message::<OutboundPlayerPacket>();
         if let Some(profile) = profile {
             app.insert_resource(profile);
         }
