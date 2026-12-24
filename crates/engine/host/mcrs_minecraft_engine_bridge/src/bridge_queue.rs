@@ -59,21 +59,8 @@ pub enum QueuedPacket {
 #[derive(Clone, Debug)]
 pub struct EncodedPacket {
     pub kind: PacketKind,
-    pub changes_prediction: bool,
     pub life: PacketLife,
     pub packet: Bytes,
-}
-
-pub(crate) fn payload_changes_prediction(payload: &PacketPayload) -> bool {
-    matches!(
-        payload,
-        PacketPayload::BlockUpdate(_)
-            | PacketPayload::SectionBlocksUpdate(_)
-            | PacketPayload::ChunkLoad { .. }
-            | PacketPayload::ChunkUnload(_)
-            | PacketPayload::PlayerAbilities(_)
-            | PacketPayload::OwnEntityState(_)
-    )
 }
 
 pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
@@ -93,15 +80,6 @@ pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
 }
 
 impl QueuedPacket {
-    #[must_use]
-    pub fn changes_prediction(&self) -> bool {
-        match self {
-            Self::Payload(payload) => payload_changes_prediction(payload),
-            Self::Encoded(encoded) => encoded.changes_prediction,
-            Self::Records(_) | Self::PlayerChat(_) | Self::Disconnect { .. } => false,
-        }
-    }
-
     pub fn kind(&self) -> PacketKind {
         match self {
             Self::Payload(payload) => payload_kind(payload),
@@ -115,15 +93,11 @@ impl QueuedPacket {
 impl From<PacketPayload> for QueuedPacket {
     fn from(payload: PacketPayload) -> Self {
         let kind = payload_kind(&payload);
-        let changes_prediction = payload_changes_prediction(&payload);
         match payload {
             PacketPayload::ChunkLoad { packet, life, .. }
-            | PacketPayload::Commands { packet, life } => Self::Encoded(EncodedPacket {
-                kind,
-                changes_prediction,
-                life,
-                packet,
-            }),
+            | PacketPayload::Commands { packet, life } => {
+                Self::Encoded(EncodedPacket { kind, life, packet })
+            }
             PacketPayload::Replication(records) => Self::Records(records),
             PacketPayload::Disconnect { cause, reason } => Self::Disconnect { cause, reason },
             payload => Self::Payload(payload),

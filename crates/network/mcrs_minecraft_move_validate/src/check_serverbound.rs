@@ -4,9 +4,9 @@ use mcrs_minecraft_protocol::table::game_serverbound::NAMES;
 use mcrs_minecraft_protocol::table::row_of;
 use mcrs_minecraft_wire::{Decode, VarInt};
 
-use mcrs_minecraft_move_report::{Accept, Move, Serverbound, VehicleMove};
+use mcrs_minecraft_move_report::{Move, Serverbound};
 
-use crate::{Checked, Disconnect, Finding, Reports, Verdict};
+use crate::{Disconnect, Verdict};
 
 const fn id(name: &str) -> i32 {
     let row = row_of(NAMES, name);
@@ -30,157 +30,135 @@ const PLAYER_INPUT: i32 = id("player_input");
 const PLAYER_LOADED: i32 = id("player_loaded");
 const PONG: i32 = id("pong");
 
-const HORIZONTAL_LIMIT: f64 = 3.0e7;
-const VERTICAL_LIMIT: f64 = 2.0e7;
-const MOVE_FLAGS: u8 = 0x03;
-const INPUT_FLAGS: u8 = 0x7f;
-const FLY_REQUEST: u8 = 0x02;
 const LAST_PLAYER_ACTION: i32 = 6;
 
 #[must_use]
 pub fn check_serverbound(id: i32, body: &[u8]) -> Verdict {
-    let mut fields = Fields(body);
-    let mut reports = Reports::default();
-    let Some(packet) = decode(id, &mut fields, &mut reports).filter(|_| fields.0.is_empty()) else {
-        return Verdict::Disconnect(Disconnect::Malformed);
-    };
-    let pose = match packet {
-        Serverbound::Move(Move { position, look, .. }) => check_pose(position, look, &mut reports),
-        Serverbound::Accept(Accept { position, look, .. }) => {
-            check_pose(Some(position), Some(look), &mut reports)
-        }
-        Serverbound::VehicleMove(VehicleMove { position, look, .. }) => {
-            if position.is_finite() && look.is_finite() {
-                Ok(())
-            } else {
-                Err(Disconnect::InvalidVehicleMovement)
-            }
-        }
-        Serverbound::ClientTickEnd
-        | Serverbound::PlayerInput
-        | Serverbound::PlayerLoaded
-        | Serverbound::Pong(_)
-        | Serverbound::Other => Ok(()),
-    };
-    match pose {
-        Ok(()) => Verdict::Pass(Checked { packet, reports }),
+    match decode(id, Fields(body)) {
+        Ok(packet) => Verdict::Pass(packet),
         Err(refused) => Verdict::Disconnect(refused),
     }
 }
 
-fn check_pose(
-    position: Option<DVec3>,
-    look: Option<Look>,
-    reports: &mut Reports,
-) -> Result<(), Disconnect> {
+fn check_pose(position: Option<DVec3>, look: Option<Look>) -> Result<(), Disconnect> {
     if position.is_some_and(|position| !position.is_finite())
         || look.is_some_and(|look| !look.is_finite())
     {
         return Err(Disconnect::InvalidPlayerMovement);
     }
-    if position.is_some_and(|position| {
-        position.x.abs() > HORIZONTAL_LIMIT
-            || position.z.abs() > HORIZONTAL_LIMIT
-            || position.y.abs() > VERTICAL_LIMIT
-    }) {
-        reports.add(Finding::PositionOutOfRange);
-    }
-    if look.is_some_and(|look| look.pitch.abs() > 90.0) {
-        reports.add(Finding::PitchOutOfRange);
-    }
     Ok(())
 }
 
-fn decode(id: i32, fields: &mut Fields<'_>, reports: &mut Reports) -> Option<Serverbound> {
+fn decode(id: i32, mut fields: Fields<'_>) -> Result<Serverbound, Disconnect> {
     let packet = match id {
         MOVE_PLAYER_POS => {
             let position = fields.position()?;
-            fields.player_move(Some(position), None, reports)?
+            fields.player_move(Some(position), None)?
         }
         MOVE_PLAYER_POS_ROT => {
             let position = fields.position()?;
             let look = fields.look()?;
-            fields.player_move(Some(position), Some(look), reports)?
+            fields.player_move(Some(position), Some(look))?
         }
         MOVE_PLAYER_ROT => {
             let look = fields.look()?;
-            fields.player_move(None, Some(look), reports)?
+            fields.player_move(None, Some(look))?
         }
-        MOVE_PLAYER_STATUS_ONLY => fields.player_move(None, None, reports)?,
-        ACCEPT_TELEPORTATION => Serverbound::Accept(Accept {
-            teleport_id: fields.var_int()?,
-            position: fields.position()?,
-            look: fields.look()?,
-        }),
-        MOVE_VEHICLE => Serverbound::VehicleMove(VehicleMove {
-            position: fields.position()?,
-            look: fields.look()?,
-            on_ground: fields.byte()? != 0,
-        }),
-        PLAYER_INPUT => {
-            if fields.byte()? & !INPUT_FLAGS != 0 {
-                reports.add(Finding::UnknownInputFlag);
-            }
-            Serverbound::PlayerInput
+        MOVE_PLAYER_STATUS_ONLY => fields.player_move(None, None)?,
+        ACCEPT_TELEPORTATION => {
+            fields.var_int()?;
+            let position = fields.position()?;
+            let look = fields.look()?;
+            fields.end()?;
+            check_pose(Some(position), Some(look))?;
+            Serverbound::Other
         }
-        PLAYER_ABILITIES => {
-            if fields.byte()? & !FLY_REQUEST != 0 {
-                reports.add(Finding::UnknownAbilityFlags);
+        MOVE_VEHICLE => {
+            let position = fields.position()?;
+            let look = fields.look()?;
+            fields.byte()?;
+            fields.end()?;
+            if !position.is_finite() || !look.is_finite() {
+                return Err(Disconnect::InvalidVehicleMovement);
             }
+            Serverbound::Other
+        }
+        PLAYER_INPUT | PLAYER_ABILITIES => {
+            fields.byte()?;
             Serverbound::Other
         }
         PLAYER_COMMAND => {
             fields.var_int()?;
             let action = fields.var_int()?;
             fields.var_int()?;
-            (0..=LAST_PLAYER_ACTION).contains(&action).then_some(())?;
+            if !(0..=LAST_PLAYER_ACTION).contains(&action) {
+                return Err(Disconnect::Malformed);
+            }
             Serverbound::Other
         }
         CLIENT_TICK_END => Serverbound::ClientTickEnd,
-        PLAYER_LOADED => Serverbound::PlayerLoaded,
-        PONG => Serverbound::Pong(fields.i32()?),
+        PLAYER_LOADED => Serverbound::Other,
+        PONG => {
+            fields.i32()?;
+            Serverbound::Other
+        }
         _ => {
             fields.0 = &[];
             Serverbound::Other
         }
     };
-    Some(packet)
+    fields.end()?;
+    if let Serverbound::Move(Move { position, look, .. }) = packet {
+        check_pose(position, look)?;
+    }
+    Ok(packet)
 }
 
 struct Fields<'a>(&'a [u8]);
 
 impl Fields<'_> {
-    fn byte(&mut self) -> Option<u8> {
-        u8::decode(&mut self.0).ok()
+    fn end(&self) -> Result<(), Disconnect> {
+        if self.0.is_empty() {
+            Ok(())
+        } else {
+            Err(Disconnect::Malformed)
+        }
     }
 
-    fn i32(&mut self) -> Option<i32> {
-        i32::decode(&mut self.0).ok()
+    fn field<T>(&mut self) -> Result<T, Disconnect>
+    where
+        T: for<'b> Decode<'b>,
+    {
+        T::decode(&mut self.0).map_err(|_| Disconnect::Malformed)
     }
 
-    fn var_int(&mut self) -> Option<i32> {
-        VarInt::decode(&mut self.0).ok().map(|VarInt(value)| value)
+    fn byte(&mut self) -> Result<u8, Disconnect> {
+        self.field()
     }
 
-    fn position(&mut self) -> Option<DVec3> {
-        DVec3::decode(&mut self.0).ok()
+    fn i32(&mut self) -> Result<i32, Disconnect> {
+        self.field()
     }
 
-    fn look(&mut self) -> Option<Look> {
-        Look::decode(&mut self.0).ok()
+    fn var_int(&mut self) -> Result<i32, Disconnect> {
+        self.field().map(|VarInt(value)| value)
+    }
+
+    fn position(&mut self) -> Result<DVec3, Disconnect> {
+        self.field()
+    }
+
+    fn look(&mut self) -> Result<Look, Disconnect> {
+        self.field()
     }
 
     fn player_move(
         &mut self,
         position: Option<DVec3>,
         look: Option<Look>,
-        reports: &mut Reports,
-    ) -> Option<Serverbound> {
+    ) -> Result<Serverbound, Disconnect> {
         let flags = self.byte()?;
-        if flags & !MOVE_FLAGS != 0 {
-            reports.add(Finding::UnknownMoveFlags);
-        }
-        Some(Serverbound::Move(Move {
+        Ok(Serverbound::Move(Move {
             position,
             look,
             on_ground: flags & 0x01 != 0,
@@ -205,13 +183,6 @@ mod tests {
             .iter()
             .flat_map(|value| value.to_be_bytes())
             .collect()
-    }
-
-    fn reports_of(id: i32, body: &[u8]) -> Reports {
-        match check_serverbound(id, body) {
-            Verdict::Pass(checked) => checked.reports,
-            Verdict::Disconnect(disconnect) => panic!("{id}: {disconnect}"),
-        }
     }
 
     fn disconnect_of(id: i32, body: &[u8]) -> Option<Disconnect> {
@@ -261,35 +232,7 @@ mod tests {
                 assert_eq!(disconnect_of(only.0, &only.1), player, "{fields:?}");
             }
         }
-        let finite = pos(1.0, 2.0, 3.0);
-        let accept = |position: &[u8], rotation: &[u8]| [&[1], position, rotation].concat();
-
-        let pitch =
-            |value: f32| reports_of(MOVE_PLAYER_ROT, &[&look(0.0, value)[..], &[0]].concat());
-        assert!(pitch(-90.0).is_empty());
-        assert!(pitch(90.5).contains(Finding::PitchOutOfRange));
-        assert!(
-            reports_of(ACCEPT_TELEPORTATION, &accept(&finite, &look(0.0, -120.0)))
-                .contains(Finding::PitchOutOfRange)
-        );
-
-        let out_of_range = |x: f64, y: f64, z: f64| {
-            reports_of(MOVE_PLAYER_POS, &[&pos(x, y, z)[..], &[0]].concat())
-                .contains(Finding::PositionOutOfRange)
-        };
-        assert!(!out_of_range(-3.0e7, 2.0e7, 3.0e7));
-        assert!(out_of_range(3.000_000_1e7, 0.0, 0.0));
-        assert!(out_of_range(0.0, -2.000_000_1e7, 0.0));
-        assert!(out_of_range(0.0, 0.0, -3.000_000_1e7));
-
-        assert!(reports_of(MOVE_PLAYER_STATUS_ONLY, &[0x03]).is_empty());
-        assert!(reports_of(MOVE_PLAYER_STATUS_ONLY, &[0xff]).contains(Finding::UnknownMoveFlags));
-        assert!(reports_of(PLAYER_INPUT, &[0x7f]).is_empty());
-        assert!(reports_of(PLAYER_INPUT, &[0x80]).contains(Finding::UnknownInputFlag));
-        assert!(reports_of(PLAYER_ABILITIES, &[0x02]).is_empty());
-        assert!(reports_of(PLAYER_ABILITIES, &[0x06]).contains(Finding::UnknownAbilityFlags));
-
-        assert!(reports_of(PLAYER_COMMAND, &[1, 6, 0]).is_empty());
+        assert_eq!(disconnect_of(PLAYER_COMMAND, &[1, 6, 0]), None);
         assert_eq!(
             disconnect_of(PLAYER_COMMAND, &[1, 7, 0]),
             Some(Disconnect::Malformed)

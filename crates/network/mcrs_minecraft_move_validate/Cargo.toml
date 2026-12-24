@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_move_validate"
-description = "The movement checks without a world: one serverbound packet, the stream of one connection, and the play pings that tell which tick the client acknowledged"
+description = "The movement checks without a world: one serverbound packet, and the stream of one connection"
 version.workspace = true
 edition.workspace = true
 
@@ -24,7 +24,6 @@ mcrs_minecraft_wire = { workspace = true, features = ["glam"] }
 
 [dev-dependencies]
 criterion = { workspace = true }
-proptest = "1.11.0"
 
 [[bench]]
 name = "layers"

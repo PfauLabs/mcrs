@@ -73,7 +73,6 @@ fn single_player_receives_exact_custom_payload_bytes() {
     let queue = world.get::<OutboundQueue>(socket).unwrap();
     assert_eq!(queue.total_len(), 1);
     let queued = queue.iter().next().unwrap();
-    assert!(!queued.changes_prediction());
     assert_eq!(queued.kind(), PacketKind::Other);
 
     run_system(&mut world, dispatch_encode);

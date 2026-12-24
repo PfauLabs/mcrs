@@ -5,7 +5,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{DimInputs, OutboundQueue, bridge_inbound};
 use mcrs_minecraft_engine_bus::DisconnectCause;
@@ -67,10 +66,7 @@ fn make_received_packet(seq: u32) -> ReceivedPacket {
 }
 
 fn run_inbound(world: &mut World) {
-    let mut sys = IntoSystem::into_system(bridge_inbound);
-    sys.initialize(world);
-    let _ = sys.run((), world);
-    sys.apply_deferred(world);
+    mock_connection::run_system(world, bridge_inbound);
 }
 
 #[derive(Resource, Default)]
@@ -355,10 +351,7 @@ fn each_loop_counts_only_its_own_connections() {
     };
     assert_eq!(login(&world), 0);
 
-    let mut sys = IntoSystem::into_system(run_event_loop);
-    sys.initialize(&mut world);
-    let _ = sys.run((), &mut world);
-    sys.apply_deferred(&mut world);
+    mock_connection::run_system(&mut world, run_event_loop);
     assert_eq!(login(&world), 1);
     assert_eq!(game_counts(&world).unknown(), 1);
     let configuration = world
@@ -448,10 +441,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
         tx.try_send(sent).unwrap();
 
         run_inbound(&mut world);
-        let mut pre_game = IntoSystem::into_system(run_event_loop);
-        pre_game.initialize(&mut world);
-        let _ = pre_game.run((), &mut world);
-        pre_game.apply_deferred(&mut world);
+        mock_connection::run_system(&mut world, run_event_loop);
 
         assert_eq!(world.resource::<DeliveredIds>().0, [0; 0], "{state:?}");
         assert!(
@@ -498,10 +488,7 @@ fn frames_after_configuration_ack_use_the_configuration_table() {
     tx.try_send(frame(keep_alive, &7i64.to_be_bytes())).unwrap();
 
     run_inbound(&mut world);
-    let mut pre_game = IntoSystem::into_system(run_event_loop);
-    pre_game.initialize(&mut world);
-    let _ = pre_game.run((), &mut world);
-    pre_game.apply_deferred(&mut world);
+    mock_connection::run_system(&mut world, run_event_loop);
 
     assert!(world.entity(socket).contains::<ServerSideConnection>());
     assert_eq!(world.resource::<DeliveredIds>().0, [7]);
@@ -629,54 +616,4 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
             "{name} {budget}"
         );
     }
-}
-
-#[test]
-fn a_packet_carries_the_tick_acknowledged_at_its_arrival_and_no_pong_reaches_the_game() {
-    use mcrs_minecraft_engine_bridge::Probes;
-    use mcrs_minecraft_move_validate::{PingLimits, PlayPings};
-
-    let mut world = build_inbound_world();
-    let dim = Entity::from_raw_u32(10).expect("nonzero");
-    world.resource_mut::<DimInputs>().insert(dim);
-    let (socket, tx) = connected_player(&mut world);
-    let mut pings = PlayPings::new(PingLimits::default());
-    for _ in 0..3 {
-        pings.ping(Duration::ZERO);
-        pings.end_tick(Duration::ZERO);
-    }
-    world.entity_mut(socket).insert(Probes::new(pings));
-
-    let pong_row = row_of(game_serverbound::NAMES, "pong").unwrap();
-    let pong = |id: i32| {
-        let mut packet = frame(pong_row, &id.to_be_bytes());
-        packet.verdict = Some(mcrs_minecraft_move_validate::check_serverbound(
-            pong_row,
-            &id.to_be_bytes(),
-        ));
-        packet
-    };
-    for packet in [
-        make_received_packet(0),
-        pong(1),
-        make_received_packet(1),
-        pong(7),
-        pong(2),
-        make_received_packet(2),
-    ] {
-        tx.try_send(packet).unwrap();
-    }
-    run_inbound(&mut world);
-
-    let delivered: Vec<(i32, u64)> = world
-        .resource::<DimInputs>()
-        .serverbound(dim)
-        .iter()
-        .map(|packet| (packet.id, packet.acknowledged_tick))
-        .collect();
-    let keep_alive = keep_alive_row();
-    assert_eq!(
-        delivered,
-        [(keep_alive, 0), (keep_alive, 1), (keep_alive, 2)]
-    );
 }

@@ -119,63 +119,6 @@ fn the_queue_drains_in_the_order_of_the_writes() {
 }
 
 #[test]
-fn a_shared_packet_changes_the_prediction_as_for_one_player() {
-    use mcrs_minecraft_core::BlockStateNumber;
-    use mcrs_minecraft_protocol_clientbound::clientbound::{
-        ClientboundBlockEvent, ClientboundBlockUpdate,
-    };
-    use mcrs_voxel::BlockPos;
-
-    let pos = BlockPos::new(1, 64, 0);
-    for (data, changes_prediction) in [
-        (
-            PacketPayload::BlockUpdate(ClientboundBlockUpdate {
-                block_pos: pos,
-                block_state_id: BlockStateNumber(1),
-            }),
-            true,
-        ),
-        (
-            PacketPayload::BlockEvent(ClientboundBlockEvent {
-                pos,
-                action: 0,
-                param: 0,
-                block: VarInt(1),
-            }),
-            false,
-        ),
-    ] {
-        let mut world = build_bridge_world();
-        let dim = Entity::from_raw_u32(500).expect("nonzero");
-        let sockets = [spawn_connection(&mut world), spawn_connection(&mut world)];
-        let lone = spawn_connection(&mut world);
-        let lone_dim = Entity::from_raw_u32(501).expect("nonzero");
-        for socket in sockets {
-            register_player(&mut world, socket, dim);
-        }
-        let (_, lone_session) = register_player(&mut world, lone, lone_dim);
-        for target in [
-            PacketTarget::AllInDim(dim),
-            PacketTarget::SinglePlayer(lone_session),
-        ] {
-            world.write_message(OutboundPlayerPacket {
-                target,
-                data: data.clone(),
-            });
-        }
-
-        run_system(&mut world, bridge_outbound);
-
-        let predicted: Vec<bool> = [sockets[0], sockets[1], lone]
-            .into_iter()
-            .flat_map(|socket| drain_queue(&mut world, socket))
-            .map(|queued| queued.changes_prediction())
-            .collect();
-        assert_eq!(predicted, [changes_prediction; 3], "{data:?}");
-    }
-}
-
-#[test]
 fn a_broadcast_skips_a_connection_outside_play() {
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(9997).expect("nonzero");

@@ -3,10 +3,9 @@ use std::hint::black_box;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
-use mcrs_minecraft_move_validate::{Acknowledged, Checked, MoveGuard, Verdict, check_serverbound};
+use mcrs_minecraft_move_validate::check_serverbound;
 use mcrs_minecraft_protocol::table::game_serverbound::NAMES;
 use mcrs_minecraft_protocol::table::row_of;
-use std::time::Duration;
 
 fn id(name: &str) -> i32 {
     row_of(NAMES, name).unwrap_or(-1)
@@ -37,33 +36,5 @@ fn layer_0(c: &mut Criterion) {
     });
 }
 
-fn layer_1(c: &mut Criterion) {
-    let checked = |id: i32, body: &[u8]| match check_serverbound(id, body) {
-        Verdict::Pass(checked) => Some(checked),
-        Verdict::Disconnect(_) => None,
-    };
-    let packets: Vec<Checked> = tick_packets()
-        .iter()
-        .filter_map(|(id, body)| checked(*id, body))
-        .collect();
-    let mut guard = MoveGuard::new();
-    let mut reports = Vec::new();
-    let mut now = Duration::ZERO;
-    let mut tick = 0;
-    c.bench_function("layer 1, three writes and five packets of one tick", |b| {
-        b.iter(|| {
-            now += Duration::from_millis(50);
-            tick += 1;
-            guard.change(tick);
-            guard.end_server_tick(now);
-            let acknowledged = Acknowledged { tick, sent_at: now };
-            for packet in &packets {
-                black_box(guard.serverbound(black_box(packet), now, acknowledged, &mut reports));
-            }
-            reports.clear();
-        });
-    });
-}
-
-criterion_group!(layers, layer_0, layer_1);
+criterion_group!(layers, layer_0);
 criterion_main!(layers);

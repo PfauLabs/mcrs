@@ -2493,16 +2493,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_move_validate::reports::Reports::contains",
-      "fingerprint": "c1db35730716072a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_move_validate::reports::Reports::iter",
-      "fingerprint": "54d9dc775a5c0b89"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper::read_boxed_slice",
       "fingerprint": "20e24e30452ea03d"
     },
@@ -6345,16 +6335,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_move_predict::server_part::server_part",
       "fingerprint": "5c68b781c50b4940"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_move_validate::move_guard::MoveGuard::changes",
-      "fingerprint": "2169167cb4255053"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_move_validate::reports::Reports::is_empty",
-      "fingerprint": "31eddf561b381b6f"
     },
     {
       "rule": "unwired-code",

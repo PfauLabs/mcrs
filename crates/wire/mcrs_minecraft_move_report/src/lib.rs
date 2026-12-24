@@ -2,4 +2,4 @@
 
 mod serverbound;
 
-pub use serverbound::{Accept, Move, Serverbound, VehicleMove};
+pub use serverbound::{Move, Serverbound};
