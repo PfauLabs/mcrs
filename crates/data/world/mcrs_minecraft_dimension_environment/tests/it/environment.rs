@@ -291,7 +291,6 @@ fn a_dimension_type_outside_the_games_bounds_fails() {
         serde_json::from_value::<DimensionTypeFile<Named>>(file)
     };
     for refused in [
-        json!({"weather": true}),
         json!({"has_ender_dragon_fight": null}),
         json!({"coordinate_scale": 0.0}),
         json!({"coordinate_scale": 3.1e7}),
@@ -309,6 +308,7 @@ fn a_dimension_type_outside_the_games_bounds_fails() {
         assert!(with(refused.clone()).is_err(), "{refused} loads");
     }
     for accepted in [
+        json!({"weather": true}),
         json!({"min_y": -2032, "height": 4064, "logical_height": 4064}),
         json!({"coordinate_scale": 1.0e-5}),
         json!({"coordinate_scale": 3.0e7}),

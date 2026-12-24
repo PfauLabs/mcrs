@@ -38,20 +38,26 @@ impl BlockState {
 }
 
 #[derive(Serialize, Deserialize)]
-struct StatedBlockState {
+pub(crate) struct StatedBlockState {
     id: ResourceLocationBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     properties: Option<BTreeMap<String, String>>,
+}
+
+impl From<StatedBlockState> for BlockState {
+    fn from(state: StatedBlockState) -> Self {
+        BlockState {
+            name: state.id,
+            properties: state.properties,
+        }
+    }
 }
 
 impl<'de> Deserialize<'de> for BlockState {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         match Form::deserialize(deserializer)? {
             Form::Bare(name) => Ok(BlockState::bare(name)),
-            Form::Stated(state) => Ok(BlockState {
-                name: state.id,
-                properties: state.properties,
-            }),
+            Form::Stated(state) => Ok(state.into()),
         }
     }
 }
@@ -116,6 +122,30 @@ mod tests {
             serde_json::to_string(&state).unwrap(),
             r#"{"id":"minecraft:water","properties":{"level":"0"}}"#
         );
+    }
+
+    #[test]
+    fn a_provider_reads_the_one_form_that_is_valid() {
+        type Provider = crate::provider::BlockStateProvider<mcrs_minecraft_registries::Named>;
+        let read = |json: &str| {
+            serde_json::from_str::<Provider>(json)
+                .map(|provider| serde_json::to_string(&provider).unwrap())
+                .map_err(|error| error.to_string())
+        };
+        let typed = r#"{"type":"minecraft:simple","state":"minecraft:dirt"}"#;
+        assert_eq!(read(typed).as_deref(), Ok(typed));
+        assert_eq!(
+            read(r#"{"type":"minecraft:simple","state":"minecraft:dirt","id":"my:note"}"#)
+                .as_deref(),
+            Ok(typed)
+        );
+        assert_eq!(
+            read(r#"{"type":"minecraft:simple","id":"minecraft:stone"}"#).as_deref(),
+            Ok(r#"{"id":"minecraft:stone"}"#)
+        );
+        read(r#"{"type":"minecraft:simple","state":"minecraft:dirt","id":"minecraft:stone"}"#)
+            .unwrap_err();
+        read("{}").unwrap_err();
     }
 
     #[test]

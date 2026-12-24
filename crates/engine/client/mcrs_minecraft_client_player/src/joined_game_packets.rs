@@ -1,5 +1,6 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
@@ -10,6 +11,7 @@ use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRespawn, ClientboundSetEntityData,
 };
+use mcrs_minecraft_protocol_field::WireLookup;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -123,35 +125,44 @@ fn on_set_entity_data(
     event: On<Received<ClientboundSetEntityData<'static>>>,
     registries: Option<Res<CurrentRegistries>>,
     table: Option<Res<ItemTable>>,
+    blocks: Option<Res<Blocks>>,
     mut commands: Commands,
 ) {
     let Some(data) = event.packet() else {
         return;
     };
-    let checked = match (registries.as_deref(), table.as_deref()) {
-        (Some(registries), Some(table)) => data
-            .metadata
-            .check(registries, &RegistryNames::new(registries, table))
-            .map_err(|error| format!("{UNKNOWN_ID}: {error}")),
-        (Some(registries), None) => data
-            .metadata
-            .check(registries, &NoNames)
-            .map_err(|error| format!("{UNKNOWN_ID}: {error}")),
-        (None, _) => Err(UNKNOWN_ID.to_owned()),
+    let checked = registries
+        .as_deref()
+        .zip(blocks.as_deref())
+        .map(|(registries, blocks)| {
+            let lookup = WireLookup::new(registries).with_blocks(blocks);
+            match table.as_deref() {
+                Some(table) => data
+                    .metadata
+                    .check(&lookup, &RegistryNames::new(registries, table)),
+                None => data.metadata.check(&lookup, &NoNames),
+            }
+        });
+    let cause = match checked {
+        Some(Ok(())) => return,
+        Some(Err(error)) => format!("{UNKNOWN_ID}: {error}"),
+        None => UNKNOWN_ID.to_owned(),
     };
-    if let Err(cause) = checked {
-        refuse_packet(
-            commands.reborrow(),
-            event.entity,
-            ClientboundSetEntityData::NAME,
-            cause,
-        );
-    }
+    refuse_packet(
+        commands.reborrow(),
+        event.entity,
+        ClientboundSetEntityData::NAME,
+        cause,
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
+
+    use mcrs_minecraft_block::definition::build_block_definitions;
+    use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_minecraft_datapack::ReadError;
     use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
     use mcrs_minecraft_dimension_key::registry_keys::DIMENSION_TYPE;
@@ -159,6 +170,7 @@ mod tests {
     use mcrs_minecraft_entity_data_key::registry_keys::CAT_VARIANT;
     use mcrs_minecraft_entity_data_key::registry_keys::CatVariant;
     use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_particle::{BlockParticle, ParticleOptions};
     use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
@@ -218,6 +230,8 @@ mod tests {
         fn playing(registries: Option<CurrentRegistries>) -> Self {
             let mut app = App::new();
             add_observers(&mut app);
+            let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
+            app.insert_resource(Blocks(Arc::new(definitions)));
             if let Some(registries) = registries {
                 app.insert_resource(registries);
             }
@@ -272,5 +286,26 @@ mod tests {
 
         client.deliver(&entity_data(2));
         assert!(client.dropped(), "one past the session's cat variants");
+    }
+
+    #[test]
+    fn a_block_state_outside_the_definitions_drops_the_connection() {
+        let state = BlockStateNumber(u16::MAX);
+        for value in [
+            MetaDataValue::BlockState(state),
+            MetaDataValue::Particles(vec![ParticleOptions::Block(BlockParticle {
+                block_state: state,
+            })]),
+        ] {
+            let mut client = Client::playing(Some(session(0)));
+            client.deliver(&ClientboundSetEntityData {
+                entity_id: VarInt(5),
+                metadata: Metadata(vec![MetadataEntry {
+                    index: 8,
+                    value: value.clone(),
+                }]),
+            });
+            assert!(client.dropped(), "{value:?}");
+        }
     }
 }

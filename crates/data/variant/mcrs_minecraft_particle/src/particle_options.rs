@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_codec::{ArgbInt, Int, PositiveInt, RgbInt};
+use mcrs_minecraft_codec::{ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default};
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
@@ -115,8 +115,8 @@ macro_rules! for_each_particle_type {
         Splash,
         Witch,
         BubblePop,
-        CurrentDown,
-        BubbleColumnUp,
+        CurrentDown(CurrentDownParticle),
+        BubbleColumnUp(BubbleColumnUpParticle),
         Nautilus,
         Dolphin,
         CampfireCosySmoke,
@@ -351,6 +351,31 @@ pub struct SculkChargeParticle {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CurrentDownParticle {
+    pub radius: NonNegativeFloat,
+}
+
+fn probability<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    let chance = f32::deserialize(d)?;
+    if !(chance.is_sign_positive() && chance <= 1.0) {
+        return Err(D::Error::custom(format_args!(
+            "Value must be within range [0.0;1.0]: {chance:?}"
+        )));
+    }
+    Ok(chance)
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct BubbleColumnUpParticle {
+    #[serde(
+        default,
+        deserialize_with = "probability",
+        skip_serializing_if = "is_default"
+    )]
+    pub pop_chance: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShriekParticle {
     pub delay: Int,
 }
@@ -509,6 +534,20 @@ impl Decode<'_> for GeyserBaseParticle {
         Ok(GeyserBaseParticle {
             water_blocks: mcrs_minecraft_codec::Bounded(i32::decode(r)?),
             burst_impulse_base: f32::decode(r)?,
+        })
+    }
+}
+
+impl Encode for CurrentDownParticle {
+    fn encode(&self, w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        self.radius.0.encode(w)
+    }
+}
+
+impl Decode<'_> for CurrentDownParticle {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        Ok(CurrentDownParticle {
+            radius: NonNegativeFloat(f32::decode(r)?),
         })
     }
 }

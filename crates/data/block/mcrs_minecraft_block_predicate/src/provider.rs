@@ -5,14 +5,15 @@ use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::{Ref, Refs, Resolved, dispatch, registry_value};
+use mcrs_minecraft_registries::dispatch::{Buffered, BufferedDeserializer};
+use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, dispatch, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceKey, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{IntProvider, Weighted};
 use serde::de::Error as _;
 use serde::de::{MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::block_state::{BlockState, serialize_stated};
+use crate::block_state::{BlockState, StatedBlockState, serialize_stated};
 use crate::predicate::BlockPredicate;
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -122,11 +123,39 @@ pub type BlockStateProvider<M = Resolved> = Ref<
 >;
 
 #[registry_value]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum DirectBlockStateProvider<M: Refs = Resolved> {
     State(#[serde(serialize_with = "serialize_stated")] BlockState),
     Typed(TypedBlockStateProvider<M>),
+}
+
+impl<'de> Deserialize<'de> for DirectBlockStateProvider<Named> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let human_readable = deserializer.is_human_readable();
+        let value = Buffered::deserialize(deserializer)?;
+        let read = |value| BufferedDeserializer::<D::Error>::new(value, human_readable);
+        let state = StatedBlockState::deserialize(read(value.clone()))
+            .map(BlockState::from)
+            .and_then(|state| match Block::get(state.name.as_location()) {
+                Some(_) => Ok(state),
+                None => Err(D::Error::custom(format_args!(
+                    "unknown block: {}",
+                    state.name
+                ))),
+            });
+        let typed = <TypedBlockStateProvider<Named> as Deserialize>::deserialize(read(value));
+        match (state, typed) {
+            (Ok(_), Ok(_)) => Err(D::Error::custom(
+                "the value is both a block state and a block state provider",
+            )),
+            (Ok(state), Err(_)) => Ok(Self::State(state)),
+            (Err(_), Ok(provider)) => Ok(Self::Typed(provider)),
+            (Err(state), Err(typed)) => Err(D::Error::custom(format_args!(
+                "not a block state: {state}; not a block state provider: {typed}"
+            ))),
+        }
+    }
 }
 
 impl RegistryValue for DirectBlockStateProvider {

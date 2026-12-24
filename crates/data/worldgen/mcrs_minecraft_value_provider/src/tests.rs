@@ -176,6 +176,8 @@ fn a_vertical_anchor_with_two_keys_or_none_is_a_load_error() {
         r#"{"absolute":1,"above_bottom":2}"#,
         "{}",
         r#"{"below_surface":1}"#,
+        r#"{"absolute":1,"bogus":3}"#,
+        r#"{"absolute":1,"bogus":null}"#,
     ] {
         assert!(
             serde_json::from_str::<VerticalAnchor>(anchor).is_err(),

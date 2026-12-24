@@ -25,7 +25,6 @@ use mcrs_minecraft_core::{Mirror, Rotation, VERSION};
 use mcrs_minecraft_entity::villager::VillagerData;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Template {
     pub size: [i32; 3],
     pub entities: Vec<TemplateEntity>,
@@ -39,7 +38,6 @@ pub struct Template {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TemplateBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nbt: Option<NbtCompound>,
@@ -48,7 +46,6 @@ pub struct TemplateBlock {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TemplateEntity {
     pub nbt: NbtCompound,
     #[serde(rename = "blockPos")]
@@ -57,7 +54,6 @@ pub struct TemplateEntity {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PaletteState {
     pub id: ResourceLocationBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
