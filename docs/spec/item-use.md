@@ -177,7 +177,7 @@ gives no event at all.
 
 **ITU-REF-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The entity is in
 reach as RCH-VAN-002 of `reach.md` states. The box of an `interaction` entity has the size of its entity
-data (`client-entities.md`, CENTS-DATA-006).
+data (`client-entities.md`, CENTS-DATA-006). A negative size counts as 0.
 
 **ITU-REF-004** (`design`, semantic, confidence: medium). The point is the position of the entity on the
 server plus the location of the packet. The distance from the eye to the point must obey the limit of
@@ -230,7 +230,8 @@ denied or claimed, or that is above the rate, gets no message of PLC-HGT-004.
 
 **ITU-EVT-005** (`design`, semantic, confidence: medium). The client predicts the result of a step before
 the server answers: it can lower the count of the stack, and it can start the animation of a use. Thus a
-step that is refused, or claimed while its hand has no lasting use, gets this correction:
+step gets this correction when it is refused, and when it is claimed and its hand has no lasting use at the end of
+the tick. A lasting use that starts and ends in one tick gets it too, because the viewers of section 6 see no change:
 
 1. The server sends the content of the hand slot again.
 2. The server sends the entity data entry 8 (`entity-tracking.md`) of the player to that player, with the
@@ -256,15 +257,15 @@ event:
 
 | Cause | Event |
 |-------|-------|
-| The action 6 `release_use_item`, and the hand slot holds the stack of the use | release |
-| The action 6, and the hand slot holds another stack or none | cancel |
+| The action 6 `release_use_item`, and the hand slot holds the stack of the use, and the player is not in spectator mode | release |
+| The action 6 in each other case | cancel |
 | The action 7 `cancel_use_item` | cancel |
 | The action 8 `swap_item_with_offhand` | cancel |
 | At the end of a tick, the hand slot holds another stack or none | cancel |
 | The dead state of the player starts | cancel |
 | At the end of a tick, the player is in spectator mode | cancel |
 | A new lasting use starts | cancel |
-| The player leaves the dimension, for another one or for good | cancel |
+| The player leaves the dimension, for another one or for good, or a user of the library removes the state of the use | cancel |
 
 In experiment E1, the reference ends the draw of a bow for each cause of the first five rows, and in spectator
 mode. The flag `using` becomes false, and only the first row shoots an arrow. The other rows have no recording.
@@ -287,6 +288,8 @@ the off hand it sends 2: it keeps bit 1. mcrs sends 0. Bit 1 has no meaning when
 `cooldown_group` of its component `use_cooldown`. Without that field, the group is the item of the
 stack. The item gives its name to the group, so a stack with the `cooldown_group` `minecraft:ender_pearl` shares
 the cooldown of an ender pearl. A cooldown has an end tick, and the group is active in each tick before the end tick.
+A cooldown of 0 ticks ends the cooldown of the group. A player that leaves the dead state has no cooldown
+(`player-death.md`, PLD-RST-002), and its first step starts a new click.
 
 **ITU-ACK-001** (`black_box_confirmed`, semantic, confidence: high). The server acknowledges the sequence of
 each `use_item`, refused or not, as it acknowledges a `use_item_on` (`block-placing.md`, PLC-SEQ-001 and
