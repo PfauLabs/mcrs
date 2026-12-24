@@ -120,3 +120,86 @@ A "profile-only entry" has only the action "add player". The markers are:
 - `spectator-mode`: the entry of `UnG` gets spectator mode.
 
 A marker that starts with `look-` injects nothing. It gives the time to look at the window.
+
+## The overlay of the player list
+
+These are the inputs of the experiments of `docs/spec/client-player-list.md`. `overlay_frames.py` writes
+the frames of the injector and the input of the client:
+
+    python3 -I overlay_frames.py FRAMES INPUT [TICKS [SCENE,SCENE,...]]
+
+Each scene is one chat marker. `TICKS` is the time between two markers, and its default is 100. With no
+list of scenes, the output has each scene of one session. The scenes `name-16`, `name-17`, `made`,
+`made-entity`, `made-real`, `made-remove`, `reconfigure` and `transfer` belong to the runs below that name
+them. `skin-with-hat.json` is a signed public skin with a hat layer, for the scene `hat`.
+
+The vanilla server is in offline mode, so its client draws no heads. `inject-online.py` is the injector of
+`../translation-776/inject.py` with one difference: it sets the online mode in the `login` packet.
+
+In each run:
+
+- hold the Tab key in the window of the client;
+- take an image with F2 after each marker, and one image before you hold the key;
+- set the GUI scale in the options. A window with 1920 × 1080 pixels gives `W` = 480, 640 and 960 for the
+  scales 4, 3 and 2.
+
+### CPL-EXP-001
+
+    python3 -I overlay_frames.py $PWD/frames.txt $PWD/input.txt
+    BOT_PORT=25895 INJECT_PORT=25896 NO_TEE=1 CLIENT_FPS=30 CLIENT_SECONDS=400 \
+        INJECTOR=$PWD/inject-online.py CLIENT_INPUT=$PWD/input.txt INJECT=$PWD/frames.txt \
+        ../translation-776/run.sh 26.4 commands-overlay.txt OUT
+
+Do the run with each of the three GUI scales. The names of the scenes state what they test. The scene
+`hearts-change` needs one image for each tick. After it, set the option Text Background to "Everywhere"
+and take one more image.
+
+Then do one run with the scenes `name-16,name-17`. The client closes the connection at `name-17`.
+
+### CPL-EXP-002
+
+    python3 -I overlay_frames.py $PWD/frames.txt $PWD/input.txt 100 \
+        count-0,count-1,count-21,look,score,long-1,made,reconfigure
+
+Do the run of CPL-EXP-001 with `INJECTOR=$PWD/../display-packets/inject-reconfigure.py`. The client
+gets the offline mode of the server. `reconfigure` sends the client through the configuration.
+
+### CPL-EXP-003
+
+    python3 -I overlay_frames.py $PWD/frames.txt $PWD/input.txt 100 made,made-entity,made-real,transfer
+    echo accepts-transfers=true >$PWD/transfers.properties
+
+Do the run of CPL-EXP-001 with `CLIENT_INPUT=$PWD/client-overlay-side-input.txt` and
+`PROPERTIES=$PWD/transfers.properties`. By hand:
+
+- after `made`, press F1 two times and hold the Tab key each time. Then hold the Tab key and open the chat;
+- after `/kill` and after each change of the dimension, hold the Tab key;
+- after `/msg`, type a space, then `m`, then `mt`, and read the list of the suggestions;
+- after the chat closes, press P and read the social interactions screen. Close the screen;
+- in spectator mode, press 1 three times: the first press opens the menu, the third one opens the list of the
+  players. Then press each digit, and read the name of each item;
+- after `made-entity` and after `made-real`, look at the name plate of the entity;
+- after `transfer`, hold the Tab key. The client joins the server again with no injector. `run.sh` stops the
+  server when the injector ends, so hold the key at once.
+
+The social interactions screen finds the own entry by the UUID of the account. In a second run, use a copy
+of `tools/vanilla-client/run.sh` with the UUID that the server in offline mode gives to `Recorder`,
+`d21a6667-579c-3cc5-a9d9-06317322108e`. Send `made,made-entity,made-remove`. Read the social interactions
+screen after `made` and after `made-remove`.
+
+### CPL-EXP-004
+
+    mkdir -p ../../../../target/vanilla-client/26.4/game/saves
+    cp -R OUT/server/world ../../../../target/vanilla-client/26.4/game/saves/overlay
+    ../../../vanilla-client/run.sh singleplayer:overlay $PWD/client-overlay-local-input.txt 30
+
+`OUT` is the output of CPL-EXP-001. Set the byte `allowCommands` of the copied `level.dat` to 1, or open the
+world to LAN with commands. Hold the Tab key: before the first command, after each command, and
+after the last command.
+
+Step 4 of the experiment needs packets inside the client, because no injector is between the client and its
+own world. `tools/vanilla-client` does not have this function. A copy of its agent must decode these packet
+bodies and give them to the connection:
+
+    tab_list            08000c4c6f63616c2068656164657208000c4c6f63616c20666f6f746572
+    player_info_update  fd01f00d0000000000000000000000000002065365636f6e6400000100000001
