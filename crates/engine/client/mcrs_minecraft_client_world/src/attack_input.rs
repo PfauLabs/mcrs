@@ -1,5 +1,12 @@
 use bevy::prelude::*;
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AttackInputSet {
+    Read,
+    InterceptInterface,
+    InterceptWorld,
+}
+
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AttackInput {
     pub presses: u32,

@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 
+use crate::attack_input::{AttackInput, AttackInputSet};
 use crate::boss_bars::{self, WorldDarkness};
 use crate::eye_in_water::{EyeInWater, EyeInWaterSystems, probe_eye_in_water};
 use crate::frame_target::{FrameTarget, FrameTargetSystems, aim_frame};
@@ -21,6 +22,7 @@ impl Plugin for ClientWorldPlugin {
     fn build(&self, app: &mut App) {
         app.register_required_components::<LocalPlayer, FrameTarget>()
             .register_required_components::<LocalPlayer, EyeInWater>()
+            .init_resource::<AttackInput>()
             .init_resource::<WheelInput>()
             .init_resource::<WorldDarkness>()
             .add_message::<ConnectionEnded>()
@@ -30,13 +32,21 @@ impl Plugin for ClientWorldPlugin {
             .configure_sets(
                 RunFixedMainLoop,
                 (
-                    WheelInputSet::Read,
-                    WheelInputSet::InterceptInterface,
-                    WheelInputSet::InterceptWorld,
-                    WheelInputSet::Apply,
+                    (
+                        AttackInputSet::Read,
+                        AttackInputSet::InterceptInterface,
+                        AttackInputSet::InterceptWorld,
+                    )
+                        .chain(),
+                    (
+                        WheelInputSet::Read,
+                        WheelInputSet::InterceptInterface,
+                        WheelInputSet::InterceptWorld,
+                        WheelInputSet::Apply,
+                    )
+                        .chain()
+                        .before(ApplySelectedSlot),
                 )
-                    .chain()
-                    .before(ApplySelectedSlot)
                     .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
             )
             .add_observer(player_killed::on_player_combat_kill)
