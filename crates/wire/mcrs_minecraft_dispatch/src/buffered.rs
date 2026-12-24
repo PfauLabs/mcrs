@@ -2,7 +2,7 @@ use std::fmt;
 
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use mcrs_minecraft_nbt_serde::ArrayKind;
-use serde::de::{DeserializeSeed, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
+use serde::de::{self, DeserializeSeed, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -78,8 +78,17 @@ impl<'de> Visitor<'de> for ArrayPayload {
         let mut payload = Vec::new();
         match self.0 {
             ArrayKind::Byte => {
-                while let Some(value) = seq.next_element::<u8>()? {
-                    payload.push(value);
+                while let Some(value) = seq.next_element::<i16>()? {
+                    let byte = i8::try_from(value)
+                        .map(i8::cast_unsigned)
+                        .or_else(|_| u8::try_from(value))
+                        .map_err(|_| {
+                            de::Error::invalid_value(
+                                de::Unexpected::Signed(value.into()),
+                                &"a byte of an NBT array",
+                            )
+                        })?;
+                    payload.push(byte);
                 }
             }
             ArrayKind::Int => {
