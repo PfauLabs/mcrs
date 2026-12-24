@@ -3,8 +3,7 @@ use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
 use alloc::boxed::Box;
-use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_codec::NonEmpty;
@@ -20,6 +19,7 @@ use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use serde::de::value::StrDeserializer;
 use serde::de::{Error, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -31,7 +31,7 @@ use crate::provider_form::{NumberValue, ProviderForm};
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(transparent)]
-pub struct ConditionFile(pub Box<ConditionShape>);
+pub struct ConditionFile<K: fmt::Display = ResourceLocationBuf>(pub Box<ConditionShape<K>>);
 
 impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
     type Registry = mcrs_minecraft_loot::registry_keys::LootCondition;
@@ -42,15 +42,15 @@ mcrs_minecraft_registries::resolve_as_is!(ConditionFile);
 #[data_value(text = Key)]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type")]
-pub enum ConditionShape {
+pub enum ConditionShape<K: fmt::Display = ResourceLocationBuf> {
     #[serde(rename = "minecraft:inverted", alias = "inverted")]
-    Inverted { term: ConditionFile },
+    Inverted { term: ConditionFile<K> },
     #[serde(rename = "minecraft:any_of", alias = "any_of")]
-    AnyOf { terms: SetFile<ConditionFile> },
+    AnyOf { terms: SetFile<ConditionFile<K>, K> },
     #[serde(rename = "minecraft:all_of", alias = "all_of")]
-    AllOf { terms: SetFile<ConditionFile> },
+    AllOf { terms: SetFile<ConditionFile<K>, K> },
     #[serde(rename = "minecraft:random_chance", alias = "random_chance")]
-    RandomChance { chance: FloatProviderFile },
+    RandomChance { chance: FloatProviderFile<K> },
     #[serde(
         rename = "minecraft:random_chance_with_enchanted_bonus",
         alias = "random_chance_with_enchanted_bonus"
@@ -74,7 +74,7 @@ pub enum ConditionShape {
     #[serde(rename = "minecraft:entity_scores", alias = "entity_scores")]
     EntityScores {
         entity: EntityTarget,
-        scores: KeyedFile<String, RangeFile<IntProviderFile>>,
+        scores: KeyedFile<String, RangeFile<IntProviderFile<K>>>,
     },
     #[serde(rename = "minecraft:match_block", alias = "match_block")]
     MatchBlock(BlockPredicateFile),
@@ -119,17 +119,17 @@ pub enum ConditionShape {
         clock: ResourceLocationBuf,
         #[serde(skip_serializing_if = "Option::is_none")]
         period: Option<NonZeroI64>,
-        value: RangeFile<IntProviderFile>,
+        value: RangeFile<IntProviderFile<K>>,
     },
     #[serde(rename = "minecraft:int_value_check", alias = "int_value_check")]
     IntValueCheck {
-        value: IntProviderFile,
-        test: RangeFile<IntProviderFile>,
+        value: IntProviderFile<K>,
+        test: RangeFile<IntProviderFile<K>>,
     },
     #[serde(rename = "minecraft:float_value_check", alias = "float_value_check")]
     FloatValueCheck {
-        value: FloatProviderFile,
-        test: RangeFile<FloatProviderFile>,
+        value: FloatProviderFile<K>,
+        test: RangeFile<FloatProviderFile<K>>,
     },
     #[serde(
         rename = "minecraft:enchantment_active_check",
@@ -142,12 +142,14 @@ pub enum ConditionShape {
     )]
     EnvironmentAttributeCheck(AttributeCheck),
     #[serde(untagged)]
-    Key(ResourceLocationBuf),
+    Key(K),
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(transparent)]
-pub struct IntProviderFile(pub ProviderForm<i32, TypedInt>);
+pub struct IntProviderFile<K: fmt::Display = ResourceLocationBuf>(
+    pub ProviderForm<i32, TypedInt<K>, K>,
+);
 
 impl mcrs_minecraft_resource::RegistryValue for IntProviderFile {
     type Registry = mcrs_minecraft_loot::registry_keys::ContextIntProvider;
@@ -155,7 +157,7 @@ impl mcrs_minecraft_resource::RegistryValue for IntProviderFile {
 
 mcrs_minecraft_registries::resolve_as_is!(IntProviderFile);
 
-impl Serialize for IntProviderFile {
+impl<K: Serialize + fmt::Display> Serialize for IntProviderFile<K> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match &self.0 {
             ProviderForm::Constant(value) => value.serialize(serializer),
@@ -168,7 +170,7 @@ impl Serialize for IntProviderFile {
     }
 }
 
-fn zero_int(provider: &Option<Int>) -> bool {
+fn zero_int<K: fmt::Display>(provider: &Option<Int<K>>) -> bool {
     provider.as_ref().is_none_or(|provider| match &provider.0 {
         ProviderForm::Constant(value) => *value == 0,
         ProviderForm::Key(_) => false,
@@ -178,59 +180,61 @@ fn zero_int(provider: &Option<Int>) -> bool {
     })
 }
 
-type Int = IntProviderFile;
+type Int<K> = IntProviderFile<K>;
 
 #[data_value]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type")]
-pub enum TypedInt {
+pub enum TypedInt<K: fmt::Display = ResourceLocationBuf> {
     #[serde(rename = "minecraft:constant", alias = "constant")]
     Constant { value: NumberValue<i32> },
     #[serde(rename = "minecraft:abs", alias = "abs")]
-    Abs { input: Int },
+    Abs { input: Int<K> },
     #[serde(rename = "minecraft:negate", alias = "negate")]
-    Negate { input: Int },
+    Negate { input: Int<K> },
     #[serde(rename = "minecraft:from_float", alias = "from_float")]
-    FromFloat { input: FloatProviderFile },
+    FromFloat { input: FloatProviderFile<K> },
     #[serde(rename = "minecraft:sub", alias = "sub")]
-    Sub { left: Int, right: Int },
+    Sub { left: Int<K>, right: Int<K> },
     #[serde(rename = "minecraft:mod", alias = "mod")]
-    Mod { left: Int, right: Int },
+    Mod { left: Int<K>, right: Int<K> },
     #[serde(rename = "minecraft:floor_mod", alias = "floor_mod")]
-    FloorMod { left: Int, right: Int },
+    FloorMod { left: Int<K>, right: Int<K> },
     #[serde(rename = "minecraft:div", alias = "div")]
-    Div { left: Int, right: Int },
+    Div { left: Int<K>, right: Int<K> },
     #[serde(rename = "minecraft:floor_div", alias = "floor_div")]
-    FloorDiv { left: Int, right: Int },
+    FloorDiv { left: Int<K>, right: Int<K> },
     #[serde(rename = "minecraft:pow", alias = "pow")]
-    Pow { base: Int, exponent: Int },
+    Pow { base: Int<K>, exponent: Int<K> },
     #[serde(rename = "minecraft:uniform", alias = "uniform")]
-    Uniform { min: Int, max: Int },
+    Uniform { min: Int<K>, max: Int<K> },
     #[serde(rename = "minecraft:add", alias = "add")]
-    Add { inputs: SetFile<Int> },
+    Add { inputs: SetFile<Int<K>, K> },
     #[serde(rename = "minecraft:mul", alias = "mul")]
-    Mul { inputs: SetFile<Int> },
+    Mul { inputs: SetFile<Int<K>, K> },
     #[serde(rename = "minecraft:min", alias = "min")]
-    Min { inputs: SetFile<Int> },
+    Min { inputs: SetFile<Int<K>, K> },
     #[serde(rename = "minecraft:max", alias = "max")]
-    Max { inputs: SetFile<Int> },
+    Max { inputs: SetFile<Int<K>, K> },
     #[serde(rename = "minecraft:avg", alias = "avg")]
-    Avg { inputs: SetFile<Int> },
+    Avg { inputs: SetFile<Int<K>, K> },
     #[serde(rename = "minecraft:conditional", alias = "conditional")]
     Conditional {
-        condition: ConditionFile,
-        on_true: Int,
+        condition: ConditionFile<K>,
+        on_true: Int<K>,
         #[serde(skip_serializing_if = "zero_int")]
-        on_false: Option<Int>,
+        on_false: Option<Int<K>>,
     },
     #[serde(rename = "minecraft:number_dispatcher", alias = "number_dispatcher")]
     NumberDispatcher {
-        cases: Vec<DispatchCaseFile<Int>>,
+        cases: Vec<DispatchCaseFile<Int<K>, K>>,
         #[serde(skip_serializing_if = "zero_int")]
-        default: Option<Int>,
+        default: Option<Int<K>>,
     },
     #[serde(rename = "minecraft:weighted_list", alias = "weighted_list")]
-    WeightedList { distribution: DistributionFile<Int> },
+    WeightedList {
+        distribution: DistributionFile<Int<K>>,
+    },
     #[serde(
         rename = "minecraft:environment_attribute",
         alias = "environment_attribute"
@@ -244,22 +248,24 @@ pub enum TypedInt {
         storage: ResourceLocationBuf,
         path: StoragePath,
         #[serde(skip_serializing_if = "zero_int")]
-        fallback: Option<Int>,
+        fallback: Option<Int<K>>,
     },
     #[serde(rename = "minecraft:binomial", alias = "binomial")]
-    Binomial { n: Int, p: FloatProviderFile },
+    Binomial { n: Int<K>, p: FloatProviderFile<K> },
     #[serde(rename = "minecraft:score", alias = "score")]
     Score {
         target: ScoreTargetFile,
         score: String,
         #[serde(skip_serializing_if = "zero_int")]
-        fallback: Option<Int>,
+        fallback: Option<Int<K>>,
     },
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(transparent)]
-pub struct FloatProviderFile(pub ProviderForm<f32, TypedFloat>);
+pub struct FloatProviderFile<K: fmt::Display = ResourceLocationBuf>(
+    pub ProviderForm<f32, TypedFloat<K>, K>,
+);
 
 impl mcrs_minecraft_resource::RegistryValue for FloatProviderFile {
     type Registry = mcrs_minecraft_loot::registry_keys::ContextFloatProvider;
@@ -267,7 +273,7 @@ impl mcrs_minecraft_resource::RegistryValue for FloatProviderFile {
 
 mcrs_minecraft_registries::resolve_as_is!(FloatProviderFile);
 
-impl Serialize for FloatProviderFile {
+impl<K: Serialize + fmt::Display> Serialize for FloatProviderFile<K> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match &self.0 {
             ProviderForm::Constant(value) => value.serialize(serializer),
@@ -280,7 +286,7 @@ impl Serialize for FloatProviderFile {
     }
 }
 
-fn zero_float(provider: &Option<Float>) -> bool {
+fn zero_float<K: fmt::Display>(provider: &Option<Float<K>>) -> bool {
     let zero = |value: f32| value.to_bits() == 0.0_f32.to_bits();
     provider.as_ref().is_none_or(|provider| match &provider.0 {
         ProviderForm::Constant(value) => zero(*value),
@@ -291,72 +297,72 @@ fn zero_float(provider: &Option<Float>) -> bool {
     })
 }
 
-type Float = FloatProviderFile;
+type Float<K> = FloatProviderFile<K>;
 
 #[data_value]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type")]
-pub enum TypedFloat {
+pub enum TypedFloat<K: fmt::Display = ResourceLocationBuf> {
     #[serde(rename = "minecraft:constant", alias = "constant")]
     Constant { value: NumberValue<f32> },
     #[serde(rename = "minecraft:abs", alias = "abs")]
-    Abs { input: Float },
+    Abs { input: Float<K> },
     #[serde(rename = "minecraft:negate", alias = "negate")]
-    Negate { input: Float },
+    Negate { input: Float<K> },
     #[serde(rename = "minecraft:floor", alias = "floor")]
-    Floor { input: Float },
+    Floor { input: Float<K> },
     #[serde(rename = "minecraft:ceil", alias = "ceil")]
-    Ceil { input: Float },
+    Ceil { input: Float<K> },
     #[serde(rename = "minecraft:round", alias = "round")]
-    Round { input: Float },
+    Round { input: Float<K> },
     #[serde(rename = "minecraft:truncate", alias = "truncate")]
-    Truncate { input: Float },
+    Truncate { input: Float<K> },
     #[serde(rename = "minecraft:sqrt", alias = "sqrt")]
-    Sqrt { input: Float },
+    Sqrt { input: Float<K> },
     #[serde(rename = "minecraft:sin", alias = "sin")]
-    Sin { input: Float },
+    Sin { input: Float<K> },
     #[serde(rename = "minecraft:cos", alias = "cos")]
-    Cos { input: Float },
+    Cos { input: Float<K> },
     #[serde(rename = "minecraft:from_int", alias = "from_int")]
-    FromInt { input: IntProviderFile },
+    FromInt { input: IntProviderFile<K> },
     #[serde(rename = "minecraft:sub", alias = "sub")]
-    Sub { left: Float, right: Float },
+    Sub { left: Float<K>, right: Float<K> },
     #[serde(rename = "minecraft:mod", alias = "mod")]
-    Mod { left: Float, right: Float },
+    Mod { left: Float<K>, right: Float<K> },
     #[serde(rename = "minecraft:div", alias = "div")]
-    Div { left: Float, right: Float },
+    Div { left: Float<K>, right: Float<K> },
     #[serde(rename = "minecraft:pow", alias = "pow")]
-    Pow { base: Float, exponent: Float },
+    Pow { base: Float<K>, exponent: Float<K> },
     #[serde(rename = "minecraft:uniform", alias = "uniform")]
-    Uniform { min: Float, max: Float },
+    Uniform { min: Float<K>, max: Float<K> },
     #[serde(rename = "minecraft:add", alias = "add")]
-    Add { inputs: SetFile<Float> },
+    Add { inputs: SetFile<Float<K>, K> },
     #[serde(rename = "minecraft:mul", alias = "mul")]
-    Mul { inputs: SetFile<Float> },
+    Mul { inputs: SetFile<Float<K>, K> },
     #[serde(rename = "minecraft:min", alias = "min")]
-    Min { inputs: SetFile<Float> },
+    Min { inputs: SetFile<Float<K>, K> },
     #[serde(rename = "minecraft:max", alias = "max")]
-    Max { inputs: SetFile<Float> },
+    Max { inputs: SetFile<Float<K>, K> },
     #[serde(rename = "minecraft:avg", alias = "avg")]
-    Avg { inputs: SetFile<Float> },
+    Avg { inputs: SetFile<Float<K>, K> },
     #[serde(rename = "minecraft:length", alias = "length")]
-    Length { inputs: SetFile<Float> },
+    Length { inputs: SetFile<Float<K>, K> },
     #[serde(rename = "minecraft:conditional", alias = "conditional")]
     Conditional {
-        condition: ConditionFile,
-        on_true: Float,
+        condition: ConditionFile<K>,
+        on_true: Float<K>,
         #[serde(skip_serializing_if = "zero_float")]
-        on_false: Option<Float>,
+        on_false: Option<Float<K>>,
     },
     #[serde(rename = "minecraft:number_dispatcher", alias = "number_dispatcher")]
     NumberDispatcher {
-        cases: Vec<DispatchCaseFile<Float>>,
+        cases: Vec<DispatchCaseFile<Float<K>, K>>,
         #[serde(skip_serializing_if = "zero_float")]
-        default: Option<Float>,
+        default: Option<Float<K>>,
     },
     #[serde(rename = "minecraft:weighted_list", alias = "weighted_list")]
     WeightedList {
-        distribution: DistributionFile<Float>,
+        distribution: DistributionFile<Float<K>>,
     },
     #[serde(
         rename = "minecraft:environment_attribute",
@@ -371,15 +377,15 @@ pub enum TypedFloat {
         storage: ResourceLocationBuf,
         path: StoragePath,
         #[serde(skip_serializing_if = "zero_float")]
-        fallback: Option<Float>,
+        fallback: Option<Float<K>>,
     },
     #[serde(rename = "minecraft:enchantment_level", alias = "enchantment_level")]
     EnchantmentLevel { amount: LevelBasedValue },
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-pub struct DispatchCaseFile<P> {
-    pub condition: ConditionFile,
+pub struct DispatchCaseFile<P, K: fmt::Display = ResourceLocationBuf> {
+    pub condition: ConditionFile<K>,
     pub value: P,
 }
 
@@ -535,13 +541,13 @@ pub enum TypedScoreTarget {
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
-pub enum SetFile<T> {
-    Tag(TagName),
+pub enum SetFile<T, K: fmt::Display = ResourceLocationBuf> {
+    Tag(TagName<K>),
     Many(Vec<T>),
     One(T),
 }
 
-impl<T: PartialEq> PartialEq for SetFile<T> {
+impl<T: PartialEq, K: PartialEq + fmt::Display> PartialEq for SetFile<T, K> {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Tag(first), Self::Tag(second)) => first == second,
@@ -551,7 +557,7 @@ impl<T: PartialEq> PartialEq for SetFile<T> {
     }
 }
 
-impl<T> SetFile<T> {
+impl<T, K: fmt::Display> SetFile<T, K> {
     fn entries(&self) -> &[T] {
         match self {
             Self::Tag(_) => &[],
@@ -561,7 +567,7 @@ impl<T> SetFile<T> {
     }
 }
 
-impl<T: Serialize> Serialize for SetFile<T> {
+impl<T: Serialize, K: fmt::Display> Serialize for SetFile<T, K> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Tag(tag) => tag.serialize(serializer),
@@ -628,26 +634,45 @@ impl<'de, K: Deserialize<'de> + PartialEq, V: Deserialize<'de>> Deserialize<'de>
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "String")]
-pub struct TagName(pub ResourceLocationBuf);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TagName<K = ResourceLocationBuf>(pub K);
 
-impl Serialize for TagName {
+impl<K: fmt::Display> Serialize for TagName<K> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(&format_args!("#{}", self.0))
     }
 }
 
-impl TryFrom<String> for TagName {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
+impl<'de, K: Deserialize<'de>> Deserialize<'de> for TagName<K> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
         let Some(name) = text.strip_prefix('#') else {
-            return Err(format!("{text} is not a tag"));
+            return Err(D::Error::custom(format_args!("{text} is not a tag")));
         };
-        ResourceLocationBuf::read(name)
-            .map(TagName)
-            .map_err(|error| error.to_string())
+        K::deserialize(StrDeserializer::new(name)).map(TagName)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoReference {}
+
+impl<'de> Deserialize<'de> for NoReference {
+    fn deserialize<D: Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
+        Err(D::Error::custom(
+            "a key or a tag is not allowed here, only an inline value",
+        ))
+    }
+}
+
+impl fmt::Display for NoReference {
+    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {}
+    }
+}
+
+impl Serialize for NoReference {
+    fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        match *self {}
     }
 }
 

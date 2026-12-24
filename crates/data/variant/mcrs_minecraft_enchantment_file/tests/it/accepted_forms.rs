@@ -211,6 +211,22 @@ const CASES: &[(&str, Read)] = &[
         r#"{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":"a:b"}]}"#,
         Read::Refused,
     ),
+    (
+        r#"{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"all_of","terms":[{"type":"inverted","term":{"type":"killed_by_player"}}]}}]}"#,
+        Read::Accepted,
+    ),
+    (
+        r#"{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"inverted","term":"a:b"}}]}"#,
+        Read::Refused,
+    ),
+    (
+        r##"{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"any_of","terms":"#a:b"}}]}"##,
+        Read::Refused,
+    ),
+    (
+        r#"{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"random_chance","chance":{"type":"abs","input":"a:b"}}}]}"#,
+        Read::Refused,
+    ),
     (r#"{"minecraft:damage":[{}]}"#, Read::Refused),
     (
         r#"{"minecraft:post_attack":[{"enchanted":"attacker","effect":{"type":"ignite","duration":1}}]}"#,

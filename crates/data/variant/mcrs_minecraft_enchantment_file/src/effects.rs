@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
-use mcrs_minecraft_loot_condition_file::{ConditionFile, ConditionShape};
+use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
 use mcrs_minecraft_registries::{
     Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, registry_value,
 };
@@ -33,12 +33,8 @@ mcrs_minecraft_registries::resolve_as_is!(EmptyValue);
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConditionalEffect<E> {
     pub effect: E,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "inline_condition"
-    )]
-    pub requirements: Option<ConditionFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requirements: Option<ConditionFile<NoReference>>,
 }
 
 impl<E: Resolve> Resolve for ConditionalEffect<E> {
@@ -80,41 +76,19 @@ pub struct TargetedEffect<M: Refs = Resolved> {
     pub enchanted: EffectSide,
     pub affected: EffectSide,
     pub effect: EntityEffect<M>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "inline_condition"
-    )]
-    pub requirements: Option<ConditionFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requirements: Option<ConditionFile<NoReference>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EquipmentDrop {
     pub enchanted: DropSide,
     pub effect: ValueEffect,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "inline_condition"
-    )]
-    pub requirements: Option<ConditionFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requirements: Option<ConditionFile<NoReference>>,
 }
 
 mcrs_minecraft_registries::resolve_as_is!(EquipmentDrop);
-
-fn inline_condition<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<ConditionFile>, D::Error> {
-    let condition = Option::<ConditionFile>::deserialize(deserializer)?;
-    if let Some(ConditionFile(shape)) = &condition
-        && let ConditionShape::Key(key) = &**shape
-    {
-        return Err(D::Error::custom(format_args!(
-            "requirements must be an inline condition, not the key {key}"
-        )));
-    }
-    Ok(condition)
-}
 
 type ValueEffects = Option<Vec<ConditionalEffect<ValueEffect>>>;
 type EntityEffects<M> = Option<Vec<ConditionalEffect<EntityEffect<M>>>>;
