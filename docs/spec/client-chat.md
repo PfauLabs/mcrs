@@ -9,8 +9,9 @@ to show received messages. The subjects are the chat screen, the input box, the 
 packets that the client sends, the chat log, the overlay message and the options that change
 them. It also states the checks that the server applies to a received `chat`,
 `chat_command_signed`, `chat_ack` and `chat_session_update`, and the global index of
-`player_chat`. `client-commands.md` states the parse of a command input, the suggestions, and the error
-and usage lines.
+`player_chat`. It states the chat session, the signature of a message and the signature cache on
+the two sides. `client-commands.md` states the parse of a command input, the suggestions, and the
+error and usage lines.
 
 ## 0. Conventions
 
@@ -54,11 +55,20 @@ and usage lines.
 - **Overlay message**: the one text that shows above the hotbar, also called the action bar.
 - **Open**, **closed**: the chat is open while the chat screen is the current screen.
   Otherwise it is closed.
-- **Unsigned session**: a connection where the client has no profile key pair. An offline
-  server always gives an unsigned session.
+- **Profile key**: the RSA public key of a player, its expiry and its key signature. The profile
+  key pair adds the private key. The Minecraft services make the pair (CHAT-SES-004).
+- **Services key**: a public key of the Minecraft services that checks the key signature of a
+  profile key (CHAT-SES-004).
+- **Chat session**: a session id and a profile key (CHAT-SES-001).
+- **Unsigned session**: a play phase in which the client has no chat session of its own
+  (CHAT-SES-003). An offline server always gives an unsigned session.
+- **Signed session**: a play phase in which the client has a chat session of its own.
 - **Enforces secure chat**: the server enforces secure chat when the property
   `enforce-secure-profile` is true, the property `online-mode` is true, and the server has a
-  services key for profile keys (CHAT-SES-002).
+  services key. The default of `enforce-secure-profile` is true. The last Boolean of the `login`
+  packet carries the result.
+- **Client enforces secure chat**: the last Boolean of `login` is true, and the client has a
+  services key.
 - **Message argument**: an argument of a command line with the parser `minecraft:message`, when
   the parse gives it a value before the first redirect to the root node (`command-parser.md`,
   CMD-TREE-004). In `say hi`, `message` is a message argument. In `execute as @s run say hi`,
@@ -103,6 +113,8 @@ The wire types of `commands-packet.md`, section 0.2, apply. These types are also
 | PLAY, clientbound | `system_chat` | 125 |
 | PLAY, clientbound | `player_chat` | 67 |
 | PLAY, clientbound | `disguised_chat` | 34 |
+| PLAY, clientbound | `delete_chat` | 32 |
+| PLAY, clientbound | `player_info_update` | 72 |
 | PLAY, clientbound | `set_action_bar_text` | 90 |
 | PLAY, clientbound | `custom_chat_completions` | 24 |
 
@@ -117,7 +129,7 @@ Provenance: `black_box_confirmed` (`assets/mcrs/reports/packets.json`).
 | `CHAT-HIST` | the history |
 | `CHAT-KEY` | keys and the mouse wheel in the chat screen |
 | `CHAT-SEND` | the text that the client sends, and the packet that carries it |
-| `CHAT-SES` | the wire form of a chat session, and its update on the server |
+| `CHAT-SES` | the chat session: its wire form, its start, its keys, its update and its relay |
 | `CHAT-CHK` | the checks of the server on a received chat or command packet |
 | `CHAT-RECV` | received packets that add a message or an overlay message |
 | `CHAT-LOG` | the chat log, its layout, fade and scroll |
@@ -362,19 +374,64 @@ for `/say from vanilla`, `/me waves` and `/msg ChatChecker hello`, and `chat_com
 ### CHAT-SEND-005: Last seen messages in an unsigned session
 
 - **Behavior:**
-  - The client tracks only `player_chat` packets that have a signature. In an unsigned
-    session where no packet has a signature, each send carries:
+  - The client tracks only `player_chat` packets that have a signature (CHAT-SEND-006). While the
+    client tracked no packet in the play phase, each send carries:
     - `offset` = 0;
     - `acknowledged` = three zero bytes;
     - `checksum` = 1.
-  - The client never sends `chat_ack` and `chat_session_update` in an unsigned session.
+  - The client sends no `chat_ack` while it tracked no packet.
+  - The client sends no `chat_session_update` in an unsigned session.
+  - An unsigned session does not stop the tracking. A client with no chat session also tracks the
+    signed messages of other players, and it sends `chat_ack`.
 - **Postconditions:** the checksum 1 is the checksum of an empty list of last seen messages.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment:
 on an offline server, send `hi` twice. Both packets end with the bytes `00 00 00 00 01`. In the
 experiment of CHAT-CHK-001, the vanilla client gets `player_chat` packets with no signature. Its
 `chat` and its three `chat_command_signed` packets end with `00 00 00 00 01`, and it sends no
-`chat_ack` and no `chat_session_update`.
+`chat_ack` and no `chat_session_update`. The tracking in an unsigned session is `source_suggested`.
+
+### CHAT-SEND-006: Signatures and last seen messages in a send
+
+- **Observer:** the vanilla server, which applies CHAT-CHK-002 and CHAT-CHK-004.
+- **State:** the client keeps a window of 20 entries and a count of new entries. At each `login`,
+  all entries are empty and the count is 0. An entry is empty, pending or acknowledged.
+- **Track:** the client processes each `player_chat` that has a signature in one of these ways:
+  - The message shows in the chat log: the client adds a pending entry with the signature.
+  - The message does not show, or the chat log shows `chat.validation_error` in its place: the
+    client adds an empty entry.
+  - The client removed the signature in the check of CHAT-RECV-008, because the sender has no chat
+    session: the client adds no entry.
+- **Add an entry:**
+  1. When the signature is equal to the signature of the last tracked message, the client adds
+     nothing. A tracked message that gave an empty entry also counts as the last one.
+  2. The new entry goes to the end of the window, and the first entry leaves the window.
+  3. The count of new entries adds 1. When the count is then more than 64, the client sends
+     `chat_ack` with the count as the offset. The count becomes 0.
+- **Time of the track:** with a chat delay (CHAT-OPT-003), the client tracks a message when the
+  message leaves the queue.
+- **Send:** for each `chat` and each `chat_command_signed`, the client does these steps:
+  1. `offset` is the count of new entries. The count becomes 0.
+  2. Bit `i` of `acknowledged` is 1 when entry `i` is not empty. Entry 0 is the oldest entry.
+  3. The list of last seen signatures has the signature of each entry that is not empty, in the
+     order of the window. These entries become acknowledged.
+  4. `checksum` is the checksum of this list (CHAT-CHK-002).
+- **Signature:** in a signed session, the client signs each message with the private key of its
+  profile key pair. The algorithm and the payload are those of CHAT-CHK-004.
+  - The index starts at 0 for a new chat session, and each signature adds 1.
+  - For `chat`, the content is the `message` field.
+  - For `chat_command_signed`, each message argument is one message, in the order of the parse. The
+    content is the value of the argument. All messages of one packet have the same timestamp, salt
+    and list of last seen signatures.
+- **End of the play phase:** the client sends `chat_ack` with the count before it goes back to the
+  configuration state. It does not send the packet when the count is 0.
+- **`chat_ack`:** the packet has one field, the offset (VarInt).
+
+Provenance: `source_suggested`. Kind: client agreement; wire for the fields. Confidence: high.
+Experiment: join an online server with two signed-in clients. One client sends three messages. The
+other client then sends one message. Its `offset` is 3, and the bits 17, 18 and 19 of
+`acknowledged` are 1. Then send 65 messages to a client that sends nothing. It sends one `chat_ack`
+with the offset 65.
 
 ### CHAT-SES-001: Chat session data
 
@@ -404,6 +461,84 @@ experiment of CHAT-CHK-001, the vanilla client gets `player_chat` packets with n
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join an online server
 with a signed-in vanilla client. Record `chat_session_update` and `player_info_update`, and
 confirm the four fields.
+
+### CHAT-SES-003: Start and change of a chat session on the client
+
+- **Observer:** the server, which gets `chat_session_update`.
+- **Inputs:** the two last Booleans of the `login` packet. The first is "online mode". The second is
+  "enforces secure chat".
+- **Behavior:**
+  1. At each `login`, the client has no chat session. The window of CHAT-SEND-006, the signature
+     cache (CHAT-RECV-010) and the global index (CHAT-RECV-006) also start again.
+  2. When "online mode" is true, the client gets its profile key pair (CHAT-SES-004). When it is
+     false, the session stays unsigned.
+  3. In the first tick after the client has the pair, it makes a random session id. It then sends
+     `chat_session_update` with the session id and the profile key. This step needs a player with
+     the UUID of the account.
+  4. When the client cannot get a pair, it sends no `chat_session_update`. The session stays
+     unsigned.
+  5. In a signed session, the client asks for a new pair when the refresh time of its pair is in
+     the past. It asks at most one time in an hour. When the new pair is not equal to the old one,
+     the client does step 3 again. The index of CHAT-SEND-006 starts again at 0.
+- **Postconditions:**
+  - The client does not wait for the pair. A message that the player sends before step 3 has no
+    signature.
+  - "Enforces secure chat" does not change these steps.
+  - The server holds no chat session at the start of a play phase. A respawn and a change of
+    dimension keep the chat session.
+
+Provenance: `source_suggested`. Kind: semantic; wire for the order of the two Booleans; unspecified
+for the limit of one hour. Confidence: high. Experiment: join a server in online mode with a
+signed-in client. Record one `chat_session_update` after `login`. Join an offline server. The client
+sends none (CHAT-SEND-005).
+
+### CHAT-SES-004: The keys of the Minecraft services
+
+- **Observer:** the vanilla client and the vanilla server, which accept only a key signature of the
+  services.
+- **Addresses:** the discovery document `https://discovery.minecraftservices.com/minecraft/client`
+  names the two addresses (`login.md`, LOGIN-SES-001).
+
+| Group, member | Value | Request |
+|---------------|-------|---------|
+| `authentication`, `getPublicKeys` | `https://api.minecraftservices.com/publickeys` | GET, with no access token |
+| `player`, `getCertificates` | `https://api.minecraftservices.com/player/certificates` | POST, with the access token of the player as a bearer token |
+
+- **Services keys:** the answer of `getPublicKeys` is a JSON object with the arrays
+  `profilePropertyKeys`, `playerCertificateKeys` and `authenticationKeys`. Each entry is an object
+  with the string `publicKey`. The string is the Base64 text of an RSA public key in the X.509
+  encoding.
+  - The services keys for profile keys are the entries of `playerCertificateKeys`.
+  - The array can have more than one key. A key signature is valid when it is valid for one of them.
+  - The client and the server each read the keys. No packet carries them.
+- **Profile key pair:** the answer of `getCertificates` is a JSON object with these members:
+
+| Member | Value |
+|--------|-------|
+| `keyPair.privateKey` | a PEM text with the label `RSA PRIVATE KEY`; the content is the PKCS #8 encoding |
+| `keyPair.publicKey` | a PEM text with the label `RSA PUBLIC KEY`; the content is the X.509 encoding |
+| `publicKeySignatureV2` | the Base64 text of the key signature |
+| `expiresAt` | the expiry, an ISO 8601 text |
+| `refreshedAfter` | the refresh time, an ISO 8601 text |
+
+- **Key signature:** the services sign these bytes with SHA-1 and RSA PKCS #1 v1.5:
+
+| Field | Form |
+|-------|------|
+| player | UUID of the player, 16 bytes, big-endian |
+| expiry | Long, big-endian, in milliseconds after 1970-01-01T00:00:00Z |
+| public key | the bytes of the X.509 encoding, with no length before them |
+
+- **Errors:** a process that never got the services keys has no services key. CHAT-SES-002, step 3,
+  states the result on the server, and CHAT-SES-005 the result on the client. When a later request
+  fails, the process keeps the last keys that it got.
+- **Refresh:** the game asks for the services keys at its start, and then one time each 24 hours.
+
+Provenance: `documentation` for the addresses and the form of the services keys.
+`source_suggested` for the profile key pair and for the bytes of the key signature. Kind: wire;
+unspecified for the time of a request. Confidence: high; medium for the refresh. Experiment: send a
+GET request to the discovery URL and to the address of `getPublicKeys`. The first answer names the
+two addresses. The second answer has the three arrays.
 
 ### CHAT-CHK-001: Checks of `chat_command_signed` on a connection with no signed message
 
@@ -646,19 +781,20 @@ current time of the server is `source_suggested`.
   2. When the player has a chat session, and the new expiry is before the expiry of that
      session, the server disconnects the player with
      `multiplayer.disconnect.expired_public_key`.
-  3. When the server has no services key for profile keys, it ignores the packet.
-  4. The key signature must be valid for one services key for profile keys, with RSA PKCS #1
-     v1.5 and SHA-1. The payload is the UUID of the player (16 bytes), the expiry (a Long, in
-     milliseconds) and the public key (its X.509 encoding). Otherwise the server disconnects
-     the player with `multiplayer.disconnect.invalid_public_key_signature`.
+  3. When the server has no services key, it ignores the packet.
+  4. The key signature must be valid for one services key. CHAT-SES-004 states the algorithm and
+     the payload. Otherwise the server disconnects the player with
+     `multiplayer.disconnect.invalid_public_key_signature`.
   5. The new chat session replaces the old one, with a new state of CHAT-CHK-004. The server
      sends `player_info_update` with the action "initialize chat" for the player to each online
-     player.
+     player (CHAT-SES-005).
 - **Postconditions:**
+  - Step 1 compares only the profile key. A new session id with the same profile key has no effect.
   - The server does not check the expiry of a first chat session here. Each message of an
     expired chat session fails with `chat.disabled.expiredProfileKey` (CHAT-CHK-004).
-  - The services keys for profile keys are the `playerCertificateKeys` of the public keys of the
-    Minecraft services. The vanilla server reads them at its start, also in offline mode.
+  - The server gives no grace period to the expiry. The grace period of CHAT-RECV-008 is only on
+    the client.
+  - The server checks the packet also in offline mode, when it has a services key.
 
 Provenance: `source_suggested_black_box_confirmed` for step 4;
 `source_suggested` for the rest. Kind: semantic; wire for the payload and the disconnect reasons.
@@ -666,6 +802,78 @@ Confidence: high. Experiment: the experiment of CHAT-CHK-001. The raw client sen
 `chat_session_update` with a public key that it made, an expiry one day later, and 512 zero bytes
 as the key signature. The offline server disconnects it with
 `multiplayer.disconnect.invalid_public_key_signature`.
+
+### CHAT-SES-005: Relay of a chat session to the clients
+
+- **Observer:** the vanilla client, which checks each `player_chat` with the chat session that it
+  has for the sender.
+- **On the server:**
+  1. The entry of a player in the `player_info_update` of a join has the action "initialize chat".
+     This applies to the entry of the new player and to each entry that the new player gets.
+  2. The Optional chat session data is absent when the player has no chat session. It is also
+     absent when the profile key is expired at the time of the send.
+  3. After CHAT-SES-002, step 5, the server sends the update to each online player, also to the
+     player of the chat session.
+  4. The update comes after each message that the server checked with the old chat session. It comes
+     before each message that the server checked with the new one.
+- **On the client,** the action "initialize chat" for a player in the player list does this:
+  1. The player has no chat session when one of these conditions is true:
+     - the client has no services key;
+     - the Optional is absent;
+     - the key signature is not valid for the UUID of the player (CHAT-SES-004).
+  2. Otherwise the chat session replaces the old one, with a new state of CHAT-RECV-008.
+  3. A new entry of the player list has no chat session.
+- **Postconditions:** the client does not check the expiry at this time. It stays connected in each
+  case.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: high. Experiment: join an online
+server with two signed-in clients. Each client gets the chat session of the other in
+`player_info_update`. A message of each one shows with no tag on the other client.
+
+### CHAT-SES-006: A server that relays no chat session
+
+- **Observer:** the vanilla client.
+- **Behavior:** a server can work with no relay of chat sessions. All of these conditions must then
+  be true at the same time:
+  1. "Initialize chat" is absent for each player, always.
+  2. Each `player_chat` has no signature, the index 0 and an empty list of last seen signatures. The
+     timestamp is the current time of the server, and the salt is 0 (CHAT-CHK-004).
+  3. The Boolean "enforces secure chat" of `login` is false. The status response has no
+     `enforcesSecureChat` with the value true (`status.md`).
+  4. The server applies CHAT-CHK-002 with a window that holds only empty entries.
+- **`chat_session_update`:** the server does one of these:
+  - It applies CHAT-SES-002, steps 1 to 4, and sends no `player_info_update`.
+  - It ignores the packet, as a server with no services key does.
+- **Received signatures:** the server can ignore the signature of a received message. It can also
+  apply CHAT-CHK-004 with the chat session of the sender. It then removes the signature from the
+  message that it sends.
+- **Result on the vanilla client:**
+  - Each message shows as usual, with the tag "not secure" (CHAT-LOG-005).
+  - With "Only Show Secure Chat" on, no message of a player shows.
+  - The client sends signatures in its own messages. It sends no `chat_ack`, because it tracks no
+    message.
+  - The client shows the toast of CHAT-RECV-011.
+- **Combinations that fail:**
+  - The server relays a chat session, but it sends messages of that player with no signature. The
+    client shows `chat.validation_error` for the first such message and for each later message
+    (CHAT-RECV-008).
+  - The server sets "enforces secure chat", but it relays no chat session. The client shows
+    `chat.validation_error` for each message of a player.
+  - The server sends a signature, but it relays no chat session. The client does not track the
+    message (CHAT-SEND-006). The window of the server then has an entry that the client does not
+    have. A window that only grows ends in `multiplayer.disconnect.too_many_pending_chats`.
+- **Postconditions:** a server that relays chat sessions must also do all of these:
+  - the checks of CHAT-CHK-003 and CHAT-CHK-004;
+  - the relay of signatures (CHAT-RECV-007);
+  - the pending entries of CHAT-CHK-002.
+
+  A server that enforces secure chat must relay chat sessions.
+
+Provenance: `source_suggested` for the results on the client; `design` for the permission. The
+reason: a vanilla server with no services key sends the same packets. Kind: client agreement.
+Confidence: high. Experiment: run a vanilla server in online mode with
+`enforce-secure-profile=false` and no route to the services keys. Join with two signed-in clients.
+Each message shows with the tag "not secure".
 
 ---
 
@@ -714,26 +922,28 @@ to the entry `v − 1` of the signature cache.
 - **Behavior:**
   1. The client counts `player_chat` packets from 0 after each `login` packet (CHAT-RECV-006).
      If the global index is not equal to the count, the client disconnects with
-     `multiplayer.disconnect.bad_chat_index`.
+     `multiplayer.disconnect.bad_chat_index`. If a packed signature of the last seen list refers to
+     an empty entry of the signature cache, the client disconnects with
+     `multiplayer.disconnect.invalid_packet`. Otherwise the client updates the signature cache
+     (CHAT-RECV-010).
   2. If the sender is not in the player list, the client adds the decoration of the chat type
      around `chat.validation_error` in red italic (CHAT-RECV-004). The tag is "error". Stop.
-  3. If the sender has no chat session and the server enforces secure chat, do the same as
-     step 2. Stop.
+  3. Check the message (CHAT-RECV-008). If the check fails, do the same as step 2. Stop.
   4. The content is the unsigned content when it is present. Otherwise it is the literal text
      of the body content. When the option "Only Show Secure Chat" is on, the unsigned content
      is ignored.
-  5. A message with no signature is "not secure". When the option "Only Show Secure Chat" is
-     on, the client does not show it.
+  5. When the option "Only Show Secure Chat" is on, the client does not show a message with the
+     tag "not secure".
   6. A fully filtered message does not show. For a partly filtered message, the content is
      the body content, with each code unit whose mask bit is 1 replaced by `#`. Each run of
      `#` is dark gray (`555555`), with the hover text `chat.filtered`.
   7. Add a message with the source "player": the decoration of the chat type around the
-     content, and the tag "not secure" (CHAT-LOG-005).
+     content, and the tag that CHAT-RECV-008 gives.
 - **Postconditions:**
   - Steps 4 to 7 apply only when the player can receive player messages (CHAT-OPT-002).
-  - In an unsigned session, each message from another player has the tag "not secure".
-- **Edge cases:** a message with a valid signature has no tag, or the tag "modified". The
-  signature check is out of scope.
+  - On an offline server, each message from another player has the tag "not secure".
+  - A message of a player that the user blocked does not show, also not as
+    `chat.validation_error`.
 
 Provenance: `source_suggested`. Kind: semantic; wire for the table and step 1. Confidence:
 medium. Experiment: on an offline server with two players, one sends `hi`. The other client
@@ -835,6 +1045,131 @@ disconnect it connects again, and its next message has the global index 0. In `v
 the vanilla client gets the global indices 0 to 17 in order on its one connection, and it does
 not disconnect. In `respawn.jsonl`, `chatrespawner` runs `say` before it dies, after its
 respawn, and in the nether. Its messages have the global indices 0, 1 and 2.
+
+### CHAT-RECV-007: `player_chat` for a signed message on the server
+
+- **Observer:** the vanilla client, which checks the signature (CHAT-RECV-008).
+- **Inputs:** a message that passed CHAT-CHK-004 with a signature, and a receiver.
+- **Behavior:** the server writes these values into `player_chat`:
+
+| Field | Value |
+|-------|-------|
+| index | the index that the payload of CHAT-CHK-004 had |
+| signature | the signature, always as 256 bytes |
+| body: content, timestamp, salt | the values that the sender signed; the timestamp is in milliseconds |
+| body: last seen | the list of last seen signatures that the sender signed, in the same order |
+| unsigned content | absent, or the text that the server shows in place of the content |
+
+  The server then updates the signature cache of the receiver (CHAT-RECV-010), and adds a pending
+  entry to the window of the receiver (CHAT-CHK-002, step 1).
+- **Postconditions:**
+  - The signature covers no other field of the packet. The unsigned content, the filter mask, the
+    chat type and the names are outside the signature.
+  - A receiver that gets no packet gets no entry, and its global index does not change.
+  - A message that the server makes in the name of a player has no signature. When the server
+    relayed a chat session for that player, it sends such a message as `disguised_chat` or
+    `system_chat`.
+
+Provenance: `source_suggested`. Kind: client agreement; wire for the table. Confidence: high.
+Experiment: the experiment of CHAT-SES-005. Record the `chat` of the sender and the `player_chat` of
+the receiver, and compare the fields.
+
+### CHAT-RECV-008: The check of a `player_chat` on the client
+
+- **Observer:** the player who receives the message.
+- **Inputs:** a `player_chat` from a sender in the player list, and the time of its arrival.
+- **Sender with no chat session on the client:**
+  - When the client enforces secure chat, the check fails.
+  - Otherwise the check passes. The client removes the signature from the message.
+- **Sender with a chat session on the client:** the client keeps a state for the chat session. The
+  state has the last message and a flag, and the flag starts as valid. The checks are in this
+  order:
+  1. The flag is valid.
+  2. The current time is not after the expiry of the profile key plus 8 hours.
+  3. The message has a signature, and the signature is valid for the payload of CHAT-CHK-004. The
+     index is the `index` field of the packet, and the session id is that of the chat session.
+  4. The message is equal to the last message, or its index is more than the index of the last
+     message. The index can skip values. The first message can have each index.
+
+  When a check fails, the flag becomes invalid. Thus each later message of that chat session also
+  fails. Only a new "initialize chat" (CHAT-SES-005) starts a new state. When all checks pass, the
+  message becomes the last message.
+- **Tag:** a message that passes gets the first tag of this list whose condition is true:
+
+| Tag | Condition |
+|-----|-----------|
+| none | the client runs a local world, and the sender is its own player |
+| not secure | the message has no signature, or it arrived more than 7 minutes after its timestamp |
+| modified | the plain text of the decorated message does not contain the body content, or a part of the unsigned content has a font that is not the default font |
+| none | each other case |
+
+- **Postconditions:**
+  - A failure shows `chat.validation_error` (CHAT-RECV-002, step 2). The client stays connected.
+  - The client compares the timestamps of two messages in no check.
+  - With "Only Show Secure Chat" on, a message with the tag "not secure" does not show. This
+    includes a signed message that arrived too late.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: the experiment of
+CHAT-SES-005, with a proxy between the server and one client. The proxy removes the signature of one
+message of the other player. The client shows `Chat validation error` for this message and for each
+later message of that player.
+
+### CHAT-RECV-009: `delete_chat`
+
+- **Observer:** the player who receives the packet.
+- **Inputs:** one packed signature (CHAT-RECV-002).
+- **Behavior:**
+  1. When the packed signature refers to an empty entry of the signature cache, the client
+     disconnects with `multiplayer.disconnect.invalid_packet`.
+  2. A pending entry with this signature in the window of CHAT-SEND-006 becomes empty. An
+     acknowledged entry does not change.
+  3. When the message is in the queue of the chat delay (CHAT-OPT-003), it does not show. When its
+     turn in the queue comes, the client adds an empty entry for it.
+  4. Otherwise the client finds the message with this signature in the chat log. The client
+     replaces the message as soon as its age is 60 GUI ticks or more.
+  5. The new message has the text `chat.deleted_marker` in gray italic, the source "server system"
+     and the tag "system". It keeps the GUI tick of the arrival of the old message.
+- **Edge cases:** when the chat log has no message with this signature, nothing changes.
+- **Postconditions:** the vanilla server never sends this packet. It does not change the signature
+  cache.
+
+Provenance: `source_suggested`; `design` for the empty entry of step 3 (CHAT-DEV-004). Kind:
+semantic; deviation for the empty entry of step 3. Confidence: medium. Experiment: send a
+`player_chat` with a signature, and `delete_chat` with this signature 1 s later, through a proxy as
+in CHAT-RECV-008. The message changes 3 s after its arrival.
+
+### CHAT-RECV-010: The signature cache
+
+- **Observer:** the vanilla client. A reference to a wrong entry makes a signature invalid, and a
+  reference to an empty entry disconnects the client (CHAT-RECV-002).
+- **State:** the server keeps one cache for each connection, and the client keeps one cache. A cache
+  has 128 entries. All entries are empty at each `login`.
+- **Behavior:**
+  1. The packed signatures of a `player_chat` refer to the cache as it is before that packet.
+  2. After the packet, the new cache is the first 128 signatures of this list:
+     - the signature of the message, if there is one;
+     - its last seen signatures, from the last to the first;
+     - the old entries that are not in the two parts above, in their old order.
+  3. The client does step 2 for each `player_chat` whose references are valid, also for a message
+     that fails its check.
+- **Permission:** a server can write each packed signature with `v` = 0. It then needs no cache. A
+  vanilla server writes a reference when the cache holds the signature.
+
+Provenance: `source_suggested`; `design` for the permission. The reason: the client accepts the two
+forms at each time. Kind: client agreement. Confidence: high. Experiment: the experiment of
+CHAT-SES-005. Record all `player_chat` packets of one client, compute the cache, and resolve each
+reference. Each resolved signature is the signature of an earlier message.
+
+### CHAT-RECV-011: The toast of a server with no secure chat
+
+- **Observer:** a player.
+- **Behavior:** at `login`, the client shows one system toast when it does not enforce secure chat.
+  The title is `multiplayer.unsecureserver.toast.title`, and the text is
+  `multiplayer.unsecureserver.toast`.
+- **Postconditions:** the toast shows one time for a connection. A local world does not show it.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: join an offline
+server. The toast shows one time.
 
 ---
 
@@ -960,9 +1295,9 @@ Experiment: send 30 messages. The closed chat shows the 10 newest. Open the chat
 |-----|-----------|------|-------------|----------|
 | system, single player | `D0D0D0` | none | `chat.tag.system_single_player` | `system_chat` |
 | system | `D0D0D0` | none | `chat.tag.system` | `disguised_chat` |
-| not secure | `D0D0D0` | none | `chat.tag.not_secure` | `player_chat` with no signature |
-| modified | `606060` | `icon/chat_modified`, 9 × 9 | `chat.tag.modified`, a new line, and the original text in gray | `player_chat` that the server changed |
-| error | `FF5555` | none | `chat.tag.error` | `player_chat` that fails its check |
+| not secure | `D0D0D0` | none | `chat.tag.not_secure` | `player_chat` with no signature, or with an old timestamp (CHAT-RECV-008) |
+| modified | `606060` | `icon/chat_modified`, 9 × 9 | `chat.tag.modified`, a new line, and the original text in gray | `player_chat` that the server changed (CHAT-RECV-008) |
+| error | `FF5555` | none | `chat.tag.error` | `player_chat` that fails its check (CHAT-RECV-008) |
 
 - **Behavior:** the closed chat shows no tooltip and no icon. When the chat is open, for each
   slot that shows a line with a tag:
@@ -1200,6 +1535,18 @@ agrees with the reference.
 - **Test:** a differential test of the chat delay pauses the game only at the tick rate 20 or
   more.
 
+### CHAT-DEV-004: A deleted message in the queue of the chat delay
+
+- **Rule:** CHAT-RECV-009, step 3.
+- **Reference:** the client removes the message from the queue and adds no entry to its window. The
+  server still has a pending entry for that message. The two windows are then different, and a later
+  send of the player can fail with `multiplayer.disconnect.chat_validation_failed`.
+- **Reason:** the deletion of a message must not disconnect the player.
+- **Visible to the client:** yes, only on a server that sends `delete_chat` to a client with a chat
+  delay above 0. The vanilla server sends no such packet.
+- **Bug reference:** `none`.
+- **Test:** a differential test sends `delete_chat` only with the chat delay 0.
+
 ---
 
 ## 7. Unresolved
@@ -1213,11 +1560,11 @@ agrees with the reference.
 - CHAT-LOG-005: the gray indicator of `system_chat` messages. The source draws it for each
   message with a tag. Experiment: send a `system_chat` and look at the left edge of the closed
   chat.
-- The packet `delete_chat` has no rule. It replaces a signed message with the gray italic
-  marker `chat.deleted_marker`. The replacement waits until 60 GUI ticks after the arrival of
-  the message. The rule also needs the wire form of a packed signature.
 - What each click event in the chat log does, with the confirmation screens for
   `run_command`, needs a separate specification.
 - The broadcast of a `chat` on the server, with its chat type and its spam limit, has no rule.
   CHAT-CHK-003 states the checks before the broadcast.
-- CHAT-SES-001 needs a recorded session with a signed-in account. Its experiment is not run.
+- CHAT-SES-001, CHAT-SES-003 to CHAT-SES-006, CHAT-SEND-006, CHAT-CHK-004 with a chat session, and
+  CHAT-RECV-007 to CHAT-RECV-010 need a recorded session with signed-in accounts. Their experiments
+  are not run.
+- CHAT-SES-004: the retry times after a failed request for the services keys are not known.
