@@ -15,25 +15,33 @@ fn placed_anchor(host: &World, session: PlayerSession, source: Entity) -> Option
         })
 }
 
+fn has_ended(host: &World, session: PlayerSession) -> bool {
+    host.get_resource::<SessionAnchors>()
+        .is_none_or(|anchors| anchors.get(session).is_none())
+}
+
 pub fn route_departure(host: &mut World, source: Entity, routed: RoutedDeparture) {
     let RoutedDeparture {
         departure,
         destination,
     } = routed;
-    let arrives_in = placed_anchor(host, departure.session, source)
-        .zip(destination)
-        .filter(|&(anchor, destination)| hand_over(host, anchor, destination, departure.session))
-        .map(|(_, destination)| destination);
-    let Some(destination) = arrives_in else {
+    let session = departure.session;
+    if let Some(destination) = destination
+        && hand_over(host, session, source, destination)
+    {
+        send(host, destination, PlayerTransfer::Arrive(departure));
+        return;
+    }
+    if has_ended(host, session) {
+        tracing::debug!(to = %departure.to, ?session, "a player left the server during a dimension change");
+    } else {
         tracing::error!(
             to = %departure.to,
-            session = ?departure.session,
+            ?session,
             "a player did not change dimension and returns where it was"
         );
-        send(host, source, PlayerTransfer::Return(departure));
-        return;
-    };
-    send(host, destination, PlayerTransfer::Arrive(departure));
+    }
+    send(host, source, PlayerTransfer::Return(departure));
 }
 
 fn send(host: &mut World, dim: Entity, transfer: PlayerTransfer) {
@@ -47,9 +55,9 @@ fn send(host: &mut World, dim: Entity, transfer: PlayerTransfer) {
 
 fn hand_over(
     host: &mut World,
-    anchor: Entity,
-    destination: Entity,
     session: PlayerSession,
+    source: Entity,
+    destination: Entity,
 ) -> bool {
     muxer_link::leave(host, session);
     muxer_link::flush(host);
@@ -57,7 +65,9 @@ fn hand_over(
     if let Err(error) = host.try_run_schedule(OutboundFlush) {
         tracing::warn!("the packets of a player leaving were not flushed: {error}");
     }
-    let Some(mut placement) = host.get_mut::<SessionPlacement>(anchor) else {
+    let Some(mut placement) = placed_anchor(host, session, source)
+        .and_then(|anchor| host.get_mut::<SessionPlacement>(anchor))
+    else {
         return false;
     };
     placement.set(Place::InDim(destination));
