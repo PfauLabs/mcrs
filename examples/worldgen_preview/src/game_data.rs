@@ -1,4 +1,4 @@
-use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -82,15 +82,20 @@ impl GameData {
             }],
             ChunkGenerator::Flat(_) | ChunkGenerator::Debug => Vec::new(),
         };
-        let roots = RootPacks::read(&packs)?;
+        let files = template_files(&packs, &stack)?;
+        let builtin = mcrs_minecraft_worldgen_builtin::templates()?;
+        let unreadable = Cell::new(None);
         let templates = |names: &BTreeSet<_>| {
-            templates(&packs, &roots, &stack, names).unwrap_or_else(|error| {
-                eprintln!("the structure templates cannot be read: {error:#}");
+            decode_templates(&files, &builtin, names).unwrap_or_else(|error| {
+                unreadable.set(Some(error));
                 Templates::new()
             })
         };
-        let mut structures =
-            freeze_dimension_structures(&registries, &blocks, &sources, &templates)?;
+        let structures = freeze_dimension_structures(&registries, &blocks, &sources, &templates);
+        if let Some(error) = unreadable.take() {
+            return Err(error);
+        }
+        let mut structures = structures?;
         let dimension = DimensionInputs {
             name: &arguments.dimension,
             generator: &entry.generator,
@@ -98,7 +103,11 @@ impl GameData {
             min_y: dimension_type.min_y,
             section_count: dimension_type.height >> 4,
         };
-        let tables = WorldTables::build(&registries, std::slice::from_ref(&dimension), &templates)?;
+        let tables = WorldTables::build(&registries, std::slice::from_ref(&dimension), &templates);
+        if let Some(error) = unreadable.take() {
+            return Err(error);
+        }
+        let tables = tables?;
         let (support, issues) = BlockSupport::bake(&blocks, &registries);
         for issue in &issues {
             eprintln!("a block support rule does not bake: {issue}");
@@ -193,35 +202,43 @@ fn block_definitions(assets: &Path) -> anyhow::Result<definition::BlockDefinitio
     Ok(definitions)
 }
 
-// Each template is read from the highest pack of the stack that holds it, overlays and filters included, and a template only built into the server comes last.
-fn templates(
+// The bytes of each template come from the highest pack of the stack that holds it, overlays and filters included.
+fn template_files(
     packs: &DirectoryPacks,
-    roots: &RootPacks,
     stack: &PackStack,
-    names: &BTreeSet<ResourceLocationBuf>,
-) -> anyhow::Result<Templates> {
-    let mut builtin = mcrs_minecraft_worldgen_builtin::templates()?;
-    let relative = |name: &ResourceLocationBuf| format!("structure/{}.nbt", name.path());
-    let wanted: BTreeSet<String> = names.iter().map(relative).collect();
+) -> anyhow::Result<BTreeMap<ResourceLocationBuf, Vec<u8>>> {
     let mut files = PackFiles::default();
-    roots.read_files(packs, stack, &mut files, ".nbt", |path| {
-        wanted.contains(path)
+    RootPacks::read(packs)?.read_files(packs, stack, &mut files, ".nbt", |path| {
+        path.starts_with("structure/")
     })?;
-    let listing = stack.files(&mut files);
-    let mut top: BTreeMap<(&str, &str), Cow<'_, [u8]>> = BTreeMap::new();
-    for file in listing.visible {
-        if let PackContent::Bytes(bytes) = file.content {
-            top.insert((file.namespace, file.relative), bytes);
+    let mut templates = BTreeMap::new();
+    for file in stack.files(&mut files).visible {
+        let name = file
+            .relative
+            .strip_prefix("structure/")
+            .and_then(|path| path.strip_suffix(".nbt"))
+            .and_then(|path| ResourceLocationBuf::new(file.namespace, path).ok());
+        if let (Some(name), PackContent::Bytes(bytes)) = (name, file.content) {
+            templates.insert(name, bytes.into_owned());
         }
     }
+    Ok(templates)
+}
+
+// A template that is only built into the server comes last.
+fn decode_templates(
+    files: &BTreeMap<ResourceLocationBuf, Vec<u8>>,
+    builtin: &Templates,
+    names: &BTreeSet<ResourceLocationBuf>,
+) -> anyhow::Result<Templates> {
     let mut templates = Templates::new();
     for name in names {
-        let template = match top.get(&(name.namespace(), relative(name).as_str())) {
+        let template = match files.get(name) {
             Some(bytes) => {
                 decode_template(bytes).with_context(|| format!("the template {name}"))?
             }
-            None => match builtin.remove(name) {
-                Some(template) => template,
+            None => match builtin.get(name) {
+                Some(template) => template.clone(),
                 None => continue,
             },
         };
