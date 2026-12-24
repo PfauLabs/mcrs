@@ -83,7 +83,7 @@ import Example from '~/components/Example.astro';
 
 ## Вход и выход игрока
 
-В модуле `server_side_connection_event` крейта `mcrs_minecraft_engine_connection` лежат события соединения. Имена `Auth`, `Login`, `Join` и `Leave` взяты из SpongeAPI. `OfferResourcePacks` и `ResourcePackAnswered` описаны в разделе [Как предложить ресурспак](#как-предложить-ресурспак). Они срабатывают в главном приложении, а не в мире измерения, поэтому наблюдателя добавляют через `app.add_observer(...)` в приложение сервера.
+В модуле `server_side_connection_event` крейта `mcrs_minecraft_engine_connection` лежат события соединения. Имена `Auth`, `Login`, `Join` и `Leave` взяты из SpongeAPI. `OfferResourcePacks`, `ResourcePackAnswered` и `ResourcePackNotOffered` описаны в разделе [Как предложить ресурспак](#как-предложить-ресурспак). Они срабатывают в главном приложении, а не в мире измерения, поэтому наблюдателя добавляют через `app.add_observer(...)` в приложение сервера.
 
 | Событие | Когда | Что может изменить наблюдатель |
 |---|---|---|
@@ -114,12 +114,13 @@ import Example from '~/components/Example.astro';
 
 ## Как предложить ресурспак
 
-Сам движок ресурспаков не предлагает и никогда не отключает игрока из-за ответа. И то и другое решает плагин. Для этого в `server_side_connection_event` есть еще два события. Они срабатывают в главном приложении на сущности соединения:
+Сам движок ресурспаков не предлагает и никогда не отключает игрока из-за ответа. И то и другое решает плагин. Для этого в `server_side_connection_event` есть еще три события. Они срабатывают в главном приложении на сущности соединения:
 
 | Событие | Когда | Что делает наблюдатель |
 |---|---|---|
-| `OfferResourcePacks` | в конфигурации, один раз на соединение, после реестров | кладет в `packs` по одному `ResourcePackPush` на каждый пак |
-| `ResourcePackAnswered` | на каждый ответ клиента, и в конфигурации, и в игре | читает `id` пака и `status` |
+| `OfferResourcePacks` | в конфигурации, один раз на соединение, после реестров | кладет в `packs` по одному `ResourcePackOffer` на каждый пак, а в `awaited` - `id` паков, которые предложит позже |
+| `ResourcePackAnswered` | на каждый ответ клиента, и в конфигурации, и в игре | читает `id` пака, `status` и `state` соединения |
+| `ResourcePackNotOffered` | на каждый пак, который движок не отправил | читает `id` и причину в `reason`: `Invalid`, `SameId` или `NoOpenStep` |
 
 ```rust
 use bevy_ecs::observer::On;
@@ -136,13 +137,16 @@ use mcrs_minecraft_text::Text;
 const PACK: Uuid = Uuid::from_u128(0x5e_a5_0a);
 
 fn offer(mut offer: On<OfferResourcePacks>) {
-    offer.packs.push(ResourcePackPush {
-        id: PACK,
-        url: "https://example.com/pack.zip".to_owned(),
-        hash: String::new().into(),
-        required: true,
-        prompt: Some(Text::text("This server uses its own textures")),
-    });
+    offer.packs.push(
+        ResourcePackPush {
+            id: PACK,
+            url: "https://example.com/pack.zip".to_owned(),
+            hash: String::new().into(),
+            required: true,
+            prompt: Some(Text::text("This server uses its own textures")),
+        }
+        .into(),
+    );
 }
 
 fn refuse(
@@ -163,9 +167,86 @@ fn refuse(
 }
 ```
 
-Игрок войдет в мир только после окончательного ответа по каждому паку. `Accepted` и `Downloaded` - ответы промежуточные, отличить их помогает `ResourcePackStatus::is_final`. Время ожидания не ограничено. Наблюдатель `ResourcePackAnswered` работает раньше, чем ответ подействует, поэтому отключенный им игрок в мир не попадет.
+Игрок войдет в мир только после окончательного ответа по каждому паку. `Accepted` и `Downloaded` - ответы промежуточные, отличить их помогает `ResourcePackStatus::is_final`. Время ожидания не ограничено. Наблюдатель `ResourcePackAnswered` работает раньше, чем ответ сможет завершить шаг, поэтому отключенный им игрок в мир не попадет.
 
-В игре отправляйте `PacketPayload::ResourcePackPush` или `PacketPayload::ResourcePackPop` из `mcrs_minecraft_engine_bus`. Мир измерения адресует пакет одному игроку через `to`, главное приложение - через `to_target`. `ResourcePackPop` с `id: None` убирает все паки. Ответа сервер в игре не ждет. `ResourcePackAnswered` срабатывает только в главном приложении. В мире измерения наблюдайте за `Received<ServerboundResourcePack>`: это событие несет сущность игрока.
+`into()` превращает `ResourcePackPush` в предложение с приоритетом 0. Паки уходят от низшего приоритета к высшему, при равном приоритете - по порядку `id`. Если у двух предложений один `id`, движок отправит то, у которого приоритет выше.
+
+### Как предложить пак позже
+
+`ResourcePackCommandsExt` из `mcrs_minecraft_engine_login` предлагает пак одному соединению, и в конфигурации, и в игре. В этом примере плагин ждет адрес из базы данных, а если пак не скачался, предлагает второй адрес:
+
+```rust
+use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{
+    OfferResourcePacks, ResourcePackAnswered,
+};
+use mcrs_minecraft_engine_login::ResourcePackCommandsExt;
+use mcrs_minecraft_protocol::common::{ResourcePackPush, ResourcePackStatus};
+use mcrs_minecraft_protocol::uuid::Uuid;
+
+const PACK: Uuid = Uuid::from_u128(0x5e_a5_0a);
+const MIRROR: Uuid = Uuid::from_u128(0x5e_a5_0b);
+
+fn pack(id: Uuid, url: &str) -> ResourcePackPush {
+    ResourcePackPush {
+        id,
+        url: url.to_owned(),
+        hash: String::new().into(),
+        required: true,
+        prompt: None,
+    }
+}
+
+fn await_pack(mut offer: On<OfferResourcePacks>) {
+    offer.awaited.push(PACK);
+}
+
+fn address_found(connection: Entity, url: Option<&str>, commands: &mut Commands) {
+    let mut connection = commands.entity(connection);
+    match url {
+        Some(url) => connection.offer_resource_pack(pack(PACK, url)),
+        None => connection.stop_awaiting_resource_pack(PACK),
+    };
+}
+
+fn offer_mirror(answer: On<ResourcePackAnswered>, mut commands: Commands) {
+    if answer.id == PACK && answer.status == ResourcePackStatus::FailedDownload {
+        commands
+            .entity(answer.entity)
+            .offer_resource_pack(pack(MIRROR, "https://mirror.example.com/pack.zip"));
+    }
+}
+```
+
+Пока `id` лежит в `awaited`, игрок остается в конфигурации. Ожидание закончится, когда плагин предложит пак и клиент даст окончательный ответ или когда плагин вызовет `stop_awaiting_resource_pack`. Без `awaited` шаг может закончиться раньше, чем у плагина появится пак. Тогда на предложение придет `ResourcePackNotOffered` с причиной `NoOpenStep`, и пак можно предложить снова после `Join`.
+
+### Как менять паки в игре
+
+`offer_resource_pack` работает и в игре, ответа сервер при этом не ждет. Чтобы убрать пак, отправьте `PacketPayload::ResourcePackPop` из `mcrs_minecraft_engine_bus`. С `id: None` он убирает все паки. В главном приложении пакет игроку одного соединения отправляет `ConnectionCommandsExt` из `mcrs_minecraft_engine_bridge`:
+
+```rust
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_bridge::ConnectionCommandsExt;
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_connection::server_side_connection_event::ResourcePackAnswered;
+use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::common::ResourcePackPop;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundResourcePackPop;
+
+fn remove_the_others(answer: On<ResourcePackAnswered>, mut commands: Commands) {
+    if answer.state == ConnectionState::Game && answer.status.is_final() {
+        let pop = ClientboundResourcePackPop(ResourcePackPop { id: None });
+        commands
+            .entity(answer.entity)
+            .send_packet(PacketPayload::ResourcePackPop(pop));
+    }
+}
+```
+
+Не обращайтесь из главного приложения к одному игроку через `to` или `PacketTarget::SinglePlayer`: в таком пакете нет эпохи сессии, и мост его отбросит. `to_target` подходит для `AllPlayers`, `AllInDim` и `PlayerSet`. Мир измерения адресует пакет одному игроку через `to`. `ResourcePackAnswered` срабатывает только в главном приложении. В мире измерения наблюдайте за `Received<ServerboundResourcePack>`: это событие несет сущность игрока.
 
 Клиент mcrs пока не отвечает на предложение, поэтому на сервере с ресурспаком он останется в конфигурации. Правила лежат в `docs/spec/resource-pack-offer.md`.
 
