@@ -88,13 +88,18 @@ impl Canonical {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct ComponentPatchFile(NbtCompound);
 
 impl ComponentPatchFile {
     #[must_use]
     pub fn compound(&self) -> &NbtCompound {
         &self.0
+    }
+
+    #[must_use]
+    pub fn into_compound(self) -> NbtCompound {
+        self.0
     }
 }
 

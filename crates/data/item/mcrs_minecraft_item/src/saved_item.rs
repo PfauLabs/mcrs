@@ -7,7 +7,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{NameLookup, NameTable};
-use mcrs_minecraft_item_shape_codec::Saved;
+use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Saved};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -81,8 +81,16 @@ struct SavedItemRepr {
     id: ResourceLocationBuf,
     #[serde(default, deserialize_with = "stack_count")]
     count: Bounded<1, 99, 1>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "components")]
     components: NbtCompound,
+}
+
+fn components<'de, D: Deserializer<'de>>(d: D) -> Result<NbtCompound, D::Error> {
+    if d.is_human_readable() {
+        ComponentPatchFile::deserialize(d).map(ComponentPatchFile::into_compound)
+    } else {
+        NbtCompound::deserialize(d)
+    }
 }
 
 fn stack_count<'de, D: Deserializer<'de>>(d: D) -> Result<Bounded<1, 99, 1>, D::Error> {

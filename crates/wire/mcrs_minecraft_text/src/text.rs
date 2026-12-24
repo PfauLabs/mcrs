@@ -809,7 +809,9 @@ impl<I: TextSerde> HoverEvent<I> {
                 value: read_text(fields, field_name::VALUE)?
                     .ok_or_else(|| E::missing_field(field_name::VALUE))?,
             },
-            field_name::SHOW_ITEM => HoverEvent::ShowItem(Box::new(fields.read()?)),
+            field_name::SHOW_ITEM => HoverEvent::ShowItem(Box::new(
+                I::hover_item(fields.into_deserializer()).map_err(E::custom)?,
+            )),
             field_name::SHOW_ENTITY => HoverEvent::ShowEntity {
                 id: required(fields, field_name::ID)?,
                 uuid: read_uuid(fields)?,
