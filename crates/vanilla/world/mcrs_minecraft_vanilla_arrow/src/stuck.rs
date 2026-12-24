@@ -98,7 +98,7 @@ pub(crate) fn release_arrows(
             continue;
         }
         projectile.live_for(STUCK_TICKS);
-        projectile.resume();
+        projectile.resume(DVec3::ZERO);
         commands
             .entity(entity)
             .remove::<Stuck>()

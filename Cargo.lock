@@ -7530,6 +7530,7 @@ dependencies = [
  "glam",
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_block_key",
  "mcrs_minecraft_body_grid",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
@@ -7539,6 +7540,7 @@ dependencies = [
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
@@ -7554,11 +7556,15 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_projectile",
+ "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
+ "smallvec",
 ]
 
 [[package]]

@@ -1,34 +1,46 @@
 use bevy_ecs::component::Component;
+use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_projectile::Flight;
+use smallvec::SmallVec;
 
-#[derive(Component, Clone, Copy, Debug, PartialEq)]
+use crate::hit::ProjectileOwner;
+
+#[derive(Component, Clone, Debug, PartialEq)]
 pub struct Projectile {
     pub(crate) flight: Flight,
     pub(crate) progress: Progress,
     pub(crate) ticks_left: u32,
     pub(crate) left_owner: bool,
     pub(crate) in_water: bool,
-    pub(crate) last_struck: Option<EntityUuid>,
+    pub(crate) velocity: DVec3,
+    pub(crate) owner: Option<ProjectileOwner>,
+    pub(crate) struck: SmallVec<[EntityUuid; 2]>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Progress {
     Flying,
     Stopped,
-    Resumed,
+    Resumed(DVec3),
 }
 
 impl Projectile {
-    pub(crate) const fn new(flight: Flight, lifetime: u32) -> Self {
+    pub(crate) const fn new(flight: Flight, velocity: DVec3, lifetime: u32) -> Self {
         Self {
             flight,
             progress: Progress::Flying,
             ticks_left: lifetime,
             left_owner: false,
             in_water: false,
-            last_struck: None,
+            velocity,
+            owner: None,
+            struck: SmallVec::new_const(),
         }
+    }
+
+    pub(crate) const fn belong_to(&mut self, owner: ProjectileOwner) {
+        self.owner = Some(owner);
     }
 
     #[must_use]
@@ -36,9 +48,9 @@ impl Projectile {
         matches!(self.progress, Progress::Stopped)
     }
 
-    pub const fn resume(&mut self) {
-        if self.is_stopped() {
-            self.progress = Progress::Resumed;
+    pub fn resume(&mut self, velocity: DVec3) {
+        if self.is_stopped() && velocity.is_finite() {
+            self.progress = Progress::Resumed(velocity);
         }
     }
 

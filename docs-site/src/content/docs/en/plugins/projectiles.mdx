@@ -13,6 +13,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_projectile/src/projectile.rs
   - crates/engine/entity/mcrs_minecraft_engine_projectile/src/fly.rs
   - crates/engine/entity/mcrs_minecraft_engine_projectile/src/hit.rs
+  - crates/engine/entity/mcrs_minecraft_engine_projectile/src/settle.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_arrow/src/arrow_plugin.rs
   - examples/hologram/src/turret.rs
   - docs/spec/projectiles.md
@@ -21,7 +22,7 @@ sources:
 
 import Example from '~/components/Example.astro';
 
-A projectile is an entity that your plugin spawns in a dimension world. The engine flies it, finds the first block or body on its path and tells you about the hit.
+A projectile is an entity that your plugin spawns in a dimension world. The engine flies it, finds the block or the body that it hits and tells you about the hit.
 
 ## Launch
 
@@ -29,22 +30,43 @@ Add `ProjectilePlugin` to the dimension worlds with `add_dimension_plugin`. `Van
 
 <Example file="examples/hologram/src/turret.rs" from="pub(crate) fn fire(" title="Launch from an armor stand" />
 
-`Flight::ARROW` and `Flight::THROWN` hold the gravity and the drag of an arrow and of a snowball. The vanilla client moves the projectile itself between two updates, so other constants give a visible jump. The kinds `Arrow` and `Snowball` exist today.
+`Flight::ARROW` and `Flight::THROWN` hold the gravity and the drag of an arrow and of a snowball. The vanilla client moves an arrow and a snowball itself between two updates, so other constants give a visible jump. A gravity of 0 is safe: the engine tells the viewers that the entity has no gravity. We have not checked this with a vanilla client yet.
+
+`projectile_body` gives no projectile when the position or the velocity is not a finite number, or when the position is outside the world.
+
+### Choose the entity
+
+The projectile can be any kind that has no motion of its own on the server:
+
+| Kind | Use it for |
+|---|---|
+| `Arrow`, `Snowball` | a shot that looks like the vanilla one |
+| `ItemDisplay`, `BlockDisplay` | a bolt with the look of an item or a block. Add `ShownItem` or `ShownBlock`. The client does not move a display itself, so set `TeleportDuration` for a smooth flight |
+
+A mob, a dropped item and a falling block move on their own, so do not put `projectile_body` on them.
+
+### Which body is hit
+
+The family of the `Flight` picks the target of a tick. `ProjectileFamily::Thrown` takes the body whose box the path enters first. `ProjectileFamily::Arrow` takes the body whose feet are nearest to the start of the tick, as the vanilla arrow does. Next to a big mob, that can be a small one behind its edge, so use `Thrown` for shots at a boss. Both stop at a block in front of the body.
 
 A projectile does not hit its owner until it has left it. It lives for 1200 ticks, or for the `lifetime` of the `Launch`. Despawn it to remove it earlier, or call `despawn_related::<Launched>()` on the owner to remove all its projectiles.
 
 ## Act on the hit
 
-Each hit triggers `ProjectileHitCheck`. `hit()` gives the projectile, the owner, the struck entity or block, the exact point and the velocity. Call `claim()` to replace the vanilla effect. It returns `true` to the first caller only:
+Each hit triggers `ProjectileHitCheck`. `hit()` gives the projectile, the owner, the struck entity or block, the exact point and the velocity. The owner is a `ProjectileOwner`: its `key` and `player` stay after the owner has left, and only its `entity` is then `None`. Call `claim()` to replace the vanilla effect. It returns `true` to the first caller only:
 
 <Example file="examples/hologram/src/turret.rs" from="pub(crate) fn burst(" title="Claim the hit of a snowball" />
 
-The projectile stops at the hit and gives no second one. If you claim the hit, remove the projectile or call `resume()` to let it fly on.
+The projectile stops at the hit and gives no second one. If you claim the hit, remove the projectile, or call `resume(velocity)` on its `Projectile` to let it fly on. `velocity` of the hit is the one it had, so `resume(hit.velocity)` pierces a body. A projectile hits each body at most once in its life. After a hit on a block, turn the velocity away from `face`, or the next tick hits the same block again.
+
+When several projectiles strike one body in a tick, their hits come in the order of their UUIDs. If your observer despawns the body at the first hit, the others give no event and fly on.
+
+To steer a projectile in flight, write a `BodyRequest` with `BodyWrite::Velocity`. The viewers get the new velocity in the next tick.
 
 After the check, the engine triggers `ProjectileHit` with its `state()`. `VanillaArrowPlugin` acts on an open hit of an arrow: it damages and pushes a body, bounces off a target that rejects the hit, and sticks in a block. Disable that plugin to keep the flight without the vanilla effect, and add `ProjectilePlugin` yourself.
 
 ## What is missing
 
-- A projectile passes an entity without motion, such as a static NPC of `still_body`.
+- A projectile passes an entity without motion, such as a static NPC of `still_body`. Make each target a mob with `NoAI:1b`.
 - An arrow has no sound, no pickup, no critical hit and no enchantment. It is not saved, and no bow shoots it.
 - A hit does not name the projectile and the owner in the damage packet yet.

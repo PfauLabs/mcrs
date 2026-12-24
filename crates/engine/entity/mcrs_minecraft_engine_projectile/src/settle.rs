@@ -6,7 +6,8 @@ use bevy_utils::Parallel;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::hit::{ProjectileHit, ProjectileHitCheck};
+use crate::hit::{ProjectileHit, ProjectileHitCheck, Struck};
+use crate::projectile::Projectile;
 
 #[derive(Resource, Default)]
 pub(crate) struct Flown {
@@ -46,6 +47,14 @@ pub(crate) fn settle_flight(
 
 fn report_hit(world: &mut World, hit: ProjectileHit) {
     if world.get_entity(hit.entity).is_err() {
+        return;
+    }
+    if let Struck::Entity(target) = hit.struck
+        && world.get_entity(target.entity).is_err()
+    {
+        if let Some(mut projectile) = world.get_mut::<Projectile>(hit.entity) {
+            projectile.resume(hit.velocity);
+        }
         return;
     }
     let mut check = ProjectileHitCheck::new(hit);

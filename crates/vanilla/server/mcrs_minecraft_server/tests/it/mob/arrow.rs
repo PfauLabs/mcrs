@@ -126,7 +126,8 @@ impl Field {
                 projectile_body(
                     EntityUuid::from_u128(5),
                     Launch::new(Flight::ARROW, position, velocity),
-                ),
+                )
+                .unwrap(),
                 LaunchedBy(self.archer),
             ))
             .id()
@@ -207,10 +208,13 @@ fn prj_ent_005_an_arrow_bounces_off_a_target_that_rejects_the_hit() {
     let packets = field.server.ticks_all(1);
     assert!(!field.hears_the_hit(packets));
     assert_eq!(field.health(bob), before);
+    let _ = field.server.ticks_all(1);
     let world = field.server.world();
     let velocity = world.get::<Body>(arrow).unwrap().state().velocity;
-    assert!(velocity.abs_diff_eq(FORWARD * -0.1, 1.0E-9), "{velocity}");
-    let _ = field.server.ticks_all(4);
+    let bounced = FORWARD * -0.1 * f64::from(Flight::ARROW.air_drag);
+    let expected = bounced - DVec3::Y * Flight::ARROW.gravity;
+    assert!(velocity.abs_diff_eq(expected, 1.0E-9), "{velocity}");
+    let _ = field.server.ticks_all(3);
     let position = field
         .server
         .world()

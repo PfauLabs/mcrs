@@ -1,16 +1,23 @@
 use std::time::{Duration, Instant};
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Query;
 use criterion::{Criterion, criterion_group, criterion_main};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, ENTITY_ID_RANGE_LEN, EntityIdRange};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_physics_fixtures::{FLOOR, TestScene, use_threads};
-use mcrs_minecraft_engine_projectile::{Launch, ProjectilePlugin, projectile_body};
+use mcrs_minecraft_engine_projectile::{
+    Launch, Projectile, ProjectileHit, ProjectilePlugin, projectile_body,
+};
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_kind::kind::Arrow;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_projectile::Flight;
 
 const HALF: i32 = 4;
@@ -21,6 +28,14 @@ const TURNS: f64 = 0.618_033_988_749_895;
 const SPEED: f64 = 1.5;
 const RADIUS: f64 = 100.0;
 const FIRST_ID: u64 = 1 << 20;
+const BODY_HEIGHT: f64 = 0.5;
+const WARM_UP: u32 = 40;
+
+fn fly_on(hit: On<ProjectileHit>, mut projectiles: Query<&mut Projectile>) {
+    if let Ok(mut projectile) = projectiles.get_mut(hit.entity) {
+        projectile.resume(hit.velocity);
+    }
+}
 
 struct Volley {
     scene: TestScene,
@@ -29,10 +44,11 @@ struct Volley {
 
 impl Volley {
     fn new(count: u32) -> Self {
-        let mut scene = TestScene::at_rest(HALF, MOBS, SEED);
+        let mut scene = TestScene::new(HALF, 0, 0, SEED);
         scene
             .app
-            .add_plugins((EntityMotionReplicationPlugin, ProjectilePlugin));
+            .add_plugins((EntityMotionReplicationPlugin, ProjectilePlugin))
+            .add_observer(fly_on);
         let mut ids = CellEntityIds::default();
         for index in 0..4 {
             let first = FIRST_ID + index * ENTITY_ID_RANGE_LEN;
@@ -41,6 +57,23 @@ impl Volley {
             }
         }
         scene.app.insert_resource(ids);
+        let mut rng = TestRng(SEED);
+        for index in 1..=MOBS {
+            let body = BodyState {
+                position: DVec3::new(
+                    rng.range(-RADIUS, RADIUS),
+                    f64::from(FLOOR),
+                    rng.range(-RADIUS, RADIUS),
+                ),
+                ..BodyState::default()
+            };
+            scene.spawn(
+                EntityId(u64::from(index)),
+                EntityUuid::from_u128(u128::from(index)),
+                BodyStart::new(body),
+                EntityType::Pig,
+            );
+        }
         let level = Flight {
             gravity: 0.0,
             air_drag: 1.0,
@@ -51,18 +84,22 @@ impl Volley {
                 let turn = f64::from(index) * TURNS * core::f64::consts::TAU;
                 let along = DVec3::new(turn.cos(), 0.0, turn.sin());
                 let position = along * RADIUS * (f64::from(index) / f64::from(count)).sqrt()
-                    + DVec3::Y * (f64::from(FLOOR) + 3.0);
+                    + DVec3::Y * (f64::from(FLOOR) + BODY_HEIGHT);
                 let launch = Launch {
                     lifetime: u32::MAX,
                     ..Launch::new(level, position, along * SPEED)
                 };
                 let uuid = EntityUuid::from_u128(1 << 64 | u128::from(index));
                 let world = scene.app.world_mut();
-                world.spawn((Arrow, projectile_body(uuid, launch))).id()
+                let mut arrow = world.spawn(Arrow);
+                if let Some(body) = projectile_body(uuid, launch) {
+                    arrow.insert(body);
+                }
+                arrow.id()
             })
             .collect();
         let mut volley = Self { scene, arrows };
-        for _ in 0..20 {
+        for _ in 0..WARM_UP {
             volley.tick();
         }
         volley

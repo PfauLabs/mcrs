@@ -38,10 +38,15 @@ pub(crate) fn fire(
             lifetime: LIFETIME_TICKS,
             ..Launch::new(Flight::THROWN, hand, THROW)
         };
-        commands.spawn((Snowball, projectile_body(uuid(), throw), LaunchedBy(stand)));
+        // The bundle is `None` for a position or a velocity that is not a finite number.
+        if let Some(body) = projectile_body(uuid(), throw) {
+            commands.spawn((Snowball, body, LaunchedBy(stand)));
+        }
         // Nobody claims the hit of the arrow, so the vanilla plugin sticks it in the ground.
         let shot = Launch::new(Flight::ARROW, hand, SHOT);
-        commands.spawn((Arrow, projectile_body(uuid(), shot), LaunchedBy(stand)));
+        if let Some(body) = projectile_body(uuid(), shot) {
+            commands.spawn((Arrow, body, LaunchedBy(stand)));
+        }
     }
 }
 
@@ -57,7 +62,9 @@ pub(crate) fn burst(
     }
     match hit.struck {
         Struck::Entity(target) => {
-            bevy_log::info!("a snowball of {:?} hits {}", hit.owner, target.entity);
+            // The key of the owner stays in the hit after the owner has left.
+            let owner = hit.owner.map(|owner| owner.key);
+            bevy_log::info!("a snowball of {owner:?} hits {}", target.entity);
         }
         Struck::Block { block, .. } => {
             bevy_log::debug!("a snowball lands on {block:?} at {}", hit.point);

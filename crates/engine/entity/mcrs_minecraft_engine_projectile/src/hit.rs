@@ -3,6 +3,7 @@ use bevy_ecs::event::{EntityEvent, Event};
 use glam::DVec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_damage::HitTarget;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -15,6 +16,13 @@ pub enum Struck {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProjectileOwner {
+    pub entity: Option<Entity>,
+    pub key: EntityUuid,
+    pub player: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HitState {
     Open,
     Claimed,
@@ -24,7 +32,7 @@ pub enum HitState {
 pub struct ProjectileHit {
     #[event_target]
     pub entity: Entity,
-    pub owner: Option<Entity>,
+    pub owner: Option<ProjectileOwner>,
     pub struck: Struck,
     pub point: DVec3,
     pub velocity: DVec3,

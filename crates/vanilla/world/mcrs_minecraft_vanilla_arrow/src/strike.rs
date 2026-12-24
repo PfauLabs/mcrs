@@ -71,7 +71,6 @@ pub(crate) fn has_strikes(strikes: Res<Strikes>) -> bool {
 pub(crate) fn strike_entity(
     hit: On<ProjectileHit>,
     arrows: Query<&EntityUuid, With<Arrow>>,
-    owners: Query<&EntityUuid>,
     registries: Option<Res<CurrentRegistries>>,
     mut pending: ResMut<PendingHits>,
     mut strikes: ResMut<Strikes>,
@@ -86,10 +85,10 @@ pub(crate) fn strike_entity(
     else {
         return;
     };
-    let owner = hit.owner.and_then(|owner| owners.get(owner).ok()).copied();
+    let owner = hit.owner.filter(|owner| owner.entity.is_some());
     let mut source = DamageSource::of(damage_type);
     source.cause = Cause {
-        causing: Some(owner.unwrap_or(arrow)),
+        causing: Some(owner.map_or(arrow, |owner| owner.key)),
         direct: Some(arrow),
     };
     let key = pending.push(
@@ -100,7 +99,7 @@ pub(crate) fn strike_entity(
     );
     strikes.0.push(Strike {
         arrow: hit.entity,
-        owner: hit.owner,
+        owner: owner.and_then(|owner| owner.entity),
         target,
         velocity: hit.velocity,
         hit: key,
@@ -158,11 +157,7 @@ pub(crate) fn settle_strikes(
         if strike.outcome == HitOutcome::Rejected
             && velocity.length_squared() >= SMALLEST_SPEED_SQUARED
         {
-            projectile.resume();
-            targets.bodies.write(BodyRequest::new(
-                strike.arrow,
-                BodyWrite::Velocity(velocity),
-            ));
+            projectile.resume(velocity);
             continue;
         }
         if strike.outcome == HitOutcome::Full {

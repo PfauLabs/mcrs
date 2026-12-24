@@ -1,6 +1,6 @@
 use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::{Has, QueryData, With, Without};
+use bevy_ecs::query::{QueryData, With, Without};
 use bevy_ecs::system::{If, Query, Res, Single, SystemParam};
 use glam::DVec3;
 use mcrs_minecraft_block::body_in_water;
@@ -15,7 +15,6 @@ use mcrs_minecraft_collision_world::{
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_damage::{Dying, HitTarget};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_motion_state::{MotionHold, StepOutcome};
@@ -31,7 +30,7 @@ use mcrs_minecraft_projectile::{
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_volume::BlockVolume;
 
-use crate::hit::{HitState, ProjectileHit, Struck};
+use crate::hit::{HitState, ProjectileHit, ProjectileOwner, Struck};
 use crate::launch::LaunchedBy;
 use crate::projectile::{Progress, Projectile};
 use crate::settle::{Flown, FoundHit};
@@ -59,15 +58,7 @@ pub(crate) struct Bodies<'w, 's> {
     grid: Res<'w, BodyGrid>,
     ids: Option<Res<'w, NetworkIds>>,
     rules: Option<Res<'w, GameRules>>,
-    owners: Query<'w, 's, (&'static EntityUuid, Has<Player>)>,
     dying: Query<'w, 's, (), With<Dying>>,
-}
-
-#[derive(Clone, Copy)]
-struct Launcher {
-    entity: Entity,
-    key: EntityUuid,
-    player: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -140,17 +131,23 @@ impl FlyingItem<'_, '_> {
         }
         let before = *self.body.state();
         let from = before.position;
-        if projectile.is_stopped() {
-            return Flew::Rested;
-        }
-        let launcher = self.launched_by.and_then(|by| bodies.launcher(by.0));
+        let velocity = match projectile.progress {
+            Progress::Stopped => return Flew::Rested,
+            Progress::Flying => before.velocity,
+            Progress::Resumed(velocity) => velocity,
+        };
+        let redirected = velocity != projectile.velocity;
+        let owner = projectile.owner.map(|owner| ProjectileOwner {
+            entity: self.launched_by.map(|by| by.0),
+            ..owner
+        });
         let medium = if projectile.in_water {
             Medium::Water
         } else {
             Medium::Air
         };
         let family = projectile.flight.family;
-        let step = projectile.flight.step(before.velocity, medium);
+        let step = projectile.flight.step(velocity, medium);
         let to = from + step.displacement;
         let stop = path_stop(world, table, from, to);
         if stop == Some(PathStop::Unloaded(from)) {
@@ -158,7 +155,7 @@ impl FlyingItem<'_, '_> {
         }
         let bounds = |at| Aabb::of_body(at, self.size.width, self.size.height);
         if family == ProjectileFamily::Arrow && !projectile.left_owner {
-            projectile.left_owner = bodies.is_clear_of(launcher, bounds(from), before.velocity);
+            projectile.left_owner = bodies.is_clear_of(owner, bounds(from), velocity);
         }
         let end = match stop {
             None => to,
@@ -170,12 +167,14 @@ impl FlyingItem<'_, '_> {
             from,
             displacement: end - from,
             margin: hit_margin(self.age.get()),
-            safe_owner: launcher.filter(|_| !projectile.left_owner),
-            by_player: launcher.is_some_and(|launcher| launcher.player),
-            last_struck: projectile.last_struck,
+            safe_owner: owner
+                .filter(|_| !projectile.left_owner)
+                .map(|owner| owner.key),
+            by_player: owner.is_some_and(|owner| owner.player),
+            struck: &projectile.struck,
         };
         let candidate = bodies.first_struck(&shot, |a, b| sight_clear(world, table, a, b));
-        let (position, velocity, struck) = match (candidate, stop) {
+        let (position, after, struck) = match (candidate, stop) {
             (Some(Candidate { target, point, .. }), _) => {
                 (point, DVec3::ZERO, Some((Struck::Entity(target), point)))
             }
@@ -184,17 +183,16 @@ impl FlyingItem<'_, '_> {
                 DVec3::ZERO,
                 Some((struck_block(&hit, step.displacement), hit.point)),
             ),
-            (None, Some(PathStop::Unloaded(point))) => (point, before.velocity, None),
+            (None, Some(PathStop::Unloaded(point))) => (point, velocity, None),
             (None, None) => (to, step.after, None),
         };
         if family == ProjectileFamily::Thrown && !projectile.left_owner {
-            projectile.left_owner = bodies.is_clear_of(launcher, bounds(position), velocity);
+            projectile.left_owner = bodies.is_clear_of(owner, bounds(position), after);
         }
         projectile.in_water = in_water(&bounds(position));
         if let Some((Struck::Entity(target), _)) = struck {
-            projectile.last_struck = Some(target.key);
+            projectile.struck.push(target.key);
         }
-        let bounced = struck.is_some() || projectile.progress == Progress::Resumed;
         projectile.progress = if struck.is_some() {
             Progress::Stopped
         } else {
@@ -204,15 +202,16 @@ impl FlyingItem<'_, '_> {
         *self.orientation.step() = next;
         *self.body.step() = BodyState {
             position,
-            velocity,
+            velocity: after,
             ..before
         };
-        self.outcome.kernel.bounced = bounced;
+        projectile.velocity = after;
+        self.outcome.kernel.bounced = struck.is_some() || redirected;
         Flew::Moved(struck.map(|(struck, point)| FoundHit {
             key: *self.key,
             hit: ProjectileHit {
                 entity: self.entity,
-                owner: launcher.map(|launcher| launcher.entity),
+                owner,
                 struck,
                 point,
                 velocity: step.at_hit,
@@ -222,40 +221,34 @@ impl FlyingItem<'_, '_> {
     }
 }
 
-struct Shot {
+struct Shot<'a> {
     family: ProjectileFamily,
     from: DVec3,
     displacement: DVec3,
     margin: f64,
-    safe_owner: Option<Launcher>,
+    safe_owner: Option<EntityUuid>,
     by_player: bool,
-    last_struck: Option<EntityUuid>,
+    struck: &'a [EntityUuid],
 }
 
 impl Bodies<'_, '_> {
-    fn launcher(&self, entity: Entity) -> Option<Launcher> {
-        let (&key, player) = self.owners.get(entity).ok()?;
-        Some(Launcher {
-            entity,
-            key,
-            player,
-        })
-    }
-
-    fn is_clear_of(&self, launcher: Option<Launcher>, bounds: Aabb, velocity: DVec3) -> bool {
-        let Some(launcher) = launcher else {
+    fn is_clear_of(&self, owner: Option<ProjectileOwner>, bounds: Aabb, velocity: DVec3) -> bool {
+        let Some(owner) = owner else {
             return true;
         };
         let near = bounds
             .expand_towards(velocity)
             .inflate(DVec3::splat(OWNER_CLEARANCE));
         let mut clear = true;
-        self.grid
-            .rows_in(near, |row| clear &= row.key != launcher.key);
+        self.grid.rows_in(near, |row| clear &= row.key != owner.key);
         clear
     }
 
-    fn first_struck(&self, shot: &Shot, clear: impl Fn(DVec3, DVec3) -> bool) -> Option<Candidate> {
+    fn first_struck(
+        &self,
+        shot: &Shot<'_>,
+        clear: impl Fn(DVec3, DVec3) -> bool,
+    ) -> Option<Candidate> {
         let start = Aabb::new(shot.from, shot.from);
         let path = start
             .expand_towards(shot.displacement)
@@ -277,14 +270,14 @@ impl Bodies<'_, '_> {
 
     fn candidate(
         &self,
-        shot: &Shot,
+        shot: &Shot<'_>,
         row: &GridRow,
         clear: impl Fn(DVec3, DVec3) -> bool,
     ) -> Option<Candidate> {
         let player = row.flags.contains(GridFlags::PLAYER);
         if row.flags.contains(GridFlags::SPECTATOR)
-            || shot.last_struck == Some(row.key)
-            || shot.safe_owner.is_some_and(|owner| owner.key == row.key)
+            || shot.struck.contains(&row.key)
+            || shot.safe_owner == Some(row.key)
             || (player && shot.by_player && !self.allows_pvp())
         {
             return None;

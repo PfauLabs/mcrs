@@ -2,13 +2,17 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_engine_entity_data::EntityDataAppExt;
 use mcrs_minecraft_engine_entity_motion_state::{MotionEffects, MotionPass, MotionSteps, Movers};
 use mcrs_minecraft_engine_tick::GameTickSystems;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_protocol_field::entity_data_index::NO_GRAVITY;
 
 use crate::fly::fly;
 use crate::launch::show_launched;
 use crate::projectile::Projectile;
 use crate::settle::{Flown, settle_flight};
+use crate::weightless::Weightless;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ProjectilePlugin;
@@ -18,6 +22,8 @@ pub struct ProjectileSet;
 
 impl Plugin for ProjectilePlugin {
     fn build(&self, app: &mut App) {
+        app.entity_data(EntityType::ALL)
+            .entry::<Weightless>(NO_GRAVITY);
         app.init_resource::<Flown>()
             .init_resource::<Movers>()
             .init_resource::<BodyGrid>()
