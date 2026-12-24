@@ -68,7 +68,7 @@ pub(crate) fn held_copy(
     let mut copy = input.clone();
     let name = held_name(&input.ident);
     let deny_unknown_fields = has(&metas(&input.attrs)?, "deny_unknown_fields");
-    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    let (impl_generics, _, where_clause) = input.generics.split_for_impl();
     let remote = input.ident.to_string();
     copy.ident = name.clone();
     copy.vis = syn::Visibility::Inherited;
@@ -87,18 +87,11 @@ pub(crate) fn held_copy(
         }
     }
     let check = (deny_unknown_fields && !flattened.is_empty()).then(|| {
-        let evaluated = (input.generics.params.is_empty()).then(|| quote!(const _: () = #name::CHECK;));
         quote! {
-            use ::mcrs_minecraft_data_value::LeavesRest as _;
-            impl #impl_generics #name #ty_generics #where_clause {
-                const CHECK: () = {
-                    #(::core::assert!(
-                        !::mcrs_minecraft_data_value::FlattenedField::<#flattened>::TAKES_REST,
-                        "`deny_unknown_fields` cannot hold beside a flattened enum, which takes every field that is left",
-                    );)*
-                };
+            const fn declares_fields<T: ::mcrs_minecraft_data_value::DeclaresFields>() {}
+            const fn _check #impl_generics () #where_clause {
+                #(declares_fields::<#flattened>();)*
             }
-            #evaluated
         }
     });
     Ok(HeldCopy {

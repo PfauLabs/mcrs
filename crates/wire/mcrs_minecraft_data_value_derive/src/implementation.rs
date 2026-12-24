@@ -3,7 +3,7 @@ use quote::quote;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Result, Token, Type, WherePredicate, parse_quote};
 
-use crate::held_copy::{HeldCopy, held_type};
+use crate::held_copy::HeldCopy;
 use crate::serde_attrs::{metas, nested, text};
 
 pub(crate) fn deserialize(
@@ -13,7 +13,6 @@ pub(crate) fn deserialize(
     body: &Tokens,
 ) -> Result<Tokens> {
     let HeldCopy { definition, check } = copy;
-    let held = held_type(input, mode);
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let mut generics = input.generics.clone();
@@ -31,23 +30,21 @@ pub(crate) fn deserialize(
     };
     generics.params.insert(0, parse_quote!('de));
     let (de_generics, _, de_where) = generics.split_for_impl();
-    let checked = check.as_ref().map(|_| quote!(const { #held::CHECK };));
-    let takes_rest = matches!(input.data, Data::Enum(_)).then(|| {
+    let declares_fields = matches!(input.data, Data::Struct(_)).then(|| {
         quote! {
-            impl #impl_generics ::mcrs_minecraft_data_value::TakesRest for #name #ty_generics #where_clause {}
+            impl #impl_generics ::mcrs_minecraft_data_value::DeclaresFields for #name #ty_generics #where_clause {}
         }
     });
     Ok(quote! {
         const _: () = {
             #definition
             #check
-            #takes_rest
+            #declares_fields
             #[automatically_derived]
             impl #de_generics ::serde::Deserialize<'de> for #name #arguments #de_where {
                 fn deserialize<__D: ::serde::Deserializer<'de>>(
                     deserializer: __D,
                 ) -> ::core::result::Result<Self, __D::Error> {
-                    #checked
                     #body
                 }
             }

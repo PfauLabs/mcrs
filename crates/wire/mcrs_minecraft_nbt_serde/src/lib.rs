@@ -21,6 +21,6 @@ pub use nbt_array::{
 pub use serializer::{to_bytes, to_bytes_unnamed};
 pub use tag_deserializer::from_tag;
 pub use tag_serializer::{to_nbt_compound, to_nbt_tag};
-pub use wire::{WireDeserializer, decode_wire, encode_wire, read_wire};
+pub use wire::{WireDeserializer, encode_wire, read_wire};
 pub use wire_bytes::encode_wire_bytes;
 pub use wire_bytes_error::WireBytesError;

@@ -825,6 +825,7 @@ pub enum MonumentChildTag {
     },
 }
 
+#[data_value]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GridTag {

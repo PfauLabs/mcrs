@@ -24,7 +24,7 @@ enum Body {
     Value(Node),
 }
 
-pub struct Chosen {
+pub(crate) struct Chosen {
     variant: Variant,
     body: Body,
 }
@@ -61,7 +61,10 @@ fn take_name<E: de::Error>(value: &mut Node, key: &'static str) -> Result<String
     String::deserialize(Reader(name)).map_err(|error| E::custom(error.at_key(key.to_owned())))
 }
 
-pub fn by_tag<E: de::Error>(value: DataValue, tag: &'static str) -> Result<Chosen, E> {
+pub fn by_tag<'de, E: de::Error>(
+    value: DataValue,
+    tag: &'static str,
+) -> Result<impl Deserializer<'de>, E> {
     let DataValue(mut fields) = value;
     let name = take_name(&mut fields, tag)?;
     Ok(Chosen {
@@ -71,20 +74,20 @@ pub fn by_tag<E: de::Error>(value: DataValue, tag: &'static str) -> Result<Chose
 }
 
 #[must_use]
-pub fn by_index(value: DataValueRef<'_>, index: u64) -> Chosen {
+pub fn by_index<'de>(value: DataValueRef<'_>, index: u64) -> impl Deserializer<'de> {
     Chosen {
         variant: Variant::Index(index),
         body: Body::Value(value.to_node()),
     }
 }
 
-pub fn by_registry<E: de::Error>(
+pub fn by_registry<'de, E: de::Error>(
     value: DataValue,
     key: &'static str,
     registry: ResourceLocation<'static>,
     variant: fn(&str) -> Option<&'static str>,
     is_known: fn(&str) -> bool,
-) -> Result<Chosen, E> {
+) -> Result<impl Deserializer<'de>, E> {
     let DataValue(mut fields) = value;
     let name = take_name::<E>(&mut fields, key)?;
     let location = ResourceLocationBuf::read(&name).map_err(E::custom)?;
