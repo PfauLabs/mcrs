@@ -49,7 +49,7 @@ impl<'a> Summoning<'a> {
     }
 }
 
-#[derive(Default)]
+#[derive(Resource, Default)]
 pub(crate) struct SummonOrder {
     tick: u64,
     sequences: BirthSequences,
@@ -148,7 +148,7 @@ fn summon_entity(
     births: EntityBirths,
     mut output: CommandOutput,
     mut spawns: Spawns,
-    mut order: Local<SummonOrder>,
+    mut order: ResMut<SummonOrder>,
 ) -> CommandResult {
     let Summoning {
         entity: name,

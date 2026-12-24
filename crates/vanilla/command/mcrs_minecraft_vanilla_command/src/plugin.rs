@@ -1,4 +1,5 @@
 use crate::forceload::ForcedColumns;
+use crate::summon::SummonOrder;
 use crate::{
     attribute, damage, data, effect, environment_attribute, execute, fill, forceload, gamemode,
     kill, summon, teleport,
@@ -34,6 +35,7 @@ impl Plugin for VanillaCommandsPlugin {
         forceload::add(app);
         app.add_dimension_plugin(ForcedColumnsPlugin);
         app.add_dimension_plugin(fill::FillAnswerPlugin);
+        app.add_dimension_plugin(SummonOrderPlugin);
     }
 }
 
@@ -43,5 +45,14 @@ struct ForcedColumnsPlugin;
 impl Plugin for ForcedColumnsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ForcedColumns>();
+    }
+}
+
+#[derive(Clone)]
+struct SummonOrderPlugin;
+
+impl Plugin for SummonOrderPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<SummonOrder>();
     }
 }
