@@ -91,7 +91,7 @@ fn award_stats() -> Vec<u8> {
     )
 }
 
-const HOPS: [Hop; 9] = [
+pub(crate) const HOPS: [Hop; 9] = [
     Hop::V777,
     Hop::V776,
     Hop::V775,

@@ -23,7 +23,7 @@ use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle::ParticleOptions;
-use mcrs_minecraft_protocol::common::ClientboundPayload;
+use mcrs_minecraft_protocol::common::{ClientboundPayload, ResourcePackPop, ResourcePackPush};
 use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong};
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::player::*;
@@ -609,6 +609,12 @@ pub struct ClientboundRemoveMobEffect {
     pub entity_id: VarInt,
     pub effect: MobEffect,
 }
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ClientboundResourcePackPop(pub ResourcePackPop);
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ClientboundResourcePackPush(pub ResourcePackPush);
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ClientboundRespawn {

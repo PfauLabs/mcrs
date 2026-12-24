@@ -203,6 +203,22 @@ pub struct Pong {
     pub payload: i32,
 }
 
+pub const MAX_RESOURCE_PACK_HASH: usize = 40;
+
+#[derive(Clone, PartialEq, Debug, Encode, Decode)]
+pub struct ResourcePackPush {
+    pub id: Uuid,
+    pub url: String,
+    pub hash: Bounded<String, MAX_RESOURCE_PACK_HASH>,
+    pub required: bool,
+    pub prompt: Option<Text>,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct ResourcePackPop {
+    pub id: Option<Uuid>,
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
 pub struct ResourcePack {
     pub id: Uuid,
@@ -219,6 +235,13 @@ pub enum ResourcePackStatus {
     InvalidUrl,
     FailedReload,
     Discarded,
+}
+
+impl ResourcePackStatus {
+    #[must_use]
+    pub const fn is_final(self) -> bool {
+        !matches!(self, Self::Accepted | Self::Downloaded)
+    }
 }
 
 pub const MAX_CLICK_PAYLOAD: usize = 65536;

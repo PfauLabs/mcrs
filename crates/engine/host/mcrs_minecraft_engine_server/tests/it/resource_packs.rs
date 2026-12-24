@@ -1,0 +1,325 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Sender, channel};
+use std::time::Duration;
+
+use bevy_app::{App, Update};
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::{Commands, Query};
+use mcrs_minecraft_engine_bus::{
+    DisconnectCause, OutboundPlayerPacket, PacketPayload, PacketTarget, to_target,
+};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{
+    OfferResourcePacks, ResourcePackAnswered,
+};
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_network::join::{Configuration, VanillaPack};
+use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_protocol::common::{
+    ResourcePack, ResourcePackPop, ResourcePackPush, ResourcePackStatus,
+};
+use mcrs_minecraft_protocol::configuration::{self, ServerboundFinishConfiguration};
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, Decode, Packet};
+use mcrs_minecraft_protocol_clientbound::clientbound;
+use mcrs_minecraft_protocol_serverbound::serverbound;
+use mcrs_minecraft_text::Text;
+use tokio::net::TcpStream;
+
+use crate::pre_game_pass::logged_in;
+use crate::server::{RunningServer, server_app};
+
+const TIMEOUT: Duration = Duration::from_secs(60);
+const QUIET: Duration = Duration::from_millis(300);
+
+const TERRAIN: Uuid = Uuid::from_u128(1);
+const SOUNDS: Uuid = Uuid::from_u128(2);
+const SEASON: Uuid = Uuid::from_u128(3);
+const UNKNOWN: Uuid = Uuid::from_u128(4);
+
+type Answer = (Uuid, ResourcePackStatus);
+
+fn pack(id: Uuid, url: &str) -> ResourcePackPush {
+    ResourcePackPush {
+        id,
+        url: url.to_owned(),
+        hash: Bounded("0123456789abcdef0123456789abcdef01234567".to_owned()),
+        required: true,
+        prompt: Some(Text::text("Please take the pack")),
+    }
+}
+
+fn unencodable() -> ResourcePackPush {
+    ResourcePackPush {
+        hash: Bounded("0".repeat(41)),
+        ..pack(UNKNOWN, "https://example.com/hash.zip")
+    }
+}
+
+fn record_answers(answers: Sender<Answer>) -> impl Fn(On<ResourcePackAnswered>) {
+    move |event: On<ResourcePackAnswered>| {
+        answers.send((event.id, event.status)).unwrap();
+    }
+}
+
+fn refuse_a_decline(
+    event: On<ResourcePackAnswered>,
+    mut connections: Query<&mut ServerSideConnection>,
+    mut commands: Commands,
+) {
+    if event.status == ResourcePackStatus::Declined
+        && let Ok(mut connection) = connections.get_mut(event.entity)
+    {
+        connection.kick(
+            commands.entity(event.entity),
+            DisconnectCause::RefusedByPlugin,
+            Text::text("The pack is required"),
+        );
+    }
+}
+
+struct Client {
+    io: PacketIo<TcpStream>,
+    configuration: Configuration,
+}
+
+#[derive(Debug, PartialEq)]
+enum Configured {
+    Push(ResourcePackPush),
+    Disconnect(Text),
+    Finished,
+}
+
+impl Client {
+    async fn join(address: SocketAddr, name: &str) -> Self {
+        Self {
+            io: logged_in(address, name).await.unwrap(),
+            configuration: Configuration::default(),
+        }
+    }
+
+    async fn configured(&mut self) -> Configured {
+        loop {
+            let (id, body) = self.io.recv_frame().await.unwrap();
+            if id == configuration::ClientboundResourcePackPush::ID {
+                assert!(
+                    !self.configuration.tags.is_empty(),
+                    "RPO-CFG-001: the step starts after `update_tags`"
+                );
+                let push = configuration::ClientboundResourcePackPush::decode(&mut &body[..]);
+                return Configured::Push(push.unwrap().0);
+            }
+            if id == configuration::ClientboundDisconnect::ID {
+                let packet = configuration::ClientboundDisconnect::decode(&mut &body[..]);
+                return Configured::Disconnect(packet.unwrap().reason);
+            }
+            let finished = self
+                .configuration
+                .read(id, &body, VanillaPack::Held, &mut self.io)
+                .unwrap();
+            self.io.flush().await.unwrap();
+            if finished.is_some() {
+                return Configured::Finished;
+            }
+        }
+    }
+
+    async fn answer(&mut self, id: Uuid, status: ResourcePackStatus) {
+        let answer = ResourcePack { id, status };
+        self.io
+            .send_packet(&configuration::ServerboundResourcePack(answer))
+            .await
+            .unwrap();
+    }
+
+    async fn is_quiet(&mut self) -> bool {
+        tokio::time::timeout(QUIET, self.configured())
+            .await
+            .is_err()
+    }
+
+    async fn game_packet<P: Packet>(&mut self) -> Vec<u8> {
+        loop {
+            let (id, body) = self.io.recv_frame().await.unwrap();
+            if id == P::ID {
+                return body.to_vec();
+            }
+        }
+    }
+}
+
+fn app() -> App {
+    server_app(
+        DimensionWorldsPlugin::default(),
+        ServerNetworkPlugin::embedded(),
+    )
+}
+
+fn with_client(app: App, test: impl AsyncFnOnce(SocketAddr)) {
+    let server = RunningServer::start_app(app);
+    let address = server.address;
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        tokio::time::timeout(TIMEOUT, test(address))
+            .await
+            .expect("the client ends within the timeout");
+    });
+    server.stop();
+}
+
+#[test]
+fn rpo_cfg_002_a_player_enters_after_a_final_result_for_each_pack() {
+    use ResourcePackStatus::{
+        Accepted, Declined, Discarded, Downloaded, FailedReload, SuccessfullyLoaded,
+    };
+    let mut app = app();
+    app.add_observer(|mut offer: On<OfferResourcePacks>| {
+        offer.packs.extend([
+            pack(TERRAIN, "https://example.com/old.zip"),
+            unencodable(),
+            pack(SOUNDS, "https://example.com/sounds.zip"),
+            pack(TERRAIN, "https://example.com/terrain.zip"),
+        ]);
+    });
+    let (sender, answers) = channel();
+    app.add_observer(record_answers(sender));
+
+    with_client(app, async |address| {
+        let mut client = Client::join(address, "packs").await;
+        let pushed = [client.configured().await, client.configured().await];
+        assert_eq!(
+            pushed,
+            [
+                pack(SOUNDS, "https://example.com/sounds.zip"),
+                pack(TERRAIN, "https://example.com/terrain.zip"),
+            ]
+            .map(Configured::Push),
+            "RPO-CFG-001: one push for each id, and none for a push that does not encode"
+        );
+
+        let mut sent = vec![
+            (TERRAIN, Accepted),
+            (TERRAIN, Downloaded),
+            (SOUNDS, FailedReload),
+            (UNKNOWN, Discarded),
+            (SOUNDS, Declined),
+        ];
+        for &(id, status) in &sent {
+            client.answer(id, status).await;
+        }
+        assert!(
+            client.is_quiet().await,
+            "a pending pack holds the configuration"
+        );
+
+        client.answer(TERRAIN, SuccessfullyLoaded).await;
+        sent.push((TERRAIN, SuccessfullyLoaded));
+        assert_eq!(client.configured().await, Configured::Finished);
+
+        let reported: Vec<Answer> = answers.try_iter().collect();
+        assert_eq!(reported, sent, "RPO-SRV-001: one event for each answer");
+    });
+}
+
+#[test]
+fn rpo_srv_001_a_plugin_refuses_a_player_before_the_entry() {
+    let mut app = app();
+    app.add_observer(
+        |mut offer: On<OfferResourcePacks>, profiles: Query<&GameProfile>| {
+            if profiles.get(offer.entity).unwrap().username != "packless" {
+                offer.packs.push(pack(TERRAIN, "https://example.com/t.zip"));
+            }
+        },
+    );
+    app.add_observer(refuse_a_decline);
+
+    with_client(app, async |address| {
+        let mut client = Client::join(address, "packless").await;
+        assert_eq!(
+            client.configured().await,
+            Configured::Finished,
+            "RPO-CFG-001: the list belongs to one connection"
+        );
+
+        let mut client = Client::join(address, "declines").await;
+        let push = Configured::Push(pack(TERRAIN, "https://example.com/t.zip"));
+        assert_eq!(client.configured().await, push);
+        client.answer(TERRAIN, ResourcePackStatus::Declined).await;
+        assert_eq!(
+            client.configured().await,
+            Configured::Disconnect(Text::text("The pack is required"))
+        );
+    });
+}
+
+#[test]
+fn rpo_play_001_a_plugin_pushes_and_pops_a_pack_in_play_and_gets_the_answer() {
+    let mut app = app();
+    let (sender, answers) = channel();
+    app.add_observer(record_answers(sender));
+    let change_packs = Arc::new(AtomicBool::new(false));
+    let requested = change_packs.clone();
+    app.add_systems(
+        Update,
+        move |mut packets: MessageWriter<OutboundPlayerPacket>| {
+            if requested.swap(false, Ordering::Relaxed) {
+                let pop = clientbound::ClientboundResourcePackPop(ResourcePackPop { id: None });
+                let push =
+                    clientbound::ClientboundResourcePackPush(pack(SEASON, "https://example.com/s"));
+                packets.write_batch(
+                    [
+                        PacketPayload::ResourcePackPop(pop),
+                        PacketPayload::ResourcePackPush(push),
+                    ]
+                    .map(|packet| to_target(PacketTarget::AllPlayers, packet)),
+                );
+            }
+        },
+    );
+
+    with_client(app, async |address| {
+        let mut client = Client::join(address, "plays").await;
+        assert_eq!(
+            client.configured().await,
+            Configured::Finished,
+            "RPO-SRV-002: no plugin gives a pack, and the server sends none"
+        );
+        client
+            .io
+            .send_packet(&ServerboundFinishConfiguration)
+            .await
+            .unwrap();
+        client.game_packet::<clientbound::ClientboundLogin>().await;
+
+        change_packs.store(true, Ordering::Relaxed);
+        let pop = client
+            .game_packet::<clientbound::ClientboundResourcePackPop>()
+            .await;
+        assert_eq!(pop, [0], "RPO-WIRE-003: no id removes each pack");
+        let push = client
+            .game_packet::<clientbound::ClientboundResourcePackPush>()
+            .await;
+        assert_eq!(
+            clientbound::ClientboundResourcePackPush::decode(&mut &push[..])
+                .unwrap()
+                .0,
+            pack(SEASON, "https://example.com/s")
+        );
+
+        client
+            .io
+            .send_packet(&serverbound::ServerboundResourcePack(ResourcePack {
+                id: SEASON,
+                status: ResourcePackStatus::Declined,
+            }))
+            .await
+            .unwrap();
+        assert_eq!(
+            answers.recv_timeout(TIMEOUT),
+            Ok((SEASON, ResourcePackStatus::Declined))
+        );
+    });
+}

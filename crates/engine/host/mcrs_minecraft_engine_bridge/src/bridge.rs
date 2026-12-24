@@ -775,6 +775,8 @@ where
         PacketPayload::SetCursorItem(p) => sink.write_packet_fallible(&p),
         PacketPayload::OpenScreen(p) => sink.write_packet_fallible(&p),
         PacketPayload::ContainerClose(p) => sink.write_packet_fallible(&p),
+        PacketPayload::ResourcePackPush(p) => sink.write_packet_fallible(&p),
+        PacketPayload::ResourcePackPop(p) => sink.write_packet_fallible(&p),
         PacketPayload::CustomPayload { channel, data } => {
             if data.len() > MAX_CLIENTBOUND_PAYLOAD {
                 return Err(mcrs_minecraft_protocol::Error::from(ErrorKind::TooLong {

@@ -89,7 +89,10 @@ impl RunningServer {
     }
 
     pub fn start_in(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -> Self {
-        let mut app = server_app(worlds, network);
+        Self::start_app(server_app(worlds, network))
+    }
+
+    pub fn start_app(mut app: App) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {

@@ -20,10 +20,11 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundForgetLevelChunk, ClientboundGameEvent,
     ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin,
     ClientboundOpenScreen, ClientboundPlayerAbilities, ClientboundPlayerCombatKill,
-    ClientboundPlayerLookAt, ClientboundPlayerPosition, ClientboundRespawn,
-    ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter, ClientboundSetCursorItem,
-    ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
-    ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundPlayerLookAt, ClientboundPlayerPosition, ClientboundResourcePackPop,
+    ClientboundResourcePackPush, ClientboundRespawn, ClientboundSectionBlocksUpdate,
+    ClientboundSetChunkCacheCenter, ClientboundSetCursorItem, ClientboundSetHealth,
+    ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket, ClientboundTabList,
+    ClientboundTickingState, ClientboundTickingStep,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
@@ -163,6 +164,8 @@ pub enum PacketPayload {
     SetCursorItem(ClientboundSetCursorItem),
     OpenScreen(ClientboundOpenScreen<'static>),
     ContainerClose(ClientboundContainerClose),
+    ResourcePackPush(ClientboundResourcePackPush),
+    ResourcePackPop(ClientboundResourcePackPop),
     CustomPayload {
         channel: ResourceLocationBuf,
         data: Bytes,

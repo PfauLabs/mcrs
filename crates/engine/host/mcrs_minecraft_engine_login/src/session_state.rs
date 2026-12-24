@@ -20,6 +20,7 @@ pub enum LoginState {
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub enum ConfigurationStep {
     KnownPacks(Vec<KnownPack>),
+    ResourcePacks { pending: Vec<uuid::Uuid> },
     Preparing,
     Finishing,
     Acknowledged,

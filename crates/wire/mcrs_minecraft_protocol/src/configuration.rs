@@ -1,7 +1,7 @@
 use crate::client_information::ClientInformation;
 use crate::common::{
     ClientboundPayload, CookieResponse, CustomClickAction, KeepAlive, Pong, ResourcePack,
-    ServerboundPayload,
+    ResourcePackPop, ResourcePackPush, ServerboundPayload,
 };
 use derive_more::From;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -41,6 +41,12 @@ pub struct ClientboundRegistryData<'a> {
     pub registry: ResourceLocation<'a>,
     pub entries: Vec<Entry<'a>>,
 }
+
+#[derive(Clone, PartialEq, Debug, Encode, Decode, From)]
+pub struct ClientboundResourcePackPop(pub ResourcePackPop);
+
+#[derive(Clone, PartialEq, Debug, Encode, Decode, From)]
+pub struct ClientboundResourcePackPush(pub ResourcePackPush);
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundSelectKnownPacks<'a> {
@@ -93,7 +99,7 @@ pub struct ServerboundKeepAlive(pub KeepAlive);
 pub struct ServerboundPong(Pong);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
-pub struct ServerboundResourcePack(ResourcePack);
+pub struct ServerboundResourcePack(pub ResourcePack);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundSelectKnownPacks<'a> {

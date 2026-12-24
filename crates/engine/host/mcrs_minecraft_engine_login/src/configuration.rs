@@ -13,12 +13,16 @@ use bevy_ecs::prelude::{
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::ScheduleSystem;
-use bevy_ecs::system::{Local, Res};
+use bevy_ecs::system::{In, Local, Res};
+use bevy_ecs::world::World;
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::JoinPrepared;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{
+    OfferResourcePacks, ResourcePackAnswered,
+};
 use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, add_pre_game_pass,
 };
@@ -29,19 +33,21 @@ use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::common::Brand;
-use mcrs_minecraft_protocol::common::ClientboundPayload;
+use mcrs_minecraft_protocol::common::{ClientboundPayload, ResourcePack, ResourcePackPush};
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundCustomPayload, ClientboundFinishConfiguration,
 };
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
+    ClientboundResourcePackPush, ServerboundFinishConfiguration, ServerboundResourcePack,
+    ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::configuration::{
-    ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
+    ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, WritePacket};
+use mcrs_minecraft_protocol_serverbound::serverbound;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
 use tracing::{debug, error};
@@ -60,6 +66,8 @@ impl Plugin for ConfigurationStatePlugin {
             ),
         );
         app.add_observer(on_known_packs_response);
+        app.add_observer(on_configuration_answer);
+        app.add_observer(on_play_answer);
         app.add_observer(on_configuration_ack);
         app.add_observer(begin_entry);
         app.add_observer(refuse_configuration_ack);
@@ -211,7 +219,112 @@ fn on_known_packs_response(
     }
     con.raw.send_written();
 
-    step.set_if_neq(ConfigurationStep::Preparing);
+    step.set_if_neq(ConfigurationStep::ResourcePacks {
+        pending: Vec::new(),
+    });
+    start_resource_pack_step(commands, event.entity);
+}
+
+fn start_resource_pack_step(mut commands: Commands, connection: Entity) {
+    commands.queue(move |world: &mut World| {
+        let mut offer = OfferResourcePacks {
+            entity: connection,
+            packs: Vec::new(),
+        };
+        world.trigger_ref(&mut offer);
+        world.flush();
+        if let Err(error) = world.run_system_cached_with(push_offers, offer) {
+            tracing::error!(%error, "the resource packs were not offered");
+        }
+    });
+}
+
+fn push_offers(
+    In(OfferResourcePacks { entity, packs }): In<OfferResourcePacks>,
+    mut connections: Query<(&mut ServerSideConnection, &mut ConfigurationStep)>,
+    mut buffers: Local<ConnectionBuffers>,
+) {
+    let Ok((mut con, mut step)) = connections.get_mut(entity) else {
+        return;
+    };
+    let ConfigurationStep::ResourcePacks { pending } = &mut *step else {
+        return;
+    };
+    for pack in last_of_each_id(packs) {
+        let id = pack.id;
+        match con
+            .raw
+            .append(&ClientboundResourcePackPush(pack), &mut buffers)
+        {
+            Ok(()) => pending.push(id),
+            Err(error) => tracing::warn!(%id, "a resource pack was not offered: {error}"),
+        }
+    }
+    con.raw.send_written();
+    end_when_settled(&mut step);
+}
+
+fn last_of_each_id(packs: Vec<ResourcePackPush>) -> Vec<ResourcePackPush> {
+    let mut offered: Vec<ResourcePackPush> = Vec::with_capacity(packs.len());
+    for pack in packs {
+        offered.retain(|earlier| earlier.id != pack.id);
+        offered.push(pack);
+    }
+    offered
+}
+
+fn on_configuration_answer(event: On<Received<ServerboundResourcePack>>, commands: Commands) {
+    if let Some(ServerboundResourcePack(answer)) = event.packet() {
+        report_answer(commands, event.entity, answer);
+    }
+}
+
+fn on_play_answer(event: On<Received<serverbound::ServerboundResourcePack>>, commands: Commands) {
+    if let Some(serverbound::ServerboundResourcePack(answer)) = event.packet() {
+        report_answer(commands, event.entity, answer);
+    }
+}
+
+fn report_answer(
+    mut commands: Commands,
+    connection: Entity,
+    ResourcePack { id, status }: ResourcePack,
+) {
+    commands.queue(move |world: &mut World| {
+        let answered = ResourcePackAnswered {
+            entity: connection,
+            id,
+            status,
+        };
+        world.trigger(answered);
+        world.flush();
+        if let Err(error) = world.run_system_cached_with(settle_pack, answered) {
+            tracing::error!(%error, "the answer to a resource pack had no effect");
+        }
+    });
+}
+
+fn settle_pack(
+    In(ResourcePackAnswered { entity, id, status }): In<ResourcePackAnswered>,
+    mut steps: Query<&mut ConfigurationStep>,
+) {
+    if !status.is_final() {
+        return;
+    }
+    let Ok(mut step) = steps.get_mut(entity) else {
+        return;
+    };
+    let ConfigurationStep::ResourcePacks { pending } = &mut *step else {
+        return;
+    };
+    pending.retain(|pack| *pack != id);
+    end_when_settled(&mut step);
+}
+
+fn end_when_settled(step: &mut ConfigurationStep) {
+    if matches!(step, ConfigurationStep::ResourcePacks { pending } if pending.is_empty()) {
+        *step = ConfigurationStep::Preparing;
+    }
 }
 
 fn finish(
