@@ -998,7 +998,7 @@ impl Baker<'_, '_> {
             return None;
         };
         let slots: Box<[SlotGroup]> = match &file.slot {
-            SlotsFile::Many(groups) => groups.iter().copied().collect(),
+            SlotsFile::Many(groups) => groups.0.iter().copied().collect(),
             SlotsFile::One(group) => Box::new([*group]),
         };
         Some(SetAttribute {
