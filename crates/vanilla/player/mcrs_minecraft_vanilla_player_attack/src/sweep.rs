@@ -3,12 +3,12 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{Hit, Knockback};
 use mcrs_minecraft_engine_damage::{HitKey, PendingHits};
+use mcrs_minecraft_engine_entity_motion_replication::{EntityTarget, EntityTargets};
 use mcrs_minecraft_engine_player_state::LastMove;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::attack_knockback::{AttackHit, AttackKnockback, AttackKnockbacks};
-use crate::attack_target::{Target, Targets};
 
 const SWEEP_KNOCKBACK: f32 = 0.4;
 const SPEED_SCALE: f32 = 2.5;
@@ -17,7 +17,7 @@ const GROWTH: DVec3 = DVec3::new(1.0, 0.25, 1.0);
 
 pub(crate) struct Sweep<'a> {
     pub(crate) attacker: Entity,
-    pub(crate) target: &'a Target,
+    pub(crate) target: &'a EntityTarget,
     pub(crate) primary: HitKey,
     pub(crate) hit: Hit,
     pub(crate) yaw: f32,
@@ -28,7 +28,7 @@ pub(crate) struct Sweep<'a> {
 impl Sweep<'_> {
     pub(crate) fn queue(
         &self,
-        targets: &Targets,
+        targets: &EntityTargets,
         pending: &mut PendingHits,
         knockbacks: &mut AttackKnockbacks,
     ) {
@@ -49,7 +49,7 @@ impl Sweep<'_> {
         });
     }
 
-    fn takes(&self, other: &Target) -> bool {
+    fn takes(&self, other: &EntityTarget) -> bool {
         other.hit.entity != self.attacker
             && other.hit.entity != self.target.hit.entity
             && other.alive
