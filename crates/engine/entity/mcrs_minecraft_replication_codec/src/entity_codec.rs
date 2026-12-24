@@ -150,7 +150,7 @@ impl EntityCodec {
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
             if let EntityEvent::Spawn(_) = event {
-                self.equipment.forget(subject);
+                self.equipment.restart(subject);
             }
             match event {
                 EntityEvent::Spawn(data) | EntityEvent::Move(data) | EntityEvent::Data(data) => {
@@ -158,9 +158,7 @@ impl EntityCodec {
                         ReplicationData::Player(data) => self.apply_player(subject, data),
                         ReplicationData::Mob(report) => self.apply_mob(subject, report),
                         ReplicationData::Equipment(stacks) => {
-                            if self.subjects.contains_key(&subject) || self.mobs.contains(subject) {
-                                self.equipment.record(subject, stacks);
-                            }
+                            self.equipment.record(subject, stacks);
                         }
                     }
                 }
@@ -554,7 +552,11 @@ impl ReplicationCodec for EntityCodec {
         self.send_signals();
         self.send_attributes();
         self.send_entries();
-        self.equipment.send(&self.holds, &mut self.delivery);
+        self.equipment.send(
+            |subject| self.subjects.contains_key(&subject) || self.mobs.contains(subject),
+            &self.holds,
+            &mut self.delivery,
+        );
         self.mobs.finish_tick(tick, &self.holds, &mut self.delivery);
         self.delivery.drain(out);
     }

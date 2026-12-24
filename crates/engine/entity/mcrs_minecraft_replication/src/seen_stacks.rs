@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_protocol::frame::MAX_FRAME_BODY;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SeenStacks([WireStack; EquipmentSlot::ALL.len()]);
@@ -23,6 +24,8 @@ impl FromIterator<(EquipmentSlot, WireStack)> for SeenStacks {
 }
 
 impl SeenStacks {
+    pub const MAX_STACK_BYTES: usize = MAX_FRAME_BODY / (2 * EquipmentSlot::ALL.len());
+
     #[must_use]
     pub fn changed_from(&self, sent: &Self) -> Vec<(EquipmentSlot, WireStack)> {
         EquipmentSlot::ALL

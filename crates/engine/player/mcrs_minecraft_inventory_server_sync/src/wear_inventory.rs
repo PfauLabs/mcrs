@@ -14,8 +14,8 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_entity::EquipmentCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::SlotChanged;
@@ -24,7 +24,7 @@ use mcrs_minecraft_entity_visual::Equipment;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::{ItemStack, ItemTemplate};
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::inventory_sync_plugin::{InventoryServerSet, configure_sync};
@@ -122,12 +122,33 @@ fn wear_inventory(
         let Ok((slots, &selected)) = players.get(player) else {
             continue;
         };
-        for (slot, index) in worn_slots(selected) {
+        let worn = worn_slots(selected).map(|(slot, index)| {
             let stack = slots
                 .get(usize::from(index))
                 .and_then(|stack| stacks.to_value(stack))
                 .map(ItemStack::into_template);
-            commands.entity(player).set_equipment_slot(slot, stack);
-        }
+            (slot, stack)
+        });
+        commands
+            .entity(player)
+            .queue_silenced(move |player: EntityWorldMut| wear(player, worn));
     }
+}
+
+fn wear(mut player: EntityWorldMut, worn: [(EquipmentSlot, Option<ItemTemplate>); 6]) {
+    let current = player.get::<Equipment>();
+    if worn
+        .iter()
+        .all(|(slot, stack)| current.and_then(|current| current.get(*slot)) == stack.as_ref())
+    {
+        return;
+    }
+    let mut equipment = current.cloned().unwrap_or_default();
+    for (slot, stack) in worn {
+        equipment.set(slot, stack);
+    }
+    player.insert(equipment);
+    let entity = player.id();
+    let mut rewritten = player.into_world_mut().resource_mut::<RewrittenEquipment>();
+    rewritten.0.retain(|noted| *noted != entity);
 }

@@ -23,13 +23,10 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack_wire::{WireError, WireStack};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_protocol::frame::MAX_FRAME_BODY;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::SeenStacks;
 
 use crate::PublishedTile;
-
-const MAX_SEEN_STACK: usize = MAX_FRAME_BODY / (2 * EquipmentSlot::ALL.len());
 
 #[derive(Debug, Default)]
 pub struct EquipmentReplicationPlugin;
@@ -158,12 +155,13 @@ fn seen_stacks(
 fn bounded(stack: &ItemTemplate, names: &RegistryNames<'_>) -> Result<WireStack, WireError> {
     let wire = WireStack::write(Some(stack), names)?;
     let size = wire.bytes().len();
-    if size <= MAX_SEEN_STACK {
+    if size <= SeenStacks::MAX_STACK_BYTES {
         return Ok(wire);
     }
     tracing::warn!(
         size,
-        "a stack of the equipment is over {MAX_SEEN_STACK} bytes, so its viewers see it without components"
+        "a stack of the equipment is over {} bytes, so its viewers see it without components",
+        SeenStacks::MAX_STACK_BYTES
     );
     WireStack::write(Some(&ItemTemplate::new(stack.kind, stack.count)), names)
 }

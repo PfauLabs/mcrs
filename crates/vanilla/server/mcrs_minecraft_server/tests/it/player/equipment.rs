@@ -2,6 +2,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::{Add, Remove};
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query};
 use bevy_math::DVec3;
@@ -10,6 +11,7 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, SlotLook, Transform};
 use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, MotionId};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -41,6 +43,7 @@ use crate::player::swing::{
     step_and_collect,
 };
 
+const FEET_INDEX: u16 = 36;
 const HEAD_INDEX: u16 = 39;
 
 fn wire(stack: &ItemStack) -> WireStack {
@@ -214,7 +217,12 @@ fn pld_eqp_003_007_the_equipment_follows_a_death_a_respawn_a_move_and_a_new_dime
         "PLD-EQP-007: a kept inventory sends nothing"
     );
     respawn(&mut server, pair.alice);
-    step_and_collect(&mut server, &[pair.bob], 3);
+    let packets = step_and_collect(&mut server, &[pair.bob], 3);
+    assert_eq!(
+        sent(&packets[0]),
+        on_head(wire(&helmet)),
+        "PLD-EQP-003: the respawn bundle"
+    );
 
     keep_inventory(&mut server, false);
     run(&mut server, pair.alice, "kill @s");
@@ -326,6 +334,8 @@ fn pld_eqp_009_two_plugins_change_the_look_and_the_player_keeps_what_it_wears() 
     let [iron, gold, hat] = ["iron_helmet", "golden_helmet", "carved_pumpkin"]
         .map(|item| saved_stack(&table, &format!(r#"{{id:"minecraft:{item}"}}"#)));
     let on_head = |stack| [(alice, vec![(EquipmentSlot::Head, stack)])];
+    let boots = saved_stack(&table, r#"{id:"minecraft:iron_boots"}"#);
+    put(&mut server, player, FEET_INDEX, &boots);
     put(&mut server, player, HEAD_INDEX, &iron);
     step_and_collect(&mut server, &[pair.bob], 2);
 
@@ -342,13 +352,26 @@ fn pld_eqp_009_two_plugins_change_the_look_and_the_player_keeps_what_it_wears() 
     let shown = Hat(hat.as_template().clone());
     server.world().entity_mut(player).insert(shown);
     let packets = step_and_collect(&mut server, &[pair.bob], 2);
-    assert_eq!(sent(&packets[0]), on_head(wire(&hat)), "the last write");
+    let hat_without_boots = vec![
+        (EquipmentSlot::Feet, WireStack::EMPTY),
+        (EquipmentSlot::Head, wire(&hat)),
+    ];
+    assert_eq!(
+        sent(&packets[0]),
+        [(alice, hat_without_boots)],
+        "the last write"
+    );
 
     keep_inventory(&mut server, true);
     run(&mut server, pair.alice, "kill @s");
     step_and_collect(&mut server, &[pair.bob], 3);
     respawn(&mut server, pair.alice);
-    step_and_collect(&mut server, &[pair.bob], 3);
+    let packets = step_and_collect(&mut server, &[pair.bob], 3);
+    assert_eq!(
+        sent(&packets[0]),
+        on_head(wire(&hat)),
+        "a respawn keeps the looks"
+    );
     let (charlie, packets) = server.join(Uuid::from_u128(303), "Charlie");
     assert_eq!(sent(&packets), on_head(wire(&hat)), "a later viewer");
 
@@ -358,7 +381,31 @@ fn pld_eqp_009_two_plugins_change_the_look_and_the_player_keeps_what_it_wears() 
         assert_eq!(
             sent(packets),
             on_head(wire(&gold)),
-            "a removal also ends the look of the other plugin"
+            "a removal also ends the look of the other plugin, in that slot only"
         );
     }
+}
+
+#[test]
+fn pld_eqp_003_a_plugin_entity_that_moves_to_another_tile_at_once_keeps_its_equipment() {
+    let mut server = start_swing_server(&[("minecraft:overworld", "minecraft:overworld")]);
+    let pair = join_pair(&mut server);
+    let helmet = saved_stack(&test_item_table(), r#"{id:"minecraft:iron_helmet"}"#);
+    let mut equipment = Equipment::default();
+    equipment.set(EquipmentSlot::Head, Some(helmet.as_template().clone()));
+    let world = server.world();
+    let start = DVec3::new(32.5, 64.0, 0.5);
+    world.add_observer(
+        move |tracked: On<Add<MotionId>>, mut requests: MessageWriter<BodyRequest>| {
+            let moved = BodyWrite::Position(start - DVec3::X);
+            requests.write(BodyRequest::new(tracked.entity, moved));
+        },
+    );
+    let place = still_body(EntityUuid::from_u128(9), start, OrientationState::default());
+    world.spawn((ArmorStand, place, equipment));
+    let packets = step_and_collect(&mut server, &[pair.bob], 3);
+    let [(_, slots)] = &sent(&packets[0])[..] else {
+        panic!("one set_equipment for the armor stand");
+    };
+    assert_eq!(slots, &[(EquipmentSlot::Head, wire(&helmet))]);
 }

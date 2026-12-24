@@ -15,10 +15,14 @@ pub struct EquipmentLook {
 }
 
 impl EquipmentLook {
-    pub fn set(&mut self, slot: EquipmentSlot, look: Option<SlotLook>) {
+    pub(crate) fn set(&mut self, slot: EquipmentSlot, look: Option<SlotLook>) {
         if let Some(held) = self.slots.get_mut(slot as usize) {
             *held = look;
         }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.slots.iter().all(Option::is_none)
     }
 
     #[must_use]

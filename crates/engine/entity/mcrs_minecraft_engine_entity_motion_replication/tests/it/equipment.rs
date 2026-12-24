@@ -201,16 +201,38 @@ fn pld_eqp_009_the_viewers_see_the_look_of_a_slot_and_the_worn_stack_without_one
     set_looks(&mut app, stand, &[(EquipmentSlot::Head, None)]);
     assert_eq!(post_tick(&mut app), [], "the same look reports nothing");
 
-    app.world_mut().entity_mut(stand).remove::<EquipmentLook>();
+    let body = |look| (EquipmentSlot::Body, Some(look));
+    let [hidden, shown] = [SlotLook::Empty, SlotLook::Stack(saddle())].map(body);
+    set_looks(&mut app, stand, &[hidden.clone(), shown.clone()]);
+    let with_body = seen(&[
+        (EquipmentSlot::Feet, tagged(4)),
+        (EquipmentSlot::Head, saddle()),
+        (EquipmentSlot::Body, saddle()),
+    ]);
+    assert_eq!(post_tick(&mut app), [with_body], "the last write of a tick");
+    set_looks(&mut app, stand, &[shown, hidden]);
+    let without_body = seen(&[
+        (EquipmentSlot::Feet, tagged(4)),
+        (EquipmentSlot::Head, saddle()),
+    ]);
+    assert_eq!(post_tick(&mut app), [without_body]);
+    set_looks(&mut app, stand, &[(EquipmentSlot::Body, None)]);
+    post_tick(&mut app);
+
+    set_looks(&mut app, stand, &[(EquipmentSlot::Feet, None)]);
     assert_eq!(post_tick(&mut app), [worn(EquipmentSlot::Head)]);
+    assert!(
+        !app.world().entity(stand).contains::<EquipmentLook>(),
+        "the last look takes the component with it"
+    );
 }
 
 #[test]
 fn pld_eqp_009_a_look_from_before_the_network_id_comes_with_the_spawn() {
     let mut app = equipped_app();
-    let mut look = EquipmentLook::default();
-    look.set(EquipmentSlot::Head, Some(SlotLook::Stack(saddle())));
-    let entity = app.world_mut().spawn(look).id();
+    let entity = app.world_mut().spawn_empty().id();
+    let look = Some(SlotLook::Stack(saddle()));
+    set_looks(&mut app, entity, &[(EquipmentSlot::Head, look)]);
     assert_eq!(post_tick(&mut app), []);
 
     app.world_mut().entity_mut(entity).insert(stand());

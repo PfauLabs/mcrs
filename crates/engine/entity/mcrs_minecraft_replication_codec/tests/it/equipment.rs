@@ -227,3 +227,30 @@ fn pld_eqp_003_equipment_of_an_unknown_or_an_earlier_entity_does_not_reach_a_spa
         }
     }
 }
+
+#[test]
+fn pld_eqp_003_an_entity_that_leaves_its_tile_in_the_tick_of_its_spawn_keeps_its_equipment() {
+    let [low, high] = [TileKey::new(0, 0, 0), TileKey::new(1, 0, 0)];
+    let helmet = vec![(EquipmentSlot::Head, stack(6).unwrap())];
+    let on = |event| SubjectEvent {
+        subject: EntityId(SUBJECT),
+        event,
+    };
+    for subject in [spawn(SUBJECT, None), mob()] {
+        let mut codec = EntityCodec::default();
+        let arrives = vec![on(EntityEvent::Enter { from: high }), worn(helmet.clone())];
+        let leaves = vec![subject, on(EntityEvent::Leave { to: low })];
+        for (tile, events) in [(low, arrives), (high, leaves)] {
+            codec.apply(0, &TileDelta { tile, events });
+        }
+        assert_eq!(
+            equipment(&gain(&mut codec, FIRST)).unwrap(),
+            std::slice::from_ref(&helmet)
+        );
+        assert_eq!(finish(&mut codec, 0).unwrap(), []);
+        assert_eq!(
+            equipment(&gain(&mut codec, LATE)).unwrap(),
+            std::slice::from_ref(&helmet)
+        );
+    }
+}

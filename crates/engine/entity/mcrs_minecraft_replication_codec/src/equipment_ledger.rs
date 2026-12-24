@@ -26,6 +26,15 @@ impl EquipmentLedger {
             .or_insert_with(|| sent.unwrap_or_default());
     }
 
+    pub(crate) fn restart(&mut self, subject: EntityId) {
+        match self.unsent.get_mut(&subject) {
+            Some(sent) => *sent = SeenStacks::default(),
+            None => {
+                self.seen.remove(&subject);
+            }
+        }
+    }
+
     pub(crate) fn forget(&mut self, subject: EntityId) {
         self.seen.remove(&subject);
         self.unsent.remove(&subject);
@@ -45,9 +54,18 @@ impl EquipmentLedger {
         }
     }
 
-    pub(crate) fn send(&mut self, holds: &HoldSet, delivery: &mut Delivery) {
+    pub(crate) fn send(
+        &mut self,
+        is_known: impl Fn(EntityId) -> bool,
+        holds: &HoldSet,
+        delivery: &mut Delivery,
+    ) {
         let up_to_date = mem::take(&mut self.up_to_date);
         for (subject, sent) in mem::take(&mut self.unsent) {
+            if !is_known(subject) {
+                self.seen.remove(&subject);
+                continue;
+            }
             let holders = holds.holders(subject);
             let Some(seen) = self.seen.get(&subject).filter(|_| !holders.is_empty()) else {
                 continue;

@@ -2,10 +2,14 @@ use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Insert;
+use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity::EquipmentCommandsExt;
@@ -160,8 +164,13 @@ fn worn(world: &World, player: Entity) -> Worn {
         .collect()
 }
 
+#[derive(Resource, Default)]
+struct Writes(usize);
+
 fn dressed_app() -> App {
     let mut app = app();
+    app.init_resource::<Writes>()
+        .add_observer(|_: On<Insert<Equipment>>, mut writes: ResMut<Writes>| writes.0 += 1);
     app.add_plugins(InventoryEquipmentPlugin);
     build_dimension_plugins(&mut app);
     app
@@ -189,6 +198,8 @@ fn pld_eqp_002_a_player_wears_its_selected_slot_its_off_hand_and_its_armour() {
         (EquipmentSlot::Head, DIRT, 6),
     ];
     assert_eq!(worn(world, player), expected);
+
+    assert_eq!(world.resource::<Writes>().0, 2, "one write for each change");
 
     let before = world.entity(player).get_change_ticks::<Equipment>();
     put(world, player, 0, DIRT, 1);

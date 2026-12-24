@@ -38,7 +38,11 @@ impl EquipmentCommandsExt for EntityCommands<'_> {
             }
             let mut changed = seen.cloned().unwrap_or_default();
             changed.set(slot, look);
-            entity.insert(changed);
+            if changed.is_empty() {
+                entity.remove::<EquipmentLook>();
+            } else {
+                entity.insert(changed);
+            }
         })
     }
 }
