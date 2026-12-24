@@ -20,9 +20,9 @@ of an answer on the join. `login.md`, LOGIN-JOIN-001, states the place of the of
 - **Result**: the state of a pack on the client (RPO-WIRE-004).
 - **Final result**: a result that ends the wait of the server for a pack (RPO-ANS-001).
 - **Pack step**: step 4 of `login.md`, LOGIN-JOIN-001.
-- **Pending pack**: a pack of the pack step with no final result, or an awaited pack.
+- **Pending pack**: a pushed pack of the pack step with no final result, or an awaited pack.
 - **Awaited pack**: a pack id that a plugin names at the start of the pack step, before it has the
-  pack.
+  pack. The push of the pack ends this state.
 - **Plugin**: code of a user of the library that runs in the server.
 
 ### 0.2 Provenance
@@ -189,6 +189,8 @@ semantic. Confidence: medium.
 
 - **Behavior:** an answer whose pack id is not that of a pending pack does not change the step. The
   server does not close the connection. A plugin gets the answer (RPO-SRV-001).
+- **Behavior:** the same applies to an answer that names an awaited pack. The server did not push
+  the pack, so the client cannot know its result. The step continues to wait for the pack.
 - **Behavior:** this applies in each step of CONFIGURATION. It is an exception to `login.md`,
   LOGIN-JOIN-007, rows 2 and 3.
 
@@ -208,6 +210,10 @@ Kind: deviation (RPO-DEV-002). Confidence: medium.
 - **Behavior:** the step does not end while the plugins still read an event of the step. A plugin
   that ends its wait there does not end the step for another plugin.
 - **Edge cases:** an offer that does not encode leaves an awaited pack awaited.
+- **Edge cases:** when a plugin states that a pushed pack does not come, nothing changes. Only a
+  final result ends the wait for a pushed pack.
+- **Edge cases:** when the server pushes a pack id again before a final result, the first final
+  result ends the wait for the two pushes. An answer cannot tell which push it names (RPQ-05).
 - **Edge cases:** an offer to a connection that is not in the pack step and not in PLAY is not sent
   (RPO-SRV-003).
 - **Edge cases:** RPO-CFG-003 applies to an awaited pack. The server has no time limit for it.
@@ -247,6 +253,8 @@ Provenance: `black_box_confirmed` for the ids. `design` for the text. Kind: wire
   event holds the player, the pack id, the result and the state of the connection.
 - **Behavior:** the server raises the event before the answer can end the pack step. When a
   plugin closes the connection in the event, the player does not enter the world.
+- **Edge cases:** after a plugin closes the connection, the server raises no event for a later
+  answer of that connection, also when the answer arrived before the close.
 
 Provenance: `design`. Reason: a plugin must be able to refuse a player before the entry. Kind:
 semantic. Confidence: high.
@@ -309,6 +317,7 @@ No experiment of this section has a record yet.
 | RPO-E3 | Offer two packs from an mcrs server to a vanilla client. Accept them. Record the order of the answers of the two packs. | RPO-CFG-001, RPO-CFG-002 |
 | RPO-E4 | In PLAY, send a pop with a pack id, and then a pop with none. Record the answers. | RPO-WIRE-003, RPO-ANS-002 |
 | RPO-E5 | Send a push with a hash of 41 characters to a vanilla client. | RPO-WIRE-002 |
+| RPO-E6 | In CONFIGURATION, push one pack id two times with two URLs. Do not wait for an answer between them. Record the answers. | RPO-CFG-005 |
 
 - **RPQ-01:** the limit of 40 characters of the hash (RPO-WIRE-002).
 - **RPQ-02:** the order of the answers when the server pushes a second pack before the answer to the
@@ -316,3 +325,5 @@ No experiment of this section has a record yet.
 - **RPQ-03:** the answer of a client to a pop of a pack that it uses (RPO-ANS-002).
 - **RPQ-04:** the layouts in PLAY of an older client (RPO-WIRE-001). The translation tables have the
   same layout in each version, and no capture holds the packet.
+- **RPQ-05:** the answers of a client to a second push of a pack id before the final result of the
+  first push (RPO-CFG-005).
