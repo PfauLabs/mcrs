@@ -20,6 +20,7 @@ mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_enchantment_effects = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
+mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_item.workspace = true
