@@ -74,9 +74,12 @@ pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
             message: format!("the value nests deeper than {MAX_DEPTH} levels"),
         });
     }
-    decode(&text).or_else(|error| match error.malformed {
-        true => Err(error),
-        false => decode_without_nulls(&text, error),
+    decode(&text).or_else(|error| {
+        if error.malformed {
+            Err(error)
+        } else {
+            decode_without_nulls(&text, error)
+        }
     })
 }
 
@@ -122,9 +125,10 @@ fn decode_without_nulls<T: DeserializeOwned>(
         return Err(strict);
     }
     tracked(BufferedDeserializer::<serde_json::Error>::text(value)).map_err(|error| {
-        match strict.message.starts_with(&error.message) {
-            true => strict,
-            false => error,
+        if strict.message.starts_with(&error.message) {
+            strict
+        } else {
+            error
         }
     })
 }
