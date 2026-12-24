@@ -126,7 +126,6 @@ class Bot:
             raise EOFError
         if chunk:
             self.buffer += chunk
-        packets = []
         while True:
             try:
                 length, pos = read_varint(self.buffer, 0)
@@ -139,8 +138,7 @@ class Bot:
             if self.threshold >= 0:
                 size, p = read_varint(frame, 0)
                 frame = zlib.decompress(frame[p:]) if size else frame[p:]
-            packets.append(frame)
-        return packets
+            yield frame
 
     def name_of(self, packet):
         pid, pos = read_varint(packet, 0)
