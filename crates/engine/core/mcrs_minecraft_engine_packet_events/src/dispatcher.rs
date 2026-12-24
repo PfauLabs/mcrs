@@ -166,7 +166,7 @@ impl PacketDispatcher {
                 .is_ok();
                 match recorded {
                     Ok(_) if !fits => {
-                        let cause = decode_failure(counts.table, id);
+                        let cause = decode_failure(side, counts.name(id));
                         let detail = format!("{}: {NbtQuotaExceeded}", counts.name(id));
                         Err(counts.fail(Some(id), cause, detail))
                     }
