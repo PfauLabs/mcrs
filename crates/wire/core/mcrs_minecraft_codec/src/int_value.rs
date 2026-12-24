@@ -6,7 +6,7 @@ use serde::de::{Error, Unexpected, Visitor};
 
 pub fn int_value<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
     struct Value {
-        exact: bool,
+        cut_fraction: bool,
     }
 
     impl Visitor<'_> for Value {
@@ -17,31 +17,22 @@ pub fn int_value<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
         }
 
         fn visit_i64<E: Error>(self, v: i64) -> Result<i32, E> {
-            if !self.exact {
-                return Ok(v as i32);
-            }
             i32::try_from(v).map_err(|_| E::invalid_value(Unexpected::Signed(v), &self))
         }
 
         fn visit_u64<E: Error>(self, v: u64) -> Result<i32, E> {
-            if !self.exact {
-                return Ok(v as i32);
-            }
             i32::try_from(v).map_err(|_| E::invalid_value(Unexpected::Unsigned(v), &self))
         }
 
         fn visit_f64<E: Error>(self, v: f64) -> Result<i32, E> {
-            if !self.exact {
-                return Ok(v as i32);
-            }
-            whole(v)
+            whole(if self.cut_fraction { v.trunc() } else { v })
                 .and_then(|v| i32::try_from(v).ok())
                 .ok_or_else(|| E::invalid_value(Unexpected::Float(v), &self))
         }
     }
 
-    let exact = d.is_human_readable();
-    d.deserialize_any(Value { exact })
+    let cut_fraction = !d.is_human_readable();
+    d.deserialize_any(Value { cut_fraction })
 }
 
 pub fn cut_int_value<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {

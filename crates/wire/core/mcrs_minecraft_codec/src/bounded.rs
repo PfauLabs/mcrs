@@ -148,6 +148,25 @@ mod tests {
             assert_eq!(read, expected.map(Bounded), "{json}");
         }
         assert!(serde_json::from_str::<Bounded<0, 3>>("3.9").is_err());
+        let tags = [
+            (NbtTag::Byte(1), Some(1)),
+            (NbtTag::Short(1), Some(1)),
+            (NbtTag::Long(1), Some(1)),
+            (NbtTag::Float(1.0), Some(1)),
+            (NbtTag::Double(5.7), Some(5)),
+            (NbtTag::Double(-5.7), Some(-5)),
+            (NbtTag::Double(-0.5), Some(0)),
+            (NbtTag::Long(4_294_967_301), None),
+            (NbtTag::Float(3.0e9), None),
+            (NbtTag::Double(1.0e30), None),
+            (NbtTag::String("1".into()), None),
+        ];
+        for (tag, expected) in tags {
+            let read = mcrs_minecraft_nbt_serde::from_tag::<Int>(tag.clone()).ok();
+            assert_eq!(read, expected.map(Bounded), "{tag:?}");
+        }
+        let ranged = mcrs_minecraft_nbt_serde::from_tag::<Bounded<0, 3>>(NbtTag::Double(3.9));
+        assert_eq!(ranged.ok(), Some(Bounded(3)));
     }
 
     #[test]

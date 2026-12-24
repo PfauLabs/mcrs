@@ -380,7 +380,7 @@ and the command of ARG-LOOT-005. The replies have the three keys of the table, i
 - **Rule**: ARG-LOOT-008.
 - **Reference**: a long tag at an int place keeps the lowest 32 bits, so `4294967301L` reads as 5.
   A float tag or a double tag outside the range of an int place or a long place reads as the
-  nearest limit, so `3000000000.0d` reads as 2147483647 at an int place.
+  nearest limit, so `3000000000.0d` reads as 2147483647 at an int place. A NaN reads as 0.
 - **Reason**: a number that does not fit is a fault of the text. A silent change of the number
   changes the loot or the test that the command makes.
 - **Visible to the client**: yes. The vanilla client accepts such a number and does not

@@ -283,7 +283,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Inputs:** an NBT tag at a place where a registry value takes a number, a boolean or a list of numbers. The tag comes from a saved file, from a packet or from SNBT.
 - **Behavior:**
   - A number place accepts each numeric tag: Byte, Short, Int, Long, Float and Double.
-  - An int place takes the integer part of a Float or a Double, toward zero. A NaN gives 0. A number outside the range of the place after the cut fails the decode (ARG-LOOT-008 and ARG-LOOT-DEV-001).
+  - An int place takes the integer part of a Float or a Double, toward zero. A NaN, or a number outside the range of the place after the cut, fails the decode (ARG-LOOT-008 and ARG-LOOT-DEV-001).
   - A float place takes the f32 nearest to the number.
   - A boolean place accepts each numeric tag. A zero is `false`, and each other number is `true`. REG-FLD-013 states the JSON form.
   - A list place accepts a List tag and each numeric array tag.
