@@ -1,4 +1,4 @@
-use std::mem;
+use std::{iter, mem};
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, to, to_targe
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tab_list::{OutboundTabNode, OutboundTabPlayer, TabPlayers};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_replication_codec::remove_packet;
 use mcrs_minecraft_tab_list::{
     Packet, PlayerRow, TabContent, TabDiff, TabPatch, TabRows, TabScratch, TabTable, Viewer,
@@ -81,6 +82,7 @@ struct Work {
 pub struct TabLists {
     players: Vec<TabPlayer>,
     departed: Vec<Uuid>,
+    revealed: Vec<Uuid>,
     texts: TabTexts,
     nodes: TabNodes,
     tables: FxHashMap<ListId, ListTable>,
@@ -144,12 +146,16 @@ impl TabLists {
             client: ClientTab::default(),
         };
         let at = self.players.partition_point(|player| player.uuid < uuid);
+        if player.state.listing == Listing::Listed {
+            self.revealed.push(uuid);
+        }
         self.players.insert(at, player);
         self.resolve(at);
         self.mark(at, |_| true);
         self.recompute();
         self.greet(at, latency, own);
         self.send(Occasion::Change, Some(session), latency, packets);
+        self.reveal(Some(session), latency, packets);
         self.commit();
         self.send_frames(packets);
     }
@@ -212,6 +218,10 @@ impl TabLists {
             hat: player.state.hat,
         };
         row_changed |= player.state != state;
+        if (player.state.listing, state.listing) == (Listing::Unlisted, Listing::Listed) {
+            self.revealed.push(player.uuid);
+            self.changed = true;
+        }
         player.state = state;
         player.views.dimension = dimension;
         player.views.in_dimension = report.views;
@@ -274,6 +284,7 @@ impl TabLists {
         if self.changed {
             self.recompute();
             self.send(Occasion::Change, None, latency, packets);
+            self.reveal(None, latency, packets);
             self.commit();
             self.send_frames(packets);
         }
@@ -381,6 +392,9 @@ impl TabLists {
             .then(|| frame_packet(frame, &self.texts))
             .flatten();
         player.client.frame = frame;
+        let Some(joiner) = self.players.get(joiner) else {
+            return;
+        };
         let entries = diff
             .changes()
             .packets()
@@ -396,7 +410,12 @@ impl TabLists {
             texts: &self.texts,
             latency,
         };
-        rows.full(entries, &PacketTarget::SinglePlayer(session), own);
+        let unlisted = self.players.iter().filter(|other| {
+            let known = other.state.listing == Listing::Listed || other.session == session;
+            known && !has_row(joiner, &self.tables, &other.uuid)
+        });
+        let target = PacketTarget::SinglePlayer(session);
+        rows.full(entries, unlisted, &target, own);
         own.extend(header.map(|header| to(session, header)));
     }
 
@@ -430,6 +449,38 @@ impl TabLists {
         moves.clear();
         self.work.moves = moves;
         packets.append(&mut self.work.own);
+    }
+
+    fn reveal(
+        &mut self,
+        joiner: Option<PlayerSession>,
+        latency: &impl Fn(Entity) -> i32,
+        packets: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let rows = Rows {
+            players: &self.players,
+            texts: &self.texts,
+            latency,
+        };
+        for uuid in self.revealed.drain(..) {
+            let Some(player) = rows.player(uuid) else {
+                continue;
+            };
+            if player.state.listing == Listing::Unlisted {
+                continue;
+            }
+            let takers: Takers = self
+                .players
+                .iter()
+                .filter(|viewer| viewer.uuid != uuid && joiner != Some(viewer.session))
+                .filter(|viewer| !has_row(viewer, &self.tables, &uuid))
+                .map(|viewer| viewer.session)
+                .collect();
+            if !takers.is_empty() {
+                let target = PacketTarget::PlayerSet(takers);
+                rows.full(iter::empty(), iter::once(player), &target, packets);
+            }
+        }
     }
 
     fn commit(&mut self) {
@@ -548,6 +599,14 @@ fn mark_shown(
         }
     }
     marked
+}
+
+fn has_row(viewer: &TabPlayer, tables: &FxHashMap<ListId, ListTable>, player: &Uuid) -> bool {
+    let table = viewer.list.and_then(|list| tables.get(&list));
+    table.is_some_and(|table| {
+        let client = &viewer.client.viewer;
+        client.row(&table.table, player).is_some()
+    })
 }
 
 fn patch_client(

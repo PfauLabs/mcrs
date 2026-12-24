@@ -38,8 +38,8 @@ use crate::command::chat::line;
 use crate::host_app::{self, PlayServer, sent_to};
 use crate::mock_connection;
 
-const FAR: Uuid = Uuid::from_u128(1);
-const NEAR: Uuid = Uuid::from_u128(2);
+pub(super) const FAR: Uuid = Uuid::from_u128(1);
+pub(super) const NEAR: Uuid = Uuid::from_u128(2);
 const JOINER: Uuid = Uuid::from_u128(3);
 
 #[derive(Default)]
@@ -258,7 +258,7 @@ impl Lobby {
             });
     }
 
-    fn disconnect(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
+    pub(super) fn disconnect(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
         let world = self.server.app.world_mut();
         let connection = world.get::<SessionConnection>(anchor).unwrap().entity();
         let (raw, _frames) = mock_connection::make_mock_raw_connection();

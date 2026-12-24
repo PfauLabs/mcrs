@@ -3,20 +3,27 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::children;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::prelude::Commands;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_dimension::DimDespawnQueue;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::Hidden;
 use mcrs_minecraft_engine_tab_list::{
     DefaultTabList, TabColumn, TabFooter, TabHeader, TabList, TabPlayers, TabPrefix, TabText,
     ViewsList,
 };
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
+    ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_text::{IntoText, Text};
 
-use super::player_list::Lobby;
+use super::player_list::{FAR, Lobby, NEAR};
 use crate::host_app::{self, sent_to};
 
 const PROFILE: u8 = 0x01;
@@ -41,6 +48,27 @@ impl Table {
     }
 }
 
+#[derive(Debug, PartialEq)]
+struct Known {
+    table: Table,
+    players: Vec<String>,
+    spawned: Vec<String>,
+}
+
+impl Known {
+    fn of(table: Table, players: &[&str], spawned: &[&str]) -> Self {
+        let owned = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
+        Self {
+            table,
+            players: owned(players),
+            spawned: owned(spawned),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Crowd;
+
 #[derive(Clone, Debug, Default)]
 struct Entry {
     username: String,
@@ -54,6 +82,7 @@ struct Client {
     entries: BTreeMap<Uuid, Entry>,
     table: Table,
     touched: Vec<Uuid>,
+    spawned: Vec<String>,
 }
 
 impl Client {
@@ -63,15 +92,36 @@ impl Client {
             entries: BTreeMap::new(),
             table: Table::of(&[]),
             touched: Vec::new(),
+            spawned: Vec::new(),
+        }
+    }
+
+    fn known(&self) -> Known {
+        let players = self.entries.values().map(|entry| entry.username.clone());
+        let mut players: Vec<String> = players.filter(|name| !name.is_empty()).collect();
+        players.sort_unstable();
+        Known {
+            table: self.table.clone(),
+            players,
+            spawned: self.spawned.clone(),
         }
     }
 
     fn read(&mut self, packets: &[OutboundPlayerPacket]) -> Table {
         self.touched.clear();
+        self.spawned.clear();
         for packet in sent_to(self.session, packets.to_vec()) {
             if let PacketPayload::TabList(list) = &packet {
                 self.table.header = list.header.to_text().unwrap();
                 self.table.footer = list.footer.to_text().unwrap();
+            }
+            for (id, body) in host_app::replicated(std::slice::from_ref(&packet)) {
+                if id == ClientboundAddEntity::ID {
+                    let add = ClientboundAddEntity::decode(&mut &body[..]).unwrap();
+                    let entry = self.entries.get(&add.uuid);
+                    let entry = entry.expect("PLIST-JOIN-004: the entry comes before the spawn");
+                    self.spawned.push(entry.username.clone());
+                }
             }
             for (id, body) in host_app::player_info(&[packet]) {
                 if id == ClientboundPlayerInfoRemove::ID {
@@ -147,14 +197,26 @@ struct Watched {
 
 impl Watched {
     fn start() -> Self {
-        let mut lobby = Lobby::start();
+        Self::join(Lobby::start())
+    }
+
+    fn join(mut lobby: Lobby) -> Self {
+        let [mut far, mut near] = [lobby.far, lobby.near].map(|anchor| {
+            let mut client = Client::new(lobby.session(anchor));
+            for (uuid, username) in [(FAR, "Far"), (NEAR, "Near")] {
+                let entry = Entry {
+                    username: username.to_owned(),
+                    listed: true,
+                    ..Entry::default()
+                };
+                client.entries.insert(uuid, entry);
+            }
+            client
+        });
         let (joiner, packets) = lobby.join();
-        let mut far = Client::new(lobby.session(lobby.far));
-        let mut near = Client::new(lobby.session(lobby.near));
         let mut joined = Client::new(lobby.session(joiner));
-        joined.read(&packets);
-        for client in [&mut far, &mut near] {
-            client.entries.clone_from(&joined.entries);
+        for client in [&mut far, &mut near, &mut joined] {
+            client.read(&packets);
         }
         Self {
             lobby,
@@ -163,6 +225,10 @@ impl Watched {
             near,
             joined,
         }
+    }
+
+    fn known(&self) -> [Known; 3] {
+        [&self.far, &self.near, &self.joined].map(Client::known)
     }
 
     fn tables(&mut self) -> [Table; 3] {
@@ -175,6 +241,16 @@ impl Watched {
         let world = self.lobby.server.world();
         world.entity_mut(player).insert(ViewsList(list));
     }
+}
+
+fn arena_of_strangers(lobby: &mut Lobby) -> Entity {
+    let world = lobby.server.world();
+    let arena = (TabList, children![row("Arena"), TabPlayers::Viewers]);
+    let arena = world.spawn(arena).id();
+    world.add_observer(move |added: On<Add<Player>>, mut commands: Commands| {
+        commands.entity(added.entity).insert(ViewsList(arena));
+    });
+    arena
 }
 
 fn row(text: &'static str) -> TabText {
@@ -320,5 +396,141 @@ fn a_new_child_between_two_children_changes_only_its_own_entry() {
     assert_eq!(watched.tables(), [vanilla(), table.clone(), table]);
     for client in [&watched.near, &watched.joined] {
         assert_eq!(client.touched.len(), 1, "{:?}", client.touched);
+    }
+}
+
+#[test]
+fn a_client_holds_the_players_that_its_list_does_not_show() {
+    let all = ["Far", "Joiner", "Near"];
+    let mut lobby = Lobby::start();
+    let near = lobby.server.player(lobby.near);
+    let world = lobby.server.world();
+    let quiet = world.spawn((TabList, children![row("Quiet")])).id();
+    world.entity_mut(near).insert(ViewsList(quiet));
+    let arena = arena_of_strangers(&mut lobby);
+
+    let mut watched = Watched::join(lobby);
+    let in_arena = Table::of(&["Arena", "Joiner"]);
+    assert_eq!(
+        watched.known(),
+        [
+            Known::of(vanilla(), &all, &[]),
+            Known::of(Table::of(&["Quiet"]), &all, &["Joiner"]),
+            Known::of(in_arena, &all, &["Near"]),
+        ]
+    );
+
+    watched
+        .lobby
+        .server
+        .set_game_mode(near, GameMode::Spectator);
+    watched.tables();
+    let touched = [&watched.far, &watched.near, &watched.joined].map(|client| &client.touched[..]);
+    assert_eq!(touched, [&[NEAR][..], &[], &[]]);
+
+    let packets = watched.lobby.disconnect(watched.lobby.far);
+    watched.near.read(&packets);
+    watched.joined.read(&packets);
+    let world = watched.lobby.server.world();
+    world.despawn(arena);
+    world.despawn(quiet);
+    watched.tables();
+    let [_, near, joined] = watched.known();
+    let known = || Known::of(Table::of(&["Joiner", "Near"]), &["Joiner", "Near"], &[]);
+    assert_eq!([near, joined], [known(), known()]);
+}
+
+#[test]
+fn a_player_that_is_not_hidden_any_more_comes_unlisted_to_a_list_without_it() {
+    let all = ["Far", "Joiner", "Near"];
+    let mut lobby = Lobby::start();
+    let near = lobby.server.player(lobby.near);
+    lobby.server.world().entity_mut(near).insert(Hidden(Crowd));
+    lobby.server.ticks_all(1);
+    arena_of_strangers(&mut lobby);
+
+    let mut watched = Watched::join(lobby);
+    let in_arena = || Table::of(&["Arena", "Joiner"]);
+    let [_, _, joined] = watched.known();
+    assert_eq!(joined, Known::of(in_arena(), &["Far", "Joiner"], &[]));
+
+    let world = watched.lobby.server.world();
+    world.entity_mut(near).remove::<Hidden<Crowd>>();
+    watched.tables();
+    assert_eq!(
+        watched.known(),
+        [
+            Known::of(vanilla(), &all, &[]),
+            Known::of(vanilla(), &all, &[]),
+            Known::of(in_arena(), &all, &["Near"]),
+        ]
+    );
+}
+
+#[test]
+fn a_change_of_the_tree_moves_each_viewer_to_its_table() {
+    struct Case {
+        name: &'static str,
+        change: fn(&mut Watched),
+        expected: [Table; 3],
+    }
+
+    let cases = [
+        Case {
+            name: "a reorder of the children",
+            change: |watched| {
+                let world = watched.lobby.server.world();
+                let last = world.spawn(row("last")).id();
+                let first = (TabList, DefaultTabList, children![row("first")]);
+                let list = world.spawn(first).add_child(last).id();
+                watched.tables();
+                let world = watched.lobby.server.world();
+                world.entity_mut(list).insert_children(0, &[last]);
+            },
+            expected: [
+                vanilla(),
+                Table::of(&["last", "first"]),
+                Table::of(&["last", "first"]),
+            ],
+        },
+        Case {
+            name: "a second default with a lower index",
+            change: |watched| {
+                let world = watched.lobby.server.world();
+                let mut lists = [(); 2].map(|()| world.spawn_empty().id());
+                lists.sort_by_key(|list| Reverse(list.index()));
+                for (list, name) in lists.into_iter().zip(["higher", "lower"]) {
+                    let world = watched.lobby.server.world();
+                    let default = (TabList, DefaultTabList, children![row(name)]);
+                    world.entity_mut(list).insert(default);
+                    watched.tables();
+                }
+            },
+            expected: [vanilla(), Table::of(&["lower"]), Table::of(&["lower"])],
+        },
+        Case {
+            name: "the dimension of the list closes",
+            change: |watched| {
+                let end = host_app::label_of(&watched.lobby.server.app, "minecraft:the_end");
+                let world = watched.lobby.server.world_in(end);
+                world.spawn((TabList, DefaultTabList, children![row("End")]));
+                watched.tables();
+                assert_eq!(watched.far.table, Table::of(&["End"]));
+                let world = watched.lobby.server.app.world_mut();
+                world.resource_mut::<DimDespawnQueue>().0.push(end);
+                watched.tables();
+            },
+            expected: [vanilla(), vanilla(), vanilla()],
+        },
+    ];
+    for Case {
+        name,
+        change,
+        expected,
+    } in cases
+    {
+        let mut watched = Watched::start();
+        change(&mut watched);
+        assert_eq!(watched.tables(), expected, "{name}");
     }
 }

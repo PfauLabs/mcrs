@@ -1,9 +1,13 @@
+use std::iter;
+
 use bevy_ecs::entity::Entity;
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to_target};
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTabList;
+use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_replication_codec::{
     ListedRow, RowProfile, changed_rows, full_rows, remove_packet, unlisted_packet,
 };
@@ -20,7 +24,7 @@ pub(crate) struct Rows<'a, L> {
 }
 
 impl<L: Fn(Entity) -> i32> Rows<'_, L> {
-    fn player(&self, uuid: Uuid) -> Option<&TabPlayer> {
+    pub(crate) fn player(&self, uuid: Uuid) -> Option<&TabPlayer> {
         let at = self
             .players
             .binary_search_by(|player| player.uuid.cmp(&uuid))
@@ -44,6 +48,7 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
         Some(ListedRow {
             uuid: entry.uuid,
             profile,
+            listing: Listing::Listed,
             game_mode: entry.look.game_mode,
             latency: match entry.look.latency {
                 RowLatency::Fixed(latency) => latency,
@@ -57,13 +62,28 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
         })
     }
 
+    fn unlisted<'p>(&self, player: &'p TabPlayer) -> ListedRow<'p> {
+        ListedRow {
+            uuid: player.uuid,
+            profile: RowProfile::Player(&player.profile),
+            listing: Listing::Unlisted,
+            game_mode: GameMode::Survival,
+            latency: (self.latency)(player.connection),
+            display_name: None,
+            order: 0,
+            hat: player.state.hat,
+        }
+    }
+
     pub(crate) fn full<'e>(
         &self,
         entries: impl Iterator<Item = &'e TabEntry> + Clone,
+        unlisted: impl Iterator<Item = &'e TabPlayer> + Clone,
         target: &PacketTarget,
         packets: &mut Vec<OutboundPlayerPacket>,
     ) {
-        let rows = entries.filter_map(|entry| self.row(entry));
+        let unlisted = unlisted.map(|player| self.unlisted(player));
+        let rows = entries.filter_map(|entry| self.row(entry)).chain(unlisted);
         let sent = full_rows(rows, |packet| push(target, Ok(packet), packets));
         if let Err(error) = sent {
             push(target, Err(error), packets);
@@ -93,7 +113,9 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
                 fields,
                 changes.iter().filter_map(|change| self.row(&change.entry)),
             ),
-            Packet::Add(entries) => return self.full(entries.iter(), target, packets),
+            Packet::Add(entries) => {
+                return self.full(entries.iter(), iter::empty(), target, packets);
+            }
         };
         push(target, encoded, packets);
     }

@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::changes::{Changes, Packet, Step};
 use crate::diff::TabDiff;
+use crate::entry::TabEntry;
 use crate::row::Override;
 use crate::table::{TabScratch, TabTable};
 
@@ -69,6 +70,14 @@ pub struct TabViewer {
 }
 
 impl TabViewer {
+    #[must_use]
+    pub fn row<'a>(&'a self, table: &'a TabTable, uuid: &Uuid) -> Option<&'a TabEntry> {
+        match find(&self.overrides, uuid) {
+            Some(own) => own.entry.as_ref(),
+            None => table.wanted().get(uuid),
+        }
+    }
+
     pub fn patch(
         &mut self,
         viewer: &Viewer<'_>,

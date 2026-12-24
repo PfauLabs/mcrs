@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
-use mcrs_minecraft_replication::{PlayerProfile, record};
+use mcrs_minecraft_replication::{Listing, PlayerProfile, record};
 use mcrs_minecraft_tab_list::{Field, Fields};
 use mcrs_minecraft_text::RawText;
 use std::borrow::Cow;
@@ -43,6 +43,7 @@ pub enum RowProfile<'a> {
 pub struct ListedRow<'a> {
     pub uuid: Uuid,
     pub profile: RowProfile<'a>,
+    pub listing: Listing,
     pub game_mode: GameMode,
     pub latency: i32,
     pub display_name: Option<&'a RawText<'static>>,
@@ -107,7 +108,7 @@ impl ListedRow<'_> {
 
     fn encode(&self, mut w: impl Write) -> Result<()> {
         self.game_mode.encode(&mut w)?;
-        true.encode(&mut w)?;
+        (self.listing == Listing::Listed).encode(&mut w)?;
         VarInt(self.latency).encode(&mut w)?;
         self.display_name.map(RawText::reborrow).encode(&mut w)?;
         VarInt(self.order).encode(&mut w)?;
@@ -252,6 +253,7 @@ mod tests {
             .map(|(profile, number)| ListedRow {
                 uuid: Uuid::from_u128(number.unsigned_abs().into()),
                 profile: RowProfile::Player(profile),
+                listing: Listing::Listed,
                 game_mode: if number % 2 == 0 {
                     GameMode::Survival
                 } else {
