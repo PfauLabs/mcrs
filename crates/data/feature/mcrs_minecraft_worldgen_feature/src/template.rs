@@ -4,6 +4,7 @@ use std::io::Cursor;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -56,7 +57,11 @@ pub struct TemplateEntity {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PaletteState {
     pub id: ResourceLocationBuf,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "text_entries"
+    )]
     pub properties: Option<BTreeMap<String, String>>,
 }
 

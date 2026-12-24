@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_codec::{ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default};
+use mcrs_minecraft_codec::{
+    ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, text_entries,
+};
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
@@ -178,8 +180,12 @@ enum BlockStateRepr {
     Id(ResourceKeyBuf<Block>),
     State {
         id: ResourceKeyBuf<Block>,
-        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-        properties: BTreeMap<String, String>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "text_entries"
+        )]
+        properties: Option<BTreeMap<String, String>>,
     },
 }
 
@@ -190,7 +196,7 @@ impl Serialize for BlockStateValue {
         }
         BlockStateRepr::State {
             id: self.block.clone(),
-            properties: self.properties.clone(),
+            properties: Some(self.properties.clone()),
         }
         .serialize(s)
     }
@@ -205,7 +211,7 @@ impl<'de> Deserialize<'de> for BlockStateValue {
             },
             BlockStateRepr::State { id, properties } => BlockStateValue {
                 block: id,
-                properties,
+                properties: properties.unwrap_or_default(),
             },
         })
     }

@@ -1,8 +1,8 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BlockStateId;
-use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -44,40 +44,9 @@ pub(crate) struct StatedBlockState {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "lenient_properties"
+        deserialize_with = "text_entries"
     )]
     properties: Option<BTreeMap<String, String>>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum PropertyText {
-    Text(String),
-    Invalid(IgnoredAny),
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum StatedProperties {
-    Map(BTreeMap<String, PropertyText>),
-    Invalid(IgnoredAny),
-}
-
-fn lenient_properties<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<BTreeMap<String, String>>, D::Error> {
-    Ok(match StatedProperties::deserialize(deserializer)? {
-        StatedProperties::Map(properties) => Some(
-            properties
-                .into_iter()
-                .filter_map(|(property, value)| match value {
-                    PropertyText::Text(text) => Some((property, text)),
-                    PropertyText::Invalid(_) => None,
-                })
-                .collect(),
-        ),
-        StatedProperties::Invalid(_) => None,
-    })
 }
 
 impl From<StatedBlockState> for BlockState {
