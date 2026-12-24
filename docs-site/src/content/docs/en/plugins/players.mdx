@@ -208,12 +208,7 @@ A friendlier layer for this does not exist yet. We know of no issue for it, so w
 
 ## Set the header and the footer of the player list
 
-The engine sends no header and no footer, as the vanilla server does. A plugin sends its own text in `PacketPayload::TabList` of `mcrs_minecraft_engine_bus`, which holds a `ClientboundTabList` with a `header` and a `footer`. The client shows the last packet that it got, so two plugins that both send one overwrite each other.
-
-- To give the text to a player who joins, read the message `PlayerEnteredWorld` of `mcrs_minecraft_engine_shared` in a `FixedUpdate` system of the dimension world, and write `to(session, PacketPayload::TabList(...))` with the session from the component `Owner` of the player. The message also comes after a respawn and a change of dimension, and then the same player gets the text again.
-- To change the text for everyone, write `to_target(PacketTarget::AllPlayers, PacketPayload::TabList(...))` once.
-
-An observer of `Join` is too early for this, as [the table of the events](#observe-a-login-a-join-and-a-leave) shows.
+The engine sends no header and no footer, as the vanilla server does. A plugin puts `TabHeader` and `TabFooter` on a list or on a player, as [Control the tab list](/docs/en/plugins/tab-list/) shows.
 
 ## Save data of a player
 

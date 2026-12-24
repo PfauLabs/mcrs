@@ -10,7 +10,8 @@ Version: see `assets/minecraft/version.json`. Source of the packet ids:
 This document states which players each client holds in its player list, and when the server
 adds, changes and removes an entry. It states the order of an entry against the join message,
 the leave message and the spawn of the player entity. It also states the unlisted player, which is
-an extension of mcrs. It does not state the overlay of the client, the chat session or the game
+an extension of mcrs. Section 8 states the extension rules for the changes that a plugin makes to the list.
+It does not state the overlay of the client, the chat session or the game
 mode command. It does not prescribe an architecture.
 
 ## 0. Conventions
@@ -35,10 +36,10 @@ mode command. It does not prescribe an architecture.
 - **Profile-only entry**: a `player_info_update` with only the action "add player" and one
   player.
 - Provenance labels: `registry.md`, section 0.3. ID prefix: `PLIST`. The experiments are in
-  section 8.
+  section 9.
 
 Sections 1 to 6 state the rules for listed players. Section 7 states each difference for an
-unlisted player.
+unlisted player. Section 8 states each difference for the input of a plugin.
 
 ---
 
@@ -470,7 +471,181 @@ entry (`client-chat.md`, CHAT-RECV-002, step 2). Kind: semantic. Confidence: hig
 
 ---
 
-## 8. Experiments
+## 8. Plugin changes to the list
+
+The rules of this section are an extension of mcrs. A plugin gives lists, looks, headers and
+reasons. With no such input, the server sends exactly the packets of sections 1 to 7.
+
+The terms of this section are these:
+
+- **List**: a sequence of children that a plugin gives. The children give the rows from top to
+  bottom.
+- **Child**: a text, one player, a set of players or a column.
+- **Viewer**: an online player whose client shows a list.
+- **Row**: one listed entry of a viewer.
+- **Reason**: the cause of a plugin for a hidden player or an unlisted player (PLIST-UNL-001).
+- **Sight**: the reasons that a viewer can see through.
+- **Look**: the name, the prefix, the order, the latency, the skin and the game mode of a row.
+
+### PLIST-LST-001: The list of a viewer
+
+- **Behavior:** a viewer has exactly one list. It is the first list that exists in this table.
+
+| Priority | List |
+|----------|------|
+| 1 | the list that a plugin gives to the viewer in its dimension |
+| 2 | the list that a plugin gives to the session of the viewer |
+| 3 | the default list of the dimension |
+| 4 | the default list of the server |
+| 5 | the list of sections 1 to 7 |
+
+- **Postconditions:**
+  - A list of a dimension ends for a viewer that leaves that dimension.
+  - When a plugin removes a list, each viewer of it gets its next list. The client does not get an
+    empty list between the two.
+  - The server sends only the difference between the rows that the client holds and the new rows.
+
+Provenance: `design`. Reason: a server without a plugin list keeps the list of the game. Kind:
+semantic. Confidence: high.
+
+### PLIST-LST-002: The rows of a child
+
+- **Behavior:**
+
+| Child | Rows |
+|-------|------|
+| a text | one row that is not the row of a player |
+| one player | the row of that player, in any dimension |
+| the set "everyone" | one row for each online player |
+| the set "dimension" | one row for each online player in the dimension of the list |
+| the set "viewers" | one row for each player whose list is this list |
+
+- **Edge cases:**
+  - A child for one player with a name gives a row with that name when the player is not online.
+    Without a name, it gives no row.
+  - A list of the server is in no dimension. Its set "dimension" gives no row.
+  - A child can have one viewer. Only that viewer gets its rows. A column with one viewer has the
+    same effect on each of its rows.
+  - When a child and its column name two different viewers, no client gets the rows.
+  - A child for one viewer ends when that viewer leaves.
+
+Provenance: `design`. Kind: semantic. Confidence: high.
+
+### PLIST-LST-003: Columns
+
+- **Behavior:** a list has columns or rows. A list has at most four columns. The server makes all
+  columns equal in height with blank rows.
+- **Postconditions:**
+  - The server cuts a column at 20 rows.
+  - With two columns, the height is at least 11. With three columns, it is at least 14. With four
+    columns, it is at least 16. Thus the client makes the same number of columns (CPL-FILL-002).
+  - A column for one viewer (PLIST-LST-002) stays for all viewers. Only its rows are for that
+    viewer.
+- **Edge cases:**
+  - A list with a column does not show its other children.
+  - A list does not show the fifth column and the columns after it.
+  - A list with no column has no blank row. The client draws at most 80 rows (CPL-FILL-001).
+
+Provenance: `design`. Reason: the client has no columns of its own. Kind: semantic; client
+agreement for the heights. Confidence: high.
+
+### PLIST-LST-004: The order of the players of a set
+
+- **Behavior:** the players of one set are in this order:
+  1. the larger order of the look is higher;
+  2. a player in spectator mode is after each other player;
+  3. the profile name, without regard to case.
+- **Postconditions:** the rows of a list keep the order of its children. The server sets the
+  list order of each row for this.
+- **Edge cases:** a set can have a limit of `n`. It shows the first `n` players that are not
+  hidden. A viewer that sees a hidden player above the cut gets the row of that player in
+  addition.
+
+Provenance: `design`. The order of equal rows of the client is CPL-ORD-001. Kind: semantic.
+Confidence: high.
+
+### PLIST-LST-005: The sight of a hidden player
+
+- **Behavior:** a viewer gets the row of a hidden or unlisted player only when its sight has each
+  reason of that player. A player always sees its own row.
+- **Postconditions:**
+  - When a plugin removes its reason, the reasons of other plugins stay.
+  - A child for a hidden player gives no row to the other viewers, also with a name.
+  - The join message and the leave message of a hidden player go to all online players.
+- **Edge cases:** the player entity does not follow the sight. A reason that hides the player
+  hides its entity from all other players.
+
+Provenance: `design`. Kind: semantic. Confidence: high.
+
+### PLIST-LOOK-001: The look of a row
+
+- **Behavior:** a plugin gives a look to a player or to a child. The value of the child applies
+  before the value of the player. The value of the player applies before the profile.
+- **Postconditions:**
+  - A look on a player applies in each list. A look on a child applies only to the rows of that
+    child.
+  - A row name with a prefix is the prefix and then the name.
+  - A change of a look sends only the changed actions of `player_info_update`, when the entry
+    stays.
+
+Provenance: `design`. Kind: semantic. Confidence: high.
+
+### PLIST-LOOK-002: The latency of a row
+
+- **Behavior:** a row of a player has the latency of PLIST-LAT-002, or the latency of its look.
+- **Postconditions:**
+  - A text row has the latency of the look of its child, or 0.
+  - A blank row has the latency of its column, then the latency of the list, then 0.
+
+Provenance: `design`. Kind: semantic. Confidence: high.
+
+### PLIST-LOOK-003: The game mode of a row
+
+- **Behavior:** the game mode of a look changes only the row. It does not change the game mode that
+  a client uses for a player entity or for itself.
+- **Postconditions:** the entry of the own player of a client always has the real game mode.
+
+Provenance: `design`. Reason: a client draws entities and limits its own actions by the game mode
+of an entry. Kind: client agreement. Confidence: high.
+
+### PLIST-HDR-001: The header and the footer
+
+- **Behavior:** a plugin gives a header and a footer to a list or to a viewer. The value of the
+  viewer applies before the value of the list. The header and the footer are independent.
+- **Postconditions:**
+  - When one of the two changes for a viewer, its client gets one `tab_list` with both texts.
+  - A text that does not exist is an empty text.
+
+Provenance: `design`. This rule changes PLIST-SCP-003 only when a plugin gives a text. Kind:
+semantic. Confidence: high.
+
+### PLIST-ENY-001: The entry of a player without a row
+
+- **Behavior:** a client holds the entry of each online player that is not hidden from it. When
+  its list gives no row to such a player, the entry is not listed.
+- **Postconditions:**
+  - The entry has the name and the skin of the profile.
+  - The entry has the game mode survival. The own entry of a client has its real game mode.
+
+Provenance: `design`. Reason: the client needs the entry to draw the player entity
+(PLIST-JOIN-004). Survival mode is the rule of PLIST-UNL-004. Kind: client agreement.
+Confidence: high.
+
+### PLIST-ENY-002: One UUID has one row
+
+- **Behavior:** the first row of a player in a list uses the entry of that player. Each other row
+  of the player, and each text row, uses an entry with a UUID that the server makes.
+- **Postconditions:**
+  - An entry with a made UUID has an empty profile name. Thus the client does not suggest it.
+  - A row with another skin or another game mode than the player uses a made UUID. The entry of
+    the player then stays not listed.
+
+Provenance: `design`. Reason: the entry of a player must tell the truth about its skin and its
+game mode. Kind: client agreement. Confidence: high.
+
+---
+
+## 9. Experiments
 
 Each experiment runs on the vanilla dedicated server of the game version of this document, in
 offline mode, with the inputs of `tools/vanilla-server/experiments/player-list/`.
@@ -487,6 +662,6 @@ offline mode, with the inputs of `tools/vanilla-server/experiments/player-list/`
 
 ---
 
-## 9. Unresolved
+## 10. Unresolved
 
 None.
