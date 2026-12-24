@@ -3,10 +3,9 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric as numeric;
-use mcrs_minecraft_pose::{Pose, Scaling};
+use mcrs_minecraft_pose::{Dimensions, Pose, Scaling};
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
-use crate::client_entity::buried_warden;
 use crate::placement::Placement;
 use crate::synced_data::{BodyData, SyncedData};
 use crate::walk::Walk;
@@ -18,6 +17,7 @@ const POLAR_BEAR_STAND_TICKS: u8 = 6;
 const SHULKER_PEEK_UNIT: f32 = 0.01;
 const SHULKER_PEEK_STEP: f32 = 0.05;
 const SLEEPING_SIZE: f32 = 0.2;
+const BURIED_WARDEN_HEIGHT: f32 = 1.0;
 const HUMANOID_VEHICLE: f64 = 0.6;
 const SNIFFER_DIGGING_HEIGHT: f32 = 1.75 - 0.4;
 const CAMEL_WIDTH: f32 = 1.7;
@@ -587,6 +587,11 @@ fn ride(kind: EntityType) -> Ride {
         .get(usize::from(kind.id().number()))
         .copied()
         .unwrap_or(DEFAULT_RIDE)
+}
+
+pub(crate) fn buried_warden(kind: EntityType, pose: Pose) -> Option<Dimensions> {
+    (kind == EntityType::Warden && matches!(pose, Pose::Digging | Pose::Emerging))
+        .then(|| Dimensions::fixed(EntitySize::of(kind).width, BURIED_WARDEN_HEIGHT))
 }
 
 pub(crate) fn baby_box(kind: EntityType) -> (f32, f32) {
