@@ -45,6 +45,10 @@ use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
 const LOG_FILTER: &str = "mcrs_minecraft_server=debug,mcrs_minecraft_engine=debug,mcrs_minecraft_engine_edge::column_views=trace,mcrs_minecraft_engine_session::chunk_view=trace,mcrs_minecraft_network=debug";
 
+#[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 fn main() -> AppExit {
     let runtime = match tokio::runtime::Runtime::new() {
         Ok(runtime) => runtime,
