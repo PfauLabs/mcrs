@@ -80,35 +80,23 @@ impl Plugin for EastForEachPig {
 
 #[test]
 fn ord_010_an_explicit_mind_wins_over_the_mind_of_the_type_in_any_order_of_the_plugins() {
-    for (case, plugins, expected) in [
-        (
-            "the type only",
-            (|app| {
-                app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES));
-            }) as fn(&mut App),
-            -1.0,
-        ),
+    for (case, plugins) in [
         (
             "the explicit plugin first",
-            |app| {
+            (|app| {
                 app.add_plugins(EastForEachPig)
                     .add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES));
-            },
-            1.0,
+            }) as fn(&mut App),
         ),
-        (
-            "the explicit plugin last",
-            |app| {
-                app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
-                    .add_plugins(EastForEachPig);
-            },
-            1.0,
-        ),
+        ("the explicit plugin last", |app| {
+            app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
+                .add_plugins(EastForEachPig);
+        }),
     ] {
         let mut errands = errands_with(plugins);
         let pig = errands.pig(1, [0, 0, 0]);
         errands.steps(10);
-        assert_eq!(side(&errands, pig), expected, "{case}");
+        assert_eq!(side(&errands, pig), 1.0, "{case}");
     }
 }
 

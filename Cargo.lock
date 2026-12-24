@@ -5968,6 +5968,8 @@ dependencies = [
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_path",
+ "mcrs_minecraft_pathfind",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",

@@ -143,9 +143,12 @@ These subjects are out of scope:
   `pathfinding/sticky`, `pathfinding/avoid_in_air`, `pathfinding/damage_cautious`, `fire`,
   `campfires`, `fences`, `walls`, `doors`, `cauldrons` and `air`. In `26.4`,
   `pathfinding/drop_down` holds `#trapdoors`, `lily_pad` and `big_dripleaf`.
+- `tools/vanilla-server/experiments/mob-paths/recording.json`: the walks of 43 wandering traders of the
+  vanilla server, one in each arena of `arenas.json` of the same folder. A rule that names an arena
+  cites this file. The test `mob_paths` compares the arenas with the search of this server.
 ## 1. Path types
 
-**PATH-TYP-001** (`source_suggested`, semantic, confidence: medium). These are the path types,
+**PATH-TYP-001** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). These are the path types,
 with their order number and their default malus. The order number is used by PATH-TYP-004.
 
 | No. | Path type | Default malus | No. | Path type | Default malus |
@@ -165,7 +168,7 @@ with their order number and their default malus. The order number is used by PAT
 | 12 | `UNPASSABLE_RAIL` | -1 | 26 | `BIG_MOBS_CLOSE_TO_DANGER` | 4 |
 | 13 | `FIRE_IN_NEIGHBOR` | 8 | | | |
 
-**PATH-TYP-002** (`source_suggested`, semantic, confidence: medium). The state path type of a block
+**PATH-TYP-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The state path type of a block
 state is the first match of this list:
 
 1. The tags, in this order: `pathfinding/open` gives `OPEN`; `pathfinding/drop_down` gives
@@ -188,6 +191,11 @@ state is the first match of this list:
 8. Each other state gives `OPEN`.
 
 Thus each trapdoor state gives `DROP_DOWN`, open or closed. A `magma_block` gives `FIRE`.
+
+The arenas confirm the path types of these blocks, as far as the malus decides the lane: a mob walks
+through or over a closed trapdoor, a carpet, a slab, a flower pot, a lantern, leaves, iron bars, a cobweb,
+snow, soul sand, a dirt path and powder snow. It avoids a closed fence gate, a fence, a wall, a rail, a sweet
+berry bush, a campfire, honey, magma, water and lava. The other rows come from the reference only.
 
 **PATH-TYP-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The block path type at `(x, y,
 z)` is:
@@ -282,7 +290,7 @@ The malus table is a value of the mob, and not of its AI. A mob keeps its table 
 
 ### 3.1 Inputs
 
-**PATH-NOD-010** (`source_suggested`, semantic, confidence: medium). The node evaluator reads these
+**PATH-NOD-010** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The node evaluator reads these
 inputs of the mob, at the point of the AI step in which the search runs (AIT-LAG-001):
 
 - the position, the box, the on-ground flag and the dimensions. The dimensions are those of the
@@ -295,6 +303,9 @@ inputs of the mob, at the point of the AI step in which the search runs (AIT-LAG
 
 The defaults of the flags are false, true, false and false. A goal or a mob type can change them. A
 zombie with the door break ability has `can_open_doors` true. A zombified piglin has the defaults.
+
+The arenas confirm the dimensions and the step height: a mob with the scale 2 takes the lane of two
+blocks, and a mob with the scale 1 the shorter lane of one block.
 
 The swim, fly and amphibious evaluators replace PATH-NOD-001 to PATH-NOD-009 and keep the search of
 section 4. An amphibious evaluator also changes the floor level and the `WATER` rules of
@@ -332,13 +343,13 @@ The start node has the mob path type of its position and the malus of that type.
 
 ### 3.3 Floor level, jump size and jump height
 
-**PATH-NOD-002** (`source_suggested`, semantic, confidence: medium). The floor level of a block
+**PATH-NOD-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The floor level of a block
 position `(x, y, z)` is `(y - 1) + m`. Here `m` is the largest `y` of the collision shape of the block
 at `(x, y - 1, z)`, relative to its position, or 0 for an empty shape. The shape is the shape for
 no entity (PHY-SHP-002). When `can_float` is true and the block at `(x, y, z)` has a fluid of the
 tag `entity_floatable`, the floor level is `y + 0.5`.
 
-**PATH-NOD-003** (`source_suggested`, semantic, confidence: medium). Let `s` be the step height of
+**PATH-NOD-003** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). Let `s` be the step height of
 the mob, an f32. The jump height is `max(1.125, s)`, in f64. The jump size of a node is
 `floor(max(1.0F, s))` when both these conditions are true. Else the jump size is 0.
 
@@ -346,6 +357,10 @@ the mob, an f32. The jump height is `max(1.125, s)`, in f64. The jump size of a 
 - the mob path type of the node is not `STICKY`.
 
 A zombified piglin has the step height 0.6. Its jump size is 1, and its jump height is 1.125.
+
+The arenas confirm the two rules: a mob steps up by 1.125 blocks from soul sand, and not by 1.25 blocks from an
+enchanting table. It steps up by 2 blocks only with the step height 2. A block above the head of the mob
+stops the step.
 
 ### 3.4 Neighbours
 
@@ -395,7 +410,7 @@ Thus a node over an open trapdoor (`ON_TOP_OF_DROP_DOWN`) and a node in an open 
 (`DROP_DOWN`) are floors with the malus 0. The evaluator does not try a fall from them. An experiment
 confirms that the path of a zombified piglin goes into the cell of an open trapdoor.
 
-**PATH-NOD-006** (`source_suggested`, semantic, confidence: medium). The step up from a probe of
+**PATH-NOD-006** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The step up from a probe of
 `(x, y, z)` on the side `(dx, dz)` does these steps:
 
 1. Probe `(x, y + 1, z)` with the jump size `j - 1`, the same `hn`, side and `c`. If the result is
@@ -410,7 +425,9 @@ confirms that the path of a zombified piglin goes into the cell of an open trapd
    `(cx, y + 1, cz)`, and `f2` is the floor level of the result. When the box has a collision
    (PATH-NOD-009), the step up gives no node. Else it gives the result.
 
-**PATH-NOD-007** (`source_suggested`, semantic, confidence: medium). The diagonal check of a node
+The arena `step_up_below_a_trapdoor` confirms step 4: the trapdoor has the malus 0, but its shape stops the box.
+
+**PATH-NOD-007** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The diagonal check of a node
 `n` with the side candidates `a` and `b` passes when all these conditions are true:
 
 - `a` and `b` are nodes, and neither has a `y` above `n.y`;
@@ -421,6 +438,9 @@ confirms that the path of a zombified piglin goes into the cell of an open trapd
 
 A closed side candidate, for example a fence node of step 5.4 of PATH-NOD-005, takes part in this
 check.
+
+The arenas confirm that a mob does not go through the corner between two blocks. They do not cover the
+rows of the width and of the fences.
 
 **PATH-NOD-008** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The fall
 from a probe of `(x, y, z)` visits `cy` from `y - 1` down to the lowest `y` of the dimension:
@@ -602,7 +622,7 @@ the request names a reach range.
 Thus a mob that is not on the ground gets no path. A goal must ask again later. In an experiment the turtle
 egg goal asks again after 40 ticks, so the summoned piglin starts to walk at tick 40.
 
-**PATH-REQ-002** (`source_suggested`, semantic, confidence: medium). A ground navigation adjusts a
+**PATH-REQ-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). A ground navigation adjusts a
 block target `p` in this way, unless the mob can path to targets below the surface:
 
 1. If `p` is air, go down from `p.y - 1` while the block is air. If a block that is not air is found
@@ -615,6 +635,10 @@ block target `p` in this way, unless the mob can path to targets below the surfa
 4. Else go up from `p.y + 1` while the block is solid. The target is the first
    position that is not solid.
 
+The arenas `target_in_the_air_over_a_pit` and `target_inside_a_solid_block` confirm steps 1 and 4: the mob goes
+down into the pit below the target, and climbs onto the block that holds the target, although another
+position is nearer to the target.
+
 **PATH-REQ-003** (`source_suggested`, semantic, confidence: medium). The search region of a request
 is the set of block columns of the chunks that intersect the square from `s - r` to `s + r` on the
 `x` and `z` axes. Here `s` is the mob block position, and `r = int(L + 8)`. A ground navigation
@@ -626,7 +650,9 @@ loaded, gives air. A read above or below the build height gives air.
 
 The build height bounds the reads and not the nodes: only the lowest `y` and the columns of the region
 bound a node. Thus a mob that stands on a block at the highest `y` has its start node one above that `y`,
-which is also a target of PATH-REQ-002, step 2. No experiment covers a search at the highest `y`.
+which is also a target of PATH-REQ-002, step 2. The arenas `highest_layer`, `highest_layer_with_a_gap` and
+`step_onto_the_highest_layer` confirm it: the mob walks on the highest blocks, goes around a gap in them and
+steps up onto them.
 
 **PATH-REQ-004** (`source_suggested`, semantic, confidence: medium). A navigation accepts a new path
 from a request in this way:
@@ -1021,7 +1047,7 @@ tick. An experiment measures 0.1165.
 
 ## 8. The recompute of a path
 
-**PATH-RCP-001** (`source_suggested`, semantic, confidence: medium). A block change can trigger a
+**PATH-RCP-001** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). A block change can trigger a
 recompute for a navigating mob. The trigger needs all these conditions:
 
 - the collision shape of the new state differs from the shape of the old state, for no entity;
@@ -1031,7 +1057,7 @@ recompute for a navigating mob. The trigger needs all these conditions:
   from the centre of the changed block to `M` is less than `R²`, where `R` is the node count minus
   the next node index.
 
-**PATH-RCP-002** (`source_suggested`, semantic, confidence: medium). A recompute does these steps:
+**PATH-RCP-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). A recompute does these steps:
 
 1. If the tick of the recompute minus the tick of the last recompute is 20 or less, or the mob
    cannot update a path, the recompute waits. Stop. The follower tries it again in each tick
@@ -1046,6 +1072,12 @@ The tick of the last recompute starts at 0. Each tick of this section is the gam
 
 The end of the path drops a waiting recompute: the path is done, the follower drops it, or a goal
 stops it. PATH-DEV-009 records the reference.
+
+The arenas with a block change confirm the trigger and the wait. A mob turns in the tick in which a block closes
+its lane. When a block with a shape changed 5 ticks before, the mob turns 20 ticks after that first change.
+The change comes from a function, which runs before the game time of its tick advances, so the difference is
+21. When the first change has no shape, the mob turns at once. The recording does not cover the radius of
+PATH-RCP-001 and the end of a waiting recompute.
 
 **PATH-RCP-003** (`design`, semantic, confidence: medium). This server checks the trigger of
 PATH-RCP-001 for the block changes of tick `T` at tick `T + 1`. The check uses the old and the new
@@ -1329,3 +1361,10 @@ This server keeps these behaviours of the reference. A test must not report them
   not under the open sky, cuts its path before the first node under the open sky. The reference
   applies this rule at each request, as it does the cauldron rule (PATH-DEV-007). A goal sets the
   flag. The rule and its place in PATH-REQ-004 need an experiment.
+- **U6**: a recording of positions did not decide these rules with the label `source_suggested`.
+  PATH-FOL-003: the timeout of PATH-FOL-004 ends a blocked path first, and the goal asks again in the same
+  tick. PATH-REQ-001 and PATH-REQ-004: their results differ only inside the server, or need a goal that
+  this document does not state. PATH-REQ-003: the edge of the region is outside the path length limit.
+  PATH-NOD-001: the start node moves with the first step of the mob. PATH-NOD-004, PATH-NOD-009,
+  PATH-SRC-002 and PATH-MOV-003 state an order or a value that no single walk shows. PATH-MAL-002 is a
+  requirement for later specifications.
