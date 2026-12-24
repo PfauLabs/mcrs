@@ -2,9 +2,10 @@ use std::time::{Duration, Instant};
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
-use bevy_ecs::system::Query;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{Query, ResMut};
 use criterion::{Criterion, criterion_group, criterion_main};
-use glam::DVec3;
+use glam::{DQuat, DVec3};
 use mcrs_minecraft_engine_dimension::{CellEntityIds, ENTITY_ID_RANGE_LEN, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion::{Body, BodyStart};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
@@ -31,7 +32,11 @@ const FIRST_ID: u64 = 1 << 20;
 const BODY_HEIGHT: f64 = 0.5;
 const WARM_UP: u32 = 40;
 
-fn fly_on(hit: On<ProjectileHit>, mut projectiles: Query<&mut Projectile>) {
+#[derive(Resource, Default)]
+struct Hits(u32);
+
+fn fly_on(hit: On<ProjectileHit>, mut projectiles: Query<&mut Projectile>, mut hits: ResMut<Hits>) {
+    hits.0 += 1;
     if let Ok(mut projectile) = projectiles.get_mut(hit.entity) {
         projectile.resume(hit.velocity);
     }
@@ -48,6 +53,7 @@ impl Volley {
         scene
             .app
             .add_plugins((EntityMotionReplicationPlugin, ProjectilePlugin))
+            .init_resource::<Hits>()
             .add_observer(fly_on);
         let mut ids = CellEntityIds::default();
         for index in 0..4 {
@@ -109,7 +115,12 @@ impl Volley {
         let world = self.scene.app.world_mut();
         for &arrow in &self.arrows {
             if let Some(mut body) = world.get_mut::<Body>(arrow) {
-                body.step().velocity *= -1.0;
+                let state = body.step();
+                if state.position.with_y(0.0).length() > RADIUS {
+                    let inward = -state.position.with_y(0.0).normalize();
+                    let turn = DQuat::from_rotation_y(TURNS);
+                    state.velocity = turn * inward * SPEED;
+                }
             }
         }
         let _ = world.resource_mut::<TileEvents>().take();
@@ -118,18 +129,14 @@ impl Volley {
         start.elapsed()
     }
 
-    fn assert_all_fly(&mut self) {
-        let positions = |volley: &Self| -> Vec<DVec3> {
-            let world = volley.scene.app.world();
-            let position = |&arrow| Some(world.get::<Body>(arrow)?.state().position);
-            volley.arrows.iter().filter_map(position).collect()
-        };
-        let before = positions(self);
-        self.tick();
-        assert_eq!(before.len(), self.arrows.len());
-        for (before, after) in before.iter().zip(positions(self)) {
-            assert!((before.distance(after) - SPEED).abs() < 1.0E-6);
-        }
+    fn hits(&mut self) -> u32 {
+        core::mem::take(&mut self.scene.app.world_mut().resource_mut::<Hits>().0)
+    }
+
+    fn assert_all_live(&self) {
+        let world = self.scene.app.world();
+        let live = |&&arrow: &&Entity| world.get::<Body>(arrow).is_some();
+        assert_eq!(self.arrows.iter().filter(live).count(), self.arrows.len());
     }
 }
 
@@ -137,13 +144,21 @@ fn flight(criterion: &mut Criterion) {
     use_threads(THREADS);
     for count in [0, 500, 5000] {
         let mut volley = Volley::new(count);
+        let _ = volley.hits();
+        let mut measured = 0_u64;
         criterion.bench_function(
             &format!("tick of {count} projectiles over {MOBS} mobs, {THREADS} threads"),
             |bencher| {
-                bencher.iter_custom(|ticks| (0..ticks).map(|_| volley.tick()).sum());
+                bencher.iter_custom(|ticks| {
+                    measured += ticks;
+                    (0..ticks).map(|_| volley.tick()).sum()
+                });
             },
         );
-        volley.assert_all_fly();
+        volley.assert_all_live();
+        let hits = f64::from(volley.hits()) / measured.max(1) as f64;
+        assert_eq!(hits > 0.0, count > 0);
+        println!("{count} projectiles: {hits:.1} hits in a tick");
     }
 }
 

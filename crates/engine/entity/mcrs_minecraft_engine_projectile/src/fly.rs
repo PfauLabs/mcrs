@@ -32,7 +32,7 @@ use mcrs_minecraft_volume::BlockVolume;
 
 use crate::hit::{HitState, ProjectileHit, ProjectileOwner, Struck};
 use crate::launch::LaunchedBy;
-use crate::projectile::{Progress, Projectile};
+use crate::projectile::{Launcher, Progress, Projectile};
 use crate::settle::{Flown, FoundHit};
 
 const BATCHES_PER_THREAD: usize = 4;
@@ -131,16 +131,11 @@ impl FlyingItem<'_, '_> {
         }
         let before = *self.body.state();
         let from = before.position;
-        let velocity = match projectile.progress {
-            Progress::Stopped => return Flew::Rested,
-            Progress::Flying => before.velocity,
-            Progress::Resumed(velocity) => velocity,
+        let Some(velocity) = projectile.velocity_to_fly(before.velocity) else {
+            return Flew::Rested;
         };
-        let redirected = velocity != projectile.velocity;
-        let owner = projectile.owner.map(|owner| ProjectileOwner {
-            entity: self.launched_by.map(|by| by.0),
-            ..owner
-        });
+        let redirected = projectile.progress != Progress::Flying || velocity != projectile.velocity;
+        let launcher = projectile.launcher;
         let medium = if projectile.in_water {
             Medium::Water
         } else {
@@ -155,7 +150,7 @@ impl FlyingItem<'_, '_> {
         }
         let bounds = |at| Aabb::of_body(at, self.size.width, self.size.height);
         if family == ProjectileFamily::Arrow && !projectile.left_owner {
-            projectile.left_owner = bodies.is_clear_of(owner, bounds(from), velocity);
+            projectile.left_owner = bodies.is_clear_of(launcher, bounds(from), velocity);
         }
         let end = match stop {
             None => to,
@@ -167,10 +162,10 @@ impl FlyingItem<'_, '_> {
             from,
             displacement: end - from,
             margin: hit_margin(self.age.get()),
-            safe_owner: owner
+            safe_owner: launcher
                 .filter(|_| !projectile.left_owner)
-                .map(|owner| owner.key),
-            by_player: owner.is_some_and(|owner| owner.player),
+                .map(|launcher| launcher.key),
+            by_player: launcher.is_some_and(|launcher| launcher.player),
             struck: &projectile.struck,
         };
         let candidate = bodies.first_struck(&shot, |a, b| sight_clear(world, table, a, b));
@@ -187,7 +182,7 @@ impl FlyingItem<'_, '_> {
             (None, None) => (to, step.after, None),
         };
         if family == ProjectileFamily::Thrown && !projectile.left_owner {
-            projectile.left_owner = bodies.is_clear_of(owner, bounds(position), after);
+            projectile.left_owner = bodies.is_clear_of(launcher, bounds(position), after);
         }
         projectile.in_water = in_water(&bounds(position));
         if let Some((Struck::Entity(target), _)) = struck {
@@ -211,7 +206,11 @@ impl FlyingItem<'_, '_> {
             key: *self.key,
             hit: ProjectileHit {
                 entity: self.entity,
-                owner,
+                owner: launcher.map(|Launcher { key, player }| ProjectileOwner {
+                    entity: self.launched_by.map(|by| by.0),
+                    key,
+                    player,
+                }),
                 struck,
                 point,
                 velocity: step.at_hit,
@@ -232,15 +231,16 @@ struct Shot<'a> {
 }
 
 impl Bodies<'_, '_> {
-    fn is_clear_of(&self, owner: Option<ProjectileOwner>, bounds: Aabb, velocity: DVec3) -> bool {
-        let Some(owner) = owner else {
+    fn is_clear_of(&self, launcher: Option<Launcher>, bounds: Aabb, velocity: DVec3) -> bool {
+        let Some(launcher) = launcher else {
             return true;
         };
         let near = bounds
             .expand_towards(velocity)
             .inflate(DVec3::splat(OWNER_CLEARANCE));
         let mut clear = true;
-        self.grid.rows_in(near, |row| clear &= row.key != owner.key);
+        self.grid
+            .rows_in(near, |row| clear &= row.key != launcher.key);
         clear
     }
 

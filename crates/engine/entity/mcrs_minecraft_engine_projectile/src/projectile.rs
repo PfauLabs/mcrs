@@ -4,8 +4,6 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_projectile::Flight;
 use smallvec::SmallVec;
 
-use crate::hit::ProjectileOwner;
-
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct Projectile {
     pub(crate) flight: Flight,
@@ -14,8 +12,14 @@ pub struct Projectile {
     pub(crate) left_owner: bool,
     pub(crate) in_water: bool,
     pub(crate) velocity: DVec3,
-    pub(crate) owner: Option<ProjectileOwner>,
+    pub(crate) launcher: Option<Launcher>,
     pub(crate) struck: SmallVec<[EntityUuid; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Launcher {
+    pub(crate) key: EntityUuid,
+    pub(crate) player: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,13 +38,26 @@ impl Projectile {
             left_owner: false,
             in_water: false,
             velocity,
-            owner: None,
+            launcher: None,
             struck: SmallVec::new_const(),
         }
     }
 
-    pub(crate) const fn belong_to(&mut self, owner: ProjectileOwner) {
-        self.owner = Some(owner);
+    pub(crate) const fn launched_by(&mut self, launcher: Option<Launcher>) {
+        self.launcher = launcher;
+    }
+
+    pub(crate) fn velocity_to_fly(&mut self, body: DVec3) -> Option<DVec3> {
+        let written = body != self.velocity && body.is_finite();
+        match self.progress {
+            Progress::Stopped => {
+                self.velocity = body;
+                None
+            }
+            Progress::Flying | Progress::Resumed(_) if written => Some(body),
+            Progress::Flying => Some(self.velocity),
+            Progress::Resumed(velocity) => Some(velocity),
+        }
     }
 
     #[must_use]

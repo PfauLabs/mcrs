@@ -520,9 +520,55 @@ fn prj_lib_009_a_new_velocity_reaches_the_viewers_in_the_next_tick() {
     let _ = range.reports();
     let world = range.app().world_mut();
     let mut projectile = world.get_mut::<Projectile>(arrow).unwrap();
-    projectile.resume(DVec3::Y * 0.5);
+    projectile.resume(DVec3::ZERO);
     assert_eq!(range.step_and_count_forced_moves(), 1);
     assert_eq!(range.step_and_count_forced_moves(), 0);
+}
+
+#[test]
+fn prj_lib_009_a_written_velocity_wins_over_the_velocity_of_a_resume() {
+    let along = |x| DVec3::new(x, 0.0, 0.0);
+    for (while_stopped, with_resume, expected) in [
+        (None, None, DVec3::Y),
+        (Some(along(-1.0)), None, DVec3::Y),
+        (None, Some(along(-1.0)), along(-1.0)),
+        (None, Some(DVec3::NAN), DVec3::Y),
+    ] {
+        let mut range = Range::new();
+        range.pig(4.0);
+        range.scene.step();
+        let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 2.0), None);
+        let point = range.hits_after(3)[0].point;
+        if let Some(velocity) = while_stopped {
+            range.turn(arrow, velocity);
+            let _ = range.hits_after(2);
+        }
+        let world = range.app().world_mut();
+        world.get_mut::<Projectile>(arrow).unwrap().resume(DVec3::Y);
+        if let Some(velocity) = with_resume {
+            range.turn(arrow, velocity);
+        }
+        range.scene.step();
+        let body = range.body(arrow);
+        let case = (while_stopped, with_resume);
+        assert_eq!(body.velocity, expected, "{case:?}");
+        assert!(
+            body.position.abs_diff_eq(point + expected, 1.0E-9),
+            "{case:?}"
+        );
+    }
+}
+
+#[test]
+fn prj_lib_005_a_projectile_in_flight_ignores_a_velocity_that_is_no_number() {
+    let mut range = Range::new();
+    let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X), None);
+    range.scene.step();
+    range.turn(arrow, DVec3::NAN);
+    let _ = range.hits_after(2);
+    let body = range.body(arrow);
+    assert_eq!(body.velocity, DVec3::X);
+    assert!(body.position.abs_diff_eq(HEIGHT + DVec3::X * 3.0, 1.0E-9));
 }
 
 #[test]

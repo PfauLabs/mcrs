@@ -16,8 +16,7 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_projectile::{Flight, facing};
 use mcrs_minecraft_replication::SpawnLook;
 
-use crate::hit::ProjectileOwner;
-use crate::projectile::Projectile;
+use crate::projectile::{Launcher, Projectile};
 use crate::weightless::Weightless;
 
 const DEFAULT_LIFETIME: u32 = 1200;
@@ -77,8 +76,7 @@ pub fn projectile_body(uuid: EntityUuid, launch: Launch) -> Option<impl Bundle> 
     ))
 }
 
-type Launcher = (
-    Entity,
+type OwnerParts = (
     &'static EntityUuid,
     Has<Player>,
     Option<&'static Owner>,
@@ -88,21 +86,15 @@ type Launcher = (
 pub(crate) fn show_launched(
     inserted: On<Insert<(Projectile, LaunchedBy)>>,
     mut launched: Query<(&mut Projectile, Option<&LaunchedBy>)>,
-    owners: Query<Launcher>,
+    owners: Query<OwnerParts>,
     mut commands: Commands,
 ) {
     let Ok((mut projectile, launched_by)) = launched.get_mut(inserted.entity) else {
         return;
     };
-    let launcher = launched_by.and_then(|by| owners.get(by.0).ok());
-    if let Some((entity, &key, player, ..)) = launcher {
-        projectile.belong_to(ProjectileOwner {
-            entity: Some(entity),
-            key,
-            player,
-        });
-    }
-    let data = launcher
+    let owner = launched_by.and_then(|by| owners.get(by.0).ok());
+    projectile.launched_by(owner.map(|(&key, player, ..)| Launcher { key, player }));
+    let data = owner
         .and_then(|(.., owner, id)| network_id(owner, id))
         .unwrap_or_default();
     commands.entity(inserted.entity).try_insert(Appearance {
