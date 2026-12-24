@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol::{Packet, Result, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEquipment;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{
-    MobReport, MobSpawn, MobState, ReplicationData, SpawnLook, WornStacks,
+    MobReport, MobSpawn, MobState, ReplicationData, SeenStacks, SpawnLook,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_wire::Decode;
@@ -56,7 +56,7 @@ fn mob() -> SubjectEvent<ReplicationData> {
 fn worn(slots: Slots) -> SubjectEvent<ReplicationData> {
     SubjectEvent {
         subject: EntityId(SUBJECT),
-        event: EntityEvent::Data(WornStacks::from_iter(slots).into()),
+        event: EntityEvent::Data(SeenStacks::from_iter(slots).into()),
     }
 }
 
@@ -207,5 +207,23 @@ fn pld_eqp_003_a_new_entity_with_the_id_of_a_removed_one_wears_nothing() {
             equipment(&gain(&mut codec, FIRST)).unwrap(),
             Vec::<Slots>::new()
         );
+    }
+}
+
+#[test]
+fn pld_eqp_003_equipment_of_an_unknown_or_an_earlier_entity_does_not_reach_a_spawn() {
+    let helmet = || worn(vec![(EquipmentSlot::Head, stack(6).unwrap())]);
+    for subject in [spawn(SUBJECT, None), mob()] {
+        for earlier in [vec![helmet()], vec![subject.clone(), helmet()]] {
+            let mut codec = EntityCodec::default();
+            apply_events(&mut codec, 0, earlier);
+            finish(&mut codec, 0).unwrap();
+            apply_events(&mut codec, 1, vec![subject.clone()]);
+            finish(&mut codec, 1).unwrap();
+            assert_eq!(
+                equipment(&gain(&mut codec, FIRST)).unwrap(),
+                Vec::<Slots>::new()
+            );
+        }
     }
 }

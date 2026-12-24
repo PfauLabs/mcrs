@@ -1,29 +1,39 @@
+use bevy_app::{App, Plugin};
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::{Add, Remove};
+use bevy_ecs::observer::On;
+use bevy_ecs::system::{Commands, Query};
 use bevy_math::DVec3;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, Transform};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
+use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, SlotLook, Transform};
 use mcrs_minecraft_engine_entity_motion::still_body;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::ArmorStand;
 use mcrs_minecraft_entity_visual::Equipment;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::{ItemStack, ItemTemplate};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEquipment;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand,
-    ServerboundSetCarriedItem,
+    ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand, ServerboundPlayerAction,
+    ServerboundPlayerLoaded, ServerboundSetCarriedItem,
 };
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 
 use mcrs_minecraft_server::{VanillaDeathDropsPlugin, VanillaEntityAttributesPlugin};
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_voxel::BlockPos;
 
 use crate::host_app::{PlayServer, decoded, label_of};
 use crate::player::swing::{
@@ -66,6 +76,18 @@ fn run(server: &mut PlayServer, anchor: Entity, command: &str) {
     );
 }
 
+fn respawn(server: &mut PlayServer, anchor: Entity) {
+    let action = ClientCommandAction::PerformRespawn;
+    server.queue(anchor, &ServerboundClientCommand { action });
+}
+
+fn keep_inventory(server: &mut PlayServer, keep: bool) {
+    server
+        .world()
+        .resource_mut::<GameRules>()
+        .set(GameRule::KeepInventory, i32::from(keep));
+}
+
 #[test]
 fn pld_eqp_003_004_viewers_see_the_equipment_of_a_player_and_of_a_plugin_entity() {
     let mut server = start_swing_server(&[("minecraft:overworld", "minecraft:overworld")]);
@@ -102,6 +124,29 @@ fn pld_eqp_003_004_viewers_see_the_equipment_of_a_player_and_of_a_plugin_entity(
         "PLD-EQP-002: the main hand is the selected hotbar slot"
     );
 
+    server.queue(pair.alice, &ServerboundPlayerLoaded);
+    server.queue(pair.alice, &ServerboundSetCarriedItem { slot: 0 });
+    step_and_collect(&mut server, &viewers, 2);
+    server.queue(
+        pair.alice,
+        &ServerboundPlayerAction {
+            action: PlayerAction::SwapItemWithOffhand,
+            pos: BlockPos::new(0, 0, 0),
+            direction: Direction::Down,
+            sequence: VarInt(0),
+        },
+    );
+    let packets = step_and_collect(&mut server, &viewers, 2);
+    let swapped = vec![
+        (EquipmentSlot::MainHand, WireStack::EMPTY),
+        (EquipmentSlot::OffHand, wire(&sword)),
+    ];
+    assert_eq!(
+        sent(&packets[1]),
+        [(alice, swapped)],
+        "PLD-DEV-012: one packet with the two hands"
+    );
+
     let mut equipment = Equipment::default();
     equipment.set(EquipmentSlot::MainHand, Some(sword.as_template().clone()));
     server.world().spawn((
@@ -125,7 +170,13 @@ fn pld_eqp_003_004_viewers_see_the_equipment_of_a_player_and_of_a_plugin_entity(
     let mut late = sent(&packets);
     late.sort_unstable_by_key(|(id, _)| *id);
     let mut expected = vec![
-        (alice, vec![(EquipmentSlot::Head, wire(&head))]),
+        (
+            alice,
+            vec![
+                (EquipmentSlot::OffHand, wire(&sword)),
+                (EquipmentSlot::Head, wire(&head)),
+            ],
+        ),
         (*stand, vec![(EquipmentSlot::MainHand, wire(&sword))]),
     ];
     expected.sort_unstable_by_key(|(id, _)| *id);
@@ -154,6 +205,18 @@ fn pld_eqp_003_007_the_equipment_follows_a_death_a_respawn_a_move_and_a_new_dime
     let packets = step_and_collect(&mut server, &[pair.bob], 2);
     assert_eq!(sent(&packets[0]), on_head(wire(&helmet)));
 
+    keep_inventory(&mut server, true);
+    run(&mut server, pair.alice, "kill @s");
+    let packets = step_and_collect(&mut server, &[pair.bob], 3);
+    assert_eq!(
+        sent(&packets[0]),
+        [],
+        "PLD-EQP-007: a kept inventory sends nothing"
+    );
+    respawn(&mut server, pair.alice);
+    step_and_collect(&mut server, &[pair.bob], 3);
+
+    keep_inventory(&mut server, false);
     run(&mut server, pair.alice, "kill @s");
     let packets = step_and_collect(&mut server, &[pair.bob], 3);
     assert_eq!(
@@ -162,12 +225,7 @@ fn pld_eqp_003_007_the_equipment_follows_a_death_a_respawn_a_move_and_a_new_dime
         "PLD-EQP-007: the drops empty the slot"
     );
 
-    server.queue(
-        pair.alice,
-        &ServerboundClientCommand {
-            action: ClientCommandAction::PerformRespawn,
-        },
-    );
+    respawn(&mut server, pair.alice);
     let packets = step_and_collect(&mut server, &[pair.bob], 3);
     assert_eq!(sent(&packets[0]), [], "the respawned player wears nothing");
     let player = server.player(pair.alice);
@@ -205,4 +263,102 @@ fn pld_eqp_003_007_the_equipment_follows_a_death_a_respawn_a_move_and_a_new_dime
         on_head(wire(&helmet)),
         "the inventory dresses the player of the new dimension"
     );
+}
+
+#[derive(Component)]
+struct InMatch;
+
+#[derive(Clone)]
+struct MatchPlugin;
+
+impl Plugin for MatchPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_observer(|start: On<Add<InMatch>>, mut commands: Commands| {
+            commands
+                .entity(start.entity)
+                .set_equipment_look(EquipmentSlot::Head, Some(SlotLook::Empty));
+        })
+        .add_observer(|end: On<Remove<InMatch>>, mut commands: Commands| {
+            commands
+                .entity(end.entity)
+                .set_equipment_look(EquipmentSlot::Head, None);
+        });
+    }
+}
+
+#[derive(Component)]
+struct Hat(ItemTemplate);
+
+#[derive(Clone)]
+struct HatPlugin;
+
+impl Plugin for HatPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_observer(
+            |put_on: On<Add<Hat>>, hats: Query<&Hat>, mut commands: Commands| {
+                if let Ok(Hat(hat)) = hats.get(put_on.entity) {
+                    commands
+                        .entity(put_on.entity)
+                        .set_equipment_look(EquipmentSlot::Head, Some(SlotLook::Stack(hat.clone())))
+                        .set_equipment_look(EquipmentSlot::Feet, Some(SlotLook::Empty));
+                }
+            },
+        );
+    }
+}
+
+#[test]
+fn pld_eqp_009_two_plugins_change_the_look_and_the_player_keeps_what_it_wears() {
+    let dimensions = [("minecraft:overworld", "minecraft:overworld")];
+    let mut server = start_swing_server_with(&dimensions, |app| {
+        app.add_dimension_plugin(MatchPlugin)
+            .add_dimension_plugin(HatPlugin)
+            .add_plugins((
+                VanillaEntityAttributesPlugin,
+                VanillaDeathDropsPlugin,
+                VanillaRespawnPlugin::default(),
+            ));
+    });
+    let pair = join_pair(&mut server);
+    let alice = player_network_id(server.session_of(pair.alice).unwrap());
+    let player = pair.alice_entity;
+    let table = test_item_table();
+    let [iron, gold, hat] = ["iron_helmet", "golden_helmet", "carved_pumpkin"]
+        .map(|item| saved_stack(&table, &format!(r#"{{id:"minecraft:{item}"}}"#)));
+    let on_head = |stack| [(alice, vec![(EquipmentSlot::Head, stack)])];
+    put(&mut server, player, HEAD_INDEX, &iron);
+    step_and_collect(&mut server, &[pair.bob], 2);
+
+    server.world().entity_mut(player).insert(InMatch);
+    let packets = step_and_collect(&mut server, &[pair.bob], 2);
+    assert_eq!(sent(&packets[0]), on_head(WireStack::EMPTY));
+
+    put(&mut server, player, HEAD_INDEX, &gold);
+    let packets = step_and_collect(&mut server, &[pair.bob], 2);
+    assert_eq!(sent(&packets[0]), [], "a worn stack under a look");
+    let worn = server.world().get::<Equipment>(player).unwrap();
+    assert_eq!(worn.get(EquipmentSlot::Head), Some(gold.as_template()));
+
+    let shown = Hat(hat.as_template().clone());
+    server.world().entity_mut(player).insert(shown);
+    let packets = step_and_collect(&mut server, &[pair.bob], 2);
+    assert_eq!(sent(&packets[0]), on_head(wire(&hat)), "the last write");
+
+    keep_inventory(&mut server, true);
+    run(&mut server, pair.alice, "kill @s");
+    step_and_collect(&mut server, &[pair.bob], 3);
+    respawn(&mut server, pair.alice);
+    step_and_collect(&mut server, &[pair.bob], 3);
+    let (charlie, packets) = server.join(Uuid::from_u128(303), "Charlie");
+    assert_eq!(sent(&packets), on_head(wire(&hat)), "a later viewer");
+
+    server.world().entity_mut(player).remove::<InMatch>();
+    let packets = step_and_collect(&mut server, &[pair.bob, charlie], 2);
+    for packets in &packets {
+        assert_eq!(
+            sent(packets),
+            on_head(wire(&gold)),
+            "a removal also ends the look of the other plugin"
+        );
+    }
 }

@@ -1,11 +1,12 @@
 use bevy_app::App;
 use bevy_app::FixedPostUpdate;
 use bevy_ecs::bundle::Bundle;
+use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_dimension::DimensionPlugins;
-use mcrs_minecraft_engine_entity::EquipmentCommandsExt;
+use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, EquipmentLook, SlotLook};
 use mcrs_minecraft_engine_entity_motion::still_body;
 use mcrs_minecraft_engine_entity_motion_replication::EquipmentReplicationPlugin;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -21,7 +22,7 @@ use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
-use mcrs_minecraft_replication::{MobReport, ReplicationData, WornStacks};
+use mcrs_minecraft_replication::{MobReport, ReplicationData, SeenStacks};
 
 use crate::motion::app;
 use crate::still::{taken, tick};
@@ -44,7 +45,7 @@ fn seen(slots: &[(EquipmentSlot, ItemTemplate)]) -> EntityEvent<ReplicationData>
     let stacks = slots
         .iter()
         .map(|(slot, stack)| (*slot, WireStack::write(Some(stack), &names).unwrap()));
-    EntityEvent::Data(WornStacks::from_iter(stacks).into())
+    EntityEvent::Data(SeenStacks::from_iter(stacks).into())
 }
 
 fn worn(slot: EquipmentSlot) -> EntityEvent<ReplicationData> {
@@ -58,11 +59,11 @@ fn tagged(bytes: usize) -> ItemTemplate {
     saddle().with_entry(PatchEntry::Value(secret))
 }
 
-fn equipped_app(equipment: EquipmentReplicationPlugin) -> App {
+fn equipped_app() -> App {
     let mut app = app(|blocks| blocks.stone);
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .insert_resource(test_item_table())
-        .add_plugins(equipment);
+        .add_plugins(EquipmentReplicationPlugin);
     let plugins = app
         .world_mut()
         .remove_resource::<DimensionPlugins>()
@@ -91,7 +92,7 @@ fn post_tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
 
 #[test]
 fn pld_eqp_003_an_entity_reports_its_equipment_with_its_spawn_and_then_each_change() {
-    let mut app = equipped_app(EquipmentReplicationPlugin::default());
+    let mut app = equipped_app();
     let stand = app
         .world_mut()
         .spawn((stand(), wearing(EquipmentSlot::Head)))
@@ -117,13 +118,13 @@ fn pld_eqp_003_an_entity_reports_its_equipment_with_its_spawn_and_then_each_chan
     app.world_mut().entity_mut(stand).remove::<Equipment>();
     assert_eq!(
         post_tick(&mut app),
-        [EntityEvent::Data(WornStacks::default().into())]
+        [EntityEvent::Data(SeenStacks::default().into())]
     );
 }
 
 #[test]
 fn pld_eqp_003_equipment_from_before_the_network_id_comes_with_the_spawn() {
-    let mut app = equipped_app(EquipmentReplicationPlugin::default());
+    let mut app = equipped_app();
     let entity = app.world_mut().spawn(wearing(EquipmentSlot::Head)).id();
     assert_eq!(post_tick(&mut app), []);
 
@@ -134,7 +135,7 @@ fn pld_eqp_003_equipment_from_before_the_network_id_comes_with_the_spawn() {
 
 #[test]
 fn pld_eqp_008_two_writers_of_one_tick_keep_the_slots_of_each_other() {
-    let mut app = equipped_app(EquipmentReplicationPlugin::default());
+    let mut app = equipped_app();
     let stand = app.world_mut().spawn(stand()).id();
     post_tick(&mut app);
 
@@ -160,38 +161,84 @@ fn pld_eqp_008_two_writers_of_one_tick_keep_the_slots_of_each_other() {
     assert_eq!(post_tick(&mut app), [], "the same stack reports nothing");
 }
 
+fn set_looks(app: &mut App, entity: Entity, looks: &[(EquipmentSlot, Option<SlotLook>)]) {
+    let mut commands = app.world_mut().commands();
+    for (slot, look) in looks {
+        commands
+            .entity(entity)
+            .set_equipment_look(*slot, look.clone());
+    }
+    app.world_mut().flush();
+}
+
 #[test]
-fn pld_eqp_009_a_plugin_decides_what_the_viewers_see_of_a_stack() {
-    let mut app = equipped_app(EquipmentReplicationPlugin {
-        seen_stack: |slot, mut stack| {
-            stack.retain(|entry| {
-                !matches!(entry, PatchEntry::Value(value) if value.component() == CUSTOM_DATA)
-            });
-            (slot != EquipmentSlot::Head).then_some(stack)
-        },
-    });
-    let mut equipment = wearing(EquipmentSlot::Head);
-    equipment.set(EquipmentSlot::MainHand, Some(tagged(4)));
-    let stand = app.world_mut().spawn((stand(), equipment.clone())).id();
-    assert_eq!(post_tick(&mut app)[1..], [worn(EquipmentSlot::MainHand)]);
-    assert_eq!(
-        app.world().get::<Equipment>(stand),
-        Some(&equipment),
-        "the entity keeps its stacks"
+fn pld_eqp_009_the_viewers_see_the_look_of_a_slot_and_the_worn_stack_without_one() {
+    let mut app = equipped_app();
+    let worn_head = wearing(EquipmentSlot::Head);
+    let stand = app.world_mut().spawn((stand(), worn_head.clone())).id();
+    post_tick(&mut app);
+
+    let hat = SlotLook::Stack(tagged(4));
+    set_looks(
+        &mut app,
+        stand,
+        &[
+            (EquipmentSlot::Head, Some(SlotLook::Empty)),
+            (EquipmentSlot::Feet, Some(hat)),
+        ],
     );
+    let boots = (EquipmentSlot::Feet, tagged(4));
+    assert_eq!(
+        post_tick(&mut app),
+        [seen(std::slice::from_ref(&boots))],
+        "an empty look hides a stack, and a look needs no worn stack"
+    );
+    assert_eq!(app.world().get::<Equipment>(stand), Some(&worn_head));
+
+    set_looks(&mut app, stand, &[(EquipmentSlot::Head, None)]);
+    let restored = seen(&[boots, (EquipmentSlot::Head, saddle())]);
+    assert_eq!(post_tick(&mut app), [restored]);
+    set_looks(&mut app, stand, &[(EquipmentSlot::Head, None)]);
+    assert_eq!(post_tick(&mut app), [], "the same look reports nothing");
+
+    app.world_mut().entity_mut(stand).remove::<EquipmentLook>();
+    assert_eq!(post_tick(&mut app), [worn(EquipmentSlot::Head)]);
+}
+
+#[test]
+fn pld_eqp_009_a_look_from_before_the_network_id_comes_with_the_spawn() {
+    let mut app = equipped_app();
+    let mut look = EquipmentLook::default();
+    look.set(EquipmentSlot::Head, Some(SlotLook::Stack(saddle())));
+    let entity = app.world_mut().spawn(look).id();
+    assert_eq!(post_tick(&mut app), []);
+
+    app.world_mut().entity_mut(entity).insert(stand());
+    let events = post_tick(&mut app);
+    assert_eq!(events[1..], [worn(EquipmentSlot::Head)]);
+}
+
+fn wire_size(stack: &ItemTemplate) -> usize {
+    let items = test_item_table();
+    let names = RegistryNames::new(test_registries(), &items);
+    let wire = WireStack::write(Some(stack), &names).unwrap();
+    wire.bytes().len()
 }
 
 #[test]
 fn pld_eqp_010_viewers_see_a_stack_over_the_limit_without_its_components() {
-    let mut app = equipped_app(EquipmentReplicationPlugin::default());
+    let fits = tagged(131_071 - wire_size(&tagged(0)));
+    let too_large = tagged(131_072 - wire_size(&tagged(0)));
+    assert_eq!([&fits, &too_large].map(wire_size), [131_071, 131_072]);
+    let mut app = equipped_app();
     let mut equipment = Equipment::default();
-    equipment.set(EquipmentSlot::Chest, Some(tagged(1000)));
-    equipment.set(EquipmentSlot::Head, Some(tagged(131_071)));
+    equipment.set(EquipmentSlot::Chest, Some(fits.clone()));
+    equipment.set(EquipmentSlot::Head, Some(too_large));
     app.world_mut().spawn((stand(), equipment));
     assert_eq!(
         post_tick(&mut app)[1..],
         [seen(&[
-            (EquipmentSlot::Chest, tagged(1000)),
+            (EquipmentSlot::Chest, fits),
             (EquipmentSlot::Head, saddle()),
         ])]
     );

@@ -2,27 +2,27 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack_wire::WireStack;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct WornStacks([WireStack; EquipmentSlot::ALL.len()]);
+pub struct SeenStacks([WireStack; EquipmentSlot::ALL.len()]);
 
-impl Default for WornStacks {
+impl Default for SeenStacks {
     fn default() -> Self {
         Self([const { WireStack::EMPTY }; EquipmentSlot::ALL.len()])
     }
 }
 
-impl FromIterator<(EquipmentSlot, WireStack)> for WornStacks {
+impl FromIterator<(EquipmentSlot, WireStack)> for SeenStacks {
     fn from_iter<I: IntoIterator<Item = (EquipmentSlot, WireStack)>>(stacks: I) -> Self {
-        let mut worn = Self::default();
+        let mut seen = Self::default();
         for (slot, stack) in stacks {
-            if let Some(held) = worn.0.get_mut(slot as usize) {
+            if let Some(held) = seen.0.get_mut(slot as usize) {
                 *held = stack;
             }
         }
-        worn
+        seen
     }
 }
 
-impl WornStacks {
+impl SeenStacks {
     #[must_use]
     pub fn changed_from(&self, sent: &Self) -> Vec<(EquipmentSlot, WireStack)> {
         EquipmentSlot::ALL

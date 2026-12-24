@@ -1,12 +1,12 @@
 use crate::mob_report::MobReport;
 use crate::player_data::PlayerData;
-use crate::worn_stacks::WornStacks;
+use crate::seen_stacks::SeenStacks;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ReplicationData {
     Player(PlayerData),
     Mob(MobReport),
-    Equipment(WornStacks),
+    Equipment(SeenStacks),
 }
 
 impl From<PlayerData> for ReplicationData {
@@ -21,8 +21,8 @@ impl From<MobReport> for ReplicationData {
     }
 }
 
-impl From<WornStacks> for ReplicationData {
-    fn from(stacks: WornStacks) -> Self {
+impl From<SeenStacks> for ReplicationData {
+    fn from(stacks: SeenStacks) -> Self {
         Self::Equipment(stacks)
     }
 }

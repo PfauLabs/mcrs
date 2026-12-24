@@ -149,13 +149,18 @@ impl EntityCodec {
         let mut entered = Vec::new();
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
+            if let EntityEvent::Spawn(_) = event {
+                self.equipment.forget(subject);
+            }
             match event {
                 EntityEvent::Spawn(data) | EntityEvent::Move(data) | EntityEvent::Data(data) => {
                     match data {
                         ReplicationData::Player(data) => self.apply_player(subject, data),
                         ReplicationData::Mob(report) => self.apply_mob(subject, report),
                         ReplicationData::Equipment(stacks) => {
-                            self.equipment.record(subject, stacks);
+                            if self.subjects.contains_key(&subject) || self.mobs.contains(subject) {
+                                self.equipment.record(subject, stacks);
+                            }
                         }
                     }
                 }

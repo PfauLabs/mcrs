@@ -109,7 +109,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaCreativeRangePlugin)
             .add(VanillaItemEntityPlugin)
             .add(InventoryEquipmentPlugin)
-            .add(EquipmentReplicationPlugin::default())
+            .add(EquipmentReplicationPlugin)
             .add(VanillaFallingBlockPlugin)
             .add(VanillaBlocksPlugin::default())
             .add(VanillaMobAiPlugin)

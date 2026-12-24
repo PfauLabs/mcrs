@@ -83,7 +83,7 @@ import Example from '~/components/Example.astro';
 
 ## Как показать предметы на сущности
 
-`Equipment` из `mcrs_minecraft_entity_visual` хранит стеки, которые видят на сущности другие игроки: обе руки, броню, слот тела и седло. Добавьте его мобу, игроку или сущности своего плагина, например стойке для брони:
+`Equipment` из `mcrs_minecraft_entity_visual` хранит то, что на сущности надето: обе руки, броню, слот тела и седло. Другие игроки видят именно это, если слот не закрыт [другим видом](#как-показать-не-то-что-надето). Добавьте его мобу, игроку или сущности своего плагина, например стойке для брони:
 
 ```rust
 use bevy_ecs::prelude::*;
@@ -105,33 +105,53 @@ fn dress(stands: Query<Entity, Added<ArmorStand>>, mut commands: Commands) {
 
 Компонент неизменяемый. Чтобы поменять один слот, вызовите `set_equipment_slot` из `EquipmentCommandsExt`. Остальные слоты он читает в момент применения команды, поэтому два плагина, которые в одном тике меняют разные слоты, не затрут друг друга. `insert` заменяет все слоты сразу. Изменение уйдет каждому зрителю один раз, и только измененные слоты. Игрок, который подойдет позже, получит экипировку вместе с появлением сущности. Чтобы очистить все слоты, удалите компонент.
 
-У игрока с инвентарем руки и броню записывает `InventoryEquipmentPlugin`, и после записи вашего плагина он вернет их обратно. Плагину там остаются только `Body` и `Saddle`. Для маскировки или скрытой брони отключите его через `disable::<InventoryEquipmentPlugin>()` на группе плагинов и задавайте все слоты сами. На атрибуты и урон компонент не влияет. При смене измерения создается новая сущность игрока, поэтому свое значение нужно вставить еще раз.
+У игрока с инвентарем руки и броню записывает `InventoryEquipmentPlugin`, и после записи вашего плагина он вернет их обратно. Плагину там остаются только `Body` и `Saddle`. На атрибуты и урон компонент не влияет. При смене измерения создается новая сущность игрока, поэтому свое значение нужно вставить еще раз.
 
-### Как скрыть данные стека от зрителей
+Стек больше 131071 байта уйдет зрителям без компонентов, а сервер запишет предупреждение в лог. Чтобы совсем не отправлять экипировку, вызовите `disable::<EquipmentReplicationPlugin>()` на группе плагинов.
 
-Зрители получают стек целиком, с количеством и всеми компонентами, как и в ванильной игре. Измененный клиент может их прочитать, включая `custom_data`. Чтобы поменять то, что видят зрители, передайте функцию в `EquipmentReplicationPlugin`. Она получает копию каждого надетого стека, у самой сущности стек не меняется:
+### Как показать не то, что надето
+
+Чтобы скрыть броню, показать декоративную шляпу или замаскировать игрока, задайте вид слота. `SlotLook::Empty` показывает пустой слот, `SlotLook::Stack` - другой стек. В `Equipment` и в инвентаре остается настоящий предмет:
 
 ```rust
-use mcrs_minecraft_engine_entity_motion_replication::EquipmentReplicationPlugin;
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_stack::PatchEntry;
+use bevy_ecs::component::Component;
+use bevy_ecs::lifecycle::{Add, Remove};
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, SlotLook};
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 
-const CUSTOM_DATA: ComponentType = ComponentType(DataComponentType::CustomData.id().number());
+#[derive(Component)]
+struct InMatch;
 
-fn equipment() -> EquipmentReplicationPlugin {
-    EquipmentReplicationPlugin {
-        seen_stack: |_, mut stack| {
-            stack.retain(|entry| {
-                !matches!(entry, PatchEntry::Value(value) if value.component() == CUSTOM_DATA)
-            });
-            Some(stack)
-        },
+const ARMOUR: [EquipmentSlot; 4] = [
+    EquipmentSlot::Feet,
+    EquipmentSlot::Legs,
+    EquipmentSlot::Chest,
+    EquipmentSlot::Head,
+];
+
+fn hide_armour(start: On<Add<InMatch>>, mut commands: Commands) {
+    let mut player = commands.entity(start.entity);
+    for slot in ARMOUR {
+        player.set_equipment_look(slot, Some(SlotLook::Empty));
+    }
+}
+
+fn show_armour(end: On<Remove<InMatch>>, mut commands: Commands) {
+    let mut player = commands.entity(end.entity);
+    for slot in ARMOUR {
+        player.set_equipment_look(slot, None);
     }
 }
 ```
 
-`None` покажет пустой слот. Плагин задается на группе: `MinecraftServerPlugins::default().build().set(equipment())`. Стек больше 131071 байта уйдет зрителям без компонентов, а сервер запишет предупреждение в лог. Чтобы совсем не отправлять экипировку, используйте `disable::<EquipmentReplicationPlugin>()`.
+`None` убирает вид, и зрители снова видят то, что надето. Виды слотов лежат в компоненте `EquipmentLook` из `mcrs_minecraft_engine_entity`. Что нужно учитывать:
+
+- У слота один вид. Если его задали два плагина, останется то, что записано последним. Если один из них уберет вид, пропадет и вид второго плагина, а зрители увидят надетый стек.
+- Все зрители видят одно и то же, а сам игрок на себе этого не видит.
+- При возрождении в том же измерении виды сохраняются. При смене измерения создается новая сущность игрока, уже без них. О ней сообщает `PlayerEnteredWorld`, там их и нужно задать заново.
+- Видимый стек зрители получают со всеми компонентами, включая `custom_data`, и измененный клиент может их прочитать. То же касается выброшенного предмета. Оставить компонент стека только на сервере в mcrs пока нельзя, поэтому не храните в стеке секреты.
 
 ## Инвентарь при смерти
 

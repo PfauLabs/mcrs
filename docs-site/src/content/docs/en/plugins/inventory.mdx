@@ -176,7 +176,7 @@ So the players, their slot policies, `RequestCheck` and `EntryPressed` live in t
 
 ## Show items on an entity
 
-`Equipment` of `mcrs_minecraft_entity_visual` holds the stacks that the other players see on an entity: both hands, the armour, the body and the saddle. Insert it on a mob, on a player or on an entity of your plugin, such as an armor stand:
+`Equipment` of `mcrs_minecraft_entity_visual` holds the stacks that an entity wears: both hands, the armour, the body and the saddle. The other players see them, unless [a look](#show-something-other-than-the-worn-item) covers a slot. Insert it on a mob, on a player or on an entity of your plugin, such as an armor stand:
 
 ```rust
 use bevy_ecs::prelude::*;
@@ -198,33 +198,53 @@ fn dress(stands: Query<Entity, Added<ArmorStand>>, mut commands: Commands) {
 
 The component is immutable. To change one slot, call `set_equipment_slot` of `EquipmentCommandsExt`. It reads the other slots when the command applies, so two plugins that change different slots in one tick do not undo each other. An `insert` replaces all slots. The server sends a change once to each viewer, with the changed slots only. A player who comes later gets the equipment with the spawn. To clear all slots, remove the component.
 
-On a player with an inventory, `InventoryEquipmentPlugin` sets the hands and the armour, and it sets them again after a write of your plugin. Your plugin can set only `Body` and `Saddle` there. For disguises or hidden armour, turn it off with `disable::<InventoryEquipmentPlugin>()` on the plugin group and set all the slots yourself. The component changes no attributes and no damage. A dimension change creates a new player entity, so insert your value again there.
+On a player with an inventory, `InventoryEquipmentPlugin` sets the hands and the armour, and it sets them again after a write of your plugin. Your plugin can set only `Body` and `Saddle` there. The component changes no attributes and no damage. A dimension change creates a new player entity, so insert your value again there.
 
-### Hide data of a stack from the viewers
+A stack over 131071 bytes goes to the viewers without its components, and the server logs a warning. To send no equipment at all, use `disable::<EquipmentReplicationPlugin>()` on the plugin group.
 
-The viewers get the whole stack, with its count and all its components, as in the vanilla game. A modified client can read them, `custom_data` included. To change what the viewers see, give `EquipmentReplicationPlugin` a function. It gets a copy of each worn stack, and the entity keeps its own:
+### Show something other than the worn item
+
+For hidden armour, a cosmetic hat or a disguise, set the look of a slot. `SlotLook::Empty` shows an empty slot, and `SlotLook::Stack` shows another stack. `Equipment` and the inventory keep the real item:
 
 ```rust
-use mcrs_minecraft_engine_entity_motion_replication::EquipmentReplicationPlugin;
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_stack::PatchEntry;
+use bevy_ecs::component::Component;
+use bevy_ecs::lifecycle::{Add, Remove};
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, SlotLook};
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 
-const CUSTOM_DATA: ComponentType = ComponentType(DataComponentType::CustomData.id().number());
+#[derive(Component)]
+struct InMatch;
 
-fn equipment() -> EquipmentReplicationPlugin {
-    EquipmentReplicationPlugin {
-        seen_stack: |_, mut stack| {
-            stack.retain(|entry| {
-                !matches!(entry, PatchEntry::Value(value) if value.component() == CUSTOM_DATA)
-            });
-            Some(stack)
-        },
+const ARMOUR: [EquipmentSlot; 4] = [
+    EquipmentSlot::Feet,
+    EquipmentSlot::Legs,
+    EquipmentSlot::Chest,
+    EquipmentSlot::Head,
+];
+
+fn hide_armour(start: On<Add<InMatch>>, mut commands: Commands) {
+    let mut player = commands.entity(start.entity);
+    for slot in ARMOUR {
+        player.set_equipment_look(slot, Some(SlotLook::Empty));
+    }
+}
+
+fn show_armour(end: On<Remove<InMatch>>, mut commands: Commands) {
+    let mut player = commands.entity(end.entity);
+    for slot in ARMOUR {
+        player.set_equipment_look(slot, None);
     }
 }
 ```
 
-`None` shows an empty slot. Set the plugin on the plugin group: `MinecraftServerPlugins::default().build().set(equipment())`. A stack over 131071 bytes goes to the viewers without its components, and the server logs a warning. To send no equipment at all, use `disable::<EquipmentReplicationPlugin>()`.
+`None` removes the look, and the viewers see the worn stack again. The looks live in the component `EquipmentLook` of `mcrs_minecraft_engine_entity`. These limits apply:
+
+- A slot has one look. When two plugins set the look of one slot, the last write wins. When one of them removes it, the look of the other is gone too, and the viewers see the worn stack.
+- All viewers see the same look, and the player does not see it on its own body.
+- A respawn in the same dimension keeps the looks. A dimension change creates a new player entity without them. `PlayerEnteredWorld` reports it, so set them again there.
+- The viewers get each stack that they see with all its components, `custom_data` included, and a modified client can read them. The same applies to a dropped item. mcrs has no way yet to keep a component of a stack on the server, so do not put a secret into a stack.
 
 ## Inventory on death
 

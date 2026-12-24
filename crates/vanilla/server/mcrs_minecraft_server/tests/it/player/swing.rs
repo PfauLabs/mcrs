@@ -88,7 +88,7 @@ pub(crate) fn start_swing_server_with(
         VanillaBlocksPlugin::default(),
         VanillaItemEntityPlugin,
         InventoryEquipmentPlugin,
-        EquipmentReplicationPlugin::default(),
+        EquipmentReplicationPlugin,
         InventoryPersistencePlugin,
         VanillaBlockPlacePlugin,
         VanillaSwingPlugin,

@@ -4,7 +4,7 @@ use bevy_ecs::lifecycle::Add;
 use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
-use bevy_ecs::query::With;
+use bevy_ecs::query::{Or, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Query;
@@ -12,6 +12,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::{EquipmentLook, SlotLook};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_player::Replicated;
 use mcrs_minecraft_engine_shared::PlayerTiles;
@@ -24,42 +25,29 @@ use mcrs_minecraft_item_stack_wire::{WireError, WireStack};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::frame::MAX_FRAME_BODY;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_replication::WornStacks;
+use mcrs_minecraft_replication::SeenStacks;
 
 use crate::PublishedTile;
 
 const MAX_SEEN_STACK: usize = MAX_FRAME_BODY / (2 * EquipmentSlot::ALL.len());
 
-pub type SeenStack = fn(EquipmentSlot, ItemTemplate) -> Option<ItemTemplate>;
-
-#[derive(Debug)]
-pub struct EquipmentReplicationPlugin {
-    pub seen_stack: SeenStack,
-}
-
-impl Default for EquipmentReplicationPlugin {
-    fn default() -> Self {
-        Self {
-            seen_stack: |_, stack| Some(stack),
-        }
-    }
-}
+#[derive(Debug, Default)]
+pub struct EquipmentReplicationPlugin;
 
 impl Plugin for EquipmentReplicationPlugin {
     fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(DimEquipmentReplicationPlugin(SeenBy(self.seen_stack)));
+        app.add_dimension_plugin(DimEquipmentReplicationPlugin);
     }
 }
 
 #[derive(Clone, Copy, Debug)]
-struct DimEquipmentReplicationPlugin(SeenBy);
+struct DimEquipmentReplicationPlugin;
 
 impl Plugin for DimEquipmentReplicationPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<EquipmentChanges>()
             .init_resource::<TileEvents>()
-            .insert_resource(self.0)
-            .add_observer(note_equipment)
+            .add_observer(note_change)
             .add_observer(note_removal)
             .add_observer(note_arrival)
             .add_systems(
@@ -71,23 +59,26 @@ impl Plugin for DimEquipmentReplicationPlugin {
     }
 }
 
-#[derive(Resource, Clone, Copy, Debug)]
-struct SeenBy(SeenStack);
-
 #[derive(Resource, Debug, Default)]
 struct EquipmentChanges(Vec<Entity>);
 
-fn note_equipment(insert: On<Insert<Equipment>>, mut changes: ResMut<EquipmentChanges>) {
-    changes.0.push(insert.entity);
+fn note_change(
+    insert: On<Insert<(Equipment, EquipmentLook)>>,
+    mut changes: ResMut<EquipmentChanges>,
+) {
+    changes.0.push(insert.event().entity);
 }
 
-fn note_removal(remove: On<Remove<Equipment>>, mut changes: ResMut<EquipmentChanges>) {
-    changes.0.push(remove.entity);
+fn note_removal(
+    remove: On<Remove<(Equipment, EquipmentLook)>>,
+    mut changes: ResMut<EquipmentChanges>,
+) {
+    changes.0.push(remove.event().entity);
 }
 
 fn note_arrival(
     add: On<Add<(MotionId, Replicated)>>,
-    equipped: Query<(), With<Equipment>>,
+    equipped: Query<(), Or<(With<Equipment>, With<EquipmentLook>)>>,
     mut changes: ResMut<EquipmentChanges>,
 ) {
     if equipped.contains(add.event().entity) {
@@ -106,10 +97,10 @@ fn publish_equipment(
         Option<&Replicated>,
         Option<(&MotionId, &PublishedTile)>,
         Option<&Equipment>,
+        Option<&EquipmentLook>,
     )>,
     items: Option<Res<ItemTable>>,
     registries: Option<Res<CurrentRegistries>>,
-    seen: Res<SeenBy>,
     mut events: ResMut<TileEvents>,
 ) {
     let changes = &mut changes.0;
@@ -122,7 +113,7 @@ fn publish_equipment(
     changes.sort_unstable();
     changes.dedup();
     for entity in changes.drain(..) {
-        let Ok((player, body, equipment)) = subjects.get(entity) else {
+        let Ok((player, body, worn, look)) = subjects.get(entity) else {
             continue;
         };
         let subject = match (player, body) {
@@ -131,25 +122,31 @@ fn publish_equipment(
             (None, None) => None,
         };
         if let Some((tile, id)) = subject {
-            let stacks = equipment.map_or_else(WornStacks::default, |equipment| {
-                worn_stacks(equipment, seen.0, &names)
-            });
+            let stacks = seen_stacks(worn, look, &names);
             events.push(tile, id, EntityEvent::Data(stacks.into()));
         }
     }
 }
 
-fn worn_stacks(equipment: &Equipment, seen: SeenStack, names: &RegistryNames<'_>) -> WornStacks {
+fn seen_stacks(
+    worn: Option<&Equipment>,
+    look: Option<&EquipmentLook>,
+    names: &RegistryNames<'_>,
+) -> SeenStacks {
     EquipmentSlot::ALL
         .into_iter()
         .filter_map(|slot| {
-            let stack = seen(slot, equipment.get(slot)?.clone())?;
-            match bounded(&stack, names) {
+            let seen = match look.and_then(|look| look.get(slot)) {
+                Some(SlotLook::Empty) => return None,
+                Some(SlotLook::Stack(stack)) => stack,
+                None => worn?.get(slot)?,
+            };
+            match bounded(seen, names) {
                 Ok(stack) => Some((slot, stack)),
                 Err(error) => {
                     tracing::warn!(
                         slot = slot.name(),
-                        "a worn stack has no wire form: {error:?}"
+                        "a stack of the equipment has no wire form: {error:?}"
                     );
                     None
                 }
@@ -166,7 +163,7 @@ fn bounded(stack: &ItemTemplate, names: &RegistryNames<'_>) -> Result<WireStack,
     }
     tracing::warn!(
         size,
-        "a worn stack is over {MAX_SEEN_STACK} bytes, so its viewers see it without components"
+        "a stack of the equipment is over {MAX_SEEN_STACK} bytes, so its viewers see it without components"
     );
     WireStack::write(Some(&ItemTemplate::new(stack.kind, stack.count)), names)
 }

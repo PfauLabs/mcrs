@@ -8,9 +8,9 @@ mod player_entries;
 mod pose;
 mod replication_data;
 mod reported_entry;
+mod seen_stacks;
 mod spawn_look;
 mod wire_id;
-mod worn_stacks;
 
 pub use attribute_state::AttributeState;
 pub use encode::record;
@@ -22,6 +22,6 @@ pub use player_entries::PlayerEntries;
 pub use pose::Pose;
 pub use replication_data::ReplicationData;
 pub use reported_entry::ReportedEntry;
+pub use seen_stacks::SeenStacks;
 pub use spawn_look::SpawnLook;
 pub use wire_id::wire_id;
-pub use worn_stacks::WornStacks;
