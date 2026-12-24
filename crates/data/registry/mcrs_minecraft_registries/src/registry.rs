@@ -9,12 +9,12 @@ use serde::de::DeserializeOwned;
 
 pub(crate) const MAX_ENTRIES: usize = u16::MAX as usize + 1;
 
-pub trait DataValue:
+pub trait DataRegistryValue:
     RegistryValue + Resolve<Named: DeserializeOwned + 'static> + Send + Sync + 'static
 {
 }
 
-impl<T> DataValue for T where
+impl<T> DataRegistryValue for T where
     T: RegistryValue + Resolve<Named: DeserializeOwned + 'static> + Send + Sync + 'static
 {
 }

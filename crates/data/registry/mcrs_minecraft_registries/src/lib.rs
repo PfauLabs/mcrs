@@ -30,7 +30,7 @@ pub use network::{ClientPacks, NetworkSnapshot};
 pub use origin::Origin;
 pub use refs::{Checked, IdSet, Inline, KeySet, Named, Ref, Refs, Resolved, Wire, WireSet};
 pub use registries::{Holding, Registries, Stage};
-pub use registry::{DataValue, Entries, Names, Registry};
+pub use registry::{DataRegistryValue, Entries, Names, Registry};
 pub use source::Source;
 pub use tag_entry::TagEntry;
 pub use tags::Tags;
