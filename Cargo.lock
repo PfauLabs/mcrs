@@ -7079,6 +7079,7 @@ dependencies = [
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_registries",

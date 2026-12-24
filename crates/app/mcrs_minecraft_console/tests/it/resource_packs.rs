@@ -77,15 +77,17 @@ fn rpo_srv_001_the_probe_loads_declines_and_fails_an_offer_and_the_plugin_decide
     let scenario: Scenario = serde_json::from_str(SCENARIO).unwrap();
     let (sender, answers) = channel();
     let server = EmbeddedServer::start_with(&scenario.target, BanList::default(), |app| {
-        app.add_observer(|mut offer: On<OfferResourcePacks>| offer.packs.push(pack(AT_JOIN)))
-            .add_observer(refuse_a_decline)
-            .add_observer(push_in_play)
-            .add_observer(
-                move |event: On<ResourcePackAnswered>, profiles: Query<&GameProfile>| {
-                    let name = profiles.get(event.entity).unwrap().username.clone();
-                    sender.send((name, event.id, event.status)).unwrap();
-                },
-            );
+        app.add_observer(|mut offer: On<OfferResourcePacks>| {
+            offer.packs.push(pack(AT_JOIN).into());
+        })
+        .add_observer(refuse_a_decline)
+        .add_observer(push_in_play)
+        .add_observer(
+            move |event: On<ResourcePackAnswered>, profiles: Query<&GameProfile>| {
+                let name = profiles.get(event.entity).unwrap().username.clone();
+                sender.send((name, event.id, event.status)).unwrap();
+            },
+        );
     });
     let trace = server.run(&scenario, None);
     server.stop();

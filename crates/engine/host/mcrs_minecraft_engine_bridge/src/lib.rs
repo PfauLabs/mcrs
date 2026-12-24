@@ -1,6 +1,7 @@
 mod bridge;
 mod bridge_plugin;
 mod bridge_queue;
+mod connection_commands_ext;
 mod dim_inputs;
 mod disconnect;
 mod latency;
@@ -14,6 +15,7 @@ pub use bridge::{
 };
 pub use bridge_plugin::BridgePlugin;
 pub use bridge_queue::{OutboundQueue, QueuedPacket};
+pub use connection_commands_ext::{ConnectionCommandsExt, send_to_connection};
 pub use dim_inputs::{DimInputs, DimInputsPlugin};
 pub use disconnect::{Departing, DisconnectProtocolPlugin};
 pub use latency::Latency;
