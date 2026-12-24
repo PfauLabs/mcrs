@@ -25,7 +25,7 @@ use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
 pub use crate::login_settings::LoginSettings;
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
-use crate::online_login::{OnlineLogin, OnlineLoginPlugin, OnlineStart};
+use crate::online_login::{FinishOnlineLogins, OnlineLogin, OnlineLoginPlugin, OnlineStart};
 use crate::session_state::{LoginState, SessionsById};
 use crate::singleplayer_profile::{claims_host, hello_profile};
 use mcrs_minecraft_engine_bus::DisconnectCause;
@@ -61,6 +61,7 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_systems(
             PreGamePass,
             finish_awaiting_logins
+                .after(FinishOnlineLogins)
                 .in_set(NetworkSet::FinishLogins)
                 .run_if(any_with_component::<LoginStarted>),
         );
@@ -265,7 +266,7 @@ pub(crate) fn end_slow_logins(
     }
 }
 
-pub(crate) fn finish_awaiting_logins(
+fn finish_awaiting_logins(
     mut logins: Query<
         (Entity, &mut ServerSideConnection, &GameProfile, &LoginState),
         With<LoginStarted>,

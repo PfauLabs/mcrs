@@ -12,8 +12,8 @@ use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_connection::{
@@ -37,12 +37,14 @@ use mcrs_minecraft_text::Text;
 
 use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
-use crate::login::finish_awaiting_logins;
 use crate::login_clock::{LoginStarted, elapsed};
 use crate::login_settings::LoginSettings;
 use crate::singleplayer_profile::{hello_profile, unverified_reason};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
+
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct FinishOnlineLogins;
 
 pub(crate) struct OnlineLoginPlugin;
 
@@ -78,7 +80,7 @@ impl Plugin for OnlineLoginPlugin {
             PreGamePass,
             (finish_key_tasks, finish_has_joined_calls)
                 .chain()
-                .before(finish_awaiting_logins)
+                .in_set(FinishOnlineLogins)
                 .in_set(NetworkSet::FinishLogins)
                 .run_if(any_with_component::<LoginStarted>),
         );
