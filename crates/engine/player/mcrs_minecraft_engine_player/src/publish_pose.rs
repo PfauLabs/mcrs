@@ -1,11 +1,12 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::query::{Changed, Or};
+use bevy_ecs::query::{Changed, Or, QueryData};
 use bevy_ecs::system::{Populated, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::{Dying, Health};
+use mcrs_minecraft_engine_item_use::ActiveUse;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
@@ -27,30 +28,61 @@ type PoseInputsChanged = Or<(
     Changed<PlayerSprinting>,
     Changed<Health>,
     Changed<Air>,
+    Changed<ActiveUse>,
 )>;
+
+#[derive(QueryData)]
+pub(crate) struct PoseInputs {
+    pose: &'static Pose,
+    shift: &'static ShiftKey,
+    sprinting: &'static PlayerSprinting,
+    active_use: &'static ActiveUse,
+    health: Option<&'static Health>,
+    air: Option<&'static Air>,
+    dying: Option<&'static Dying>,
+}
+
+impl PoseInputsItem<'_, '_> {
+    #[must_use]
+    pub(crate) fn corpse_removed(&self) -> bool {
+        self.dying
+            .is_some_and(|dying| dying.state().corpse_removed())
+    }
+
+    #[must_use]
+    pub(crate) fn entries(&self) -> PlayerEntries {
+        let mut entries = PlayerEntries {
+            pose: *self.pose,
+            air: self.air.copied().unwrap_or_default(),
+            living_flags: self.active_use.living_flags(),
+            ..PlayerEntries::default()
+        };
+        if self.shift.0 {
+            entries.shared_flags |= SHARED_FLAG_SHIFT;
+        }
+        if self.sprinting.is_sprinting() {
+            entries.shared_flags |= SHARED_FLAG_SPRINT;
+        }
+        if let Some(health) = self.health {
+            entries.health = health.state().health;
+            if self.dying.is_some_and(Dying::died) {
+                entries.pose = Pose::Dying;
+            }
+        }
+        entries
+    }
+}
 
 pub(crate) fn publish_pose(
     mut players: Populated<
-        (
-            &Owner,
-            &Pose,
-            &ShiftKey,
-            &PlayerSprinting,
-            Option<&Health>,
-            Option<&Air>,
-            Option<&Dying>,
-            &mut OwnPoseEntries,
-            Option<&Replicated>,
-        ),
+        (&Owner, PoseInputs, &mut OwnPoseEntries, Option<&Replicated>),
         PoseInputsChanged,
     >,
     mut writer: MessageWriter<OutboundPlayerPacket>,
     mut events: Option<ResMut<TileEvents>>,
 ) {
-    for (&Owner(session), &pose, &shift, &sprinting, health, air, dying, mut own, replicated) in
-        &mut players
-    {
-        let entries = pose_entries(pose, shift, sprinting, health, air, dying);
+    for (&Owner(session), inputs, mut own, replicated) in &mut players {
+        let entries = inputs.entries();
         let changed = entries.changed_from(&own.0);
         if changed.is_empty() {
             continue;
@@ -69,33 +101,4 @@ pub(crate) fn publish_pose(
         };
         send_own_entity_state(&mut writer, session, &packet, "pose entries");
     }
-}
-
-#[must_use]
-pub(crate) fn pose_entries(
-    pose: Pose,
-    shift: ShiftKey,
-    sprinting: PlayerSprinting,
-    health: Option<&Health>,
-    air: Option<&Air>,
-    dying: Option<&Dying>,
-) -> PlayerEntries {
-    let mut entries = PlayerEntries {
-        pose,
-        air: air.copied().unwrap_or_default(),
-        ..PlayerEntries::default()
-    };
-    if shift.0 {
-        entries.shared_flags |= SHARED_FLAG_SHIFT;
-    }
-    if sprinting.is_sprinting() {
-        entries.shared_flags |= SHARED_FLAG_SPRINT;
-    }
-    if let Some(health) = health {
-        entries.health = health.state().health;
-        if dying.is_some_and(Dying::died) {
-            entries.pose = Pose::Dying;
-        }
-    }
-    entries
 }

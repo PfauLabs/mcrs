@@ -4,6 +4,7 @@ use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_item_use::ActiveUse;
 use mcrs_minecraft_engine_player::{PlayerRespawned, PlayerTrackerPlugin};
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -37,6 +38,7 @@ fn spawn_player(app: &mut App, dimension: Entity, session: u64) -> Entity {
             Pose::Standing,
             ShiftKey::default(),
             PlayerSprinting::default(),
+            ActiveUse::default(),
         ))
         .id()
 }

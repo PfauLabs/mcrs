@@ -4,8 +4,6 @@ use bevy_ecs::prelude::{
     Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With,
 };
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
-use mcrs_minecraft_damage::Air;
-use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -16,10 +14,8 @@ use mcrs_minecraft_replication::{
     AttributeState, Listing, MobSignal, PlayerData, PlayerSpawn, Pose,
 };
 
-use crate::publish_pose::pose_entries;
-use mcrs_minecraft_engine_player_state::{
-    ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
-};
+use crate::publish_pose::PoseInputs;
+use mcrs_minecraft_engine_player_state::{ListedGameMode, player_network_id};
 use mcrs_minecraft_engine_shared::{
     GameProfile, HiddenPlayer, Replicated, TileEvents, UnlistedPlayer, Visibility,
 };
@@ -61,14 +57,7 @@ pub fn publish_player_tiles(
             Option<&GameProfile>,
             Option<&ListedGameMode>,
             Option<&Attributes>,
-            (
-                &mcrs_minecraft_pose::Pose,
-                &ShiftKey,
-                &PlayerSprinting,
-                Option<&Health>,
-                Option<&Air>,
-                Option<&Dying>,
-            ),
+            PoseInputs,
             Has<HiddenPlayer>,
             Has<UnlistedPlayer>,
         ),
@@ -85,7 +74,7 @@ pub fn publish_player_tiles(
         profile,
         game_mode,
         attributes,
-        (&body_pose, &shift, &sprinting, health, air, dying),
+        pose_inputs,
         hidden,
         unlisted,
     ) in &mut players
@@ -95,7 +84,7 @@ pub fn publish_player_tiles(
         }
         let tile = TileKey::at(transform.translation);
         let game_mode = game_mode.map(|mode| mode.0).unwrap_or_default();
-        let corpse_removed = dying.is_some_and(|dying| dying.state().corpse_removed());
+        let corpse_removed = pose_inputs.corpse_removed();
         let visibility = visibility(hidden || corpse_removed);
         let listing = listing(unlisted);
         let Some(mut replicated) = replicated else {
@@ -117,7 +106,7 @@ pub fn publish_player_tiles(
                         game_mode,
                         listing,
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
-                        entries: pose_entries(body_pose, shift, sprinting, health, air, dying),
+                        entries: pose_inputs.entries(),
                     })
                     .into(),
                 ),

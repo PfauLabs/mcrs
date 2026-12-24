@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol_field::Hand;
 use crate::item_use::UseItemState;
 
 const HELD_KEY_TICKS: u8 = 4;
+const MAX_CLICKS: u8 = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Step {
@@ -27,6 +28,13 @@ impl Step {
             Hand::Off => Self::OffItem,
         }
     }
+
+    pub(crate) const fn hand(self) -> Hand {
+        match self {
+            Self::MainTarget | Self::MainItem => Hand::Main,
+            Self::OffTarget | Self::OffItem => Hand::Off,
+        }
+    }
 }
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -36,6 +44,7 @@ pub(crate) struct Click {
     held: bool,
     checked: Option<Hand>,
     claimed: bool,
+    started_this_tick: u8,
 }
 
 impl Click {
@@ -53,6 +62,7 @@ impl Click {
             held: self.ticks_since_start == Some(HELD_KEY_TICKS),
             checked: None,
             claimed: false,
+            started_this_tick: self.started_this_tick.saturating_add(1),
         }
     }
 
@@ -61,6 +71,18 @@ impl Click {
         Self {
             checked: Some(hand),
             claimed,
+            ..self
+        }
+    }
+
+    pub(crate) const fn is_over_limit(self) -> bool {
+        self.started_this_tick > MAX_CLICKS
+    }
+
+    #[must_use]
+    pub(crate) const fn after_server_tick(self) -> Self {
+        Self {
+            started_this_tick: 0,
             ..self
         }
     }

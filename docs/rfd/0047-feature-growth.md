@@ -126,7 +126,7 @@ this plugin. RFD 43, step 6, moves the plugin to `vanilla_worldgen_features`.
 
 ### The item use path
 
-- `engine_block` turns the packet of a use on a block into the event `UseItemOnRequest`.
+- `engine_item_use` turns the packet of a use on a block into the event `UseItemOnRequest`.
 - `BlockPlacePlugin` of `vanilla_block_place` is a dimension plugin. Its observer handles the
   event when the packet arrives, reads the blocks through `WorldView`, and writes
   `BlockSetRequest` with a flag word.

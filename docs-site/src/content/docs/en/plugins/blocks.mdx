@@ -8,7 +8,8 @@ audience: [jvm, rust]
 stability: changing
 tracking: [70, 72, 77, 183, 186, 187, 189, 283, 785, 787, 917, 925]
 sources:
-  - crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_use/src/item_use.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_use/src/use_packets.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_break.rs
   - crates/engine/player/mcrs_minecraft_engine_player_state/src/player_dimensions.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_simulation.rs
@@ -42,7 +43,7 @@ sources:
   - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/swing.rs
   - pr:1064
-  - crates/engine/world/mcrs_minecraft_engine_block/src/lib.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/player_dimensions.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/lib.rs
   - crates/rules/world/mcrs_minecraft_simulation/src/shard.rs
   - docs/spec/block-connections.md
@@ -65,7 +66,9 @@ All the systems on this page run in the dimension worlds. A plugin gets there th
 
 When a client right-clicks a block face, the engine triggers the public event `UseItemOnRequest` on the player. It names the player entity, the hand, the clicked block, the face, the point of the click on the face and the sequence number of the client.[^pr770]
 
-<Example file="crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs" from="pub struct UseItemOnRequest {" title="The placement request" />
+To stop a placement, claim the click in an observer of `UseItemCheck`, as [Claim the use of an item, an entity or a block](/docs/en/plugins/players/#claim-the-use-of-an-item-an-entity-or-a-block) shows. The request then has the state `UseItemState::Claimed`: no block is placed, no item is taken, and the client still gets both blocks again and the acknowledgement. An observer of the request acts only when `state()` is `UseItemState::Open`.
+
+<Example file="crates/engine/player/mcrs_minecraft_engine_item_use/src/item_use.rs" from="pub struct UseItemOnRequest {" title="The placement request" />
 
 The event is a request and changes nothing by itself. `VanillaBlockPlacePlugin` handles it in two steps of one tick.
 
@@ -83,14 +86,12 @@ To place by your own rules, leave it out of the group with `disable::<VanillaBlo
 
 ### Reach follows the pose of the player
 
-The reach check is public, so your placement can use the same one as the vanilla placement and the break. `PlayerBody` comes from `mcrs_minecraft_engine_player`; the three functions below come from `mcrs_minecraft_engine_block`:
+The reach check is public, so your placement can use the same one as the vanilla placement and the break. The engine already tests the reach of each `UseItemOnRequest`: a click out of reach has the state `UseItemState::Refused(UseItemRefusal::Reach)`. For another check, take `PlayerBody` from `mcrs_minecraft_engine_player_state`:
 
 | Item | What it gives |
 |---|---|
 | `PlayerBody` | A query part with the `Pose` and the attributes of a player. The `dimensions()` of its item give the box and the eye height of the pose, scaled by the attribute `minecraft:scale`. |
-| `eye_position` | The position of the player plus the eye height, so a crouching player has a lower eye. |
-| `reach` | The attribute `minecraft:block_interaction_range` plus 1. A player without attributes gets the base value of the player type. |
-| `in_reach` | Whether the distance from the eye to the nearest point of the block cube is below the limit. |
+| `reaches_block` | A method of that item. It takes the position of the player and the block, and tells whether the distance from the eye to the nearest point of the block cube is below the attribute `minecraft:block_interaction_range` plus 1. A crouching player has a lower eye. |
 
 The vanilla placement also uses the box of the pose. A block cannot be placed where it would overlap the placer, another player who is not a spectator, or a mob.[^pr970]
 
@@ -147,7 +148,7 @@ A plugin cannot give one kind of block its own behaviour either. A dimension wor
 
 Next: [Add a command](/docs/en/plugins/commands/).
 
-[^pr770]: <Status pr={770} state="works" /> Adds block placing, the public event `UseItemOnRequest` and the public reach functions.
+[^pr770]: <Status pr={770} state="works" /> Adds block placing, the public event `UseItemOnRequest` and the public reach check.
 [^pr970]: <Status pr={970} state="works" /> Tracks the pose of each player on the server, and the box and the eye height follow it.
 [^pr768]: <Status pr={768} state="works" /> Drops the items of the block loot tables when a block breaks.
 [^pr774]: <Status pr={774} state="works" /> Removes a block that loses its support, with its drops.

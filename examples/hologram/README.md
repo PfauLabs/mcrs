@@ -23,4 +23,4 @@ The player joins at the spawn point and sees:
 `src/hologram_plugin.rs` spawns each entity from components, changes a value with `insert`,
 adds one entry of its own with `EntryValue`, and logs when somebody else removes an entity,
 for example with `/kill`. `src/clicks.rs` claims the click on the interaction, puts the held item on a
-cooldown and logs a click on the pig. Each dimension world gets the same entities.
+cooldown, logs a click on the pig, and holds a bow that is drawn until its release or its cancel. Each dimension world gets the same entities.

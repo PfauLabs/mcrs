@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_player_holders::HeldSlotResend;
 
-use crate::apply_view_change::apply_view_change;
+use crate::apply_view_change::{apply_view_change, resend_slot};
 use crate::close_menu_sync::close_menu_sync;
 use crate::open_menu_sync::open_menu_sync;
 use crate::send_full_state::{FullSends, any_full_send, send_full_state};
@@ -63,6 +63,7 @@ impl Plugin for InventorySyncPlugin {
             )
             .add_observer(open_menu_sync)
             .add_observer(close_menu_sync)
-            .add_observer(apply_view_change);
+            .add_observer(apply_view_change)
+            .add_observer(resend_slot);
     }
 }

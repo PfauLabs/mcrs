@@ -20,12 +20,12 @@ mcrs_minecraft_block_behaviour.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block.workspace = true
-mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_item_use.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }

@@ -1,20 +1,24 @@
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
 use bevy_math::{DVec3, IVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::SupportAndConnections;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_engine_block::BlockRules;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
-use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
+use mcrs_minecraft_engine_item_use::UseItemCheck;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
@@ -440,6 +444,64 @@ fn plc_sup_001_a_poppy_is_placed_only_where_it_can_stay() {
     assert_eq!(placed.watcher, [format!("block_update 65 {poppy}")]);
 }
 
+fn itu_evt_004_a_claim_of_the_main_hand_keeps_the_block_of_the_off_hand() {
+    let off = usize::from(OFF_HAND);
+    for (claims, left) in [(false, 4), (true, 5)] {
+        let mut app = placing_app_with(test_item_table());
+        app.add_dimension_plugin(move |app: &mut App| {
+            app.add_observer(move |mut check: On<UseItemCheck>| {
+                if claims && check.request().hand == Hand::Main {
+                    assert!(check.event_mut().claim());
+                }
+            });
+        });
+        let (mut server, placer, ground) = placer_in(app, on_the_ground);
+        server.set_game_mode(placer.player, GameMode::Survival);
+        let stone = stone(&mut server).number();
+        let dirt = server
+            .world()
+            .resource::<Blocks>()
+            .default_state_of(Block::Dirt.id())
+            .number();
+        let world = server.world();
+        let mut slots = vec![None; world.get::<Slots>(placer.player).unwrap().len()];
+        for (slot, item, count) in [(0, Item::Stick, 1), (off, Item::Dirt, 5)] {
+            let count = Count::new(count).unwrap();
+            slots[slot] = Some(ItemStack::new(Kind(item.id().number()), count));
+        }
+        world.commands().entity(placer.player).load_inventory(slots);
+        world.flush();
+        server.queue(placer.anchor, &use_on(ground, Direction::Up, 1));
+
+        let answer = send(
+            &mut server,
+            &placer,
+            &ServerboundUseItemOn {
+                hand: Hand::Off,
+                ..use_on(ground, Direction::Up, 2)
+            },
+        );
+
+        let placed = if claims { 0 } else { dirt };
+        let refresh = |target: u16| {
+            [
+                format!("block_update 64 {stone}"),
+                format!("block_update 65 {target}"),
+            ]
+        };
+        assert!(
+            answer.placer.ends_with(&[String::from("ack 2")]),
+            "{claims}: {:?}",
+            answer.placer
+        );
+        assert_eq!(answer.placer[..2], refresh(placed), "{claims}");
+        assert_eq!(answer.placer[2..4], refresh(placed), "{claims}");
+        let world = server.world();
+        let held = world.get::<Slots>(placer.player).unwrap().get(off).unwrap();
+        assert_eq!(world.get::<Count>(held).copied(), Count::new(left));
+    }
+}
+
 fn plc_rep_001_a_server_without_the_placement_plugin_places_nothing() {
     let mut app = host_app::make_host_app();
     app.insert_resource(stone_items());
@@ -497,6 +559,10 @@ fn placement_answers() {
     run_case(
         &mut failed,
         plc_sup_001_a_poppy_is_placed_only_where_it_can_stay,
+    );
+    run_case(
+        &mut failed,
+        itu_evt_004_a_claim_of_the_main_hand_keeps_the_block_of_the_off_hand,
     );
     run_case(
         &mut failed,

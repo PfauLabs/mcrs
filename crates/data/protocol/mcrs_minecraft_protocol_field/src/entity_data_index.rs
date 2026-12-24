@@ -62,6 +62,8 @@ pub const ARMOR_STAND_FLAG_MARKER: u8 = 1 << 4;
 
 pub const SHARED_FLAG_SHIFT: u8 = 1 << 1;
 pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
+pub const LIVING_FLAG_USING_ITEM: u8 = 1;
+pub const LIVING_FLAG_OFF_HAND: u8 = 1 << 1;
 pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;
 pub const SHARED_FLAG_GLOWING: u8 = 1 << 6;
 

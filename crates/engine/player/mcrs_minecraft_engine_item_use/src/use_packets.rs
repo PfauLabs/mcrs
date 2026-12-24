@@ -4,7 +4,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::{QueryData, With, Without};
 use bevy_ecs::system::{Commands, Query, Res, SystemParam};
 use bevy_ecs::world::World;
-use glam::DVec3;
+use glam::{DVec3, Vec3};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
@@ -16,19 +16,24 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundInteract, ServerboundUseItem, ServerboundUseItemOn,
 };
 
+use crate::active_use::{ActiveUse, ItemInUse};
 use crate::click::{Click, Step};
+use crate::correction::Correction;
+use crate::end_use::cancelled;
+use crate::hand_slot::hand_stack;
 use crate::item_cooldowns::ItemCooldowns;
 use crate::item_use::{
-    ItemUse, UseEntityRequest, UseItemCheck, UseItemRefusal, UseItemRequest, UseItemState,
-    UsedEntity,
+    Claim, ItemUse, UseEntityRequest, UseItemCheck, UseItemOnRequest, UseItemRefusal,
+    UseItemRequest, UseItemState, UseTarget, UsedBlock, UsedEntity,
 };
 
+const LOWEST_CURSOR: f32 = -0.5;
+const HIGHEST_CURSOR: f32 = 1.5;
 const REACH_MARGIN: f64 = 3.0;
 
 #[derive(QueryData)]
@@ -43,15 +48,7 @@ pub(crate) struct User {
 
 impl UserItem<'_, '_> {
     fn stack(&self, hand: Hand) -> Option<Entity> {
-        let slot = match hand {
-            Hand::Main => u16::from(self.selected.map_or(0, |selected| selected.0)),
-            Hand::Off => OFF_HAND,
-        };
-        self.slots?.get(usize::from(slot))
-    }
-
-    fn uses(&self, hand: Hand) -> bool {
-        hand == Hand::Main || self.stack(hand).is_some()
+        hand_stack(self.slots, self.selected, hand)
     }
 
     fn reaches(&self, target: &EntityTarget, point: DVec3) -> bool {
@@ -80,7 +77,11 @@ pub(crate) struct Users<'w, 's> {
 }
 
 impl Users<'_, '_> {
-    fn refusal(&self, user: &UserItem<'_, '_>, hand: Hand) -> Option<UseItemRefusal> {
+    fn refusal(&self, user: &UserItem<'_, '_>, step: Step) -> Option<UseItemRefusal> {
+        let hand = step.hand();
+        if step != Step::MainTarget && user.stack(hand).is_none() {
+            return Some(UseItemRefusal::EmptyHand);
+        }
         if user.mode.is_some_and(|mode| mode.0 == GameMode::Spectator) {
             return Some(UseItemRefusal::Spectator);
         }
@@ -102,7 +103,7 @@ pub(crate) fn on_interact(
         return;
     };
     let (entity, hand) = (received.entity, packet.hand);
-    let Some(user) = users.users.get(entity).ok().filter(|user| user.uses(hand)) else {
+    let Ok(user) = users.users.get(entity) else {
         return;
     };
     let Some(target) = targets.with_id(packet.entity_id.0) else {
@@ -112,21 +113,24 @@ pub(crate) fn on_interact(
         entity: target.hit.entity,
         point: target.hit.position + packet.location.0,
     };
-    let refusal = users.refusal(&user, hand).or_else(|| {
-        if !target.alive || target.spectator || used.entity == entity {
-            return Some(UseItemRefusal::Target);
-        }
-        (!user.reaches(&target, used.point)).then_some(UseItemRefusal::Reach)
-    });
+    let step = Step::target(hand);
+    let refusal = if !target.alive || target.spectator || used.entity == entity {
+        Some(UseItemRefusal::Target)
+    } else if user.reaches(&target, used.point) {
+        users.refusal(&user, step)
+    } else {
+        Some(UseItemRefusal::Reach)
+    };
     let item_use = ItemUse {
         entity,
         hand,
-        target: Some(used),
+        stack: user.stack(hand),
+        target: Some(UseTarget::Entity(used)),
         rotation: user.transform.rotation,
         held: false,
     };
     commands.queue(move |world: &mut World| {
-        let settled = settle(world, Step::target(hand), item_use, refusal);
+        let settled = settle(world, step, item_use, refusal);
         world.trigger(UseEntityRequest {
             entity,
             hand,
@@ -150,20 +154,24 @@ pub(crate) fn on_use_item(
         return;
     };
     let look = packet.look;
-    let refusal = if look.yaw.is_finite() && look.pitch.is_finite() {
-        users.refusal(&user, hand)
+    let step = Step::item(hand);
+    let refusal = if sequence.0 < 0 {
+        Some(UseItemRefusal::Sequence)
+    } else if look.yaw.is_finite() && look.pitch.is_finite() {
+        users.refusal(&user, step)
     } else {
         Some(UseItemRefusal::Look)
     };
     let item_use = ItemUse {
         entity,
         hand,
+        stack: user.stack(hand),
         target: None,
         rotation: Rotation::new(look.yaw, look.pitch),
         held: false,
     };
     commands.queue(move |world: &mut World| {
-        let settled = settle(world, Step::item(hand), item_use, refusal);
+        let settled = settle(world, step, item_use, refusal);
         let request = UseItemRequest {
             entity,
             hand,
@@ -179,14 +187,61 @@ pub(crate) fn on_use_item(
 
 pub(crate) fn on_use_item_on(
     received: On<Received<ServerboundUseItemOn>>,
-    mut clicks: Query<&mut Click>,
+    users: Users,
+    mut commands: Commands,
 ) {
-    if let Some(packet) = received.packet()
-        && let Ok(mut click) = clicks.get_mut(received.entity)
+    let Some(packet) = received.packet() else {
+        return;
+    };
+    let (entity, hand, sequence) = (received.entity, packet.hand, packet.sequence);
+    let Ok(user) = users.users.get(entity) else {
+        return;
+    };
+    let target = UsedBlock {
+        pos: packet.block_pos,
+        face: packet.face,
+        cursor: Vec3::new(packet.cursor_x, packet.cursor_y, packet.cursor_z),
+    };
+    let step = Step::target(hand);
+    let refusal = if sequence.0 < 0 {
+        Some(UseItemRefusal::Sequence)
+    } else if cursor_in_range(target.cursor)
+        && user
+            .body
+            .reaches_block(user.transform.translation, target.pos)
     {
-        let next = click.with_step(Step::target(packet.hand));
-        click.set_if_neq(next);
-    }
+        users.refusal(&user, step)
+    } else {
+        Some(UseItemRefusal::Reach)
+    };
+    let item_use = ItemUse {
+        entity,
+        hand,
+        stack: user.stack(hand),
+        target: Some(UseTarget::Block(target)),
+        rotation: user.transform.rotation,
+        held: false,
+    };
+    commands.queue(move |world: &mut World| {
+        let settled = settle(world, step, item_use, refusal);
+        let request = UseItemOnRequest {
+            entity,
+            hand,
+            target,
+            held: settled.held,
+            sequence,
+            state: settled.state,
+        };
+        world.write_message(request);
+        world.trigger(request);
+    });
+}
+
+fn cursor_in_range(cursor: Vec3) -> bool {
+    cursor
+        .to_array()
+        .iter()
+        .all(|value| (LOWEST_CURSOR..=HIGHEST_CURSOR).contains(value))
 }
 
 pub(crate) fn on_client_tick_end(
@@ -212,9 +267,14 @@ fn settle(
     item_use: ItemUse,
     refusal: Option<UseItemRefusal>,
 ) -> Settled {
-    let previous = world.get::<Click>(item_use.entity).copied();
+    let ItemUse { entity, hand, .. } = item_use;
+    let previous = world.get::<Click>(entity).copied();
     let mut click = previous.unwrap_or_default().with_step(step);
-    let state = match (refusal, click.answer(item_use.hand)) {
+    let refusal = click
+        .is_over_limit()
+        .then_some(UseItemRefusal::Rate)
+        .or(refusal);
+    let state = match (refusal, click.answer(hand)) {
         (Some(refusal), _) => UseItemState::Refused(refusal),
         (None, Some(answer)) => answer,
         (None, None) => {
@@ -224,19 +284,54 @@ fn settle(
             });
             world.trigger_ref(&mut check);
             world.flush();
-            click = click.with_check(item_use.hand, check.is_claimed());
-            if check.is_claimed() {
+            let claim = check.claimed();
+            click = click.with_check(hand, claim.is_some());
+            if let Some(Claim::Lasting(stack)) = claim {
+                start(world, entity, hand, stack);
+            }
+            if claim.is_some() {
                 UseItemState::Claimed
             } else {
                 UseItemState::Open
             }
         }
     };
-    if let Some(mut current) = world.get_mut::<Click>(item_use.entity) {
+    if let Some(mut current) = world.get_mut::<Click>(entity) {
         current.set_if_neq(click);
+    }
+    if is_mispredicted(world, entity, hand, state) {
+        world.trigger(Correction { entity, hand });
     }
     Settled {
         state,
         held: click.is_held(),
+    }
+}
+
+fn start(world: &mut World, entity: Entity, hand: Hand, stack: Entity) {
+    let now = *world.resource::<BirthClock>();
+    let Some(mut active) = world.get_mut::<ActiveUse>(entity) else {
+        return;
+    };
+    let last = active.get();
+    active.set_if_neq(ActiveUse::new(ItemInUse {
+        hand,
+        stack,
+        start: now.0,
+    }));
+    if let Some(last) = last {
+        world.trigger(cancelled(entity, last, now));
+        world.flush();
+    }
+}
+
+fn is_mispredicted(world: &World, entity: Entity, hand: Hand, state: UseItemState) -> bool {
+    match state {
+        UseItemState::Open | UseItemState::Refused(UseItemRefusal::EmptyHand) => false,
+        UseItemState::Refused(_) => true,
+        UseItemState::Claimed => world
+            .get::<ActiveUse>(entity)
+            .and_then(ActiveUse::get)
+            .is_none_or(|item| item.hand != hand),
     }
 }

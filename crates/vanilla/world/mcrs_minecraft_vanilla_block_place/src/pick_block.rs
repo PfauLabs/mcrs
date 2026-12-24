@@ -4,11 +4,8 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_block::in_reach;
-use mcrs_minecraft_engine_block::reach;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_game_mode::GameMode;
@@ -57,10 +54,7 @@ pub(crate) fn pick_block(
     if mode.0 == GameMode::Spectator {
         return;
     }
-    let eye = body.dimensions().eye(transform.translation);
-    if !reach(body.attributes.map(Attributes::instances))
-        .is_some_and(|limit| in_reach(eye, request.pos, limit))
-    {
+    if !body.reaches_block(transform.translation, request.pos) {
         return;
     }
     let Some(state) = world

@@ -12,9 +12,7 @@ use mcrs_minecraft_block_behaviour::{PlaceRequest, WriteId, WriteResult};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_block::{
-    BlockSimulationSet, PendingBlocks, UseItemOnRequest, block_state, in_reach, reach,
-};
+use mcrs_minecraft_engine_block::{BlockSimulationSet, PendingBlocks, block_state};
 use mcrs_minecraft_engine_block_update::{
     BlockPlaceRequest, BlockSetRequest, BlockWriteOutcome, WriteAnswerSet, WriteIds,
 };
@@ -25,7 +23,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::{
     HolderCommandsExt, StackCommandsExt, Stacks, capacity, spawn_stack,
 };
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_item_use::{UseItemOnRequest, UseItemRefusal, UseItemState, UsedBlock};
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_state::{PlayerBody, ShiftKey};
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
@@ -92,8 +90,6 @@ const OPERATOR_BLOCKS: [Block; 7] = [
     Block::TestInstanceBlock,
 ];
 const OPERATOR_LEVEL: u8 = 2;
-const LOWEST_CURSOR: f32 = -0.5;
-const HIGHEST_CURSOR: f32 = 1.5;
 
 type PlacerItem<'a> = (
     &'a Owner,
@@ -164,7 +160,8 @@ fn request_placement(
         return;
     };
     let request = requested.event();
-    if request.sequence.0 < 0 {
+    let state = request.state();
+    if request.sequence.0 < 0 || state == UseItemState::Refused(UseItemRefusal::Reach) {
         return;
     }
     let Ok((
@@ -184,15 +181,12 @@ fn request_placement(
         return;
     };
     let session = owner.0;
-    let clicked = request.block_pos;
+    let UsedBlock {
+        pos: clicked,
+        face,
+        cursor,
+    } = request.target;
     let dimensions = body.dimensions();
-    let eye = dimensions.eye(transform.translation);
-    let limit = reach(body.attributes.map(Attributes::instances));
-    if !limit.is_some_and(|limit| in_reach(eye, clicked, limit))
-        || !cursor_in_range(request.cursor.to_array())
-    {
-        return;
-    }
     let Some(view) = world.get(dimension.0) else {
         return;
     };
@@ -208,7 +202,7 @@ fn request_placement(
         return;
     }
     let void_air = definitions.default_state_of(Block::VoidAir.id());
-    let adjacent = clicked + request.face.normal();
+    let adjacent = clicked + face.normal();
     let slot = match request.hand {
         Hand::Main => selected.map(|selected| u16::from(selected.0)),
         Hand::Off => Some(OFF_HAND),
@@ -247,7 +241,9 @@ fn request_placement(
         can_place_on && placer.allows(block)
     };
     let accepted = held
-        .filter(|&(stack, ref item)| !teleporting && passes(stack, item.block))
+        .filter(|&(stack, ref item)| {
+            state == UseItemState::Open && !teleporting && passes(stack, item.block)
+        })
         .zip(slot);
     let taken = accepted.map(|((stack, item), slot)| {
         let consumes = mode.0 != GameMode::Creative;
@@ -261,8 +257,8 @@ fn request_placement(
             dimension: dimension.0,
             request: PlaceRequest {
                 clicked,
-                face: request.face,
-                cursor: request.cursor.to_array(),
+                face,
+                cursor: cursor.to_array(),
                 yaw: transform.rotation.yaw(),
                 pitch: transform.rotation.pitch(),
                 sneaking: shift.is_some_and(|shift| shift.0),
@@ -286,12 +282,14 @@ fn request_placement(
     answers.0.push(Answer {
         session,
         dimension: dimension.0,
-        face: request.face,
+        face,
         clicked,
         adjacent,
         heights,
         void_air,
-        limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, heights),
+        limit_message: state != UseItemState::Claimed
+            && (holds_block || ignites)
+            && at_limit(face, clicked.y, heights),
         taken,
         result: None,
     });
@@ -485,12 +483,6 @@ fn at_limit(face: Direction, y: i32, (lowest, highest): (i32, i32)) -> bool {
         Direction::Down => y <= lowest,
         _ => false,
     }
-}
-
-fn cursor_in_range(cursor: [f32; 3]) -> bool {
-    cursor
-        .iter()
-        .all(|value| (LOWEST_CURSOR..=HIGHEST_CURSOR).contains(value))
 }
 
 struct BlockItem {

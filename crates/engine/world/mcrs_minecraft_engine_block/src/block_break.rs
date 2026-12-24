@@ -2,15 +2,13 @@ use crate::break_session::{ActiveDig, BreakSession, Crack, DelayedBreak};
 use crate::dig_rate::{dig_rate, harvests};
 use crate::diggers::Diggers;
 use crate::pending_writes::BlockWrites;
-use crate::use_item_on_request::UseItemOnRequest;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::{Message, MessageReader, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
-use bevy_math::{DVec3, IVec3};
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use bevy_math::IVec3;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks, FluidState};
 use mcrs_minecraft_block_break::{Dig, Finish};
@@ -24,17 +22,14 @@ use mcrs_minecraft_engine_bus::{
 };
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_item_use::{UseItemOnRequest, UseItemRequest};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player::UseItemRequest;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{DimensionView, WorldView};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -106,26 +101,6 @@ pub(crate) fn send_acks(
             .drain()
             .map(|(session, sequence)| BlockActionAck { session, sequence }),
     );
-}
-
-#[must_use]
-pub fn reach(attributes: Option<&AttributeInstances>) -> Option<f64> {
-    let range = match attributes {
-        Some(attributes) => attributes.value(Attribute::BlockInteractionRange)?,
-        None => {
-            AttributeInstances::new(mcrs_minecraft_entity::attribute_bases(EntityType::Player)?)
-                .value(Attribute::BlockInteractionRange)?
-        }
-    };
-    Some(range + 1.0)
-}
-
-pub fn in_reach(eye: DVec3, block: BlockPos, limit: f64) -> bool {
-    let min = block.as_dvec3();
-    let max = min + DVec3::ONE;
-    let nearest = eye.clamp(min, max);
-
-    eye.distance_squared(nearest) < limit * limit
 }
 
 pub(crate) fn observed(
@@ -366,9 +341,7 @@ pub(crate) fn break_requested_block(
     };
     let pos = request.block_pos;
     let dimensions = body.dimensions();
-    let eye = dimensions.eye(transform.translation);
-    let limit = reach(body.attributes.map(Attributes::instances));
-    if !limit.is_some_and(|limit| in_reach(eye, pos, limit)) {
+    if !body.reaches_block(transform.translation, pos) {
         let aborts = request.action == PlayerAction::AbortDestroyBlock;
         if mode.0 == GameMode::Survival && aborts && digging.dig.is_some() {
             remove_cracks(&mut changes, session, digging.dig.take(), pos);
@@ -422,7 +395,7 @@ pub(crate) fn break_requested_block(
                 &definitions,
                 &view,
                 old_state,
-                eye,
+                dimensions.eye(transform.translation),
                 dimensions.width,
                 on_ground,
             );
@@ -522,73 +495,5 @@ pub(crate) fn handle_player_action(
         };
         writer.write(request);
         commands.trigger(request);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-
-    use super::*;
-
-    const CREATIVE_LIMIT: f64 = 6.0;
-
-    struct ReachCase {
-        name: &'static str,
-        block: BlockPos,
-        eye: DVec3,
-        in_reach: bool,
-    }
-
-    #[test]
-    fn brk_rch_001_the_reach_is_measured_to_the_nearest_point_of_the_cube() {
-        let origin = BlockPos::new(0, 0, 0);
-        let east = BlockPos::new(10, 0, 0);
-        let cases = [
-            ReachCase {
-                name: "a gap of 5.99 to the side",
-                block: east,
-                eye: DVec3::new(10.0 - 5.99, 0.5, 0.5),
-                in_reach: true,
-            },
-            ReachCase {
-                name: "a gap of 6 to the side",
-                block: east,
-                eye: DVec3::new(10.0 - 6.0, 0.5, 0.5),
-                in_reach: false,
-            },
-            ReachCase {
-                name: "a gap of 5.95 above the top",
-                block: origin,
-                eye: DVec3::new(0.5, 1.0 + 5.95, 0.5),
-                in_reach: true,
-            },
-            ReachCase {
-                name: "a gap of 6.05 above the top",
-                block: origin,
-                eye: DVec3::new(0.5, 1.0 + 6.05, 0.5),
-                in_reach: false,
-            },
-            ReachCase {
-                name: "a diagonal of 4 to the corner",
-                block: origin,
-                eye: DVec3::new(-4.0, 0.5, -4.0),
-                in_reach: true,
-            },
-            ReachCase {
-                name: "a diagonal of 4.3 to the corner",
-                block: origin,
-                eye: DVec3::new(-4.3, 0.5, -4.3),
-                in_reach: false,
-            },
-        ];
-
-        for case in cases {
-            assert_eq!(
-                in_reach(case.eye, case.block, CREATIVE_LIMIT),
-                case.in_reach,
-                "{}",
-                case.name
-            );
-        }
     }
 }

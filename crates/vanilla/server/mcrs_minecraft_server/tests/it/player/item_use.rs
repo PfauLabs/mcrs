@@ -1,33 +1,45 @@
 use bevy_app::{App, Last};
+use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Direction, Look};
+use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_entity::{
+    ChangeDimensionRequest, DimensionChangeCause, Rotation, Transform,
+};
 use mcrs_minecraft_engine_entity_data::{InteractionHeight, InteractionWidth};
 use mcrs_minecraft_engine_entity_motion::still_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_item::{HolderCommandsExt, Stacks};
-use mcrs_minecraft_engine_player::{
-    ItemCooldowns, UseEntityRequest, UseItemCheck, UseItemRefusal, UseItemRequest, UseItemState,
-    UsedEntity,
+use mcrs_minecraft_engine_item_use::{
+    ActiveUse, ItemCooldowns, ItemUseCancelled, ItemUseReleased, UseEntityRequest, UseItemCheck,
+    UseItemOnRequest, UseItemRefusal, UseItemRequest, UseItemState, UseTarget, UsedEntity,
 };
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::install_item_table;
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::Interaction;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_inventory_player::OFF_HAND;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundClientTickEnd, ServerboundInteract, ServerboundPlayerLoaded, ServerboundUseItem,
-    ServerboundUseItemOn,
+    ServerboundClientTickEnd, ServerboundInteract, ServerboundPlayerAction,
+    ServerboundPlayerLoaded, ServerboundSetCarriedItem, ServerboundUseItem, ServerboundUseItemOn,
 };
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_replication::wire_id;
@@ -39,9 +51,11 @@ use mcrs_voxel::BlockPos;
 
 use super::swing::saved_stack;
 use crate::command::commands::load_stone_column;
-use crate::host_app::{self, PlayServer};
+use crate::host_app::{self, PlayServer, own_body, replicated, sent_to};
 use crate::support::{Captured, Out, capture, ticks};
 
+const BLOCK: BlockPos = BlockPos::new(8, 63, 8);
+const EMPTY: UseItemState = UseItemState::Refused(UseItemRefusal::EmptyHand);
 const ALICE: Uuid = Uuid::from_u128(111);
 const BOB: Uuid = Uuid::from_u128(222);
 const MAIN: Hand = Hand::Main;
@@ -49,6 +63,8 @@ const OFF: Hand = Hand::Off;
 const OPEN: UseItemState = UseItemState::Open;
 const CLAIMED: UseItemState = UseItemState::Claimed;
 const STICK: &str = r#"{id:"minecraft:stick"}"#;
+const FIVE_STICKS: &str = r#"{id:"minecraft:stick",count:5}"#;
+const STONE: &str = r#"{id:"minecraft:stone"}"#;
 const GROUPED_STICK: &str = r#"{id:"minecraft:stick",components:{"minecraft:use_cooldown":{seconds:1.0f,cooldown_group:"test:wand"}}}"#;
 const GROUPED_STONE: &str = r#"{id:"minecraft:stone",components:{"minecraft:use_cooldown":{seconds:1.0f,cooldown_group:"test:wand"}}}"#;
 
@@ -56,11 +72,20 @@ const GROUPED_STONE: &str = r#"{id:"minecraft:stone",components:{"minecraft:use_
 enum Seen {
     Check {
         hand: Hand,
-        target: Option<Entity>,
+        target: Option<Clicked>,
         held: bool,
     },
     Entity(Hand, UseItemState),
+    Block(Hand, UseItemState),
     Item(Hand, UseItemState),
+    Released(Hand, u64),
+    Cancelled(Hand, u64),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Clicked {
+    Entity(Entity),
+    Block(BlockPos),
 }
 
 #[derive(Resource, Default)]
@@ -70,22 +95,53 @@ struct Log {
     looks: Vec<Rotation>,
 }
 
-#[derive(Resource, Default)]
-struct ClaimedHand(Option<Hand>);
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
+enum Plan {
+    #[default]
+    Watch,
+    Claim(Hand),
+    Start(Hand),
+}
 
-fn see_check(mut check: On<UseItemCheck>, claimed: Res<ClaimedHand>, mut log: ResMut<Log>) {
+fn see_check(mut check: On<UseItemCheck>, plan: Res<Plan>, mut log: ResMut<Log>) {
     let request = *check.request();
+    let target = request.target.map(|target| match target {
+        UseTarget::Entity(target) => {
+            log.points.push(target);
+            Clicked::Entity(target.entity)
+        }
+        UseTarget::Block(target) => Clicked::Block(target.pos),
+    });
     log.seen.push(Seen::Check {
         hand: request.hand,
-        target: request.target.map(|target| target.entity),
+        target,
         held: request.held,
     });
-    log.points.extend(request.target);
     log.looks.push(request.rotation);
-    if claimed.0 == Some(request.hand) {
-        assert!(check.event_mut().claim(), "the first claim succeeds");
+    let answered = match *plan {
+        Plan::Claim(hand) if hand == request.hand => check.event_mut().claim(),
+        Plan::Start(hand) if hand == request.hand => {
+            check.event_mut().start() == request.stack.is_some()
+        }
+        _ => return,
+    };
+    assert!(answered, "the first answer succeeds");
+    if request.stack.is_some() {
         assert!(!check.event_mut().claim(), "the second claim fails");
+        assert!(!check.event_mut().start(), "a start after a claim fails");
     }
+}
+
+fn see_block(request: On<UseItemOnRequest>, mut log: ResMut<Log>) {
+    log.seen.push(Seen::Block(request.hand, request.state()));
+}
+
+fn see_release(release: On<ItemUseReleased>, mut log: ResMut<Log>) {
+    log.seen.push(Seen::Released(release.hand, release.ticks));
+}
+
+fn see_cancel(cancel: On<ItemUseCancelled>, mut log: ResMut<Log>) {
+    log.seen.push(Seen::Cancelled(cancel.hand, cancel.ticks));
 }
 
 fn see_entity(request: On<UseEntityRequest>, mut log: ResMut<Log>) {
@@ -98,11 +154,14 @@ fn see_item(request: On<UseItemRequest>, mut log: ResMut<Log>) {
 
 fn recorder(app: &mut App) {
     app.init_resource::<Log>()
-        .init_resource::<ClaimedHand>()
+        .init_resource::<Plan>()
         .init_resource::<Captured>()
         .add_observer(see_check)
         .add_observer(see_entity)
+        .add_observer(see_block)
         .add_observer(see_item)
+        .add_observer(see_release)
+        .add_observer(see_cancel)
         .add_systems(Last, capture);
 }
 
@@ -112,8 +171,10 @@ enum Sent {
     UseItem(Hand),
     UseItemOn(Hand),
     TickEnd,
+    Action(PlayerAction),
+    Select(u8),
 }
-use Sent::{Interact as I, TickEnd, UseItem as U, UseItemOn as B};
+use Sent::{Action, Interact as I, Select, TickEnd, UseItem as U, UseItemOn as B};
 
 struct Scene {
     server: PlayServer,
@@ -136,7 +197,11 @@ impl Scene {
             InventoryPersistencePlugin,
         ));
         app.add_dimension_plugin(recorder);
-        let mut server = PlayServer::start(app, &[], 0);
+        let dimensions = [
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ];
+        let mut server = PlayServer::start_in(app, &dimensions, &[], 0);
         load_stone_column(&mut server);
         let (alice, _) = server.join(ALICE, "Alice");
         let (bob, _) = server.join(BOB, "Bob");
@@ -175,6 +240,7 @@ impl Scene {
             ))
             .id();
         let _ = self.server.ticks_all(2);
+        self.server.world().resource_mut::<Captured>().0.clear();
         entity
     }
 
@@ -210,6 +276,10 @@ impl Scene {
         );
     }
 
+    fn plan(&mut self, plan: Plan) {
+        *self.server.world().resource_mut::<Plan>() = plan;
+    }
+
     fn use_item(&mut self, hand: Hand, sequence: i32, look: Look) {
         self.server.queue(
             self.alice,
@@ -232,7 +302,7 @@ impl Scene {
                     self.alice,
                     &ServerboundUseItemOn {
                         hand,
-                        block_pos: BlockPos::new(8, 63, 8),
+                        block_pos: BLOCK,
                         face: Direction::Up,
                         cursor_x: 0.5,
                         cursor_y: 1.0,
@@ -243,6 +313,21 @@ impl Scene {
                     },
                 ),
                 Sent::TickEnd => self.server.queue(self.alice, &ServerboundClientTickEnd),
+                Sent::Action(action) => self.server.queue(
+                    self.alice,
+                    &ServerboundPlayerAction {
+                        action,
+                        pos: BlockPos::new(0, 0, 0),
+                        direction: Direction::Down,
+                        sequence: VarInt(0),
+                    },
+                ),
+                Sent::Select(slot) => self.server.queue(
+                    self.alice,
+                    &ServerboundSetCarriedItem {
+                        slot: u16::from(slot),
+                    },
+                ),
             }
         }
     }
@@ -252,15 +337,59 @@ impl Scene {
             self.server.queue(self.alice, &ServerboundClientTickEnd);
         }
         let _ = self.server.ticks_all(1);
-        std::mem::take(&mut self.server.world().resource_mut::<Log>().seen)
+        self.take_seen()
     }
 
     fn check(&self, hand: Hand, on_target: bool) -> Seen {
         Seen::Check {
             hand,
-            target: on_target.then_some(self.target),
+            target: on_target.then_some(Clicked::Entity(self.target)),
             held: false,
         }
+    }
+
+    fn take_seen(&mut self) -> Vec<Seen> {
+        std::mem::take(&mut self.server.world().resource_mut::<Log>().seen)
+    }
+
+    fn end(&mut self, end: End) {
+        let player = self.player;
+        let dim = self.server.dim;
+        match end {
+            End::Send(packets) => self.send(packets),
+            End::Replace => self.hold(Some(STICK), None),
+            End::Spend => {
+                let world = self.server.world();
+                let stack = world.get::<Slots>(player).unwrap().get(0).unwrap();
+                world.entity_mut(stack).insert(Count::new(4).unwrap());
+            }
+            End::Finish => {
+                let mut active = self.server.world().get_mut::<ActiveUse>(player).unwrap();
+                assert!(active.finish().is_some());
+            }
+            End::Die => host_app::set_health(self.server.world(), player, 0.0),
+            End::Leave => {
+                let session = self.server.session_of(self.alice).unwrap();
+                self.server
+                    .submit_to(dim, ToDim::Despawn(InboundPlayerDespawn { session }));
+            }
+            End::ChangeDimension => {
+                let world = self.server.world();
+                let transform = *world.get::<Transform>(player).unwrap();
+                world
+                    .resource_mut::<Messages<ChangeDimensionRequest>>()
+                    .write(ChangeDimensionRequest {
+                        player,
+                        to: "minecraft:the_end".parse().unwrap(),
+                        transform,
+                        cause: DimensionChangeCause::Travel,
+                    });
+            }
+        }
+    }
+
+    fn outputs(&mut self) -> Vec<Out> {
+        ticks(&mut self.server, 2)
     }
 }
 
@@ -282,12 +411,22 @@ fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() 
     };
     let on = |hand| scene.check(hand, true);
     let off = |hand| scene.check(hand, false);
+    let on_block = |hand| Seen::Check {
+        hand,
+        target: Some(Clicked::Block(BLOCK)),
+        held: false,
+    };
     let rows = [
         (
             "an entity",
             main_only(),
             vec![I(MAIN), U(MAIN), I(OFF)],
-            vec![on(MAIN), Seen::Entity(MAIN, OPEN), Seen::Item(MAIN, OPEN)],
+            vec![
+                on(MAIN),
+                Seen::Entity(MAIN, OPEN),
+                Seen::Item(MAIN, OPEN),
+                Seen::Entity(OFF, EMPTY),
+            ],
         ),
         (
             "an entity with empty hands",
@@ -296,7 +435,7 @@ fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() 
                 off: None,
             },
             vec![I(MAIN), I(OFF)],
-            vec![on(MAIN), Seen::Entity(MAIN, OPEN)],
+            vec![on(MAIN), Seen::Entity(MAIN, OPEN), Seen::Entity(OFF, EMPTY)],
         ),
         (
             "the air",
@@ -308,7 +447,26 @@ fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() 
             "a block",
             main_only(),
             vec![B(MAIN), U(MAIN), B(OFF)],
-            vec![off(MAIN), Seen::Item(MAIN, OPEN)],
+            vec![
+                on_block(MAIN),
+                Seen::Block(MAIN, OPEN),
+                Seen::Item(MAIN, OPEN),
+                Seen::Block(OFF, EMPTY),
+            ],
+        ),
+        (
+            "a block with an empty hand",
+            Hands {
+                main: None,
+                off: Some(STICK),
+            },
+            vec![B(MAIN), B(OFF)],
+            vec![
+                on_block(MAIN),
+                Seen::Block(MAIN, OPEN),
+                on_block(OFF),
+                Seen::Block(OFF, OPEN),
+            ],
         ),
         (
             "an entity with an item in both hands",
@@ -346,20 +504,273 @@ fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() 
 fn itu_evt_002_a_claim_covers_the_later_steps_of_the_click_and_not_the_next_click() {
     let mut scene = Scene::start();
     scene.hold(Some(STICK), Some(STICK));
-    scene.server.world().resource_mut::<ClaimedHand>().0 = Some(MAIN);
+    scene.plan(Plan::Claim(MAIN));
+    let next = [scene.check(OFF, false), Seen::Item(OFF, OPEN)];
+    let on_block = Seen::Check {
+        hand: MAIN,
+        target: Some(Clicked::Block(BLOCK)),
+        held: false,
+    };
+    let on_entity = scene.check(MAIN, true);
+    for (packets, expected) in [
+        (
+            [I(MAIN), U(MAIN), I(OFF), U(OFF), TickEnd, U(OFF)],
+            [
+                on_entity,
+                Seen::Entity(MAIN, CLAIMED),
+                Seen::Item(MAIN, CLAIMED),
+                Seen::Entity(OFF, CLAIMED),
+                Seen::Item(OFF, CLAIMED),
+            ],
+        ),
+        (
+            [B(MAIN), U(MAIN), B(OFF), U(OFF), TickEnd, U(OFF)],
+            [
+                on_block,
+                Seen::Block(MAIN, CLAIMED),
+                Seen::Item(MAIN, CLAIMED),
+                Seen::Block(OFF, CLAIMED),
+                Seen::Item(OFF, CLAIMED),
+            ],
+        ),
+    ] {
+        scene.send(&packets);
+        let expected: Vec<Seen> = expected.into_iter().chain(next).collect();
+        assert_eq!(scene.seen(), expected, "{packets:?}");
+    }
+}
 
-    scene.send(&[I(MAIN), U(MAIN), I(OFF), U(OFF), TickEnd, U(OFF)]);
+fn corrections(out: &[Out], session: PlayerSession) -> Vec<String> {
+    out.iter()
+        .filter_map(|out| match out {
+            Out::Packet(packet)
+                if matches!(packet.target, PacketTarget::SinglePlayer(to) if to == session) =>
+            {
+                Some(&packet.data)
+            }
+            _ => None,
+        })
+        .filter_map(|packet| match packet {
+            PacketPayload::ContainerSetSlot(slot) => Some(format!("slot {}", slot.slot)),
+            packet => own_body::<ClientboundSetEntityData>(packet)
+                .and_then(living_flags)
+                .map(|flags| format!("flags {flags}")),
+        })
+        .collect()
+}
 
-    let expected = [
-        scene.check(MAIN, true),
-        Seen::Entity(MAIN, CLAIMED),
-        Seen::Item(MAIN, CLAIMED),
-        Seen::Entity(OFF, CLAIMED),
-        Seen::Item(OFF, CLAIMED),
-        scene.check(OFF, false),
-        Seen::Item(OFF, OPEN),
+fn living_flags(mut body: &[u8]) -> Option<i8> {
+    let data = ClientboundSetEntityData::decode(&mut body).unwrap();
+    data.metadata.0.iter().find_map(|entry| match entry {
+        MetadataEntry {
+            index: 8,
+            value: MetaDataValue::Byte(flags),
+        } => Some(*flags),
+        _ => None,
+    })
+}
+
+#[test]
+fn itu_evt_005_a_use_that_the_server_stops_sends_the_slot_and_the_living_flags_again() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), Some(STONE));
+    let session = scene.server.session_of(scene.alice).unwrap();
+    let _ = scene.outputs();
+    let main = vec!["flags 0", "slot 36"];
+    let off = vec!["flags 0", "slot 45"];
+    let rows = [
+        ("open", Plan::Watch, vec![U(MAIN)], vec![]),
+        ("claimed", Plan::Claim(MAIN), vec![U(MAIN)], main.clone()),
+        ("claimed off", Plan::Claim(OFF), vec![B(OFF)], off),
+        ("claimed on a block", Plan::Claim(MAIN), vec![B(MAIN)], main),
+        ("started", Plan::Start(MAIN), vec![U(MAIN)], vec!["flags 1"]),
+        (
+            "released",
+            Plan::Watch,
+            vec![Action(PlayerAction::ReleaseUseItem)],
+            vec!["flags 0"],
+        ),
+        (
+            "started off",
+            Plan::Start(OFF),
+            vec![U(OFF)],
+            vec!["flags 3"],
+        ),
     ];
-    assert_eq!(scene.seen(), expected);
+    for (name, plan, packets, expected) in rows {
+        scene.plan(plan);
+        scene.send(&[TickEnd]);
+        scene.send(&packets);
+        assert_eq!(corrections(&scene.outputs(), session), expected, "{name}");
+    }
+    scene.send(&[Action(PlayerAction::CancelUseItem)]);
+    let _ = scene.outputs();
+    scene.plan(Plan::Watch);
+    start_cooldown(scene.server.world(), scene.player, 100);
+    scene.send(&[U(MAIN)]);
+    assert_eq!(
+        corrections(&scene.outputs(), session),
+        ["flags 0", "slot 36"],
+        "refused"
+    );
+}
+
+#[test]
+fn itu_lst_003_a_viewer_sees_the_hand_of_a_lasting_use() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), Some(STICK));
+    let id = player_network_id(scene.server.session_of(scene.alice).unwrap());
+    let bob = scene.server.session_of(scene.bob).unwrap();
+    for (plan, packet, flags) in [
+        (Plan::Start(MAIN), U(MAIN), 1),
+        (Plan::Watch, Action(PlayerAction::ReleaseUseItem), 0),
+        (Plan::Start(OFF), U(OFF), 3),
+        (Plan::Watch, Action(PlayerAction::CancelUseItem), 0),
+    ] {
+        scene.plan(plan);
+        scene.send(&[packet, TickEnd]);
+        let packets = sent_to(bob, scene.server.ticks_all(3));
+        let seen: Vec<i8> = replicated(&packets)
+            .iter()
+            .filter(|(packet, _)| *packet == ClientboundSetEntityData::ID)
+            .filter(|(_, body)| {
+                ClientboundSetEntityData::decode(&mut body.as_slice())
+                    .is_ok_and(|data| data.entity_id.0 == id)
+            })
+            .filter_map(|(_, body)| living_flags(body))
+            .collect();
+        assert_eq!(seen, [flags], "{packet:?}");
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum End {
+    Send(&'static [Sent]),
+    Replace,
+    Spend,
+    Finish,
+    Die,
+    Leave,
+    ChangeDimension,
+}
+
+#[test]
+fn itu_lst_002_each_end_of_a_lasting_use_gives_one_release_or_one_cancel() {
+    use PlayerAction::{CancelUseItem, ReleaseUseItem, SwapItemWithOffhand};
+    let released = |ticks| Some(Seen::Released(MAIN, ticks));
+    let cancelled = |ticks| Some(Seen::Cancelled(MAIN, ticks));
+    let mut scene = Scene::start();
+    for (end, expected) in [
+        (End::Send(&[]), None),
+        (End::Send(&[Action(ReleaseUseItem)]), released(5)),
+        (End::Send(&[Action(CancelUseItem)]), cancelled(5)),
+        (End::Send(&[Action(SwapItemWithOffhand)]), cancelled(5)),
+        (
+            End::Send(&[
+                Action(SwapItemWithOffhand),
+                Action(SwapItemWithOffhand),
+                Action(ReleaseUseItem),
+            ]),
+            cancelled(5),
+        ),
+        (End::Send(&[Select(3)]), cancelled(5)),
+        (
+            End::Send(&[Select(3), Action(ReleaseUseItem)]),
+            cancelled(5),
+        ),
+        (End::Replace, cancelled(5)),
+        (End::Spend, None),
+        (End::Finish, None),
+        (End::Die, cancelled(5)),
+        (End::Leave, cancelled(5)),
+        (End::ChangeDimension, cancelled(5)),
+    ] {
+        if matches!(end, End::Die | End::Leave | End::ChangeDimension) {
+            scene = Scene::start();
+        }
+        scene.hold(Some(FIVE_STICKS), None);
+        scene.plan(Plan::Start(MAIN));
+        scene.send(&[Select(0), TickEnd, U(MAIN)]);
+        let _ = scene.server.ticks_all(1);
+        let expected_start = vec![scene.check(MAIN, false), Seen::Item(MAIN, CLAIMED)];
+        assert_eq!(scene.take_seen(), expected_start, "{end:?}");
+        let _ = scene.server.ticks_all(4);
+        scene.end(end);
+        let _ = scene.server.ticks_all(3);
+        let expected: Vec<Seen> = expected.into_iter().collect();
+        assert_eq!(scene.take_seen(), expected, "{end:?}");
+        if scene.server.world().get_entity(scene.player).is_ok() {
+            scene.send(&[Action(CancelUseItem), Action(ReleaseUseItem)]);
+            let _ = scene.server.ticks_all(1);
+            let left = scene.take_seen();
+            let lasts = matches!(end, End::Send([]) | End::Spend);
+            assert_eq!(left.len(), usize::from(lasts), "{end:?}: {left:?}");
+        }
+    }
+}
+
+#[test]
+fn itu_lst_001_a_new_lasting_use_cancels_the_last_one_and_an_empty_hand_starts_none() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    scene.plan(Plan::Start(MAIN));
+    scene.send(&[U(MAIN), TickEnd]);
+    let _ = scene.server.ticks_all(3);
+    let start = [scene.check(MAIN, false), Seen::Item(MAIN, CLAIMED)];
+    assert_eq!(scene.take_seen(), start);
+    scene.send(&[U(MAIN), TickEnd]);
+    let _ = scene.server.ticks_all(1);
+    assert_eq!(
+        scene.take_seen(),
+        [
+            scene.check(MAIN, false),
+            Seen::Cancelled(MAIN, 3),
+            Seen::Item(MAIN, CLAIMED),
+        ]
+    );
+    scene.hold(None, None);
+    let _ = scene.server.ticks_all(1);
+    let _ = scene.take_seen();
+    scene.send(&[I(MAIN), Action(PlayerAction::ReleaseUseItem)]);
+    let _ = scene.server.ticks_all(1);
+    assert_eq!(
+        scene.take_seen(),
+        [scene.check(MAIN, true), Seen::Entity(MAIN, OPEN)]
+    );
+}
+
+#[test]
+fn itu_clk_005_a_click_above_the_limit_of_a_server_tick_gives_no_check_event() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    for _ in 0..2 {
+        for _ in 0..200 {
+            scene.send(&[U(MAIN)]);
+        }
+        let _ = scene.server.ticks_all(1);
+        let seen = scene.take_seen();
+        let checks = seen
+            .iter()
+            .filter(|seen| matches!(seen, Seen::Check { .. }))
+            .count();
+        let refused = Seen::Item(MAIN, UseItemState::Refused(UseItemRefusal::Rate));
+        let over = seen.iter().filter(|&&seen| seen == refused).count();
+        assert_eq!((checks, over), (20, 180));
+    }
+}
+
+#[test]
+fn itu_clk_002_a_use_item_on_starts_a_click() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    scene.send(&[B(MAIN), TickEnd, TickEnd, TickEnd, TickEnd, B(MAIN)]);
+    let held = |held| Seen::Check {
+        hand: MAIN,
+        target: Some(Clicked::Block(BLOCK)),
+        held,
+    };
+    let open = Seen::Block(MAIN, OPEN);
+    assert_eq!(scene.seen(), [held(false), open, held(true), open]);
 }
 
 #[test]
@@ -443,7 +854,7 @@ fn itu_ref_002_a_refused_step_gives_its_reason_and_no_check_event() {
         let seen = scene.seen();
         let check = Seen::Check {
             hand: MAIN,
-            target: Some(target),
+            target: Some(Clicked::Entity(target)),
             held: false,
         };
         let expected: Vec<Seen> = (state == OPEN)
@@ -490,20 +901,64 @@ fn itu_cdn_001_a_cooldown_refuses_the_items_of_its_group_until_its_end_tick() {
 }
 
 #[test]
-fn itu_ref_001_a_client_that_has_not_loaded_the_level_uses_nothing() {
+fn itu_ref_001_a_dead_player_or_a_client_that_has_not_loaded_the_level_uses_nothing() {
     let mut scene = Scene::start();
+    scene.hold(Some(STICK), Some(STICK));
+    let (carol, _) = scene.server.join(Uuid::from_u128(333), "Carol");
+    let _ = scene.server.ticks_all(2);
+    let carol_player = scene.server.player(carol);
+    host_app::set_health(scene.server.world(), scene.player, 0.0);
+    let _ = scene.outputs();
+    let alice = scene.alice;
+    for (name, anchor) in [("dead", alice), ("not loaded", carol)] {
+        scene.alice = anchor;
+        scene.send(&[I(MAIN), U(MAIN), B(MAIN)]);
+        let out = scene.outputs();
+        assert_eq!(scene.take_seen(), [], "{name}");
+        assert!(!out.iter().any(|out| matches!(out, Out::Ack(_))), "{name}");
+    }
     let world = scene.server.world();
-    host_app::set_health(world, scene.player, 0.0);
-    let _ = ticks(&mut scene.server, 2);
-    scene.send(&[I(MAIN), U(MAIN)]);
-    let out = ticks(&mut scene.server, 2);
-    assert_eq!(scene.seen(), []);
-    assert!(!out.iter().any(|out| matches!(out, Out::Ack(_))));
+    assert!(world.get::<Dying>(carol_player).is_none(), "Carol is alive");
+    scene.server.queue(carol, &ServerboundPlayerLoaded);
+    scene.send(&[I(MAIN)]);
+    assert_eq!(
+        scene.seen(),
+        [scene.check(MAIN, true), Seen::Entity(MAIN, OPEN)]
+    );
+}
+
+#[test]
+fn itu_ref_005_the_use_of_an_empty_hand_gives_no_check_event_and_one_acknowledgement() {
+    let mut scene = Scene::start();
+    let _ = scene.outputs();
+    scene.send(&[U(MAIN)]);
+    let session = scene.server.session_of(scene.alice).unwrap();
+    let out = scene.outputs();
+    assert_eq!(scene.take_seen(), [Seen::Item(MAIN, EMPTY)]);
+    assert_eq!(corrections(&out, session), [] as [String; 0]);
+    let acks = out.iter().filter(|out| matches!(out, Out::Ack(_))).count();
+    assert_eq!(acks, 1);
+}
+
+#[test]
+fn itu_ref_002_a_negative_sequence_disconnects_with_no_check_event() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    let _ = scene.outputs();
+    scene.use_item(MAIN, -1, Look::default());
+    let out = scene.outputs();
+    let refused = UseItemState::Refused(UseItemRefusal::Sequence);
+    assert_eq!(scene.take_seen(), [Seen::Item(MAIN, refused)]);
+    assert!(out.iter().any(|out| matches!(
+        out,
+        Out::Packet(packet) if matches!(packet.data, PacketPayload::Disconnect { .. })
+    )));
 }
 
 #[test]
 fn itu_evt_001_the_check_event_has_the_point_and_the_look() {
     let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
     let location = DVec3::new(0.25, 1.5, -0.5);
     scene.interact(scene.target, MAIN, location);
     scene.server.queue(scene.alice, &ServerboundClientTickEnd);
