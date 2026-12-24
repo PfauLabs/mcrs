@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_item::{Dropped, HolderCommandsExt, StackCommandsExt, Stacks};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
@@ -22,24 +22,30 @@ use mcrs_minecraft_engine_section::{
     BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack::{Count, Damage, Durability, ItemStack, Kind};
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundEntityEvent;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundPlayerAction, ServerboundSetCarriedItem,
+};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
+use mcrs_minecraft_vanilla_enchantment::EnchantmentPlugin;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
-use crate::host_app::{self, PlayServer};
+use crate::host_app::{self, PlayServer, decoded};
 use crate::support::{Captured, Out, WATCHER, capture, hears, rows_hold, run_case, ticks};
 
 const BREAKER: Uuid = Uuid::from_u128(1);
@@ -1768,4 +1774,135 @@ fn break_drops() {
         loot_out_003_no_item_entity_appears_while_block_drops_is_off,
     );
     rows_hold(failed);
+}
+
+#[derive(Debug, PartialEq)]
+struct Worn {
+    damage: Option<i32>,
+    broke: bool,
+    slot_emptied: bool,
+    selected: u8,
+    other_damage: Option<i32>,
+}
+
+fn worn(mode: GameMode, block: &str, damage: i32, select_after_stop: Option<u16>) -> Worn {
+    let mut app = host_app::make_host_app();
+    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.add_plugins((
+        VanillaBlocksPlugin::default(),
+        VanillaEntityPhysicsPlugin,
+        VanillaItemEntityPlugin,
+        EnchantmentPlugin,
+    ));
+    let mut server = start(app);
+    let state = default_state(&mut server, block);
+    let breaker = breaker_at(&mut server, mode, state, NEAR);
+    let player = server.player(breaker.anchor);
+    let pickaxe = ItemStack::new(
+        Kind(Item::DiamondPickaxe.id().number()),
+        Count::new(1).unwrap(),
+    );
+    server
+        .world()
+        .commands()
+        .entity(player)
+        .load_inventory(vec![
+            Some(pickaxe),
+            Some(ItemStack::new(
+                Kind(Item::DiamondSword.id().number()),
+                Count::new(1).unwrap(),
+            )),
+        ]);
+    server.world().flush();
+    let stack = server.world().get::<Slots>(player).unwrap().get(0).unwrap();
+    server.world().commands().entity(stack).set(Damage(damage));
+    server.ticks(breaker.anchor, 2);
+
+    server.queue(breaker.anchor, &start_action(NEAR, 5));
+    let mut packets = server.ticks(breaker.anchor, 80);
+    server.queue(
+        breaker.anchor,
+        &action(PlayerAction::StopDestroyBlock, NEAR, 6),
+    );
+    if let Some(slot) = select_after_stop {
+        server.queue(breaker.anchor, &ServerboundSetCarriedItem { slot });
+    }
+    packets.extend(server.ticks(breaker.anchor, 3));
+
+    let entity_id = player_network_id(breaker.session);
+    let broke = decoded::<ClientboundEntityEvent>(&packets)
+        .iter()
+        .any(|event| {
+            event.entity_id == entity_id
+                && event.entity_status == ClientboundEntityEvent::MAIN_HAND_BROKEN
+        });
+    let slot_emptied = packets.iter().any(|packet| {
+        matches!(packet, PacketPayload::ContainerSetSlot(sent) if sent.item == WireStack::EMPTY)
+    });
+    let world = server.world();
+    let damage_of = |slot| {
+        (world.get::<Slots>(player).unwrap().get(slot))
+            .and_then(|stack| Stacks::view_in(world, stack))
+            .and_then(|view| Durability::of(&view))
+            .map(Durability::damage)
+    };
+    Worn {
+        damage: damage_of(0),
+        broke,
+        slot_emptied,
+        selected: world.get::<Selected>(player).unwrap().0,
+        other_damage: damage_of(1),
+    }
+}
+
+#[test]
+fn a_tool_wears_by_its_survival_breaks() {
+    let unchanged = |damage| Worn {
+        damage: Some(damage),
+        broke: false,
+        slot_emptied: false,
+        selected: 0,
+        other_damage: Some(0),
+    };
+    let cases = [
+        (GameMode::Survival, "minecraft:dirt", 0, None, unchanged(1)),
+        (
+            GameMode::Survival,
+            "minecraft:dandelion",
+            0,
+            None,
+            unchanged(0),
+        ),
+        (GameMode::Creative, "minecraft:dirt", 0, None, unchanged(0)),
+        (
+            GameMode::Survival,
+            "minecraft:dirt",
+            0,
+            Some(1),
+            Worn {
+                selected: 1,
+                ..unchanged(1)
+            },
+        ),
+        (
+            GameMode::Survival,
+            "minecraft:dirt",
+            1560,
+            None,
+            Worn {
+                damage: None,
+                broke: true,
+                slot_emptied: true,
+                selected: 0,
+                other_damage: Some(0),
+            },
+        ),
+    ];
+    for (mode, block, damage, select_after_stop, expected) in cases {
+        assert_eq!(
+            worn(mode, block, damage, select_after_stop),
+            expected,
+            "{mode:?} {block} {damage} {select_after_stop:?}"
+        );
+    }
 }

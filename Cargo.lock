@@ -6503,6 +6503,7 @@ dependencies = [
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity",
@@ -12794,6 +12795,7 @@ dependencies = [
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_mob_attributes",
+ "mcrs_minecraft_engine_player",
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
@@ -12803,10 +12805,9 @@ dependencies = [
  "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
- "mcrs_minecraft_item_table",
  "mcrs_minecraft_loot_table",
  "mcrs_minecraft_player_holders",
- "mcrs_minecraft_random",
+ "mcrs_minecraft_replication",
  "mcrs_minecraft_resource",
 ]
 

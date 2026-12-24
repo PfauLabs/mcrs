@@ -7,9 +7,8 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::Durability;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::MaxDamage;
-use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_loot_condition::{
@@ -218,17 +217,12 @@ pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
         return;
     };
     let view = StackWithTable::new(read, items);
-    let unbreakable: Option<Unbreakable> = mcrs_minecraft_item_shape::Holds::get(&view);
-    if unbreakable.is_some() {
-        return;
-    }
-    let max: Option<MaxDamage> = mcrs_minecraft_item_shape::Holds::get(&view);
-    let held: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
-    let (Some(MaxDamage(max @ 0..)), Some(Damage(current))) = (max, held) else {
+    let Some(durability) = Durability::of(&view) else {
         return;
     };
+    let max = durability.max();
     let value = ConditionEvaluation::new(inputs, random, scratch).read_float(damage);
-    let (max_f32, current_f32) = (max as f32, current.clamp(0, max) as f32);
+    let (max_f32, current_f32) = (max as f32, durability.damage() as f32);
     let base = if add {
         1.0 - current_f32 / max_f32
     } else {
