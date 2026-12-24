@@ -48,4 +48,5 @@ mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_engine_physics_fixtures.workspace = true

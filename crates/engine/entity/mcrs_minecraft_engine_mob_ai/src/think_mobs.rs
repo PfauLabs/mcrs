@@ -107,7 +107,7 @@ where
         let Some(sensed) = senses.sensed() else {
             return;
         };
-        let step = if self.world.0.takes_step(sensed.body.position, senses.held) {
+        let step = if self.world.0.takes_step(sensed.body.position, sensed.held) {
             AiStep::Run {
                 tick_count: u64::from(senses.age.get()).saturating_add(1),
             }

@@ -19,6 +19,13 @@ pub struct Navigation {
     held: Option<HeldOrder>,
     outcome: Progress,
     recomputed: u64,
+    command: Option<Command>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Command {
+    Go(PathOrder),
+    Stop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,11 +37,8 @@ struct HeldOrder {
 }
 
 impl HeldOrder {
-    fn due_request(&self, recomputed: u64, tick: u64) -> Option<Request> {
-        self.request.filter(|request| match request.cause {
-            Cause::Order => true,
-            Cause::BlockChange => tick.saturating_sub(recomputed) > RECOMPUTE_PAUSE,
-        })
+    fn due_request(&self, tick: u64) -> Option<Request> {
+        self.request.filter(|request| request.since <= tick)
     }
 }
 
@@ -46,7 +50,7 @@ struct Window {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Request {
-    since: Option<u64>,
+    since: u64,
     cause: Cause,
 }
 
@@ -63,53 +67,69 @@ pub struct SearchRequest {
 }
 
 impl Navigation {
-    pub fn go(&mut self, order: PathOrder) {
-        let mut since = None;
+    pub const fn go(&mut self, order: PathOrder) {
+        self.command = Some(Command::Go(order));
+    }
+
+    pub const fn stop(&mut self) {
+        self.command = Some(Command::Stop);
+    }
+
+    #[must_use]
+    pub const fn order(&self) -> Option<&PathOrder> {
+        match (&self.command, &self.held) {
+            (Some(Command::Go(order)), _) => Some(order),
+            (None, Some(held)) => Some(&held.order),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn progress(&self) -> Progress {
+        match (self.order(), &self.command) {
+            (Some(_), _) => Progress::Running,
+            (None, Some(_)) => Progress::Idle,
+            (None, None) => self.outcome,
+        }
+    }
+
+    #[must_use]
+    pub fn path(&self) -> Option<&Path> {
+        let stops = matches!(self.command, Some(Command::Stop));
+        self.follower.path().filter(|_| !stops)
+    }
+
+    pub fn begin_tick(&mut self, position: DVec3, changed: &[BlockPos], tick: u64) {
+        match self.command.take() {
+            Some(Command::Go(order)) => self.hold(order, tick),
+            Some(Command::Stop) => self.end(Progress::Idle),
+            None => {}
+        }
+        self.notice_changes(position, changed, tick);
+    }
+
+    fn hold(&mut self, order: PathOrder, tick: u64) {
+        let mut since = tick;
         if let Some(held) = &mut self.held {
-            let mut repeated = order;
-            repeated.speed_modifier = held.order.speed_modifier;
-            if repeated == held.order {
+            let same = held.order.target == order.target
+                && held.order.reach == order.reach
+                && held.order.length == order.length;
+            if same {
                 held.order.speed_modifier = order.speed_modifier;
                 self.follower.set_speed_modifier(order.speed_modifier);
                 return;
             }
-            since = held.request.and_then(|waiting| waiting.since);
+            since = held.due_request(tick).map_or(tick, |waiting| waiting.since);
         }
         self.held = Some(HeldOrder {
             order,
-            searched: 0,
+            searched: tick,
             request: Some(Request {
                 since,
                 cause: Cause::Order,
             }),
             window: None,
         });
-    }
-
-    pub fn stop(&mut self) {
-        self.end(Progress::Idle);
-    }
-
-    #[must_use]
-    pub const fn order(&self) -> Option<&PathOrder> {
-        match &self.held {
-            Some(held) => Some(&held.order),
-            None => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn progress(&self) -> Progress {
-        if self.held.is_some() {
-            Progress::Running
-        } else {
-            self.outcome
-        }
-    }
-
-    #[must_use]
-    pub fn path(&self) -> Option<&Path> {
-        self.follower.path()
     }
 
     pub fn notice_position(&mut self, position: DVec3, width: f32, tick: u64) {
@@ -119,23 +139,16 @@ impl Navigation {
         if self.follower.is_off_path(position, width) {
             self.follower.drop_path();
             held.request = Some(Request {
-                since: held
-                    .request
-                    .and_then(|request| request.since)
-                    .or(Some(tick)),
+                since: held.due_request(tick).map_or(tick, |waiting| waiting.since),
                 cause: Cause::Order,
             });
         }
     }
 
-    pub fn notice_changes(&mut self, position: DVec3, changed: &[BlockPos], tick: u64) {
-        let Some(held) = &mut self.held else {
+    fn notice_changes(&mut self, position: DVec3, changed: &[BlockPos], tick: u64) {
+        let Some(held) = self.held.as_mut().filter(|held| held.request.is_none()) else {
             return;
         };
-        if let Some(waiting) = &mut held.request {
-            waiting.since.get_or_insert(tick);
-            return;
-        }
         let Some(path) = self.follower.path() else {
             return;
         };
@@ -150,7 +163,7 @@ impl Navigation {
         };
         if changed.iter().any(near) {
             held.request = Some(Request {
-                since: Some(tick),
+                since: tick.max(self.recomputed.saturating_add(RECOMPUTE_PAUSE + 1)),
                 cause: Cause::BlockChange,
             });
         }
@@ -159,7 +172,7 @@ impl Navigation {
     #[must_use]
     pub fn target_to_compare(&self, tick: u64) -> Option<PathTarget> {
         let held = self.held.as_ref()?;
-        let due = held.due_request(self.recomputed, tick).is_some()
+        let due = held.due_request(tick).is_some()
             || matches!(held.order.target, PathTarget::Entity(_))
                 && (!self.follower.is_running()
                     || tick.saturating_sub(held.searched) >= COMPARE_PAUSE);
@@ -183,7 +196,7 @@ impl Navigation {
         let reuses = |path: &Path| {
             path.status == PathStatus::Reached && path.target == target && path.reach <= reach
         };
-        let since = match held.due_request(self.recomputed, tick) {
+        let since = match held.due_request(tick) {
             Some(request)
                 if request.cause == Cause::Order && self.follower.path().is_some_and(reuses) =>
             {
@@ -192,7 +205,7 @@ impl Navigation {
                 self.follower.set_speed_modifier(held.order.speed_modifier);
                 return None;
             }
-            Some(request) => request.since.unwrap_or(tick),
+            Some(request) => request.since,
             None if self.follower.leads_to(target, reach) => {
                 if !self.follower.is_running() {
                     self.end_at_goal();
@@ -205,13 +218,11 @@ impl Navigation {
                 return None;
             }
             None => {
-                let waiting = held.request.and_then(|request| request.since);
-                let since = waiting.unwrap_or(tick);
                 held.request = Some(Request {
-                    since: Some(since),
+                    since: tick,
                     cause: Cause::Order,
                 });
-                since
+                tick
             }
         };
         Some(SearchRequest { target, since })
@@ -290,7 +301,7 @@ impl Navigation {
             return false;
         };
         let reach = stuck_reach(mob_speed(held.order.speed_modifier, input.movement_speed));
-        let waits = held.due_request(self.recomputed, input.tick).is_some();
+        let waits = held.due_request(input.tick).is_some();
         let window = held.window.get_or_insert(Window {
             start: input.position,
             ticks: 0,

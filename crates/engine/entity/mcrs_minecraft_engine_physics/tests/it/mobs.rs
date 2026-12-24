@@ -67,7 +67,7 @@ fn steer(scene: &mut TestScene, entity: Entity, steering: Steering) {
     scene.app.world_mut().entity_mut(entity).insert(steering);
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum DecayCase {
     NoNavigation,
     Frozen,
@@ -114,14 +114,14 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
             .query_filtered::<Entity, With<MobAiState<StillAi>>>()
             .single(world)
             .expect("the scene has one mob with an AI");
+        if case == DecayCase::NoNavigation {
+            world.entity_mut(mob).remove::<Navigation>();
+        }
         world.entity_mut(mob).insert(Steering {
             input: start,
             ..Steering::default()
         });
         match case {
-            DecayCase::NoNavigation => {
-                world.entity_mut(mob).remove::<Navigation>();
-            }
             DecayCase::Frozen => {
                 let mut pace = TickPace::new(20);
                 pace.edit(PaceEdit::Freeze);
@@ -131,7 +131,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
             DecayCase::Held => {
                 world.entity_mut(mob).insert(MotionHold);
             }
-            DecayCase::StillAi => {}
+            DecayCase::NoNavigation | DecayCase::StillAi => {}
         }
         scene.step();
         let steering = scene

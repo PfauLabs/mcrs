@@ -3,7 +3,6 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathTarget;
@@ -12,11 +11,12 @@ use mcrs_minecraft_pathfind::ground_target;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
+use crate::entity_index::EntityIndex;
 
 pub(crate) struct PathTargets<'a> {
-    pub(crate) players: &'a Query<'a, 'a, (&'static EntityUuid, &'static Transform), With<Player>>,
-    pub(crate) mobs: Option<&'a MobIndex>,
-    pub(crate) bodies: &'a Query<'a, 'a, (&'static EntityUuid, &'static Body)>,
+    pub(crate) players: &'a Query<'a, 'a, &'static Transform, With<Player>>,
+    pub(crate) index: &'a EntityIndex,
+    pub(crate) bodies: &'a Query<'a, 'a, &'static Body>,
     pub(crate) blocks: MobBlocks<'a>,
     pub(crate) types: &'a PathTypeTable,
 }
@@ -37,23 +37,11 @@ impl PathTargets<'_> {
     }
 
     fn block_of(&self, key: EntityUuid) -> Option<BlockPos> {
-        let mob = self
-            .mobs
-            .and_then(|mobs| mobs.get(key))
-            .and_then(|mob| self.bodies.get(mob).ok())
-            .map(|(_, body)| body.state().position);
-        mob.or_else(|| {
-            let mut players = self.players.iter();
-            players
-                .find(|(uuid, _)| **uuid == key)
-                .map(|(_, transform)| transform.translation)
-        })
-        .or_else(|| {
-            let mut bodies = self.bodies.iter();
-            bodies
-                .find(|(uuid, _)| **uuid == key)
-                .map(|(_, body)| body.state().position)
-        })
-        .map(BlockPos::from)
+        let entity = self.index.get(key)?;
+        let position = match self.players.get(entity) {
+            Ok(transform) => transform.translation,
+            Err(_) => self.bodies.get(entity).ok()?.state().position,
+        };
+        Some(BlockPos::from(position))
     }
 }

@@ -5,6 +5,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -16,6 +17,7 @@ use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pose::Dimensions;
 
@@ -35,6 +37,7 @@ pub(crate) struct Senses {
     head_limits: &'static HeadLimits,
     key: &'static EntityUuid,
     body: &'static Body,
+    travel: &'static Travel,
     orientation: &'static Orientation,
     attributes: &'static Attributes,
     malus: Option<&'static MalusTable>,
@@ -71,7 +74,7 @@ impl SensesItem<'_, '_> {
             movement_speed: attributes.value_or_default(Attribute::MovementSpeed),
             follow_range: attributes.value_or_default(Attribute::FollowRange),
             alive: !self.dying,
-            held: self.held,
+            held: self.held || self.travel.state() == TravelState::Closed,
         })
     }
 }

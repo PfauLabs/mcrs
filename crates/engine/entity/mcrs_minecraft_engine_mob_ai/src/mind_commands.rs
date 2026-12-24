@@ -5,7 +5,9 @@ use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_view::LookIntent;
 
 use crate::MobAiState;
 use crate::ai_memory::AiMemory;
@@ -87,6 +89,9 @@ fn give_mind<A: Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: Claim, m
 }
 
 fn release_mind(mob: &mut EntityWorldMut) {
+    if let Some(control) = mob.get_mut::<MobControl>() {
+        control.into_inner().look(&LookIntent::EndAround);
+    }
     if let Some(release) = mob.get::<MindClaim>().map(|held| held.release) {
         release(mob);
     }

@@ -76,6 +76,7 @@ fn mobs() -> Vec<Mob> {
                 movement_speed: 0.25,
                 feet_block_top: None,
             };
+            navigation.begin_tick(position, &[], 0);
             let mut route = Path::default();
             route.nodes.push(Node::new(target));
             route.target = target;

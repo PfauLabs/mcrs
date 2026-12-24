@@ -62,7 +62,7 @@ pub(crate) struct HaltPlugin;
 
 impl Plugin for HaltPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(FixedUpdate, halt.after(MobSet::Order).before(MobSet::Walk));
+        app.add_systems(FixedUpdate, halt.in_set(MobSet::Override));
     }
 }
 

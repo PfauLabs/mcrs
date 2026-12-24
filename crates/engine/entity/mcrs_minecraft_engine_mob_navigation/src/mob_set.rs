@@ -4,5 +4,6 @@ use bevy_ecs::schedule::SystemSet;
 pub enum MobSet {
     Think,
     Order,
+    Override,
     Walk,
 }

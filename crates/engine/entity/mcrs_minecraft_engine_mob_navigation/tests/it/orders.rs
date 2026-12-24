@@ -22,12 +22,16 @@ use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::MoveFlags;
+use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
@@ -485,4 +489,91 @@ fn ord_009_the_last_of_two_plugins_that_order_one_mob_in_a_tick_moves_it_in_that
         Some(Errands::to([-9, 0, 0]))
     );
     assert!(errands.position(pig).unwrap().x < 0.5);
+}
+
+#[test]
+fn ord_010_a_mob_that_loses_its_navigation_in_a_jump_stands_still() {
+    let mut errands = Errands::new(1);
+    let stone = errands.blocks.stone;
+    errands.fill([3, 0, -4], [9, 0, 4], stone).unwrap();
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.order(pig, Errands::to([7, 1, 0]), 0);
+    let jumps = |errands: &Errands| {
+        let world = errands.scene.app.world();
+        world.get::<Steering>(pig).unwrap().jump
+    };
+    assert!((0..100).any(|_| {
+        errands.step();
+        jumps(&errands)
+    }));
+    let world = errands.scene.app.world_mut();
+    world.entity_mut(pig).remove::<Navigation>();
+    world.flush();
+    assert!(!world.entity(pig).contains::<MobControl>());
+    errands.steps(20);
+    let rested = errands.position(pig);
+    for _ in 0..20 {
+        errands.step();
+        assert_eq!(errands.position(pig), rested);
+    }
+}
+
+#[test]
+fn ord_010_a_mob_without_ai_does_not_follow_an_order() {
+    let mut errands = Errands::new(1);
+    let start = BodyStart {
+        travel: TravelState::Closed,
+        ..BodyStart::new(BodyState {
+            position: Errands::block([0, 0, 0]).bottom_centre(),
+            flags: MoveFlags {
+                on_ground: true,
+                ..MoveFlags::default()
+            },
+            ..BodyState::default()
+        })
+    };
+    let pig = errands.scene.spawn(
+        EntityId(1),
+        EntityUuid::from_u128(1),
+        start,
+        EntityType::Pig,
+    );
+    let world = errands.scene.app.world_mut();
+    world.entity_mut(pig).insert(Navigation::default());
+    world.flush();
+    let before = errands.scene.orientation(pig);
+    errands.order(pig, Errands::to([-5, 0, -5]), 0);
+    errands.steps(150);
+    assert_eq!(errands.scene.orientation(pig), before);
+    assert_eq!(errands.progress(pig), Some(Progress::Running));
+}
+
+#[test]
+fn ord_009_the_last_word_wins_over_each_order_and_waits_while_the_ticks_are_frozen() {
+    let mut errands = Errands::new(1);
+    errands.scene.app.add_systems(
+        FixedUpdate,
+        (
+            (|mut mobs: Query<&mut Navigation>| {
+                for mut navigation in &mut mobs {
+                    navigation.go(PathOrder::to(Errands::to([9, 0, 0])));
+                }
+            })
+            .in_set(MobSet::Order),
+            (|mut mobs: Query<&mut Navigation>| {
+                for mut navigation in &mut mobs {
+                    navigation.stop();
+                }
+            })
+            .in_set(MobSet::Override),
+        ),
+    );
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(10);
+    assert_eq!(errands.progress(pig), Some(Progress::Idle));
+    assert_eq!(errands.position(pig).unwrap().x, 0.5);
+    set_pace(&mut errands, PaceEdit::Freeze);
+    errands.order(pig, Errands::to([5, 0, 0]), 0);
+    errands.steps(5);
+    assert_eq!(errands.progress(pig), Some(Progress::Running));
 }

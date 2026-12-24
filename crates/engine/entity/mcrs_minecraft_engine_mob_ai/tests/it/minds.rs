@@ -7,13 +7,17 @@ use bevy_ecs::observer::On;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
@@ -22,9 +26,11 @@ use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_motion_state::TravelState;
 
 const EAST: i32 = 9;
 const WEST: i32 = -9;
@@ -185,4 +191,75 @@ fn ord_009_a_system_stops_the_mobs_of_a_mind_that_orders_in_each_turn() {
         assert_eq!(errands.progress(pig), Some(Progress::Idle));
     }
     assert_eq!(side(&errands, pig), 0.0);
+}
+
+struct Stare;
+
+impl MobAi for Stare {
+    fn rules(&self) -> &'static AiRules {
+        &AiRules {
+            idle_reset_range: 0.0,
+        }
+    }
+
+    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, intents: &mut Intents)
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        intents.look = Some(LookIntent::Around {
+            cos: 0.0,
+            sin: -1.0,
+        });
+    }
+}
+
+#[test]
+fn ord_010_a_mob_that_loses_its_mind_does_not_look_where_the_mind_looked() {
+    let mut errands = errands_with(|app| {
+        app.add_plugins(MobAiPlugin::new(
+            |kind| (kind == EntityType::Pig).then_some(Stare),
+            PANIC_CAUSES,
+        ));
+    });
+    let pig = errands.pig(1, [0, 0, 0]);
+    let turned = |errands: &Errands| {
+        let head = errands.scene.orientation(pig).unwrap();
+        (head.head_yaw - head.body_yaw).abs()
+    };
+    let walk = |errands: &mut Errands| {
+        errands.order(pig, Errands::to([14, 0, 0]), 0);
+        errands.steps(30);
+        turned(errands)
+    };
+    assert!(walk(&mut errands) > 45.0);
+    let world = errands.scene.app.world_mut();
+    world.commands().entity(pig).clear_mind();
+    world.flush();
+    assert_eq!(walk(&mut errands), 0.0);
+}
+
+#[test]
+fn ord_010_a_mob_without_ai_does_not_evaluate_the_mind_that_a_plugin_gives_it() {
+    for (travel, progress) in [
+        (TravelState::Open, Progress::Running),
+        (TravelState::Closed, Progress::Idle),
+    ] {
+        let mut errands = errands_with(|app| {
+            app.add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES));
+        });
+        let start = BodyStart {
+            travel,
+            ..mob_body(Errands::block([0, 0, 0]).bottom_centre())
+        };
+        let key = EntityUuid::from_u128(1);
+        let pig = errands
+            .scene
+            .spawn(EntityId(1), key, start, EntityType::Pig);
+        let world = errands.scene.app.world_mut();
+        world.commands().entity(pig).set_mind(Walk::<EAST>);
+        world.flush();
+        errands.steps(5);
+        assert_eq!(errands.progress(pig), Some(progress), "{travel:?}");
+    }
 }

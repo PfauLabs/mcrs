@@ -45,6 +45,7 @@ impl Walker {
         let mut order = PathOrder::to(PathTarget::Block(target));
         order.speed_modifier = speed_modifier;
         self.navigation.go(order);
+        self.navigation.begin_tick(self.input.position, &[], tick);
         if self.navigation.compare(Ok(target), tick).is_some() {
             self.navigation
                 .accept(Some(&mut path([target])), &self.input, |_| false, |_| false);

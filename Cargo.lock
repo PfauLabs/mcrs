@@ -7309,6 +7309,7 @@ dependencies = [
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_mob_navigation",
+ "mcrs_minecraft_engine_physics",
  "mcrs_minecraft_engine_physics_fixtures",
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_section",
@@ -7422,6 +7423,7 @@ dependencies = [
  "mcrs_minecraft_pose",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
+ "rustc-hash 2.1.1",
 ]
 
 [[package]]

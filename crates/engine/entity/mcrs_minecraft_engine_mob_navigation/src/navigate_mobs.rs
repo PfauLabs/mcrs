@@ -21,15 +21,14 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
+use crate::entity_index::EntityIndex;
 use crate::path_targets::PathTargets;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
@@ -42,9 +41,9 @@ use crate::walker::WalkerItem;
 #[derive(SystemParam)]
 pub(crate) struct TargetParts<'w, 's> {
     types: Res<'w, PathTypeTable>,
-    mobs: Option<Res<'w, MobIndex>>,
-    bodies: Query<'w, 's, (&'static EntityUuid, &'static Body)>,
-    players: Query<'w, 's, (&'static EntityUuid, &'static Transform), With<Player>>,
+    index: Res<'w, EntityIndex>,
+    bodies: Query<'w, 's, &'static Body>,
+    players: Query<'w, 's, &'static Transform, With<Player>>,
 }
 
 struct WalkPass<'a> {
@@ -100,7 +99,7 @@ pub(crate) fn navigate_mobs(
         blocks,
         targets: PathTargets {
             players: &targets.players,
-            mobs: targets.mobs.as_deref(),
+            index: &targets.index,
             bodies: &targets.bodies,
             blocks,
             types: &targets.types,
@@ -121,7 +120,7 @@ impl WalkPass<'_> {
         };
         let position = body.body.position;
         let navigation = walker.navigation.into_inner();
-        navigation.notice_changes(position, self.changes, self.tick);
+        navigation.begin_tick(position, self.changes, self.tick);
         if !body.alive || !self.blocks.takes_step(position, body.held) {
             return;
         }

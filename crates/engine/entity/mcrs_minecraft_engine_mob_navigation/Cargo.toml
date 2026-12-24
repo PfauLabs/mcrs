@@ -38,6 +38,7 @@ mcrs_minecraft_pathfind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
+rustc-hash.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
