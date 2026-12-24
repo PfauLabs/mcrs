@@ -975,8 +975,9 @@ the seat on a pufferfish with the puff state 0 and on a shulker with the default
   `molang-queries.md` read the equippable asset of a slot. The query `is_saddled` is 1 when the
   slot `saddle` is not empty.
 
-Provenance: `source_suggested`. Kind: wire for 1; semantic for the others. Confidence: medium.
-Experiment: put a saddle on a pig. Capture the packet `minecraft:set_equipment`. The slot byte
+Provenance: `source_suggested_black_box_confirmed` for the packet and the slot ids of 1
+(`player-death.md`, PLD-E10). `source_suggested` for the others. Kind: wire for 1; semantic for the
+others. Confidence: medium. Experiment: put a saddle on a pig. Capture the packet `minecraft:set_equipment`. The slot byte
 is 7. The asset is `minecraft:saddle`. Remove the saddle with shears. The next packet has an
 empty stack for the slot 7.
 
