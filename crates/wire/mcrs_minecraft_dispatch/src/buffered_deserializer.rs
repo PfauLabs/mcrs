@@ -10,6 +10,7 @@ use serde::de::{
 use serde::{Deserializer, forward_to_deserialize_any};
 
 use crate::buffered::Buffered;
+use crate::buffered_view::whole;
 
 pub struct BufferedDeserializer<E> {
     value: Buffered,
@@ -227,11 +228,15 @@ impl<'de, E: de::Error> VariantAccess<'de> for EntryValue<E> {
     }
 }
 
-macro_rules! unsigned_from_signed {
-    ($($method:ident => $visit:ident($int:ty) from $variant:ident),* $(,)?) => {$(
+macro_rules! integers {
+    ($($method:ident $(=> $visit:ident($int:ty) from $variant:ident)?),* $(,)?) => {$(
         fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
             match self.value {
-                Buffered::$variant(value) if !self.human_readable => visitor.$visit(value as $int),
+                Buffered::F64(value) if self.human_readable => match whole(value) {
+                    Some(value) => visitor.visit_i64(value),
+                    None => visitor.visit_f64(value),
+                },
+                $(Buffered::$variant(value) if !self.human_readable => visitor.$visit(value as $int),)?
                 _ => self.deserialize_any(visitor),
             }
         }
@@ -380,7 +385,11 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
         }
     }
 
-    unsigned_from_signed! {
+    integers! {
+        deserialize_i8,
+        deserialize_i16,
+        deserialize_i32,
+        deserialize_i64,
         deserialize_u8 => visit_u8(u8) from I8,
         deserialize_u16 => visit_u16(u16) from I16,
         deserialize_u32 => visit_u32(u32) from I32,
@@ -407,7 +416,7 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
     }
 
     forward_to_deserialize_any! {
-        i8 i16 i32 i64 i128 u128 f32 f64 char str string unit unit_struct seq
+        i128 u128 f32 f64 char str string unit unit_struct seq
         tuple tuple_struct map identifier
     }
 }
