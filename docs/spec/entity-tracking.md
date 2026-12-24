@@ -665,11 +665,11 @@ spawn bundle, and a mob with a visible name has the entry 3. They stand before t
 mob flags (15), in the order of the indices. Artefact: as TRK-DATA-005. SED-BAS-003 states when the
 client shows the name.
 
-**TRK-DATA-011** (`source_suggested`, wire, confidence: high). The `set_entity_data` of an update has
+**TRK-DATA-011** (`source_suggested`, wire, confidence: medium). The `set_entity_data` of an update has
 its entries in the order of the indices and comes after the move packet of the update. The artefact of
 TRK-DATA-005 has one entry and a pig that does not move, so it shows neither.
 
-**TRK-DATA-012** (`source_suggested`, wire, confidence: high). A player subject also receives its own
+**TRK-DATA-012** (`source_suggested`, wire, confidence: medium). A player subject also receives its own
 `set_entity_data` (MVC-PKT-031).
 
 **TRK-DATA-013** (`unresolved`, wire). A glowing or an invisible mob has the entry 0 in its spawn
