@@ -5,7 +5,7 @@ mod session;
 mod session_call;
 
 #[cfg(not(target_family = "wasm"))]
-pub use services_keys_call::{DEFAULT_PUBLIC_KEYS_URL, ServicesKeysFailure};
+pub use services_keys_call::{DEFAULT_PUBLIC_KEYS_URL, ServicesKeysAnswer, ServicesKeysFailure};
 pub use session::{
     CLIENT_VERSION_HEADER, DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL, HasJoinedClass,
     HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure, JoinRequest, NotCompleted, SessionAnswer,

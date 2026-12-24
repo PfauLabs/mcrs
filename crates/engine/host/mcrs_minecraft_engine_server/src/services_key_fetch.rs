@@ -4,7 +4,7 @@ use bevy_ecs::prelude::{Commands, Res, ResMut, Resource};
 use mcrs_engine_link::{Link, Placement, Stage, Step};
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_profile_key::ServicesKeys;
-use mcrs_minecraft_session::{ServicesKeysFailure, SessionCall};
+use mcrs_minecraft_session::{ServicesKeysAnswer, ServicesKeysFailure, SessionCall};
 
 const REFRESH_PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
 const FIRST_RETRY: Duration = Duration::from_secs(1);
@@ -20,7 +20,7 @@ impl Stage for ServicesKeysStage {
     const NAME: &'static str = "services-keys";
 
     type Input = ();
-    type Output = Result<ServicesKeys, ServicesKeysFailure>;
+    type Output = Result<ServicesKeysAnswer, ServicesKeysFailure>;
     type TaskOutput = ();
 
     fn receive(&mut self, (): ()) {
@@ -73,6 +73,7 @@ pub(crate) fn services_keys_due(
 
 pub(crate) fn refresh_services_keys(
     fetch: ResMut<ServicesKeysFetch>,
+    held: Option<Res<ServicesKeys>>,
     clock: Res<WallClockStart>,
     mut commands: Commands,
 ) {
@@ -85,17 +86,25 @@ pub(crate) fn refresh_services_keys(
         return;
     };
     let wait = match answer {
-        Ok(keys) => {
+        Ok(ServicesKeysAnswer { keys, unusable }) => {
+            if unusable > 0 {
+                tracing::warn!(
+                    unusable,
+                    "the services sent profile key signers that are not usable"
+                );
+            }
             commands.insert_resource(keys);
             fetch.retry = FIRST_RETRY;
             REFRESH_PERIOD
         }
         Err(failure) => {
             let wait = fetch.retry;
-            if wait == FIRST_RETRY {
-                tracing::warn!(%failure, "no services keys for profile keys");
+            if wait > FIRST_RETRY {
+                tracing::debug!(%failure, "the retry for the services keys failed");
+            } else if held.is_some() {
+                tracing::warn!(%failure, "the services keys are not refreshed, the earlier keys stay in use");
             } else {
-                tracing::debug!(%failure, "still no services keys for profile keys");
+                tracing::warn!(%failure, "no services keys for profile keys");
             }
             fetch.retry = wait.saturating_mul(2).min(LONGEST_RETRY);
             wait

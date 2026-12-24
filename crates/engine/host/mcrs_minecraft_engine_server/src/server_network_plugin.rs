@@ -121,8 +121,16 @@ impl Plugin for ServerNetworkPlugin {
 
     fn finish(&self, app: &mut App) {
         if matches!(app.world().get_resource(), Some(LoginMode::Online)) {
-            let url = self.login.public_keys_url.clone();
-            app.insert_resource(ServicesKeysFetch::new(url));
+            let url = (app.world().get_resource::<LoginSettings>())
+                .and_then(LoginSettings::services_keys_url)
+                .map(str::to_owned);
+            if let Some(url) = url {
+                app.insert_resource(ServicesKeysFetch::new(url));
+            } else {
+                tracing::warn!(
+                    "chat sessions are not checked: the session server is not the default one, and public_keys_url is not set"
+                );
+            }
         }
     }
 }

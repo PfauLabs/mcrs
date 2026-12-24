@@ -6,6 +6,12 @@ use std::fmt;
 
 pub const DEFAULT_PUBLIC_KEYS_URL: &str = "https://api.minecraftservices.com/publickeys";
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServicesKeysAnswer {
+    pub keys: ServicesKeys,
+    pub unusable: usize,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServicesKeysFailure {
     NotCompleted,
@@ -41,12 +47,14 @@ struct PublicKeyEntry {
     public_key: String,
 }
 
-pub(crate) fn read_services_keys(body: &[u8]) -> Result<ServicesKeys, ServicesKeysFailure> {
+pub(crate) fn read_services_keys(body: &[u8]) -> Result<ServicesKeysAnswer, ServicesKeysFailure> {
     let body: PublicKeysBody =
         serde_json::from_slice(body).map_err(|_| ServicesKeysFailure::Body)?;
     let encodings = body
         .player_certificate_keys
         .iter()
         .filter_map(|entry| STANDARD.decode(&entry.public_key).ok());
-    ServicesKeys::from_der(encodings).ok_or(ServicesKeysFailure::NoUsableKey)
+    let keys = ServicesKeys::from_der(encodings).ok_or(ServicesKeysFailure::NoUsableKey)?;
+    let unusable = body.player_certificate_keys.len() - keys.count();
+    Ok(ServicesKeysAnswer { keys, unusable })
 }

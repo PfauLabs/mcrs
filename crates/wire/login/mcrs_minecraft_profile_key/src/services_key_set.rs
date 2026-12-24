@@ -22,6 +22,11 @@ impl ServicesKeys {
     }
 
     #[must_use]
+    pub fn count(&self) -> usize {
+        self.keys.len()
+    }
+
+    #[must_use]
     pub fn verify(
         &self,
         player: [u8; 16],

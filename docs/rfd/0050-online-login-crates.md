@@ -197,7 +197,9 @@ The login settings enter through the plugin (LOGIN-CFG-002, LOGIN-CFG-004, LOGIN
 - the property `prevent-proxy-connections`;
 - the key rotation period (LOGIN-CFG-004);
 - the has-joined URL of the session server; the join URL is a setting of the client join;
-- the URL of the services keys.
+- the URL of the services keys. With no URL, the server asks the Minecraft services only when the
+  has-joined URL is the default one. The keys of the Minecraft services do not sign the profile keys
+  of another session server. Such a server then ignores each chat session (CHAT-SES-002, step 3).
 
 The plugin does not read an environment variable or a file. The server binary maps three
 properties of `server.properties` to these settings. A configuration that turns on both

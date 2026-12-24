@@ -1,9 +1,8 @@
-use crate::services_keys_call::{ServicesKeysFailure, read_services_keys};
+use crate::services_keys_call::{ServicesKeysAnswer, ServicesKeysFailure, read_services_keys};
 use crate::session::{
     CLIENT_VERSION_HEADER, HasJoinedClass, HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure,
     JoinRequest, NotCompleted, SessionAnswer, classify_has_joined, classify_join,
 };
-use mcrs_minecraft_profile_key::ServicesKeys;
 use std::time::Duration;
 
 const REQUEST_LIMIT: Duration = Duration::from_secs(5);
@@ -85,7 +84,7 @@ impl SessionCall {
         )
     }
 
-    pub fn services_keys(&self, url: &str) -> Result<ServicesKeys, ServicesKeysFailure> {
+    pub fn services_keys(&self, url: &str) -> Result<ServicesKeysAnswer, ServicesKeysFailure> {
         let response = self
             .agent
             .get(url)

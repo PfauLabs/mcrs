@@ -80,7 +80,7 @@ fn online_server() -> ServerNetworkPlugin {
         login: LoginSettings {
             prevent_proxy_connections: true,
             has_joined_call: fake_has_joined,
-            public_keys_url: "http://127.0.0.1:0".to_owned(),
+            public_keys_url: Some("http://127.0.0.1:0".to_owned()),
             ..LoginSettings::default()
         },
         ..ServerNetworkPlugin::embedded()

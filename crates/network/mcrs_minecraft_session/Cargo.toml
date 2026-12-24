@@ -12,12 +12,12 @@ doctest = false
 workspace = true
 
 [dependencies]
-base64.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_profile.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+base64.workspace = true
 mcrs_minecraft_profile_key.workspace = true
 ureq.workspace = true
