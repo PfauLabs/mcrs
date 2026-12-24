@@ -1,7 +1,6 @@
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
-use bevy_app::{App, Plugin, SubApp, Update};
-use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_app::{App, Plugin, SubApp};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::LoginMode;
@@ -15,13 +14,13 @@ use mcrs_minecraft_protocol_translation::Selector;
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
-    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold, ServicesKeysSource,
+    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold,
 };
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
 use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
 use crate::require::require;
-use crate::services_key_fetch::{ServicesKeysFetch, refresh_services_keys, services_keys_due};
+use crate::services_key_fetch::ServicesKeysPlugin;
 
 pub struct ServerNetworkPlugin {
     pub bind_address: SocketAddr,
@@ -115,24 +114,7 @@ impl Plugin for ServerNetworkPlugin {
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(insert_online_mode);
-        app.add_systems(Update, refresh_services_keys.run_if(services_keys_due));
-    }
-
-    fn finish(&self, app: &mut App) {
-        if !matches!(app.world().get_resource(), Some(LoginMode::Online)) {
-            return;
-        }
-        let Some(settings) = app.world().get_resource::<LoginSettings>() else {
-            return;
-        };
-        if let Some(url) = settings.services_keys_url() {
-            let fetch = ServicesKeysFetch::new(url.to_owned());
-            app.insert_resource(fetch);
-        } else if settings.services_keys != ServicesKeysSource::Off {
-            tracing::warn!(
-                "chat sessions are not checked: the session server is not the default one, and services_keys names no URL"
-            );
-        }
+        app.add_plugins(ServicesKeysPlugin);
     }
 }
 

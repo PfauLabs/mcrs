@@ -1,7 +1,10 @@
 use std::time::Duration;
 
-use bevy_ecs::prelude::{Commands, Res, ResMut, Resource};
+use bevy_app::{App, Plugin, Update};
+use bevy_ecs::prelude::{Commands, IntoScheduleConfigs, Res, ResMut, Resource};
 use mcrs_engine_link::{Link, Placement, Stage, Step};
+use mcrs_minecraft_engine_connection::LoginMode;
+use mcrs_minecraft_engine_login::login::{LoginSettings, ServicesKeysSource};
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_minecraft_session::{ServicesKeysAnswer, ServicesKeysFailure, SessionCall};
@@ -9,6 +12,30 @@ use mcrs_minecraft_session::{ServicesKeysAnswer, ServicesKeysFailure, SessionCal
 const REFRESH_PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
 const FIRST_RETRY: Duration = Duration::from_secs(1);
 const LONGEST_RETRY: Duration = Duration::from_secs(60 * 60);
+
+pub(crate) struct ServicesKeysPlugin;
+
+impl Plugin for ServicesKeysPlugin {
+    fn build(&self, _: &mut App) {}
+
+    fn finish(&self, app: &mut App) {
+        if !matches!(app.world().get_resource(), Some(LoginMode::Online)) {
+            return;
+        }
+        let Some(settings) = app.world().get_resource::<LoginSettings>() else {
+            return;
+        };
+        if let Some(url) = settings.services_keys_url() {
+            let fetch = ServicesKeysFetch::new(url.to_owned());
+            app.insert_resource(fetch);
+            app.add_systems(Update, refresh_services_keys.run_if(services_keys_due));
+        } else if settings.services_keys != ServicesKeysSource::Off {
+            tracing::warn!(
+                "chat sessions are not checked: the session server is not the default one, and services_keys names no URL"
+            );
+        }
+    }
+}
 
 struct ServicesKeysStage {
     session: SessionCall,
@@ -40,14 +67,14 @@ impl Stage for ServicesKeysStage {
 }
 
 #[derive(Resource)]
-pub(crate) struct ServicesKeysFetch {
+struct ServicesKeysFetch {
     link: Link<ServicesKeysStage>,
     due_unix_millis: Option<u64>,
     retry: Duration,
 }
 
 impl ServicesKeysFetch {
-    pub(crate) fn new(url: String) -> Self {
+    fn new(url: String) -> Self {
         let stage = ServicesKeysStage {
             session: SessionCall::new(),
             url,
@@ -61,17 +88,14 @@ impl ServicesKeysFetch {
     }
 }
 
-pub(crate) fn services_keys_due(
-    fetch: Option<Res<ServicesKeysFetch>>,
-    clock: Res<WallClockStart>,
-) -> bool {
-    fetch.is_some_and(|fetch| match fetch.due_unix_millis {
+fn services_keys_due(fetch: Res<ServicesKeysFetch>, clock: Res<WallClockStart>) -> bool {
+    match fetch.due_unix_millis {
         Some(due) => clock.now().unix_millis >= due,
         None => fetch.link.has_replies(),
-    })
+    }
 }
 
-pub(crate) fn refresh_services_keys(
+fn refresh_services_keys(
     fetch: ResMut<ServicesKeysFetch>,
     held: Option<Res<ServicesKeys>>,
     clock: Res<WallClockStart>,
