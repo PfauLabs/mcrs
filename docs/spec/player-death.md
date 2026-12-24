@@ -1105,18 +1105,36 @@ PLD-EQP-004 apply to that equipment as to the equipment of a living entity.
 Reason: the vanilla game has no such user. The item list of this rule follows from the size of the
 player inventory of mcrs, which has no place 41 and no place 42.
 
-**PLD-EQP-009** (`design`, semantic, confidence: high). A user of the library can replace what the
-viewers see of a stack. The server gives each stack that is not empty and its slot to the function
-of the user. The viewers get the result. When the result is no stack, the viewers see an empty slot.
-The entity keeps its stack. Without a function of the user, the viewers get the stack as it is
-(PLD-EQP-004).
+**PLD-EQP-009** (`design`, semantic, confidence: high). A user of the library can change what the
+viewers see in a slot and keep the worn stack. This value is the look of the slot. A look is an empty
+slot or another stack.
 
-Reason: a stack can hold data that a plugin does not want to show, for example `custom_data`. A
-modified client can read each component that it gets.
+- The viewers see the look of a slot that has one, and the worn stack of each other slot. A slot can
+  have a look when the entity wears nothing there.
+- PLD-EQP-003 and PLD-EQP-004 apply to what the viewers see. A change of the worn stack under a look
+  thus sends no packet.
+- When the look of a slot goes away, the viewers see the stack that the entity wears at that time.
+- A look is not an equipment write (`equipment.md`, section 0). It changes no rule that reads the worn
+  stack. The server keeps a look when it sets the slots of a player from its inventory (PLD-EQP-008).
+- The user can change the look of one slot. The change keeps the looks of the other slots, as a
+  change of PLD-EQP-008 does.
+- A slot has one look. When two users set the look of one slot, the last write wins. When one of them
+  removes it, the viewers see the worn stack.
+- A respawn in the same dimension keeps the looks. A change of the dimension ends them, and the user
+  sets them again in the new dimension.
+- All the viewers see the same look. The entity itself gets no packet, so a player does not see its own
+  look.
+- The viewers get each component of a stack that they see, for example `custom_data`. A modified
+  client can read it. No rule of mcrs hides a component of a stack from the viewers, in `set_equipment`
+  or in the entity data of an item entity.
+
+Reason: a disguise, a cosmetic item or a hidden armour must not change what the entity wears, because
+other rules read the worn stack.
 
 **PLD-EQP-010** (`design`, wire, confidence: high). The wire form of one stack in `set_equipment` has
 a maximum of 131071 bytes. For a larger stack, the viewers get its item and its count with no
-component change, and the server logs a warning. The limit applies to the result of PLD-EQP-009.
+component change, and the server logs a warning. The limit applies to the stacks that the
+viewers see (PLD-EQP-009).
 
 Reason: the packet can hold eight stacks. A frame over the limit of `compression.md` ends the
 connection of each viewer. The limit is one eighth of half of a frame. The other half is a reserve
@@ -1306,6 +1324,19 @@ for the forms of older versions.
 - **Bug reference:** `none`.
 - **Test:** a differential test compares the stacks of the client after the exchange, not the
   packets.
+
+### PLD-DEV-013: The equipment of a player follows its movement
+
+- **Rule:** PLD-EQP-004, the order in the tick.
+- **Reference:** `set_equipment` goes before the update packets of the tracker in the same tick.
+- **Behavior:** for a player, `set_equipment` goes after its movement packets of the tick. For each
+  other entity, the order is that of the reference.
+- **Reason:** the server encodes the movement of the players of one tile once for all its viewers, and
+  sends it before the packets of one entity.
+- **Visible to the client:** no. The movement and the equipment change different parts of the entity,
+  and the client gets the two in one tick of the server.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not compare the order of the two packets in a tick.
 
 ## 12. Unresolved
 
