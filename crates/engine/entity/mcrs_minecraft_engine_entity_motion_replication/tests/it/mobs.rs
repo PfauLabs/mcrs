@@ -1,4 +1,4 @@
-use bevy_app::FixedUpdate;
+use bevy_app::{App, FixedUpdate};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::message::Messages;
@@ -575,6 +575,40 @@ fn trk_data_005_a_changed_entry_of_a_moving_entity_is_published_once() {
             "{name}: a change in the tick of a despawn does not go out"
         );
     }
+}
+
+fn glow_plugin(app: &mut App) {
+    app.add_observer(|mob: On<Add<Mob>>, mut commands: Commands| {
+        commands.entity(mob.entity).insert(Glowing(true));
+    });
+}
+
+fn hide_plugin(app: &mut App) {
+    app.add_observer(|mob: On<Add<Mob>>, mut commands: Commands| {
+        commands.entity(mob.entity).insert(Invisible(true));
+    });
+}
+
+#[test]
+fn trk_data_005_two_plugins_own_one_bit_each_of_the_flags_of_a_mob() {
+    let mut scene = scene();
+    scene.app.add_plugins((glow_plugin, hide_plugin));
+    let flags = |bits| entry(0, MetaDataValue::Byte(bits));
+
+    let (mob, seen) = summon_with(&mut scene, HIGH, MobExtras::default());
+    let Some(Seen::Spawn { entries, .. }) = seen.first() else {
+        panic!("a spawn: {seen:?}");
+    };
+    assert_eq!(*entries, [flags(0x60)], "both bits");
+
+    scene.app.world_mut().entity_mut(mob).remove::<Glowing>();
+    assert_eq!(
+        entries_of(tick(&mut scene)),
+        [[flags(0x20)]],
+        "the bit of the other plugin stays"
+    );
+    scene.app.world_mut().entity_mut(mob).remove::<Invisible>();
+    assert_eq!(entries_of(tick(&mut scene)), [[removed(flags(0))]]);
 }
 
 fn removed(entry: ReportedEntry) -> ReportedEntry {
