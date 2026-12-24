@@ -1,8 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_command::Limits;
-use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{LookAnchor, RelativeFlags};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::VarInt;
@@ -95,14 +94,11 @@ fn the_relative_axes_are_sent_and_the_position_reported(server: &mut PlayServer)
     assert_eq!(position.position, DVec3::new(1.0, 0.0, 3.5));
     assert_eq!(
         position.flags,
-        RelativeFlags::from_iter([
-            RelativeFlags::VELOCITY_X,
-            RelativeFlags::VELOCITY_Y,
-            RelativeFlags::X,
-            RelativeFlags::PITCH,
-            RelativeFlags::Y,
-            RelativeFlags::YAW
-        ])
+        RelativeFlags::X
+            | RelativeFlags::Y
+            | RelativeFlags::ROTATION
+            | RelativeFlags::VELOCITY_X
+            | RelativeFlags::VELOCITY_Y
     );
     assert_eq!(
         chats(&packets),
@@ -128,10 +124,7 @@ fn facing_keeps_the_rotation_then_looks_at_the_target(server: &mut PlayServer) {
         panic!("{packets:?}");
     };
     assert_eq!((position.look.yaw, position.look.pitch), (0.0, 0.0));
-    assert_eq!(
-        position.flags,
-        RelativeFlags::from_iter([RelativeFlags::PITCH, RelativeFlags::YAW])
-    );
+    assert_eq!(position.flags, RelativeFlags::ROTATION);
     let looks: Vec<_> = packets
         .iter()
         .skip_while(|packet| !matches!(packet, PacketPayload::PlayerPosition(_)))

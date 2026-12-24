@@ -1587,14 +1587,7 @@ fn execute_in_moves_the_source_player(server: &mut PlayServer, op: Entity) {
             _ => None,
         })
         .collect();
-    assert_eq!(
-        flags,
-        [RelativeFlags::from_iter([
-            RelativeFlags::PITCH,
-            RelativeFlags::YAW
-        ])],
-        "the position is absolute"
-    );
+    assert_eq!(flags, [RelativeFlags::ROTATION], "the position is absolute");
     assert_eq!(
         chats(&packets),
         [moved_to(

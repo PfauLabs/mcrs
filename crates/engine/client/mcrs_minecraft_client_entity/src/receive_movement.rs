@@ -222,18 +222,9 @@ fn on_teleport_entity(
     if snaps(current.position, position) {
         let previous = moved.motion.previous.position;
         let moved_by = position - current.position;
-        let previous_axis = |flag: RelativeFlags, previous: f64, moved_by: f64, new: f64| {
-            if packet.relatives.contains(flag) {
-                previous + moved_by
-            } else {
-                new
-            }
-        };
-        let previous_position = DVec3::new(
-            previous_axis(RelativeFlags::X, previous.x, moved_by.x, position.x),
-            previous_axis(RelativeFlags::Y, previous.y, moved_by.y, position.y),
-            previous_axis(RelativeFlags::Z, previous.z, moved_by.z, position.z),
-        );
+        let previous_position = packet
+            .relatives
+            .select_position(previous + moved_by, position);
         moved.snap(
             placement,
             previous_position,
@@ -550,10 +541,7 @@ impl MovedEntityItem<'_, '_> {
 }
 
 fn teleport_velocity(request: BodyTeleport) -> BodyWrite {
-    let turns = RelativeFlags::VELOCITY_X
-        | RelativeFlags::VELOCITY_Y
-        | RelativeFlags::VELOCITY_Z
-        | RelativeFlags::ROTATE_VELOCITY;
+    let turns = RelativeFlags::VELOCITY | RelativeFlags::ROTATE_VELOCITY;
     if request.teleport.relative.intersects(turns) {
         BodyWrite::TeleportVelocity(request)
     } else {

@@ -1,6 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_core::Look;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
@@ -127,13 +126,9 @@ fn player_rotation(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let (yaw, yaw_relative, pitch, pitch_relative) = decode_whole::<(f32, bool, f32, bool)>(body)?;
-    let relatives: RelativeFlags = [
-        (yaw_relative, RelativeFlags::YAW),
-        (pitch_relative, RelativeFlags::PITCH),
-    ]
-    .into_iter()
-    .filter_map(|(relative, flag)| relative.then_some(flag))
-    .collect();
+    let mut relatives = RelativeFlags::empty();
+    relatives.set(RelativeFlags::YAW, yaw_relative);
+    relatives.set(RelativeFlags::PITCH, pitch_relative);
     *rotation = relatives.resolve_look(*rotation, Look { yaw, pitch });
     out.edit(target::PLAYER_ROTATION, &[], |e| {
         let here = e.here();

@@ -1,7 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_client_entity::TrackedVelocity;
-use mcrs_minecraft_core::Look;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -250,13 +249,7 @@ fn a_teleport_that_turns_the_entity_rotates_its_velocity() {
             yaw: 90.0,
             pitch: 0.0,
         },
-        relatives: [
-            RelativeFlags::YAW,
-            RelativeFlags::VELOCITY_Z,
-            RelativeFlags::ROTATE_VELOCITY,
-        ]
-        .into_iter()
-        .collect(),
+        relatives: RelativeFlags::YAW | RelativeFlags::VELOCITY_Z | RelativeFlags::ROTATE_VELOCITY,
         on_ground: false,
     });
     let expected = DVec3::new(0.25, 0.0, wire(DVec3::X).x + 0.5);

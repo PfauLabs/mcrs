@@ -6,12 +6,10 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_serverbound::Position;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     DROP_ITEM_776, DROP_STACK_776, LAST_ACTION_776, SIGN_BACK_776, SIGN_FRONT_776,
 };
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
-use mcrs_minecraft_protocol_translation_core::Teleport;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::Handled;
@@ -26,32 +24,29 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
 const SWING_WINDOW_TICKS: u8 = 3;
 const SIGN_LINES: usize = 4;
 const POSITION_LEN: usize = 8;
-const OF_CLIENT: RelativeFlags = RelativeFlags::POSITION
-    .union(RelativeFlags::YAW)
-    .union(RelativeFlags::PITCH);
+const OF_CLIENT: RelativeFlags = RelativeFlags::POSITION.union(RelativeFlags::ROTATION);
 
 pub(crate) fn accept_teleportation(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let id = decode_whole::<VarInt>(frame.body)?;
-    if let TeleportAnswer::Repeats(due) | TeleportAnswer::Completes(due) = c.state.inbound.answer
-        && due == id
-    {
-        c.session.count_drop();
-        return Ok(Handled::Done);
+    match c.state.inbound.answer {
+        TeleportAnswer::Repeats(due) | TeleportAnswer::Completes(due) if due == id => {
+            c.session.count_drop();
+            return Ok(Handled::Done);
+        }
+        TeleportAnswer::Completes(_) => c.session.count_drop(),
+        TeleportAnswer::Repeats(_) | TeleportAnswer::NotDue => {}
     }
     let sent = c.session.teleport.get().filter(|sent| sent.id == id);
-    let answer = match sent {
+    c.state.inbound.answer = match sent {
         Some(sent) if !sent.flags.intersects(OF_CLIENT) => {
-            confirm(id, sent.position.into(), sent.look, &mut c.out)?;
+            confirm(id, sent.position, sent.look, &mut c.out)?;
             TeleportAnswer::Repeats(id)
         }
         _ => TeleportAnswer::Completes(id),
     };
-    if let TeleportAnswer::Completes(_) = mem::replace(&mut c.state.inbound.answer, answer) {
-        c.session.count_drop();
-    }
     Ok(Handled::Done)
 }
 
@@ -59,13 +54,16 @@ pub(crate) fn move_player_pos_rot(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let ((position, look), _) = decode_whole::<((Position, Look), u8)>(frame.body)?;
-    let finite = position.is_finite() && look.yaw.is_finite() && look.pitch.is_finite();
+    let ((position, look), _) = decode_whole::<((DVec3, Look), u8)>(frame.body)?;
+    let finite = position.is_finite() && look.is_finite();
     match mem::take(&mut c.state.inbound.answer) {
         TeleportAnswer::Completes(id) => {
             let sent = c.session.teleport.get().filter(|sent| sent.id == id);
             let (position, look) = match sent {
-                Some(sent) => completed(&sent, position.into(), look),
+                Some(sent) => (
+                    sent.flags.select_position(position, sent.position),
+                    sent.flags.select_look(look, sent.look),
+                ),
                 None => (position, look),
             };
             confirm(id, position, look, &mut c.out)?;
@@ -76,22 +74,9 @@ pub(crate) fn move_player_pos_rot(
     }
 }
 
-fn completed(sent: &Teleport, position: DVec3, look: Look) -> (Position, Look) {
-    let of_client = |flag| sent.flags.contains(flag);
-    let axes = [RelativeFlags::X, RelativeFlags::Y, RelativeFlags::Z].map(of_client);
-    let angle = |flag, client, server| if of_client(flag) { client } else { server };
-    (
-        DVec3::select(axes.into(), position, sent.position).into(),
-        Look {
-            yaw: angle(RelativeFlags::YAW, look.yaw, sent.look.yaw),
-            pitch: angle(RelativeFlags::PITCH, look.pitch, sent.look.pitch),
-        },
-    )
-}
-
 fn confirm(
     teleport_id: VarInt,
-    position: Position,
+    position: DVec3,
     look: Look,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {

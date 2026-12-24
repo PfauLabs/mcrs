@@ -1,7 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_math::DVec3;
-use mcrs_minecraft_core::Look;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_player_motion_state::Teleport;
@@ -156,10 +155,9 @@ impl TeleportSync {
 
 #[must_use]
 pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
-    let mut relative =
-        RelativeFlags::VELOCITY_X | RelativeFlags::VELOCITY_Y | RelativeFlags::VELOCITY_Z;
+    let mut relative = RelativeFlags::VELOCITY;
     let (yaw, pitch) = if destination.rotation == known.rotation {
-        relative |= RelativeFlags::YAW | RelativeFlags::PITCH;
+        relative |= RelativeFlags::ROTATION;
         (0.0, 0.0)
     } else {
         (destination.rotation.yaw(), destination.rotation.pitch())
@@ -193,7 +191,7 @@ pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlay
         teleport_id: VarInt(teleport_id),
         position: teleport.position,
         velocity: teleport.velocity,
-        look: mcrs_minecraft_core::Look {
+        look: Look {
             yaw: teleport.yaw,
             pitch: teleport.pitch,
         },
@@ -204,7 +202,6 @@ pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlay
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_core::RelativeFlags;
 
     fn at(x: f64) -> Transform {
         Transform::default().with_translation(DVec3::new(x, 64.0, 0.0))
@@ -215,15 +212,7 @@ mod tests {
         let known = at(0.0).with_rotation(Rotation::new(720.0, 10.0));
         let destination = at(5.0).with_rotation(known.rotation);
         let packet = position_packet(7, &teleport_to(known, destination));
-        let relative: RelativeFlags = [
-            RelativeFlags::YAW,
-            RelativeFlags::PITCH,
-            RelativeFlags::VELOCITY_X,
-            RelativeFlags::VELOCITY_Y,
-            RelativeFlags::VELOCITY_Z,
-        ]
-        .into_iter()
-        .collect();
+        let relative = RelativeFlags::ROTATION | RelativeFlags::VELOCITY;
         assert_eq!(
             (packet.teleport_id.0, packet.position, packet.velocity),
             (7, DVec3::new(5.0, 64.0, 0.0), DVec3::ZERO),

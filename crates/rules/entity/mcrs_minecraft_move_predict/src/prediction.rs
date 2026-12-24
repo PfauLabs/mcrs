@@ -38,10 +38,7 @@ use crate::kept_changes::KeptChanges;
 use crate::rollback::Edit;
 use crate::rollback::Rollback;
 
-const KEPT_FROM_CLIENT: RelativeFlags = RelativeFlags::POSITION
-    .union(RelativeFlags::VELOCITY_X)
-    .union(RelativeFlags::VELOCITY_Y)
-    .union(RelativeFlags::VELOCITY_Z);
+const KEPT_FROM_CLIENT: RelativeFlags = RelativeFlags::POSITION.union(RelativeFlags::VELOCITY);
 
 #[derive(Clone, Debug)]
 pub struct Prediction {
@@ -441,7 +438,7 @@ impl Prediction {
             velocity: state.body.velocity,
             yaw: 0.0,
             pitch: 0.0,
-            relative: RelativeFlags::YAW | RelativeFlags::PITCH,
+            relative: RelativeFlags::ROTATION,
         };
         self.pending = Some(correction);
         self.records.clear();

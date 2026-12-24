@@ -11,9 +11,7 @@ use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
-use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_core::RelativeFlags;
-use mcrs_minecraft_core::{BlockStateNumber, Difficulty, Look};
+use mcrs_minecraft_core::{BlockStateNumber, Difficulty, Look, LookAnchor, RelativeFlags};
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode};
@@ -508,7 +506,7 @@ pub struct ClientboundPlayerInfoUpdate<'a> {
     pub entries: Cow<'a, [PlayerListEntry<'a>]>,
 }
 
-#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+#[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundPlayerPosition {
     pub teleport_id: VarInt,
     pub position: DVec3,

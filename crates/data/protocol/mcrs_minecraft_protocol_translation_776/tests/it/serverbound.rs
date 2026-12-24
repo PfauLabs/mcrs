@@ -1,11 +1,11 @@
-use mcrs_minecraft_core::Look;
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Walker;
@@ -14,9 +14,9 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation::Hop;
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::Edits;
-use mcrs_minecraft_protocol_translation_core::Teleport;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Settings, TranslateError,
+    Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Settings, Teleport,
+    TranslateError,
 };
 
 use crate::driver::{Packet, hop_up, id, lengthed, unlengthed};
@@ -191,10 +191,11 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
 }
 
 fn placement(position: [f64; 3], yaw: f32, pitch: f32) -> Vec<u8> {
-    let position = position.into_iter().flat_map(f64::to_be_bytes);
-    position
-        .chain([yaw, pitch].into_iter().flat_map(f32::to_be_bytes))
-        .collect()
+    let mut out = Vec::new();
+    (DVec3::from(position), Look { yaw, pitch })
+        .encode(&mut out)
+        .unwrap();
+    out
 }
 
 #[test]

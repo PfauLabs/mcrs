@@ -240,8 +240,7 @@ fn give_sprint_modifier(
 mod tests {
     use super::*;
     use bevy::math::DVec3;
-    use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_core::RelativeFlags;
+    use mcrs_minecraft_core::{Look, RelativeFlags};
     use mcrs_minecraft_engine_mob_attributes::{AttributeEditKind, spawn_attributes};
     use mcrs_minecraft_entity_attribute::{
         AttributeInstances, AttributeSnapshot, ReceivedInstance,

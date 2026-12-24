@@ -215,7 +215,7 @@ fn rsp_001_report_far_above_prediction_resets_to_accepted_state() {
         setback.velocity, accepted.body.velocity,
         "RSP-001 keeps the velocity"
     );
-    assert_eq!(setback.relative, RelativeFlags::YAW | RelativeFlags::PITCH);
+    assert_eq!(setback.relative, RelativeFlags::ROTATION);
     assert_eq!(session.step(FORWARD).mode, Mode::Exempt, "RSP-003");
     assert!(passes(session.prediction.accept(setback.position)));
 }
@@ -362,7 +362,7 @@ fn lat_008_an_accept_matches_the_destination_of_a_candidate() {
         velocity: DVec3::ZERO,
         yaw: 0.0,
         pitch: 0.0,
-        relative: RelativeFlags::X | RelativeFlags::Y | RelativeFlags::Z,
+        relative: RelativeFlags::POSITION,
     };
     let mut destination = session.client;
     let mut rotation = session.input.rotation;

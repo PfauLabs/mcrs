@@ -1,6 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_core::Look;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;

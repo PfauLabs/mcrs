@@ -5,9 +5,10 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide};
 
-use crate::facts::{RegistryFacts, Teleport, Tracked, finish};
+use crate::facts::{RegistryFacts, Teleport, Tracked};
 use crate::head::{EntityHead, removed_entities};
 use crate::plan::Plan;
 use crate::remap::{Remap, Remaps};
@@ -365,11 +366,12 @@ impl SessionState {
     }
 
     pub fn read_reader_facts(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let mut input = body;
-        self.registries.keys.decode_changed(&mut input)?;
-        self.spectator.decode_changed(&mut input)?;
-        self.teleport.decode_changed(&mut input)?;
-        finish(input)
+        let (keys, spectator, teleport) =
+            decode_whole(body).map_err(|_| TranslateError::Internal)?;
+        self.registries.keys.receive(keys);
+        self.spectator.receive(spectator);
+        self.teleport.receive(teleport);
+        Ok(())
     }
 
     pub fn track_entities(

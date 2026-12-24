@@ -9,6 +9,7 @@ use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, Error, VarInt};
 
 use crate::records::seal;
@@ -50,19 +51,17 @@ impl<T> Tracked<T> {
         self.published = self.version;
         Some(&self.value)
     }
+
+    pub(crate) fn receive(&mut self, changed: Option<T>) {
+        if let Some(value) = changed {
+            self.value = value;
+        }
+    }
 }
 
 impl<T: for<'a> Decode<'a>> Tracked<T> {
     pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let mut input = body;
-        self.value = T::decode(&mut input).map_err(|_| TranslateError::Internal)?;
-        finish(input)
-    }
-
-    pub(crate) fn decode_changed(&mut self, input: &mut &[u8]) -> Result<(), TranslateError> {
-        if let Some(value) = Option::decode(input).map_err(|_| TranslateError::Internal)? {
-            self.value = value;
-        }
+        self.value = decode_whole(body).map_err(|_| TranslateError::Internal)?;
         Ok(())
     }
 }
@@ -143,14 +142,6 @@ impl Tracked<WriterFacts> {
             records.truncate(start);
         }
         written
-    }
-}
-
-pub(crate) fn finish(input: &[u8]) -> Result<(), TranslateError> {
-    if input.is_empty() {
-        Ok(())
-    } else {
-        Err(TranslateError::Internal)
     }
 }
 

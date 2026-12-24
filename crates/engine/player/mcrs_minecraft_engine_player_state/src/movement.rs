@@ -371,9 +371,7 @@ fn handle_accept_teleportation(
     let newest_pending = state
         .pending()
         .is_some_and(|pending| pending.id == accept.teleport_id.0);
-    if newest_pending
-        && (position.is_nan() || !accept.look.yaw.is_finite() || !accept.look.pitch.is_finite())
-    {
+    if newest_pending && (position.is_nan() || !accept.look.is_finite()) {
         packets.write(invalid_movement(owner));
         return;
     }

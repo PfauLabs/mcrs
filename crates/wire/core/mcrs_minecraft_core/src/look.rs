@@ -9,6 +9,13 @@ pub struct Look {
     pub pitch: f32,
 }
 
+impl Look {
+    #[must_use]
+    pub fn is_finite(self) -> bool {
+        self.yaw.is_finite() && self.pitch.is_finite()
+    }
+}
+
 bitflags::bitflags! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
     pub struct RelativeFlags: i32 {
@@ -22,42 +29,62 @@ bitflags::bitflags! {
         const VELOCITY_Z = 1 << 7;
         const ROTATE_VELOCITY = 1 << 8;
         const POSITION = Self::X.bits() | Self::Y.bits() | Self::Z.bits();
+        const ROTATION = Self::YAW.bits() | Self::PITCH.bits();
+        const VELOCITY = Self::VELOCITY_X.bits() | Self::VELOCITY_Y.bits() | Self::VELOCITY_Z.bits();
     }
 }
 
 impl RelativeFlags {
     #[must_use]
+    pub fn select_position(self, relative: DVec3, absolute: DVec3) -> DVec3 {
+        self.select([Self::X, Self::Y, Self::Z], relative, absolute)
+    }
+
+    #[must_use]
+    pub fn select_look(self, relative: Look, absolute: Look) -> Look {
+        let angle = |flag, relative, absolute| {
+            if self.contains(flag) {
+                relative
+            } else {
+                absolute
+            }
+        };
+        Look {
+            yaw: angle(Self::YAW, relative.yaw, absolute.yaw),
+            pitch: angle(Self::PITCH, relative.pitch, absolute.pitch),
+        }
+    }
+
+    #[must_use]
     pub fn resolve_position(self, kept: DVec3, sent: DVec3) -> DVec3 {
-        self.resolve([Self::X, Self::Y, Self::Z], kept, sent)
+        self.select_position(kept + sent, sent)
     }
 
     #[must_use]
     pub fn resolve_velocity(self, kept: DVec3, sent: DVec3) -> DVec3 {
-        self.resolve(
+        self.select(
             [Self::VELOCITY_X, Self::VELOCITY_Y, Self::VELOCITY_Z],
-            kept,
+            kept + sent,
             sent,
         )
     }
 
     #[must_use]
     pub fn resolve_look(self, kept: Look, sent: Look) -> Look {
-        let angle = |flag, kept: f32, sent: f32| {
-            if self.contains(flag) {
-                kept + sent
-            } else {
-                sent
-            }
+        let moved = Look {
+            yaw: kept.yaw + sent.yaw,
+            pitch: kept.pitch + sent.pitch,
         };
+        let Look { yaw, pitch } = self.select_look(moved, sent);
         Look {
-            yaw: angle(Self::YAW, kept.yaw, sent.yaw),
-            pitch: angle(Self::PITCH, kept.pitch, sent.pitch).clamp(-90.0, 90.0),
+            yaw,
+            pitch: pitch.clamp(-90.0, 90.0),
         }
     }
 
-    fn resolve(self, axes: [Self; 3], kept: DVec3, sent: DVec3) -> DVec3 {
-        let relative = axes.map(|axis| self.contains(axis));
-        DVec3::select(relative.into(), kept + sent, sent)
+    fn select(self, axes: [Self; 3], relative: DVec3, absolute: DVec3) -> DVec3 {
+        let mask = axes.map(|axis| self.contains(axis));
+        DVec3::select(mask.into(), relative, absolute)
     }
 }
 

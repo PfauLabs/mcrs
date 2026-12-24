@@ -8,7 +8,6 @@ use mcrs_minecraft_client_ticks::Recording;
 use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
-use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::Change;
@@ -24,9 +23,9 @@ use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_physics_fixtures::set_attribute;
 use mcrs_minecraft_physics_fixtures::set_effect;
+use mcrs_minecraft_physics_fixtures::teleport_of;
 use mcrs_minecraft_physics_fixtures::test_state;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_voxel::BlockPos;
 
@@ -251,18 +250,6 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
         }
     }
     Ok(tally)
-}
-
-fn teleport_of(teleport: &mcrs_minecraft_client_ticks::Teleport) -> Result<Teleport, String> {
-    Ok(Teleport {
-        position: DVec3::from_array(teleport.position),
-        velocity: DVec3::from_array(teleport.velocity),
-        yaw: teleport.rotation.yaw,
-        pitch: teleport.rotation.pitch,
-        relative: RelativeFlags::from_bits_truncate(
-            i32::try_from(teleport.relative).map_err(|error| error.to_string())?,
-        ),
-    })
 }
 
 impl Server {
