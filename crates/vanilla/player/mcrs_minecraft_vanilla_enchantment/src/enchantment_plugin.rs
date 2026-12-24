@@ -7,6 +7,7 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block_update::BlockBroken;
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_shared::{PersistScope, PersistedAppExt};
@@ -63,7 +64,8 @@ impl Plugin for DimensionEnchantmentPlugin {
                     wear_tools
                         .run_if(on_message::<BlockBroken>)
                         .in_set(TickSet::WorldWrite)
-                        .after(BlockSimulationSet),
+                        .after(BlockSimulationSet)
+                        .before(DamageSet::PlayerTick),
                 ),
             );
     }
