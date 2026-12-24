@@ -217,6 +217,12 @@ fn on_known_packs_response(
     step.set_if_neq(ConfigurationStep::Registries(packs));
 }
 
+fn any_waits_for_registries(steps: Query<&ConfigurationStep>) -> bool {
+    steps
+        .iter()
+        .any(|step| matches!(step, ConfigurationStep::Registries(_)))
+}
+
 fn send_registries(
     mut registries: ResMut<RegistryRecords>,
     mut connections: Query<(&mut ServerSideConnection, &mut ConfigurationStep)>,
@@ -363,9 +369,7 @@ fn refuse_configuration_ack(
 
 fn prepare_joins() -> ScheduleConfigs<ScheduleSystem> {
     (
-        send_registries
-            .run_if(resource_exists::<RegistryRecords>)
-            .run_if(any_with_component::<ConfigurationStep>),
+        send_registries.run_if(any_waits_for_registries),
         request_joins,
         place_joins.run_if(resource_exists::<DimensionList>),
         finish_prepared_joins.run_if(on_message::<JoinPrepared>),

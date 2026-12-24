@@ -166,27 +166,31 @@ If the registries are absent at that moment, the server stops before the first t
 
 It frames each native packet when the plugin finishes. If a packet does not fit in a frame, the server
 stops before the first tick, so it writes no world. The check does not cover the packets of an older
-version. If a translated packet does not fit, the entry keeps the error, and each client of that version
-is closed with the cause `OverBudget`.
+version. If a translated packet does not fit, the entry keeps it as a record. The writer then closes each
+client of that version with the cause `OverBudget`.
 
 1. The native records have two forms: with all data, and with the entries of the known packs by
    reference. The answer of the client to the known packs selects the form. The first hop empties the
    answer of a translated client. So a translated client gets all data, which the translation reads.
 2. The entry of an older version comes from stage 1 of the transform. A copy of the
-   first session that joins translates each native packet, so the settings of the server apply. A
-   background task translates and compresses the packets, because this work takes several milliseconds
+   first session that joins translates each native packet, so the settings of the server apply.
+   All sessions of one server have the same settings.
+
+   A background task translates and compresses the packets, because this work takes several milliseconds
    and must not lengthen a tick. The clients of that version wait in the step
    `ConfigurationStep::Registries` until the task ends. The task then wakes the pass between two ticks.
-   The entry keeps the parts and the state of that copy. All sessions of one server have the same settings.
+   The entry keeps the parts and the state of that copy. If the task panics, the server logs the version,
+   and the entry is a failed translation.
 3. A join calls `RawConnection::append_prepared`. The queue copy gets a copy of the facts and the hop
    states. The queue gets an ordered list of `PreparedPart` with no copy of the bytes. A packet with an
-   id that is not negative is one frame. Each other record stays a record, so the writer copy reads the
-   facts in their order. The connection then sends the facts of the reader copy.
+   id that is not negative is one frame, except in the cases of point 5. Each other record stays a
+   record, so the writer copy reads the facts in their order. The connection then sends the facts of the
+   reader copy.
 4. A failed translation is kept as the entry, with its counters. Each client of that version is
    closed with that error, and its session reports those counters.
 5. The translation crate chooses which packet is a frame. The writer copy does not see a frame, so a
-   packet that changes the phase must not become one. The translation refuses a configuration that
-   leaves the configuration phase.
+   packet that changes the phase must not become one. A packet that leaves the configuration phase, and
+   each packet after it, stays a record. A packet that does not fit in a frame also stays a record.
 6. The queue gives its compression threshold to `install`. A session with another threshold gets the
    records, and its writer compresses them.
 

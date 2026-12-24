@@ -22,8 +22,8 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FaultKind, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT,
-    PacketHead, PacketLife, PreparedPart, TransformFault, Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
+    PacketLife, PreparedPart, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -1262,11 +1262,7 @@ impl<T: FrameTransform> RawConnection<T> {
 
     fn end_by_transform(&mut self, fault: TransformFault) -> SendError {
         warn!("the queue ends the session: {fault}");
-        let reason = match fault.kind {
-            FaultKind::Frame(error) => EndReason::Budget(Budget::Output(error)),
-            _ => EndReason::Transform(fault),
-        };
-        let reason = *self.end.get_or_insert(reason);
+        let reason = *self.end.get_or_insert(EndReason::Transform(fault));
         self.close(CloseClass::Internal);
         SendError::Ended(reason)
     }

@@ -7,9 +7,10 @@ use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Clientboun
 use mcrs_minecraft_protocol::frame::{PreparedPart, TransformFault};
 use mcrs_minecraft_protocol::{CompressionThreshold, EncodedBody};
 use mcrs_minecraft_protocol_translation::{
-    Hop, Installed, PreparedConfiguration, PreparedVersion, Transform,
+    Hop, Installed, PreparedConfiguration, PreparedConfigurationBuilder, PreparedVersion, Transform,
 };
 use mcrs_minecraft_registries::{ClientPacks, NetworkSnapshot, Registries};
+use tracing::error;
 
 struct Preparing {
     packs: ClientPacks,
@@ -52,7 +53,13 @@ impl RegistryRecords {
         for mut preparing in mem::take(&mut self.preparing) {
             match preparing.work.poll() {
                 Poll::Ready(version) => {
-                    let version = version.unwrap_or_else(|| PreparedVersion::failed(preparing.hop));
+                    let version = version.unwrap_or_else(|| {
+                        error!(
+                            "the registries for the clients of {:?} are not prepared: the task panicked",
+                            preparing.hop
+                        );
+                        PreparedVersion::failed(preparing.hop)
+                    });
                     self.of(preparing.packs).finish(version);
                 }
                 Poll::Pending => self.preparing.push(preparing),
@@ -74,10 +81,15 @@ impl RegistryRecords {
         };
         let hop = job.hop();
         match PreGameTask::spawn(wake, move || job.run()) {
-            Ok(work) => self.preparing.push(Preparing { packs, hop, work }),
-            Err(job) => self.of(packs).finish(job()),
+            Ok(work) => {
+                self.preparing.push(Preparing { packs, hop, work });
+                Ok(None)
+            }
+            Err(job) => {
+                self.of(packs).finish(job());
+                self.install(transform, threshold, packs, wake)
+            }
         }
-        Ok(None)
     }
 }
 
@@ -86,7 +98,7 @@ fn configuration(
     packs: ClientPacks,
     threshold: CompressionThreshold,
 ) -> Result<PreparedConfiguration, String> {
-    let mut configuration = PreparedConfiguration::new(threshold);
+    let mut configuration = PreparedConfigurationBuilder::new(threshold);
     for (registry, body) in network.registry_data(packs) {
         configuration
             .push(&EncodedBody::<ClientboundRegistryData>::new(body))
@@ -95,5 +107,5 @@ fn configuration(
     configuration
         .push(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()))
         .map_err(|error| format!("tags: {error}"))?;
-    Ok(configuration)
+    Ok(configuration.build())
 }

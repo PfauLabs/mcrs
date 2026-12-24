@@ -13,7 +13,8 @@ use crate::session::{HopStates, Session, TranslationBuffers};
 use crate::transform::{Role, Transform, fault_of, queued};
 
 #[derive(Debug)]
-struct Prepared {
+pub struct PreparedVersion {
+    hop: Hop,
     counters: Counters,
     registries: RegistryFacts,
     states: HopStates,
@@ -23,7 +24,7 @@ struct Prepared {
 #[derive(Debug)]
 enum Entry {
     Running,
-    Ready(Box<Prepared>),
+    Ready(Box<PreparedVersion>),
 }
 
 #[derive(Debug)]
@@ -32,6 +33,13 @@ pub struct PreparedConfiguration {
     records: Vec<Bytes>,
     frames: Vec<PreparedPart>,
     translated: HashMap<Hop, Entry>,
+}
+
+pub struct PreparedConfigurationBuilder {
+    threshold: CompressionThreshold,
+    encoder: PacketEncoder,
+    records: Vec<Bytes>,
+    frames: Vec<PreparedPart>,
 }
 
 #[derive(Debug)]
@@ -49,20 +57,14 @@ pub struct PrepareJob {
     threshold: CompressionThreshold,
 }
 
-#[derive(Debug)]
-pub struct PreparedVersion {
-    hop: Hop,
-    prepared: Prepared,
-}
-
-impl PreparedConfiguration {
+impl PreparedConfigurationBuilder {
     #[must_use]
     pub fn new(threshold: CompressionThreshold) -> Self {
         Self {
             threshold,
+            encoder: PacketEncoder::new(),
             records: Vec::new(),
             frames: Vec::new(),
-            translated: HashMap::new(),
         }
     }
 
@@ -70,12 +72,24 @@ impl PreparedConfiguration {
         let mut record = BytesMut::new();
         write_record(&mut record, packet)?;
         let encoded = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
-        let frame = frame(&mut PacketEncoder::new(), encoded, self.threshold)?;
+        let frame = frame(&mut self.encoder, encoded, self.threshold)?;
         self.frames.push(PreparedPart::Frame { frame, id: P::ID });
         self.records.push(Bytes::copy_from_slice(&record));
         Ok(())
     }
 
+    #[must_use]
+    pub fn build(self) -> PreparedConfiguration {
+        PreparedConfiguration {
+            threshold: self.threshold,
+            records: self.records,
+            frames: self.frames,
+            translated: HashMap::new(),
+        }
+    }
+}
+
+impl PreparedConfiguration {
     pub fn install(
         &mut self,
         transform: &mut Transform,
@@ -128,7 +142,7 @@ impl PreparedConfiguration {
 
     pub fn finish(&mut self, version: PreparedVersion) {
         self.translated
-            .insert(version.hop, Entry::Ready(Box::new(version.prepared)));
+            .insert(version.hop, Entry::Ready(Box::new(version)));
     }
 }
 
@@ -150,12 +164,10 @@ impl PrepareJob {
         let parts = translate_framed(hop, &mut session, &records, threshold);
         PreparedVersion {
             hop,
-            prepared: Prepared {
-                counters: session.shared.counters,
-                registries: session.shared.registries,
-                states: session.states,
-                parts,
-            },
+            counters: session.shared.counters,
+            registries: session.shared.registries,
+            states: session.states,
+            parts,
         }
     }
 }
@@ -165,15 +177,13 @@ impl PreparedVersion {
     pub fn failed(hop: Hop) -> Self {
         Self {
             hop,
-            prepared: Prepared {
-                counters: Counters::default(),
-                registries: RegistryFacts::default(),
-                states: HopStates::default(),
-                parts: Err(TransformFault {
-                    id: -1,
-                    kind: FaultKind::Internal,
-                }),
-            },
+            counters: Counters::default(),
+            registries: RegistryFacts::default(),
+            states: HopStates::default(),
+            parts: Err(TransformFault {
+                id: -1,
+                kind: FaultKind::Internal,
+            }),
         }
     }
 }
@@ -216,18 +226,10 @@ fn translate_framed(
             let id = split_id(packet)
                 .map_err(|error| fault_of(packet, error))?
                 .id;
-            if session.shared.phase != Phase::Configuration {
-                return Err(TransformFault {
-                    id,
-                    kind: FaultKind::InvalidState,
-                });
-            }
-            parts.push(if id >= 0 {
-                let frame =
-                    frame(&mut encoder, packet, threshold).map_err(|error| TransformFault {
-                        id,
-                        kind: FaultKind::Frame(error),
-                    })?;
+            let framed = (id >= 0 && session.shared.phase == Phase::Configuration)
+                .then(|| frame(&mut encoder, packet, threshold).ok())
+                .flatten();
+            parts.push(if let Some(frame) = framed {
                 PreparedPart::Frame { frame, id }
             } else {
                 let mut record = BytesMut::new();

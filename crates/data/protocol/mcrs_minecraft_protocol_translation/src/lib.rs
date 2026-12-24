@@ -17,6 +17,7 @@ pub use hop::Hop;
 pub use prepared::Installed;
 pub use prepared::PrepareJob;
 pub use prepared::PreparedConfiguration;
+pub use prepared::PreparedConfigurationBuilder;
 pub use prepared::PreparedVersion;
 pub use selector::Selector;
 pub use session::HopStates;

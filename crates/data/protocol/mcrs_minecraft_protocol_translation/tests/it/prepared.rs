@@ -2,16 +2,15 @@ use std::iter;
 
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::frame::{
-    FrameTransform, PreparedPart, TransformSelector, Translated, decompress, split_frame,
-};
+use mcrs_minecraft_protocol::frame::{FrameTransform, PreparedPart, TransformSelector, Translated};
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, EncodedBody, EndpointProfile, Packet, write_record,
+    CompressionThreshold, EncodedBody, EndpointProfile, Packet, PacketDecoder, write_record,
 };
 use mcrs_minecraft_protocol_translation::{
-    HopStates, Installed, PreparedConfiguration, Selector, Transform, TranslationBuffers,
+    HopStates, Installed, PreparedConfiguration, PreparedConfigurationBuilder, Selector, Transform,
+    TranslationBuffers,
 };
-use mcrs_minecraft_protocol_translation_core::{SessionState, put_raw};
+use mcrs_minecraft_protocol_translation_core::{SessionState, put_raw, put_record};
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::test_network;
 use mcrs_minecraft_resource::rl;
@@ -59,7 +58,7 @@ fn send(transform: &mut Transform, packets: &[u8]) -> BytesMut {
 
 fn native() -> (Bytes, PreparedConfiguration) {
     let mut records = BytesMut::new();
-    let mut prepared = PreparedConfiguration::new(THRESHOLD);
+    let mut prepared = PreparedConfigurationBuilder::new(THRESHOLD);
     for (_, body) in test_network().registry_data(ClientPacks::Unknown) {
         let packet = EncodedBody::<ClientboundRegistryData>::new(body);
         write_record(&mut records, &packet).unwrap();
@@ -68,7 +67,7 @@ fn native() -> (Bytes, PreparedConfiguration) {
     let tags = EncodedBody::<ClientboundUpdateTags>::new(test_network().tags());
     write_record(&mut records, &tags).unwrap();
     prepared.push(&tags).unwrap();
-    (records.freeze(), prepared)
+    (records.freeze(), prepared.build())
 }
 
 fn install(
@@ -97,10 +96,11 @@ fn records_in(parts: &[PreparedPart]) -> BytesMut {
         match part {
             PreparedPart::Records(bytes) => records.extend_from_slice(bytes),
             PreparedPart::Frame { frame, id } => {
-                let mut body = split_frame(&mut BytesMut::from(&frame[..])).unwrap();
-                body = decompress(body, THRESHOLD, &mut None).unwrap();
-                assert_eq!(split(&body).0, *id);
-                put_raw(&mut records, &body).unwrap();
+                let mut decoder = PacketDecoder::new();
+                decoder.queue_bytes(BytesMut::from(&frame[..]));
+                let packet = decoder.try_next_packet(THRESHOLD).unwrap().unwrap();
+                assert_eq!(packet.id, *id);
+                put_record(&mut records, packet.id, &packet.body).unwrap();
             }
         }
     }

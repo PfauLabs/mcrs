@@ -520,8 +520,6 @@ pub enum FaultKind {
     MissingMapping,
     #[error("a budget is spent")]
     Budget,
-    #[error("the packet does not fit in a frame: {0}")]
-    Frame(FrameError),
     #[error("the packet is not valid in this state")]
     InvalidState,
     #[error("a translation table is broken")]

@@ -1,6 +1,7 @@
 use std::task::Poll;
 
 use bevy_tasks::{AsyncComputeTaskPool, Task};
+use flume::Sender;
 use tokio::sync::oneshot;
 use tokio::sync::oneshot::error::TryRecvError;
 
@@ -11,16 +12,24 @@ pub struct PreGameTask<T> {
     _task: Task<()>,
 }
 
+struct WakeOnDrop(Sender<()>);
+
+impl Drop for WakeOnDrop {
+    fn drop(&mut self) {
+        let _ = self.0.try_send(());
+    }
+}
+
 impl<T: Send + 'static> PreGameTask<T> {
     pub fn spawn<W: FnOnce() -> T + Send + 'static>(wake: &TickWake, work: W) -> Result<Self, W> {
         let Some(pool) = AsyncComputeTaskPool::try_get() else {
             return Err(work);
         };
-        let wake = wake.pre_game_waker();
+        let wake = WakeOnDrop(wake.pre_game_waker());
         let (sender, outcome) = oneshot::channel();
         let task = pool.spawn(async move {
+            let _wake = wake;
             let _ = sender.send(work());
-            let _ = wake.try_send(());
         });
         Ok(Self {
             outcome,
