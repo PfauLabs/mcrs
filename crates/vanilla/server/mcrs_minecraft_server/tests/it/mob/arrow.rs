@@ -1,0 +1,258 @@
+use bevy_app::App;
+use bevy_ecs::prelude::*;
+use bevy_math::DVec3;
+use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, InDimension};
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_host::BirthClockPlugin;
+use mcrs_minecraft_engine_projectile::{
+    Launch, LaunchedBy, Projectile, ProjectileHitCheck, projectile_body,
+};
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::kind::Arrow;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_projectile::Flight;
+use mcrs_minecraft_protocol::Bounded;
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
+use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChatCommand, ServerboundPlayerLoaded,
+};
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_server::{
+    VanillaArrowPlugin, VanillaBlocksPlugin, VanillaEntityAttributesPlugin,
+    VanillaEntityPhysicsPlugin,
+};
+use mcrs_minecraft_vanilla_arrow::InGround;
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_voxel::{BlockPos, BlockStateId};
+
+use crate::command::commands::load_stone_column;
+use crate::host_app::{self, PlayServer, own_bodies, sent_to};
+use crate::mob::mob_replication::mob_entities;
+use crate::support::write_block;
+
+const ALICE: Uuid = Uuid::from_u128(111);
+const BOB: Uuid = Uuid::from_u128(222);
+const FORWARD: DVec3 = DVec3::new(0.0, 0.0, 3.0);
+const START: DVec3 = DVec3::new(8.5, 64.5, 10.0);
+const TARGET: DVec3 = DVec3::new(8.5, 64.0, 12.0);
+
+#[derive(Resource)]
+struct Claims;
+
+fn claim(mut check: On<ProjectileHitCheck>, claims: Option<Res<Claims>>) {
+    if claims.is_some() {
+        let _ = check.event_mut().claim();
+    }
+}
+
+fn claims_plugin(app: &mut App) {
+    app.add_observer(claim);
+}
+
+struct Field {
+    server: PlayServer,
+    alice: Entity,
+    bob: Entity,
+    archer: Entity,
+}
+
+impl Field {
+    fn new() -> Self {
+        let mut app = host_app::make_host_app();
+        app.add_plugins(BirthClockPlugin);
+        app.add_plugins(CommandPlugin::<VanillaCommands>::new());
+        app.add_plugins((
+            VanillaCommandsPlugin,
+            VanillaBlocksPlugin::default(),
+            VanillaEntityPhysicsPlugin,
+            VanillaEntityAttributesPlugin,
+            VanillaArrowPlugin,
+        ));
+        app.add_dimension_plugin(claims_plugin);
+        let mut server = PlayServer::start(app, &[(ALICE, 2)], 0);
+        load_stone_column(&mut server);
+        let (alice, _) = server.join(ALICE, "Alice");
+        let (bob, _) = server.join(BOB, "Bob");
+        server.queue(alice, &ServerboundPlayerLoaded);
+        server.queue(bob, &ServerboundPlayerLoaded);
+        let _ = server.ticks_all(2);
+        let archer = server.player(alice);
+        Self {
+            server,
+            alice,
+            bob,
+            archer,
+        }
+    }
+
+    fn pig(&mut self) -> Entity {
+        let command = format!(
+            "summon minecraft:pig {} {} {} {{NoAI:1b,OnGround:1b}}",
+            TARGET.x, TARGET.y, TARGET.z
+        );
+        self.server.queue(
+            self.alice,
+            &ServerboundChatCommand {
+                command: Bounded(&command),
+            },
+        );
+        let _ = self.server.ticks_all(3);
+        mob_entities(&mut self.server).pop().unwrap().entity
+    }
+
+    fn bob_at_target(&mut self, mode: GameMode) -> Entity {
+        let bob = self.server.player(self.bob);
+        self.server.set_game_mode(bob, mode);
+        self.server
+            .world()
+            .get_mut::<Transform>(bob)
+            .unwrap()
+            .translation = TARGET;
+        let _ = self.server.ticks_all(1);
+        bob
+    }
+
+    fn shoot(&mut self, position: DVec3, velocity: DVec3) -> Entity {
+        self.server
+            .world()
+            .spawn((
+                Arrow,
+                projectile_body(
+                    EntityUuid::from_u128(5),
+                    Launch::new(Flight::ARROW, position, velocity),
+                ),
+                LaunchedBy(self.archer),
+            ))
+            .id()
+    }
+
+    fn health(&mut self, entity: Entity) -> f32 {
+        host_app::health_view(self.server.world(), entity)
+            .unwrap()
+            .health
+            .health
+    }
+
+    fn hears_the_hit(&self, packets: Vec<OutboundPlayerPacket>) -> bool {
+        let session = self.server.session_of(self.alice).unwrap();
+        sent_to(session, packets).iter().any(|packet| {
+            matches!(packet, PacketPayload::GameEvent(event)
+                if matches!(event.game_event, GameEventKind::PlayArrowHitSound))
+        })
+    }
+}
+
+#[test]
+fn prj_ent_002_an_arrow_hurts_a_mob_by_its_speed_and_pushes_it() {
+    let mut field = Field::new();
+    let pig = field.pig();
+    let before = field.health(pig);
+    let arrow = field.shoot(START, FORWARD);
+    let packets = field.server.ticks_all(3);
+    assert_eq!(before - field.health(pig), 6.0);
+    assert!(!field.hears_the_hit(packets), "the target is not a player");
+    let world = field.server.world();
+    assert!(
+        world.get_entity(arrow).is_err(),
+        "the hit removes the arrow"
+    );
+    let moved = world.get::<Body>(pig).unwrap().state().position - TARGET;
+    assert!(
+        moved.z > 0.1 && moved.x.abs() < 1.0E-3,
+        "the push is along the flight: {moved}"
+    );
+}
+
+#[test]
+fn prj_lib_002_a_claimed_hit_does_no_vanilla_damage() {
+    let mut field = Field::new();
+    let world = field.server.world();
+    world.insert_resource(Claims);
+    let pig = field.pig();
+    let before = field.health(pig);
+    let arrow = field.shoot(START, FORWARD);
+    let _ = field.server.ticks_all(3);
+    assert_eq!(field.health(pig), before);
+    let world = field.server.world();
+    assert!(world.get::<Projectile>(arrow).unwrap().is_stopped());
+}
+
+#[test]
+fn prj_ent_004_a_hit_on_a_player_pushes_it_and_tells_the_owner() {
+    let mut field = Field::new();
+    let bob = field.bob_at_target(GameMode::Survival);
+    let before = field.health(bob);
+    field.shoot(START, FORWARD);
+    let packets = field.server.ticks_all(3);
+    assert_eq!(before - field.health(bob), 6.0);
+    assert!(field.hears_the_hit(packets.clone()));
+    let session = field.server.session_of(field.bob).unwrap();
+    let own = sent_to(session, packets);
+    let pushes = own_bodies::<ClientboundSetEntityMotion>(&own).count();
+    assert_eq!(pushes, 1);
+}
+
+#[test]
+fn prj_ent_005_an_arrow_bounces_off_a_target_that_rejects_the_hit() {
+    let mut field = Field::new();
+    let bob = field.bob_at_target(GameMode::Creative);
+    let before = field.health(bob);
+    let arrow = field.shoot(START, FORWARD);
+    let packets = field.server.ticks_all(1);
+    assert!(!field.hears_the_hit(packets));
+    assert_eq!(field.health(bob), before);
+    let world = field.server.world();
+    let velocity = world.get::<Body>(arrow).unwrap().state().velocity;
+    assert!(velocity.abs_diff_eq(FORWARD * -0.1, 1.0E-9), "{velocity}");
+    let _ = field.server.ticks_all(4);
+    let position = field
+        .server
+        .world()
+        .get::<Body>(arrow)
+        .unwrap()
+        .state()
+        .position;
+    assert!(
+        position.z < TARGET.z - 0.4,
+        "the arrow flies back: {position}"
+    );
+}
+
+#[test]
+fn prj_blk_001_and_002_an_arrow_sticks_in_a_block_until_the_block_changes() {
+    let mut field = Field::new();
+    let above = DVec3::new(8.5, 66.0, 12.5);
+    let arrow = field.shoot(above, DVec3::NEG_Y * 3.0);
+    let _ = field.server.ticks_all(5);
+    let ground = |field: &mut Field| {
+        let world = field.server.world();
+        let position = world.get::<Body>(arrow).unwrap().state().position;
+        (*world.get::<InGround>(arrow).unwrap(), position.y)
+    };
+    let (in_ground, height) = ground(&mut field);
+    assert_eq!(in_ground, InGround(true));
+    assert!((height - 64.05).abs() < 1.0E-6, "{height}");
+    let dimension = field
+        .server
+        .world()
+        .get::<InDimension>(field.archer)
+        .unwrap()
+        .0;
+    write_block(
+        &mut field.server,
+        dimension,
+        BlockPos::new(8, 63, 12),
+        BlockStateId::AIR,
+        BlockUpdateFlags::all(),
+    );
+    let _ = field.server.ticks_all(6);
+    let (in_ground, lower) = ground(&mut field);
+    assert_eq!(in_ground, InGround(false));
+    assert!(lower < height - 0.2, "the arrow falls from rest: {lower}");
+}

@@ -1,0 +1,50 @@
+---
+title: Launch a projectile
+description: Launch an arrow or a snowball from a plugin, and act on its hit before the vanilla damage.
+sidebar:
+  order: 16
+kind: how-to
+audience: [jvm, rust]
+stability: changing
+tracking: [111]
+sources:
+  - crates/rules/physics/mcrs_minecraft_projectile/src/flight.rs
+  - crates/engine/entity/mcrs_minecraft_engine_projectile/src/launch.rs
+  - crates/engine/entity/mcrs_minecraft_engine_projectile/src/projectile.rs
+  - crates/engine/entity/mcrs_minecraft_engine_projectile/src/fly.rs
+  - crates/engine/entity/mcrs_minecraft_engine_projectile/src/hit.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_arrow/src/arrow_plugin.rs
+  - examples/hologram/src/turret.rs
+  - docs/spec/projectiles.md
+  - docs/rfd/0071-projectiles.md
+---
+
+import Example from '~/components/Example.astro';
+
+A projectile is an entity that your plugin spawns in a dimension world. The engine flies it, finds the first block or body on its path and tells you about the hit.
+
+## Launch
+
+Add `ProjectilePlugin` to the dimension worlds with `add_dimension_plugin`. `VanillaArrowPlugin` of the vanilla group adds it already. Then spawn the kind, `projectile_body` and, if the projectile has an owner, `LaunchedBy`:
+
+<Example file="examples/hologram/src/turret.rs" from="pub(crate) fn fire(" title="Launch from an armor stand" />
+
+`Flight::ARROW` and `Flight::THROWN` hold the gravity and the drag of an arrow and of a snowball. The vanilla client moves the projectile itself between two updates, so other constants give a visible jump. The kinds `Arrow` and `Snowball` exist today.
+
+A projectile does not hit its owner until it has left it. It lives for 1200 ticks, or for the `lifetime` of the `Launch`. Despawn it to remove it earlier, or call `despawn_related::<Launched>()` on the owner to remove all its projectiles.
+
+## Act on the hit
+
+Each hit triggers `ProjectileHitCheck`. `hit()` gives the projectile, the owner, the struck entity or block, the exact point and the velocity. Call `claim()` to replace the vanilla effect. It returns `true` to the first caller only:
+
+<Example file="examples/hologram/src/turret.rs" from="pub(crate) fn burst(" title="Claim the hit of a snowball" />
+
+The projectile stops at the hit and gives no second one. If you claim the hit, remove the projectile or call `resume()` to let it fly on.
+
+After the check, the engine triggers `ProjectileHit` with its `state()`. `VanillaArrowPlugin` acts on an open hit of an arrow: it damages and pushes a body, bounces off a target that rejects the hit, and sticks in a block. Disable that plugin to keep the flight without the vanilla effect, and add `ProjectilePlugin` yourself.
+
+## What is missing
+
+- A projectile passes an entity without motion, such as a static NPC of `still_body`.
+- An arrow has no sound, no pickup, no critical hit and no enchantment. It is not saved, and no bow shoots it.
+- A hit does not name the projectile and the owner in the damage packet yet.

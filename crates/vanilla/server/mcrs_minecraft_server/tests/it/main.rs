@@ -67,6 +67,7 @@ mod dimension {
     mod dimension_type;
 }
 mod mob {
+    mod arrow;
     mod dead_targets;
     mod entity_ids;
     mod entity_replication;

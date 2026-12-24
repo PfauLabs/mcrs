@@ -1,0 +1,49 @@
+[package]
+name = "mcrs_minecraft_vanilla_arrow"
+description = "The vanilla arrow: the damage and the knockback of its hit, the bounce off a target that rejects the hit, and the arrow that sticks in a block"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+glam.workspace = true
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_collision_table.workspace = true
+mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_projectile.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
