@@ -17,8 +17,7 @@ use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTa
 use mcrs_voxel::{BlockPos, ColumnPos};
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_nbt_serde::nbt_flag;
-
+#[data_value]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GeneratedEntity {
     #[serde(rename = "Pos")]
@@ -37,42 +36,42 @@ pub struct GeneratedEntity {
 #[derive(Clone, Debug, PartialEq)]
 pub enum GeneratedKind {
     Witch {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Cat {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
         variant: ResourceLocationBuf,
         sound_variant: ResourceLocationBuf,
     },
     ElderGuardian {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Drowned {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
-        #[serde(rename = "IsBaby", deserialize_with = "nbt_flag")]
+        #[serde(rename = "IsBaby")]
         baby: bool,
         #[serde(default, skip_serializing_if = "Equipment::is_empty")]
         equipment: Equipment,
     },
     Chicken {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
-        #[serde(rename = "IsChickenJockey", deserialize_with = "nbt_flag")]
+        #[serde(rename = "IsChickenJockey")]
         jockey: bool,
         variant: ResourceLocationBuf,
         sound_variant: ResourceLocationBuf,
     },
     ZombieNautilus {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
         variant: ResourceLocationBuf,
     },
     Shulker {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     ItemFrame {
@@ -86,17 +85,17 @@ pub enum GeneratedKind {
         facing: Direction,
     },
     Evoker {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Vindicator {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
         #[serde(default, skip_serializing_if = "Equipment::is_empty")]
         equipment: Equipment,
     },
     Allay {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Villager {
