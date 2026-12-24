@@ -13,9 +13,11 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
-use mcrs_minecraft_registries::{FromWire, ResolveError, WireId};
+use mcrs_minecraft_registries::{FromWire, ResolveError, Wire, WireId};
 use mcrs_minecraft_registries::{Named, Registries};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
@@ -139,8 +141,8 @@ pub enum MetaDataValue<'a> {
     OptionalLivingEntityReference(Option<Uuid>),
     BlockState(BlockStateNumber),
     OptionalBlockState(OptionalBlockState),
-    Particle,
-    Particles,
+    Particle(ParticleOptions<Wire>),
+    Particles(Vec<ParticleOptions<Wire>>),
     VillagerData(VillagerData),
     OptionalUnsignedInt(OptionalUnsignedInt),
     Pose(Pose),
@@ -164,7 +166,7 @@ pub enum MetaDataValue<'a> {
     WeatheringCopperState(WeatheringCopperState),
     Vec3(Vec3),
     Quaternion(Vec4),
-    ResolvableProfile,
+    ResolvableProfile(Profile),
     HumanoidArm(HumanoidArm),
     DyeColor(DyeColor),
 }

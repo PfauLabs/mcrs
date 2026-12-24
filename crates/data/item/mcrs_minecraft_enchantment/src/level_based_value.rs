@@ -51,7 +51,6 @@ impl LevelBasedValue {
 
 #[dispatch(registry = mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum DispatchedLevelBasedValue {
     Clamped {
         value: Box<LevelBasedValue>,

@@ -136,7 +136,6 @@ impl RegistryValue for DirectBlockStateProvider {
 #[registry_value]
 #[dispatch(registry = mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum TypedBlockStateProvider<M: Refs = Resolved> {
     Simple {
         state: BlockState,
@@ -195,7 +194,6 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct StateRule<M: Refs = Resolved> {
     pub if_true: BlockPredicate<M>,
     pub then: BlockStateProvider<M>,

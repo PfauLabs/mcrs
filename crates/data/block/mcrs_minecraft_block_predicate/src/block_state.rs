@@ -38,7 +38,6 @@ impl BlockState {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct StatedBlockState {
     id: ResourceLocationBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]

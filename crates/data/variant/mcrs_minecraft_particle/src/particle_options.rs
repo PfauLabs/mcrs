@@ -256,19 +256,16 @@ impl FromWire for BlockStateValue {
     Encode,
     Decode,
 )]
-#[serde(deny_unknown_fields)]
 pub struct BlockParticle<M: Refs = Resolved> {
     pub block_state: M::Value<BlockStateValue>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeyserParticle {
     pub water_blocks: PositiveInt,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeyserBaseParticle {
     pub water_blocks: PositiveInt,
     pub burst_impulse_base: f32,
@@ -279,7 +276,6 @@ fn one() -> f32 {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct PowerParticle {
     #[serde(default = "one")]
     pub power: f32,
@@ -312,14 +308,12 @@ impl<'de> Deserialize<'de> for ParticleScale {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct DustParticle {
     pub color: RgbInt,
     pub scale: ParticleScale,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct DustColorTransitionParticle {
     pub from_color: RgbInt,
     pub to_color: RgbInt,
@@ -339,7 +333,6 @@ fn is_one(power: &f32) -> bool {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct SpellParticle {
     #[serde(default = "white", skip_serializing_if = "is_white")]
     pub color: RgbInt,
@@ -348,19 +341,16 @@ pub struct SpellParticle {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct ColorParticle {
     pub color: ArgbInt,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct SculkChargeParticle {
     pub roll: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ShriekParticle {
     pub delay: Int,
 }
@@ -376,7 +366,6 @@ pub struct ShriekParticle {
     Encode,
     Decode,
 )]
-#[serde(deny_unknown_fields)]
 pub struct ItemParticle<M: Refs = Resolved> {
     pub item: ItemValue<M>,
 }
@@ -421,14 +410,12 @@ impl<'de> Deserialize<'de> for PositionSource {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct VibrationParticle {
     pub destination: PositionSource,
     pub arrival_in_ticks: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TrailParticle {
     pub target: [f64; 3],
     pub color: RgbInt,
