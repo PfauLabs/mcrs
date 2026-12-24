@@ -1,18 +1,26 @@
+use std::task::Poll;
+
 use bevy_ecs::prelude::Resource;
-use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
+use mcrs_minecraft_engine_connection::{PreGameTask, TickWake};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::frame::TransformFault;
-use mcrs_minecraft_protocol::{
-    CompressionThreshold, Encode, EncodedBody, Packet, PacketEncoder, PacketError,
-    RECORD_LENGTH_BYTES, write_record,
+use mcrs_minecraft_protocol::frame::{PreparedPart, TransformFault};
+use mcrs_minecraft_protocol::{CompressionThreshold, EncodedBody};
+use mcrs_minecraft_protocol_translation::{
+    Hop, Installed, PreparedConfiguration, PreparedVersion, Transform,
 };
-use mcrs_minecraft_protocol_translation::{PreparedConfiguration, Transform};
 use mcrs_minecraft_registries::{ClientPacks, NetworkSnapshot, Registries};
+
+struct Preparing {
+    packs: ClientPacks,
+    hop: Hop,
+    work: PreGameTask<PreparedVersion>,
+}
 
 #[derive(Resource)]
 pub(crate) struct RegistryRecords {
     full: PreparedConfiguration,
     by_reference: PreparedConfiguration,
+    preparing: Vec<Preparing>,
 }
 
 impl RegistryRecords {
@@ -21,56 +29,77 @@ impl RegistryRecords {
         threshold: CompressionThreshold,
     ) -> Result<Self, String> {
         let network = NetworkSnapshot::new(registries).map_err(|error| error.to_string())?;
-        let full = records(&network, ClientPacks::Unknown, threshold)
+        let full = configuration(&network, ClientPacks::Unknown, threshold)
             .map_err(|error| format!("with all data: {error}"))?;
-        let by_reference = records(&network, ClientPacks::Known, threshold)
+        let by_reference = configuration(&network, ClientPacks::Known, threshold)
             .map_err(|error| format!("with the known packs by reference: {error}"))?;
         Ok(Self {
-            full: PreparedConfiguration::new(full),
-            by_reference: PreparedConfiguration::new(by_reference),
+            full,
+            by_reference,
+            preparing: Vec::new(),
         })
+    }
+
+    fn of(&mut self, packs: ClientPacks) -> &mut PreparedConfiguration {
+        match packs {
+            ClientPacks::Known => &mut self.by_reference,
+            ClientPacks::Unknown => &mut self.full,
+        }
+    }
+
+    pub(crate) fn finish_prepared(&mut self) {
+        let Self {
+            full,
+            by_reference,
+            preparing,
+        } = self;
+        preparing.retain_mut(|Preparing { packs, hop, work }| {
+            let Poll::Ready(version) = work.poll() else {
+                return true;
+            };
+            let configuration = match packs {
+                ClientPacks::Known => &mut *by_reference,
+                ClientPacks::Unknown => &mut *full,
+            };
+            configuration.finish(version.unwrap_or_else(|| PreparedVersion::failed(*hop)));
+            false
+        });
     }
 
     pub(crate) fn install(
         &mut self,
         transform: &mut Transform,
+        threshold: CompressionThreshold,
         packs: ClientPacks,
-    ) -> Result<Bytes, TransformFault> {
-        let configuration = match packs {
-            ClientPacks::Known => &mut self.by_reference,
-            ClientPacks::Unknown => &mut self.full,
+        wake: &TickWake,
+    ) -> Result<Option<Vec<PreparedPart>>, TransformFault> {
+        let job = match self.of(packs).install(transform, threshold)? {
+            Installed::Parts(parts) => return Ok(Some(parts)),
+            Installed::Running => return Ok(None),
+            Installed::Start(job) => job,
         };
-        configuration.install(transform)
+        let hop = job.hop();
+        match PreGameTask::spawn(wake, move || job.run()) {
+            Some(work) => self.preparing.push(Preparing { packs, hop, work }),
+            None => self.of(packs).finish(PreparedVersion::failed(hop)),
+        }
+        Ok(None)
     }
 }
 
-fn records(
+fn configuration(
     network: &NetworkSnapshot,
     packs: ClientPacks,
     threshold: CompressionThreshold,
-) -> Result<Bytes, String> {
-    let mut records = BytesMut::new();
-    let mut framing = PacketEncoder::new();
+) -> Result<PreparedConfiguration, String> {
+    let mut configuration = PreparedConfiguration::new(threshold);
     for (registry, body) in network.registry_data(packs) {
-        let packet = EncodedBody::<ClientboundRegistryData>::new(body);
-        append(&mut records, &packet, &mut framing, threshold)
+        configuration
+            .push(&EncodedBody::<ClientboundRegistryData>::new(body))
             .map_err(|error| format!("registry {registry}: {error}"))?;
     }
-    let tags = EncodedBody::<ClientboundUpdateTags>::new(network.tags());
-    append(&mut records, &tags, &mut framing, threshold)
+    configuration
+        .push(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()))
         .map_err(|error| format!("tags: {error}"))?;
-    Ok(Bytes::copy_from_slice(&records))
-}
-
-fn append<P: Packet + Encode>(
-    records: &mut BytesMut,
-    packet: &P,
-    framing: &mut PacketEncoder,
-    threshold: CompressionThreshold,
-) -> Result<(), PacketError> {
-    let start = records.len() + RECORD_LENGTH_BYTES;
-    write_record(records, packet)?;
-    framing.append_encoded(records.get(start..).unwrap_or_default(), threshold)?;
-    framing.clear();
-    Ok(())
+    Ok(configuration)
 }

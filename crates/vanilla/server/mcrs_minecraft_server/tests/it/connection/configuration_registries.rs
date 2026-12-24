@@ -5,7 +5,7 @@ use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{VANILLA_PACK, VANILLA_ROOT};
-use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::{PreGamePass, ServerSideConnection};
 use mcrs_minecraft_engine_login::configuration::{
     ConfigurationStatePlugin, KnownPackOffer, known_pack_offer, negotiated, offered_pack,
 };
@@ -435,6 +435,7 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
             reply.into(),
         ));
     app.world_mut().flush();
+    app.world_mut().run_schedule(PreGamePass);
 
     app.world_mut()
         .get_mut::<ServerSideConnection>(connection)
@@ -507,6 +508,7 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
                 body.into(),
             ));
         app.world_mut().flush();
+        app.world_mut().run_schedule(PreGamePass);
         app.world_mut()
             .get_mut::<ServerSideConnection>(connection)
             .unwrap()

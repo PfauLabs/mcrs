@@ -520,6 +520,8 @@ pub enum FaultKind {
     MissingMapping,
     #[error("a budget is spent")]
     Budget,
+    #[error("the packet does not fit in a frame: {0}")]
+    Frame(FrameError),
     #[error("the packet is not valid in this state")]
     InvalidState,
     #[error("a translation table is broken")]
@@ -531,6 +533,12 @@ pub enum FaultKind {
 pub struct TransformFault {
     pub id: i32,
     pub kind: FaultKind,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum PreparedPart {
+    Frame { frame: Bytes, id: i32 },
+    Records(Bytes),
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]

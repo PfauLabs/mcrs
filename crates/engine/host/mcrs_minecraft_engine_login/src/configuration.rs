@@ -20,7 +20,8 @@ use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, add_pre_game_pass,
+    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
+    add_pre_game_pass,
 };
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -187,7 +188,6 @@ fn on_configuration_enter(
 fn on_known_packs_response(
     event: On<Received<ServerboundSelectKnownPacks<'static>>>,
     mut connections: Query<(&mut ServerSideConnection, Option<&mut ConfigurationStep>)>,
-    mut registries: ResMut<RegistryRecords>,
     mut commands: Commands,
 ) {
     let Ok((mut con, step)) = connections.get_mut(event.entity) else {
@@ -211,16 +211,30 @@ fn on_known_packs_response(
     );
 
     let packs = negotiated(offered, &packs_response.known_packs);
-    let sent = con
-        .raw
-        .append_prepared(|transform| registries.install(transform, packs));
-    if let Err(error) = sent {
-        debug!("the registries are not sent: {error}");
-        return;
-    }
-    con.raw.send_written();
+    step.set_if_neq(ConfigurationStep::Registries(packs));
+}
 
-    step.set_if_neq(ConfigurationStep::Preparing);
+fn send_registries(
+    mut registries: ResMut<RegistryRecords>,
+    mut connections: Query<(&mut ServerSideConnection, &mut ConfigurationStep)>,
+    wake: Res<TickWake>,
+) {
+    registries.finish_prepared();
+    for (mut con, mut step) in &mut connections {
+        let ConfigurationStep::Registries(packs) = *step else {
+            continue;
+        };
+        match con.raw.append_prepared(|transform, threshold| {
+            registries.install(transform, threshold, packs, &wake)
+        }) {
+            Ok(true) => {
+                con.raw.send_written();
+                step.set_if_neq(ConfigurationStep::Preparing);
+            }
+            Ok(false) => {}
+            Err(error) => debug!("the registries are not sent: {error}"),
+        }
+    }
 }
 
 fn finish(
@@ -346,6 +360,9 @@ fn refuse_configuration_ack(
 
 fn prepare_joins() -> ScheduleConfigs<ScheduleSystem> {
     (
+        send_registries
+            .run_if(resource_exists::<RegistryRecords>)
+            .run_if(any_with_component::<ConfigurationStep>),
         request_joins,
         place_joins.run_if(resource_exists::<DimensionList>),
         finish_prepared_joins.run_if(on_message::<JoinPrepared>),

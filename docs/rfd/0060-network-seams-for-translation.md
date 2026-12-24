@@ -105,6 +105,9 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
+- **Prepared frames.** `append_prepared` queues a list of `PreparedPart`: a finished frame or records.
+  Each frame is one part, because the frame hook reads one frame at a time. RFD 59, "The prepared
+  configuration", states who makes them.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
 
