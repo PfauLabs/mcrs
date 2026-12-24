@@ -579,7 +579,10 @@ The process has one set of threads for background work, and the tick keeps its o
 `ComputeTaskPool` stays: it runs the parallel systems of the tick, which are short and must not
 wait behind background work. The `IoTaskPool` keeps the size that Bevy gives it. A client that
 embeds the server owns the pools. Its `TaskPoolOptions` set the size of the one pool, and the
-meshing of the client shares that pool with the server.
+meshing of the client shares that pool with the server. The native client gives the pool
+the CPU count minus one, because the embedded server has no threads of its own. With half of the
+CPUs, as before, a new world of 4489 columns loaded in 8.0 s. With the larger pool it loads in
+7.1 s, the same as with two pools (medians of 5 runs on 16 CPUs).
 
 A pool task does not start a nested parallel iterator. The unit of parallel work is a task. A
 task that needs more parallel work splits it into more tasks for the dispatch thread.

@@ -66,7 +66,7 @@ A native client built with `singleplayer` has an integrated server. It applies `
 | `MCRS_OCCLUSION` | on | Depth pyramid occlusion test. `0` draws every group that passes the frustum and cave graph. | `config.rs` |
 | `MCRS_CAVE` | on | Cave graph culling. | `config.rs` |
 | `MCRS_CHUNK_MAP`, `MCRS_LIGHT_LEVELS` | off | Debug overlays. | `config.rs` |
-| `MCRS_ASYNC` | half the cores, at least 4 | Maximum threads of the native async compute pool (meshing, column decode, lighting). The browser entry point does not apply this setting. | `config.rs`, `native.rs` |
+| `MCRS_ASYNC` | the cores minus one, at least 4 | Maximum threads of the native async compute pool (meshing, column decode, lighting). The browser entry point does not apply this setting. | `config.rs`, `native.rs` |
 | `MCRS_MESH`, `MCRS_MESH_FLIGHT` | 2048, 2048 (web: 32, 128) | Sections the mesher admits per frame, and how many jobs may be in flight. | `config.rs` |
 | `MCRS_UPLOAD` | `4` | Upload budget per frame, in MiB. | `config.rs` |
 | `MCRS_ARENA` | 192,640,512 (web: 32,208,80) | Base arena budgets in decimal MB for quads, models and faces, as `quads,models,faces`. The native entry point multiplies each budget by 4; the browser uses it as given. Buffers grow as needed. | `config.rs`, `native.rs`, `web.rs` |
