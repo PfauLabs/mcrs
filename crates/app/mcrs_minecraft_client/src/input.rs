@@ -1,16 +1,34 @@
+use core::array;
+use std::collections::VecDeque;
+
 use bevy::ecs::system::SystemParam;
 use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use mcrs_minecraft_client_chat::Chat;
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
+use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeContentSystems;
+use mcrs_minecraft_gui_creative::loaded_creative_report::LoadedCreativeReport;
+use mcrs_minecraft_gui_creative::saved_hotbars::{
+    HOTBAR_SLOTS, SavedHotbars, SavedHotbarsPlugin, hotbar_key_name,
+};
+use mcrs_minecraft_inventory_input::{InventoryClientSet, MenuAction, MenuInput};
+use mcrs_minecraft_item::{LAST_HOTBAR_SLOT, Text};
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_registries::{CurrentRegistries, Named};
+use mcrs_minecraft_resource::rl;
 
 use mcrs_minecraft_client_camera::CursorFocus;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::LocalPlayer;
+use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::wheel_input::{WheelInput, WheelInputSet, WheelNotches};
@@ -27,17 +45,42 @@ const FLY_SPEED_MAX: f32 = 0.2;
 
 const DEGREES_PER_MOTION_UNIT: f32 = 0.15;
 
-const TOOLBAR_ACTIVATORS: [KeyCode; 2] = [KeyCode::KeyC, KeyCode::KeyX];
+const SAVE_TOOLBAR_ACTIVATOR: KeyCode = KeyCode::KeyC;
+const LOAD_TOOLBAR_ACTIVATOR: KeyCode = KeyCode::KeyX;
+const TOOLBAR_ACTIVATORS: [KeyCode; 2] = [SAVE_TOOLBAR_ACTIVATOR, LOAD_TOOLBAR_ACTIVATOR];
+const LOAD_ACTIVATOR_KEY: &str = "key.loadToolbarActivator";
+const HOTBAR_SAVED_KEY: &str = "inventory.hotbarSaved";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HotbarActivator {
+    Load,
+    Save,
+}
+
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+struct CreativeHotbarRequest {
+    viewer: Entity,
+    slot: u8,
+    activator: HotbarActivator,
+}
+
+#[derive(Resource, Default)]
+struct PendingHotbarRequests(VecDeque<CreativeHotbarRequest>);
 
 pub struct ClientInputPlugin;
 
 impl Plugin for ClientInputPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<SavedHotbarsPlugin>() {
+            app.add_plugins(SavedHotbarsPlugin);
+        }
         let read_movement = read_movement_keys.before(LocalPlayerTick);
         #[cfg(feature = "dev")]
         let read_movement = read_movement.before(mcrs_minecraft_client_dev::ScriptedFlightSystems);
         app.init_resource::<AttackInput>()
+            .init_resource::<PendingHotbarRequests>()
             .add_message::<SelectSlot>()
+            .add_message::<CreativeHotbarRequest>()
             .add_systems(PreUpdate, track_cursor_focus)
             .add_systems(FixedUpdate, read_movement)
             .add_systems(
@@ -61,7 +104,20 @@ impl Plugin for ClientInputPlugin {
                         .run_if(wheel_has_notches),
                 ),
             )
-            .add_systems(Update, (apply_mouse_look, grab_cursor_on_click).chain());
+            .add_systems(
+                Update,
+                (
+                    (apply_mouse_look, grab_cursor_on_click).chain(),
+                    apply_creative_hotbar
+                        .run_if(
+                            on_message::<CreativeHotbarRequest>
+                                .or_else(pending_hotbar_requests_ready),
+                        )
+                        .after(ClientNetworkSystems::Receive)
+                        .before(InventoryClientSet::Predict)
+                        .before(CreativeContentSystems),
+                ),
+            );
         #[cfg(not(target_family = "wasm"))]
         app.add_systems(
             Update,
@@ -210,8 +266,9 @@ fn apply_wheel(
 
 fn read_hotbar_keys(
     keys: Res<ButtonInput<KeyCode>>,
-    player: Query<(Option<&Abilities>, Option<&PlayerGameMode>), With<LocalPlayer>>,
+    player: Query<(Entity, Option<&Abilities>, Option<&PlayerGameMode>), With<LocalPlayer>>,
     mut requests: MessageWriter<SelectSlot>,
+    mut hotbar_requests: MessageWriter<CreativeHotbarRequest>,
 ) {
     let Some(slot) = (0..=LAST_HOTBAR_SLOT)
         .zip(item_key_codes::HOTBAR)
@@ -219,7 +276,7 @@ fn read_hotbar_keys(
     else {
         return;
     };
-    let Ok((abilities, game_mode)) = player.single() else {
+    let Ok((viewer, abilities, game_mode)) = player.single() else {
         return;
     };
     if game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator) {
@@ -228,9 +285,120 @@ fn read_hotbar_keys(
     if abilities.is_some_and(|abilities| abilities.instant_build)
         && keys.any_pressed(TOOLBAR_ACTIVATORS)
     {
+        let activator = if keys.pressed(LOAD_TOOLBAR_ACTIVATOR) {
+            HotbarActivator::Load
+        } else {
+            HotbarActivator::Save
+        };
+        hotbar_requests.write(CreativeHotbarRequest {
+            viewer,
+            slot,
+            activator,
+        });
         return;
     }
     requests.write(SelectSlot::Slot(slot));
+}
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+fn pending_hotbar_requests_ready(
+    pending: Res<PendingHotbarRequests>,
+    saved: Res<SavedHotbars>,
+) -> bool {
+    !pending.0.is_empty() && saved.is_loaded()
+}
+
+#[derive(SystemParam)]
+struct HotbarWorld<'w, 's> {
+    registries: Option<Res<'w, CurrentRegistries>>,
+    items: Option<Res<'w, ItemTable>>,
+    report: Option<Res<'w, LoadedCreativeReport>>,
+    saved: ResMut<'w, SavedHotbars>,
+    pending: ResMut<'w, PendingHotbarRequests>,
+    chat: Option<ResMut<'w, Chat>>,
+    gui_tick: Option<Res<'w, GuiTick>>,
+    holders: Query<
+        'w,
+        's,
+        (
+            Option<&'static Abilities>,
+            Option<&'static PlayerGameMode>,
+            &'static Slots,
+        ),
+    >,
+    stacks: Stacks<'w, 's>,
+    menu_inputs: Option<ResMut<'w, Messages<MenuInput>>>,
+}
+
+fn apply_creative_hotbar(
+    mut requests: MessageReader<CreativeHotbarRequest>,
+    mut world: HotbarWorld,
+) {
+    let (Some(registries), Some(items)) = (world.registries.as_deref(), world.items.as_deref())
+    else {
+        requests.clear();
+        world.pending.0.clear();
+        return;
+    };
+    world.pending.0.extend(requests.read().copied());
+    if world.pending.0.is_empty() {
+        return;
+    }
+    world.saved.start_load();
+    if !world.saved.is_loaded() {
+        return;
+    }
+    let Some(request) = world.pending.0.pop_front() else {
+        return;
+    };
+    let enabled_features = [rl!("minecraft:vanilla").to_buf()];
+    let row = usize::from(request.slot);
+    match request.activator {
+        HotbarActivator::Load => {
+            let writes = world.saved.decode_row(
+                row,
+                registries,
+                items,
+                world.report.as_deref(),
+                &enabled_features,
+            );
+            if let Some(menu_inputs) = world.menu_inputs.as_deref_mut() {
+                menu_inputs.write(MenuInput {
+                    viewer: request.viewer,
+                    action: MenuAction::LoadCreativeHotbar(Box::new(writes)),
+                });
+            }
+        }
+        HotbarActivator::Save => {
+            let Ok((abilities, game_mode, holder_slots)) = world.holders.get(request.viewer) else {
+                return;
+            };
+            let creative_flag = abilities.is_some_and(|abilities| abilities.instant_build);
+            let spectator = game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
+            if !creative_flag || spectator {
+                return;
+            }
+            let current: [Option<ItemStack>; HOTBAR_SLOTS] = array::from_fn(|slot| {
+                holder_slots
+                    .get(slot)
+                    .and_then(|entity| world.stacks.to_value(entity))
+            });
+            world.saved.save_row(row, &current, registries, items);
+            if let (Some(chat), Some(message)) = (world.chat.as_deref_mut(), hotbar_saved_text(row))
+            {
+                let tick = world.gui_tick.as_deref().map_or(0, |tick| tick.0);
+                chat.overlay.set(message, tick);
+            }
+        }
+    }
+}
+
+fn hotbar_saved_text(slot: usize) -> Option<Text<Named>> {
+    let hotbar_key = hotbar_key_name(slot)?;
+    Some(Text::translate(
+        HOTBAR_SAVED_KEY,
+        [Text::keybind(LOAD_ACTIVATOR_KEY), Text::keybind(hotbar_key)],
+    ))
 }
 
 fn grab_cursor_on_click(

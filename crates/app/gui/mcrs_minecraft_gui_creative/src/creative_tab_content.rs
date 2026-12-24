@@ -22,6 +22,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
 
 use crate::creative_search_index::CreativeSearchIndex;
+use crate::saved_hotbars::SAVED_HOTBAR_SLOTS;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_item_tooltip::EnchantmentTooltips;
 
@@ -42,6 +43,7 @@ pub struct CreativeTabContent {
     visible: VisibleTabs,
     operator: OperatorCondition,
     icons: [Option<ItemStack>; CreativeTab::COUNT],
+    saved_hotbars: Option<(u64, Box<[Option<ItemStack>; SAVED_HOTBAR_SLOTS]>)>,
 }
 
 impl Default for CreativeTabContent {
@@ -52,6 +54,7 @@ impl Default for CreativeTabContent {
             visible: VisibleTabs::always(),
             operator: OperatorCondition::NotMet,
             icons: [const { None }; CreativeTab::COUNT],
+            saved_hotbars: None,
         }
     }
 }
@@ -101,6 +104,7 @@ impl CreativeTabContent {
             visible,
             operator: inputs.operator,
             icons,
+            saved_hotbars: None,
         }
     }
 
@@ -154,5 +158,23 @@ impl CreativeTabContent {
     #[must_use]
     pub fn operator(&self) -> OperatorCondition {
         self.operator
+    }
+
+    #[must_use]
+    pub(crate) fn saved_hotbars(&self) -> Option<&[Option<ItemStack>; SAVED_HOTBAR_SLOTS]> {
+        self.saved_hotbars.as_ref().map(|(_, stacks)| &**stacks)
+    }
+
+    #[must_use]
+    pub(crate) fn saved_hotbars_revision(&self) -> Option<u64> {
+        self.saved_hotbars.as_ref().map(|(revision, _)| *revision)
+    }
+
+    pub(crate) fn set_saved_hotbars(
+        &mut self,
+        revision: u64,
+        stacks: Box<[Option<ItemStack>; SAVED_HOTBAR_SLOTS]>,
+    ) {
+        self.saved_hotbars = Some((revision, stacks));
     }
 }

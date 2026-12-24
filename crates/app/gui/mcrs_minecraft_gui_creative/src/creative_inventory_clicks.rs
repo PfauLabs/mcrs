@@ -11,15 +11,18 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_gui_screen::CHAT_KEY;
 use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_inventory_input::{CreativeArea, InventoryClientSet};
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 
-use crate::creative_grid::{CreativeGrid, creative_hover, creative_part};
+use crate::creative_grid::{CreativeGrid, GridAccess, creative_hover, creative_part};
 use crate::creative_screen_input::CreativePointer;
 use crate::creative_screen_input::CreativeScreenEdit;
 use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_search_edit::SearchInput;
 use crate::creative_tab_content::CreativeTabContent;
+use crate::loaded_creative_report::LoadedCreativeReport;
 use mcrs_minecraft_gui_container::click_state::{
     self, ClickOutputs, ClickState, FrameEnd, Gestures, LocalStacks, PendingInput, ScreenEvent,
     ScreenInput, ScreenPointer,
@@ -49,13 +52,25 @@ impl Plugin for CreativeInventoryClicksPlugin {
 struct CreativeClicks<'w> {
     screen: Option<Res<'w, CreativeScreenState>>,
     content: Option<Res<'w, CreativeTabContent>>,
+    registries: Option<Res<'w, CurrentRegistries>>,
+    items: Option<Res<'w, ItemTable>>,
+    report: Option<Res<'w, LoadedCreativeReport>>,
 }
 
 impl CreativeClicks<'_> {
     fn grid(&self) -> Option<CreativeGrid<'_>> {
+        let access = match (self.registries.as_deref(), self.items.as_deref()) {
+            (Some(registries), Some(items)) => Some(GridAccess {
+                registries,
+                items,
+                report: self.report.as_deref(),
+            }),
+            _ => None,
+        };
         Some(CreativeGrid {
             state: self.screen.as_deref()?,
             content: self.content.as_deref()?,
+            access,
         })
     }
 }

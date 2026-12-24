@@ -27,7 +27,7 @@ not prescribe an architecture.
 - **Local player**: as `client-camera.md`, section 0.1, defines it.
 - **Tick**: as `client-entities.md`, section 0.1, defines it. A tick of the client is a **client
   tick**.
-- **GUI unit**, **W**, **H**: as `client-chat.md`, section 0.1, defines them.
+- **GUI unit**, **W**, **H**, **overlay message**: as `client-chat.md`, section 0.1, defines them.
 - **Mouse position**: as `client-tooltip.md`, section 0.1, defines it.
 - **Wheel event**, **notch**: as `entity-physics.md`, section 0.1, defines them.
 - **Creative flag**: as `client-block-breaking.md`, section 0.1, defines it.
@@ -80,7 +80,8 @@ not prescribe an architecture.
 - **Search text**: the text of the search box (CCI-SRH-001).
 - **Search parts**: the parts of the creative tooltip of a stack that the name match reads, as
   plain text (CCI-SRH-002).
-- **Saved hotbar**: one of the 9 lists of 9 stacks that the client stores outside a world.
+- **Saved hotbar**: one of the 9 lists of 9 NBT elements that the client stores outside a world
+  (CCI-HOT-003).
 - **Creative drop**: a `set_creative_mode_slot` packet with the slot number −1 (CCI-SYN-003).
 - **Entry change packet**: a `set_creative_mode_slot` packet with a slot number in `0..45`
   (CCI-SYN-002).
@@ -91,8 +92,9 @@ The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of 
 section "Semantics, not accidents". The language keys and their English texts are in
 `assets/minecraft/lang/en_us.json` of the client jar.
 
-The observer of a rule of the kind wire is the server that reads the serverbound packets. The
-observer of each other rule is a player in normal play who sees the screen.
+The observer of a rule of the kind wire is the server that reads the serverbound packets, unless
+the rule names another observer. The observer of each other rule is a player in normal play who
+sees the screen, unless the rule names another observer.
 
 Each rule with the label `source_suggested` names its experiment in section 12, "Unresolved".
 When a rule has a step of the kind deviation, its provenance line names that step. That step has
@@ -109,7 +111,7 @@ the label `design`, and section 11 records the reference behaviour.
 | `CCI-SRH` | the search box, the search text and the match |
 | `CCI-CLK` | the result of each click kind and key on the stacks and on the cursor |
 | `CCI-SYN` | the `set_creative_mode_slot` packets and the clientbound packets during the screen |
-| `CCI-HOT` | the saved hotbars tab and the load of a saved hotbar |
+| `CCI-HOT` | the saved hotbars tab, the load, the save and the file `hotbar.nbt` |
 | `CCI-TIP` | the parts that the creative screen adds to a tooltip |
 | `CCI-LAY` | the layout: sizes, positions, textures and sprites |
 | `CCI-EXP` | the experiments that have not run (section 12) |
@@ -124,6 +126,7 @@ In scope:
 - the scroll, the search and the destroy slot;
 - the result of each click in the creative screen, and the packets that the client sends;
 - the load and the save of a saved hotbar with the toolbar activators of `client-hotbar.md`;
+- the file `hotbar.nbt` of the saved hotbars and its format for this game version;
 - the layout of the creative screen as data;
 - where the figure shows in the survival inventory tab, its size and its draw order.
 
@@ -139,7 +142,7 @@ Out of scope:
 - the edit rules of the search box: `client-edit-box.md`;
 - the model, the skin, the state, the turn to the mouse and the light of the figure:
   `client-player-render.md`, section 5;
-- the file of the saved hotbars and its format;
+- the conversion of `hotbar.nbt` from an older world version;
 - the status effects that the screen draws beside it.
 
 ### 0.5 Constants
@@ -156,6 +159,8 @@ Out of scope:
 | First tab | `minecraft:building_blocks` | CCI-TAB-003 |
 | Figure rectangle | (73, 6) to (105, 49), 32 × 43 GUI units | CCI-LAY-007 |
 | Size of the figure | 20 GUI units for each block | CCI-LAY-007 |
+| File of the saved hotbars | `hotbar.nbt` in the game directory | CCI-HOT-003 |
+| Saved hotbars | 9 lists of 9 elements | CCI-HOT-003 |
 
 ---
 
@@ -695,14 +700,15 @@ states the result of each click kind in the creative screen.
 | a | `C` and `S` are not empty and are the same stack; button 0; quick move | `C` gets the count of its maximum stack size. |
 | b | `C` and `S` are not empty and are the same stack; button 0 | `C` gets one more item, when its count is less than its maximum stack size. |
 | c | `C` and `S` are not empty and are the same stack; each other button | `C` loses one item. |
-| d | `S` is not empty, and `C` is empty | `C` becomes `S` with the count 1, or with its maximum stack size for quick move. |
+| d | `S` is not empty, and `C` is empty | `C` becomes `S` with its count, or with its maximum stack size for quick move. |
 | e | button 0 | `C` becomes the empty stack. |
 | f | `C` is not empty | `C` loses one item. |
 
 - **Postconditions:**
   - A grid slot never changes. A click does not consume the stacks of the content.
-  - A left click takes one item. A left click with the shift key and a click of the middle button
-    take a full stack.
+  - A left click on a stack of an items tab or of the search tab takes one item. In the saved
+    hotbars tab, it takes the count of `S`. A left click with the shift key and a click of the
+    middle button take a full stack.
   - A left click on a grid slot with another stack, or on an empty grid slot, deletes the cursor
     stack. A right click there deletes one item of it.
   - A click on a grid slot sends no packet, except the creative drop of step 4 and the packets of
@@ -881,15 +887,24 @@ Confidence: medium. Experiment: CCI-EXP-009.
 - **Inputs:** the 9 saved hotbars, at the selection of the tab.
 - **Behavior:** the content is 81 stacks, 9 for each saved hotbar. The stacks of the saved hotbar
   `k` have the indices `9k` to `9k + 8` of the content.
-  1. The client decodes each stack with the registries of the world. A stack that does not decode
-     is the empty stack.
-  2. A saved hotbar `k` with only empty stacks gives a row of empty stacks, with one exception.
-     The stack with the index `k` in the row is a `minecraft:paper` with these components:
+  1. When the client did not read `hotbar.nbt` yet in this run, it reads `hotbar.nbt` first
+     (CCI-HOT-003).
+  2. When all 9 stored elements of the saved hotbar `k` are empty Compound tags `{}`, row `k`
+     holds empty stacks, with one exception. The stack with the index `k` in the row is a
+     `minecraft:paper` of count 1 with these components:
      - `minecraft:creative_slot_lock`;
      - `minecraft:item_name`: the key `inventory.hotbarInfo`, with the key name of
        `key.saveToolbarActivator` and the key name of `key.hotbar.(k+1)` as its arguments.
-- **Postconditions:** with the default keys, the English name of the paper of row 0 is "Save
-  hotbar with C + 1". A click on it has no result (CCI-CLK-001, step 1).
+  3. Else the client decodes the 9 stored elements of the saved hotbar `k` with the registries of
+     the world. Each element decodes as an optional saved stack (`item-stack.md`, STK-SAV-008). An
+     element that does not decode gives the empty stack, and the client logs an error. When a
+     patch key fails, the client keeps the patch entries that decode and logs each error
+     (`item-stack.md`, STK-SAV-006).
+- **Postconditions:**
+  - With the default keys, the English name of the paper of row 0 is "Save hotbar with C + 1".
+  - A click on that paper has no result (CCI-CLK-001, step 1).
+  - A saved hotbar that holds a non-empty element whose decode fails shows no paper in its row.
+  - A decoded stack in the saved hotbars tab keeps its saved count, from 1 to 99.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CCI-EXP-010.
 
@@ -898,22 +913,105 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Inputs:** a press of the hotbar key `k` while a toolbar activator is down, as
   `client-hotbar.md`, CHB-KEY-001, case 2, states. No screen is open, and the creative flag is
   on.
-- **Behavior:**
+- **Behavior:** when the client did not read `hotbar.nbt` yet in this run, it reads `hotbar.nbt`
+  first (CCI-HOT-003).
   1. When `key.loadToolbarActivator` is down, the client loads. Else, when
      `key.saveToolbarActivator` is down, the client saves. The load wins when both are down.
-  2. A load does these steps for `j` from 0 to 8:
-     - The client decodes the stack `j` of the saved hotbar `k`.
+  2. A load decodes the 9 stored elements of the saved hotbar `k` by CCI-HOT-001, step 3. Then it
+     does these steps for `j` from 0 to 8:
      - A stack that is not empty can need a feature flag that the enabled features do not
        contain. Then `P[j]` does not change, and no packet goes for `j` (CCI-DEV-008).
-     - Else `P[j]` becomes the stack, and the client sends one `set_creative_mode_slot` with the
-       slot number `36 + j` and the stack.
-  3. A save stores `P[0]` to `P[8]` in the saved hotbar `k`. It sends no packet. The HUD shows the
-     text of the key `inventory.hotbarSaved` as an overlay message.
-- **Postconditions:** a load sends at most 9 packets, in the order of `j`. It also sends a packet
-  for a stack that does not change and for an empty stack.
+     - Else `P[j]` becomes the stack at once, and the client sends one `set_creative_mode_slot`
+       with the slot number `36 + j` and the stack.
+  3. A save stores `P[0]` to `P[8]` in the saved hotbar `k`:
+     - The client encodes `P[0]` to `P[8]` as optional saved stacks (`item-stack.md`, STK-SAV-008)
+       with the registries of the world. When an encode fails, the client logs an error. When a
+       partial result exists, it keeps that result. Else it stores `{}`.
+     - The 9 results replace the stored elements of the saved hotbar `k`.
+     - The client sends no packet.
+     - The HUD shows the text of the key `inventory.hotbarSaved` as an overlay message
+       (`client-chat.md`, CHAT-RECV-005). Its arguments are the key name of
+       `key.loadToolbarActivator` and the key name of `key.hotbar.(k+1)`.
+     - The client writes all 9 saved hotbars to `hotbar.nbt` (CCI-HOT-003).
+- **Postconditions:**
+  - A load sends at most 9 packets, in the order of `j`. It also sends a packet for a stack that
+    does not change and for an empty stack.
+  - A load changes `P[0]` to `P[8]` in the client before any packet comes back from the server.
+  - A load of an empty saved hotbar clears `P[0]` to `P[8]` to empty stacks and sends 9 packets
+    with the empty stack. It never places a placeholder `minecraft:paper` into the hotbar.
+  - A save when `P[0]` to `P[8]` are all empty overwrites the saved hotbar `k` with 9 empty
+    Compound tags `{}`. It still shows the overlay message and writes `hotbar.nbt`.
+  - With the default keys, a save of the saved hotbar 0 shows the English overlay message "Item
+    hotbar saved (restore with X + 1)".
+  - Neither a load nor a save changes the selected slot (`client-hotbar.md`, CHB-KEY-001).
+- **Edge cases:**
+  - A component type that is not a saved type, for example `minecraft:creative_slot_lock`, is
+    omitted at step 3 (`item-stack.md`, STK-SAV-009).
+  - The overlay message of step 3 has no colour animation.
 
 Provenance: `source_suggested`; `design` for step 2. Kind: wire; deviation for step 2.
 Confidence: medium. Experiment: CCI-EXP-010.
+
+### CCI-HOT-003: The file `hotbar.nbt`
+
+- **Observer:** the file `hotbar.nbt` as the vanilla client reads and writes it, and the player.
+- **Format:**
+  1. The client stores the 9 saved hotbars in the file `hotbar.nbt` in its game directory.
+  2. The file is uncompressed binary NBT. Its root tag is one named Compound tag (`item-stack.md`,
+     STK-TPL-011), not network NBT. On write, the root tag has the empty name. On read, the client
+     ignores the root name.
+  3. The root Compound tag has these keys:
+
+| Key | NBT tag | Meaning |
+|-----|---------|---------|
+| `DataVersion` | Int | On write, the world version of this game version (`world_version` of `assets/minecraft/version.json`). |
+| `"0"` to `"8"` | List of 9 elements | The 9 stored elements of the saved hotbar `0` to `8`, in slot order `0` to `8`. |
+
+  4. Each stored element that the client writes is an optional saved stack (`item-stack.md`,
+     STK-SAV-008). An empty stack has the empty Compound tag `{}`. A stack that is not empty has
+     the saved stack of `item-stack.md`, STK-SAV-001. Thus each list that the client writes is a
+     List of 9 Compound tags.
+  5. On read, the client ignores any other key of the root Compound tag. Conversion from an older
+     world version is out of scope.
+- **Read and write moments:**
+  1. At the start of the client, each of the 9 saved hotbars holds 9 empty Compound tags `{}`. The
+     client does not read `hotbar.nbt` at start.
+  2. The client reads `hotbar.nbt` one time in a run, at the first event of these three:
+     - the selection of the saved hotbars tab (CCI-HOT-001);
+     - a load of a saved hotbar (CCI-HOT-002, step 2);
+     - a save of a saved hotbar (CCI-HOT-002, step 3), before the client changes saved hotbar `k`.
+  3. Each saved hotbar keeps its 9 stored NBT elements in memory without a decode at read time.
+  4. The client writes `hotbar.nbt` at every save of a saved hotbar (CCI-HOT-002, step 3). The
+     write stores all 9 saved hotbars. The 8 saved hotbars that did not change keep their stored
+     NBT elements unchanged.
+  5. The client does not write `hotbar.nbt` at start, at tab selection, at load or at stop.
+- **Errors and fallback:**
+  1. File absent: the client logs no error and keeps 9 `{}` for each saved hotbar. It does not
+     read the file again in this run.
+  2. Read failure: the client logs an error and does not stop. Each saved hotbar keeps 9 `{}`, and
+     the client does not read the file again in this run. This applies to:
+     - an unreadable file or corrupt NBT;
+     - an NBT depth above 512 (`item-stack.md`, STK-TPL-011);
+     - a root tag that is not a Compound tag.
+  3. Row failure for key `"k"`: the client logs an error and sets saved hotbar `k` to 9 `{}`. The
+     other saved hotbars read as usual. This applies when:
+     - the key `"k"` is absent;
+     - the value of `"k"` is not a list;
+     - the list has fewer than 9 elements.
+  4. Long list for key `"k"` (more than 9 elements): the client logs an error. It keeps the first 9
+     elements for saved hotbar `k`.
+  5. Invalid element in a 9-element list: the read stores that NBT element without an error for
+     the row. At decode time (CCI-HOT-001, step 3, and CCI-HOT-002, step 2), that slot becomes the
+     empty stack and the client logs an error.
+  6. Write error: the client logs an error and does not stop. The previous `hotbar.nbt` stays
+     unchanged, and the saved hotbars in memory keep the new elements for this run.
+- **Postconditions:**
+  - A save of saved hotbar 1 in a world without a custom data-pack entry does not alter the stored
+    NBT of saved hotbar 0.
+  - A `hotbar.nbt` that the client writes can load in a vanilla client of the same game version.
+
+Provenance: `source_suggested`. Kind: wire for the format; semantic for the read, the write and
+the errors. Confidence: medium. Experiment: CCI-EXP-010.
 
 ---
 
@@ -1367,14 +1465,18 @@ These experiments have not run.
   Expected result: after step 2, the cursor holds the stone. After step 3, the stone shows in the
   slot 0 of the hotbar row.
 - **CCI-EXP-010** (`tools/mcrs_minecraft_client_recorder` with `tools/vanilla-server`). The saved
-  hotbars. Rules: CCI-HOT-001 and CCI-HOT-002.
-  1. In creative mode, put a stone into `P[0]`. Hold C and press 1.
+  hotbars. Rules: CCI-HOT-001, CCI-HOT-002 and CCI-HOT-003.
+  1. Start with a new game directory. In creative mode, put a stone into `P[0]`. Hold C and press
+     1. Read `hotbar.nbt` in the game directory.
   2. Clear `P[0]`. Hold X and press 1.
   3. Open the creative screen on the tab `minecraft:hotbar`.
 
-  Expected result: step 1 sends no packet. Step 2 sends `set_creative_mode_slot` for the slot
-  numbers 36 to 44, and the packet 36 holds the stone. Step 3 shows the stone in row 0, and the
-  paper "Save hotbar with C + 2" in row 1 at the column 1.
+  Expected result: step 1 sends no packet and shows the overlay message "Item hotbar saved
+  (restore with X + 1)". Step 1 writes uncompressed `hotbar.nbt` with `DataVersion` and keys `"0"`
+  to `"8"`. Key `"0"` has the stone at index 0 and `{}` at indices 1 to 8. Keys `"1"` to `"8"`
+  each have 9 `{}`. Step 2 sends `set_creative_mode_slot` for the slot numbers 36 to 44, and the
+  packet 36 holds the stone. Step 3 shows the stone in row 0, and the paper "Save hotbar with
+  C + 2" in row 1 at the column 1.
 - **CCI-EXP-011** (`tools/mcrs_minecraft_client_recorder` with `tools/vanilla-server`). The parts
   of a creative tooltip. Rule: CCI-TIP-001, steps 2 and 3.
   1. Open the creative screen on the tab `minecraft:functional_blocks`. Move the mouse over the

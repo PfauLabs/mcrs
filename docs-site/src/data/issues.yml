@@ -214,7 +214,7 @@
 1023: { state: partial }
 1027: { state: works }
 1031: { state: wip }
-1032: { state: wip }
+1032: { state: works }
 1033: { state: wip, title: "Client: the Operator Items Tab option in the controls screen" }
 1034: { state: works }
 1035: { state: works }

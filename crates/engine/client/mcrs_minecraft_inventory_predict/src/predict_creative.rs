@@ -30,11 +30,15 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_click::ClickPlayer;
 use mcrs_minecraft_inventory_client::StackNames;
 use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_inventory_input::CreativeArea;
 use mcrs_minecraft_inventory_input::CreativeClick;
+use mcrs_minecraft_inventory_input::GridSlotAccess;
+use mcrs_minecraft_inventory_input::HotbarSlotWrite;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::CreativeDropLimit;
 use mcrs_minecraft_inventory_player::CreativeDrops;
@@ -44,9 +48,9 @@ use mcrs_minecraft_item::inventory::slots;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::CreativeSlotLock;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
-use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
@@ -63,8 +67,6 @@ const HOTBAR_KEYS: u8 = 9;
 const OFFHAND_BUTTON: u8 = 40;
 const LEFT_BUTTON: u8 = 0;
 const DROP_SLOT: i16 = -1;
-const SLOT_LOCK_NAMESPACE: &str = "minecraft";
-const SLOT_LOCK_PATH: &str = "creative_slot_lock";
 
 #[derive(Resource, Default)]
 pub(crate) struct CreativeScratch {
@@ -138,8 +140,70 @@ fn fixed_tick(time: Option<&Time<Fixed>>) -> u64 {
     .unwrap_or_default()
 }
 
+struct PreparedHotbarLoad {
+    writes: Vec<SlotWrite>,
+    packets: Vec<Outgoing>,
+}
+
+pub(crate) fn load_creative_hotbar(world: &mut World, viewer: Entity, slots: [HotbarSlotWrite; 9]) {
+    let Ok(Some(prepared)) = world.run_system_cached_with(plan_hotbar_load, (viewer, slots)) else {
+        return;
+    };
+    apply_slot_writes(world, prepared.writes);
+    if let Some(mut outbox) = world.get_resource_mut::<Outbox>() {
+        outbox.0.extend(prepared.packets);
+    }
+}
+
+fn plan_hotbar_load(
+    (In(viewer), In(slots)): (In<Entity>, In<[HotbarSlotWrite; 9]>),
+    players: Query<(Option<&Abilities>, Option<&PlayerGameMode>, &Slots)>,
+    table: Option<Res<ItemTable>>,
+    names: StackNames,
+) -> Option<PreparedHotbarLoad> {
+    let (abilities, game_mode, holder_slots) = players.get(viewer).ok()?;
+    let creative_flag = abilities.is_some_and(|abilities| abilities.instant_build);
+    let spectator = game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
+    if !creative_flag || spectator || holder_slots.len() < slots.len() {
+        return None;
+    }
+    let table = table?;
+    let names = names.names()?;
+    let mut writes = Vec::with_capacity(slots.len());
+    let mut packets = Vec::with_capacity(slots.len());
+    for (index, write) in (0_u8..).zip(slots) {
+        let HotbarSlotWrite::Set(stack) = write else {
+            continue;
+        };
+        if let Some(stack) = stack.as_ref()
+            && stack.count().get() > capacity(&table, stack)
+        {
+            continue;
+        }
+        let Some(item) = with_length(stack.as_ref(), &names) else {
+            continue;
+        };
+        writes.push(SlotWrite {
+            slot: SlotRef {
+                holder: viewer,
+                index: u16::from(index),
+            },
+            stack,
+        });
+        packets.push(Outgoing::CreativeSlot(ServerboundSetCreativeModeSlot {
+            slot: slots::held(index).cast_signed(),
+            item,
+        }));
+    }
+    Some(PreparedHotbarLoad { writes, packets })
+}
+
 fn write_slots(world: &mut World, scratch: &mut CreativeScratch) {
-    for write in scratch.writes.drain(..) {
+    apply_slot_writes(world, scratch.writes.drain(..));
+}
+
+fn apply_slot_writes(world: &mut World, writes: impl IntoIterator<Item = SlotWrite>) {
+    for write in writes {
         let occupant = (world.get::<Slots>(write.slot.holder))
             .and_then(|slots| slots.get(usize::from(write.slot.index)));
         let mut commands = world.commands();
@@ -260,8 +324,16 @@ fn plan_creative(
     let click = creative.click;
     let shown = creative.area.shown_entries();
     let plan = match (creative.area, click.clicked) {
-        (CreativeArea::Grid(shown), _) => {
-            plan_grid(shown.as_ref(), cursor, click, &table, cursor_slot, scratch);
+        (CreativeArea::Grid(shown, access), _) => {
+            plan_grid(
+                shown.as_ref(),
+                access,
+                cursor,
+                click,
+                &table,
+                cursor_slot,
+                scratch,
+            );
             CreativePlan::Writes
         }
         (CreativeArea::Hotbar, Clicked::Entry(entry))
@@ -377,13 +449,14 @@ fn encodes(scratch: &mut CreativeScratch, cursor_slot: SlotRef, names: &Registry
 
 fn plan_grid(
     shown: Option<&ItemStack>,
+    access: GridSlotAccess,
     cursor: Option<ItemStack>,
     click: Click,
     table: &ItemTable,
     cursor_slot: SlotRef,
     scratch: &mut CreativeScratch,
 ) {
-    if shown.is_some_and(slot_locked) {
+    if access == GridSlotAccess::Disabled || shown.is_some_and(|stack| slot_locked(stack, table)) {
         return;
     }
     let full = |stack: &ItemStack| with_count(stack, capacity(table, stack));
@@ -462,7 +535,7 @@ fn grid_cursor(
             let count = if quick_move {
                 capacity(table, shown)
             } else {
-                1
+                shown.count().get().min(capacity(table, shown))
             };
             with_count(shown, count)
         }
@@ -481,11 +554,9 @@ fn empty_entry(scratch: &mut CreativeScratch, entry: u16) {
     }
 }
 
-fn slot_locked(stack: &ItemStack) -> bool {
-    stack.patch().iter().any(|entry| {
-        matches!(entry, PatchEntry::Unknown(value)
-            if value.name.namespace() == SLOT_LOCK_NAMESPACE && value.name.path() == SLOT_LOCK_PATH)
-    })
+fn slot_locked(stack: &ItemStack, table: &ItemTable) -> bool {
+    let lock: Option<CreativeSlotLock> = Holds::get(&StackWithTable::new(stack, table));
+    lock.is_some()
 }
 
 fn capacity(table: &ItemTable, stack: &ItemStack) -> u8 {

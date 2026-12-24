@@ -923,7 +923,11 @@ fn set_up(world: &mut LocalWorld, row: &Row) {
     creative_click(world, CreativeArea::Destroy, 1);
     if let Some(stack) = row.given_cursor {
         let shown = stacks::value(world.app.world(), stacks::held(stack.item, 1));
-        creative_click(world, CreativeArea::Grid(shown), stack.count);
+        creative_click(
+            world,
+            CreativeArea::Grid(shown, mcrs_minecraft_inventory_input::GridSlotAccess::Open),
+            stack.count,
+        );
     }
     let cleared: Vec<Entry> = (9..=45).map(stacks::empty).collect();
     world.give(&cleared);
@@ -958,7 +962,7 @@ fn sent_of(world: &World, action: &MenuAction) -> Option<Sent> {
         }
     };
     let area = match area {
-        CreativeArea::Grid(shown) => Area::Grid(
+        CreativeArea::Grid(shown, _) => Area::Grid(
             shown
                 .as_ref()
                 .map(|shown| stack_of(world, shown.kind(), shown.count().get())),

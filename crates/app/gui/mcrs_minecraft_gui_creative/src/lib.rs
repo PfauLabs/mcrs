@@ -9,3 +9,4 @@ mod creative_search_edit;
 pub mod creative_search_index;
 pub mod creative_tab_content;
 pub mod loaded_creative_report;
+pub mod saved_hotbars;

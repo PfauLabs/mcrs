@@ -564,6 +564,233 @@ fn a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack()
     );
 }
 
+#[cfg(not(target_family = "wasm"))]
+fn write_saved_hotbar_fixture(row: usize, stack: &ItemStack) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use mcrs_minecraft_gui_creative::saved_hotbars::HOTBAR_SLOTS;
+    use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+    use mcrs_minecraft_item_stack_saved::write_saved;
+    use mcrs_minecraft_nbt::Nbt;
+    use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir()
+        .join(format!(
+            "mcrs-saved-hotbars-view-{}-{id}",
+            std::process::id()
+        ))
+        .join("hotbar.nbt");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let names = RegistryNames::new(test_registries(), &TABLE);
+    let mut root = NbtCompound::new();
+    root.put_int("DataVersion", mcrs_minecraft_core::VERSION.world_version);
+    for index in 0..9 {
+        let mut entries: Vec<NbtTag> = (0..HOTBAR_SLOTS)
+            .map(|_| NbtTag::Compound(NbtCompound::new()))
+            .collect();
+        if index == row {
+            entries[0] = NbtTag::Compound(write_saved(stack.as_template(), &names).unwrap());
+        }
+        root.put_list(&index.to_string(), entries);
+    }
+    std::fs::write(&path, Nbt::new(String::new(), root).write().unwrap()).unwrap();
+    path
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn saved_hotbar_slot_origin(slot: i32) -> IVec2 {
+    WINDOW + IVec2::new(9 + 18 * (slot % 9), 18 + 18 * (slot / 9))
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn drawn_grid_counts(layer: &GuiLayer) -> Vec<(IVec2, u8)> {
+    layer
+        .quads()
+        .iter()
+        .filter_map(|quad| match *quad {
+            GuiQuad::Icon { origin, index }
+                if origin.x >= WINDOW.x + 9
+                    && origin.x < WINDOW.x + 9 + 9 * 18
+                    && origin.y >= WINDOW.y + 18
+                    && origin.y < WINDOW.y + 18 + 5 * 18 =>
+            {
+                Some((origin, layer.icons()[index].overlay.count))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn assert_saved_hotbar_tooltip(app: &mut App, slot: i32, expected: &[&str]) {
+    use std::time::Duration;
+
+    let center = saved_hotbar_slot_origin(slot) + IVec2::splat(8);
+    app.world_mut()
+        .resource_mut::<GuiPointer>()
+        .set_if_neq(GuiPointer::new(center.as_dvec2()));
+    for _ in 0..2 {
+        app.world_mut()
+            .resource_mut::<Time<Real>>()
+            .update_with_duration(Duration::from_millis(5));
+        let mut tooltips = app.world_mut().query::<&mut Tooltip>();
+        for mut tooltip in tooltips.iter_mut(app.world_mut()) {
+            tooltip.clear();
+        }
+        app.update();
+    }
+    let request = app
+        .world()
+        .try_query::<&Tooltip>()
+        .unwrap()
+        .single(app.world())
+        .unwrap();
+    let lines: Vec<String> = request
+        .lines()
+        .expect("placeholder paper tooltip")
+        .iter()
+        .map(|line| line.iter().map(|span| span.text.as_str()).collect())
+        .collect();
+    assert_eq!(lines, expected);
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn assert_steady_frame_zero_allocs(app: &mut App, slot: i32) {
+    let center = saved_hotbar_slot_origin(slot) + IVec2::splat(8);
+    let world = app.world_mut();
+    world
+        .resource_mut::<GuiPointer>()
+        .set_if_neq(GuiPointer::new(center.as_dvec2()));
+    let mut layers = world.query::<&mut GuiLayer>();
+    let mut tooltips = world.query::<&mut Tooltip>();
+    let mut frame = |world: &mut World| {
+        for mut layer in layers.iter_mut(world) {
+            layer.redraw();
+        }
+        for mut tooltip in tooltips.iter_mut(world) {
+            tooltip.clear();
+        }
+        world.run_schedule(PostUpdate);
+    };
+    frame(world);
+    frame(world);
+    let before = mcrs_test_alloc::allocations();
+    frame(world);
+    assert_eq!(
+        mcrs_test_alloc::allocations() - before,
+        0,
+        "steady frame on saved hotbars tab"
+    );
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn the_saved_hotbars_tab_loads_scrolls_shows_placeholder_tooltip_updates_live_and_draws_without_allocation()
+ {
+    use core::array;
+
+    use bevy::app::TaskPoolPlugin;
+    use mcrs_minecraft_gui_creative::saved_hotbars::{HOTBAR_SLOTS, SavedHotbars};
+    use mcrs_minecraft_item_shape::Holds;
+    use mcrs_minecraft_item_stack::CreativeSlotLock;
+
+    let stone37 = ItemStack::new(item("minecraft:stone"), Count::new(37).unwrap());
+    let dirt12 = ItemStack::new(item("minecraft:dirt"), Count::new(12).unwrap());
+    let path = write_saved_hotbar_fixture(5, &stone37);
+    let dir = path.parent().unwrap().to_path_buf();
+
+    let mut app = creative_app();
+    app.add_plugins(TaskPoolPlugin::default())
+        .insert_resource(SavedHotbars::with_path(path));
+    open_creative(app.world_mut());
+    creative(&mut app, |screen, content| {
+        screen.select(CreativeTab::new(5).unwrap(), content);
+    });
+    let mut loaded = false;
+    for _ in 0..100_000 {
+        app.update();
+        let ready = app.world().resource::<SavedHotbars>().is_loaded()
+            && app
+                .world()
+                .resource::<CreativeScreenState>()
+                .grid_stack(0, app.world().resource::<CreativeTabContent>())
+                .is_some();
+        if ready {
+            loaded = true;
+            break;
+        }
+        std::thread::yield_now();
+    }
+    assert!(loaded, "saved hotbars tab loaded hotbar.nbt");
+    draw(&mut app);
+
+    let paper = item("minecraft:paper");
+    for slot in 0_u16..45 {
+        let stack = app
+            .world()
+            .resource::<CreativeScreenState>()
+            .grid_stack(slot, app.world().resource::<CreativeTabContent>());
+        if [0, 10, 20, 30, 40].contains(&slot) {
+            let stack = stack.expect("diagonal placeholder paper");
+            assert_eq!(stack.kind(), paper);
+            let lock: Option<CreativeSlotLock> = Holds::get(&StackWithTable::new(stack, &*TABLE));
+            assert!(lock.is_some());
+        } else {
+            assert!(stack.is_none(), "slot {slot} is empty");
+        }
+    }
+    assert_eq!(
+        drawn_grid_counts(creative_layer(&mut app)),
+        [0, 10, 20, 30, 40].map(|slot| (saved_hotbar_slot_origin(slot), 1))
+    );
+    assert_saved_hotbar_tooltip(&mut app, 0, &["Save hotbar with C + 1"]);
+
+    creative(&mut app, |screen, _| screen.wheel(-4.0));
+    draw(&mut app);
+    assert_eq!(
+        drawn_grid_counts(creative_layer(&mut app)),
+        [
+            (saved_hotbar_slot_origin(4), 1),
+            (saved_hotbar_slot_origin(9), 37),
+            (saved_hotbar_slot_origin(24), 1),
+            (saved_hotbar_slot_origin(34), 1),
+            (saved_hotbar_slot_origin(44), 1),
+        ]
+    );
+
+    let mut replacement: [Option<ItemStack>; HOTBAR_SLOTS] = array::from_fn(|_| None);
+    replacement[0] = Some(dirt12.clone());
+    app.world_mut().resource_mut::<SavedHotbars>().save_row(
+        5,
+        &replacement,
+        test_registries(),
+        &TABLE,
+    );
+    app.update();
+    draw(&mut app);
+    assert_eq!(
+        app.world()
+            .resource::<CreativeScreenState>()
+            .grid_stack(9, app.world().resource::<CreativeTabContent>()),
+        Some(&dirt12)
+    );
+    assert_eq!(
+        drawn_grid_counts(creative_layer(&mut app)),
+        [
+            (saved_hotbar_slot_origin(4), 1),
+            (saved_hotbar_slot_origin(9), 12),
+            (saved_hotbar_slot_origin(24), 1),
+            (saved_hotbar_slot_origin(34), 1),
+            (saved_hotbar_slot_origin(44), 1),
+        ]
+    );
+
+    assert_steady_frame_zero_allocs(&mut app, 9);
+    drop(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn the_creative_screen_draws_its_tabs_slots_tooltips_and_drag_and_resets_on_open() {
     the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_selected_tab();
@@ -571,4 +798,6 @@ fn the_creative_screen_draws_its_tabs_slots_tooltips_and_drag_and_resets_on_open
     a_steady_frame_over_a_tab_draws_its_title_without_allocation();
     a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack();
     the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creative_parts();
+    #[cfg(not(target_family = "wasm"))]
+    the_saved_hotbars_tab_loads_scrolls_shows_placeholder_tooltip_updates_live_and_draws_without_allocation();
 }

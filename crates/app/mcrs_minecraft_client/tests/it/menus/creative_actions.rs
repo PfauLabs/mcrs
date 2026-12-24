@@ -10,8 +10,11 @@ use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_inventory_input::CreativeArea;
 use mcrs_minecraft_inventory_input::CreativeClick;
+use mcrs_minecraft_inventory_input::GridSlotAccess;
+use mcrs_minecraft_inventory_input::HotbarSlotWrite;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
+use mcrs_minecraft_item_stack::CreativeSlotLock;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
@@ -30,7 +33,8 @@ use crate::stacks::value;
 
 #[derive(Clone, Copy, Debug)]
 enum Area {
-    Grid(Option<Item>),
+    Grid(Option<Stack>),
+    DisabledGrid(Item),
     LockedGrid(Item),
     UnencodableGrid(Item),
     Hotbar,
@@ -69,7 +73,16 @@ struct Row {
 
 const fn grid(item: Item, kind: ClickKind, button: u8) -> Action {
     Action {
-        area: Area::Grid(Some(item)),
+        area: Area::Grid(held(item, 1)),
+        kind,
+        button,
+        clicked: Clicked::Outside,
+    }
+}
+
+const fn saved_grid(item: Item, count: u8, kind: ClickKind, button: u8) -> Action {
+    Action {
+        area: Area::Grid(held(item, count)),
         kind,
         button,
         clicked: Clicked::Outside,
@@ -163,6 +176,57 @@ const ROWS: &[Row] = &[
             button: 0,
             clicked: Clicked::Outside,
         }],
+        sent: &[],
+        entries: &[],
+        cursor: held(Item::Dirt, 1),
+    },
+    Row {
+        name: "every grid click on a disabled-feature stack has no result",
+        game_mode: GameMode::Creative,
+        actions: &[
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::PickUp,
+                button: 0,
+                clicked: Clicked::Outside,
+            },
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::PickUp,
+                button: 1,
+                clicked: Clicked::Outside,
+            },
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::QuickMove,
+                button: 0,
+                clicked: Clicked::Outside,
+            },
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::Clone,
+                button: 2,
+                clicked: Clicked::Outside,
+            },
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::Throw,
+                button: 0,
+                clicked: Clicked::Outside,
+            },
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::Throw,
+                button: 1,
+                clicked: Clicked::Outside,
+            },
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::Swap,
+                button: 0,
+                clicked: Clicked::Outside,
+            },
+        ],
         sent: &[],
         entries: &[],
         cursor: held(Item::Dirt, 1),
@@ -348,6 +412,53 @@ const ROWS: &[Row] = &[
         entries: &[at(36, Item::Stone, 32), at(37, Item::Stone, 32)],
         cursor: None,
     },
+    Row {
+        name: "a saved stack click keeps its count on left click and uses max or throw counts otherwise",
+        game_mode: GameMode::Creative,
+        actions: &[saved_grid(Item::Stone, 37, ClickKind::PickUp, 0)],
+        sent: &[],
+        entries: &[],
+        cursor: held(Item::Stone, 37),
+    },
+    Row {
+        name: "a saved stack shift click and throw follow CCI-CLK-001",
+        game_mode: GameMode::Creative,
+        actions: &[
+            saved_grid(Item::Stone, 37, ClickKind::QuickMove, 0),
+            saved_grid(Item::Stone, 37, ClickKind::Throw, 0),
+            saved_grid(Item::Stone, 37, ClickKind::Throw, 1),
+        ],
+        sent: &[sent(-1, Item::Stone, 1), sent(-1, Item::Stone, 64)],
+        entries: &[],
+        cursor: held(Item::Stone, 64),
+    },
+    Row {
+        name: "a middle click on a disabled-feature stack with empty cursor has no result",
+        game_mode: GameMode::Creative,
+        actions: &[
+            empty_grid(ClickKind::PickUp, 0),
+            Action {
+                area: Area::DisabledGrid(Item::Stone),
+                kind: ClickKind::Clone,
+                button: 2,
+                clicked: Clicked::Outside,
+            },
+        ],
+        sent: &[],
+        entries: &[],
+        cursor: None,
+    },
+    Row {
+        name: "a middle click on a saved stack with empty cursor clones a full stack",
+        game_mode: GameMode::Creative,
+        actions: &[
+            empty_grid(ClickKind::PickUp, 0),
+            saved_grid(Item::Stone, 37, ClickKind::Clone, 2),
+        ],
+        sent: &[],
+        entries: &[],
+        cursor: held(Item::Stone, 64),
+    },
 ];
 
 #[test]
@@ -414,6 +525,109 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
     world.leave();
 }
 
+fn apply_hotbar_load(world: &mut LocalWorld, writes: [HotbarSlotWrite; 9]) -> Vec<Sent> {
+    *world.app.world_mut().resource_mut::<ServerAnswers>() = ServerAnswers::default();
+    world.app.world_mut().write_message(MenuInput {
+        viewer: world.viewer,
+        action: MenuAction::LoadCreativeHotbar(Box::new(writes)),
+    });
+    world.app.update();
+    round_trip(&mut world.app).unwrap();
+    assert_eq!(*world.app.world().resource::<ServerAnswers>(), AGREED);
+    received_creative_slots(world.app.world_mut())
+        .unwrap()
+        .into_iter()
+        .map(|received| Sent {
+            slot: received.slot,
+            stack: stack_of(world.app.world(), received.stack.as_ref()),
+        })
+        .collect()
+}
+
+fn hotbar_stacks(world: &LocalWorld) -> Vec<Option<Stack>> {
+    (36..=44)
+        .map(|entry| stack_at(world.app.world(), world.viewer, player_slot(entry).unwrap()))
+        .collect()
+}
+
+#[test]
+fn load_creative_hotbar_updates_hotbar_skips_disabled_slots_and_clears_without_papers() {
+    let mut world = LocalWorld::join(
+        "creative-hotbar-load",
+        local_world::discard_thrown_items,
+        record_creative_slots,
+    );
+    world.switch_game_mode(GameMode::Creative);
+    received_creative_slots(world.app.world_mut()).unwrap();
+
+    let stone37 = value(world.app.world(), held(Item::Stone, 37));
+    let dirt5 = value(world.app.world(), held(Item::Dirt, 5));
+    let load_mixed: [HotbarSlotWrite; 9] = [
+        HotbarSlotWrite::Set(stone37),
+        HotbarSlotWrite::Set(None),
+        HotbarSlotWrite::Set(dirt5),
+        HotbarSlotWrite::Set(None),
+        HotbarSlotWrite::Set(None),
+        HotbarSlotWrite::Set(None),
+        HotbarSlotWrite::Set(None),
+        HotbarSlotWrite::Set(None),
+        HotbarSlotWrite::Set(None),
+    ];
+    assert_eq!(
+        apply_hotbar_load(&mut world, load_mixed),
+        [
+            sent(36, Item::Stone, 37),
+            sent_empty(37),
+            sent(38, Item::Dirt, 5),
+            sent_empty(39),
+            sent_empty(40),
+            sent_empty(41),
+            sent_empty(42),
+            sent_empty(43),
+            sent_empty(44),
+        ]
+    );
+
+    let skip_slot_zero: [HotbarSlotWrite; 9] = [
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Set(value(world.app.world(), held(Item::Dirt, 9))),
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+    ];
+    assert_eq!(
+        apply_hotbar_load(&mut world, skip_slot_zero),
+        [sent(37, Item::Dirt, 9)]
+    );
+    assert_eq!(
+        hotbar_stacks(&world),
+        [
+            held(Item::Stone, 37),
+            held(Item::Dirt, 9),
+            held(Item::Dirt, 5),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ]
+    );
+
+    let all_empty: [HotbarSlotWrite; 9] = core::array::from_fn(|_| HotbarSlotWrite::Set(None));
+    assert_eq!(
+        apply_hotbar_load(&mut world, all_empty),
+        (36..=44).map(sent_empty).collect::<Vec<_>>()
+    );
+    assert_eq!(hotbar_stacks(&world), [None; 9]);
+
+    world.leave();
+}
+
 fn assert_server_holds(world: &mut LocalWorld, row: &Row) {
     let viewer = world.viewer;
     world.switch_game_mode(GameMode::Survival);
@@ -444,12 +658,17 @@ fn assert_server_holds(world: &mut LocalWorld, row: &Row) {
 
 fn creative_click(world: &World, action: &Action) -> CreativeClick {
     let area = match action.area {
-        Area::Grid(item) => CreativeArea::Grid(value(world, item.and_then(|item| held(item, 1)))),
-        Area::LockedGrid(item) => {
-            CreativeArea::Grid(value(world, held(item, 1)).map(|stack| slot_locked(world, stack)))
+        Area::Grid(stack) => CreativeArea::Grid(value(world, stack), GridSlotAccess::Open),
+        Area::DisabledGrid(item) => {
+            CreativeArea::Grid(value(world, held(item, 1)), GridSlotAccess::Disabled)
         }
+        Area::LockedGrid(item) => CreativeArea::Grid(
+            value(world, held(item, 1)).map(|stack| slot_locked(world, stack)),
+            GridSlotAccess::Open,
+        ),
         Area::UnencodableGrid(item) => CreativeArea::Grid(
             value(world, held(item, 1)).map(|stack| saved_value_only(world, stack)),
+            GridSlotAccess::Open,
         ),
         Area::Hotbar => CreativeArea::Hotbar,
         Area::Inventory => CreativeArea::Inventory,
@@ -488,9 +707,6 @@ fn saved_value_only(world: &World, stack: ItemStack) -> ItemStack {
 fn slot_locked(world: &World, stack: ItemStack) -> ItemStack {
     let template = stack
         .into_template()
-        .with_entry(PatchEntry::Unknown(UndecodedValue {
-            name: ResourceLocationBuf::minecraft("creative_slot_lock").unwrap(),
-            bytes: Box::new([]),
-        }));
+        .with_entry(CreativeSlotLock::patch_entry());
     ItemStack::normalize(template, world.resource::<ItemTable>())
 }

@@ -61,6 +61,10 @@ impl GameDirectory {
     pub fn ops_file(&self) -> PathBuf {
         self.root.join("ops.json")
     }
+
+    pub fn hotbars_file(&self) -> PathBuf {
+        self.root.join("hotbar.nbt")
+    }
 }
 
 #[cfg(test)]

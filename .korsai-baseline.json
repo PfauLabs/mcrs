@@ -6103,16 +6103,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_item_stack_saved::saved::read_saved_optional",
-      "fingerprint": "150c0e5b25e1c5d9"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_item_stack_saved::saved::write_saved_optional",
-      "fingerprint": "3a5568370953ea28"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_item_stack_wire::wire::write_wire_not_empty",
       "fingerprint": "e9f903f60aa42663"
     },
@@ -6720,11 +6710,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_text::raw_text::RawText::into_owned",
       "fingerprint": "aa05fc0cd2b666a7"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_text::text::Text::keybind",
-      "fingerprint": "73cc06207233da76"
     },
     {
       "rule": "unwired-code",

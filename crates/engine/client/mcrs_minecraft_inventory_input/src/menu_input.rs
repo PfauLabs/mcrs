@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use core::ops::Range;
 
 use bevy_ecs::entity::Entity;
@@ -12,11 +13,18 @@ pub struct MenuInput {
     pub action: MenuAction,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum HotbarSlotWrite {
+    Skip,
+    Set(Option<ItemStack>),
+}
+
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum MenuAction {
     Click(Click),
     Creative(CreativeClick),
+    LoadCreativeHotbar(Box<[HotbarSlotWrite; 9]>),
     Close,
 }
 
@@ -26,9 +34,16 @@ pub struct CreativeClick {
     pub click: Click,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GridSlotAccess {
+    #[default]
+    Open,
+    Disabled,
+}
+
 #[derive(Clone, Debug)]
 pub enum CreativeArea {
-    Grid(Option<ItemStack>),
+    Grid(Option<ItemStack>, GridSlotAccess),
     Hotbar,
     Inventory,
     Destroy,
@@ -39,7 +54,7 @@ impl CreativeArea {
     pub fn shown_entries(&self) -> Option<Range<u16>> {
         match self {
             Self::Hotbar => Some(slots::HOTBAR),
-            Self::Grid(_) | Self::Inventory | Self::Destroy => None,
+            Self::Grid(_, _) | Self::Inventory | Self::Destroy => None,
         }
     }
 }

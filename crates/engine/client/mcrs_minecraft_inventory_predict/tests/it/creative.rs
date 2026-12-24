@@ -15,8 +15,11 @@ use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_inventory_input::CreativeArea;
 use mcrs_minecraft_inventory_input::CreativeClick;
+use mcrs_minecraft_inventory_input::GridSlotAccess;
+use mcrs_minecraft_inventory_input::HotbarSlotWrite;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
+use mcrs_minecraft_item::inventory::slots;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
@@ -27,8 +30,10 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
 
+use crate::fixture::DIRT;
 use crate::fixture::STONE;
 use crate::fixture::client_with_player;
+use crate::fixture::content;
 use crate::fixture::cursor;
 use crate::fixture::stack;
 use crate::server::Server;
@@ -71,7 +76,7 @@ fn the_drop_counter_passes_a_burst_of_creative_drops_and_refuses_the_next() {
         .insert(Abilities::new(GameMode::Creative));
     let shown = stack(STONE, 1);
     let throw = MenuAction::Creative(CreativeClick {
-        area: CreativeArea::Grid(Some(shown.clone())),
+        area: CreativeArea::Grid(Some(shown.clone()), GridSlotAccess::Open),
         click: Click {
             kind: ClickKind::Throw,
             button: 0,
@@ -113,7 +118,7 @@ fn the_drop_counter_decays_by_one_each_fixed_tick() {
         .insert(Abilities::new(GameMode::Creative));
     let shown = stack(STONE, 1);
     let throw = MenuAction::Creative(CreativeClick {
-        area: CreativeArea::Grid(Some(shown.clone())),
+        area: CreativeArea::Grid(Some(shown.clone()), GridSlotAccess::Open),
         click: Click {
             kind: ClickKind::Throw,
             button: 0,
@@ -166,7 +171,10 @@ fn a_denied_creative_drop_sends_no_packet_and_keeps_the_cursor() {
         .insert(Abilities::new(GameMode::Creative));
     let shown = stack(STONE, 1);
     for action in [
-        creative(CreativeArea::Grid(Some(shown)), ClickKind::PickUp),
+        creative(
+            CreativeArea::Grid(Some(shown), GridSlotAccess::Open),
+            ClickKind::PickUp,
+        ),
         creative(CreativeArea::Inventory, ClickKind::PickUp),
     ] {
         app.world_mut().write_message(MenuInput {
@@ -188,4 +196,98 @@ fn a_denied_creative_drop_sends_no_packet_and_keeps_the_cursor() {
         server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
     assert_eq!(sent, vec![]);
     assert_eq!(cursor(app.world()), Some((STONE, 1)));
+}
+
+#[test]
+fn over_capacity_saved_stacks_are_capped_on_grid_pickup_and_skipped_on_hotbar_load() {
+    let (mut app, player) = client_with_player();
+    let mut server = Server::join(&mut app);
+    app.world_mut()
+        .entity_mut(player)
+        .insert(Abilities::new(GameMode::Creative));
+
+    app.world_mut().write_message(MenuInput {
+        viewer: player,
+        action: creative(
+            CreativeArea::Grid(Some(stack(STONE, 65)), GridSlotAccess::Open),
+            ClickKind::PickUp,
+        ),
+    });
+    app.update();
+    assert_eq!(cursor(app.world()), Some((STONE, 64)));
+
+    let seed_writes = [
+        HotbarSlotWrite::Set(Some(stack(DIRT, 3))),
+        HotbarSlotWrite::Set(Some(stack(DIRT, 4))),
+        HotbarSlotWrite::Set(Some(stack(DIRT, 5))),
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+    ];
+    app.world_mut().write_message(MenuInput {
+        viewer: player,
+        action: MenuAction::LoadCreativeHotbar(Box::new(seed_writes)),
+    });
+    app.update();
+    app.world_mut()
+        .query::<&mut ClientConnection>()
+        .single_mut(app.world_mut())
+        .expect("one connection")
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded("seeded"),
+        });
+    app.update();
+    let _ = server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
+
+    let load_writes = [
+        HotbarSlotWrite::Set(Some(stack(STONE, 65))),
+        HotbarSlotWrite::Set(Some(stack(STONE, 37))),
+        HotbarSlotWrite::Set(None),
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+        HotbarSlotWrite::Skip,
+    ];
+    app.world_mut().write_message(MenuInput {
+        viewer: player,
+        action: MenuAction::LoadCreativeHotbar(Box::new(load_writes)),
+    });
+    app.update();
+    app.world_mut()
+        .query::<&mut ClientConnection>()
+        .single_mut(app.world_mut())
+        .expect("one connection")
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded("loaded"),
+        });
+    app.update();
+
+    let empty_item = {
+        let names = RegistryNames::new(
+            app.world().resource::<CurrentRegistries>(),
+            app.world().resource::<ItemTable>(),
+        );
+        WireStackWithLength::write(None, &names).expect("empty wire stack")
+    };
+    let expected_packets = vec![
+        ServerboundSetCreativeModeSlot {
+            slot: slots::held(1).cast_signed(),
+            item: with_length(app.world(), &stack(STONE, 37)),
+        },
+        ServerboundSetCreativeModeSlot {
+            slot: slots::held(2).cast_signed(),
+            item: empty_item,
+        },
+    ];
+    let sent =
+        server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
+    assert_eq!(sent, expected_packets);
+    assert_eq!(content(app.world(), slots::held(0)), Some((DIRT, 3)));
+    assert_eq!(content(app.world(), slots::held(1)), Some((STONE, 37)));
+    assert_eq!(content(app.world(), slots::held(2)), None);
 }

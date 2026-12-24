@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod creative_slot_lock;
 mod damage;
 mod item_stack;
 mod item_template;
@@ -16,6 +17,7 @@ mod saved_error;
 mod unbreakable;
 mod undecoded_wire_value;
 
+pub use creative_slot_lock::CreativeSlotLock;
 pub use damage::Damage;
 pub use item_stack::ItemStack;
 pub use item_template::Count;

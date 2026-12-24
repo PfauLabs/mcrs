@@ -7,6 +7,7 @@ use crate::creative_screen_state::{CreativeScreenState, creative_figure};
 use crate::creative_tab_content::CreativeInputs;
 use crate::creative_tab_content::CreativeTabContent;
 use crate::loaded_creative_report::LoadedCreativeReport;
+use crate::saved_hotbars::{SavedHotbars, SavedHotbarsPlugin};
 use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::KeyboardInput;
 use bevy::input::{ButtonState, InputSystems};
@@ -57,6 +58,9 @@ impl Plugin for CreativeScreenPlugin {
         if !app.is_plugin_added::<ItemTooltipPlugin>() {
             app.add_plugins(ItemTooltipPlugin);
         }
+        if !app.is_plugin_added::<SavedHotbarsPlugin>() {
+            app.add_plugins(SavedHotbarsPlugin);
+        }
         app.add_plugins(CreativeInventoryClicksPlugin)
             .insert_resource(LoadedCreativeReport::embedded())
             .init_resource::<CreativeTabContent>()
@@ -74,6 +78,9 @@ impl Plugin for CreativeScreenPlugin {
                 Update,
                 (
                     rebuild_creative_content.run_if(creative_inputs_changed),
+                    sync_saved_hotbars
+                        .run_if(any_with_component::<CreativeScreen>)
+                        .run_if(saved_hotbars_stale),
                     follow_creative_content
                         .run_if(resource_changed::<CreativeTabContent>)
                         .run_if(any_with_component::<CreativeScreen>),
@@ -83,6 +90,14 @@ impl Plugin for CreativeScreenPlugin {
                     .after(ClientNetworkSystems::Receive),
             )
             .configure_sets(Update, CreativeContentSystems.before(InventoryClickSystems))
+            .add_systems(
+                PostUpdate,
+                sync_saved_hotbars
+                    .before(FigurePlacementSystems)
+                    .before(GuiPhase::Draw)
+                    .run_if(any_with_component::<CreativeScreen>)
+                    .run_if(saved_hotbars_stale),
+            )
             .add_systems(
                 PostUpdate,
                 place_creative_figure
@@ -189,6 +204,40 @@ impl CreativeSession<'_, '_> {
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn creative_inputs_changed(session: CreativeSession, content: Res<CreativeTabContent>) -> bool {
     session.inputs_changed(content.operator())
+}
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+fn saved_hotbars_stale(
+    screen: Res<CreativeScreenState>,
+    content: Res<CreativeTabContent>,
+    saved: Res<SavedHotbars>,
+    registries: Option<Res<CurrentRegistries>>,
+    items: Option<Res<ItemTable>>,
+) -> bool {
+    screen.selected().kind() == CreativeTabKind::SavedHotbars
+        && registries.is_some()
+        && items.is_some()
+        && (saved.needs_load()
+            || (saved.is_loaded() && content.saved_hotbars_revision() != Some(saved.revision())))
+}
+
+fn sync_saved_hotbars(
+    mut saved: ResMut<SavedHotbars>,
+    registries: Option<Res<CurrentRegistries>>,
+    items: Option<Res<ItemTable>>,
+    mut content: ResMut<CreativeTabContent>,
+    mut screen: ResMut<CreativeScreenState>,
+) {
+    let (Some(registries), Some(items)) = (registries, items) else {
+        return;
+    };
+    saved.start_load();
+    if !saved.is_loaded() {
+        return;
+    }
+    let stacks = saved.tab_stacks(&registries, &items);
+    content.set_saved_hotbars(saved.revision(), stacks);
+    screen.content_changed(&content);
 }
 
 fn rebuild_creative_content(

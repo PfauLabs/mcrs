@@ -344,6 +344,13 @@ pub fn run() -> AppExit {
         mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin,
         mcrs_minecraft_gui_figure::InventoryFigurePlugin,
     ));
+    if let Some(game_directory) = &game_directory {
+        app.insert_resource(
+            mcrs_minecraft_gui_creative::saved_hotbars::SavedHotbars::with_path(
+                game_directory.hotbars_file(),
+            ),
+        );
+    }
     app.add_plugins(mcrs_minecraft_gui_chat::ChatScreenPlugin);
     app.add_plugins(mcrs_minecraft_gui_chat::ChatDrawPlugin);
     let preselected = world

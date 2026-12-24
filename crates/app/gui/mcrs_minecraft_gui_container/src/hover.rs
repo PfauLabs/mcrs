@@ -1,11 +1,15 @@
 use mcrs_minecraft_container_click::{Clicked, StackPresence};
 use mcrs_minecraft_container_gesture::{GestureHit, TargetEntry};
-use mcrs_minecraft_inventory_input::CreativeArea;
+use mcrs_minecraft_inventory_input::{CreativeArea, GridSlotAccess};
 
 use mcrs_minecraft_item_stack::ItemStack;
 
 pub trait GridStacks {
     fn stack(&self, slot: u16) -> Option<&ItemStack>;
+
+    fn access(&self, _slot: u16) -> GridSlotAccess {
+        GridSlotAccess::Open
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -35,9 +39,10 @@ impl ScreenTarget {
     #[must_use]
     pub fn creative_area(self, grid: Option<&impl GridStacks>) -> CreativeArea {
         match self.area {
-            ScreenArea::Grid(slot) => {
-                CreativeArea::Grid(grid.and_then(|grid| grid.stack(slot)).cloned())
-            }
+            ScreenArea::Grid(slot) => match grid {
+                Some(grid) => CreativeArea::Grid(grid.stack(slot).cloned(), grid.access(slot)),
+                None => CreativeArea::Grid(None, GridSlotAccess::Open),
+            },
             ScreenArea::Destroy => CreativeArea::Destroy,
             ScreenArea::Hotbar => CreativeArea::Hotbar,
             ScreenArea::Inventory => CreativeArea::Inventory,
