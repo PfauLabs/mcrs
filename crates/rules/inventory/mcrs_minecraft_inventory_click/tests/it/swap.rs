@@ -229,23 +229,18 @@ fn inv_ins_003_row_9_skips_each_slot_that_refuses_the_stack() {
 #[test]
 fn itx_jav_010_row_9_puts_the_clicked_stack_back_into_the_key_slot() {
     let cases = [
-        ("one item", pumpkin(0, 1), 64, 64),
-        (
-            "a part, the rest goes to an empty slot",
-            pumpkin(0, 4),
-            64,
-            64,
-        ),
+        ("one item", pumpkin(0, 1)),
+        ("a part, the rest goes to an empty slot", pumpkin(0, 4)),
     ];
-    for (name, held, keyed, left) in cases {
+    for (name, held) in cases {
         let player = Player::new()
             .with(HEAD, held)
-            .with(HOTBAR_0, pumpkin(0, keyed));
+            .with(HOTBAR_0, pumpkin(0, 64));
         let ops = click(&player, ClickKind::Swap, 0, Clicked::Entry(HEAD)).expect("an entry");
         let after = apply(&player, &ops);
         assert_eq!(
             [after.at(HEAD), after.at(HOTBAR_0)],
-            [pumpkin(0, 1), pumpkin(0, left)],
+            [pumpkin(0, 1), pumpkin(0, 64)],
             "{name}"
         );
     }

@@ -70,7 +70,7 @@ struct Fixture {
     id: RequestId,
 }
 
-fn request(planned: MenuClick<'_>, id: RequestId) -> Request {
+pub(crate) fn request(planned: MenuClick<'_>, id: RequestId) -> Request {
     match planned {
         MenuClick::Operations(operations) => operations.request(id),
         MenuClick::Press(pressed) => panic!("a menu without buttons: {pressed:?}"),

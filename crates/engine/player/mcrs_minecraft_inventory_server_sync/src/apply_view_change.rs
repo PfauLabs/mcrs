@@ -9,10 +9,8 @@ use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_client_view::ClickSync;
-use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_inventory_server::MenuSlots;
@@ -21,6 +19,7 @@ use mcrs_minecraft_inventory_server::MenuViewChange;
 use crate::menu_sync::MenuSync;
 use crate::sync_work::Entry;
 use crate::sync_work::SyncWork;
+use crate::unshown_entries::unshown_entries;
 
 pub(crate) fn apply_view_change(
     change: On<MenuViewChange>,
@@ -30,17 +29,13 @@ pub(crate) fn apply_view_change(
     mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
     mut work: MessageWriter<SyncWork>,
 ) {
-    if let MenuViewChange::Resend { menu } | MenuViewChange::Click { menu, .. } = *change
-        && let Ok(&MenuOf(viewer)) = owners.get(menu)
-        && let Ok(viewer_menus) = viewers.get(viewer)
-    {
-        forget_unshown(viewer, viewer_menus, menu, menus.reborrow());
-    }
     match *change {
         MenuViewChange::Resend { menu } => {
+            forget_unshown(menu, &owners, &viewers, menus.reborrow());
             work.write(SyncWork::Resend { menu });
         }
         MenuViewChange::Click { menu, input } => {
+            forget_unshown(menu, &owners, &viewers, menus.reborrow());
             let Some((
                 InventoryInput::Click {
                     state_id,
@@ -97,16 +92,11 @@ pub(crate) fn apply_view_change(
             else {
                 return;
             };
-            if let Some(view) = sync
-                .view_mut()
-                .entry_mut(ViewSlot::Menu(usize::from(index)))
-            {
-                *view = SlotView::Stack(stack.clone());
-                work.write(SyncWork::Entry {
-                    menu: first,
-                    entry: Entry::Menu(index),
-                });
-            }
+            sync.know(ViewSlot::Menu(usize::from(index)), stack.clone());
+            work.write(SyncWork::Entry {
+                menu: first,
+                entry: Entry::Menu(index),
+            });
         }
         MenuViewChange::RejectedSwap { player, selected } => {
             let Some(open) = viewers.get(player).ok().and_then(Menus::open) else {
@@ -121,71 +111,40 @@ pub(crate) fn apply_view_change(
                     holder: player,
                     index,
                 };
-                forget(&mut sync, &menu, slot, open, &mut work);
+                for entry in menu.entries_of(slot) {
+                    sync.forget_entry(entry);
+                    work.write(SyncWork::Entry {
+                        menu: open,
+                        entry: Entry::Menu(entry),
+                    });
+                }
             }
         }
     }
 }
 
 fn forget_unshown(
-    viewer: Entity,
-    viewer_menus: &Menus,
     clicked: Entity,
+    owners: &Query<&MenuOf>,
+    viewers: &Query<&Menus>,
     mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
 ) {
-    let Some(first) = viewer_menus.iter().next() else {
+    let Ok(&MenuOf(viewer)) = owners.get(clicked) else {
         return;
     };
-    let Ok(
-        [
-            (layout, parts, _),
-            (first_layout, first_parts, mut first_sync),
-        ],
-    ) = menus.get_many_mut([clicked, first])
+    let Some(first) = viewers
+        .get(viewer)
+        .ok()
+        .and_then(|menus| menus.iter().next())
     else {
         return;
     };
-    let clicked = MenuSlots { layout, parts };
-    let first = MenuSlots {
-        layout: first_layout,
-        parts: first_parts,
+    let Ok([(layout, parts, _), first]) = menus.get_many_mut([clicked, first]) else {
+        return;
     };
-    for index in MAIN.chain([OFF_HAND]) {
-        let slot = SlotRef {
-            holder: viewer,
-            index,
-        };
-        if clicked.entries_of(slot).next().is_some() {
-            continue;
-        }
-        for entry in first.entries_of(slot) {
-            if let Some(view) = first_sync
-                .view_mut()
-                .entry_mut(ViewSlot::Menu(usize::from(entry)))
-            {
-                *view = SlotView::Unknown;
-            }
-        }
-    }
-}
-
-fn forget(
-    sync: &mut MenuSync,
-    menu: &MenuSlots,
-    slot: SlotRef,
-    open: Entity,
-    work: &mut MessageWriter<SyncWork>,
-) {
-    for entry in menu.entries_of(slot) {
-        if let Some(view) = sync
-            .view_mut()
-            .entry_mut(ViewSlot::Menu(usize::from(entry)))
-        {
-            *view = SlotView::Unknown;
-            work.write(SyncWork::Entry {
-                menu: open,
-                entry: Entry::Menu(entry),
-            });
-        }
+    let clicked = MenuSlots { layout, parts };
+    let (layout, parts, mut sync) = first;
+    for entry in unshown_entries(viewer, MenuSlots { layout, parts }, clicked) {
+        sync.forget_entry(entry);
     }
 }

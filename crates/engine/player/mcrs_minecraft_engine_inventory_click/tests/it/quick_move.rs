@@ -3,7 +3,6 @@ use bevy_ecs::system::RunSystemOnce;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_engine_inventory_click::MenuClick;
 use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_inventory_click::MenuClicker;
 use mcrs_minecraft_engine_inventory_click::MenuClicks;
@@ -30,6 +29,8 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
+
+use crate::drag::request;
 
 const BLOCK: Kind = Kind(0);
 const HELMET: Kind = Kind(1);
@@ -102,12 +103,8 @@ fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
     };
     let request = world
         .run_system_once(move |mut clicks: MenuClicks| {
-            match clicks.plan(viewer, click, clicker, None).unwrap() {
-                MenuClick::Operations(operations) => {
-                    operations.request(RequestId { source, serial: 1 })
-                }
-                MenuClick::Press(pressed) => panic!("a menu without buttons: {pressed:?}"),
-            }
+            let planned = clicks.plan(viewer, click, clicker, None).unwrap();
+            request(planned, RequestId { source, serial: 1 })
         })
         .unwrap();
     let entry_of = |slot: SlotRef| {

@@ -40,11 +40,6 @@ impl ClientView {
         }
     }
 
-    #[must_use]
-    pub fn entries(&self) -> &[SlotView] {
-        &self.entries
-    }
-
     pub fn entry_mut(&mut self, slot: ViewSlot) -> Option<&mut SlotView> {
         match slot {
             ViewSlot::Menu(index) => self.entries.get_mut(index),

@@ -42,8 +42,9 @@ pub(crate) fn swap<M: Menu<Slot = S::Slot>, S: Slots>(
     match (target.stack, hotbar.stack) {
         (None, None) => Ok(()),
         (_, Some(_)) if !hotbar.takes() => Ok(()),
-        (Some(held), None) if !returns(held) => Ok(()),
-        (Some(_), None) if target.takes() => ops.push(exchange(&target, &hotbar)),
+        (Some(held), None) if target.takes() && returns(held) => {
+            ops.push(exchange(&target, &hotbar))
+        }
         (Some(_), None) => Ok(()),
         (None, Some(keyed)) if !view.place(&target, keyed) => Ok(()),
         (None, Some(keyed)) if keyed.count <= target.cap(keyed) => {
@@ -109,12 +110,12 @@ fn insert_held<M: Menu<Slot = S::Slot>, S: Slots>(
             return Slot::Other;
         }
         let seen = if slot == hotbar.slot {
-            *hotbar
+            Ok(*hotbar)
         } else {
-            let Ok(seen) = view.load(slot) else {
-                return Slot::Other;
-            };
-            seen
+            view.load(slot)
+        };
+        let Ok(seen) = seen else {
+            return Slot::Other;
         };
         if !view.place(&seen, held) {
             return Slot::Other;
