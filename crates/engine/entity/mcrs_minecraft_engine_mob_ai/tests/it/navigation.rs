@@ -10,10 +10,6 @@ use mcrs_voxel::BlockStateId;
 const ARRIVED: [Progress; 3] = [Progress::Idle, Progress::Running, Progress::Arrived];
 const UNREACHABLE: [Progress; 3] = [Progress::Idle, Progress::Running, Progress::Unreachable];
 
-fn distance(from: BlockPos, to: BlockPos) -> i32 {
-    (from.x - to.x).abs() + (from.y - to.y).abs() + (from.z - to.z).abs()
-}
-
 #[test]
 fn ord_002_a_pig_walks_around_a_wall_and_arrives() {
     let mut errands = Errands::new(1);
@@ -89,7 +85,7 @@ fn ord_002_a_pig_walks_up_to_an_enclosed_target_and_hears_that_it_is_unreachable
     assert_eq!(errands.heard(pig), UNREACHABLE);
     let end = visited.last().copied().unwrap_or(Errands::block([0, 0, 0]));
     assert!(
-        distance(end, Errands::block([8, 0, 0])) <= 3,
+        end.manhattan_distance(*Errands::block([8, 0, 0])) <= 3,
         "the pig walks to the end of the partial path: {visited:?}"
     );
 }
@@ -148,7 +144,10 @@ fn ord_004_a_pig_follows_a_player_that_walks_behind_a_wall() {
     errands.run_until_the_order_ends(pig, 400);
     assert_eq!(errands.heard(pig), ARRIVED);
     let end = BlockPos::from(errands.position(pig).unwrap());
-    assert!(distance(end, Errands::block([6, 0, -1])) <= 2, "{end:?}");
+    assert!(
+        end.manhattan_distance(*Errands::block([6, 0, -1])) <= 2,
+        "{end:?}"
+    );
 }
 
 #[test]

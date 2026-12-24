@@ -1,7 +1,7 @@
 use core::ops::RangeInclusive;
 
-use mcrs_minecraft_collision_world::{CollisionSection, CollisionWorld, SectionLookup};
-use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
+use mcrs_minecraft_collision_world::{CollisionWorld, SectionLookup, state_at};
+use mcrs_voxel::{BlockPos, SectionPos};
 
 use crate::path_type_table::PathState;
 use crate::{PathTypeTable, StateFlags};
@@ -20,18 +20,11 @@ pub fn ground_target<W: CollisionWorld>(
     if !matches!(world.section(level), SectionLookup::Loaded(_)) {
         return None;
     }
-    let mut section = None;
-    let mut holds = |y: i32, flag: StateFlags| {
-        let at = at_level(target, y);
-        let pos = SectionPos::from(at);
-        if !section.as_ref().is_some_and(|(held, _)| *held == pos) {
-            section = Some((pos, world.section(pos)));
-        }
-        let state = match &section {
-            Some((_, SectionLookup::Loaded(section))) if (low..=high).contains(&y) => {
-                types.state(section.state(LocalPos::from(at)))
-            }
-            _ => PathState::AIR,
+    let holds = |y: i32, flag: StateFlags| {
+        let state = if (low..=high).contains(&y) {
+            types.state(state_at(world, at_level(target, y)))
+        } else {
+            PathState::AIR
         };
         state.flags.contains(flag)
     };

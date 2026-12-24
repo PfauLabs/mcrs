@@ -55,12 +55,6 @@ pub(crate) struct SearchBuffers {
     path: Path,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) enum Turn {
-    Search(QueuedSearch),
-    Wait,
-}
-
 struct SearchPass<'a> {
     tick: u64,
     world: BlockGoalWorld<'a>,
@@ -78,19 +72,18 @@ pub(crate) fn search_paths(
     budget: Res<PathBudget>,
     mut queue: ResMut<SearchQueue>,
     mut seekers: Query<Seeker>,
-    mut turns: Local<EntityHashMap<Turn>>,
+    mut turns: Local<EntityHashMap<Option<QueuedSearch>>>,
     buffers: Local<Parallel<SearchBuffers>>,
 ) {
     turns.clear();
     let granted = queue.sort_and_count_granted(*budget);
-    turns.extend(queue.0.drain(..).enumerate().map(|(index, search)| {
-        let turn = if index < granted {
-            Turn::Search(search)
-        } else {
-            Turn::Wait
-        };
-        (search.mob, turn)
-    }));
+    turns.extend(
+        queue
+            .0
+            .drain(..)
+            .enumerate()
+            .map(|(index, search)| (search.mob, (index < granted).then_some(search))),
+    );
     let (Some(blocks), Ok(tick)) = (world.get(*dimension), u64::try_from(time.0)) else {
         return;
     };
@@ -122,7 +115,7 @@ impl SearchPass<'_> {
     fn seek(
         &self,
         seeker: SeekerItem<'_, '_>,
-        turns: &EntityHashMap<Turn>,
+        turns: &EntityHashMap<Option<QueuedSearch>>,
         buffers: &mut SearchBuffers,
     ) {
         let SeekerItem {
@@ -133,7 +126,7 @@ impl SearchPass<'_> {
         } = seeker;
         let sensed = senses.sensed();
         let memory = memory.into_inner();
-        if let Some(Turn::Search(search)) = turns.get(&mob) {
+        if let Some(Some(search)) = turns.get(&mob) {
             let found = self.find(sensed, search, buffers);
             memory.accept_path(
                 found.then_some(&mut buffers.path),

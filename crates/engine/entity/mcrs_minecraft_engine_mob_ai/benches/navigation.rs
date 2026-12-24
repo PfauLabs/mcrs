@@ -100,7 +100,7 @@ fn navigation(criterion: &mut Criterion) {
 }
 
 fn threads() -> usize {
-    std::env::var("BENCH_THREADS")
+    std::env::var("MCRS_BENCH_THREADS")
         .ok()
         .and_then(|threads| threads.parse().ok())
         .unwrap_or(1)
