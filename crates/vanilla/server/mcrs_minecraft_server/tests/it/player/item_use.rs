@@ -5,7 +5,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::{Dying, RespawnRequest};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Rotation, Transform,
@@ -28,7 +28,7 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::Interaction;
-use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -106,6 +106,9 @@ enum Plan {
     Start(Hand),
     ClaimAndCool,
     SpendAndStart,
+    StartAndSpend,
+    StartAndFinish,
+    StartAndWatch,
 }
 
 fn see_check(check: On<UseItemCheck>, mut log: ResMut<Log>) {
@@ -143,6 +146,9 @@ fn answer_claim(mut claim: On<UseItemClaim>, plan: Res<Plan>, mut commands: Comm
             }
             commands.entity(user).start_item_use(request.hand);
         }
+        Plan::StartAndSpend | Plan::StartAndFinish | Plan::StartAndWatch => {
+            commands.entity(user).start_item_use(request.hand);
+        }
         _ => return,
     }
     assert!(claim.event_mut().claim(), "the first claim succeeds");
@@ -169,6 +175,24 @@ fn see_item(request: On<UseItemRequest>, mut log: ResMut<Log>) {
     log.seen.push(Seen::Item(request.hand, request.state()));
 }
 
+fn end_the_use_of_another_plugin(
+    request: On<UseItemRequest>,
+    plan: Res<Plan>,
+    mut users: Query<(&mut ActiveUse, &Slots)>,
+    mut commands: Commands,
+) {
+    let (mut active, slots) = users.get_mut(request.entity).unwrap();
+    match *plan {
+        Plan::StartAndSpend => commands.entity(slots.get(0).unwrap()).despawn(),
+        Plan::StartAndFinish => assert!(active.finish().is_some()),
+        Plan::StartAndWatch => {
+            let mode = PlayerGameMode(GameMode::Spectator);
+            commands.entity(request.entity).insert(mode);
+        }
+        _ => {}
+    }
+}
+
 fn recorder(app: &mut App) {
     app.init_resource::<Log>()
         .init_resource::<Plan>()
@@ -178,6 +202,7 @@ fn recorder(app: &mut App) {
         .add_observer(see_entity)
         .add_observer(see_block)
         .add_observer(see_item)
+        .add_observer(end_the_use_of_another_plugin)
         .add_observer(see_release)
         .add_observer(see_cancel)
         .add_systems(Last, capture);
@@ -418,6 +443,17 @@ impl Scene {
                 assert!(active.finish().is_some());
             }
             End::Watch => self.server.set_game_mode(player, GameMode::Spectator),
+            End::WatchAndRelease => {
+                self.server.set_game_mode(player, GameMode::Spectator);
+                self.send(&[Action(PlayerAction::ReleaseUseItem)]);
+            }
+            End::Forget => {
+                let world = self.server.world();
+                world.entity_mut(player).remove::<ActiveUse>();
+            }
+            End::DropSlots => {
+                self.server.world().entity_mut(player).remove::<Slots>();
+            }
             End::Die => host_app::set_health(self.server.world(), player, 0.0),
             End::Leave => {
                 let session = self.server.session_of(self.alice).unwrap();
@@ -694,6 +730,9 @@ enum End {
     Spend,
     Finish,
     Watch,
+    WatchAndRelease,
+    Forget,
+    DropSlots,
     Die,
     Leave,
     ChangeDimension,
@@ -727,11 +766,14 @@ fn itu_lst_002_each_end_of_a_lasting_use_gives_one_release_or_one_cancel() {
         (End::Spend, None),
         (End::Finish, None),
         (End::Watch, cancelled(5)),
+        (End::WatchAndRelease, cancelled(5)),
+        (End::Forget, cancelled(4)),
+        (End::DropSlots, cancelled(5)),
         (End::Die, cancelled(5)),
         (End::Leave, cancelled(5)),
         (End::ChangeDimension, cancelled(5)),
     ] {
-        if matches!(end, End::Die | End::Leave | End::ChangeDimension) {
+        if !matches!(end, End::Send(_) | End::Replace | End::Spend | End::Finish) {
             scene = Scene::start();
         }
         scene.server.set_game_mode(scene.player, GameMode::Survival);
@@ -821,16 +863,76 @@ fn itu_lst_001_a_player_that_cannot_use_an_item_starts_no_lasting_use() {
 }
 
 #[test]
-fn itu_evt_005_a_claim_that_spends_the_stack_corrects_the_client() {
+fn itu_evt_005_a_claimed_use_that_does_not_outlive_its_tick_corrects_the_client() {
+    for plan in [
+        Plan::SpendAndStart,
+        Plan::StartAndSpend,
+        Plan::StartAndFinish,
+        Plan::StartAndWatch,
+    ] {
+        let mut scene = Scene::start();
+        scene.hold(Some(STICK), None);
+        let session = scene.server.session_of(scene.alice).unwrap();
+        let _ = scene.outputs();
+        scene.plan(plan);
+        scene.send(&[U(MAIN)]);
+        let sent = corrections(&scene.outputs(), session);
+        assert_eq!(sent, ["flags 0", "slot 36"], "{plan:?}");
+    }
+}
+
+#[test]
+fn itu_cdn_001_a_new_life_has_no_cooldown_and_no_claimed_click() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), Some(STICK));
+    start_cooldown(scene.server.world(), scene.player, 1000);
+    scene.plan(Plan::Claim(MAIN));
+    scene.send(&[B(MAIN)]);
+    let _ = scene.server.ticks_all(1);
+    host_app::set_health(scene.server.world(), scene.player, 0.0);
+    let _ = scene.server.ticks_all(2);
+    let dimension = scene.server.dim;
+    let world = scene.server.world();
+    let request = RespawnRequest {
+        player: scene.player,
+        dimension,
+        transform: *world.get::<Transform>(scene.player).unwrap(),
+    };
+    world.write_message(request);
+    let _ = scene.server.ticks_all(6);
+    assert_eq!(scene.server.player(scene.alice), scene.player);
+    assert!(
+        !scene
+            .server
+            .world()
+            .entity(scene.player)
+            .contains::<Dying>()
+    );
+    scene.server.queue(scene.alice, &ServerboundPlayerLoaded);
+    scene.hold(Some(STICK), Some(STICK));
+    let _ = scene.take_seen();
+    scene.plan(Plan::Watch);
+    scene.send(&[U(OFF)]);
+    assert_eq!(
+        scene.seen(),
+        [scene.check(OFF, false), Seen::Item(OFF, OPEN)]
+    );
+}
+
+#[test]
+fn itu_cdn_001_a_player_without_a_cooldown_uses_the_item() {
     let mut scene = Scene::start();
     scene.hold(Some(STICK), None);
-    let session = scene.server.session_of(scene.alice).unwrap();
-    let _ = scene.outputs();
-    scene.plan(Plan::SpendAndStart);
+    start_cooldown(scene.server.world(), scene.player, 1000);
+    start_cooldown(scene.server.world(), scene.player, 0);
+    let world = scene.server.world();
+    let cooldowns = world.get::<ItemCooldowns>(scene.player);
+    assert_eq!(cooldowns, Some(&ItemCooldowns::default()));
+    world.entity_mut(scene.player).remove::<ItemCooldowns>();
     scene.send(&[U(MAIN)]);
     assert_eq!(
-        corrections(&scene.outputs(), session),
-        ["flags 0", "slot 36"]
+        scene.seen(),
+        [scene.check(MAIN, false), Seen::Item(MAIN, OPEN)]
     );
 }
 

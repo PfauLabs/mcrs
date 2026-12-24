@@ -9,8 +9,9 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol_field::Hand;
 
 use crate::active_use::{ActiveUse, ItemInUse};
+use crate::correction::MispredictedSlots;
 use crate::end_use::cancelled;
-use crate::hand_slot::hand_stack;
+use crate::hand_slot::{hand_slot, hand_stack};
 
 pub trait ItemUseCommandsExt {
     fn start_item_use(&mut self, hand: Hand) -> &mut Self;
@@ -42,6 +43,11 @@ fn start(user: &mut EntityWorldMut, hand: Hand) {
         stack,
         start: now.0,
     }));
+    let slot = hand_slot(user.get::<Selected>(), hand);
+    if let Some(mut mispredicted) = user.get_mut::<MispredictedSlots>() {
+        let next = mispredicted.with_used(slot);
+        mispredicted.set_if_neq(next);
+    }
     if let Some(last) = last {
         user.trigger(|entity| cancelled(entity, last, now));
     }

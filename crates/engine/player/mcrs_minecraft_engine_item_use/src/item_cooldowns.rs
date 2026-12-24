@@ -38,10 +38,12 @@ impl ItemCooldowns {
         };
         self.0
             .retain(|cooldown| cooldown.end > now && cooldown.group != group);
-        self.0.push(Cooldown {
-            group: group.into(),
-            end: now.saturating_add(u64::from(ticks)),
-        });
+        if ticks > 0 {
+            self.0.push(Cooldown {
+                group: group.into(),
+                end: now.saturating_add(u64::from(ticks)),
+            });
+        }
     }
 }
 

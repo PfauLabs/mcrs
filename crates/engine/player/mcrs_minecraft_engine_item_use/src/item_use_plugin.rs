@@ -8,7 +8,8 @@ use crate::active_use::ActiveUse;
 use crate::click::Click;
 use crate::correction::{MispredictedSlots, correct_predictions};
 use crate::end_use::{
-    cancel_lost_holds, cancel_on_death, cancel_on_leave, on_player_action, open_the_next_tick,
+    cancel_lost_holds, cancel_on_death, cancel_on_leave, check_a_hold_without_slots,
+    on_player_action, open_the_next_tick, start_the_next_life,
 };
 use crate::item_cooldowns::ItemCooldowns;
 use crate::use_packets::{on_client_tick_end, on_interact, on_use_item, on_use_item_on};
@@ -32,6 +33,8 @@ impl Plugin for ItemUsePlugin {
             .add_observer(on_player_action)
             .add_observer(cancel_on_death)
             .add_observer(cancel_on_leave)
+            .add_observer(check_a_hold_without_slots)
+            .add_observer(start_the_next_life)
             .add_systems(
                 FixedUpdate,
                 (

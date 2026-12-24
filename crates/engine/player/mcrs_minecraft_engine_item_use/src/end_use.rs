@@ -1,6 +1,6 @@
 use bevy_ecs::change_detection::{DetectChangesMut, Mut};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::lifecycle::{Add, Despawn};
+use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::{Changed, Or, Without};
 use bevy_ecs::system::{Commands, Populated, Query, Res};
@@ -16,8 +16,14 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use crate::active_use::{ActiveUse, ItemInUse, ItemUseCancelled, ItemUseReleased};
 use crate::click::Click;
 use crate::hand_slot::hand_stack;
+use crate::item_cooldowns::ItemCooldowns;
 
-type HoldChanged = Or<(Changed<Slots>, Changed<Selected>, Changed<PlayerGameMode>)>;
+type HoldChanged = Or<(
+    Changed<ActiveUse>,
+    Changed<Slots>,
+    Changed<Selected>,
+    Changed<PlayerGameMode>,
+)>;
 
 type Hold<'a> = (
     Entity,
@@ -27,10 +33,25 @@ type Hold<'a> = (
     Option<&'a PlayerGameMode>,
 );
 
+fn holds(
+    item: ItemInUse,
+    slots: Option<&Slots>,
+    selected: Option<&Selected>,
+    mode: Option<&PlayerGameMode>,
+) -> bool {
+    !mode.is_some_and(|mode| mode.0 == GameMode::Spectator)
+        && hand_stack(slots, selected, item.hand) == Some(item.stack)
+}
+
 pub(crate) fn on_player_action(
     received: On<Received<ServerboundPlayerAction>>,
     mut users: Query<
-        (&mut ActiveUse, Option<&Slots>, Option<&Selected>),
+        (
+            &mut ActiveUse,
+            Option<&Slots>,
+            Option<&Selected>,
+            Option<&PlayerGameMode>,
+        ),
         (Without<UnloadedClient>, Without<Dying>),
     >,
     clock: Res<BirthClock>,
@@ -40,7 +61,7 @@ pub(crate) fn on_player_action(
         return;
     };
     let entity = received.entity;
-    let Ok((active, slots, selected)) = users.get_mut(entity) else {
+    let Ok((active, slots, selected, mode)) = users.get_mut(entity) else {
         return;
     };
     let releases = match packet.action {
@@ -51,7 +72,7 @@ pub(crate) fn on_player_action(
     let Some(item) = finish(active) else {
         return;
     };
-    if releases && hand_stack(slots, selected, item.hand) == Some(item.stack) {
+    if releases && holds(item, slots, selected, mode) {
         commands.trigger(ItemUseReleased {
             entity,
             hand: item.hand,
@@ -76,7 +97,7 @@ pub(crate) fn cancel_on_death(
 }
 
 pub(crate) fn cancel_on_leave(
-    left: On<Despawn<ActiveUse>>,
+    left: On<Remove<ActiveUse>>,
     users: Query<&ActiveUse>,
     clock: Res<BirthClock>,
     mut commands: Commands,
@@ -87,16 +108,35 @@ pub(crate) fn cancel_on_leave(
     }
 }
 
+pub(crate) fn start_the_next_life(
+    respawned: On<Remove<Dying>>,
+    mut users: Query<(&mut Click, &mut ItemCooldowns)>,
+) {
+    if let Ok((mut click, mut cooldowns)) = users.get_mut(respawned.event().entity) {
+        click.set_if_neq(Click::default());
+        cooldowns.set_if_neq(ItemCooldowns::default());
+    }
+}
+
+pub(crate) fn check_a_hold_without_slots(
+    removed: On<Remove<(Slots, Selected)>>,
+    mut users: Query<&mut ActiveUse>,
+) {
+    if let Ok(mut active) = users.get_mut(removed.event().entity) {
+        active.set_changed();
+    }
+}
+
 pub(crate) fn cancel_lost_holds(
     mut users: Populated<Hold, HoldChanged>,
     clock: Res<BirthClock>,
     mut commands: Commands,
 ) {
     for (entity, active, slots, selected, mode) in &mut users {
-        let watches = mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
-        if active.get().is_some_and(|item| {
-            watches || hand_stack(slots, selected, item.hand) != Some(item.stack)
-        }) && let Some(item) = finish(active)
+        if active
+            .get()
+            .is_some_and(|item| !holds(item, slots, selected, mode))
+            && let Some(item) = finish(active)
         {
             commands.trigger(cancelled(entity, item, *clock));
         }

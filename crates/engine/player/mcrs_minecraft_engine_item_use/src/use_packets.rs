@@ -25,7 +25,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockPos;
 
-use crate::active_use::ActiveUse;
 use crate::click::{Click, Step};
 use crate::correction::MispredictedSlots;
 use crate::hand_slot::{hand_slot, hand_stack};
@@ -48,7 +47,7 @@ pub(crate) struct User {
     mode: Option<&'static PlayerGameMode>,
     slots: Option<&'static Slots>,
     selected: Option<&'static Selected>,
-    cooldowns: &'static ItemCooldowns,
+    cooldowns: Option<&'static ItemCooldowns>,
 }
 
 impl UserItem<'_, '_> {
@@ -94,7 +93,8 @@ impl Users<'_, '_> {
             .stack
             .zip(self.stacks.as_ref())
             .and_then(|(stack, stacks)| stacks.view(stack))
-            .is_some_and(|stack| user.cooldowns.is_active(&stack, self.clock.0))
+            .zip(user.cooldowns)
+            .is_some_and(|(stack, cooldowns)| cooldowns.is_active(&stack, self.clock.0))
             .then_some(UseItemRefusal::Cooldown)
     }
 }
@@ -318,12 +318,17 @@ fn settle(world: &mut World, item_use: ItemUse, refusals: Refusals) -> Settled {
     if let Some(mut current) = world.get_mut::<Click>(entity) {
         current.set_if_neq(click);
     }
-    if is_mispredicted(world, entity, hand, state) {
-        let slot = hand_slot(world.get::<Selected>(entity), hand);
-        if let Some(mut mispredicted) = world.get_mut::<MispredictedSlots>(entity) {
-            let next = mispredicted.with_slot(slot);
-            mispredicted.set_if_neq(next);
-        }
+    let slot = hand_slot(world.get::<Selected>(entity), hand);
+    if let Some(mut mispredicted) = world.get_mut::<MispredictedSlots>(entity) {
+        let next = match state {
+            UseItemState::Open
+            | UseItemState::Refused(UseItemRefusal::EmptyHand | UseItemRefusal::Sequence) => {
+                *mispredicted
+            }
+            UseItemState::Refused(_) => mispredicted.with_stopped(slot),
+            UseItemState::Claimed => mispredicted.with_used(slot),
+        };
+        mispredicted.set_if_neq(next);
     }
     Settled {
         state,
@@ -345,17 +350,5 @@ fn ask(world: &mut World, item_use: ItemUse) -> UseItemState {
         UseItemState::Claimed
     } else {
         UseItemState::Open
-    }
-}
-
-fn is_mispredicted(world: &World, entity: Entity, hand: Hand, state: UseItemState) -> bool {
-    match state {
-        UseItemState::Open
-        | UseItemState::Refused(UseItemRefusal::EmptyHand | UseItemRefusal::Sequence) => false,
-        UseItemState::Refused(_) => true,
-        UseItemState::Claimed => world
-            .get::<ActiveUse>(entity)
-            .and_then(ActiveUse::get)
-            .is_none_or(|item| item.hand != hand),
     }
 }

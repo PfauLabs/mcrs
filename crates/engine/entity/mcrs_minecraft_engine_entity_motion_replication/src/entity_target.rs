@@ -80,7 +80,7 @@ impl BodyTargetItem<'_, '_> {
         if *self.kind == EntityType::Interaction {
             let width = self.width.copied().unwrap_or_default().0;
             let height = self.height.copied().unwrap_or_default().0;
-            return Aabb::of_body(position, width, height);
+            return Aabb::of_body(position, width.max(0.0), height.max(0.0));
         }
         let (width, height) = body_dimensions(*self.kind, self.attributes).map_or_else(
             || {

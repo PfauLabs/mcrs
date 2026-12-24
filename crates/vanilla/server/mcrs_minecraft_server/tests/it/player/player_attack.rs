@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, P
 use mcrs_minecraft_engine_damage::{DamageSet, HitRecord, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::{InteractionHeight, InteractionWidth};
 use mcrs_minecraft_engine_entity_motion::{Body, still_body};
 use mcrs_minecraft_engine_entity_motion_state::{MotionId, Movers};
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
@@ -18,7 +19,7 @@ use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_kind::kind::TextDisplay;
+use mcrs_minecraft_entity_kind::kind::{Interaction, TextDisplay};
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -1373,15 +1374,19 @@ fn atk_tgt_002_an_entity_that_no_client_can_aim_at_ignores_the_attack() {
     let world = arena.server.world();
     let body = still_body(EntityUuid::from_u128(7), at, OrientationState::default());
     let display = world.spawn((TextDisplay, body)).id();
+    let body = still_body(EntityUuid::from_u128(8), at, OrientationState::default());
+    let size = (InteractionWidth(-1.0), InteractionHeight(-1.0));
+    let interaction = world.spawn((Interaction, body, size)).id();
     let _ = arena.server.ticks_all(20);
-    let display = wire_id(arena.server.world().get::<MotionId>(display).unwrap().0).0;
-
-    arena.server.queue(
-        arena.alice,
-        &ServerboundAttack {
-            entity_id: VarInt(display),
-        },
-    );
+    for target in [display, interaction] {
+        let id = wire_id(arena.server.world().get::<MotionId>(target).unwrap().0).0;
+        arena.server.queue(
+            arena.alice,
+            &ServerboundAttack {
+                entity_id: VarInt(id),
+            },
+        );
+    }
     let _ = arena.attack(pig, id);
 
     assert_eq!(before - arena.health(pig), 1.0);
