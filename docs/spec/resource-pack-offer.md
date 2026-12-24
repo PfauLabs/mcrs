@@ -227,9 +227,10 @@ Kind: deviation (RPO-DEV-002). Confidence: medium.
 - **Edge cases:** an offer that does not encode ends no hold. The end of a hold does not end the wait
   for a pending pack.
 - **Edge cases:** when the server pushes a pack id again before a final result, the first final
-  result ends the wait for the two pushes. An answer cannot tell which push it names. The vanilla
-  client gives one final result for the two pushes (RPO-E6), so a server that waits for two results
-  waits without end.
+  result ends the wait for the two pushes. An answer cannot tell which push it names. A vanilla
+  client that takes the pack gives one final result for the two pushes (RPO-E6), so a server that
+  waits for two results waits without end. A client that refuses gives `declined` for each push, and
+  the second one names no pending pack (RPO-CFG-004).
 - **Edge cases:** the server sends no pop in the pack step, because a client gives no final result for
   the pack of a pop (RPO-ANS-002).
 - **Edge cases:** an offer to a connection that is not in the pack step and not in PLAY is not sent
@@ -335,7 +336,7 @@ are in its directory `record/`. The runs with a client use the vanilla client 26
 | RPO-E3 | In PLAY, push two packs and do not wait. The file of the first one is slow. | The two answers `accepted` come at once. The two answers `downloaded` come together after the slow file, and then the two answers `successfully_loaded`. | RPO-CFG-001, RPO-CFG-002, RPO-ANS-002 |
 | RPO-E4 | In PLAY, send a pop with the id of a pack in use, again with that id, and with no id. Send a pop directly after a push. | No answer names the pack of a pop. The other packs in use give `successfully_loaded` again. The pack of the push gives only `accepted`. | RPO-WIRE-003, RPO-ANS-002 |
 | RPO-E5 | Send a push with a hash of 40 characters, and one with 41. | The client loads the first pack. It closes the connection at the second push. | RPO-WIRE-002 |
-| RPO-E6 | Push one pack id two times with two URLs. Do not wait for an answer between them. | Two answers `accepted`, one `downloaded` and one `successfully_loaded`. | RPO-CFG-005 |
+| RPO-E6 | Push one pack id two times with two URLs. Do not wait for an answer between them. | Two answers `accepted`, one `downloaded` and one `successfully_loaded`. A client that refuses the packs of the server gives two answers `declined`. | RPO-CFG-005 |
 | RPO-E7 | Push a pack whose file does not exist, one whose URL is not valid, one with the hash of another file, and one whose file is not a pack. | `accepted` and `failed_download`; `invalid_url`; `accepted` and `failed_download`; `accepted`, `downloaded` and `failed_reload`. | RPO-WIRE-004, RPO-ANS-002 |
 | RPO-E8 | On a vanilla server of each protocol from `769` to `778` that requires a pack, take the pack. Then send an answer with each result in PLAY. Repeat with one byte too many in each answer. | The push in CONFIGURATION has the fields of RPO-WIRE-002 in each protocol. The server reads `declined` in PLAY and closes the connection for it. The answer with one more byte is a decode error. | RPO-WIRE-001, RPO-WIRE-004, RPO-PLAY-002 |
 

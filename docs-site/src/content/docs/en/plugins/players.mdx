@@ -217,7 +217,7 @@ fn profile_loaded(load: Entity, commands: &mut Commands) {
 }
 ```
 
-Each plugin spawns its own entity, so the holds of two plugins do not meet: the player enters after the last one ends. When the connection closes, the server despawns its holds. Do not put `HoldsEntry` on an entity that must live longer.
+Each plugin spawns its own entity, so the holds of two plugins do not meet: the player enters after the last one ends. When the connection closes, the server despawns its holds, and it despawns at once a hold that a plugin spawns for a connection that is already closed. Do not put `HoldsEntry` on an entity that must live longer.
 
 `Auth` is the first event where a hold is possible with a known profile, and `OfferResourcePacks` is a later one. `Login` is too late, because the configuration has ended there. A hold has no time limit. For a limit, end the hold or kick the connection yourself.
 

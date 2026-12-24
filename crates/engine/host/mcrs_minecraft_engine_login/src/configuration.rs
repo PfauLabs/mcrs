@@ -273,9 +273,6 @@ fn offer_first_packs(world: &mut World, connection: Entity) {
     };
     world.trigger_ref(&mut offer);
     world.flush();
-    if world.get_entity(connection).is_err() {
-        return;
-    }
     let (packs, repeated) = in_send_order(offer.packs);
     for id in repeated {
         report_not_offered(world, connection, id, NotOffered::SameId);

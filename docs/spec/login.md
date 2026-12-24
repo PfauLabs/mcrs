@@ -1890,7 +1890,8 @@ return, so section 14 has no experiment for it.
 - **Edge cases:** a hold after `finish_configuration` does not change the entry.
 - **Edge cases:** a hold has no time limit. `keep_alive` runs during the wait (LOGIN-JOIN-005). A
   plugin that wants a limit closes the connection or ends the hold.
-- **Edge cases:** when the connection closes, its holds end.
+- **Edge cases:** when the connection closes, its holds end. A hold on a connection that is already
+  closed ends at once.
 
 Provenance: `design`. Reason: a plugin can need data before the player enters, for example a profile
 of a database or the answer to a question. Kind: semantic. Confidence: high.

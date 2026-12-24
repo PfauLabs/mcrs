@@ -70,6 +70,9 @@ impl ResourcePackCommandsExt for EntityCommands<'_> {
 }
 
 pub(crate) fn offer_pack(world: &mut World, connection: Entity, pack: ResourcePackPush) {
+    if world.get_entity(connection).is_err() {
+        return;
+    }
     let id = pack.id;
     if let Err(error) = pack.encode(&mut Vec::new()) {
         tracing::warn!(%id, "a resource pack does not encode: {error}");
