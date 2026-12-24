@@ -763,8 +763,7 @@ mod tests {
                     file: DEFAULT.to_owned(),
                     pack: "pack1".to_owned(),
                     reason: DefinitionError::Json {
-                        reason: "providers[0]: expected an object"
-                            .to_owned(),
+                        reason: "providers[0]: expected an object".to_owned(),
                     },
                 }],
             ),
