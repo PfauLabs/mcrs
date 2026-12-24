@@ -8,7 +8,6 @@ use mcrs_atomic_file::{force_directory, temp_path};
 
 use crate::directory_entry::DirectoryEntry;
 use crate::record_payload::RecordPayload;
-use crate::record_read::RecordRead;
 use crate::record_write::{RegionRecord, SynchronousWrites, WrittenBatch};
 use crate::region_error::{RegionError, RegionErrorKind};
 use crate::region_layout::BySector;
@@ -177,18 +176,6 @@ impl RegionFile {
         (0..REGION_SIDE * REGION_SIDE)
             .filter(move |&slot| self.header_entry(slot as usize) != 0)
             .map(move |slot| self.pos.column_at(slot % REGION_SIDE, slot / REGION_SIDE))
-    }
-
-    pub fn read_record<T, E>(
-        &self,
-        pos: ColumnPos,
-        parse: impl Fn(&[u8]) -> Result<Option<T>, E>,
-    ) -> Result<Option<RecordRead<T>>, RegionError<E>> {
-        let stored = self.stored_record(pos).map_err(|error| RegionError {
-            path: error.path,
-            kind: error.kind.widen(),
-        })?;
-        stored.map_or(Ok(None), |stored| stored.decode(parse))
     }
 
     pub fn stored_record(&self, pos: ColumnPos) -> Result<Option<StoredRecord>, RegionError> {
