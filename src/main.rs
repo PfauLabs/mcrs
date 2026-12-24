@@ -21,6 +21,7 @@ use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitel
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_login::configuration::ServerBrand;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
@@ -74,6 +75,7 @@ fn serve() -> AppExit {
     let mut app = App::new();
     app.insert_resource(FallbackErrorHandler(log_instead_of_panic));
     app.add_dimension_plugin(LogInsteadOfPanicPlugin);
+    app.insert_resource(ServerBrand(env!("MCRS_SERVER_BRAND")));
     app.add_plugins(LogPlugin {
         filter: log_filter(std::env::var("RUST_LOG").ok().as_deref()),
         level: Level::INFO,
