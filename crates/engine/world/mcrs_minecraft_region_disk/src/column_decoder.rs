@@ -20,7 +20,7 @@ use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::RegionDiskError;
 use crate::column_damage::ColumnDamage;
@@ -134,25 +134,21 @@ impl PaletteLookup<u8> for RegistryBiomes<'_> {
 fn stored_blocks(
     blocks: Option<PalettedContainer<VoxelId, { SectionPos::SIZE }>>,
 ) -> Result<ChunkBlocks, RegionDiskError> {
-    let container = blocks.unwrap_or(PalettedContainer::Homogeneous(VoxelId(0)));
-    let state = |voxel: VoxelId| {
-        BlockStateId::checked(voxel.0, usize::MAX).ok_or(RegionDiskError::UnknownBlock(voxel.0))
-    };
-    if let PalettedContainer::Homogeneous(voxel) = container {
-        return Ok(ChunkBlocks::new(VoxelPalette::homogeneous(state(voxel)?)));
-    }
-    let mut cells = Vec::with_capacity(LocalPos::COUNT);
-    for y in 0..SectionPos::SIZE {
-        for z in 0..SectionPos::SIZE {
-            for x in 0..SectionPos::SIZE {
-                let voxel = container.get(x, y, z).ok_or(RegionDiskError::Container)?;
-                cells.push(state(voxel)?);
-            }
+    let voxels = VoxelPalette(blocks.unwrap_or(PalettedContainer::Homogeneous(VoxelId(0))));
+    let state = |voxel: VoxelId| BlockStateId::checked(voxel.0, usize::MAX);
+    let mut unknown = None;
+    voxels.for_each_distinct(|voxel| {
+        if state(voxel).is_none() {
+            unknown = Some(voxel.0);
         }
+    });
+    if let Some(id) = unknown {
+        return Err(RegionDiskError::UnknownBlock(id));
     }
-    Ok(ChunkBlocks::new(
-        VoxelPalette::from_cells(&cells).ok_or(RegionDiskError::Container)?,
-    ))
+    let states = voxels
+        .0
+        .map(|voxel| state(voxel).unwrap_or(BlockStateId::AIR));
+    Ok(ChunkBlocks::new(VoxelPalette(states)))
 }
 
 pub(crate) fn stored(
