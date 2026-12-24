@@ -29,6 +29,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## wire
 
+### dispatch
+
+- `mcrs_minecraft_dispatch`: The buffer of a decoder and the read and write of an enum that a tag field selects
+- `mcrs_minecraft_dispatch_derive`: The dispatch attribute of mcrs_minecraft_dispatch
+
 ### login
 
 - `mcrs_minecraft_login_rsa`: The key exchange of the RSA login form: the secret and challenge encryption and the session server hash

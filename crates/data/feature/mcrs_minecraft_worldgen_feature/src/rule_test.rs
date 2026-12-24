@@ -1,4 +1,4 @@
-use mcrs_minecraft_registries::dispatch;
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_block_predicate::block_state::BlockState;

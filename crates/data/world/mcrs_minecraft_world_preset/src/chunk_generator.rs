@@ -2,7 +2,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_biome::source::BiomeSource;
-use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
+use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 
 #[registry_value]
 #[dispatch(registry = mcrs_minecraft_dimension_key::chunk_generator_keys::ChunkGeneratorType)]

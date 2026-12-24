@@ -4,9 +4,10 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer};
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::dispatch::{Buffered, BufferedDeserializer};
-use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, dispatch, registry_value};
+use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceKey, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{IntProvider, Weighted};
 use serde::de::Error as _;

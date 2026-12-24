@@ -4,6 +4,7 @@ use std::io::Cursor;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -11,7 +12,6 @@ use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_worldgen_feature::template::{EntityKind, FrozenEntity};
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
 use mcrs_voxel::{BlockPos, ColumnPos};

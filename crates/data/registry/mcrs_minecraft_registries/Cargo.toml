@@ -27,7 +27,6 @@ serde.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true
 
 [lints]
 workspace = true

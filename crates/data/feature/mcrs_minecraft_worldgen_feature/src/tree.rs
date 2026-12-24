@@ -1,6 +1,7 @@
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::provider::{BlockStateProvider, UnitFloat};
-use mcrs_minecraft_registries::{KeySet, Named, dispatch};
+use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_registries::{KeySet, Named};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 

@@ -1,8 +1,8 @@
 use proc_macro2::TokenStream as Tokens;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Ident, LitStr, Path, Result, WherePredicate, parse_quote};
-
-use crate::{has_serde_bound, insert_attr, is_refs, serde_bound};
+use syn::{
+    Data, DeriveInput, Error, Ident, LitStr, Path, Result, Type, WherePredicate, parse_quote,
+};
 
 struct Args {
     registry: Path,
@@ -10,6 +10,7 @@ struct Args {
     unsupported: Vec<Ident>,
     only: bool,
     key_last: bool,
+    mode: Option<Type>,
 }
 
 fn args(tokens: proc_macro::TokenStream) -> Result<Args> {
@@ -18,6 +19,7 @@ fn args(tokens: proc_macro::TokenStream) -> Result<Args> {
     let mut unsupported = Vec::new();
     let mut only = false;
     let mut key_last = false;
+    let mut mode = None;
     let parser = syn::meta::parser(|meta| {
         if meta.path.is_ident("registry") {
             registry = Some(meta.value()?.parse()?);
@@ -32,10 +34,11 @@ fn args(tokens: proc_macro::TokenStream) -> Result<Args> {
             only = true;
         } else if meta.path.is_ident("key_last") {
             key_last = true;
+        } else if meta.path.is_ident("mode") {
+            mode = Some(meta.value()?.parse()?);
         } else {
-            return Err(
-                meta.error("expected `registry`, `key`, `unsupported`, `only` or `key_last`")
-            );
+            return Err(meta
+                .error("expected `registry`, `key`, `unsupported`, `only`, `key_last` or `mode`"));
         }
         Ok(())
     });
@@ -47,6 +50,7 @@ fn args(tokens: proc_macro::TokenStream) -> Result<Args> {
         unsupported,
         only,
         key_last,
+        mode,
     })
 }
 
@@ -92,28 +96,17 @@ pub(crate) fn dispatch(
         variants.push((variant.ident.clone(), target(variant)?));
     }
 
-    let krate = quote!(::mcrs_minecraft_registries);
-    let serde = quote!(::serde);
-    let named = input
-        .generics
-        .type_params()
-        .any(|param| param.bounds.iter().any(is_refs));
-    derive_body_codec(&mut input, named)?;
+    let named = args.mode.is_some();
+    input.attrs.push(parse_quote!(#[serde(remote = "Self")]));
 
-    let Args {
-        registry,
-        key,
-        key_last,
-        ..
-    } = &args;
+    let registry = &args.registry;
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let de = param_bounds(&input, quote!(::serde::Deserialize<'de>));
     let ser = param_bounds(&input, quote!(::serde::Serialize));
-    let (codec_generics, codec_type) = if named {
-        (quote!(), quote!(#name<#krate::Named>))
-    } else {
-        (quote!(#impl_generics), quote!(#name #ty_generics))
+    let (codec_generics, codec_type) = match &args.mode {
+        Some(mode) => (quote!(), quote!(#name<#mode>)),
+        None => (quote!(#impl_generics), quote!(#name #ty_generics)),
     };
     let predicates = |extra: &[WherePredicate]| {
         if named {
@@ -128,41 +121,17 @@ pub(crate) fn dispatch(
         quote!(where #(#all,)*)
     };
 
-    let pick = pick(&args, &variants);
-    let body = body(&codec_type, named || input.generics.params.is_empty());
+    let lookups = lookups(&args, &variants);
     let de_generics = de_generics(input.generics.clone(), named);
     let de_where = predicates(&de);
-    let deserialize = quote! {
-        #[automatically_derived]
-        impl #de_generics #serde::Deserialize<'de> for #codec_type #de_where {
-            fn deserialize<__D: #serde::Deserializer<'de>>(
-                deserializer: __D,
-            ) -> ::core::result::Result<Self, __D::Error> {
-                #pick
-                #krate::dispatch::read(
-                    deserializer,
-                    #key,
-                    <#registry as #krate::dispatch::__resource::Registered>::REGISTRY.location(),
-                    pick,
-                    #body,
-                )
-            }
-        }
-    };
-
+    let deserialize = deserialize(&args, &lookups, &de_generics, &codec_type, &de_where);
     let ser_where = predicates(&ser);
-    let serialize = serialize(
-        &krate,
-        &codec_generics,
-        &codec_type,
-        &ser_where,
-        key,
-        *key_last,
-    );
+    let serialize = serialize(&args, &codec_generics, &codec_type, &ser_where);
 
     let kind = kind(&input, registry, &variants);
     let location = location(registry, &variants);
     Ok(quote! {
+        #[derive(::serde::Serialize, ::serde::Deserialize)]
         #input
         #deserialize
         #serialize
@@ -176,14 +145,59 @@ pub(crate) fn dispatch(
     })
 }
 
+fn deserialize(
+    args: &Args,
+    lookups: &Tokens,
+    de_generics: &Tokens,
+    codec_type: &Tokens,
+    de_where: &Tokens,
+) -> Tokens {
+    let Args { registry, key, .. } = args;
+    let krate = quote!(::mcrs_minecraft_dispatch);
+    let serde = quote!(::serde);
+    quote! {
+        #[automatically_derived]
+        impl #de_generics #serde::Deserialize<'de> for #codec_type #de_where {
+            fn deserialize<__D: #serde::Deserializer<'de>>(
+                deserializer: __D,
+            ) -> ::core::result::Result<Self, __D::Error> {
+                struct __Body<__T>(::core::marker::PhantomData<__T>);
+                impl #de_generics #serde::de::DeserializeSeed<'de> for __Body<#codec_type> #de_where {
+                    type Value = #codec_type;
+                    fn deserialize<__B: #serde::Deserializer<'de>>(
+                        self,
+                        body: __B,
+                    ) -> ::core::result::Result<Self::Value, __B::Error> {
+                        <#codec_type>::deserialize(body)
+                    }
+                }
+                #lookups
+                #krate::read(
+                    deserializer,
+                    #key,
+                    <#registry as #krate::__resource::Registered>::REGISTRY.location(),
+                    variant,
+                    is_known,
+                    __Body(::core::marker::PhantomData),
+                )
+            }
+        }
+    }
+}
+
 fn serialize(
-    krate: &Tokens,
+    args: &Args,
     codec_generics: &Tokens,
     codec_type: &Tokens,
     ser_where: &Tokens,
-    key: &LitStr,
-    key_last: bool,
 ) -> Tokens {
+    let Args { key, key_last, .. } = args;
+    let krate = quote!(::mcrs_minecraft_dispatch);
+    let write = if *key_last {
+        quote!(write_tag_last)
+    } else {
+        quote!(write)
+    };
     quote! {
         #[automatically_derived]
         impl #codec_generics ::serde::Serialize for #codec_type #ser_where {
@@ -191,40 +205,23 @@ fn serialize(
                 &self,
                 serializer: __S,
             ) -> ::core::result::Result<__S::Ok, __S::Error> {
+                struct __Body<'__a, __T>(&'__a __T);
+                impl #codec_generics ::serde::Serialize for __Body<'_, #codec_type> #ser_where {
+                    fn serialize<__B: ::serde::Serializer>(
+                        &self,
+                        body: __B,
+                    ) -> ::core::result::Result<__B::Ok, __B::Error> {
+                        <#codec_type>::serialize(self.0, body)
+                    }
+                }
                 let location = <#codec_type>::location(self);
-                <#codec_type>::serialize(
-                    self,
-                    #krate::dispatch::Tagging::new(
-                        serializer,
-                        #krate::dispatch::Tag {
-                            key: #key,
-                            location,
-                            last: #key_last,
-                        },
-                    ),
-                )
+                #krate::#write(serializer, #key, location, &__Body(self))
             }
         }
     }
 }
 
-fn derive_body_codec(input: &mut DeriveInput, named: bool) -> Result<()> {
-    if named && !has_serde_bound(&input.attrs)? {
-        let params: Vec<&Ident> = input.generics.type_params().map(|p| &p.ident).collect();
-        let bound = serde_bound(&input.data, &params);
-        input.attrs.push(bound);
-    }
-    insert_attr(
-        &mut input.attrs,
-        0,
-        parse_quote!(#[derive(::serde::Serialize, ::serde::Deserialize)]),
-    );
-    input.attrs.push(parse_quote!(#[serde(remote = "Self")]));
-    Ok(())
-}
-
-fn pick(args: &Args, variants: &[(Ident, Target)]) -> Tokens {
-    let krate = quote!(::mcrs_minecraft_registries);
+fn lookups(args: &Args, variants: &[(Ident, Target)]) -> Tokens {
     let Args {
         registry,
         unsupported,
@@ -236,7 +233,7 @@ fn pick(args: &Args, variants: &[(Ident, Target)]) -> Tokens {
         .filter_map(|(variant, target)| match target {
             Target::Entry(entry) => {
                 let label = variant.to_string();
-                Some(quote!(<#registry>::#entry => Pick::Variant(#label),))
+                Some(quote!(<#registry>::#entry => ::core::option::Option::Some(#label),))
             }
             Target::Id(_) => None,
         });
@@ -245,25 +242,28 @@ fn pick(args: &Args, variants: &[(Ident, Target)]) -> Tokens {
         .filter_map(|(variant, target)| match target {
             Target::Id(id) => {
                 let label = variant.to_string();
-                Some(quote!(#id => Pick::Variant(#label),))
+                Some(quote!(#id => ::core::option::Option::Some(#label),))
             }
             Target::Entry(_) => None,
         });
-    let rest = only.then(|| quote!(_ => Pick::Unsupported,));
+    let rest = only.then(|| quote!(_ => ::core::option::Option::None,));
     quote! {
-        fn pick(location: &str) -> #krate::dispatch::Pick {
-            use #krate::dispatch::Pick;
+        fn variant(location: &str) -> ::core::option::Option<&'static str> {
             match <#registry>::read(location) {
                 ::core::option::Option::Some(entry) => match entry {
                     #(#entry_arms)*
-                    #(<#registry>::#unsupported => Pick::Unsupported,)*
+                    #(<#registry>::#unsupported => ::core::option::Option::None,)*
                     #rest
                 },
                 ::core::option::Option::None => match location {
                     #(#id_arms)*
-                    _ => Pick::Unknown,
+                    _ => ::core::option::Option::None,
                 },
             }
+        }
+
+        fn is_known(location: &str) -> bool {
+            <#registry>::read(location).is_some()
         }
     }
 }
@@ -310,22 +310,6 @@ fn location(registry: &Path, variants: &[(Ident, Target)]) -> Tokens {
 fn param_bounds(input: &DeriveInput, of: Tokens) -> Vec<WherePredicate> {
     let params = input.generics.type_params().map(|param| &param.ident);
     params.map(|param| parse_quote!(#param: #of)).collect()
-}
-
-fn body(codec_type: &Tokens, monomorphic: bool) -> Tokens {
-    let krate = quote!(::mcrs_minecraft_registries);
-    if monomorphic {
-        quote! {{
-            fn body(
-                chosen: #krate::dispatch::Chosen<'_>,
-            ) -> ::core::result::Result<#codec_type, #krate::dispatch::Error> {
-                <#codec_type>::deserialize(chosen)
-            }
-            body
-        }}
-    } else {
-        quote!(|chosen| <#codec_type>::deserialize(chosen))
-    }
 }
 
 fn de_generics(mut generics: syn::Generics, named: bool) -> Tokens {

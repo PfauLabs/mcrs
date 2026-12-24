@@ -1,4 +1,4 @@
-use mcrs_minecraft_registries::dispatch;
+use mcrs_minecraft_dispatch::dispatch;
 use std::collections::BTreeMap;
 use std::io::Cursor;
 

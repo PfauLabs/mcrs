@@ -2893,36 +2893,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_registries::dispatch::Body",
-      "fingerprint": "868a45937425327e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_registries::dispatch::Chosen",
-      "fingerprint": "cfd1545756fd3224"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_registries::dispatch::Error",
-      "fingerprint": "8feca86aefe2631c"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_registries::dispatch::Pick",
-      "fingerprint": "66db491d6462364b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_registries::dispatch::Tag",
-      "fingerprint": "82ac5986ea4ba262"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_registries::dispatch::TaggedFields",
-      "fingerprint": "f44af4492f3e7ffb"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_registries::refs::Checked",
       "fingerprint": "9ec210909c270383"
     },

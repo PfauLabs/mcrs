@@ -1,7 +1,7 @@
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_codec::Either;
-use mcrs_minecraft_registries::dispatch;
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 

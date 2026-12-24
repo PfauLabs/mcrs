@@ -1,5 +1,5 @@
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
-use mcrs_minecraft_registries::dispatch;
 use std::fmt;
 
 use serde::de::{self, MapAccess, Visitor};

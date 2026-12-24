@@ -1,5 +1,3 @@
-mod dispatch;
-
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{ToTokens, format_ident, quote};
@@ -8,8 +6,8 @@ use syn::punctuated::Punctuated;
 use syn::visit::Visit;
 use syn::visit_mut::VisitMut;
 use syn::{
-    Attribute, Data, DeriveInput, Error, Expr, Field, Fields, GenericParam, Ident, LitStr, Result,
-    Token, Type, TypeParamBound, parse_macro_input, parse_quote,
+    Attribute, Data, DeriveInput, Error, Expr, Field, Fields, GenericParam, Ident, LitStr, Meta,
+    Result, Token, Type, TypeParamBound, parse_macro_input, parse_quote,
 };
 
 #[proc_macro_attribute]
@@ -20,14 +18,6 @@ pub fn registry_value(args: TokenStream, item: TokenStream) -> TokenStream {
         Ok(()) => input.into_token_stream().into(),
         Err(error) => error.into_compile_error().into(),
     }
-}
-
-#[proc_macro_attribute]
-pub fn dispatch(args: TokenStream, item: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(item as DeriveInput);
-    dispatch::dispatch(args, input)
-        .unwrap_or_else(Error::into_compile_error)
-        .into()
 }
 
 #[proc_macro_derive(Resolve)]
@@ -114,10 +104,26 @@ fn bound_serde(input: &mut DeriveInput) -> Result<()> {
         0,
         parse_quote!(#[derive(::mcrs_minecraft_registries::Resolve)]),
     );
+    name_mode(&mut input.attrs);
     Ok(())
 }
 
-pub(crate) fn insert_attr(attrs: &mut Vec<Attribute>, at: usize, attr: Attribute) {
+fn name_mode(attrs: &mut [Attribute]) {
+    for attr in attrs {
+        if let Meta::List(list) = &mut attr.meta
+            && list
+                .path
+                .segments
+                .last()
+                .is_some_and(|segment| segment.ident == "dispatch")
+        {
+            let args = &list.tokens;
+            list.tokens = quote!(mode = ::mcrs_minecraft_registries::Named, #args);
+        }
+    }
+}
+
+fn insert_attr(attrs: &mut Vec<Attribute>, at: usize, attr: Attribute) {
     let mut rest = std::mem::take(attrs).into_iter();
     attrs.extend(rest.by_ref().take(at));
     attrs.push(attr);

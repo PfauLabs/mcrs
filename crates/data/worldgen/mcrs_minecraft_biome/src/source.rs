@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use super::climate::{ClimateParameters, ParameterPoint};
-use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, dispatch, registry_value};
+use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys;

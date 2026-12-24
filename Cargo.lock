@@ -4516,6 +4516,7 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
@@ -4595,12 +4596,12 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
- "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_value_provider",
  "mcrs_voxel",
@@ -4660,6 +4661,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_noise",
@@ -6305,6 +6307,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_dispatch"
+version = "0.6.0"
+dependencies = [
+ "mcrs_minecraft_dispatch_derive",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_resource",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_dispatch_derive"
+version = "0.6.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.115",
+]
+
+[[package]]
 name = "mcrs_minecraft_edit_box"
 version = "0.6.0"
 dependencies = [
@@ -6316,6 +6339,7 @@ dependencies = [
 name = "mcrs_minecraft_enchantment"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component_key",
@@ -7781,6 +7805,7 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_fixtures",
@@ -8218,6 +8243,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_data_key",
@@ -9209,6 +9235,7 @@ dependencies = [
  "hashbrown 0.16.1",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
@@ -10234,6 +10261,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_item",
  "mcrs_minecraft_particle_key",
  "mcrs_minecraft_registries",
@@ -11152,7 +11180,6 @@ dependencies = [
  "mcrs_minecraft_static_registry",
  "mcrs_minecraft_wire",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -11922,6 +11949,7 @@ name = "mcrs_minecraft_structure_piece"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_registries",
@@ -12032,8 +12060,8 @@ name = "mcrs_minecraft_value_provider"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_random",
- "mcrs_minecraft_registries",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_value_provider_key",
  "serde",
@@ -13069,6 +13097,7 @@ dependencies = [
  "mcrs_minecraft_biome",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
@@ -13181,6 +13210,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_reflect",
  "fixedbitset",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
@@ -13234,6 +13264,7 @@ dependencies = [
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
@@ -13310,6 +13341,7 @@ dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
@@ -13624,6 +13656,7 @@ dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
@@ -13676,6 +13709,7 @@ dependencies = [
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
@@ -13703,6 +13737,7 @@ dependencies = [
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",

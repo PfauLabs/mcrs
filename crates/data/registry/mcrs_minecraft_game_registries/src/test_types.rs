@@ -5,11 +5,12 @@ use std::fmt;
 use mcrs_minecraft_codec::{Bounded, default_true, int_value, is_default, is_true};
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_registries::{Ref, Refs, Resolved, dispatch, registry_value};
+use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
 use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

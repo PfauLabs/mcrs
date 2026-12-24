@@ -1,4 +1,4 @@
-use mcrs_minecraft_registries::dispatch::{Buffered, BufferedDeserializer};
+use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer};
 use serde::de::{self, MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer};
 use std::fmt;

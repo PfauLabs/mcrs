@@ -28,8 +28,9 @@ use mcrs_minecraft_codec::{
     Bounded, NonEmpty, NonNegativeInt, PositiveFloat, PositiveInt, is_default,
 };
 use mcrs_minecraft_core::HeightmapName;
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
-use mcrs_minecraft_registries::{KeySet, dispatch};
+use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{HeightProvider, Weighted};
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;

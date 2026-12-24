@@ -1,7 +1,7 @@
 use mcrs_minecraft_core::{HeightmapName, Mirror, Rotation, mirror, rotation};
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_flag, nbt_int_array};
-use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};

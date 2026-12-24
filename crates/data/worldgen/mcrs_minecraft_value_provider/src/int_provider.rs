@@ -1,8 +1,8 @@
 use crate::WeightedDistribution;
 use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
 use crate::sample::normal;
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_registries::dispatch;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 

@@ -7,10 +7,11 @@ use mcrs_minecraft_codec::{
     ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, text_entries,
 };
 use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_registries::{
-    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames, dispatch,
+    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
     registry_value,
 };
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};

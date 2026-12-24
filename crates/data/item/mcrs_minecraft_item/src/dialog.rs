@@ -6,11 +6,12 @@ use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
+use mcrs_minecraft_dispatch::dispatch;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
-    Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, dispatch, registry_value,
+    Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, registry_value,
 };
 use mcrs_minecraft_text::field_name;
 type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<ItemValue<M>>;

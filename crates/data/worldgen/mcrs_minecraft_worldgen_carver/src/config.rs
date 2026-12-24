@@ -1,4 +1,4 @@
-use mcrs_minecraft_registries::dispatch;
+use mcrs_minecraft_dispatch::dispatch;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_value_provider::{FloatProvider, HeightProvider, IntProvider};

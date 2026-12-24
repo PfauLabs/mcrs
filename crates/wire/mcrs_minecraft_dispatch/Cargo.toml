@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_dispatch"
+description = "The buffer of a decoder and the read and write of an enum that a tag field selects"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+mcrs_minecraft_dispatch_derive.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_resource.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
