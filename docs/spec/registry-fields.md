@@ -743,14 +743,14 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - The network form and the file form are the same. No field is left out on the wire.
   - The fields of enchantment definition (REG-FLD-350) are written in this object. They have no wrapper key.
-  - `description` holds a text component (REG-FLD-429). It is not a reference.
+  - `description` is required. It holds a text component (REG-FLD-429). It is not a reference.
   - An explicit `exclusive_set` value `[]` equals the default, so it is not written. A tag value (`#name`) never equals the default, so it is always written.
   - An empty `effects` map equals the default, so it is not written.
   - The `effects` map can drop a component type that is not persistent. All enchantment effect component types are persistent, so the map drops no entry.
   - The registry `enchantment_provider` is not synced. No field of this registry refers to it.
 - **Nested types:** enchantment definition (REG-FLD-350), enchantment effect map (REG-FLD-351), text component (REG-FLD-429).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-123: Registry `jukebox_song`
 
@@ -2547,11 +2547,12 @@ This chapter gives the reference fields and the default rules for the value type
 - **Write form notes:**
   - `weight`, `max_level`, `min_cost`, `max_cost`, `anvil_cost` and `slots` are required. They are always written.
   - `primary_items` is optional and has no default. It is written only when it is present.
-  - `slots` is always a list of equipment slot group strings.
-  - `min_cost` and `max_cost` are objects with two required integers: `base` and `per_level_above_first`.
+  - `slots` is always a list of slot group strings. ENCH-SLT-001 of `enchantment-effects.md` lists the strings. Another string fails the decode. The list can be empty.
+  - `weight` is an integer from 1 to 1024. `max_level` is an integer from 1 to 255. `anvil_cost` is an integer of 0 or more. A value outside the range fails the decode.
+  - `min_cost` and `max_cost` are objects with two required integers: `base` and `per_level_above_first`. Each integer can be negative.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-351: enchantment effect map
 
@@ -2565,43 +2566,45 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - Each map key is a key of `enchantment_effect_component_type`. The key selects the value form in this table.
-  - Each "list of" value is always a list. A load step validates the list. This step does not change the write form.
+  - Each "list of" value is always a list. It can be empty.
+  - The column "Key set" names the key set of LOOT-CTX-011 (`loot.md`) that `requirements` can read. ENCH-CND-003 of `enchantment-effects.md` states the check of the load. The check does not change the write form.
+  - `none` in that column means that the value has no field `requirements`.
   - A key that is not in the registry fails the decode. A key with the value `null` also fails.
   - Inside the value of a key, the load ignores a field that the schema does not name (REG-ENTRY-003). The network form does not contain that field. For example, `"prevent_armor_change": {"zzz": 1}` is `{}` on the wire.
 
-| Key | Value |
-|-----|-------|
-| `damage_protection` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `damage_immunity` | list of enchantment conditional effect (REG-FLD-352) with an enchantment damage immunity effect (REG-FLD-363) |
-| `damage` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `smash_damage_per_fallen_block` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `knockback` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `armor_effectiveness` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `post_attack` | list of enchantment targeted conditional effect (REG-FLD-353) with an enchantment entity effect (REG-FLD-364) |
-| `post_piercing_attack` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) |
-| `hit_block` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) |
-| `item_damage` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `equipment_drops` | list of enchantment equipment drops conditional effect (REG-FLD-354) with an enchantment value effect (REG-FLD-356) |
-| `location_changed` | list of enchantment conditional effect (REG-FLD-352) with an enchantment location-based effect (REG-FLD-365) |
-| `tick` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) |
-| `ammo_use` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `projectile_piercing` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `projectile_spawned` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) |
-| `projectile_spread` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `projectile_count` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `trident_return_acceleration` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `fishing_time_reduction` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `fishing_luck_bonus` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `block_experience` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `mob_experience` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `repair_with_xp` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) |
-| `attributes` | list of enchantment attribute effect (REG-FLD-385); each element is an object without a `type` field |
-| `crossbow_charge_time` | one enchantment value effect (REG-FLD-356) |
-| `crossbow_charging_sounds` | list of crossbow charging sounds (REG-FLD-355) |
-| `trident_sound` | list of sound event (REG-FLD-302) values (see the reference table) |
-| `prevent_equipment_drop` | `{}` |
-| `prevent_armor_change` | `{}` |
-| `trident_spin_attack_strength` | one enchantment value effect (REG-FLD-356) |
+| Key | Value | Key set of `requirements` |
+|-----|-------|---------------------------|
+| `damage_protection` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_damage` |
+| `damage_immunity` | list of enchantment conditional effect (REG-FLD-352) with an enchantment damage immunity effect (REG-FLD-363) | `enchanted_damage` |
+| `damage` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_damage` |
+| `smash_damage_per_fallen_block` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_damage` |
+| `knockback` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_damage` |
+| `armor_effectiveness` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_damage` |
+| `post_attack` | list of enchantment targeted conditional effect (REG-FLD-353) with an enchantment entity effect (REG-FLD-364) | `enchanted_damage` |
+| `post_piercing_attack` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) | `enchanted_entity` |
+| `hit_block` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) | `hit_block` |
+| `item_damage` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_item` |
+| `equipment_drops` | list of enchantment equipment drops conditional effect (REG-FLD-354) with an enchantment value effect (REG-FLD-356) | `enchanted_damage` |
+| `location_changed` | list of enchantment conditional effect (REG-FLD-352) with an enchantment location-based effect (REG-FLD-365) | `enchanted_location` |
+| `tick` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) | `enchanted_entity` |
+| `ammo_use` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_item` |
+| `projectile_piercing` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_item` |
+| `projectile_spawned` | list of enchantment conditional effect (REG-FLD-352) with an enchantment entity effect (REG-FLD-364) | `enchanted_entity` |
+| `projectile_spread` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_entity` |
+| `projectile_count` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_entity` |
+| `trident_return_acceleration` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_entity` |
+| `fishing_time_reduction` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_entity` |
+| `fishing_luck_bonus` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_entity` |
+| `block_experience` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_item` |
+| `mob_experience` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_entity` |
+| `repair_with_xp` | list of enchantment conditional effect (REG-FLD-352) with an enchantment value effect (REG-FLD-356) | `enchanted_item` |
+| `attributes` | list of enchantment attribute effect (REG-FLD-385); each element is an object without a `type` field | none |
+| `crossbow_charge_time` | one enchantment value effect (REG-FLD-356) | none |
+| `crossbow_charging_sounds` | list of crossbow charging sounds (REG-FLD-355) | none |
+| `trident_sound` | list of sound event (REG-FLD-302) values (see the reference table) | none |
+| `prevent_equipment_drop` | `{}` | none |
+| `prevent_armor_change` | `{}` | none |
+| `trident_spin_attack_strength` | one enchantment value effect (REG-FLD-356) | none |
 
 - **Nested types:** enchantment conditional effect (REG-FLD-352), enchantment targeted conditional effect (REG-FLD-353), enchantment equipment drops conditional effect (REG-FLD-354), enchantment attribute effect (REG-FLD-385), crossbow charging sounds (REG-FLD-355), enchantment value effect (REG-FLD-356), enchantment entity effect (REG-FLD-364), enchantment location-based effect (REG-FLD-365), enchantment damage immunity effect (REG-FLD-363), sound event (REG-FLD-302).
 
@@ -2619,10 +2622,11 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Fields left out on write:** none.
 - **Write form notes:**
   - `requirements` is optional and has no default. It is written only when it is present. Its inline value is a loot condition (REG-FLD-700).
+  - Only an inline `requirements` loads. A key or a tag in it, also in a nested condition or provider, fails the load (REG-REF-002).
   - `effect` is required. Its type depends on the map key: enchantment value effect (REG-FLD-356), enchantment entity effect (REG-FLD-364), enchantment location-based effect (REG-FLD-365) or enchantment damage immunity effect (REG-FLD-363).
 - **Nested types:** loot condition (REG-FLD-700), enchantment value effect (REG-FLD-356), enchantment entity effect (REG-FLD-364), enchantment location-based effect (REG-FLD-365), enchantment damage immunity effect (REG-FLD-363).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-353: enchantment targeted conditional effect
 
@@ -2636,11 +2640,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - `requirements` is optional and has no default. It is written only when it is present. Its inline value is a loot condition (REG-FLD-700).
-  - `enchanted` and `affected` are required enchantment target strings.
+  - Only an inline `requirements` loads. A key or a tag in it, also in a nested condition or provider, fails the load (REG-REF-002).
+  - `enchanted` and `affected` are required strings. Each is `attacker`, `damaging_entity` or `victim`. Another string fails the decode.
   - `effect` is a required enchantment entity effect (REG-FLD-364).
 - **Nested types:** loot condition (REG-FLD-700), enchantment entity effect (REG-FLD-364).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-354: enchantment equipment drops conditional effect
 
@@ -2654,12 +2659,13 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - `requirements` is optional and has no default. It is written only when it is present. Its inline value is a loot condition (REG-FLD-700).
-  - `enchanted` is a required enchantment target string. It accepts a smaller set of strings than the `enchanted` field of enchantment targeted conditional effect (REG-FLD-353).
-  - `affected` is never written and never read. The load sets it to `victim`.
+  - Only an inline `requirements` loads. A key or a tag in it, also in a nested condition or provider, fails the load (REG-REF-002).
+  - `enchanted` is a required string: `attacker` or `victim`. The string `damaging_entity` fails the decode, although REG-FLD-353 accepts it.
+  - The value has no field `affected`. The load ignores such a field (REG-ENTRY-003), and the network form does not contain it.
   - `effect` is a required enchantment value effect (REG-FLD-356).
 - **Nested types:** loot condition (REG-FLD-700), enchantment value effect (REG-FLD-356).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-355: crossbow charging sounds
 
@@ -2674,10 +2680,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `start`, `mid` and `end` are optional and have no default. Each is written only when it is present.
+  - `start`, `mid` and `end` are optional and have no default. Each is written only when it is present. The value `{}` loads.
 - **Nested types:** sound event (REG-FLD-302).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-356: enchantment value effect
 
@@ -2689,9 +2695,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `type` | `enchantment_value_effect_type` | key only | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - The type ids are `add`, `all_of`, `multiply`, `remove_binomial`, `exponential` and `set`.
 - **Nested types:** enchantment value effect `add` (REG-FLD-357), enchantment value effect `all_of` (REG-FLD-358), enchantment value effect `multiply` (REG-FLD-359), enchantment value effect `remove_binomial` (REG-FLD-360), enchantment value effect `exponential` (REG-FLD-361), enchantment value effect `set` (REG-FLD-362).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-357: enchantment value effect `add`
 
@@ -2702,7 +2710,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `value` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-358: enchantment value effect `all_of`
 
@@ -2710,10 +2718,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `effects` is always a list of enchantment value effect (REG-FLD-356) values.
+  - `effects` is required. It can be empty. It is always a list of enchantment value effect (REG-FLD-356) values.
 - **Nested types:** enchantment value effect (REG-FLD-356).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-359: enchantment value effect `multiply`
 
@@ -2724,7 +2732,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `factor` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-360: enchantment value effect `remove_binomial`
 
@@ -2735,7 +2743,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `chance` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-361: enchantment value effect `exponential`
 
@@ -2746,7 +2754,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `base` and `exponent` are required level-based value (REG-FLD-386) values.
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-362: enchantment value effect `set`
 
@@ -2757,7 +2765,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `value` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-363: enchantment damage immunity effect
 
@@ -2768,7 +2776,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The value has no fields. It is always written as `{}`.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-364: enchantment entity effect
 
@@ -2784,7 +2792,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The type ids are `all_of`, `apply_mob_effect`, `change_item_damage`, `damage_entity`, `explode`, `ignite`, `apply_impulse`, `apply_exhaustion`, `play_sound`, `replace_block`, `replace_disk`, `run_function`, `set_block_properties`, `spawn_particles` and `summon_entity`.
 - **Nested types:** enchantment entity effect `all_of` (REG-FLD-366), enchantment entity effect `apply_mob_effect` (REG-FLD-368), enchantment entity effect `change_item_damage` (REG-FLD-369), enchantment entity effect `damage_entity` (REG-FLD-370), enchantment entity effect `explode` (REG-FLD-371), enchantment entity effect `ignite` (REG-FLD-373), enchantment entity effect `apply_impulse` (REG-FLD-374), enchantment entity effect `apply_exhaustion` (REG-FLD-375), enchantment entity effect `play_sound` (REG-FLD-376), enchantment entity effect `replace_block` (REG-FLD-377), enchantment entity effect `replace_disk` (REG-FLD-378), enchantment entity effect `run_function` (REG-FLD-379), enchantment entity effect `set_block_properties` (REG-FLD-380), enchantment entity effect `spawn_particles` (REG-FLD-381), enchantment entity effect `summon_entity` (REG-FLD-384).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-365: enchantment location-based effect
 
@@ -2797,12 +2805,13 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - The type ids are `attribute` and the type ids of enchantment entity effect (REG-FLD-364). That list contains `all_of`.
   - The type `all_of` has its own rule: enchantment location-based effect `all_of` (REG-FLD-367).
   - The type `attribute` has the fields of enchantment attribute effect (REG-FLD-385).
   - Each other type id of enchantment entity effect (REG-FLD-364) is also a type id here. It has the same fields and the same write form as the entity effect rule with that type id.
 - **Nested types:** enchantment location-based effect `all_of` (REG-FLD-367), enchantment attribute effect (REG-FLD-385), enchantment entity effect `apply_mob_effect` (REG-FLD-368), enchantment entity effect `change_item_damage` (REG-FLD-369), enchantment entity effect `damage_entity` (REG-FLD-370), enchantment entity effect `explode` (REG-FLD-371), enchantment entity effect `ignite` (REG-FLD-373), enchantment entity effect `apply_impulse` (REG-FLD-374), enchantment entity effect `apply_exhaustion` (REG-FLD-375), enchantment entity effect `play_sound` (REG-FLD-376), enchantment entity effect `replace_block` (REG-FLD-377), enchantment entity effect `replace_disk` (REG-FLD-378), enchantment entity effect `run_function` (REG-FLD-379), enchantment entity effect `set_block_properties` (REG-FLD-380), enchantment entity effect `spawn_particles` (REG-FLD-381), enchantment entity effect `summon_entity` (REG-FLD-384).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-366: enchantment entity effect `all_of`
 
@@ -2810,10 +2819,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `effects` is always a list of enchantment entity effect (REG-FLD-364) values.
+  - `effects` is required. It can be empty. It is always a list of enchantment entity effect (REG-FLD-364) values.
 - **Nested types:** enchantment entity effect (REG-FLD-364).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-367: enchantment location-based effect `all_of`
 
@@ -2821,10 +2830,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `effects` is always a list of enchantment location-based effect (REG-FLD-365) values.
+  - `effects` is required. It can be empty. It is always a list of enchantment location-based effect (REG-FLD-365) values.
 - **Nested types:** enchantment location-based effect (REG-FLD-365).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-368: enchantment entity effect `apply_mob_effect`
 
@@ -2838,9 +2847,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - `min_duration`, `max_duration`, `min_amplifier` and `max_amplifier` are required level-based value (REG-FLD-386) values.
+  - `to_apply` is required.
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-369: enchantment entity effect `change_item_damage`
 
@@ -2851,7 +2861,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `amount` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-370: enchantment entity effect `damage_entity`
 
@@ -2864,10 +2874,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - `damage_type` is required.
   - `min_damage` and `max_damage` are required level-based value (REG-FLD-386) values.
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-371: enchantment entity effect `explode`
 
@@ -2894,11 +2905,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `small_particle` and `large_particle` hold particle options (REG-FLD-256). The `type` field of that value references `particle_type`.
   - `block_particles` is always a list of explosion block particle entry (REG-FLD-372) values. A list equals the default only when it has no items.
   - `radius` is a required level-based value (REG-FLD-386). `knockback_multiplier` is a level-based value (REG-FLD-386).
-  - `block_interaction` is a required explosion interaction string.
-  - `offset` is a list of three numbers `[x, y, z]`.
+  - `block_interaction` is a required string: `none`, `block`, `mob`, `tnt` or `trigger`. BDR-EXL-001 of `block-drops.md` states their meaning.
+  - `offset` is a list of exactly three numbers `[x, y, z]`.
 - **Nested types:** explosion block particle entry (REG-FLD-372), particle options (REG-FLD-256), sound event (REG-FLD-302), level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-372: explosion block particle entry
 
@@ -2913,11 +2924,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Write form notes:**
   - The shape is `{"data": {"particle": ..., "scaling": ..., "speed": ...}, "weight": ...}`.
-  - `weight` is a required integer.
+  - `weight` is a required integer of 0 or more. The sum of the weights is at most `2^31 − 1`.
+  - `data.particle` is required.
   - `data.particle` holds particle options (REG-FLD-256). The `type` field of that value references `particle_type`.
 - **Nested types:** particle options (REG-FLD-256).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-373: enchantment entity effect `ignite`
 
@@ -2928,7 +2940,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `duration` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-374: enchantment entity effect `apply_impulse`
 
@@ -2936,11 +2948,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `direction` and `coordinate_scale` are required lists of three numbers.
+  - `direction` and `coordinate_scale` are required lists of exactly three numbers.
   - `magnitude` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-375: enchantment entity effect `apply_exhaustion`
 
@@ -2951,7 +2963,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `amount` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-376: enchantment entity effect `play_sound`
 
@@ -2964,11 +2976,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - A `sound` list has at most 255 items.
+  - `sound` is required. A `sound` list has at most 255 items.
   - `volume` and `pitch` are required float provider (REG-FLD-224) values. The `volume` range is 0.00001 to 10. The `pitch` range is 0.00001 to 2.
 - **Nested types:** sound event (REG-FLD-302), float provider (REG-FLD-224).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-377: enchantment entity effect `replace_block`
 
@@ -2987,12 +2999,13 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `offset` | `[0, 0, 0]` | no |
 
 - **Write form notes:**
-  - The inline value of `block_state` is a block state provider (REG-FLD-304).
+  - `block_state` is required. Its inline value is a block state provider (REG-FLD-304). A key loads also on the client, because the server sends the registry (REG-NET-004).
+  - `offset` is a list of exactly three integers.
   - `predicate` holds a world generation block predicate (REG-FLD-317).
   - `predicate` and `trigger_game_event` are optional and have no default. Each is written only when it is present.
 - **Nested types:** block state provider (REG-FLD-304), world generation block predicate (REG-FLD-317).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-378: enchantment entity effect `replace_disk`
 
@@ -3011,13 +3024,14 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `offset` | `[0, 0, 0]` | no |
 
 - **Write form notes:**
-  - The inline value of `block_state` is a block state provider (REG-FLD-304).
+  - `block_state` is required. Its inline value is a block state provider (REG-FLD-304). A key loads also on the client, because the server sends the registry (REG-NET-004).
+  - `offset` is a list of exactly three integers.
   - `predicate` holds a world generation block predicate (REG-FLD-317).
   - `predicate` and `trigger_game_event` are optional and have no default. Each is written only when it is present.
   - `radius` and `height` are required level-based value (REG-FLD-386) values.
 - **Nested types:** block state provider (REG-FLD-304), world generation block predicate (REG-FLD-317), level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-379: enchantment entity effect `run_function`
 
@@ -3025,10 +3039,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `function` is an identifier of a function. It is not a reference. The load does not look it up.
+  - `function` is a required identifier of a function. It is not a reference. The load does not look it up.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-380: enchantment entity effect `set_block_properties`
 
@@ -3046,11 +3060,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `offset` | `[0, 0, 0]` | no |
 
 - **Write form notes:**
+  - `offset` is a list of exactly three integers.
   - `trigger_game_event` is optional and has no default. It is written only when it is present.
   - `properties` is a required map from property name strings to value strings. It has the form of item component `block_state` (REG-FLD-581).
 - **Nested types:** item component `block_state` (REG-FLD-581).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-381: enchantment entity effect `spawn_particles`
 
@@ -3063,13 +3078,13 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `speed` | `0.0` | no |
 
 - **Write form notes:**
-  - `particle` holds particle options (REG-FLD-256). The `type` field of that value references `particle_type`.
+  - `particle` is required. It holds particle options (REG-FLD-256). The `type` field of that value references `particle_type`.
   - `speed` is a float provider (REG-FLD-224). Only the constant `0.0` equals the default.
   - `horizontal_position` and `vertical_position` are required spawn particles position source (REG-FLD-382) values.
   - `horizontal_velocity` and `vertical_velocity` are required spawn particles velocity source (REG-FLD-383) values.
 - **Nested types:** particle options (REG-FLD-256), float provider (REG-FLD-224), spawn particles position source (REG-FLD-382), spawn particles velocity source (REG-FLD-383).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-382: spawn particles position source
 
@@ -3084,10 +3099,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Write form notes:**
   - `type` is a required string: `entity_position` or `in_bounding_box`. It is not a registry key.
+  - `offset` and `scale` are numbers. `scale` must be more than 0. A `scale` of 0 or less fails the decode.
   - The load rejects a `scale` other than `1.0` with the type `entity_position`.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-383: spawn particles velocity source
 
@@ -3101,11 +3117,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `base` | `0.0` | no |
 
 - **Write form notes:**
+  - `movement_scale` is a number.
   - `base` is a float provider (REG-FLD-224). Only the constant `0.0` equals the default.
   - A velocity source with both default values is written as `{}`.
 - **Nested types:** float provider (REG-FLD-224).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-384: enchantment entity effect `summon_entity`
 
@@ -3122,9 +3139,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 |-------|---------|---------|
 | `join_team` | `false` | no |
 
+- **Write form notes:**
+  - `entity` is required.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-385: enchantment attribute effect
 
@@ -3139,11 +3158,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - `id` is an identifier of an attribute modifier. It is not a reference.
   - `amount` is a required level-based value (REG-FLD-386).
-  - `operation` is a required attribute modifier operation string.
+  - `operation` is a required string: `add_value`, `add_multiplied_base` or `add_multiplied_total` (ATR-INS-003 of `attributes.md`).
   - All fields are required.
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-386: level-based value
 
@@ -3158,10 +3177,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - A constant value is always written as a bare number.
   - Each other value is written as an object with a `type` field.
+  - The type ids are `clamped`, `fraction`, `levels_squared`, `linear`, `exponent` and `lookup`.
   - The type id `constant` is not in the type registry. The object `{"type": "constant", ...}` does not load.
 - **Nested types:** level-based value `clamped` (REG-FLD-387), level-based value `fraction` (REG-FLD-388), level-based value `levels_squared` (REG-FLD-389), level-based value `linear` (REG-FLD-390), level-based value `exponent` (REG-FLD-391), level-based value `lookup` (REG-FLD-392).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-387: level-based value `clamped`
 
@@ -3173,7 +3193,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `max` must be larger than `min`. A value with `max ≤ min` fails the load.
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-388: level-based value `fraction`
 
@@ -3184,7 +3204,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `numerator` and `denominator` are required level-based value (REG-FLD-386) values.
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-389: level-based value `levels_squared`
 
@@ -3195,7 +3215,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `added` is a required number.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-390: level-based value `linear`
 
@@ -3206,7 +3226,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `base` and `per_level_above_first` are required numbers.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-391: level-based value `exponent`
 
@@ -3217,7 +3237,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `base` and `power` are required level-based value (REG-FLD-386) values.
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-392: level-based value `lookup`
 
@@ -3225,11 +3245,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `values` is a required list of numbers. It is always a list.
+  - `values` is a required list of numbers. It is always a list. It can be empty.
   - `fallback` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ## 7. Dialog and test types and text component
 
@@ -6343,7 +6363,7 @@ None of these types has a network form that differs from the file form.
   - A string that parses as an identifier is always read as a key.
 - **Nested types:** loot condition `inverted` (REG-FLD-702), loot condition `any_of`, `all_of` (REG-FLD-703), loot condition `random_chance` (REG-FLD-704), loot condition `random_chance_with_enchanted_bonus` (REG-FLD-705), loot condition `entity_properties` (REG-FLD-706), loot condition `killed_by_player`, `survives_explosion` (REG-FLD-707), loot condition `entity_scores` (REG-FLD-708), loot condition `match_block` (REG-FLD-709), loot condition `match_tool` (REG-FLD-710), loot condition `table_bonus` (REG-FLD-711), loot condition `damage_source_properties` (REG-FLD-712), loot condition `location_check` (REG-FLD-713), loot condition `weather_check` (REG-FLD-714), loot condition `time_check` (REG-FLD-715), loot condition `int_value_check` (REG-FLD-716), loot condition `float_value_check` (REG-FLD-717), loot condition `enchantment_active_check` (REG-FLD-718), loot condition `environment_attribute_check` (REG-FLD-719).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-701: loot condition list
 
@@ -6359,7 +6379,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The value is a `#` tag, a key, an inline loot condition (REG-FLD-700) object, or a list of keys and inline objects.
 - **Nested types:** loot condition (REG-FLD-700).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-702: loot condition `inverted`
 
@@ -6371,9 +6391,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `term` | `predicate` | reference or inline | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `term` is required.
 - **Nested types:** loot condition (REG-FLD-700).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-703: loot condition `any_of`, `all_of`
 
@@ -6385,9 +6407,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `terms` | `predicate` | entry set | yes | yes | bare value for one element |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `terms` is required. It can be an empty list.
 - **Nested types:** loot condition list (REG-FLD-701).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-704: loot condition `random_chance`
 
@@ -6399,9 +6423,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `chance` | `context_float_provider` | reference or inline | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `chance` is required. The load does not limit it to the range 0 to 1.
 - **Nested types:** context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-705: loot condition `random_chance_with_enchanted_bonus`
 
@@ -6414,10 +6440,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - `enchantment` and `enchanted_chance` are required. `enchanted_chance` is a level-based value.
   - `unenchanted_chance` is a required float in the range 0 to 1.
 - **Nested types:** level-based value (REG-FLD-386) (`enchanted_chance`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-706: loot condition `entity_properties`
 
@@ -6425,11 +6452,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `entity` is an enum string: `this`, `attacker`, `direct_attacker`, `attacking_player`, `target_entity` or `interacting_entity`. It is not a reference.
+  - `entity` is a required enum string: `this`, `attacker`, `direct_attacker`, `attacking_player`, `target_entity` or `interacting_entity`. It is not a reference.
   - `predicate` is optional and has no default.
 - **Nested types:** entity predicate (REG-FLD-624) (`predicate`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-707: loot condition `killed_by_player`, `survives_explosion`
 
@@ -6439,7 +6466,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - These types have no fields other than `type`.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-708: loot condition `entity_scores`
 
@@ -6447,11 +6474,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `scores` is a map from an objective name string to an int range. An objective name is not a reference.
-  - `entity` is the entity target enum string of loot condition `entity_properties` (REG-FLD-706).
+  - `scores` is a required map from an objective name string to an int range. It can be empty. An objective name is not a reference.
+  - `entity` is required. It is the entity target enum string of loot condition `entity_properties` (REG-FLD-706).
 - **Nested types:** int range predicate (REG-FLD-720) (`scores.<name>`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-709: loot condition `match_block`
 
@@ -6462,7 +6489,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The fields of the block predicate are written in the parent object. There is no wrapper field.
 - **Nested types:** block predicate (REG-FLD-614) (fields at this level).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-710: loot condition `match_tool`
 
@@ -6473,7 +6500,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `predicate` is optional and has no default.
 - **Nested types:** item predicate (REG-FLD-613) (`predicate`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-711: loot condition `table_bonus`
 
@@ -6486,18 +6513,21 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `chances` is a non-empty list of floats. It is always a list.
+  - `enchantment` is required.
+  - `chances` is a required, non-empty list of floats. It is always a list.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-712: loot condition `damage_source_properties`
 
 - **Reached from:** loot condition (REG-FLD-700).
 - **References:** none.
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `predicate` is optional and has no default.
 - **Nested types:** damage source predicate (REG-FLD-619) (`predicate`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-713: loot condition `location_check`
 
@@ -6513,9 +6543,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Write form notes:**
   - `predicate` is optional and has no default.
+  - `offsetX`, `offsetY` and `offsetZ` are integers.
 - **Nested types:** location predicate (REG-FLD-618) (`predicate`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-714: loot condition `weather_check`
 
@@ -6525,7 +6556,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - `raining` and `thundering` are optional and have no default.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-715: loot condition `time_check`
 
@@ -6538,6 +6569,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - `clock` and `value` are required.
   - `period` is an optional long and has no default.
   - A `period` of 0 fails the decode of the entry (REG-ERR-001, the row of an entry that fails to decode). It is not a loot validation problem. The vanilla server decodes it, and LOOT-CDV-001 of `loot-conditions.md` records the difference.
 - **Nested types:** int range predicate (REG-FLD-720) (`value`).
@@ -6554,9 +6586,11 @@ Provenance: `source_suggested`, except the rejection of `period` 0, which is `de
 | `value` | `context_int_provider` | reference or inline | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `value` and `test` are required.
 - **Nested types:** context int provider (REG-FLD-722) (`value`), int range predicate (REG-FLD-720) (`test`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-717: loot condition `float_value_check`
 
@@ -6568,9 +6602,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `value` | `context_float_provider` | reference or inline | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `value` and `test` are required.
 - **Nested types:** context float provider (REG-FLD-723) (`value`), float range predicate (REG-FLD-721) (`test`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-718: loot condition `enchantment_active_check`
 
@@ -6580,7 +6616,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - `active` is a required boolean.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-719: loot condition `environment_attribute_check`
 
@@ -6593,9 +6629,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - `attribute` and `value` are required.
   - The form of `value` is the value form of the attribute that `attribute` names (environment attribute value (REG-FLD-254)).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-720: int range predicate
 
@@ -6615,7 +6652,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `min` and `max` have no default.
 - **Nested types:** context int provider (REG-FLD-722).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-721: float range predicate
 
@@ -6633,7 +6670,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The shape is the shape of int range predicate (REG-FLD-720), with context float providers.
 - **Nested types:** context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-722: context int provider
 
@@ -6689,7 +6726,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Exp
   - `value` is a required int or float.
   - This object form occurs only on read. The encoder writes a bare number instead.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-725: context int provider unary types and context float provider unary types
 
@@ -6702,12 +6739,13 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - `input` is required.
   - The int types are `abs`, `negate` and `from_float`.
   - The float types are `abs`, `ceil`, `cos`, `floor`, `negate`, `round`, `sin`, `sqrt`, `truncate` and `from_int`.
   - `input` targets the registry of the owner type. Exceptions: `from_float` targets `context_float_provider`, and `from_int` targets `context_int_provider`.
 - **Nested types:** context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-726: context int provider binary types and context float provider binary types
 
@@ -6721,12 +6759,13 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - `left` and `right` are required.
   - The int types are `sub`, `mod`, `floor_mod`, `div` and `floor_div`.
   - The float types are `sub`, `mod` and `div`.
   - "Registry of the owner type" is `context_int_provider` for an int type and `context_float_provider` for a float type.
 - **Nested types:** context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-727: context int provider `pow` and context float provider `pow`
 
@@ -6739,9 +6778,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `exponent` | registry of the owner type | reference or inline | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `base` and `exponent` are required.
 - **Nested types:** context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-728: context int provider `uniform` and context float provider `uniform`
 
@@ -6754,9 +6795,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `max` | registry of the owner type | reference or inline | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `min` and `max` are required.
 - **Nested types:** context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-729: context int provider aggregate types and context float provider aggregate types
 
@@ -6771,10 +6814,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - The int types are `avg`, `max`, `min`, `mul` and `add`.
   - The float types are `avg`, `length`, `max`, `min`, `mul` and `add`.
-  - `inputs` is a `#` tag, a key, an inline value, or a list.
+  - `inputs` is required. It is a `#` tag, a key, an inline value, or a list.
 - **Nested types:** context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-730: context int provider `conditional` and context float provider `conditional`
 
@@ -6794,11 +6837,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `on_false` | `0` (int type) or `0.0` (float type), an inline constant | no |
 
 - **Write form notes:**
+  - `condition` and `on_true` are required.
   - An inline `0` or an inline `{"type":"constant","value":0}` equals the default.
   - A key equals no inline default, even when the entry value is 0. Such a key is always written.
 - **Nested types:** loot condition (REG-FLD-700), context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-731: context int provider `number_dispatcher` and context float provider `number_dispatcher`
 
@@ -6818,11 +6862,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `default` | `0` (int type) or `0.0` (float type), an inline constant | no |
 
 - **Write form notes:**
+  - `cases[].condition` and `cases[].value` are required. `cases` can be empty.
   - `cases` is required. It is always a list.
   - The default comparison follows context int provider `conditional` and context float provider `conditional` (REG-FLD-730): a key is always written.
 - **Nested types:** loot condition (REG-FLD-700), context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-732: context int provider `weighted_list` and context float provider `weighted_list`
 
@@ -6853,9 +6898,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none.
 - **Write form notes:**
+  - `attribute` is required.
   - The load also fails when the attribute value does not convert to an int (int type) or a float (float type).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-734: context int provider `storage` and context float provider `storage`
 
@@ -6873,7 +6919,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `fallback` | `0` (int type) or `0.0` (float type), an inline constant | no |
 
 - **Write form notes:**
-  - `storage` and `path` are written in the parent object.
+  - `storage` and `path` are required. They are written in the parent object.
   - `storage` is an identifier of a command storage. It is not a reference.
   - `path` is an NBT path string.
   - The default comparison follows context int provider `conditional` and context float provider `conditional` (REG-FLD-730): a key is always written.
@@ -6892,9 +6938,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `p` | `context_float_provider` | reference or inline | yes | — | — |
 
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `n` and `p` are required.
 - **Nested types:** context int provider (REG-FLD-722), context float provider (REG-FLD-723).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-736: context int provider `score`
 
@@ -6912,20 +6960,23 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `fallback` | `0`, an inline constant | no |
 
 - **Write form notes:**
+  - `target` and `score` are required.
   - `score` is an objective name string. It is not a reference.
   - The default comparison follows context int provider `conditional` and context float provider `conditional` (REG-FLD-730): a key is always written.
 - **Nested types:** context int provider (REG-FLD-722), scoreboard name provider (REG-FLD-738) (`target`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-737: context float provider `enchantment_level`
 
 - **Reached from:** context float provider (REG-FLD-723).
 - **References:** none.
 - **Fields left out on write:** none.
+- **Write form notes:**
+  - `amount` is a required level-based value.
 - **Nested types:** level-based value (REG-FLD-386) (`amount`).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-738: scoreboard name provider
 
@@ -6942,7 +6993,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - A `context` provider is always written as the bare entity target string.
   - The type `fixed` has the field `name`, a string. The type `context` has the field `target`, the entity target enum string.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-739: resolvable int
 
@@ -8040,11 +8091,6 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - REG-FLD-304: the write writes a `simple` provider in the block state form, never with `type`.
 - REG-FLD-317: the world generation block predicate is a different type from the block predicate (REG-FLD-614). A type list that merges the two is wrong.
 - REG-FLD-320: `state` is a state properties predicate (REG-FLD-615). The analysis recorded only its default `{}` and that it holds no references.
-- REG-FLD-377, REG-FLD-378: `block_state` can be a key of `worldgen/block_state_provider`. It is not verified that the client has this registry.
-- REG-FLD-354: the set of strings that `enchanted` accepts is not confirmed.
-- REG-FLD-122: an explicit `exclusive_set` value `[]` is expected to be left out on write, and a tag value is expected to be always written.
-- REG-FLD-379, REG-FLD-385: `run_function.function` and the attribute effect `id` are treated as plain identifiers, not references.
-- REG-FLD-122: the registry `enchantment_provider` is not synced and no enchantment field refers to it.
 - REG-FLD-426: The `function` field of a test instance is a key that the load does not check. It is not known whether the client receives the `test_function` registry.
 - REG-FLD-401: The default `action` of a `notice` dialog is left out only when the button equals the default button exactly. A label with any style is written.
 - REG-FLD-429, REG-FLD-436, REG-FLD-438: The keys `type`, `source` and `object` are left out for the JSON form and the NBT form. It is not verified that every registry encoder on the sync path leaves them out.
@@ -8057,10 +8103,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - REG-FLD-597: a key that is both a data component id and a predicate type id always selects the predicate type. The full list of such ids is not known.
 - REG-FLD-500 to REG-FLD-646: the rule "left out when equal to the default" depends on value equality. The analysis checked records, enum values, singleton values, the empty patch and the empty exact predicate. Other default values are assumed to compare by content.
 - REG-FLD-549, REG-FLD-562, REG-FLD-567, REG-FLD-568, REG-FLD-578, REG-FLD-587, REG-FLD-588, REG-FLD-589: the element form of `block_transformer`, the inline forms of `trim_material`, `trim_pattern`, `instrument` and `banner_pattern`, and the context int and float providers are not expanded in this chapter. Other rules own them.
-- REG-FLD-700, REG-FLD-722, REG-FLD-723, REG-FLD-741, REG-FLD-801: a key in a `reference or inline` field of a stage 3 registry inside a synced entry probably fails the load. The exact lookup set during the synced load and during the client read is not confirmed.
+- REG-FLD-741, REG-FLD-801: a key in a `reference or inline` field of a stage 3 registry inside a synced entry probably fails the load. The exact lookup set during the synced load and during the client read is not confirmed.
 - REG-FLD-739, REG-FLD-740: the unchecked key of a resolvable int or a resolvable float is expected to load in a synced entry.
 - REG-FLD-730, REG-FLD-731, REG-FLD-734, REG-FLD-736, REG-FLD-800: a read value of `-0.0` probably does not equal the default `0.0`, so the field is written. An inline `{"type":"constant","value":0}` probably equals the default, so the field is left out.
-- REG-FLD-705, REG-FLD-711, REG-FLD-715, REG-FLD-747, REG-FLD-751, REG-FLD-765: the classification of the `enchantment` and `clock` fields as `key only`, checked, is not confirmed.
+- REG-FLD-747, REG-FLD-751, REG-FLD-765: the classification of the `enchantment` field as `key only`, checked, is not confirmed.
 - REG-FLD-784, REG-FLD-785, REG-FLD-786: the default omissions inside the filterable title form and the book page forms belong to the item component rules.
 - REG-FLD-709: the fields of the block predicate are written in the `match_block` object. The block predicate rule must list them as fields of the parent object.
 - REG-FLD-561: the text form of a number in an element of `with` of a translatable text component. The encoder writes the decoded value again. Observed: `1e2` gives `100`, `1.0` gives `1`, `-0.0` gives `0`, `3` gives `3`, `0.1` gives `0.1`, `1.5e-7` gives `1.5E-7`, and `100000000000000000000` gives `1.0E20`. The general rule is not stated.
