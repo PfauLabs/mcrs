@@ -1,5 +1,6 @@
 use std::fmt;
 use std::mem;
+use std::task::Poll;
 use std::time::Duration;
 
 use bevy_ecs::change_detection::Mut;
@@ -11,9 +12,10 @@ use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
-use bevy_tasks::{AsyncComputeTaskPool, Task};
 use mcrs_engine_link::{Link, Placement};
-use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection, TickWake};
+use mcrs_minecraft_engine_connection::{
+    ConnectionBuffers, PreGameTask, ServerSideConnection, TickWake,
+};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
 use mcrs_minecraft_key_exchange::{
@@ -28,8 +30,6 @@ use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket}
 use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
 
 use mcrs_minecraft_text::Text;
-use tokio::sync::oneshot;
-use tokio::sync::oneshot::error::TryRecvError;
 
 use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
@@ -103,10 +103,7 @@ pub(crate) struct KeyTask {
     name: String,
 }
 
-struct KeyWork {
-    outcome: oneshot::Receiver<Result<EstablishedKeys, KeyFailure>>,
-    _task: Task<()>,
-}
+type KeyWork = PreGameTask<Result<EstablishedKeys, KeyFailure>>;
 
 #[derive(EntityEvent)]
 pub(crate) struct KeyTaskFinished {
@@ -216,23 +213,6 @@ impl OnlineStart<'_> {
     }
 }
 
-fn spawn_key_task(
-    wake: &TickWake,
-    work: impl FnOnce() -> Result<EstablishedKeys, KeyFailure> + Send + 'static,
-) -> Option<KeyWork> {
-    let pool = AsyncComputeTaskPool::try_get()?;
-    let wake = wake.pre_game_waker();
-    let (sender, outcome) = oneshot::channel();
-    let task = pool.spawn(async move {
-        let _ = sender.send(work());
-        let _ = wake.try_send(());
-    });
-    Some(KeyWork {
-        outcome,
-        _task: task,
-    })
-}
-
 fn take_exchange(awaiting: Option<&mut AwaitingKey>) -> Option<(KeyExchange, String)> {
     let awaiting = awaiting?;
     let exchange = awaiting.exchange.take()?;
@@ -294,11 +274,12 @@ pub(crate) fn handle_key_packet(
     };
     let client_key = packet.client_key.0.to_vec();
     let signature = packet.signature;
-    let work = spawn_key_task(&wake, move || {
+    let work = PreGameTask::spawn(&wake, move || {
         exchange
             .finish(&client_key, &signature)
             .map_err(KeyFailure::X25519)
-    });
+    })
+    .ok();
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
@@ -325,20 +306,19 @@ pub(crate) fn handle_key_packet_26_3(
         secret: packet.shared_secret.to_vec(),
         challenge: packet.verify_token.to_vec(),
     };
-    let work = spawn_key_task(&wake, move || {
+    let work = PreGameTask::spawn(&wake, move || {
         exchange
             .finish(&rsa, &mut rand::rng(), &encrypted)
             .map_err(KeyFailure::Rsa)
-    });
+    })
+    .ok();
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
 pub(crate) fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut commands: Commands) {
     for (connection, mut key_task) in &mut logins {
-        let outcome = match key_task.work.outcome.try_recv() {
-            Ok(outcome) => Some(outcome),
-            Err(TryRecvError::Empty) => continue,
-            Err(TryRecvError::Closed) => None,
+        let Poll::Ready(outcome) = key_task.work.poll() else {
+            continue;
         };
         let name = mem::take(&mut key_task.name);
         commands.entity(connection).try_remove::<KeyTask>();

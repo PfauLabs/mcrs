@@ -1,5 +1,3 @@
-use rayon::prelude::*;
-
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_minecraft_core::Direction;
 use mcrs_voxel::{BlockStateId, LocalPos};
@@ -9,7 +7,6 @@ use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LOCAL_BITS, LOCAL_MASK
 use crate::world::SectionBlocks;
 
 const NO_SECTION: u32 = u32::MAX;
-const PARALLEL_DENSE_LIMIT: usize = 8;
 
 #[derive(Clone, Copy)]
 enum SectionCells {
@@ -104,15 +101,8 @@ impl SpreadTable {
                 }
             }
         };
-        if dense_sources.len() >= PARALLEL_DENSE_LIMIT {
-            dense
-                .par_chunks_mut(LocalPos::COUNT)
-                .zip(dense_sources.par_iter())
-                .for_each(fill);
-        } else {
-            for pair in dense.chunks_mut(LocalPos::COUNT).zip(&dense_sources) {
-                fill(pair);
-            }
+        for pair in dense.chunks_mut(LocalPos::COUNT).zip(&dense_sources) {
+            fill(pair);
         }
         Self { sections, dense }
     }

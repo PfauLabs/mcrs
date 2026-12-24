@@ -5,16 +5,27 @@ use mcrs_engine_link::TaskEnd;
 
 use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
 
-pub trait DiskStore: Send + 'static {
+pub trait DiskStore: Sized + Send + 'static {
     type Key: Copy + Debug + Eq + Hash + Send + 'static;
     type Chunk: Clone + Send + 'static;
     type Encoded: Send + 'static;
+    type Decoded: Send + 'static;
     type Error: Display + Send + 'static;
     type Region: Copy + Eq + Hash + Send + 'static;
 
     fn region_of(key: Self::Key) -> Self::Region;
 
-    fn read(&mut self, key: Self::Key) -> Result<DiskRead<Self::Chunk>, Self::Error>;
+    fn read(
+        &mut self,
+        key: Self::Key,
+        begin: impl FnOnce() -> DecodeEnd<Self>,
+    ) -> Reading<Self::Chunk, Self::Error>;
+
+    fn finish_read(
+        &mut self,
+        key: Self::Key,
+        decoded: Self::Decoded,
+    ) -> Result<DiskRead<Self::Chunk>, Self::Error>;
 
     fn record_decision(
         &self,
@@ -29,7 +40,7 @@ pub trait DiskStore: Send + 'static {
         &mut self,
         key: Self::Key,
         chunk: &Self::Chunk,
-        begin: impl FnOnce() -> EncodeEnd<Self::Encoded, Self::Error>,
+        begin: impl FnOnce() -> EncodeEnd<Self>,
     ) -> Encoding<Self::Encoded, Self::Error>;
 
     fn record_size(&self, encoded: &Self::Encoded) -> RecordSize {
@@ -81,17 +92,42 @@ impl<K: Copy, E> Clone for BatchRecord<'_, K, E> {
 
 impl<K: Copy, E> Copy for BatchRecord<'_, K, E> {}
 
-pub struct EncodeEnd<E, Err> {
-    end: TaskEnd<Result<E, Err>>,
+#[derive(Debug, PartialEq, Eq)]
+pub enum Reading<C, Err> {
+    Done(Result<DiskRead<C>, Err>),
+    Started,
 }
 
-impl<E, Err> EncodeEnd<E, Err> {
-    pub(crate) fn new(end: TaskEnd<Result<E, Err>>) -> Self {
+pub(crate) enum StoreTask<D: DiskStore> {
+    Decoded(D::Decoded),
+    Encoded(Result<D::Encoded, D::Error>),
+}
+
+pub struct DecodeEnd<D: DiskStore> {
+    end: TaskEnd<StoreTask<D>>,
+}
+
+impl<D: DiskStore> DecodeEnd<D> {
+    pub(crate) fn new(end: TaskEnd<StoreTask<D>>) -> Self {
         Self { end }
     }
 
-    pub fn finish(self, encoded: Result<E, Err>) {
-        self.end.finish(encoded);
+    pub fn finish(self, decoded: D::Decoded) {
+        self.end.finish(StoreTask::Decoded(decoded));
+    }
+}
+
+pub struct EncodeEnd<D: DiskStore> {
+    end: TaskEnd<StoreTask<D>>,
+}
+
+impl<D: DiskStore> EncodeEnd<D> {
+    pub(crate) fn new(end: TaskEnd<StoreTask<D>>) -> Self {
+        Self { end }
+    }
+
+    pub fn finish(self, encoded: Result<D::Encoded, D::Error>) {
+        self.end.finish(StoreTask::Encoded(encoded));
     }
 }
 

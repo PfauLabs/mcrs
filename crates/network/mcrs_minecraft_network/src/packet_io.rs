@@ -23,7 +23,7 @@ use mcrs_minecraft_move_validate::{MoveGuard, Verdict};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
-    PacketLife, TransformFault, Translated,
+    PacketLife, PreparedPart, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -1319,8 +1319,11 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn append_prepared(
         &mut self,
-        prepare: impl FnOnce(&mut T) -> Result<Bytes, TransformFault>,
-    ) -> Result<(), SendError> {
+        prepare: impl FnOnce(
+            &mut T,
+            CompressionThreshold,
+        ) -> Result<Option<Vec<PreparedPart>>, TransformFault>,
+    ) -> Result<bool, SendError> {
         self.open()?;
         let appended = self.queue.append_prepared(prepare);
         self.forward_inbound_fact();

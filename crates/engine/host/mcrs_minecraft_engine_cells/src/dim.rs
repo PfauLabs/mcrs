@@ -13,7 +13,7 @@ use crate::dim_cells::{DimCells, DimTicked, Retired};
 use crate::dim_tick::DimOutput;
 use crate::dimension_stats::DimensionStats;
 use crate::entity_id_ranges::EntityIdRanges;
-use crate::roster::PlayerRoster;
+use crate::roster::{CellPlayers, PlayerRoster};
 use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 
@@ -47,7 +47,11 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
             ranges.answer(cell);
         }
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
-            roster.report(cell, mem::take(&mut output.roster));
+            let players = CellPlayers {
+                rows: mem::take(&mut output.roster),
+                wants_others: output.wants_players,
+            };
+            roster.report(cell, players);
         }
         match merged.iter_mut().find(|dim| dim.label == label) {
             Some(dim) => dim.output.merge(output),

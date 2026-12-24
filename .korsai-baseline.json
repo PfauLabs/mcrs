@@ -518,11 +518,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_engine_cell::cell_world::CellWorld",
-      "fingerprint": "3897484e64267167"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_engine_cell::cells::Cells::new",
       "fingerprint": "2682def20ce222b2"
     },
@@ -3195,11 +3190,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_item_launch::launch::Form::position",
       "fingerprint": "a033694692a47f84"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_light::light_budget::LightBudget::with_threads",
-      "fingerprint": "a31454d70e148b3c"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -6433,11 +6423,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_protocol_field::wire_lookup::WireLookup::with_blocks",
-      "fingerprint": "b7bddf1f693b5eac"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_protocol_translation::selector::Selector::with_entity_cap",
       "fingerprint": "5175b579d3edb4ee"
     },
@@ -6475,11 +6460,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_region_file::record_payload::RecordPayload::compression",
       "fingerprint": "d236cce662a3eef9"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_region_file::region::RegionFile::read_nbt",
-      "fingerprint": "7ba13faa093aabe5"
     },
     {
       "rule": "unwired-code",

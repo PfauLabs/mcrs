@@ -515,6 +515,9 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .cloned()
             .unwrap_or_default(),
     );
+    if let Some(keys) = host.get_resource::<mcrs_minecraft_profile_key::ServicesKeys>() {
+        sub_app.insert_resource(keys.clone());
+    }
     if let Some(pace) = host.get_resource::<mcrs_minecraft_engine_tick::TickPace>() {
         sub_app.insert_resource(pace.state());
     }

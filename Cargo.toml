@@ -13,7 +13,7 @@ test = false
 workspace = true
 
 [workspace]
-members = ["crates/app/client/*", "crates/app/gui/*", "crates/app/mcrs_*", "crates/base/math/*", "crates/base/vocab/*", "crates/data/block/*", "crates/data/entity/*", "crates/data/item/*", "crates/data/stack/*", "crates/data/protocol/*", "crates/data/registry/*", "crates/data/storage/*", "crates/data/variant/*", "crates/data/world/*", "crates/data/worldgen/*", "crates/engine/client/*", "crates/engine/command/*", "crates/engine/core/*", "crates/engine/host/*", "crates/engine/entity/*", "crates/engine/item/*", "crates/engine/player/*", "crates/engine/world/*", "crates/network/*", "crates/render/entity/*", "crates/render/gui/*", "crates/render/mesh/*", "crates/render/model/*", "crates/render/shader/*", "crates/render/world/*", "crates/rules/command/*", "crates/rules/entity/*", "crates/rules/inventory/*", "crates/rules/mob/*", "crates/rules/physics/*", "crates/rules/ui/*", "crates/rules/world/*", "crates/rules/worldgen/*", "crates/vanilla/command/*", "crates/vanilla/player/*", "crates/vanilla/server/*", "crates/vanilla/world/*", "crates/wire/core/*", "crates/wire/login/*", "crates/wire/mcrs_*", "examples/hologram", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/proxy_frames", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/fixtures/mcrs_minecraft_engine_physics_fixtures", "tools/mcrs_minecraft_mcp", "tools/fixtures/mcrs_minecraft_item_stack_fixtures", "tools/fixtures/mcrs_minecraft_mob_fixtures", "tools/fixtures/mcrs_minecraft_physics_fixtures", "tools/fixtures/mcrs_minecraft_player_file_fixtures", "tools/fixtures/mcrs_minecraft_client_fixtures", "tools/fixtures/mcrs_minecraft_client_session_fixtures", "tools/mcrs_minecraft_probe", "tools/fixtures/mcrs_molang_fixtures", "tools/fixtures/mcrs_schedule_fixtures", "tools/mcrs_test_alloc", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask", "tools/mcrs_minecraft_probe_trace", "tools/mcrs_minecraft_reports", "tools/mcrs_minecraft_keys_generator", "tools/mcrs_minecraft_translation_generator", "tools/fixtures/mcrs_minecraft_worldgen_generator_fixtures", "tools/fixtures/mcrs_minecraft_worldgen_corpus_fixtures", "tools/fixtures/mcrs_minecraft_render_fixtures", "tools/fixtures/mcrs_minecraft_gui_fixtures"]
+members = ["crates/app/client/*", "crates/app/gui/*", "crates/app/mcrs_*", "crates/base/math/*", "crates/base/vocab/*", "crates/data/block/*", "crates/data/entity/*", "crates/data/item/*", "crates/data/stack/*", "crates/data/protocol/*", "crates/data/registry/*", "crates/data/storage/*", "crates/data/variant/*", "crates/data/world/*", "crates/data/worldgen/*", "crates/engine/client/*", "crates/engine/command/*", "crates/engine/core/*", "crates/engine/host/*", "crates/engine/entity/*", "crates/engine/item/*", "crates/engine/player/*", "crates/engine/world/*", "crates/network/*", "crates/render/entity/*", "crates/render/gui/*", "crates/render/mesh/*", "crates/render/model/*", "crates/render/shader/*", "crates/render/world/*", "crates/rules/command/*", "crates/rules/entity/*", "crates/rules/inventory/*", "crates/rules/mob/*", "crates/rules/physics/*", "crates/rules/ui/*", "crates/rules/world/*", "crates/rules/worldgen/*", "crates/vanilla/command/*", "crates/vanilla/player/*", "crates/vanilla/server/*", "crates/vanilla/world/*", "crates/wire/core/*", "crates/wire/login/*", "crates/wire/mcrs_*", "examples/hologram", "examples/homes", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/proxy_frames", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/fixtures/mcrs_minecraft_engine_physics_fixtures", "tools/mcrs_minecraft_mcp", "tools/fixtures/mcrs_minecraft_item_stack_fixtures", "tools/fixtures/mcrs_minecraft_mob_fixtures", "tools/fixtures/mcrs_minecraft_physics_fixtures", "tools/fixtures/mcrs_minecraft_player_file_fixtures", "tools/fixtures/mcrs_minecraft_client_fixtures", "tools/fixtures/mcrs_minecraft_client_session_fixtures", "tools/mcrs_minecraft_probe", "tools/fixtures/mcrs_molang_fixtures", "tools/fixtures/mcrs_schedule_fixtures", "tools/mcrs_test_alloc", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask", "tools/mcrs_minecraft_probe_trace", "tools/mcrs_minecraft_reports", "tools/mcrs_minecraft_keys_generator", "tools/mcrs_minecraft_translation_generator", "tools/fixtures/mcrs_minecraft_worldgen_generator_fixtures", "tools/fixtures/mcrs_minecraft_worldgen_corpus_fixtures", "tools/fixtures/mcrs_minecraft_render_fixtures", "tools/fixtures/mcrs_minecraft_gui_fixtures", "tools/genbench"]
 
 [workspace.package]
 version = "0.6.0"
@@ -90,6 +90,7 @@ libm = { version = "0.2.16", default-features = false }
 proptest = "1.11.0"
 criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
 bytemuck = "1"
+async-fs = "2"
 futures-lite = "2"
 naga = "30"
 wgpu = "30"
@@ -123,6 +124,7 @@ mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
 mcrs_minecraft_cipher = { path = "crates/wire/login/mcrs_minecraft_cipher" }
 mcrs_minecraft_key_exchange = { path = "crates/wire/login/mcrs_minecraft_key_exchange" }
 mcrs_minecraft_login_rsa = { path = "crates/wire/login/mcrs_minecraft_login_rsa" }
+mcrs_minecraft_profile_key = { path = "crates/wire/login/mcrs_minecraft_profile_key" }
 mcrs_minecraft_login_x25519 = { path = "crates/wire/login/mcrs_minecraft_login_x25519" }
 mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
 mcrs_minecraft_session = { path = "crates/network/mcrs_minecraft_session" }
@@ -590,6 +592,9 @@ mcrs_minecraft_vanilla_mob_ai.workspace = true
 mcrs_minecraft_vanilla_respawn.workspace = true
 bevy_diagnostic = { version = "0.20.1", optional = true }
 
+[target.'cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))'.dependencies]
+tikv-jemallocator = "0.7"
+
 [dev-dependencies]
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_client_connection.workspace = true
@@ -652,13 +657,15 @@ debug = false
 opt-level = 3
 codegen-backend = "llvm"
 
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 [profile.release.build-override]
 opt-level = 3
 
 [profile.dist]
 inherits = "release"
-lto = "fat"
-codegen-units = 1
 strip = true
 
 [profile.dev.package."mcrs_minecraft_worldgen"]

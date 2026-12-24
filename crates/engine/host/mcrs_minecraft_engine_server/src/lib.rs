@@ -8,6 +8,7 @@ pub mod runner;
 mod server_core_plugin;
 mod server_network_plugin;
 mod server_thread;
+mod services_key_fetch;
 pub mod world_options;
 
 pub use data_pack::{DataPack, DataPackError};

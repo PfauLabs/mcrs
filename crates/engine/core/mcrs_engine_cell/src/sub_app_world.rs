@@ -15,6 +15,7 @@ pub struct SubAppWorld<I, O> {
     apply: fn(&mut World, Tick, I),
     take: fn(&mut World, Option<Instant>) -> O,
     is_idle: Option<fn(&mut World) -> bool>,
+    open: Option<fn(&mut World)>,
     phase: Phase,
 }
 
@@ -36,6 +37,7 @@ impl<I, O> SubAppWorld<I, O> {
             apply,
             take,
             is_idle: None,
+            open: None,
             phase: Phase::Starting,
         }
     }
@@ -43,6 +45,12 @@ impl<I, O> SubAppWorld<I, O> {
     #[must_use]
     pub fn with_idle_check(mut self, is_idle: fn(&mut World) -> bool) -> Self {
         self.is_idle = Some(is_idle);
+        self
+    }
+
+    #[must_use]
+    pub fn with_opening(mut self, open: fn(&mut World)) -> Self {
+        self.open = Some(open);
         self
     }
 
@@ -69,6 +77,9 @@ impl<I: Send + 'static, O: Send + 'static> CellWorld for SubAppWorld<I, O> {
         (self.apply)(world, tick, input);
         let idle = !starting && self.is_idle.is_some_and(|is_idle| is_idle(world));
         if !idle {
+            if let Some(open) = self.open {
+                open(world);
+            }
             run(
                 world,
                 [

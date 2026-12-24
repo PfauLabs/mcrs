@@ -1,6 +1,6 @@
 use crate::received::{Trigger, Triggers};
 use mcrs_minecraft_protocol::table::{Decoded, Table};
-use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile, Packet, PacketSide};
 use mcrs_minecraft_text::Text;
 use tracing::trace;
 
@@ -71,7 +71,7 @@ impl TableCounts {
                 format!("unknown id {id}"),
             ),
             Ok(Decoded::Packet(_)) => {
-                let packet = self.packet_type(id);
+                let packet = packet_type(self.table.side, self.name(id));
                 let protocol = protocol_id(self.table.state);
                 let extra = r.len();
                 (
@@ -84,7 +84,7 @@ impl TableCounts {
             }
             Err(error) => (
                 Some(id),
-                self.decode_failure(id),
+                decode_failure(self.table.side, self.name(id)),
                 format!("{}: {error:#}", self.name(id)),
             ),
         };
@@ -108,13 +108,6 @@ impl TableCounts {
         }
     }
 
-    pub(crate) fn decode_failure(&self, id: i32) -> String {
-        format!(
-            "{DECODER_EXCEPTION}: Failed to decode packet '{}'",
-            self.packet_type(id)
-        )
-    }
-
     pub(crate) fn name(&self, id: i32) -> &'static str {
         usize::try_from(id)
             .ok()
@@ -122,14 +115,21 @@ impl TableCounts {
             .copied()
             .unwrap_or_default()
     }
+}
 
-    fn packet_type(&self, id: i32) -> String {
-        let side = match self.table.side {
-            PacketSide::Clientbound => "clientbound",
-            PacketSide::Serverbound => "serverbound",
-        };
-        format!("{side}/minecraft:{}", self.name(id))
-    }
+fn packet_type(side: PacketSide, name: &str) -> String {
+    let side = match side {
+        PacketSide::Clientbound => "clientbound",
+        PacketSide::Serverbound => "serverbound",
+    };
+    format!("{side}/minecraft:{name}")
+}
+
+pub(crate) fn decode_failure(side: PacketSide, name: &str) -> String {
+    format!(
+        "{DECODER_EXCEPTION}: Failed to decode packet '{}'",
+        packet_type(side, name)
+    )
 }
 
 pub(crate) const DECODER_EXCEPTION: &str = "io.netty.handler.codec.DecoderException";
@@ -151,6 +151,14 @@ pub struct Malformed {
 }
 
 impl Malformed {
+    #[must_use]
+    pub fn undecodable<P: Packet>() -> Self {
+        Self {
+            cause: decode_failure(P::SIDE, P::NAME),
+            log: None,
+        }
+    }
+
     pub fn reason(&self) -> Text {
         Text::translate(
             "disconnect.genericReason",

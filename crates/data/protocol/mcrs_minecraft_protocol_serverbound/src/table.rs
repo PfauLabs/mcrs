@@ -10,7 +10,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "chat_command" => ServerboundChatCommand<'a>,
         "chat_command_signed" => ServerboundChatCommandSigned<'a>,
         "chat" => ServerboundChat<'a>,
-        "chat_session_update" => ServerboundChatSessionUpdate,
+        "chat_session_update" => ServerboundChatSessionUpdate<'a>,
         "chunk_batch_received" => ServerboundChunkBatchReceived,
         "client_command" => ServerboundClientCommand,
         "client_tick_end" => ServerboundClientTickEnd,

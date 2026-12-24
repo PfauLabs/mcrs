@@ -7,7 +7,6 @@ mod message_argument;
 mod nbt_compound_argument;
 mod nbt_path_argument;
 mod pair_list;
-mod suggested_argument;
 mod vanilla_argument;
 
 pub use block::{
@@ -25,5 +24,4 @@ pub use message_argument::{
 };
 pub use nbt_compound_argument::{NbtCompoundArgument, NbtCompoundText};
 pub use nbt_path_argument::{NbtPathArgument, NbtPathValue};
-pub use suggested_argument::SuggestedArgument;
 pub use vanilla_argument::{UnknownParser, VanillaArgument, VanillaGraph, VanillaLookup};

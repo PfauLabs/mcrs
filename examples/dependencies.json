@@ -12,6 +12,19 @@
     "wgpu*",
     "winit*"
   ],
+  "mcrs_minecraft_homes": [
+    "mcrs_minecraft_client*",
+    "!mcrs_minecraft_client_jar",
+    "mcrs_minecraft_render*",
+    "mcrs_minecraft_entity_render",
+    "mcrs_minecraft_light_render",
+    "mcrs_minecraft_gui*",
+    "bevy_render",
+    "bevy_winit",
+    "bevy_window",
+    "wgpu*",
+    "winit*"
+  ],
   "mcrs_minecraft_inventory_bot_click": [
     "mcrs_minecraft_client",
     "mcrs_minecraft_render*",

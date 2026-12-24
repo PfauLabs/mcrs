@@ -461,10 +461,7 @@ impl<I: TextSerde> Decode<'_> for Text<I> {
     }
 }
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(
-    deny_unknown_fields,
-    bound(serialize = "I: TextSerde", deserialize = "I: TextSerde")
-)]
+#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
 pub struct Style<I: TextTypes> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,

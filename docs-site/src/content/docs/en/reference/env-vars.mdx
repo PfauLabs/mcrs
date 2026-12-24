@@ -76,6 +76,9 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_ACCEPT_TRANSFERS` | off | Whether the server accepts players that another server transfers. |
 | `MCRS_ENABLE_STATUS` | on | Whether the server answers status requests (the server list ping). |
 | `MCRS_HIDE_ONLINE_PLAYERS` | off | Whether the status leaves out the names of online players. The counts stay. |
+| `MCRS_MAX_PLAYERS` | `20` | Players that the server admits at once. The server list ping shows the same number. With `0` nobody can join. |
+| `MCRS_MAX_PLAYERS_PER_IP` | `5` | Players that can be online from one address. A positive number, or `off` for no limit. Loopback addresses have no limit. |
+| `MCRS_JOIN_RATE` | `3/4` | Logins from one address: how many at once, then the seconds until one more. `3/4` means 3 logins in a row and then one every 4 seconds. `off` turns the limit off. Loopback addresses have no limit. |
 | `MCRS_ONLINE_MODE` | on | Whether the server checks each player with the Mojang session server and encrypts the connection. Turn it off for a proxy that forwards players, for a closed network and for tools. |
 | `MCRS_PREVENT_PROXY_CONNECTIONS` | off | Whether the server sends the address of the client with its session check, so that the session server can refuse a player who joins through a proxy. It has an effect only in online mode. |
 | `MCRS_KEY_ROTATION_PERIOD_SECONDS` | `60` | Seconds between two replacements of the key pair that the X25519 login form uses. A whole number; with `0` every login gets a new pair. |

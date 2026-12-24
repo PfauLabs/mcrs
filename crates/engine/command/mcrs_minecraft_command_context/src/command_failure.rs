@@ -1,3 +1,4 @@
+use crate::load::NotLoaded;
 use core::fmt;
 use mcrs_minecraft_text::{Text, TranslateArg};
 
@@ -13,6 +14,12 @@ impl fmt::Display for CommandFailure {
 }
 
 impl std::error::Error for CommandFailure {}
+
+impl From<NotLoaded> for CommandFailure {
+    fn from(_: NotLoaded) -> Self {
+        Self::failed()
+    }
+}
 
 impl CommandFailure {
     pub fn translate(key: &'static str, with: Vec<TranslateArg>) -> Self {

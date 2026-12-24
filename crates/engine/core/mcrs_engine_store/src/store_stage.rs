@@ -1,12 +1,13 @@
 use std::collections::VecDeque;
-use std::mem;
+use std::{iter, mem};
 
 use mcrs_engine_link::{Stage, Step, TaskId, TaskOutcome};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tracing::error;
 
 use crate::disk_store::{
-    BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, RecordDecision, RecordSize,
+    BatchRecord, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, Reading,
+    RecordDecision, RecordSize, StoreTask,
 };
 use crate::store_messages::{StoreInput, StoreOutput};
 use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
@@ -34,6 +35,8 @@ enum StepWork {
     RecordWrite,
 }
 
+type ReadResult<D> = Result<DiskRead<<D as DiskStore>::Chunk>, <D as DiskStore>::Error>;
+
 type EncodeResult<D> = Result<<D as DiskStore>::Encoded, <D as DiskStore>::Error>;
 
 pub(crate) struct StoreStage<D: DiskStore> {
@@ -47,6 +50,9 @@ pub(crate) struct StoreStage<D: DiskStore> {
     batch: Vec<D::Key>,
     flushes: VecDeque<PendingFlush>,
     encoding: FxHashMap<TaskId, D::Key>,
+    decoding: FxHashMap<TaskId, D::Key>,
+    open_gets: FxHashMap<D::Key, usize>,
+    read_answers: Vec<StoreOutput<D::Key, D::Chunk>>,
     work_left: bool,
 }
 
@@ -63,6 +69,9 @@ impl<D: DiskStore> StoreStage<D> {
             batch: Vec::with_capacity(BATCH_RECORDS),
             flushes: VecDeque::new(),
             encoding: FxHashMap::default(),
+            decoding: FxHashMap::default(),
+            open_gets: FxHashMap::default(),
+            read_answers: Vec::new(),
             work_left: false,
         }
     }
@@ -117,14 +126,67 @@ impl<D: DiskStore> StoreStage<D> {
         });
     }
 
-    fn answer(&mut self, key: D::Key) -> StoreOutput<D::Key, D::Chunk> {
-        if let Some(dirty) = self.dirty.get(&key) {
-            return StoreOutput::Found {
-                key,
-                chunk: dirty.chunk.clone(),
-            };
+    fn get(&mut self, key: D::Key, step: &mut Step<'_, Self>) {
+        if let Some(answer) = self.unwritten(key) {
+            step.emit(StageOutput::Answer(answer));
+            return;
         }
-        match self.disk.read(key) {
+        if let Some(gets) = self.open_gets.get_mut(&key) {
+            *gets = gets.saturating_add(1);
+            return;
+        }
+        let mut started = None;
+        let reading = self.disk.read(key, || {
+            let end = step.begin_task();
+            started = Some(end.id());
+            DecodeEnd::new(end)
+        });
+        let answer = match (reading, started) {
+            (Reading::Done(read), _) => self.answer(key, read),
+            (Reading::Started, Some(id)) => {
+                self.decoding.insert(id, key);
+                self.open_gets.insert(key, 1);
+                return;
+            }
+            (Reading::Started, None) => {
+                error!(?key, "the disk store started no decode of a chunk");
+                StoreOutput::Unreadable { key }
+            }
+        };
+        step.emit(StageOutput::Answer(answer));
+    }
+
+    fn unwritten(&self, key: D::Key) -> Option<StoreOutput<D::Key, D::Chunk>> {
+        let chunk = self.dirty.get(&key)?.chunk.clone();
+        Some(StoreOutput::Found { key, chunk })
+    }
+
+    fn decoded(&mut self, key: D::Key, outcome: TaskOutcome<StoreTask<D>>) {
+        let answer = if let TaskOutcome::Finished {
+            output: StoreTask::Decoded(decoded),
+            ..
+        } = outcome
+        {
+            let read = self.disk.finish_read(key, decoded);
+            self.answer(key, read)
+        } else {
+            error!(?key, "a decode ended without its chunk");
+            self.unwritten(key)
+                .unwrap_or(StoreOutput::Unreadable { key })
+        };
+        if let Some(gets) = self.open_gets.remove(&key) {
+            self.read_answers.extend(iter::repeat_n(answer, gets));
+        }
+    }
+
+    fn answer(&mut self, key: D::Key, read: ReadResult<D>) -> StoreOutput<D::Key, D::Chunk> {
+        if let Err(err) = &read {
+            error!(?key, %err, "the disk store did not read a chunk");
+        }
+        if let Some(answer) = self.unwritten(key) {
+            return answer;
+        }
+        match read {
             Ok(DiskRead::Found(chunk)) => StoreOutput::Found { key, chunk },
             Ok(DiskRead::Recovered(chunk)) => {
                 let place = self.order.push(key);
@@ -132,10 +194,7 @@ impl<D: DiskStore> StoreStage<D> {
                 StoreOutput::Found { key, chunk }
             }
             Ok(DiskRead::Missing) => StoreOutput::Missing { key },
-            Err(err) => {
-                error!(?key, %err, "the disk store did not read a chunk");
-                StoreOutput::Unreadable { key }
-            }
+            Err(_) => StoreOutput::Unreadable { key },
         }
     }
 
@@ -151,7 +210,7 @@ impl<D: DiskStore> StoreStage<D> {
             let Some(dirty) = WriteOrder::current(&self.dirty, queued) else {
                 continue;
             };
-            if !matches!(dirty.encode, EncodeState::Due) {
+            if !matches!(dirty.encode, EncodeState::Due) || self.open_gets.contains_key(&key) {
                 scanned += 1;
                 continue;
             }
@@ -327,9 +386,10 @@ impl<D: DiskStore> StoreStage<D> {
     }
 
     fn has_step_work(&self) -> bool {
-        for (_, dirty) in self.order.window(&self.dirty, SCAN_ENTRIES) {
+        for (key, dirty) in self.order.window(&self.dirty, SCAN_ENTRIES) {
             match dirty.encode {
                 EncodeState::Ready(_) => return true,
+                EncodeState::Due if self.open_gets.contains_key(&key) => {}
                 EncodeState::Due => return self.encoding.len() < ENCODES_AHEAD,
                 EncodeState::Running(_) => {}
             }
@@ -346,7 +406,7 @@ impl<D: DiskStore> Stage for StoreStage<D> {
 
     type Input = StoreInput<D::Key, D::Chunk>;
     type Output = StageOutput<D::Key, D::Chunk>;
-    type TaskOutput = EncodeResult<D>;
+    type TaskOutput = StoreTask<D>;
 
     fn receive(&mut self, input: Self::Input) {
         self.inputs.push_back(input);
@@ -354,6 +414,11 @@ impl<D: DiskStore> Stage for StoreStage<D> {
 
     fn finish(&mut self, outcome: TaskOutcome<Self::TaskOutput>) {
         let id = outcome.id();
+        if let Some(key) = self.decoding.remove(&id) {
+            self.work_left = true;
+            self.decoded(key, outcome);
+            return;
+        }
         let Some(key) = self.encoding.remove(&id) else {
             return;
         };
@@ -364,8 +429,15 @@ impl<D: DiskStore> Stage for StoreStage<D> {
             return;
         }
         match outcome {
-            TaskOutcome::Finished { output, .. } => self.encoded(key, output),
-            TaskOutcome::Dropped { .. } => {
+            TaskOutcome::Finished {
+                output: StoreTask::Encoded(encoded),
+                ..
+            } => self.encoded(key, encoded),
+            TaskOutcome::Finished {
+                output: StoreTask::Decoded(_),
+                ..
+            }
+            | TaskOutcome::Dropped { .. } => {
                 error!(
                     "an encode ended without its record, its chunk stays unwritten until a flush or a new write in its region"
                 );
@@ -378,13 +450,13 @@ impl<D: DiskStore> Stage for StoreStage<D> {
     }
 
     fn step(&mut self, step: &mut Step<'_, Self>) {
+        for answer in self.read_answers.drain(..) {
+            step.emit(StageOutput::Answer(answer));
+        }
         while let Some(input) = self.inputs.pop_front() {
             match input {
                 StoreInput::Put { key, chunk } => self.put(key, chunk),
-                StoreInput::Get { key } => {
-                    let output = self.answer(key);
-                    step.emit(StageOutput::Answer(output));
-                }
+                StoreInput::Get { key } => self.get(key, step),
                 StoreInput::Flush => self.request_flush(),
             }
         }
@@ -400,7 +472,10 @@ impl<D: DiskStore> Stage for StoreStage<D> {
     }
 
     fn is_idle(&self) -> bool {
-        self.inputs.is_empty() && self.flushes.is_empty()
+        self.inputs.is_empty()
+            && self.flushes.is_empty()
+            && self.open_gets.is_empty()
+            && self.read_answers.is_empty()
     }
 }
 
@@ -421,6 +496,8 @@ mod tests {
         unreadable: Vec<u32>,
         encodes: EncodeMode,
         started: Vec<Started>,
+        decodes: DecodeMode,
+        open_decodes: Vec<DecodeEnd<Self>>,
         encoded: Vec<u32>,
         reads: usize,
         record_writes: Vec<u32>,
@@ -437,9 +514,16 @@ mod tests {
         Deferred,
     }
 
+    #[derive(Default)]
+    enum DecodeMode {
+        #[default]
+        Inline,
+        Deferred,
+    }
+
     struct Started {
         chunk: &'static str,
-        end: EncodeEnd<&'static str, Failure>,
+        end: EncodeEnd<MapDisk>,
     }
 
     #[derive(Debug)]
@@ -455,6 +539,7 @@ mod tests {
         type Key = u32;
         type Chunk = &'static str;
         type Encoded = &'static str;
+        type Decoded = ();
         type Error = Failure;
         type Region = u32;
 
@@ -466,8 +551,22 @@ mod tests {
             }
         }
 
-        fn read(&mut self, key: u32) -> Result<DiskRead<&'static str>, Failure> {
+        fn read(
+            &mut self,
+            key: u32,
+            begin: impl FnOnce() -> DecodeEnd<Self>,
+        ) -> Reading<&'static str, Failure> {
             self.reads += 1;
+            match self.decodes {
+                DecodeMode::Inline => Reading::Done(self.finish_read(key, ())),
+                DecodeMode::Deferred => {
+                    self.open_decodes.push(begin());
+                    Reading::Started
+                }
+            }
+        }
+
+        fn finish_read(&mut self, key: u32, (): ()) -> Result<DiskRead<&'static str>, Failure> {
             if self.unreadable.contains(&key) {
                 return Err(Failure);
             }
@@ -492,7 +591,7 @@ mod tests {
             &mut self,
             key: u32,
             chunk: &&'static str,
-            begin: impl FnOnce() -> EncodeEnd<&'static str, Failure>,
+            begin: impl FnOnce() -> EncodeEnd<Self>,
         ) -> Encoding<&'static str, Failure> {
             self.encoded.push(key);
             match self.encodes {
@@ -889,6 +988,99 @@ mod tests {
         );
         stage.receive(StoreInput::Get { key: 4 });
         assert_eq!(settle(&mut end, &mut stage), [found(4, 1, "edit")]);
+    }
+
+    #[test]
+    fn an_open_decode_holds_the_writes_of_its_key_and_gives_each_get_one_answer() {
+        use StoreInput::Get;
+        let unreadable = || StageOutput::Answer(StoreOutput::Unreadable { key: 1 });
+        let flushed = || StageOutput::Flushed { ok: true };
+        let saved = || version(3, "saved");
+        let edit = || version(4, "edit");
+        type Outputs = Vec<StageOutput<u32, &'static str>>;
+        enum Decode {
+            Finished,
+            Dropped,
+        }
+        struct Case {
+            name: &'static str,
+            recovered: Option<u32>,
+            inputs: Vec<StoreInput<u32, &'static str>>,
+            while_open: (Outputs, Vec<u32>),
+            decode: Decode,
+            after: (Outputs, Vec<u32>),
+            on_disk: VersionedChunk<&'static str>,
+        }
+        let cases = [
+            Case {
+                name: "a write that arrives during the decode",
+                recovered: None,
+                inputs: vec![Get { key: 1 }, put(1, 4, "edit"), put(2, 1, "other")],
+                while_open: (vec![], vec![2]),
+                decode: Decode::Finished,
+                after: (vec![found(1, 4, "edit")], vec![2, 1]),
+                on_disk: edit(),
+            },
+            Case {
+                name: "a write over a recovered chunk, with a flush",
+                recovered: Some(1),
+                inputs: vec![Get { key: 1 }, put(1, 4, "edit"), StoreInput::Flush],
+                while_open: (vec![], vec![]),
+                decode: Decode::Finished,
+                after: (vec![found(1, 4, "edit"), flushed()], vec![1]),
+                on_disk: edit(),
+            },
+            Case {
+                name: "two gets of one key",
+                recovered: None,
+                inputs: vec![Get { key: 1 }, Get { key: 1 }],
+                while_open: (vec![], vec![]),
+                decode: Decode::Finished,
+                after: (vec![found(1, 3, "saved"), found(1, 3, "saved")], vec![]),
+                on_disk: saved(),
+            },
+            Case {
+                name: "a dropped decode",
+                recovered: None,
+                inputs: vec![Get { key: 1 }, Get { key: 1 }],
+                while_open: (vec![], vec![]),
+                decode: Decode::Dropped,
+                after: (vec![unreadable(), unreadable()], vec![]),
+                on_disk: saved(),
+            },
+        ];
+        for case in cases {
+            let name = case.name;
+            let mut disk = MapDisk {
+                decodes: DecodeMode::Deferred,
+                recovered: case.recovered,
+                ..MapDisk::default()
+            };
+            disk.chunks.insert(1, saved());
+            let mut stage = StoreStage::new(disk);
+            let mut end = InlineEnd::new();
+            for input in case.inputs {
+                stage.receive(input);
+            }
+            let outputs = settle(&mut end, &mut stage);
+            let while_open = (outputs, stage.disk.record_writes.clone());
+            assert_eq!(while_open, case.while_open, "{name}");
+            assert!(!stage.is_idle(), "{name}");
+
+            let open = mem::take(&mut stage.disk.open_decodes);
+            let Ok([decode]) = <[_; 1]>::try_from(open) else {
+                panic!("{name}: one decode is open");
+            };
+            match case.decode {
+                Decode::Finished => decode.finish(()),
+                Decode::Dropped => drop(decode),
+            }
+            let outputs = settle(&mut end, &mut stage);
+            let after = (outputs, stage.disk.record_writes.clone());
+            assert_eq!(after, case.after, "{name}");
+            assert!(stage.is_idle(), "{name}");
+            assert_eq!(stage.disk.chunks.get(&1), Some(&case.on_disk), "{name}");
+        }
     }
 
     #[test]

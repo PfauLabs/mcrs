@@ -1,8 +1,7 @@
 use crate::{BodyView, EntityView, VanillaContext};
-use mcrs_command_graph::ArgumentHandle;
 use mcrs_minecraft_command::ErrorText;
-use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector, SelectorKind, Target};
-use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
+use mcrs_minecraft_command_argument_vanilla::{Selector, SelectorKind, Target};
+use mcrs_minecraft_command_context::{CommandFailure, PlayerEntry};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 
@@ -87,34 +86,6 @@ impl DeadPlayers {
 
 pub fn select<'c>(
     context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
-    dead: DeadPlayers,
-    out: &mut Selection<'c>,
-) -> Result<(), CommandFailure> {
-    if select_if_present(context, call, arg, dead, out)? {
-        Ok(())
-    } else {
-        Err(CommandFailure::failed())
-    }
-}
-
-fn select_if_present<'c>(
-    context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
-    dead: DeadPlayers,
-    out: &mut Selection<'c>,
-) -> Result<bool, CommandFailure> {
-    let Some(selector) = context.opt(call, arg)? else {
-        return Ok(false);
-    };
-    select_parsed(context, &call.source, &selector, dead, out)?;
-    Ok(true)
-}
-
-pub fn select_parsed<'c>(
-    context: &'c VanillaContext,
     state: &SourceState,
     selector: &Selector<'_>,
     dead: DeadPlayers,
@@ -177,7 +148,7 @@ pub fn select_parsed<'c>(
     out.picked = recycle(picked);
     candidates.clear();
     out.candidates = candidates;
-    selected.map_err(|error| CommandFailure(error.text(context.line())))
+    selected.map_err(|error| CommandFailure(error.text(selector.input())))
 }
 
 #[derive(Clone, Copy)]
@@ -206,12 +177,12 @@ impl SelfSource {
 
 pub fn select_players<'c>(
     context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
+    state: &SourceState,
+    selector: &Selector<'_>,
     dead: DeadPlayers,
     out: &mut Selection<'c>,
 ) -> Result<(), CommandFailure> {
-    select(context, call, arg, dead, out)?;
+    select(context, state, selector, dead, out)?;
     out.found
         .retain(|found| matches!(found, EntityView::Player(_)));
     if out.is_empty() {
@@ -225,23 +196,25 @@ pub fn select_players<'c>(
 
 pub fn targets_or_self<'c>(
     context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
+    state: &SourceState,
+    selector: Option<&Selector<'_>>,
     none_found: &'static str,
     needs: SelfSource,
     dead: DeadPlayers,
     out: &mut Selection<'c>,
 ) -> Result<(), CommandFailure> {
-    if !select_if_present(context, call, arg, dead, out)? {
+    if let Some(selector) = selector {
+        select(context, state, selector, dead, out)?;
+    } else {
         out.found.clear();
-        let session = call.source.player;
+        let session = state.player;
         let player = session.and_then(|session| context.targets().players.get(session));
         out.found.extend(player.map(EntityView::Player));
-        if let Some(view) = call.source.mob.and_then(|mob| context.lookup().body(mob)) {
+        if let Some(view) = state.mob.and_then(|mob| context.lookup().body(mob)) {
             let dimension = context
                 .targets()
                 .dimensions
-                .index_of(call.source.dimension)
+                .index_of(state.dimension)
                 .unwrap_or_default();
             out.found.push(EntityView::Body { view, dimension });
             return Ok(());

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_codec::NonNegativeInt;
 use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
 use mcrs_minecraft_value_provider::IntProvider;
-use serde::de::{Error as _, MapAccess, Visitor};
+use serde::de::{Error as _, IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -12,8 +12,6 @@ pub struct MobSpawnSettings {
     pub spawn_costs: BTreeMap<ResourceLocationBuf, SpawnCost>,
     pub spawns_by_category: BTreeMap<MobCategory, Vec<SpawnerData>>,
 }
-
-const FIELDS: &[&str] = &["spawn_costs", "spawns_by_category"];
 
 impl<'de> Deserialize<'de> for MobSpawnSettings {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -44,7 +42,9 @@ impl<'de> Deserialize<'de> for MobSpawnSettings {
                         "spawns_by_category" => {
                             return Err(A::Error::duplicate_field("spawns_by_category"));
                         }
-                        other => return Err(A::Error::unknown_field(other, FIELDS)),
+                        _ => {
+                            map.next_value::<IgnoredAny>()?;
+                        }
                     }
                 }
                 Ok(MobSpawnSettings {

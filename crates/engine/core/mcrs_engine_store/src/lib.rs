@@ -7,7 +7,8 @@ mod versioned_chunk;
 mod write_order;
 
 pub use disk_store::{
-    BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, RecordDecision, RecordSize,
+    BatchRecord, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, Reading,
+    RecordDecision, RecordSize,
 };
 pub use memory_disk::MemoryDisk;
 pub use shared_store::SharedStore;

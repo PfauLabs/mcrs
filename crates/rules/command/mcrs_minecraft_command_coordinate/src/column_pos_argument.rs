@@ -2,7 +2,7 @@ use crate::coordinate_reader::{read_block, separator};
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
 use glam::DVec3;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::SyntaxError;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -24,10 +24,12 @@ impl ColumnCoordinates {
     }
 }
 
-impl<S> Argument<S> for ColumnPosArgument {
+impl ArgumentType for ColumnPosArgument {
     type Value<'a> = ColumnCoordinates;
     type Error = CoordinatesError;
+}
 
+impl<S> Argument<S> for ColumnPosArgument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

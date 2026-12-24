@@ -3,6 +3,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
+use bevy_ecs::resource::Resource;
 use bevy_math::DVec3;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_core::{Look, LookAnchor};
@@ -107,5 +108,25 @@ impl CommandHandoff {
             cost: 0,
             player_run: None,
         }
+    }
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CommandWaits {
+    #[default]
+    Idle,
+    Open,
+    Ready,
+}
+
+impl CommandWaits {
+    #[must_use]
+    pub fn is_idle(&self) -> bool {
+        *self == Self::Idle
+    }
+
+    #[must_use]
+    pub fn is_ready(&self) -> bool {
+        *self == Self::Ready
     }
 }

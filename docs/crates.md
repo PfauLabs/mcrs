@@ -40,6 +40,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_nbt_path`: An NBT path read from text, and its selection, get-or-create and set on NBT tags
 - `mcrs_minecraft_nbt_serde`: The serde format of NBT over the binary form and the tag tree, the gzip files and serde values on the wire
 
+### profile
+
+- `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
+- `mcrs_minecraft_profile_key`: The public key of a player profile key and the check of its key signature with the keys of the Minecraft services
+
 ### text
 
 - `mcrs_minecraft_text`: Text components: content, style, click and hover events, JSON and NBT codecs
@@ -59,7 +64,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_move_report`: The movement that a client reports: the values of the serverbound movement packets
-- `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
 - `mcrs_minecraft_protocol`: Protocol library for Minecraft: Java Edition without game data: framing, compression, the packets of the handshake, status, login and configuration states, the play-state control packets and the names of every packet table
 - `mcrs_minecraft_skin_textures`: The skin URL and the arm model that the textures property of a game profile names
 - `mcrs_minecraft_snbt`: The read and the write of stringified NBT as the game reads and writes it
@@ -75,7 +79,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
-- `mcrs_minecraft_session`: The two calls to the session server of the online login: the requests, the classification of the answers and the blocking call
+- `mcrs_minecraft_session`: The calls of the online login to the session server and to the Minecraft services: the join, the check of a join and the services keys, with the classification of the answers and the blocking call
 
 ## data
 
@@ -417,8 +421,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### command
 
-- `mcrs_minecraft_command_context`: What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation, the running command and the command failure
-- `mcrs_minecraft_command_effects`: What a command plugin adds to the app and what its handler does to the server: the registrar and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler
+- `mcrs_minecraft_command_context`: What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation and the command failure
+- `mcrs_minecraft_command_effects`: What a command plugin adds to the app and what its handler does to the server: the command nodes and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler
 - `mcrs_minecraft_command_engine`: The command pass and its plugin: the queue of the command lines of the players, their parse, their run inside the tick of each dimension world, and the answers to suggestion requests
 
 ### engine
@@ -653,6 +657,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
+- `genbench`: Runs the release server on a fresh world and measures the CPU and the time to generate a square of columns
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
 - `mcrs_minecraft_engine_physics_fixtures`: The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin
 - `mcrs_minecraft_gui_fixtures`: A GUI test app with the screen and menu plugins and the corpus assets, and the key, click and frame helpers that the GUI tests drive it with
