@@ -1,8 +1,8 @@
 use bevy_ecs::entity::Entity;
+use mcrs_minecraft_engine_tab_list::{OutboundTabNode, TabNode, TabNodeKind};
 use mcrs_minecraft_tab_list::{PlaceId, TooManyColumns};
 use rustc_hash::FxHashMap;
 
-use crate::tab_node::{OutboundTabNode, TabNode, TabNodeKind};
 use crate::tab_texts::{Frame, HeldLook, TabTexts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

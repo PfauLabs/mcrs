@@ -1,0 +1,29 @@
+[package]
+name = "mcrs_minecraft_engine_tab_tables"
+description = "The tables of the tab lists on the host: the lists of the host and of each dimension, the list of each viewer, and the packets that give a client the difference to its table"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+bytes.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_tab_list.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_replication_codec.workspace = true
+mcrs_minecraft_tab_list.workspace = true
+mcrs_minecraft_text.workspace = true
+rustc-hash.workspace = true
+smallvec.workspace = true
+tracing.workspace = true

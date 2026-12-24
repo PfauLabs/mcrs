@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication::Listing;
@@ -7,7 +8,6 @@ use mcrs_minecraft_replication_codec::ListedProfile;
 use mcrs_minecraft_tab_list::{Look, PlayerRow, RowLatency, TabViewer};
 use mcrs_minecraft_text::{RawText, Text};
 
-use crate::outbound_tab_player::OutboundTabPlayer;
 use crate::tab_nodes::{ListId, Views};
 use crate::tab_texts::{Frame, HeldLook, TabTexts};
 

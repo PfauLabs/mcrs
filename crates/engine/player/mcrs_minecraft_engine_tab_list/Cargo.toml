@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_tab_list"
-description = "The tab list as a tree of entities: the lists, their columns and rows, the look of a row, the relationship of a viewer to its list, the report of the changes that crosses to the host, and the table of each client that the host computes from it"
+description = "The tab list as a tree of entities: the lists, their columns and rows, the look of a row, the relationship of a viewer to its list, and the report of the changes that crosses to the host"
 version.workspace = true
 edition.workspace = true
 
@@ -14,16 +14,7 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-bytes.workspace = true
-mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_game_mode.workspace = true
-mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_replication.workspace = true
-mcrs_minecraft_replication_codec.workspace = true
-mcrs_minecraft_tab_list.workspace = true
 mcrs_minecraft_text.workspace = true
-rustc-hash.workspace = true
-smallvec.workspace = true
-tracing.workspace = true

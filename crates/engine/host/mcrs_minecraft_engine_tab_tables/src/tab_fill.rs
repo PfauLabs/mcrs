@@ -1,14 +1,13 @@
 use std::cmp::Reverse;
 
+use mcrs_minecraft_engine_tab_list::{TabNodeKind, TabPlayers};
 use mcrs_minecraft_tab_list::{
     Audience, Look, PlaceId, PlaceWriter, PlayerRow, RowLatency, TabContent, TooManyColumns,
 };
 
-use crate::tab_node::TabNodeKind;
 use crate::tab_nodes::{Faults, ListId, Node, NodeId, TabNodes, TabWorld};
 use crate::tab_player::TabPlayer;
 use crate::tab_texts::{HeldLook, TabTexts};
-use crate::tab_tree::TabPlayers;
 
 const ONLINE_PLAYERS: PlaceId = PlaceId(0);
 

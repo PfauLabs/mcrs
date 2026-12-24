@@ -1,8 +1,7 @@
+use mcrs_minecraft_engine_tab_list::TabLook;
 use mcrs_minecraft_tab_list::TextId;
 use mcrs_minecraft_text::{IntoText, RawText, Text};
 use rustc_hash::{FxHashMap, FxHashSet};
-
-use crate::tab_look::TabLook;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct NameId(u64);

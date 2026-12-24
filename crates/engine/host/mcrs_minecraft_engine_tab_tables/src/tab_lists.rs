@@ -4,6 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, to, to_target};
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_tab_list::{OutboundTabNode, OutboundTabPlayer, TabPlayers};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication_codec::remove_packet;
 use mcrs_minecraft_tab_list::{
@@ -13,14 +14,11 @@ use mcrs_minecraft_text::Text;
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 
-use crate::outbound_tab_player::OutboundTabPlayer;
 use crate::tab_fill::{Fill, shows};
-use crate::tab_node::OutboundTabNode;
 use crate::tab_nodes::{ListId, TabNodes, TabWorld, Views};
 use crate::tab_player::{ClientTab, NewTabPlayer, RowState, TabPlayer};
 use crate::tab_rows::{Rows, frame_packet, push};
 use crate::tab_texts::{Frame, TabTexts, encoded};
-use crate::tab_tree::TabPlayers;
 
 type Takers = SmallVec<[PlayerSession; 8]>;
 

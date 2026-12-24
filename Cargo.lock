@@ -6782,6 +6782,7 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tab_list",
+ "mcrs_minecraft_engine_tab_tables",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_network",
@@ -7769,9 +7770,21 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_replication",
+ "mcrs_minecraft_text",
+]
+
+[[package]]
+name = "mcrs_minecraft_engine_tab_tables"
+version = "0.6.0"
+dependencies = [
+ "bevy_ecs",
  "bytes",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
