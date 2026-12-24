@@ -188,13 +188,13 @@ A denial stops its own step only. In this example nobody uses a block near the h
 
 A claim covers the rest of the click: the later steps and the other hand give no check and no claim, no block is placed, and a wand casts once.
 
-Choose the step with care. A wand that claims at each step also takes the click away from a door or a chest. A bow, a food or a staff claims at `UseStep::Item`, which comes after the block. An item that looks like a block must claim at `UseStep::Block`, because its client predicts the placed block. We expect that such a client sends no use of the item, but we have not recorded it.
+Choose the step with care. A wand that claims at each step also takes the click away from a door or a chest. A bow, a food or a staff claims at `UseStep::Item`, which comes after the block. An item that looks like a block must claim at `UseStep::Block`, because its client predicts the placed block. A client that places the block sends no use of the item.
 
 While the key stays down, the client clicks again each 4 ticks, and these clicks have `held` set. A player that clicks with the same rhythm also sets `held`.
 
 ### What the engine refuses before your plugin
 
-A target out of reach, a block outside the height limits, a target that just died, an empty hand in the air and a click during an open teleport give no `UseItemCheck`. A spectator and an item on cooldown are refused for an entity and for the item. They are not refused for a block, because a spectator can look into a chest and a cooldown of the item does not lock a door. If your plugin acts on a block, test both yourself, with `PlayerGameMode` and `ItemCooldowns::is_active`.
+A target out of reach, a block outside the height limits, a target that just died and an empty hand in the air give no `UseItemCheck`. A click on a block gives none either while the client has not accepted a teleport; the use of an entity and of the item go on. A spectator and an item on cooldown are refused for an entity and for the item. They are not refused for a block, because a spectator can look into a chest and a cooldown of the item does not lock a door. If your plugin acts on a block, test both yourself, with `PlayerGameMode` and `ItemCooldowns::is_active`.
 
 The request of a refused step still comes, and its state names the reason. The engine acknowledges the sequence of the packet, so your observer does not send it. After a claim or a refusal, the engine also sends the slot of the hand and the state of the player's hands to the client again, because the client predicts the use.
 
