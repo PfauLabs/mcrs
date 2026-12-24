@@ -610,7 +610,7 @@ mod tests {
         }
 
         fn states(&self, _query: StateQuery<'_>) -> Option<StateMask> {
-            Some(Arc::new(FixedBitSet::with_capacity(1)))
+            Some(StateMask::default())
         }
 
         fn biomes(

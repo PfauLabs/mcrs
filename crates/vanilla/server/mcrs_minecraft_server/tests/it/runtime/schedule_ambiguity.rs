@@ -3,7 +3,7 @@ use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, StructureGeneration};
 use mcrs_schedule_fixtures::ambiguous_schedules;
 
 #[test]
@@ -23,6 +23,7 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
         DimensionEntry {
             dimension_type: crate::support::dimension_type("minecraft:overworld"),
             generator: ChunkGenerator::Debug,
+            structures: StructureGeneration::On,
         },
     )]));
     app.add_plugins(plugins);

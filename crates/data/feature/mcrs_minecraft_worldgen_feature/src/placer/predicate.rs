@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
@@ -96,12 +94,10 @@ pub enum Rule {
 }
 
 pub fn mask_of(states: impl IntoIterator<Item = impl Into<u16>>) -> StateMask {
-    Arc::new(
-        states
-            .into_iter()
-            .map(|state| usize::from(state.into()))
-            .collect(),
-    )
+    states
+        .into_iter()
+        .map(|state| usize::from(state.into()))
+        .collect()
 }
 
 pub fn single_state(state: VoxelId) -> StateMask {
