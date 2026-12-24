@@ -2,7 +2,10 @@ use crate::admission_request::request_entry;
 use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
 use crate::login::NetworkCompressionThreshold;
 use crate::registry_records::RegistryRecords;
-use crate::session_state::{ConfigurationStep, PendingPacks, SessionsById, duplicate_login_reason};
+use crate::session_state::{
+    ConfigurationStep, PendingPacks, SessionsById, duplicate_login_reason, offer_pack,
+    report_not_offered,
+};
 use bevy_app::{App, AppExit, Plugin, Update};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::EntityEvent;
@@ -18,10 +21,10 @@ use bevy_ecs::world::{EntityWorldMut, World};
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
-use mcrs_minecraft_engine_bus::{DisconnectCause, PacketPayload, to};
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{
-    NotOffered, OfferResourcePacks, ResourcePackAnswered, ResourcePackNotOffered, ResourcePackOffer,
+    NotOffered, OfferResourcePacks, ResourcePackAnswered, ResourcePackOffer,
 };
 use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, EntryHolds, NetworkSet, PreGame, PreGamePass, ServerSideConnection,
@@ -30,7 +33,7 @@ use mcrs_minecraft_engine_connection::{
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks};
-use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
+use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::common::Brand;
@@ -40,16 +43,14 @@ use mcrs_minecraft_protocol::configuration::{
     ClientboundCustomPayload, ClientboundFinishConfiguration,
 };
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundResourcePackPush, ServerboundFinishConfiguration, ServerboundResourcePack,
-    ServerboundSelectKnownPacks,
+    ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
 };
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
+    ServerboundFinishConfiguration, ServerboundResourcePack, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{ConnectionState, Encode, WritePacket};
-use mcrs_minecraft_protocol_clientbound::clientbound;
+use mcrs_minecraft_protocol::{ConnectionState, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
@@ -257,19 +258,6 @@ fn send_registries(
     }
 }
 
-pub trait ResourcePackCommandsExt {
-    fn offer_resource_pack(&mut self, pack: ResourcePackPush) -> &mut Self;
-}
-
-impl ResourcePackCommandsExt for EntityCommands<'_> {
-    fn offer_resource_pack(&mut self, pack: ResourcePackPush) -> &mut Self {
-        self.queue_silenced(move |connection: EntityWorldMut| {
-            let entity = connection.id();
-            offer_pack(connection.into_world_mut(), entity, pack);
-        })
-    }
-}
-
 fn start_resource_pack_step(mut connection: EntityCommands) {
     connection.queue_silenced(|mut connection: EntityWorldMut| {
         connection.insert(ConfigurationStep::ResourcePacks(PendingPacks::default()));
@@ -326,57 +314,6 @@ fn in_send_order(mut offers: Vec<ResourcePackOffer>) -> (Vec<ResourcePackPush>, 
         packs.push(pack);
     }
     (packs, repeated)
-}
-
-fn offer_pack(world: &mut World, connection: Entity, pack: ResourcePackPush) {
-    let id = pack.id;
-    if let Err(error) = pack.encode(&mut Vec::new()) {
-        tracing::warn!(%id, "a resource pack does not encode: {error}");
-        report_not_offered(world, connection, id, NotOffered::Invalid);
-        return;
-    }
-    if let Some(mut step) = world.get_mut::<ConfigurationStep>(connection)
-        && let ConfigurationStep::ResourcePacks(pending) = &mut *step
-    {
-        pending.push(id);
-        if let Some(mut con) = world.get_mut::<ServerSideConnection>(connection) {
-            con.raw
-                .writer(&mut ConnectionBuffers::default())
-                .write_packet(&ClientboundResourcePackPush(pack));
-            con.raw.send_written();
-        }
-        return;
-    }
-    let push = PacketPayload::ResourcePackPush(clientbound::ClientboundResourcePackPush(pack));
-    match session_in_game(world, connection) {
-        Some(session) => {
-            world.write_message(to(session, push));
-        }
-        None => report_not_offered(world, connection, id, NotOffered::NoOpenStep),
-    }
-}
-
-fn session_in_game(world: &World, connection: Entity) -> Option<PlayerSession> {
-    if world.get::<ConnectionState>(connection) != Some(&ConnectionState::Game) {
-        return None;
-    }
-    let &HostAnchorRef(anchor) = world.get(connection)?;
-    world.get::<SessionPlacement>(anchor)?.place().attached()?;
-    let &Session(session) = world.get(anchor)?;
-    Some(session)
-}
-
-fn report_not_offered(world: &mut World, connection: Entity, id: Uuid, reason: NotOffered) {
-    if world.get_entity(connection).is_err() {
-        return;
-    }
-    tracing::warn!(%id, ?reason, "a resource pack was not offered");
-    world.trigger(ResourcePackNotOffered {
-        entity: connection,
-        id,
-        reason,
-    });
-    world.flush();
 }
 
 fn on_configuration_answer(
