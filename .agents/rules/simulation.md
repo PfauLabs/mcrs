@@ -65,6 +65,10 @@ detection set to error.
   broadcast: a player can take the column between the two, and then keeps the old block.
 - **A method of the message type decides who gets the message.** `ColumnAudience::reaches` is that
   method for a column change. The edge and the tests call it. A test does not restate the rule.
+- **A wait is not a failure.** Work that waits for another column stays wanted. Drop it only when
+  its last viewer leaves or when it can never arrive.
+- **A stand-in value is not data.** Do not write to the disk a value that comes from a stand-in,
+  such as light beside a column of air.
 
 ## Packets and hits
 
