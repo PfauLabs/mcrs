@@ -1,4 +1,4 @@
-# RFD 71: Projectiles
+# RFD 77: Projectiles
 
 - Authors: dsudomoin
 - State: discussion

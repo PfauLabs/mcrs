@@ -23,7 +23,6 @@ mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
