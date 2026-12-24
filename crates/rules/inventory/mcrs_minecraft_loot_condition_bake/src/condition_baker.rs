@@ -1,3 +1,5 @@
+use core::borrow::Borrow;
+use core::fmt;
 use core::mem;
 use core::num::NonZeroI64;
 
@@ -135,14 +137,17 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    pub fn condition(&mut self, file: &ConditionFile) -> Reported<Condition> {
+    pub fn condition<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        file: &ConditionFile<K>,
+    ) -> Reported<Condition> {
         let test = self.test(file);
         self.finish(test)
     }
 
-    pub fn validate(
+    pub fn validate<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
-        file: &ConditionFile,
+        file: &ConditionFile<K>,
         key_set: ContextKeySet,
     ) -> Result<(), ConditionRejection> {
         let Reported { value, report } = self.condition(file);
@@ -155,9 +160,12 @@ impl<'a> ConditionBaker<'a> {
             .map_err(ConditionRejection::NotAllowed)
     }
 
-    fn test(&mut self, file: &ConditionFile) -> Condition {
+    fn test<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        file: &ConditionFile<K>,
+    ) -> Condition {
         match &*file.0 {
-            ConditionShape::Key(key) => self.predicate(key),
+            ConditionShape::Key(key) => self.predicate(key.borrow()),
             ConditionShape::Inverted { term } => Condition::Inverted(Box::new(self.test(term))),
             ConditionShape::AnyOf { terms } => {
                 self.terms(terms).map_or(Condition::Never, Condition::AnyOf)
@@ -246,11 +254,14 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn terms(&mut self, terms: &SetFile<ConditionFile>) -> Option<Box<[Condition]>> {
+    fn terms<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        terms: &SetFile<ConditionFile<K>, K>,
+    ) -> Option<Box<[Condition]>> {
         match terms {
             SetFile::Tag(tag) => {
                 let members =
-                    self.tag_members::<LootCondition>(tag, ConditionProblem::UnknownPredicate)?;
+                    self.tag_members::<LootCondition, K>(tag, ConditionProblem::UnknownPredicate)?;
                 Some(members.into_iter().map(|key| self.predicate(key)).collect())
             }
             SetFile::List(terms) => Some(terms.0.iter().map(|term| self.test(term)).collect()),
@@ -406,10 +417,10 @@ impl<'a> ConditionBaker<'a> {
         }))
     }
 
-    fn entity_scores(
+    fn entity_scores<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
         entity: EntityTarget,
-        scores: &KeyedFile<String, RangeFile<IntProviderFile>>,
+        scores: &KeyedFile<String, RangeFile<IntProviderFile<K>>>,
     ) -> Condition {
         Condition::EntityScores {
             target: context_param(entity),
@@ -438,11 +449,11 @@ impl<'a> ConditionBaker<'a> {
         Some(Condition::DamageSourceProperties(Some(Box::new(baked))))
     }
 
-    fn time_check(
+    fn time_check<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
         clock: &ResourceLocationBuf,
         period: Option<NonZeroI64>,
-        value: &RangeFile<IntProviderFile>,
+        value: &RangeFile<IntProviderFile<K>>,
     ) -> Condition {
         let id = self.lookup::<WorldClock>(clock.as_location());
         if id.is_none() {
@@ -457,10 +468,10 @@ impl<'a> ConditionBaker<'a> {
         }))
     }
 
-    fn int_value_check(
+    fn int_value_check<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
-        value: &IntProviderFile,
-        test: &RangeFile<IntProviderFile>,
+        value: &IntProviderFile<K>,
+        test: &RangeFile<IntProviderFile<K>>,
     ) -> Condition {
         Condition::IntValueCheck(Box::new(ValueCheck {
             value: self.condition_int("value", value),
@@ -468,10 +479,10 @@ impl<'a> ConditionBaker<'a> {
         }))
     }
 
-    fn float_value_check(
+    fn float_value_check<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
-        value: &FloatProviderFile,
-        test: &RangeFile<FloatProviderFile>,
+        value: &FloatProviderFile<K>,
+        test: &RangeFile<FloatProviderFile<K>>,
     ) -> Condition {
         Condition::FloatValueCheck(Box::new(ValueCheck {
             value: self.condition_float("value", value),
@@ -479,10 +490,10 @@ impl<'a> ConditionBaker<'a> {
         }))
     }
 
-    fn int_range(
+    fn int_range<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
         part: &str,
-        range: &RangeFile<IntProviderFile>,
+        range: &RangeFile<IntProviderFile<K>>,
     ) -> NumberRange<IntProvider> {
         match range {
             RangeFile::Point(point) => NumberRange::Point(self.condition_int(part, point)),
@@ -497,10 +508,10 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn float_range(
+    fn float_range<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
         part: &str,
-        range: &RangeFile<FloatProviderFile>,
+        range: &RangeFile<FloatProviderFile<K>>,
     ) -> NumberRange<FloatProvider> {
         match range {
             RangeFile::Point(point) => NumberRange::Point(self.condition_float(part, point)),
@@ -525,14 +536,22 @@ impl<'a> ConditionBaker<'a> {
         self.finish(node)
     }
 
-    fn condition_int(&mut self, part: &str, file: &IntProviderFile) -> IntProvider {
+    fn condition_int<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        part: &str,
+        file: &IntProviderFile<K>,
+    ) -> IntProvider {
         match self.scope {
             ProviderScope::Inside => *self.int_at(part, file),
             ProviderScope::Outside => self.in_scope(|baker| baker.int_node(file)),
         }
     }
 
-    fn condition_float(&mut self, part: &str, file: &FloatProviderFile) -> FloatProvider {
+    fn condition_float<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        part: &str,
+        file: &FloatProviderFile<K>,
+    ) -> FloatProvider {
         match self.scope {
             ProviderScope::Inside => *self.float_at(part, file),
             ProviderScope::Outside => self.in_scope(|baker| baker.float_node(file)),
@@ -546,18 +565,24 @@ impl<'a> ConditionBaker<'a> {
         baked
     }
 
-    fn int_node(&mut self, file: &IntProviderFile) -> IntProvider {
+    fn int_node<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        file: &IntProviderFile<K>,
+    ) -> IntProvider {
         match &file.0 {
             ProviderForm::Constant(value) => IntProvider::Constant(value.0),
-            ProviderForm::Key(key) => self.named_int(key),
+            ProviderForm::Key(key) => self.named_int(key.borrow()),
             ProviderForm::Inline(typed) => self.typed_int(typed),
         }
     }
 
-    fn float_node(&mut self, file: &FloatProviderFile) -> FloatProvider {
+    fn float_node<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        file: &FloatProviderFile<K>,
+    ) -> FloatProvider {
         match &file.0 {
             ProviderForm::Constant(value) => FloatProvider::Constant(*value),
-            ProviderForm::Key(key) => self.named_float(key),
+            ProviderForm::Key(key) => self.named_float(key.borrow()),
             ProviderForm::Inline(typed) => self.typed_float(typed),
         }
     }
@@ -578,35 +603,47 @@ impl<'a> ConditionBaker<'a> {
         .unwrap_or(FloatProvider::Fault)
     }
 
-    fn int_at(&mut self, part: &str, file: &IntProviderFile) -> Box<IntProvider> {
+    fn int_at<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        part: &str,
+        file: &IntProviderFile<K>,
+    ) -> Box<IntProvider> {
         Box::new(match &file.0 {
-            ProviderForm::Key(key) => self.named_int(key),
+            ProviderForm::Key(key) => self.named_int(key.borrow()),
             ProviderForm::Constant(_) | ProviderForm::Inline(_) => self
                 .step(part, |baker| baker.int_node(file))
                 .unwrap_or(IntProvider::Fault),
         })
     }
 
-    fn float_at(&mut self, part: &str, file: &FloatProviderFile) -> Box<FloatProvider> {
+    fn float_at<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        part: &str,
+        file: &FloatProviderFile<K>,
+    ) -> Box<FloatProvider> {
         Box::new(match &file.0 {
-            ProviderForm::Key(key) => self.named_float(key),
+            ProviderForm::Key(key) => self.named_float(key.borrow()),
             ProviderForm::Constant(_) | ProviderForm::Inline(_) => self
                 .step(part, |baker| baker.float_node(file))
                 .unwrap_or(FloatProvider::Fault),
         })
     }
 
-    fn int_or_zero(&mut self, part: &str, file: Option<&IntProviderFile>) -> Box<IntProvider> {
+    fn int_or_zero<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        part: &str,
+        file: Option<&IntProviderFile<K>>,
+    ) -> Box<IntProvider> {
         file.map_or_else(
             || Box::new(IntProvider::Constant(0)),
             |file| self.int_at(part, file),
         )
     }
 
-    fn float_or_zero(
+    fn float_or_zero<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
         part: &str,
-        file: Option<&FloatProviderFile>,
+        file: Option<&FloatProviderFile<K>>,
     ) -> Box<FloatProvider> {
         file.map_or_else(
             || Box::new(FloatProvider::Constant(0.0)),
@@ -614,7 +651,10 @@ impl<'a> ConditionBaker<'a> {
         )
     }
 
-    fn typed_int(&mut self, typed: &TypedInt) -> IntProvider {
+    fn typed_int<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        typed: &TypedInt<K>,
+    ) -> IntProvider {
         let binary = |baker: &mut Self, op, left, right| {
             IntProvider::Binary(op, baker.int_at("left", left), baker.int_at("right", right))
         };
@@ -685,7 +725,10 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn typed_float(&mut self, typed: &TypedFloat) -> FloatProvider {
+    fn typed_float<K: Borrow<ResourceLocationBuf> + fmt::Display>(
+        &mut self,
+        typed: &TypedFloat<K>,
+    ) -> FloatProvider {
         let unary =
             |baker: &mut Self, op, input| FloatProvider::Unary(op, baker.float_at("input", input));
         let binary = |baker: &mut Self, op, left, right| {
@@ -760,9 +803,9 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn cases<P, N>(
+    fn cases<P, N, K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
-        cases: &[DispatchCaseFile<P>],
+        cases: &[DispatchCaseFile<P, K>],
         bake: fn(&mut Self, &str, &P) -> Box<N>,
     ) -> Box<[DispatchCase<N>]> {
         cases
@@ -790,14 +833,14 @@ impl<'a> ConditionBaker<'a> {
             .collect()
     }
 
-    fn int_aggregate(
+    fn int_aggregate<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
         op: IntAggregate,
-        inputs: &SetFile<IntProviderFile>,
+        inputs: &SetFile<IntProviderFile<K>, K>,
     ) -> IntProvider {
         let inputs = match inputs {
             SetFile::Tag(tag) => self
-                .tag_members::<ContextIntProvider>(tag, ConditionProblem::UnknownProvider)
+                .tag_members::<ContextIntProvider, K>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_int(key)).collect()),
             SetFile::List(list) => Some(
                 list.0
@@ -813,14 +856,14 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn float_aggregate(
+    fn float_aggregate<K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
         op: FloatAggregate,
-        inputs: &SetFile<FloatProviderFile>,
+        inputs: &SetFile<FloatProviderFile<K>, K>,
     ) -> FloatProvider {
         let inputs = match inputs {
             SetFile::Tag(tag) => self
-                .tag_members::<ContextFloatProvider>(tag, ConditionProblem::UnknownProvider)
+                .tag_members::<ContextFloatProvider, K>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_float(key)).collect()),
             SetFile::List(list) => Some(
                 list.0
@@ -847,15 +890,15 @@ impl<'a> ConditionBaker<'a> {
         Some(inputs)
     }
 
-    fn tag_members<R: Registered>(
+    fn tag_members<R: Registered, K: Borrow<ResourceLocationBuf> + fmt::Display>(
         &mut self,
-        tag: &TagName,
+        tag: &TagName<K>,
         unknown: fn(String) -> ConditionProblem,
     ) -> Option<Vec<&'a ResourceLocationBuf>> {
         let registries = self.registries;
         let members = registries.tags::<R>().and_then(|tags| {
             let names = registries.entries::<R>()?;
-            let members = tags.members(tags.id(TagKey::new(tag.0.as_location()))?);
+            let members = tags.members(tags.id(TagKey::new(tag.0.borrow().as_location()))?);
             members.map(|id| names.name(id)).collect::<Option<Vec<_>>>()
         });
         if members.is_none() {
