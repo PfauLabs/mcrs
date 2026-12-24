@@ -94,8 +94,7 @@ assigns each rule to one layer.
 - `black_box_confirmed`: shown by a captured result. In this document, only rules of
   `teleport-confirmation.md` have this label, and this document cites them.
 - `source_suggested_black_box_confirmed`: taken from the reference implementation, and consistent
-  with a recording that the rule cites by path. An experiment in the repository can replace the
-  recording.
+  with a recording that the rule cites by path.
 - `documentation`: stated by the public documentation of the protocol on the community wiki
   (minecraft.wiki, the pages "Java Edition protocol/Packets" and "Java Edition protocol/FAQ").
 - `design`: a rule of this server's own design. It does not state vanilla behaviour, and a vanilla
@@ -463,8 +462,9 @@ the range from −180 to 180 degrees. When the server sets the rotation of the p
 pitch to the range from −90 to 90. Thus a pitch of 120 gives 90, and a pitch of 200 gives −90. A
 pitch out of this range does not disconnect the client.
 
-See experiment E8. The experiment "Accept of 26.3" of `translation-776.md`, section 0.3, confirms
-the rotation.
+See experiment E8. The section `accept-777` of the recording
+`tools/vanilla-server/experiments/translation-776/recordings/teleport-confirmation.txt` confirms
+the rotation. `translation-776.md`, section 0.3, gives its experiment, "Accept of 26.3".
 
 **MVC-VAN-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). When the
 server gets a second position packet before a `client_tick_end`, it disconnects the client with the
@@ -477,8 +477,10 @@ count again. An accept is not a position packet. The rule applies also in these 
 - the player sees the end credits.
 
 The rule is new in 26.3: a 26.2 server applies each of the two packets. See experiment E9. The
-experiments "Two positions" and "Accept of 26.3" of `translation-776.md`, section 0.3, confirm this
-rule, but not the state of the end credits.
+sections `two-positions-*` and `accept-777` of the recording
+`tools/vanilla-server/experiments/translation-776/recordings/teleport-confirmation.txt` confirm
+this rule, but not the state of the end credits. `translation-776.md`, section 0.3, gives the
+experiments.
 
 **MVC-VAN-004** (`source_suggested`, semantic, confidence: medium). The server ignores a move packet
 until the client has loaded. BRK-REQ-005 states when the client has loaded.

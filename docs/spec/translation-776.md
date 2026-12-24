@@ -144,6 +144,9 @@ scripts are in `tools/vanilla-server/experiments/translation-776/` and in
 - **Teleport out of a boat:** run `run.sh` for 26.3 with `commands-ride-teleport.txt`,
   `actions-ride-teleport-777.txt` and `BOT_SECONDS=14`. The bot moves a boat 8 blocks, and the
   console then teleports the bot by a relative position.
+- **Recording:** `tools/vanilla-server/experiments/translation-776/recordings/teleport-confirmation.txt`
+  holds the result of each run of "Confirmation", "Accept of 26.3", "Two positions" and "Teleport out
+  of a boat", one section for each run.
 - **Attack strength:** run `run.sh` for each release with `commands-strength.txt` and
   `actions-strength-776.txt` or `actions-strength-777.txt`. The bot hits a pig with the hand. Two
   seconds later, it swings the arm and hits the pig again one tick after the swing.
