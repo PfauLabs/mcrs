@@ -4,6 +4,7 @@
 )]
 
 use std::net::SocketAddr;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,7 +23,9 @@ use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::configuration::ServerBrand;
-use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_login::login::{
+    JoinLimits, JoinRate, LoginSettings, NetworkCompressionThreshold,
+};
 use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
@@ -243,6 +246,24 @@ fn login_settings(settings: &ServerSettings) -> LoginSettings {
     }
 }
 
+fn join_limits(settings: &ServerSettings) -> JoinLimits {
+    let defaults = JoinLimits::default();
+    JoinLimits {
+        max_players: settings.max_players.unwrap_or(defaults.max_players),
+        per_ip: settings
+            .max_players_per_ip
+            .map_or(defaults.per_ip, |setting| {
+                setting.limit().map(NonZeroU32::get)
+            }),
+        join_rate: settings.join_rate.map_or(defaults.join_rate, |setting| {
+            setting.limit().map(|rate| JoinRate {
+                capacity: rate.at_once.get(),
+                period: Duration::from_secs(u64::from(rate.seconds_for_one.get())),
+            })
+        }),
+    }
+}
+
 fn login_mode(setting: &LoginModeSetting) -> Result<LoginMode, String> {
     Ok(match setting {
         LoginModeSetting::Online => LoginMode::Online,
@@ -291,6 +312,7 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         ),
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
+        join_limits: join_limits(settings),
         enable_status: settings.enable_status,
         login_mode: login_mode(&settings.login_mode)?,
         login: login_settings(settings),
