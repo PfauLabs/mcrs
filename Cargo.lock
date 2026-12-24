@@ -10691,7 +10691,6 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_wire",
  "mcrs_voxel",
- "uuid",
 ]
 
 [[package]]
