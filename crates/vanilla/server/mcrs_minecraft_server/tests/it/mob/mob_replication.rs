@@ -36,7 +36,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
-use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_field::position_delta;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
@@ -442,20 +442,40 @@ fn trk_data_005_the_entries_of_a_falling_mob_reach_its_viewer_and_a_later_one() 
     spawned.extend(server.ticks(operator, 1));
     let pig = mob_entities(&mut server).remove(0);
     let id = pig.id.0 as i32;
-    assert_eq!(entry_indices(spawned, id), [[2, 9]], "the spawn bundle");
+    let named = |name| MetadataEntry {
+        index: 2,
+        value: MetaDataValue::OptionalText(Some(Text::text(name))),
+    };
+    let glows = MetadataEntry {
+        index: 0,
+        value: MetaDataValue::Byte(0x40),
+    };
+    let health = MetadataEntry {
+        index: 9,
+        value: MetaDataValue::Float(10.0),
+    };
+    assert_eq!(
+        entity_data(spawned, id),
+        [[named("Bob"), health.clone()]],
+        "the spawn bundle"
+    );
 
     server
         .world()
         .entity_mut(pig.entity)
         .insert((CustomName(Some(Text::text("Ann"))), Glowing(true)));
     let changed = server.ticks(operator, 3);
-    assert_eq!(entry_indices(changed, id), [[0, 2]], "the change, once");
+    assert_eq!(
+        entity_data(changed, id),
+        [[glows.clone(), named("Ann")]],
+        "the change, once"
+    );
 
     let (watcher, mut later) = server.join(WATCHER, "watcher");
     later.extend(server.ticks(watcher, 5));
     assert_eq!(
-        entry_indices(later, id),
-        [[0, 2, 9]],
+        entity_data(later, id),
+        [[glows, named("Ann"), health]],
         "the spawn bundle of the later viewer"
     );
     assert!(
@@ -464,16 +484,25 @@ fn trk_data_005_the_entries_of_a_falling_mob_reach_its_viewer_and_a_later_one() 
     );
 }
 
-fn entry_indices(payloads: Vec<PacketPayload>, id: i32) -> Vec<Vec<u8>> {
-    let mut indices = Vec::new();
+fn entity_data(payloads: Vec<PacketPayload>, id: i32) -> Vec<Vec<MetadataEntry<'static>>> {
+    let owned = |entry: MetadataEntry<'_>| MetadataEntry {
+        index: entry.index,
+        value: match entry.value {
+            MetaDataValue::Byte(value) => MetaDataValue::Byte(value),
+            MetaDataValue::Float(value) => MetaDataValue::Float(value),
+            MetaDataValue::OptionalText(value) => MetaDataValue::OptionalText(value),
+            other => panic!("an entry that the test does not set: {other:?}"),
+        },
+    };
+    let mut packets = Vec::new();
     PacketViewer::new().receive(payloads, |packet| {
         if let ClientboundGamePacket::ClientboundSetEntityData(data) = packet
             && data.entity_id.0 == id
         {
-            indices.push(data.metadata.0.iter().map(|entry| entry.index).collect());
+            packets.push(data.metadata.0.into_iter().map(owned).collect());
         }
     });
-    indices
+    packets
 }
 
 fn translated(message: &Text<Named>) -> (String, Vec<String>) {
