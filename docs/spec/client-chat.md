@@ -642,8 +642,9 @@ rest: each case of `chat` in the experiment has valid last seen fields. Kind: wi
 agreement for the window. Confidence: high. Experiment: the record of CHAT-CHK-001, the cases
 `offset-one`, `offset-negative`, `ack-bit-0`, `ack-bit-19`, `ack-bit-20`, `ack-offset-zero`,
 `ack-offset-one` and `checksum-two`. A pending entry needs a signed `player_chat` on the
-connection. The raw client has no key that the services signed for its UUID. Thus it cannot make
-a session that passes CHAT-SES-002, step 4.
+connection. The raw client of CHAT-CHK-001 sends no `chat_session_update`. The experiment 2 of
+CHAT-SES-004 gives the server its own services keys. A raw client can thus make a session that
+passes CHAT-SES-002, step 4. No run sends a signed message in such a session.
 
 ### CHAT-CHK-003: Order of the checks of `chat` and `chat_command_signed`
 
@@ -708,8 +709,8 @@ disconnect reasons and the error messages; unspecified for the edge case. Confid
 Experiment: the record of CHAT-CHK-001, the cases `chat`, `chat-signature-junk`,
 `chat-hidden` and `command-hidden`. With the chat visibility "Hidden", a `chat` gives the red
 `chat.disabled.options`, and a `chat_command_signed` with `say` runs. A `chat` with 256 bytes in
-the signature field gives a `player_chat` with no signature. The raw client cannot make a chat
-session (CHAT-CHK-002).
+the signature field gives a `player_chat` with no signature. The raw client of
+CHAT-CHK-001 makes no chat session (CHAT-CHK-002).
 
 ### CHAT-CHK-004: The check of one message
 
@@ -1553,6 +1554,9 @@ agrees with the reference.
 - The broadcast of a `chat` on the server, with its chat type and its spam limit, has no rule.
   CHAT-CHK-003 states the checks before the broadcast.
 - CHAT-RECV-011: no run of the game shows the toast and its count for a connection.
-- CHAT-SES-001 for `player_info_update`, CHAT-SES-003 to CHAT-SES-006, CHAT-SEND-006, CHAT-CHK-004 with a chat session, and
-  CHAT-RECV-007 to CHAT-RECV-010 need a recorded session with signed-in accounts.
+- CHAT-SES-001 for `player_info_update`, CHAT-SES-003 to CHAT-SES-006, CHAT-SEND-006 and CHAT-RECV-007 to
+  CHAT-RECV-010 need a recorded session with signed-in accounts.
+- CHAT-CHK-004 with a chat session: no run sends a signed message. Experiment: extend the
+  experiment 2 of CHAT-SES-004. Sign each message with the profile key of the case `as-specified`.
+  This experiment needs no account.
 - CHAT-SES-004: the retry times after a failed request for the services keys are not known.
