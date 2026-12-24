@@ -5,7 +5,7 @@ of a file. A bot or a vanilla client joins the server and the session is recorde
 
 ## Usage
 
-    MINECRAFT_EULA=true run.sh RELEASE COMMANDS OUT_DIR [ACTIONS] [--known-packs] [--no-accept]
+    MINECRAFT_EULA=true run.sh RELEASE COMMANDS OUT_DIR [ACTIONS] [--known-packs] [--no-accept] [--confirm=MODE]
 
 - `MINECRAFT_EULA=true` is required. The script stops without it.
 - `RELEASE`: `1.21.4` (protocol 769), `1.21.5` (protocol 770), `1.21.6` (protocol 771), `1.21.7` or `1.21.8` (protocol 772), `1.21.9` or `1.21.10` (protocol 773), `1.21.11`
@@ -18,6 +18,8 @@ of a file. A bot or a vanilla client joins the server and the session is recorde
 - `--known-packs`: an optional flag. The bot answers `select_known_packs` with the packs of the server.
 - `--no-accept`: an optional flag. The bot sends no `accept_code_of_conduct`, and stops after
   `BOT_SECONDS` when it never reaches the play state.
+- `--confirm=MODE`: an optional flag for protocol 776 or older. It gives the answer of the bot to each
+  `player_position`. `bot.py` lists the modes.
 
 The bot of `bot.py` stays for the time of `BOT_SECONDS`.
 The bot declines each `resource_pack_push` of CONFIGURATION, so the server ends CONFIGURATION.

@@ -124,6 +124,10 @@ scripts are in `tools/vanilla-server/experiments/translation-776/` and in
 - **Player actions:** run `run.sh` for each release with `commands-actions.txt`,
   `actions-actions-776.txt` or `actions-actions-777.txt`, and `OBSERVER=30`. The bot drops one
   item, swaps its hands, drops a stack, and starts and stops a dig.
+- **Confirmation:** run `run.sh` for 26.2 with `commands-confirmation.txt`,
+  `actions-confirmation.txt` and `BOT_SECONDS=10`, one time for each mode of `--confirm`. The mode
+  gives the answer of the bot to each teleport. The console teleports the bot, and the bot then
+  sends one probe move. The console reads the position of the bot.
 - **Attack strength:** run `run.sh` for each release with `commands-strength.txt` and
   `actions-strength-776.txt` or `actions-strength-777.txt`. The bot hits a pig with the hand. Two
   seconds later, it swings the arm and hits the pig again one tick after the swing.
@@ -1847,9 +1851,14 @@ medium.
   `move_player_pos_rot`. It drops that move.
 - **Packets between:** each other packet that comes before that `move_player_pos_rot` goes through
   as usual, and the id stays. This includes the other move packets. The teleport is still pending
-  on the server, so each rule for a pending teleport applies to these packets. The server does not
-  apply the position of a move (`teleport-confirmation.md`, TP-CONFIRM-MOV-001). It refuses the
-  placement of a block (`block-placing.md`, PLC-TEL-001).
+  on the server, so these rules apply to them:
+  - The server does not apply the position of a move (`teleport-confirmation.md`,
+    TP-CONFIRM-MOV-001).
+  - A `move_vehicle` changes nothing (TP-CONFIRM-RID-006).
+  - A move packet can cause a resend (TP-CONFIRM-RES-006).
+  - The server refuses the placement of a block (`block-placing.md`, PLC-TEL-001).
+  - A second position packet in one client tick disconnects the client (`movement-checks.md`,
+    MVC-VAN-003).
 - **Second accept:** the up hop keeps one id. A second `accept_teleportation` before the
   `move_player_pos_rot` replaces the id. The up hop writes nothing for the first one, and adds 1 to
   `dropped` (TR777-GEN-005). The next `move_player_pos_rot` gives its position to the last id, also
@@ -1858,7 +1867,7 @@ medium.
   `move_player_pos_rot`. When this accept does not match (`movement-checks.md`, MVC-LAT-008), the
   server sends a correction. The second `move_player_pos_rot` goes through as a usual move. When
   the client sends one more position in the same client tick, the server disconnects the client
-  with the translation key `multiplayer.disconnect.invalid_player_movement`.
+  with the translation key `multiplayer.disconnect.invalid_player_movement` (MVC-VAN-003).
 - **No confirmation:** the teleport stays pending when the client never sends
   `move_player_pos_rot`, or when the last accept does not have the newest id. The server sends the
   teleport again as TP-CONFIRM-RES-006 states.
@@ -1877,19 +1886,20 @@ medium.
 - **Experiment:** in the client capture, the 26.2 client sends `move_player_pos_rot` as the next
   packet after each of 12 `accept_teleportation` packets, also in a boat. The 26.3 client sends
   `accept_teleportation` with the position and the rotation, and no move after it.
-- **Experiment, confirmation:** a scripted client joins a 26.2 server and sends a probe move at the
-  end of each case. After an accept with the newest id and no `move_player_pos_rot`, the server
-  applies the probe move. After no accept, or after an accept with an id that the server never sent,
-  the server does not apply it. After two accepts with the newest id, the server disconnects the
-  client with the translation key `multiplayer.disconnect.invalid_player_movement`.
+- **Experiment, confirmation:** the bot sends a probe move after a teleport. After an accept with
+  the newest id and no `move_player_pos_rot`, the server applies the probe move. After no accept, or
+  after an accept with an id that the server never sent, the server does not apply it. After
+  two accepts with the newest id, the server disconnects the client with the translation key
+  `multiplayer.disconnect.invalid_player_movement`.
 
 Provenance: `black_box_confirmed` (client capture) for the layouts and the order in the capture,
 `black_box_confirmed` (confirmation) for the behavior of the 26.2 server, `design` for the other
-statements. Reason: the 26.3 layout needs a position, and the 26.2 client sends it only in
+statements. Kind: wire. Confidence: high.
+
+Reason: the 26.3 layout needs a position, and the 26.2 client sends it only in
 `move_player_pos_rot`. The protocol lets a client send other packets between the two. A client
 accepts the teleports in the order in which it gets them. Thus the last accept is the one that can
-have the newest id. One id also joins two equal accepts, and a queue of ids does not. Kind: wire.
-Confidence: high.
+have the newest id. One id also joins two equal accepts, and a queue of ids does not.
 
 ### TR776-SB-003: Sign update
 

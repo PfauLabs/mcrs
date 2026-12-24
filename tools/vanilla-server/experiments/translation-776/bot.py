@@ -5,6 +5,7 @@ file and writes every packet of both directions to a file in the capture format 
 tools/mcrs_minecraft_client_recorder/README.md.
 
 usage: python3 -I bot.py PORT PROTOCOL PACKETS_JSON OUT_CAP NAME SECONDS [ACTIONS] [--known-packs]
+           [--confirm=move|accept|none|unknown|twice]
 
 PACKETS_JSON is assets/mcrs/protocol_translation/<protocol>/packets.json. Each line of ACTIONS is
 "<seconds after the login packet> <play packet name> <body as hex>". A word "@<n>" of the body
@@ -12,6 +13,11 @@ stands for the VarInt id of the last entity of the entity type id <n> that the c
 add_entity. With --known-packs the client
 says that it knows each pack that the server offers. Without it, the client knows no pack, and the
 server sends the full body of each registry entry.
+
+--confirm gives the answer to each player_position of protocol 776 or older. "move" is the default
+and the answer of the vanilla client: the accept, then move_player_pos_rot. "accept" sends the accept
+alone, "none" sends nothing, "unknown" sends an accept with an id that the server never sent, and
+"twice" sends the accept two times.
 """
 import json
 import socket
@@ -22,6 +28,13 @@ import uuid
 import zlib
 
 HANDSHAKE, LOGIN, CONFIGURATION, PLAY = 0, 2, 3, 4
+CONFIRMATIONS = {
+    "move": lambda tid: [tid],
+    "accept": lambda tid: [tid],
+    "none": lambda tid: [],
+    "unknown": lambda tid: [tid + 1000],
+    "twice": lambda tid: [tid, tid],
+}
 
 
 def varint(value):
@@ -56,11 +69,12 @@ def string(text):
 
 
 class Bot:
-    def __init__(self, port, protocol, packets, out, name, accept_code_of_conduct=True):
+    def __init__(self, port, protocol, packets, out, name, accept_code_of_conduct=True, confirm="move"):
         self.protocol = protocol
         self.packets = packets
         self.name = name
         self.accept_code_of_conduct = accept_code_of_conduct
+        self.confirm = confirm
         self.sock = socket.create_connection(("127.0.0.1", port))
         self.sock.settimeout(0.05)
         self.buffer = b""
@@ -168,8 +182,10 @@ class Bot:
                 if self.protocol >= 777:
                     self.send("accept_teleportation", varint(tid) + struct.pack(">dddff", x, y, z, yaw, pitch))
                 else:
-                    self.send("accept_teleportation", varint(tid))
-                    self.send("move_player_pos_rot", struct.pack(">dddffB", x, y, z, yaw, pitch, 1))
+                    for accepted in CONFIRMATIONS[self.confirm](tid):
+                        self.send("accept_teleportation", varint(accepted))
+                    if self.confirm == "move":
+                        self.send("move_player_pos_rot", struct.pack(">dddffB", x, y, z, yaw, pitch, 1))
                 if not self.loaded:
                     self.loaded = True
                     self.send("player_loaded")
@@ -210,6 +226,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     known_packs = "--known-packs" in sys.argv
     accept = "--no-accept" not in sys.argv
+    confirm = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--confirm=")), "move")
     port, protocol, packets, out, name, seconds = args[:6]
     actions = []
     if len(args) > 6:
@@ -218,7 +235,7 @@ def main():
             if line:
                 actions.append((float(line[0]), line[1], line[2:]))
         actions.sort(key=lambda a: a[0])
-    Bot(int(port), int(protocol), json.load(open(packets)), out, name, accept).run(float(seconds), actions, known_packs)
+    Bot(int(port), int(protocol), json.load(open(packets)), out, name, accept, confirm).run(float(seconds), actions, known_packs)
 
 
 if __name__ == "__main__":
