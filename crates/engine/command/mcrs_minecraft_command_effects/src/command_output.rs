@@ -1,5 +1,5 @@
 use crate::command_outbox::{CommandOutbox, deliver_outbox};
-use crate::effect_queue::{EffectQueue, apply_next};
+use crate::effect_queue::{EffectQueue, QueuedEffect};
 use crate::operator_broadcast::OperatorBroadcast;
 use bevy_ecs::prelude::{Commands, Res, ResMut};
 use bevy_ecs::system::SystemParam;
@@ -65,7 +65,7 @@ impl CommandOutput<'_> {
 
     pub fn effect<E: Send + Sync + 'static>(&mut self, queue: &mut EffectQueue<E>, effect: E) {
         queue.values.push_back(effect);
-        self.outbox.effects.push(apply_next::<E>);
+        self.outbox.effects.push(QueuedEffect::of::<E>());
     }
 }
 

@@ -15,9 +15,10 @@ use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::entity_data_index::{SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT};
 use mcrs_minecraft_replication::{PlayerData, PlayerEntries};
 
+use crate::replicated::Replicated;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
-use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
+use mcrs_minecraft_engine_shared::TileEvents;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct OwnPoseEntries(Option<PlayerEntries>);

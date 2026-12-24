@@ -6,6 +6,7 @@ mod record_write;
 mod region;
 mod region_error;
 mod region_layout;
+mod stored_record;
 mod unforced;
 
 pub use record_method::{MethodRecovery, RecordCompression, RecordMethod};
@@ -15,4 +16,5 @@ pub use record_write::{RegionRecord, SynchronousWrites, WrittenBatch};
 pub use region::{HeldHeader, REGION_SIDE, RegionFile};
 pub use region_error::{RegionError, RegionErrorKind};
 pub use region_layout::{SECTOR_BYTES, external_file_name};
+pub use stored_record::StoredRecord;
 pub use unforced::Unforced;

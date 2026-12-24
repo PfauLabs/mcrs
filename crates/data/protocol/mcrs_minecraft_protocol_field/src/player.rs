@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::{Decode, Encode};
+use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct PlayerSpawnInfo {
@@ -62,6 +63,14 @@ pub enum HumanoidArm {
 pub struct CommandArgumentSignature<'a> {
     pub argument_name: Bounded<&'a str, 16>,
     pub signature: &'a [u8; 256],
+}
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ChatSession<'a> {
+    pub session_id: Uuid,
+    pub expires_at: i64,
+    pub public_key: Bounded<&'a [u8], 512>,
+    pub key_signature: Bounded<&'a [u8], 4096>,
 }
 
 #[derive(Copy, Clone, Debug, Encode, Decode)]

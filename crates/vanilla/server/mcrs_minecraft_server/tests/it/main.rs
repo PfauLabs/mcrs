@@ -41,6 +41,7 @@ mod command {
     mod effect_command;
     mod environment_attribute_command;
     mod hostile_commands;
+    mod plugin_commands;
     mod teleport_commands;
     mod time_commands;
 }
@@ -83,9 +84,11 @@ mod player {
     mod item_use;
     mod own_attributes;
     mod player_attack;
+    mod player_list;
     mod player_pose;
     mod respawn;
     mod swing;
+    mod tab_list;
 }
 mod runtime {
     mod game_pause;
@@ -93,7 +96,6 @@ mod runtime {
     mod run_server_loop_exit;
     mod schedule_ambiguity;
     mod subapp_lifecycle;
-    mod thread_budget;
     mod tick_determinism;
     mod tick_freeze;
 }

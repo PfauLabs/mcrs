@@ -20,7 +20,9 @@ use mcrs_minecraft_save::{
     read_level_data_version, read_world_gen_settings, restore_level_dat_backup, write_level_dat,
     write_world_gen_settings,
 };
-use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake, bake_list};
+use mcrs_minecraft_world_preset::dimension::{
+    DimensionEntry, Dimensions, StructureGeneration, bake, bake_list,
+};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use tracing::info;
@@ -34,22 +36,30 @@ pub(crate) struct StartGameMode(pub GameMode);
 #[derive(Resource)]
 pub(crate) struct WorldPresetName(pub String);
 
+#[derive(Resource)]
+pub(crate) struct PluginStructures(pub StructureGeneration);
+
 pub(crate) fn bake_dimensions(
     mut commands: Commands,
     registries: Res<CurrentRegistries>,
     save: Option<Res<WorldSave>>,
     given: Option<Res<PluginDimensions>>,
-    preset: Res<WorldPresetName>,
+    (preset, plugin_structures): (Res<WorldPresetName>, Res<PluginStructures>),
     host: Option<Res<WorldHost>>,
     mut seed: ResMut<WorldSeed>,
     stated_mode: Option<Res<StartGameMode>>,
 ) {
     let stated_mode = stated_mode.map(|mode| mode.0);
+    let new_world = NewWorld {
+        dimensions: given.as_deref().map(|given| &given.0),
+        preset: &preset.0,
+        seed: seed.0.cast_signed(),
+        structures: plugin_structures.0,
+    };
     let baked = dimension_list(
         &registries,
         save.as_deref(),
-        given.as_deref(),
-        &preset.0,
+        &new_world,
         host.map(|host| host.id),
         &mut seed,
         stated_mode,
@@ -58,9 +68,10 @@ pub(crate) fn bake_dimensions(
         Ok(BakedWorld {
             source,
             list,
+            structures,
             level,
         }) => {
-            info!(%source, dimensions = list.len(), "dimension list");
+            info!(%source, dimensions = list.len(), ?structures, "dimension list");
             commands.insert_resource(
                 level
                     .as_ref()
@@ -77,7 +88,7 @@ pub(crate) fn bake_dimensions(
                     .map(|(key, entry)| (key.clone(), entry.dimension_type)),
             ));
             commands.insert_resource(DimensionGenerators(
-                list.into_iter().map(|(_, entry)| entry.generator).collect(),
+                list.into_iter().map(|(_, entry)| entry).collect(),
             ));
         }
         Err(error) => fail_start(commands.reborrow(), error),
@@ -87,33 +98,33 @@ pub(crate) fn bake_dimensions(
 struct BakedWorld {
     source: String,
     list: Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)>,
+    structures: StructureGeneration,
     level: Option<LevelDat>,
 }
 
 fn dimension_list(
     registries: &Registries,
     save: Option<&WorldSave>,
-    given: Option<&PluginDimensions>,
-    preset: &str,
+    new_world: &NewWorld,
     host: Option<Uuid>,
     seed: &mut WorldSeed,
     stated_mode: Option<GameMode>,
 ) -> Result<BakedWorld, WorldOpenError> {
-    let (saved, level) = match save {
+    let (saved, structures, level) = match save {
         Some(save) => {
-            let new_world = NewWorld {
-                dimensions: given.map(|given| &given.0),
-                preset,
-                seed: seed.0.cast_signed(),
-            };
-            let opened = open_world(&save.0, registries, &new_world, host, stated_mode)?;
+            let opened = open_world(&save.0, registries, new_world, host, stated_mode)?;
             seed.0 = opened.seed.cast_unsigned();
-            (Some(opened.dimensions), Some(opened.level))
+            (
+                Some(opened.dimensions),
+                opened.structures,
+                Some(opened.level),
+            )
         }
-        None => (None, None),
+        None => (None, new_world.structures, None),
     };
-    let (source, list) = if let Some(given) = given {
-        ("plugin".to_owned(), bake_list(&given.0, registries))
+    let preset = new_world.preset;
+    let (source, list) = if let Some(given) = new_world.dimensions {
+        ("plugin".to_owned(), bake_list(given, registries))
     } else if let Some(saved) = saved {
         ("save".to_owned(), bake(&saved, registries))
     } else {
@@ -122,10 +133,16 @@ fn dimension_list(
             bake(preset_dimensions(registries, preset)?, registries),
         )
     };
-    let list = list.map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
+    let mut list = list.map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
+    if structures == StructureGeneration::Off {
+        for (_, entry) in &mut list {
+            entry.structures = StructureGeneration::Off;
+        }
+    }
     Ok(BakedWorld {
         source,
         list,
+        structures,
         level,
     })
 }
@@ -150,11 +167,13 @@ struct NewWorld<'a> {
     dimensions: Option<&'a Dimensions>,
     preset: &'a str,
     seed: i64,
+    structures: StructureGeneration,
 }
 
 struct OpenedWorld {
     seed: i64,
     dimensions: Dimensions,
+    structures: StructureGeneration,
     level: LevelDat,
 }
 
@@ -185,7 +204,7 @@ fn open_world(
                 seed: new_world.seed,
                 dimensions,
                 bonus_chest: false,
-                generate_structures: true,
+                generate_structures: new_world.structures == StructureGeneration::On,
                 legacy_custom_options: None,
             };
             write_world_gen_settings(dir, &settings, registries)?;
@@ -209,6 +228,11 @@ fn open_world(
     Ok(OpenedWorld {
         seed: settings.seed,
         dimensions: settings.dimensions,
+        structures: if settings.generate_structures {
+            StructureGeneration::On
+        } else {
+            StructureGeneration::Off
+        },
         level,
     })
 }
@@ -258,6 +282,7 @@ mod tests {
             dimensions: None,
             preset: "normal",
             seed: 42,
+            structures: StructureGeneration::On,
         };
         open_world(dir, test_registries(), &new_world, None, None)
     }

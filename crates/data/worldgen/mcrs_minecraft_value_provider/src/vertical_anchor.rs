@@ -3,7 +3,7 @@ use mcrs_minecraft_codec::Validate;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(remote = "Self", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(remote = "Self", rename_all = "snake_case")]
 pub enum VerticalAnchor {
     Absolute(i32),
     AboveBottom(i32),

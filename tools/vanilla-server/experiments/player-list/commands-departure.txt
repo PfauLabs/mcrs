@@ -1,0 +1,3 @@
+gamerule respawn_radius 0
+setworldspawn 0 -60 0
+JOIN

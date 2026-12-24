@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_block::DimensionBlockRules;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
+use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
@@ -109,6 +110,9 @@ pub fn wait_for_steps(app: &mut App, label: Entity) {
 }
 
 pub fn lockstep_tick(app: &mut App, label: Entity) -> Vec<OutboundPlayerPacket> {
+    for world in cell_worlds(app, label) {
+        world.insert_resource(LandingPace::default());
+    }
     let packets = crate::host_app::tick(app);
     wait_for_steps(app, label);
     packets

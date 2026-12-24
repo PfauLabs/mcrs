@@ -286,7 +286,7 @@ fn switch_generation(
         return;
     }
     let dimension = request.dimension.as_str();
-    error!(
+    warn!(
         dimension,
         "no generator claims this dimension; a column that is not saved is air"
     );
@@ -368,8 +368,10 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<JoinPrepared>();
     sub_app.add_message::<InboundPlayerSpawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerDespawn>();
+    sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerLeft>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerReleased>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerPacket>();
+    sub_app.add_message::<mcrs_minecraft_engine_tab_list::OutboundTabPlayer>();
     sub_app.add_message::<mcrs_minecraft_engine_player_flow::PlayerTransfer>();
     sub_app.add_message::<mcrs_minecraft_engine_entity::ChangeDimensionRequest>();
     sub_app.add_message::<OrderedPlayer>();
@@ -515,6 +517,9 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .cloned()
             .unwrap_or_default(),
     );
+    if let Some(keys) = host.get_resource::<mcrs_minecraft_profile_key::ServicesKeys>() {
+        sub_app.insert_resource(keys.clone());
+    }
     if let Some(pace) = host.get_resource::<mcrs_minecraft_engine_tick::TickPace>() {
         sub_app.insert_resource(pace.state());
     }

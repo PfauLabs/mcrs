@@ -36,12 +36,6 @@ impl HoldSet {
         self.by_subject.get(&subject).map_or(&[], |holders| holders)
     }
 
-    pub(crate) fn contains(&self, viewer: ViewerId, subject: EntityId) -> bool {
-        self.by_viewer
-            .get(&viewer)
-            .is_some_and(|subjects| subjects.contains(&subject))
-    }
-
     pub(crate) fn held(&self) -> impl Iterator<Item = (EntityId, &[ViewerId])> {
         self.by_subject
             .iter()

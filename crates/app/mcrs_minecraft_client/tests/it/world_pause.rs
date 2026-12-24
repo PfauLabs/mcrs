@@ -5,7 +5,7 @@ use bevy::input::InputPlugin;
 use bevy::prelude::*;
 use bevy::time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_minecraft_client_connection::LeaveRequest;
-use mcrs_minecraft_client_local_server::test_support::update_until;
+use mcrs_minecraft_client_local_server::test_support::{offline_server, update_until};
 use mcrs_minecraft_client_local_world::LocalServerStopped;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world_time::LocalWorldPause;
@@ -49,6 +49,7 @@ impl Sides {
 }
 
 fn watch_server(server: &mut App) {
+    offline_server(server);
     server.add_systems(FixedLast, (mirror_game_time, count_server_tick));
 }
 

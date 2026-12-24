@@ -16,7 +16,6 @@ fn non_negative_ticks<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> 
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct FullTimeMarker {
     #[serde(deserialize_with = "non_negative_ticks")]
     ticks: u32,

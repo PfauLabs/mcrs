@@ -61,7 +61,10 @@ impl LatticePlanes {
     }
 
     pub(crate) fn holds_corner(&self, col: ColumnPos) -> bool {
-        self.get(plane_key(col.x * 16, col.z * 16)).is_some()
+        let (Some(x), Some(z)) = (col.x.checked_mul(16), col.z.checked_mul(16)) else {
+            return false;
+        };
+        self.get(plane_key(x, z)).is_some()
     }
 
     fn held(&self, volume: &SampleGrid, borrowed: &[(i32, i32)]) -> Option<usize> {

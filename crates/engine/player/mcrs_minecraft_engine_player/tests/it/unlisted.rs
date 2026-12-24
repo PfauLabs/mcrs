@@ -1,5 +1,6 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Messages;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
@@ -9,11 +10,16 @@ use mcrs_minecraft_engine_player::{PlayerRespawned, PlayerTrackerPlugin};
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
-    HiddenPlayer, InboundPlayerDespawn, TileEvents, UnlistedPlayer,
+    GameProfile, Hidden, HiddenBody, InboundPlayerDespawn, TileEvents, Unlisted,
 };
+use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_replication::{Listing, PlayerData, ReplicationData};
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_replication::{Listing, PlayerData, PlayerProfile, ReplicationData};
+
+#[derive(Default)]
+struct Vanish;
 
 fn test_app() -> (App, Entity) {
     let mut app = App::new();
@@ -33,6 +39,11 @@ fn spawn_player(app: &mut App, dimension: Entity, session: u64) -> Entity {
         .spawn((
             Player,
             Owner(PlayerSession(session)),
+            GameProfile {
+                id: Uuid::from_u128(u128::from(session)),
+                username: "Alice".to_owned(),
+                properties: Vec::new(),
+            },
             Transform::default(),
             InDimension(dimension),
             Pose::Standing,
@@ -53,7 +64,11 @@ fn run_events(app: &mut App) -> Vec<SubjectEvent<ReplicationData>> {
         .collect()
 }
 
-type Joined = (EntityId, Listing, Vec<SubjectEvent<ReplicationData>>);
+type Joined = (
+    EntityId,
+    Option<PlayerProfile>,
+    Vec<SubjectEvent<ReplicationData>>,
+);
 
 fn joined(app: &mut App) -> Option<Joined> {
     let mut events = run_events(app).into_iter();
@@ -61,9 +76,27 @@ fn joined(app: &mut App) -> Option<Joined> {
         SubjectEvent {
             subject,
             event: EntityEvent::Spawn(ReplicationData::Player(PlayerData::Spawn(spawn))),
-        } => Some((subject, spawn.listing, events.collect())),
+        } => Some((subject, spawn.spawn_profile, events.collect())),
         _ => None,
     }
+}
+
+fn listings(app: &mut App) -> Vec<Listing> {
+    app.world_mut()
+        .resource_mut::<Messages<OutboundTabPlayer>>()
+        .drain()
+        .map(|change| {
+            assert_eq!(change.session, PlayerSession(1));
+            change.sight.listing()
+        })
+        .collect()
+}
+
+fn alice() -> Option<PlayerProfile> {
+    Some(PlayerProfile {
+        username: "Alice".to_owned(),
+        properties: Vec::new(),
+    })
 }
 
 fn event(subject: EntityId, event: EntityEvent<ReplicationData>) -> SubjectEvent<ReplicationData> {
@@ -75,43 +108,49 @@ fn data(subject: EntityId, data: PlayerData) -> Vec<SubjectEvent<ReplicationData
 }
 
 #[test]
-fn a_change_of_the_marker_publishes_one_listing_of_that_player() {
+fn a_change_of_the_reasons_reports_one_listing_of_that_player() {
     let (mut app, dimension) = test_app();
     let player = spawn_player(&mut app, dimension, 1);
-    let (id, listing, rest) = joined(&mut app).unwrap();
-    assert_eq!((listing, rest), (Listing::Listed, Vec::new()));
+    let (id, profile, rest) = joined(&mut app).unwrap();
+    assert_eq!((profile, rest), (None, Vec::new()));
+    assert_eq!(listings(&mut app), [Listing::Listed]);
 
-    app.world_mut().entity_mut(player).insert(UnlistedPlayer);
+    app.world_mut().entity_mut(player).insert(Unlisted(Vanish));
     assert_eq!(
         run_events(&mut app),
-        data(id, PlayerData::Listing(Listing::Unlisted))
+        data(id, PlayerData::SpawnProfile(alice()))
     );
+    assert_eq!(listings(&mut app), [Listing::Unlisted]);
     assert_eq!(run_events(&mut app), Vec::new());
+    assert_eq!(listings(&mut app), []);
 
     app.world_mut()
         .entity_mut(player)
-        .remove::<UnlistedPlayer>();
+        .remove::<Unlisted<Vanish>>();
     assert_eq!(
         run_events(&mut app),
-        data(id, PlayerData::Listing(Listing::Listed))
+        data(id, PlayerData::SpawnProfile(None))
     );
+    assert_eq!(listings(&mut app), [Listing::Listed]);
 
-    app.world_mut().entity_mut(player).insert(HiddenPlayer);
+    app.world_mut()
+        .entity_mut(player)
+        .insert(HiddenBody(Vanish));
     assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Hide)]);
+    assert_eq!(listings(&mut app), [], "hiding leaves the list alone");
 }
 
 #[test]
 fn a_player_that_joins_unlisted_spawns_unlisted() {
     let (mut app, dimension) = test_app();
     let player = spawn_player(&mut app, dimension, 1);
-    app.world_mut()
-        .entity_mut(player)
-        .insert((HiddenPlayer, UnlistedPlayer));
-    let (id, listing, rest) = joined(&mut app).unwrap();
+    app.world_mut().entity_mut(player).insert(Hidden(Vanish));
+    let (id, profile, rest) = joined(&mut app).unwrap();
     assert_eq!(
-        (listing, rest),
-        (Listing::Unlisted, vec![event(id, EntityEvent::Hide)])
+        (profile, rest),
+        (alice(), vec![event(id, EntityEvent::Hide)])
     );
+    assert_eq!(listings(&mut app), [Listing::Unlisted]);
 }
 
 #[test]
@@ -119,7 +158,9 @@ fn a_respawn_does_not_show_a_player_that_a_plugin_hid() {
     let (mut app, dimension) = test_app();
     let player = spawn_player(&mut app, dimension, 1);
     let (id, ..) = joined(&mut app).unwrap();
-    app.world_mut().entity_mut(player).insert(HiddenPlayer);
+    app.world_mut()
+        .entity_mut(player)
+        .insert(HiddenBody(Vanish));
     assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Hide)]);
 
     app.world_mut().write_message(PlayerRespawned { player });

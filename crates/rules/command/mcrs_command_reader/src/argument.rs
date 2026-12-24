@@ -5,10 +5,12 @@ use mcrs_command_syntax::{
     LibraryError, Span, StringSpan, SuggestionBuilder, SyntaxError, starts_with_ignore_case,
 };
 
-pub trait Argument<S> {
+pub trait ArgumentType {
     type Value<'a>;
     type Error;
+}
 
+pub trait Argument<S>: ArgumentType {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,
@@ -48,10 +50,12 @@ impl BoolArgument {
     }
 }
 
-impl<S> Argument<S> for BoolArgument {
+impl ArgumentType for BoolArgument {
     type Value<'a> = bool;
     type Error = Infallible;
+}
 
+impl<S> Argument<S> for BoolArgument {
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<bool, SyntaxError<Infallible>> {
         Self::read(reader)
     }
@@ -112,10 +116,12 @@ impl<T: Number> NumberArgument<T> {
     }
 }
 
-impl<S, T: Number> Argument<S> for NumberArgument<T> {
+impl<T: Number> ArgumentType for NumberArgument<T> {
     type Value<'a> = T;
     type Error = Infallible;
+}
 
+impl<S, T: Number> Argument<S> for NumberArgument<T> {
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<T, SyntaxError<Infallible>> {
         let start = reader.cursor();
         let value = Self::read(reader)?;
@@ -206,10 +212,12 @@ fn read_quoted_body<E>(
     }
 }
 
-impl<S> Argument<S> for StringArgument {
+impl ArgumentType for StringArgument {
     type Value<'a> = StringValue<'a>;
     type Error = Infallible;
+}
 
+impl<S> Argument<S> for StringArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

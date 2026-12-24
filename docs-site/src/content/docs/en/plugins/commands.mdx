@@ -1,102 +1,199 @@
 ---
 title: Add a command
-description: Register a command with add_command, set a permission level and run it as a Bevy system.
+description: Declare a command with add_command, read its arguments, suggest values, add an argument type and wait for data that loads later.
 sidebar:
   order: 11
 kind: how-to
 audience: [jvm, rust]
 stability: changing
-tracking: [285, 667, 908, 912, 1072, 1101]
+tracking: [285, 667, 908, 912, 1072, 1101, 1509]
 sources:
+  - examples/homes/src/homes_plugin.rs
+  - examples/homes/src/main.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/node.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/ask.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/custom_argument.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/input.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/path.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/command_tree_builder.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/command_output.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/worlds.rs
   - crates/engine/command/mcrs_minecraft_command_effects/src/app_commands.rs
-  - crates/engine/command/mcrs_minecraft_command_effects/src/registrar.rs
+  - crates/engine/command/mcrs_minecraft_command_context/src/load.rs
+  - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
+  - crates/engine/command/mcrs_minecraft_command_engine/src/plugin.rs
+  - crates/engine/command/mcrs_minecraft_command_engine/src/waiting.rs
+  - crates/engine/command/mcrs_minecraft_command_engine/src/pass.rs
   - crates/rules/command/mcrs_minecraft_command/src/permission.rs
   - crates/rules/command/mcrs_minecraft_command/src/command_level.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command_set/src/vanilla_nodes.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/kill.rs
-  - docs/command-dimensions.md
-  - pr:579
-  - issue:285
-  - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command_set/src/entity_view.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command_set/src/select.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command_set/src/set.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/plugin_commands.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs
+  - docs/command-dimensions.md
+  - docs/rfd/0074-command-api.md
+  - pr:579
   - pr:1077
   - pr:1078
   - pr:1082
   - issue:283
-  - crates/engine/command/mcrs_minecraft_command_engine/src/plugin.rs
-  - crates/engine/command/mcrs_minecraft_command_engine/src/executor.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
+  - issue:285
+  - issue:1509
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: 5bc92e9f4
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
 import Example from '~/components/Example.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-A plugin adds a command by registering its nodes and writing a handler, which is a Bevy system. A node can also require a permission level.
+A plugin declares a command as a tree of nodes. A handler is a Bevy system that runs for a complete command line. The server sends each player the part of the tree that the player's level allows.[^pr579] The design and its reasons are in [RFD 74](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0074-command-api.md).[^1509]
 
-Commands live in a typed command tree.[^pr579] Plugins register nodes into the tree, and the server sends each player the part of the tree that the player's level allows. If you know Paper, the nearest thing is its Commands API with a node tree. Nothing here corresponds to `plugin.yml` and `onCommand`. The examples come from the repository test `commands.rs`, and we did not run them outside the repository tests.
+The code on this page comes from the example server [`examples/homes`](https://github.com/PfauLabs/mcrs/tree/main/examples/homes) and from the repository tests. Run the example with `cargo run -p mcrs_minecraft_homes -- 25565`. If you know Paper, the nearest thing is its Commands API. Nothing here corresponds to `plugin.yml` and `onCommand`.
 
-## Register a command with add_command
+## A command with an argument
 
-`add_command` is a method on the app. It takes a builder, which adds the nodes of the command, and the handler, which runs the command.
+`add_command` is a method of the app, from the trait `VanillaNodesExt`. You give it the name of the command and a closure that fills the root node. `arg` adds an argument, and `runs_with` gives the node a handler. `MinecraftServerPlugins` already runs the command engine, so a plugin only adds its commands.
 
-<Example file="crates/engine/command/mcrs_minecraft_command_effects/src/app_commands.rs" from="pub trait AppCommandsExt" to="M: 'static;" title="The signature of add_command" />
+<Example file="examples/homes/src/homes_plugin.rs" from={"app.add_command(\"sethome\", |mut set| {"} title="Example: /sethome takes one word" />
 
-Call it after `CommandPlugin` is in the app and before the app finishes. `MinecraftServerPlugins` already adds that plugin for the vanilla command set.
+The second closure of `runs_with` makes the input of the handler from the values of the path. Here the path has one value, the name. A handler that needs no value uses `runs`.
 
-The test below builds an `echo` command with one integer argument:
+The compiler checks the values. A value of a wrong type, or a value that the node does not have, does not compile. A path has at most 12 values.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs" from={"#[derive(Clone, Copy)]\nstruct Echo {"} to={"        Ok(Echo { times })\n    }\n}"} title="Test: the nodes of an echo command with one integer argument" />
+A second `add_command` with the same name extends the tree, in any order of the plugins. This also works for a vanilla command: a plugin can add nodes to it.
 
-The builder gets a `CommandRegistrar`. Starting from `NodeId::ROOT`, it adds a literal node with `literal` or an argument node with `arg` under a parent node. A node that ends a command line calls `runs(...)`. The builder returns the handles of the arguments, and the handler uses them later to read the values.
+## Permission level
 
-The same file registers the command with `app.add_command(echo_at("echo"), run_echo).unwrap();`. The call returns a `Result`, because a node can clash with the tree. When that happens you get an error and nothing of the command is added, as the test `a_command_whose_nodes_clash_is_not_registered_at_all` shows.
+A node asks for a level with `requires(level)`. There are five ordered levels, and a source passes when its level is the same or higher.
 
-## A node can require a permission level
+<Example file="crates/rules/command/mcrs_minecraft_command/src/command_level.rs" from="pub enum CommandLevel" title="CommandLevel" />
 
-A node asks for a level with `requires(PermissionCheck::Require(level))`. There are five ordered levels, and a source passes when it is at the required level or above.
+A player below the level of a node does not see the node and cannot run it. The level of a player comes from the operator list or from the default level of the server. mcrs has no string permission nodes such as `myplugin.use`.[^285]
 
-<Example file="crates/rules/command/mcrs_minecraft_command/src/command_level.rs" from={"#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]\npub enum CommandLevel"} title="CommandLevel" />
+## Subcommands, optional arguments and aliases
 
-A player below the level of a node does not see the node in the tree and cannot run it. The level of a player comes from the operator list or from the default level of the server.
+`literal` adds a fixed word, which makes a subcommand.
 
-mcrs has no string permission nodes like `myplugin.use`. A permission system with groups is not part of mcrs today, and the plan for the command tree does not describe one.[^285]
+<Example file="examples/homes/src/homes_plugin.rs" from={"app.add_command(\"arena\", |mut arena| {"} title="Example: subcommands of /arena and one permission level" />
 
-## The handler is a system
+`optional()` makes an argument optional. The handler of the node then also runs for a line without it, and the value is an `Option`.
 
-The handler of the `echo` command looks like this:
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/plugin_commands.rs" from="fn add_time(" title="Test: an optional time after an arena" />
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs" from="fn run_echo(" to={"    Ok(times)\n}"} title="Test: the handler of the echo command" />
+`alias` gives the command a second name. `redirect`, `modify` and `fork` send the rest of a line to another node, as `/execute` does.
 
-The first parameter of a handler is `In<Call<...>>`, and every other parameter is a normal system parameter. The handler returns a `CommandResult`, which is either the number the command reports on success or a failure. It sends text through `CommandOutput`, and `Feedback` says who hears that text: only the source, or the source and all operators.
+<Example file="examples/homes/src/homes_plugin.rs" from={"app.add_command(\"home\", |home| {"} title="Example: /home with its alias /h" />
 
-A handler does not change a player directly, because the player can be in another dimension, which the handler cannot reach. The handler writes an effect through `CommandOutput::effect`, and the world applies the effects after the call, in the order they were written. Register the effect type with `add_command_effect`. This is how `teleport` and `gamemode` change players in other dimensions. The reasons are in [docs/command-dimensions.md](https://github.com/PfauLabs/mcrs/blob/main/docs/command-dimensions.md) and on the page [Dimensions](/docs/en/plugins/dimensions/).
+## The handler and `Call`
 
-You can also stop a command before it runs. The server raises `CommandEvent` in the world of the source dimension before it runs a command line. An observer, which is a function that Bevy calls when the event fires, can set `cancelled`, and then the command does not run. This is the command side of the planned public, cancellable player events.[^283]
+The first parameter of a handler is `Call<T>`, and every other parameter is a normal system parameter. `call.input` holds the input, `call.invocation` says who runs the command and from where, and `call.line` is the full command line. The handler returns a `CommandResult`: the number that the command reports, or a failure.
+
+<Example file="examples/homes/src/homes_plugin.rs" from="fn go_to(" title="Example: the handler of /warp and /arena visit" />
+
+`T` implements `Input`. Numbers, strings, tuples of two and `Option` already do. `DVec3` and `Entity` do too. For a type of your own, write the implementation. A struct with names also keeps two strings from changing places:
+
+<Example file="examples/homes/src/homes_plugin.rs" from="struct HomeOf<'a> {" to={"type At<'a> = HomeOf<'a>;\n}"} title="Example: a value of your own as handler input" />
+
+**Each node has its own instance of the system.** `/warp` and `/arena visit` run the same function, but they do not share a `Local`. Put state that branches share in a resource. Use a `Local` only as a scratch buffer.
+
+A handler sends text through `CommandOutput`. `Feedback` says who hears it: only the source, or the source and all operators.
+
+## Suggestions
+
+A source is a system with the parameter `Ask<T>`. `suggests` gives an argument a source. `suggests_with` also gives the source values from earlier in the path. The source below gets the `player` argument, so it suggests the homes of that player, with a tooltip on each name.
+
+<Example file="examples/homes/src/homes_plugin.rs" from="fn home_names(" title="Example: the source of the home names" />
+
+The source calls `ask.suggest` or `ask.suggest_with` for each candidate. `suggest_with` adds a tooltip. The engine filters by the typed prefix and adds quotes where the argument needs them. The client asks the server again as the player types.
+
+A source replaces the suggestions of the argument type. It returns `Suggested::OfType` when it wants the suggestions of the type after all.
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/plugin_commands.rs" from="fn friends(" title="Test: a source that sometimes leaves the answer to the type" />
+
+`suggests_strings` takes fixed strings. The client gets them with the tree and sends no request.
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/plugin_commands.rs" from={"app.add_command(\"visit\", |mut visit| {"} title="Test: fixed strings, and a source that reads the second value" />
+
+## An argument type of a plugin
+
+A plugin type is a native type that accepts less. Implement `CustomArgument`: name the native type, the value and a method `read` that returns the value or a `Refusal`. The native type reads first, so the client and the server agree on the end of the argument. The fields of the type can come from a file.
+
+<Example file="examples/homes/src/homes_plugin.rs" from="impl CustomArgument for WarpArgument {" title="Example: an argument type with values from a file" />
+
+`Param` lets the type read live state of the world. It cannot write.
+
+<Example file="examples/homes/src/homes_plugin.rs" from="impl CustomArgument for ArenaArgument {" title="Example: an argument type that reads the world" />
+
+`suggest` is required. Choose the suggestions of the native type, fixed strings or a source.
+
+## Data that loads later
+
+`Loads<L>` is a system parameter for data that a command cannot read in the tick, such as a file or a database. Implement `Load`: the key, the store resource, the time for which a value is kept and the function that starts the load.
+
+<Example file="examples/homes/src/homes_plugin.rs" from="impl Load for Homes {" title="Example: the homes of one player load from a file" />
+
+`loads.get(key)?` ends the run when the value is not there. The engine waits for the load and runs the same system again. For several keys, call `get_all`: it starts all loads at once.
+
+<Example file="examples/homes/src/homes_plugin.rs" from="fn go_home(" title="Example: the handler loads with ? and then moves the player" />
+
+Follow these rules:
+
+- **Load first, write second.** The part before the `?` runs again. Messages and effects of a run that waits are dropped, but a write through `Commands` stays.
+- **Call `forget` after a write,** so that the next read starts a new load.
+- **Do not write a file in the tick.** A write can be a `Load` too: its key is the new value, and the handler waits for its answer.
+
+<Example file="examples/homes/src/homes_plugin.rs" from="fn set_home(" title="Example: /sethome waits for the write, then forgets" />
+
+The engine has these limits:
+
+- A handler gets only a value whose load started after its line. So a load costs a handler at least one tick.
+- A value is kept for at least 2 seconds, also when `keep` is shorter.
+- A failed load counts for 2 seconds. After that, the next request starts a new load.
+- A load ends after 30 seconds.
+- A suggestion reply waits at most 2 seconds. It then holds what the other sources have, and the load continues.
+- The later lines of the player wait for the line that waits.
+
+## Errors at the start
+
+A wrong tree stops the start of the server. `App::finish` logs every error, each with the file and the line that added the node, and the server does not start. Examples are two handlers on one node, two arguments of one name with different types, a child below a greedy argument, and a `Param` that writes.
+
+A log line has this form: ``the command tree does not freeze: <file>:<line>:<column>: `/<path>`: <what is wrong>``.
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/plugin_commands.rs" from="fn add_wrong_commands(" title="Test: a tree with errors" />
+
+`add_command` after the tree has closed logs an error and adds nothing.
+
+## Effects and `CommandEvent`
+
+A handler does not change a player directly, because the player can be in another dimension, which the handler cannot reach. The handler writes an effect through `CommandOutput::effect`, and the world applies the effects after the call, in the order they were written. Register the effect type with `app.add_command_effect`. This is how `teleport` and `gamemode` change players in other dimensions. The reasons are in [docs/command-dimensions.md](https://github.com/PfauLabs/mcrs/blob/main/docs/command-dimensions.md) and on the page [Dimensions](/docs/en/plugins/dimensions/).
+
+<Example file="examples/homes/src/homes_plugin.rs" from="fn move_player(" title="Example: the effect that moves a player" />
+
+You can also stop a command before it runs. The server raises `CommandEvent` in the world of the source dimension before it runs a command line. An observer, which is a function that Bevy calls when the event fires, can read `player()`, `source()` and `line()` and set `cancelled`. Then the command does not run.[^283]
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs" from="fn cancel_for_known_players(" title="Test: an observer that cancels a command" />
 
 [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) explains when `/damage` and `/kill` take effect and how to observe or cancel their hits. A command that selects several mobs enumerates mobs within one tile by network entity id, rather than by insertion order.[^pr1077]
 
 ## What does not work yet
 
 <Aside type="caution" title="WIP">
-The command tree has these known limits today:[^285]
-
-- You cannot build on the vanilla commands. For example, `build` and `run` of `kill` are `pub(crate)`, so a plugin can neither reuse them nor wrap them.
-- The argument types of a node come from the argument set of the command set, which is `VanillaCommands`. A type outside that set needs a command set of your own.
-- The plan asks that a vanilla client sees and completes a command registered by a test plugin, and that a player below the level neither sees nor runs it. The merged PR covers the tree and the level filter. Check what is left before you rely on more.[^285]
+The handlers of the vanilla commands are not public. A plugin can add nodes to a vanilla command, but it cannot reuse or wrap the vanilla handler.[^285]
 </Aside>
 
 Next: [Read player data](/docs/en/plugins/players/).
 
 [^pr579]: <Status pr={579} state="works" /> Adds the typed command tree, the vanilla commands and the client chat screen.
+[^1509]: <Status issue={1509} /> Asks for suggestions that a plugin supplies for an argument.
 [^285]: <Status issue={285} /> Tracks the command tree with permission levels and the commands packet.
 [^283]: <Status issue={283} /> Tracks public player events that a plugin can cancel.
 [^pr1077]: <Status pr={1077} state="works" /> Moves vanilla command targets to ECS mobs and changes their order within a tile.

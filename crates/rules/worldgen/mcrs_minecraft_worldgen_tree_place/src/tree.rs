@@ -341,6 +341,7 @@ mod tests {
     use mcrs_minecraft_codec::Bounded;
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_feature::placer::StateMask;
     use mcrs_minecraft_worldgen_feature::placer::mask_of;
     use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, WorldStates};
     use mcrs_minecraft_worldgen_feature::tree::TreeDecorator;
@@ -374,8 +375,8 @@ mod tests {
         volume
     }
 
-    fn empty() -> Arc<fixedbitset::FixedBitSet> {
-        Arc::new(fixedbitset::FixedBitSet::with_capacity(32))
+    fn empty() -> StateMask {
+        StateMask::default()
     }
 
     fn leaves() -> Vec<VoxelId> {
@@ -586,7 +587,7 @@ mod tests {
     #[test]
     fn a_decorator_runs_after_the_crown_and_joins_the_bounding_box() {
         let proto: TreeDecorator = serde_json::from_str(
-            r#"{"type":"minecraft:attached_to_logs","probability":1.0,"block_provider":{"type":"minecraft:simple","state":"minecraft:x"},"directions":["north"]}"#,
+            r#"{"type":"minecraft:attached_to_logs","probability":1.0,"block_provider":{"type":"minecraft:simple","state":"minecraft:stone"},"directions":["north"]}"#,
         )
         .unwrap();
         let decorator = CompiledTreeDecorator(

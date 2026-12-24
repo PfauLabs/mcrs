@@ -31,8 +31,6 @@ pub enum RegionDiskError {
     OtherDisk,
     #[error("a full column lacks one of its four heightmaps")]
     MissingHeightmaps,
-    #[error("the container of a section cannot be built")]
-    Container,
     #[error(
         "region {},{} is damaged ({damage}) and its copy to quarantine failed: {cause}",
         region.x,

@@ -154,11 +154,11 @@ fn check_manifest(dump: &DumpManifest) -> Checked {
             .get(p)
             .or_fault(format!("{id}[{p}]: the template has the palette"))?;
         let mut sections: Vec<u8> = Vec::new();
-        for b in blocks {
+        for (b, nbt) in blocks.iter() {
             let is_full = *full
                 .get(&b.state)
                 .or_fault(format!("{id}[{p}]: a block state outside the palette"))?;
-            sections.push(match (b.nbt.is_some(), is_full) {
+            sections.push(match (nbt.is_some(), is_full) {
                 (true, _) => 2,
                 (false, true) => 0,
                 (false, false) => 1,
@@ -240,6 +240,23 @@ fn dynamic_full_blocks() -> Checked<BTreeSet<String>> {
     Ok(dynamic)
 }
 
+#[test]
+fn reg_fld_303_a_jigsaw_with_an_invalid_orientation_reads_as_its_default_state() -> Checked {
+    let resolved = |properties: &str| -> Checked<_> {
+        let state: PaletteState = serde_json::from_str(&format!(
+            r#"{{"id":"minecraft:jigsaw","properties":{properties}}}"#
+        ))?;
+        resolve_palette_state(corpus(), &state).or_fault(format!("{properties} resolves"))
+    };
+    let default = resolved("null")?;
+    assert!(default.orientation.is_some());
+    for properties in [r#"{"orientation":7}"#, r#"{"orientation":"sideways"}"#] {
+        assert_eq!(resolved(properties)?, default, "{properties}");
+    }
+    assert_ne!(resolved(r#"{"orientation":"up_east"}"#)?, default);
+    Ok(())
+}
+
 fn full_blocks_of(names: &[String]) -> Checked<BTreeSet<String>> {
     let mut full = BTreeSet::new();
     for name in names {
@@ -316,13 +333,14 @@ mod exhaustive {
                     })
                     .collect();
                 let ours: Vec<([i32; 3], VoxelId)> = frozen[p]
+                    .blocks()
                     .iter()
                     .map(|b| (b.pos.map(i32::from), b.state))
                     .collect();
                 assert_eq!(ours, expected, "{id}[{p}]: block list");
-                for (i, block) in frozen[p].iter().enumerate() {
+                for (i, (_, nbt)) in frozen[p].iter().enumerate() {
                     let bit = bits[i >> 3] & (1 << (i & 7)) != 0;
-                    assert_eq!(block.nbt.is_some(), bit, "{id}[{p}] block {i}: nbt");
+                    assert_eq!(nbt.is_some(), bit, "{id}[{p}] block {i}: nbt");
                 }
             }
         }

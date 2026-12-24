@@ -21,6 +21,10 @@ client view crates. The engine still links the network crates today.
 [Loot validate](loot_validate/) checks the loot tables of a data pack without the engine.
 [Hologram](hologram/) is a server with one plugin that owns still entities: displays, an item
 frame, an armor stand, a static pig and an interaction.
+[Homes](homes/) is a server with one plugin that adds commands: argument types of its own, homes
+that load on a background task and suggestions that depend on an earlier argument.
+[Tab menu](tab_menu/) is a server with one plugin that owns the tab list: columns, a rank, a list
+of an arena, a vanished player and a row for one viewer.
 [Proxy frames](proxy_frames/) is a server that lays out its compressed frames for a proxy with its
 own format.
 [Worldgen preview](worldgen_preview/) draws the terrain of a data pack as PNG maps without

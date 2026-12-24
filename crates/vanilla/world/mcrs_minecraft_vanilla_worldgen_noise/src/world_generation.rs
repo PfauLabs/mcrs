@@ -1,11 +1,10 @@
-use std::num::NonZeroUsize;
-
 use bevy_app::AppExit;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests, claim_generation};
 use mcrs_minecraft_engine_world::DimensionBuild;
@@ -13,9 +12,7 @@ use mcrs_voxel::SectionPos;
 use tracing::error;
 
 use crate::generation_input::GenerationInput;
-use crate::generation_stage::{
-    GenerationStage, IN_FLIGHT_PER_THREAD, SchedulerConfig, available_threads,
-};
+use crate::generation_stage::GenerationStage;
 use crate::plan_dimensions::DimensionPlans;
 
 #[derive(Component)]
@@ -30,7 +27,7 @@ impl WorldGeneration {
 }
 
 #[derive(Resource, Clone, Copy)]
-pub(crate) struct GenerationThreads(pub(crate) NonZeroUsize);
+pub(crate) struct ReleasableColumns(pub(crate) usize);
 
 pub(crate) fn build_world_generation(
     host: &mut World,
@@ -47,15 +44,8 @@ pub(crate) fn build_world_generation(
     };
     let first = build.type_config.min_y >> SectionPos::BITS;
     let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
-    let threads = host
-        .get_resource::<GenerationThreads>()
-        .map_or_else(available_threads, |threads| threads.0);
-    let config = SchedulerConfig {
-        max_in_flight: threads.get().saturating_mul(IN_FLIGHT_PER_THREAD),
-        num_threads: threads,
-        ..SchedulerConfig::default()
-    };
     let rows = first..first.saturating_add(count);
+    let releasable = host.get_resource::<ReleasableColumns>().copied();
     let Ok(mut entity) = host.get_entity_mut(label) else {
         return;
     };
@@ -64,7 +54,17 @@ pub(crate) fn build_world_generation(
         host.write_message(AppExit::error());
         return;
     }
-    let mut link = Link::new(GenerationStage::new(config, rows), Placement::Thread);
+    let Some(pool) = AsyncComputeTaskPool::try_get() else {
+        error!(dimension = %build.dimension.location(), "the async compute pool is not set up, so the dimension does not generate");
+        host.write_message(AppExit::error());
+        return;
+    };
+    let mut stage = GenerationStage::new(pool, rows);
+    if let Some(bound) = releasable {
+        stage.bound_releasable(bound.0);
+    }
+    stage.report_as(build.dimension.location().to_string());
+    let mut link = Link::new(stage, Placement::Thread);
     link.send(GenerationInput::Context(Box::new(worldgen)));
     entity.insert(WorldGeneration { link });
 }
@@ -87,10 +87,11 @@ pub(crate) fn request_world_columns(
                 pin: want.pin,
             });
         }
-        if let Some(views) = requests.take_changed_views() {
-            generation
-                .link
-                .send(GenerationInput::Views(views.collect()));
+        if let Some(coverage) = requests.take_changed_interest() {
+            generation.link.send(GenerationInput::Views {
+                views: requests.views().collect(),
+                coverage,
+            });
         }
         if let Some(centres) = requests.take_changed_centres() {
             generation

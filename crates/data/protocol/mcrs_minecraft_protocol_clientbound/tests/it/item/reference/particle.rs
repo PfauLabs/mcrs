@@ -5,7 +5,8 @@ use std::sync::LazyLock;
 use glam::DVec3;
 use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_particle::{
-    BlockParticle, DustParticle, ParticleOptions, ParticleScale, PositionSource,
+    BlockParticle, DustParticle, OptionsForm, PARTICLES_778, ParticleOptions, ParticleScale,
+    PositionSource,
 };
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -91,6 +92,26 @@ fn particle_type_wire_ids_and_position_sources_match_the_golden() {
     .encode(&mut out)
     .unwrap();
     assert_eq!(out, [1, 7, 0x3f, 0, 0, 0]);
+}
+
+#[test]
+fn the_decoder_reads_the_form_that_the_translation_table_skips() {
+    for id in 0.. {
+        let Some(kind) = ParticleType::from_protocol_id(id) else {
+            break;
+        };
+        let options = match PARTICLES_778.form(id.into()) {
+            None => 0,
+            Some(OptionsForm::Fixed(len)) => len,
+            Some(_) => continue,
+        };
+        let mut bytes = Vec::new();
+        kind.encode(&mut bytes).unwrap();
+        bytes.resize(bytes.len() + options, 0);
+        let mut r = &bytes[..];
+        ParticleOptions::<Wire>::decode(&mut r).unwrap_or_else(|e| panic!("{kind:?}: {e}"));
+        assert!(r.is_empty(), "{kind:?}: {} bytes left", r.len());
+    }
 }
 
 fn every_golden_particle_matches_vanilla() {

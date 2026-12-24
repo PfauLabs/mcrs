@@ -9,6 +9,7 @@ stability: changing
 tracking: [283, 295, 916]
 sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_event.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs
   - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
@@ -54,7 +55,7 @@ The server checks a line first and raises the event only when the line passes, s
 | Comes from a player who hides chat | Raises no event and sends the player the "chat disabled" message |
 | Any other line | Raises the event in the dimension world of the sender. After the observers ran, it reads `cancelled` and `content` and broadcasts |
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let chat = ChatEvent {" to="send(world, chat));" title="Build the event, then send it" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="let chat = ChatEvent {" to="send(world, chat));" title="Build the event, then send it" />
 
 The trigger runs in a queued command. Because of that, the broadcast happens right after `handle_chat` ends and not inside it. A chat command raises the same event after its own checks.
 
@@ -72,9 +73,9 @@ Set `event.content` to a new `Text`, and the broadcast uses it. The test below a
 
 ## Put the observer in a dimension plugin
 
-Chat runs inside each dimension world, so the observer has to be in the dimension world as well. The tests add it to the world directly with `server.world().add_observer(...)`. In a real server, put `app.add_observer(...)` into the `build` method of a `Clone` plugin and register the plugin with `add_dimension_plugin`. `ChatPlugin` itself does the same for its own observer:
+Chat runs inside each dimension world, so the observer has to be in the dimension world as well. The tests add it to the world directly with `server.world().add_observer(...)`. In a real server, put `app.add_observer(...)` into the `build` method of a `Clone` plugin and register the plugin with `add_dimension_plugin`. `ChatPlugin` itself does the same. It registers this dimension plugin, which adds the chat observers:
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="impl Plugin for ChatPlugin" title="ChatPlugin adds its observer in build" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="impl Plugin for ChatDimensionPlugin" title="The dimension plugin adds its observers in build" />
 
 [Your first plugin](/docs/en/plugins/first-plugin/) explains why `add_plugins` does not work here.
 

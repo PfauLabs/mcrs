@@ -1,7 +1,9 @@
 mod broadcast;
 mod chat_commands;
+mod chat_dimension_plugin;
 mod chat_event;
 mod chat_plugin;
+mod chat_session;
 mod join_announcer;
 mod leave_announcer;
 mod msg;

@@ -158,7 +158,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | Tab completion and the commands packet with levels | The command tree with permission levels and the commands packet | <Status issue={285} /> | See [Add a command](/docs/en/plugins/commands/) |
 | `hasPermission("x.y")` | `PermissionCheck::Require(CommandLevel::..)`, operator level 0-4 in `PlayerOpLevel` | <Status issue={285} /> | No string permission nodes, no LuckPerms-like plugin |
 | Whitelist, ban list | A ban list resource and the `/ban` and `/whitelist` commands | <Status state="works" doc="crates/vanilla/server/mcrs_minecraft_server/tests/it/ban.rs" /> | Covered by tests in `ban.rs` and `whitelist.rs` |
-| A custom argument type | Added only at compile time, as part of the command set | <Status issue={285} /> | |
+| A custom argument type | `CustomArgument`: a native type that accepts less, with its own suggestions | <Status issue={1509} /> | See [Add a command](/docs/en/plugins/commands/) |
 
 ## Data and config
 

@@ -30,6 +30,7 @@ mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_player_swing.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["serde", "wire"] }

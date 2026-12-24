@@ -1,8 +1,6 @@
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
-use bevy_ecs::prelude::{
-    Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With,
-};
+use bevy_ecs::prelude::{Commands, DetectChanges, Entity, Populated, Query, Ref, ResMut, With};
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -10,15 +8,13 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_replication::{
-    AttributeState, Listing, MobSignal, PlayerData, PlayerSpawn, Pose,
-};
+use mcrs_minecraft_replication::{AttributeState, MobSignal, PlayerData, PlayerSpawn, Pose};
 
+use crate::player_listing::{sight, spawn_profile};
 use crate::publish_pose::PoseInputs;
-use mcrs_minecraft_engine_player_state::{ListedGameMode, player_network_id};
-use mcrs_minecraft_engine_shared::{
-    GameProfile, HiddenPlayer, Replicated, TileEvents, UnlistedPlayer, Visibility,
-};
+use crate::replicated::{Replicated, Visibility};
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 
 #[must_use]
 pub fn player_entity_id(session: PlayerSession) -> EntityId {
@@ -40,10 +36,10 @@ fn pose(transform: &Transform) -> Pose {
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only when a player first enters replication: clones of the profile name, properties and attributes for the spawn data, and the spawn data moves into the tile events"
+        reason = "allocates only when a player first enters replication: a copy of the attributes and, for an unlisted player, of the profile for the spawn data"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
 pub fn publish_player_tiles(
     mut events: ResMut<TileEvents>,
     dimensions: Query<(), With<DimensionTypeConfig>>,
@@ -55,11 +51,9 @@ pub fn publish_player_tiles(
             &InDimension,
             Option<&mut Replicated>,
             Option<&GameProfile>,
-            Option<&ListedGameMode>,
             Option<&Attributes>,
             PoseInputs,
-            Has<HiddenPlayer>,
-            Has<UnlistedPlayer>,
+            Option<&HiddenBy>,
         ),
         With<Player>,
     >,
@@ -72,21 +66,19 @@ pub fn publish_player_tiles(
         dimension,
         replicated,
         profile,
-        game_mode,
         attributes,
         pose_inputs,
-        hidden,
-        unlisted,
+        hidden_by,
     ) in &mut players
     {
         if !dimensions.contains(dimension.0) {
             continue;
         }
         let tile = TileKey::at(transform.translation);
-        let game_mode = game_mode.map(|mode| mode.0).unwrap_or_default();
         let corpse_removed = pose_inputs.corpse_removed();
+        let hidden = hidden_by.is_some_and(HiddenBy::hides_body);
         let visibility = visibility(hidden || corpse_removed);
-        let listing = listing(unlisted);
+        let sight = sight(hidden_by);
         let Some(mut replicated) = replicated else {
             let id = player_entity_id(session);
             events.push(
@@ -96,15 +88,8 @@ pub fn publish_player_tiles(
                     PlayerData::Spawn(PlayerSpawn {
                         viewer: ViewerId(session.0),
                         uuid: profile.map_or(Uuid::nil(), |profile| profile.id),
-                        username: profile
-                            .map(|profile| profile.username.clone())
-                            .unwrap_or_default(),
-                        properties: profile
-                            .map(|profile| profile.properties.clone())
-                            .unwrap_or_default(),
                         pose: pose(&transform),
-                        game_mode,
-                        listing,
+                        spawn_profile: spawn_profile(sight.listing(), profile),
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
                         entries: pose_inputs.entries(),
                     })
@@ -117,9 +102,8 @@ pub fn publish_player_tiles(
             commands.entity(player).insert(Replicated {
                 id,
                 tile,
-                game_mode,
                 visibility,
-                listing,
+                sight,
             });
             continue;
         };
@@ -137,14 +121,6 @@ pub fn publish_player_tiles(
                 EntityEvent::Move(PlayerData::Pose(pose(&transform)).into()),
             );
         }
-        if replicated.game_mode != game_mode {
-            replicated.game_mode = game_mode;
-            events.push(
-                tile,
-                id,
-                EntityEvent::Data(PlayerData::GameMode(game_mode).into()),
-            );
-        }
         if replicated.visibility != visibility {
             if corpse_removed {
                 events.push(
@@ -156,14 +132,6 @@ pub fn publish_player_tiles(
             publish_visibility(&mut events, tile, id, visibility);
             replicated.visibility = visibility;
         }
-        if replicated.listing != listing {
-            events.push(
-                tile,
-                id,
-                EntityEvent::Data(PlayerData::Listing(listing).into()),
-            );
-            replicated.listing = listing;
-        }
     }
 }
 
@@ -172,14 +140,6 @@ fn visibility(hidden: bool) -> Visibility {
         Visibility::Hidden
     } else {
         Visibility::Shown
-    }
-}
-
-fn listing(unlisted: bool) -> Listing {
-    if unlisted {
-        Listing::Unlisted
-    } else {
-        Listing::Listed
     }
 }
 

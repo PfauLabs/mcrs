@@ -1,14 +1,13 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{In, ResMut, Resource, With};
+use bevy_ecs::prelude::{ResMut, Resource, With};
 use bevy_math::{BVec3, DVec3};
 use mcrs_command::Limits;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::IntegerArgument;
 use mcrs_command_syntax::{ErrorKind, LibraryError};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_context::{CommandResult, CommandTargets};
 use mcrs_minecraft_command_effects::{
-    AppCommandsExt, Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    AppCommandsExt, Call, CommandOutput, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_command_engine::{CommandEvent, CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::CommandNodeKind;
@@ -33,7 +32,7 @@ use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_chat::ChatCommandsPlugin;
 use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext, VanillaNodesExt};
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
@@ -64,43 +63,22 @@ use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_protocol::ConnectionState;
 
-#[derive(Clone, Copy)]
-struct Echo {
-    times: ArgumentHandle<IntegerArgument>,
+fn add_echo(app: &mut bevy_app::App, name: &str) {
+    VanillaNodesExt::add_command(app, name, |echo| {
+        let times = IntegerArgument {
+            min: 1,
+            ..IntegerArgument::ANY
+        };
+        echo.requires(CommandLevel::Gamemasters)
+            .arg("times", times)
+            .runs_with(run_echo, |(times,), _| times);
+    });
 }
 
-fn echo_at(
-    name: &'static str,
-) -> impl FnOnce(&mut CommandRegistrar<'_, VanillaCommands, ()>) -> Result<Echo, BuildError> {
-    move |r| {
-        let echo = r
-            .literal(NodeId::ROOT, name)
-            .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-            .id()?;
-        let times = r
-            .arg(
-                echo,
-                "times",
-                IntegerArgument {
-                    min: 1,
-                    ..IntegerArgument::ANY
-                },
-            )
-            .runs(())
-            .id()?;
-        Ok(Echo { times })
-    }
-}
-
-fn run_echo(
-    In(call): In<Call<(), Echo>>,
-    context: VanillaContext,
-    mut feedback: CommandOutput,
-) -> CommandResult {
-    let command = call.command;
-    let times = context.arg(&call.invocation, command.times)?;
+fn run_echo(call: Call<i32>, mut feedback: CommandOutput) -> CommandResult {
+    let times = call.input;
     feedback.success(
-        &call.invocation,
+        call.invocation,
         format!("echo {times}").into_text(),
         Feedback::Source,
     );
@@ -134,8 +112,8 @@ pub(crate) fn command_host(limits: Limits) -> bevy_app::App {
     app.add_plugins(ServerStateCommandsPlugin);
     app.add_plugins(ChatCommandsPlugin);
     app.add_plugins(LocateCommandPlugin);
-    app.add_command(echo_at("echo"), run_echo).unwrap();
-    app.add_command(echo_at("shout"), run_echo).unwrap();
+    add_echo(&mut app, "echo");
+    add_echo(&mut app, "shout");
     app
 }
 
@@ -466,7 +444,7 @@ fn client_parses_the_tree(joined: &[PacketPayload]) {
     );
 }
 
-fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
+pub(crate) fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
     use mcrs_minecraft_text::Color;
     let mut context = Text::text("");
     if !before.is_empty() {
@@ -641,7 +619,7 @@ fn a_mode_set_before_a_dimension_change_reaches_the_own_entry(server: &mut PlayS
     let packets = server.ticks_all(3);
 
     let mut modes: Vec<GameMode> = Vec::new();
-    for (id, body) in host_app::replicated(&host_app::sent_to(op, packets.clone())) {
+    for (id, body) in host_app::player_info(&host_app::sent_to(op, packets.clone())) {
         if id != ClientboundPlayerInfoUpdate::ID {
             continue;
         }
@@ -658,16 +636,10 @@ fn a_mode_set_before_a_dimension_change_reaches_the_own_entry(server: &mut PlayS
     }
     assert_eq!(modes, [GameMode::Spectator]);
     assert!(
-        host_app::replicated(&host_app::sent_to(guest, packets))
+        !host_app::player_info(&host_app::sent_to(guest, packets))
             .iter()
-            .filter(|(id, _)| *id == ClientboundPlayerInfoRemove::ID)
-            .any(
-                |(_, body)| ClientboundPlayerInfoRemove::decode(&mut body.as_slice())
-                    .unwrap()
-                    .players
-                    .contains(&OPERATOR)
-            ),
-        "a player of another dimension leaves the player list"
+            .any(|(id, _)| *id == ClientboundPlayerInfoRemove::ID),
+        "PLIST-SCP-001: a player in another dimension stays in the player list"
     );
 }
 
@@ -725,46 +697,6 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
     assert_eq!(admin_to(server.session_of(watcher).unwrap()), [admin]);
     assert!(admin_to(server.session_of(guest).unwrap()).is_empty());
     assert!(admin_to(server.session_of(op).unwrap()).is_empty());
-}
-
-fn clashing(r: &mut CommandRegistrar<'_, VanillaCommands, ()>) -> Result<Echo, BuildError> {
-    let partial = r.literal(NodeId::ROOT, "partial").runs(()).id()?;
-    r.literal(NodeId::ROOT, "echo").runs(()).id()?;
-    Ok(Echo {
-        times: r.arg(partial, "times", IntegerArgument::ANY).id()?,
-    })
-}
-
-#[test]
-fn a_command_whose_nodes_clash_is_not_registered_at_all() {
-    let mut app = host_app::make_host_app();
-    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_plugins(VanillaChatPlugin);
-    app.add_command(echo_at("echo"), run_echo).unwrap();
-    let clash = app.add_command(clashing, run_echo);
-    assert!(
-        matches!(
-            clash,
-            Err(mcrs_minecraft_command_effects::RegistrationError::Tree(
-                mcrs_command_graph::BuildError::Conflict { .. }
-            ))
-        ),
-        "{:?}",
-        clash.err()
-    );
-    app.finish();
-    let tree = app
-        .world()
-        .resource::<mcrs_minecraft_command_context::CommandTree<VanillaCommands>>()
-        .graph();
-    let names: Vec<&str> = tree
-        .node(NodeId::ROOT)
-        .unwrap()
-        .children()
-        .iter()
-        .map(|&child| tree.node(child).unwrap().kind().name())
-        .collect();
-    assert_eq!(names, ["echo"]);
 }
 
 pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {
@@ -1729,7 +1661,7 @@ fn mark(worlds: &mut Worlds, Mark(player): Mark) {
 }
 
 fn bounce(
-    In(call): In<Call<(), ()>>,
+    call: Call,
     context: VanillaContext,
     mut output: CommandOutput,
     mut teleports: ResMut<EffectQueue<TeleportPlayer>>,
@@ -1771,14 +1703,9 @@ fn the_effects_of_one_run_apply_in_the_order_of_writing_across_effect_types() {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_command_effect(mark);
-    app.add_command(
-        |r: &mut CommandRegistrar<'_, VanillaCommands, ()>| {
-            r.literal(NodeId::ROOT, "bounce").runs(()).id()?;
-            Ok(())
-        },
-        bounce,
-    )
-    .unwrap();
+    VanillaNodesExt::add_command(&mut app, "bounce", |command| {
+        command.runs(bounce);
+    });
     let mut server = PlayServer::start_in(
         app,
         &[

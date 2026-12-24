@@ -28,7 +28,12 @@ impl Plugin for ServerStateHostPlugin {
         app.add_observer(apply_host_edit);
         app.configure_sets(
             Update,
-            (HostNoticeSystems::Reports, HostNoticeSystems::TickState).chain(),
+            (
+                HostNoticeSystems::TabList,
+                HostNoticeSystems::Reports,
+                HostNoticeSystems::TickState,
+            )
+                .chain(),
         );
         app.add_systems(
             Update,

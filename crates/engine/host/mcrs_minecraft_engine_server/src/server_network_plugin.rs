@@ -1,10 +1,13 @@
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
-use bevy_app::{App, Plugin};
+use bevy_app::{App, Plugin, SubApp};
+use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
+use mcrs_minecraft_engine_shared::OnlineMode;
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::Selector;
@@ -17,6 +20,7 @@ use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
 use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
 use crate::require::require;
+use crate::services_key_fetch::ServicesKeysPlugin;
 
 pub struct ServerNetworkPlugin {
     pub bind_address: SocketAddr,
@@ -107,6 +111,16 @@ impl Plugin for ServerNetworkPlugin {
         app.add_plugins(StatusPlugin);
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(self.profile);
+        app.world_mut()
+            .get_resource_or_init::<DimensionBuilders>()
+            .add(insert_online_mode);
+        app.add_plugins(ServicesKeysPlugin);
+    }
+}
+
+fn insert_online_mode(host: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
+    if let Some(mode) = host.get_resource::<LoginMode>() {
+        sub_app.insert_resource(OnlineMode(matches!(mode, LoginMode::Online)));
     }
 }
 

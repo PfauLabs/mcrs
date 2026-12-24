@@ -523,11 +523,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_engine_cell::cell_world::CellWorld",
-      "fingerprint": "3897484e64267167"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_engine_cell::cells::Cells::new",
       "fingerprint": "2682def20ce222b2"
     },
@@ -1385,11 +1380,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_edge::muxer_link::MuxerLink::send_backlog",
       "fingerprint": "2594ff098128c444"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::muxer_link::MuxerLink::send_latency",
-      "fingerprint": "d02eec193cde7f7d"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -3138,11 +3128,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::raw_text::RawText::as_bytes",
-      "fingerprint": "8e43cb547e718efd"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_text::text::HoverEvent::map",
       "fingerprint": "d4caf55b581db659"
     },
@@ -3200,11 +3185,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_item_launch::launch::Form::position",
       "fingerprint": "a033694692a47f84"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_light::light_budget::LightBudget::with_threads",
-      "fingerprint": "a31454d70e148b3c"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -3375,11 +3355,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_player_attack::in_attack_reach::in_attack_reach",
       "fingerprint": "6a5afa26f2817ee7"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_worldgen::template_asset::WorldgenAssetsPlugin",
-      "fingerprint": "3a528d2f47aad380"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -3945,11 +3920,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::pool",
       "fingerprint": "0861d7ad8fd8f927"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::sized_template",
-      "fingerprint": "ec06d4bfa0aabb9f"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -5673,11 +5643,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_dimensions::dimension_generators::DimensionGenerators::iter",
-      "fingerprint": "d7911c0ff8793e72"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_entity::physics::Transform::from_xyz",
       "fingerprint": "3ec5208c7afd2998"
     },
@@ -6438,11 +6403,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_protocol_field::wire_lookup::WireLookup::with_blocks",
-      "fingerprint": "b7bddf1f693b5eac"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_protocol_translation::selector::Selector::with_entity_cap",
       "fingerprint": "5175b579d3edb4ee"
     },
@@ -6480,11 +6440,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_region_file::record_payload::RecordPayload::compression",
       "fingerprint": "d236cce662a3eef9"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_region_file::region::RegionFile::read_nbt",
-      "fingerprint": "7ba13faa093aabe5"
     },
     {
       "rule": "unwired-code",
@@ -6865,16 +6820,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_wire::var_long::VarLong::written_size",
       "fingerprint": "f43bd38c7eda8d7a"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_world_preset::dimension::DimensionEntry<Resolved>::join",
-      "fingerprint": "dd2fab693a84e1af"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_world_preset::dimension::DimensionEntry<Resolved>::split",
-      "fingerprint": "81d5c483dc250ded"
     },
     {
       "rule": "unwired-code",

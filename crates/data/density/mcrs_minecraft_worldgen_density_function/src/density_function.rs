@@ -13,7 +13,7 @@ use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::proto::{HashableF64, NoiseHolder};
 use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use serde::de::{Error, MapAccess, Visitor};
+use serde::de::{Error, IgnoredAny, MapAccess, Visitor};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
@@ -62,7 +62,6 @@ impl DensityFunctionHolder {
     unsupported(DomainWarp)
 )]
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
-#[serde(deny_unknown_fields)]
 pub enum ProtoDensityFunction {
     Constant(ConstantValue),
     BlendAlpha,
@@ -237,7 +236,7 @@ fn is_one_holder(multiple: &DensityFunctionHolder) -> bool {
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct ClampArguments {
     pub input: DensityFunctionHolder,
     pub min: NoiseValue,
@@ -257,7 +256,7 @@ impl Validate for ClampArguments {
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct IntervalSelectArguments {
     pub input: DensityFunctionHolder,
     pub thresholds: Vec<NoiseValue>,
@@ -302,7 +301,6 @@ pub enum ProtoSpline {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SplinePoint {
     pub location: f32,
     pub value: ProtoSpline,
@@ -408,6 +406,8 @@ impl Serialize for ProtoSpline {
 enum SplineField {
     Coordinate,
     Points,
+    #[serde(other)]
+    Unknown,
 }
 
 impl<'de> Deserialize<'de> for ProtoSpline {
@@ -446,6 +446,9 @@ impl<'de> Deserialize<'de> for ProtoSpline {
                             return Err(A::Error::duplicate_field("points"));
                         }
                         SplineField::Points => points = Some(map.next_value()?),
+                        SplineField::Unknown => {
+                            map.next_value::<IgnoredAny>()?;
+                        }
                     }
                 }
                 let coordinate = coordinate.ok_or_else(|| A::Error::missing_field("coordinate"))?;
@@ -959,16 +962,11 @@ mod tests {
     fn the_read_of_a_spline_refuses_bad_keys() {
         let point = r#"[{"location":0.0,"value":1.0,"derivative":0.0}]"#;
         for (json, error) in [
-            (format!(r#"{{"coordinate":0.0,"points":{point},"bogus":1}}"#), "bogus"),
             (format!(r#"{{"points":{point}}}"#), "coordinate"),
             (r#"{"coordinate":0.0}"#.to_owned(), "points"),
             (
                 format!(r#"{{"coordinate":0.0,"coordinate":0.0,"points":{point}}}"#),
                 "duplicate field `coordinate`",
-            ),
-            (
-                r#"{"coordinate":0.0,"points":[{"location":0.0,"value":1.0,"derivative":0.0,"bogus":1}]}"#.to_owned(),
-                "bogus",
             ),
         ] {
             let message = serde_json::from_str::<ProtoSpline>(&json)
@@ -976,6 +974,18 @@ mod tests {
                 .to_string();
             assert!(message.contains(error), "{json}: {message}");
         }
+    }
+
+    #[test]
+    fn an_unknown_key_of_a_spline_is_ignored() {
+        let point = r#"{"location":0.0,"value":1.0,"derivative":0.0}"#;
+        let known: ProtoSpline =
+            serde_json::from_str(&format!(r#"{{"coordinate":0.0,"points":[{point}]}}"#)).unwrap();
+        let extra: ProtoSpline = serde_json::from_str(
+            r#"{"coordinate":0.0,"bogus":[null],"points":[{"location":0.0,"value":1.0,"derivative":0.0,"bogus":1}]}"#,
+        )
+        .unwrap();
+        assert_eq!(extra, known);
     }
 
     #[test]

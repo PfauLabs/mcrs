@@ -64,9 +64,8 @@ use mcrs_minecraft_protocol::common::{
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::{Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundCustomPayload, ClientboundPlayerChat, ClientboundPlayerInfoUpdate,
+    ClientboundCustomPayload, ClientboundPlayerChat,
 };
-use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
@@ -651,6 +650,7 @@ where
         PacketPayload::PlayerAbilities(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkLoad { .. }
         | PacketPayload::Commands { .. }
+        | PacketPayload::PlayerInfo(_)
         | PacketPayload::Replication(_)
         | PacketPayload::OwnEntityState(_) => Err(mcrs_minecraft_protocol::Error::invalid(
             "a serialized packet reached the encoder",
@@ -663,22 +663,6 @@ where
         PacketPayload::OpLevelEntityEvent(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetChunkCacheCenter(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetChunkCacheRadius(p) => sink.write_packet_fallible(&p),
-        PacketPayload::PlayerInfoUpdate { entry } => {
-            sink.write_packet_fallible(&ClientboundPlayerInfoUpdate {
-                actions: PlayerListActions::new()
-                    .with_add_player(true)
-                    .with_update_game_mode(true)
-                    .with_update_listed(true),
-                entries: Cow::Borrowed(std::slice::from_ref(&PlayerListEntry {
-                    player_uuid: entry.player_uuid,
-                    username: entry.username.as_str(),
-                    properties: Cow::Borrowed(entry.properties.as_slice()),
-                    game_mode: entry.game_mode,
-                    listed: entry.listed,
-                    ..Default::default()
-                })),
-            })
-        }
         PacketPayload::TabList(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerPosition(p) => sink.write_packet_fallible(&p),
         PacketPayload::SystemChat(p) => sink.write_packet_fallible(&p),

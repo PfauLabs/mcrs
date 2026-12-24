@@ -10,7 +10,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, remote = "Self")]
+#[serde(remote = "Self")]
 pub struct UniformIntRange {
     pub min_inclusive: i32,
     pub max_inclusive: i32,
@@ -63,7 +63,6 @@ impl Default for TrunkWidth {
 
 #[dispatch(registry = crate::trunk_placer_type_keys::TrunkPlacerType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum TrunkPlacer {
     #[dispatch(StraightTrunkPlacer)]
     Straight {
@@ -145,7 +144,6 @@ pub enum TrunkPlacer {
 
 #[dispatch(registry = crate::foliage_placer_type_keys::FoliagePlacerType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum FoliagePlacer {
     #[dispatch(BlobFoliagePlacer)]
     Blob {
@@ -227,7 +225,6 @@ pub enum FoliagePlacer {
 
 #[dispatch(registry = crate::tree_decorator_type_keys::TreeDecoratorType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum TreeDecorator<P = BlockStateProvider<Named>> {
     TrunkVine {},
     LeaveVine {
@@ -356,7 +353,6 @@ impl<P> TreeDecorator<P> {
 
 #[dispatch(registry = crate::feature_size_type_keys::FeatureSizeType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum FeatureSize {
     #[dispatch(TwoLayersFeatureSize)]
     TwoLayers {
@@ -388,7 +384,6 @@ pub enum FeatureSize {
 
 #[dispatch(registry = crate::root_placer_type_keys::RootPlacerType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum RootPlacer {
     #[dispatch(MangroveRootPlacer)]
     Mangrove {
@@ -401,14 +396,12 @@ pub enum RootPlacer {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AboveRootPlacement {
     pub above_root_provider: BlockStateProvider<Named>,
     pub above_root_placement_chance: UnitFloat,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct MangroveRootPlacement {
     pub can_grow_through: KeySet<Block>,
     pub muddy_roots_in: KeySet<Block>,
@@ -419,7 +412,6 @@ pub struct MangroveRootPlacement {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TreeConfig {
     pub trunk_provider: BlockStateProvider<Named>,
     pub trunk_placer: TrunkPlacer,

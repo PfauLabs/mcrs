@@ -7,7 +7,6 @@ pub type Style<M = Resolved> = mcrs_minecraft_text::Style<ItemValue<M>>;
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ChatType<M: Refs = Resolved> {
     pub chat: ChatDecoration<M>,
     pub narration: ChatDecoration<M>,
@@ -19,7 +18,6 @@ impl mcrs_minecraft_resource::RegistryValue for ChatType {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ChatDecoration<M: Refs = Resolved> {
     pub translation_key: String,
     pub parameters: Vec<ChatParameter>,
