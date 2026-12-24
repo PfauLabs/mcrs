@@ -85,7 +85,7 @@ impl Client {
 
     fn disconnect(&mut self) -> Option<String> {
         self.packets().into_iter().find_map(|packet| match packet {
-            PacketPayload::Disconnect(reason) => Some(format!("{reason:?}")),
+            PacketPayload::Disconnect { reason, .. } => Some(format!("{reason:?}")),
             _ => None,
         })
     }

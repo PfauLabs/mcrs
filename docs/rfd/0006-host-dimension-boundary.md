@@ -499,7 +499,7 @@ the default game mode and the default operator level stay for `vanilla_player`. 
 The plugin point for the login gate is the module `server_side_connection_event` of
 `engine_connection`. The engine triggers `Auth` on the connection when the profile is known, and `Login`
 at the entry to the world. An observer sets the field `refusal` of the event to refuse the
-connection.
+connection. The refusal has the text for the player and the cause that the metrics count.
 This answers open question 6 for the ban list and the whitelist. When step 3 of this RFD moves
 the value types up, `set.rs` of `vanilla_command_set` reads the banned names through a lookup of
 the engine. Then the set does not depend on `vanilla_access`. See RFD 41, section "The changes

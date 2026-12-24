@@ -18,14 +18,18 @@ impl HoldSet {
         }
     }
 
-    pub(crate) fn remove(&mut self, viewer: ViewerId, subject: EntityId) {
-        if let Some(subjects) = self.by_viewer.get_mut(&viewer) {
-            subjects.remove(&subject);
-            if subjects.is_empty() {
-                self.by_viewer.remove(&viewer);
-            }
+    pub(crate) fn remove(&mut self, viewer: ViewerId, subject: EntityId) -> bool {
+        let Some(subjects) = self.by_viewer.get_mut(&viewer) else {
+            return false;
+        };
+        let held = subjects.remove(&subject);
+        if subjects.is_empty() {
+            self.by_viewer.remove(&viewer);
         }
-        remove_holder(&mut self.by_subject, subject, viewer);
+        if held {
+            remove_holder(&mut self.by_subject, subject, viewer);
+        }
+        held
     }
 
     pub(crate) fn holders(&self, subject: EntityId) -> &[ViewerId] {
@@ -44,37 +48,9 @@ impl HoldSet {
             .map(|(&subject, holders)| (subject, &**holders))
     }
 
-    pub(crate) fn remove_subject(&mut self, subject: EntityId) -> Vec<ViewerId> {
-        let holders = self.by_subject.remove(&subject).unwrap_or_default();
-        for viewer in &holders {
-            if let Some(subjects) = self.by_viewer.get_mut(viewer) {
-                subjects.remove(&subject);
-                if subjects.is_empty() {
-                    self.by_viewer.remove(viewer);
-                }
-            }
-        }
-        holders.into_iter().collect()
-    }
-
-    pub(crate) fn release_where(
-        &mut self,
-        viewer: ViewerId,
-        mut release: impl FnMut(EntityId) -> bool,
-    ) {
-        let Some(subjects) = self.by_viewer.get_mut(&viewer) else {
-            return;
-        };
-        let by_subject = &mut self.by_subject;
-        subjects.retain(|&subject| {
-            if !release(subject) {
-                return true;
-            }
-            remove_holder(by_subject, subject, viewer);
-            false
-        });
-        if subjects.is_empty() {
-            self.by_viewer.remove(&viewer);
+    pub(crate) fn remove_viewer(&mut self, viewer: ViewerId) {
+        for subject in self.by_viewer.remove(&viewer).unwrap_or_default() {
+            remove_holder(&mut self.by_subject, subject, viewer);
         }
     }
 }

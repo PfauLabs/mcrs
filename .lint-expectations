@@ -17,7 +17,6 @@ clippy::unwrap_used 18
 mcrs::alloc_in_tick 53
 mcrs::blocking_in_system 15
 mcrs::exclusive_system 9
-mcrs::marker_toggle 1
 mcrs::missed_set_if_neq 11
 mcrs::too_many_arguments 37
 mcrs::ungated_system 10

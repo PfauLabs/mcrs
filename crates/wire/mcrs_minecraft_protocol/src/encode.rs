@@ -7,7 +7,10 @@ use std::fmt::Display;
 use std::ops::Range;
 use std::{iter, mem};
 
-use crate::frame::{FaultKind, FrameError, TransformFault, Translated, append_frame};
+use crate::frame::{
+    DeflatedBody, FaultKind, FrameError, PacketHead, TransformFault, Translated, append_frame,
+    append_headed_frame,
+};
 use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError};
 
 #[derive(Default)]
@@ -42,6 +45,18 @@ impl PacketEncoder {
         threshold: CompressionThreshold,
     ) -> Result<(), FrameError> {
         append_frame(&mut self.framed, packet, threshold, &mut self.compress)
+    }
+
+    pub fn deflate_body(&mut self, body: &[u8]) -> Result<DeflatedBody, FrameError> {
+        DeflatedBody::deflate(body, &mut self.framed, &mut self.compress)
+    }
+
+    pub fn append_headed(
+        &mut self,
+        head: &PacketHead,
+        body: &DeflatedBody,
+    ) -> Result<(), FrameError> {
+        append_headed_frame(&mut self.framed, head, body)
     }
 
     pub fn framed(&self) -> &[u8] {
@@ -103,9 +118,28 @@ pub trait WritePacket {
 pub const RECORD_LENGTH_BYTES: usize = size_of::<u32>();
 
 pub fn write_record<P: Packet + Encode>(records: &mut BytesMut, packet: &P) -> crate::Result<()> {
+    append_record(records, |records| packet.encode_with_id(records.writer()))
+}
+
+pub fn write_headed_record(
+    records: &mut BytesMut,
+    head: &PacketHead,
+    body: &[u8],
+) -> crate::Result<()> {
+    append_record(records, |records| {
+        records.extend_from_slice(head.bytes());
+        records.extend_from_slice(body);
+        Ok(())
+    })
+}
+
+fn append_record(
+    records: &mut BytesMut,
+    write: impl FnOnce(&mut BytesMut) -> crate::Result<()>,
+) -> crate::Result<()> {
     let start = records.len();
     records.put_u32(0);
-    if let Err(error) = packet.encode_with_id(records.writer()) {
+    if let Err(error) = write(records) {
         records.truncate(start);
         return Err(error);
     }

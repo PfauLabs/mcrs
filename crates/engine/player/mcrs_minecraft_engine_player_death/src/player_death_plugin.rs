@@ -1,12 +1,11 @@
-use crate::hide_dead_players::hide_dead_players;
-use crate::respawn_players::{HiddenForRespawn, respawn_players, show_respawned_players};
+use crate::respawn_players::respawn_players;
 use crate::send_health::send_health;
 use crate::send_kill::send_kill;
 use crate::signal_hits::signal_player_hits;
 use crate::unload_dead_players::unload_dead_players;
 use crate::{DeathMessage, PlayerDeathSet};
 use bevy_app::{App, FixedUpdate, Plugin};
-use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
+use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
@@ -67,12 +66,6 @@ impl Plugin for PlayerDeathPlugin {
         );
         app.add_systems(
             FixedUpdate,
-            hide_dead_players
-                .in_set(TickSet::Project)
-                .after(signal_player_hits),
-        );
-        app.add_systems(
-            FixedUpdate,
             unload_dead_players
                 .run_if(on_message::<Died>)
                 .in_set(TickSet::Project),
@@ -80,11 +73,8 @@ impl Plugin for PlayerDeathPlugin {
         app.add_message::<RespawnRequest>();
         app.add_systems(
             FixedUpdate,
-            (
-                show_respawned_players.run_if(any_with_component::<HiddenForRespawn>),
-                respawn_players.run_if(on_message::<RespawnRequest>),
-            )
-                .chain()
+            respawn_players
+                .run_if(on_message::<RespawnRequest>)
                 .in_set(TickSet::WorldWrite)
                 .after(DamageSet::Report)
                 .before(DamageSet::Requests),

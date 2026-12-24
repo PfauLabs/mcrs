@@ -1,21 +1,19 @@
-use std::net::IpAddr;
-
 use hmac::{Hmac, KeyInit, Mac};
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{MAX_PROPERTIES, Property, check_properties};
 use mcrs_minecraft_protocol::login::CustomQuery;
 use mcrs_minecraft_protocol::login::ServerboundCustomQueryAnswer;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, RawBytes, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
-use mcrs_minecraft_text::Text;
 use sha2::Sha256;
+
+use crate::forwarding::{ForwardedIdentity, ForwardedPlayer, ForwardingRefusal};
 
 pub const FORWARDING_CHANNEL: ResourceLocation<'static> = rl!("velocity:player_info");
 const REQUESTED_FORWARDING_VERSION: u8 = 4;
 const FORWARDING_QUERY_ID: i32 = 0;
 
 const SIGNATURE_LEN: usize = 32;
-const MAX_FORWARDED_PROPERTIES: i32 = 16;
 
 #[must_use]
 pub fn forwarding_query() -> CustomQuery<'static> {
@@ -43,39 +41,6 @@ impl std::error::Error for EmptyForwardingSecret {}
 impl std::fmt::Debug for ForwardingSecret {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("ForwardingSecret(..)")
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ForwardedPlayer {
-    pub address: IpAddr,
-    pub id: Uuid,
-    pub name: String,
-    pub properties: Vec<Property>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ForwardingRefusal {
-    UnexpectedAnswer,
-    NoPayload,
-    Unverified,
-    UnsupportedVersion,
-    Malformed,
-}
-
-impl ForwardingRefusal {
-    #[must_use]
-    pub fn reason(self) -> Text {
-        match self {
-            Self::UnexpectedAnswer => Text::translate(
-                "multiplayer.disconnect.unexpected_query_response",
-                Vec::new(),
-            ),
-            Self::NoPayload => Text::text("This server requires you to connect with Velocity."),
-            Self::Unverified => Text::text("Unable to verify player details"),
-            Self::UnsupportedVersion => Text::text("Unsupported forwarding version"),
-            Self::Malformed => Text::text("Malformed player details"),
-        }
     }
 }
 
@@ -119,26 +84,12 @@ fn read_player(r: &mut &[u8]) -> Option<ForwardedPlayer> {
     let address = Bounded::<&str, 32767>::decode(r).ok()?.0.parse().ok()?;
     let id = Uuid::decode(r).ok()?;
     let name = Bounded::<&str, 16>::decode(r).ok()?.0.to_owned();
-    let count = VarInt::decode(r).ok()?.0;
-    if !(0..=MAX_FORWARDED_PROPERTIES).contains(&count) {
-        return None;
-    }
-    let properties = (0..count)
-        .map(|_| {
-            Some(Property {
-                name: Bounded::<&str, 64>::decode(r).ok()?.0.to_owned(),
-                value: Bounded::<&str, 32767>::decode(r).ok()?.0.to_owned(),
-                signature: Option::<Bounded<&str, 1024>>::decode(r)
-                    .ok()?
-                    .map(|signature| signature.0.to_owned()),
-            })
-        })
-        .collect::<Option<_>>()?;
+    let properties = Bounded::<Vec<Property>, MAX_PROPERTIES>::decode(r).ok()?.0;
+    check_properties(&properties).ok()?;
     Some(ForwardedPlayer {
         address,
-        id,
         name,
-        properties,
+        identity: ForwardedIdentity { id, properties },
     })
 }
 
@@ -148,6 +99,7 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_protocol::Encode;
+    use mcrs_minecraft_text::Text;
 
     const KEY: &str = "example-secret";
     const SIGNED_V4: &str = "040b3230332e302e3131332e37001122334455667788\
@@ -210,13 +162,15 @@ mod tests {
     fn a_signed_payload_of_version_one_or_four_forwards_its_player() {
         let expected = ForwardedPlayer {
             address: "203.0.113.7".parse().unwrap(),
-            id: "00112233-4455-6677-8899-aabbccddeeff".parse().unwrap(),
             name: "Steve".to_owned(),
-            properties: vec![Property {
-                name: "textures".to_owned(),
-                value: "e30=".to_owned(),
-                signature: None,
-            }],
+            identity: ForwardedIdentity {
+                id: "00112233-4455-6677-8899-aabbccddeeff".parse().unwrap(),
+                properties: vec![Property {
+                    name: "textures".to_owned(),
+                    value: "e30=".to_owned(),
+                    signature: None,
+                }],
+            },
         };
         for (signature, data) in [
             (SIGNATURE_V4, with_version(4)),
@@ -238,8 +192,8 @@ mod tests {
         let payload = signed(KEY, &player(&name, 16, [64, 32767, 1024]));
         let player = check(FORWARDING_QUERY_ID, Some(&payload)).unwrap();
         assert_eq!(player.name, name);
-        assert_eq!(player.properties.len(), 16);
-        let property = &player.properties[15];
+        assert_eq!(player.identity.properties.len(), 16);
+        let property = &player.identity.properties[15];
         assert_eq!(
             (
                 property.name.len(),

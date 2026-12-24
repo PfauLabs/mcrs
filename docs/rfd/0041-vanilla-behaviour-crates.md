@@ -719,7 +719,8 @@ The points for the engine:
    - The engine triggers `Auth` on the connection when the profile is known.
    - The engine triggers `Login` on the connection at the entry to the world, because a list can
      change between the two.
-   - An observer sets the field `refusal` of the event to a text to refuse the connection.
+   - An observer sets the field `refusal` of the event to a cause and a text to refuse the
+     connection.
 
    After the observers, the engine reads `refusal`. It refuses the connection with the text, or
    it applies its own limits and admits. The answer is a field and not a component, because it

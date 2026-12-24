@@ -1,33 +1,39 @@
-use crate::{BridgeTelemetry, InboundPacketRate, InboundRateLimit};
+use crate::ended::{Ended, cause_of, count_end};
+use crate::{InboundPacketRate, InboundRateLimit, PreGame};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
-use mcrs_minecraft_network::{EndReason, FrameBuffers, RawConnection, ReceivedPacket};
+use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
-use std::net::SocketAddr;
 use tracing::warn;
 
 pub type ConnectionBuffers = FrameBuffers<Transform>;
 
 #[derive(Component)]
-#[require(InboundPacketRate)]
+#[require(InboundPacketRate, PreGame)]
+#[component(on_remove = count_end)]
 pub struct ServerSideConnection {
     pub raw: Box<RawConnection<Transform>>,
 }
 
 impl ServerSideConnection {
-    pub fn remote_addr(&self) -> SocketAddr {
-        self.raw.remote_addr
+    pub fn peer(&self) -> Peer {
+        self.raw.peer()
     }
 
-    pub fn kick(&mut self, mut connection: EntityCommands, reason: Text) {
+    pub fn kick(&mut self, connection: EntityCommands, cause: DisconnectCause, reason: Text) {
         self.write_disconnect(reason);
-        connection.try_despawn();
+        self.end(connection, cause);
+    }
+
+    pub fn end(&self, mut connection: EntityCommands, cause: DisconnectCause) {
+        connection.try_insert_if_new(Ended(cause)).try_despawn();
     }
 
     pub fn receive(
@@ -35,37 +41,28 @@ impl ServerSideConnection {
         connection: EntityCommands,
         rate: &mut InboundPacketRate,
         limit: InboundRateLimit,
-        telemetry: &mut BridgeTelemetry,
     ) -> Option<ReceivedPacket> {
         match self.raw.try_recv() {
             Ok(Some(packet)) if rate.count(packet.timestamp, limit) => Some(packet),
             Ok(Some(_)) => {
-                self.kick(connection, InboundRateLimit::reason());
-                telemetry.kick_flood_total += 1;
+                self.kick(
+                    connection,
+                    DisconnectCause::Flood,
+                    InboundRateLimit::reason(),
+                );
                 None
             }
             Ok(None) => None,
             Err(end) => {
-                self.close(connection, end, telemetry);
+                self.close(connection, end);
                 None
             }
         }
     }
 
-    pub fn close(
-        &self,
-        mut connection: EntityCommands,
-        end: EndReason,
-        telemetry: &mut BridgeTelemetry,
-    ) {
-        warn!(conn = ?connection.id(), peer = %self.remote_addr(), "disconnecting client: {end}");
-        let ended = if end.socket_lost() {
-            &mut telemetry.socket_lost_total
-        } else {
-            &mut telemetry.session_ended_total
-        };
-        *ended = ended.saturating_add(1);
-        connection.try_despawn();
+    pub fn close(&self, connection: EntityCommands, end: EndReason) {
+        warn!(conn = ?connection.id(), peer = %self.peer().nearest_addr(), "disconnecting client: {end}");
+        self.end(connection, cause_of(end));
     }
 
     fn write_disconnect(&mut self, reason: Text) {
@@ -109,6 +106,10 @@ impl ServerSideConnection {
         if let Some(line) = &malformed.log {
             warn!("{line}");
         }
-        self.kick(connection, malformed.reason());
+        self.kick(
+            connection,
+            DisconnectCause::MalformedPacket,
+            malformed.reason(),
+        );
     }
 }

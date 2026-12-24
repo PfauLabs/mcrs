@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 
+use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
@@ -12,10 +13,10 @@ use mcrs_minecraft_engine_column_lifecycle::{
 };
 use mcrs_minecraft_engine_column_streams::LandedColumns;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
-use mcrs_minecraft_engine_dimension::DimensionLabel;
+use mcrs_minecraft_engine_dimension::{DimensionLabel, RunningDimensions};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
-use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
+use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, SavedSpawn};
 use mcrs_voxel::ColumnPos;
 
 use crate::spawn_site::SpawnSite;
@@ -78,6 +79,38 @@ pub(crate) fn begin_preparations(
             JoinPose::Facing(_) => site.join_hold(),
         };
         commands.spawn((preparation, hold));
+    }
+}
+
+#[derive(Component, Debug)]
+pub(crate) struct ResidentSpawn;
+
+pub(crate) fn spawn_site_changed(
+    saved: Option<Res<SavedSpawn>>,
+    running: Option<Res<RunningDimensions>>,
+) -> bool {
+    saved.is_some_and(|saved| saved.is_changed())
+        || running.is_some_and(|running| running.is_changed())
+}
+
+pub(crate) fn keep_spawn_resident(
+    site: SpawnSite,
+    distance: Res<JoinDistance>,
+    mut resident: Query<(Entity, &mut HotTicket), With<ResidentSpawn>>,
+    mut tickets: MessageWriter<ColumnTicket>,
+    mut commands: Commands,
+) {
+    let wanted = site.resident_hold(i32::from(distance.0));
+    let Ok((entity, mut hold)) = resident.single_mut() else {
+        if let Some(wanted) = wanted {
+            commands.spawn((ResidentSpawn, wanted));
+        }
+        return;
+    };
+    match wanted {
+        Some(wanted) if *hold != wanted => hold.move_to(wanted, &mut tickets),
+        Some(_) => {}
+        None => commands.entity(entity).despawn(),
     }
 }
 

@@ -3,15 +3,17 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::{Has, With, Without};
-use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
+use mcrs_minecraft_engine_connection::{
+    ConnectionBuffers, LoginMode, NetworkSet, PreGamePass, ServerSideConnection, TickWake,
+    add_pre_game_pass,
+};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network_server::{ForwardingRefusal, ForwardingSecret, forwarding_query};
+use mcrs_minecraft_network_server::{ForwardedIdentity, ForwardingRefusal, forwarding_query};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
@@ -19,13 +21,12 @@ use mcrs_minecraft_protocol::login::{
 use mcrs_minecraft_protocol::{WritePacket, uuid};
 use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
-use std::net::SocketAddr;
 
 use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
 pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
 use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
-pub use crate::login_settings::{LoginConfigError, LoginSettings};
+pub use crate::login_settings::LoginSettings;
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
 use crate::online_login::{
     HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,
@@ -33,7 +34,8 @@ use crate::online_login::{
     handle_key_packet, handle_key_packet_26_3, handle_options_applied,
 };
 use crate::session_state::{LoginState, SessionsById};
-use crate::singleplayer_profile::hello_profile;
+use crate::singleplayer_profile::{claims_host, hello_profile};
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
 
 use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
@@ -45,21 +47,10 @@ pub struct LoginPlugin {
     pub settings: LoginSettings,
 }
 
-impl LoginPlugin {
-    #[must_use]
-    pub fn offline() -> Self {
-        Self {
-            settings: LoginSettings {
-                online_mode: false,
-                ..LoginSettings::default()
-            },
-        }
-    }
-}
-
 impl bevy_app::Plugin for LoginPlugin {
     fn build(&self, app: &mut bevy_app::App) {
         app.insert_resource(self.settings.clone());
+        app.init_resource::<LoginMode>();
         app.insert_resource(ChatSessionId(uuid::Uuid::new_v4()));
         app.init_resource::<BirthClock>();
         app.init_resource::<OpList>();
@@ -67,13 +58,7 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
-        if self.settings.online_mode {
-            app.insert_resource(OnlineKeys::generate());
-            app.insert_resource(HasJoinedLink::new(
-                self.settings.max_session_calls,
-                SessionCall::new(),
-            ));
-        }
+        add_pre_game_pass(app);
         app.add_observer(start_login_clock);
         app.add_observer(handle_hello_packet);
         app.add_observer(handle_custom_query_answer);
@@ -87,19 +72,37 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);
         app.add_systems(
-            bevy_app::Update,
+            PreGamePass,
             (
                 finish_key_tasks.run_if(resource_exists::<HasJoinedLink>),
                 finish_has_joined_calls.run_if(resource_exists::<HasJoinedLink>),
-                end_slow_logins,
                 finish_awaiting_logins,
             )
                 .chain()
-                .after(mcrs_minecraft_engine_connection::run_event_loop)
-                .before(crate::join_sources::request_joins)
+                .in_set(NetworkSet::FinishLogins)
+                .run_if(any_with_component::<LoginStarted>),
+        );
+        app.add_systems(
+            bevy_app::Update,
+            end_slow_logins
                 .before(crate::shutdown::shutdown_system)
                 .run_if(any_with_component::<LoginStarted>),
         );
+    }
+
+    fn finish(&self, app: &mut bevy_app::App) {
+        if matches!(app.world().resource::<LoginMode>(), LoginMode::Online) {
+            let wake = app
+                .world_mut()
+                .get_resource_or_init::<TickWake>()
+                .pre_game_waker();
+            app.insert_resource(OnlineKeys::generate());
+            app.insert_resource(HasJoinedLink::new(
+                self.settings.max_session_calls,
+                SessionCall::new(),
+                wake,
+            ));
+        }
     }
 }
 
@@ -116,94 +119,132 @@ fn invalid_player_name_reason() -> Text {
     )
 }
 
-#[derive(Resource, Clone, Debug)]
-pub struct ProxyForwarding(pub ForwardingSecret);
-
 #[derive(Component, Debug)]
 pub struct AwaitingForwarding;
+
+fn forwarded_profile(username: String, identity: ForwardedIdentity) -> GameProfile {
+    GameProfile {
+        id: identity.id,
+        username,
+        properties: identity.properties,
+    }
+}
 
 pub(crate) fn handle_hello_packet(
     event: On<Received<ServerboundHello<'static>>>,
     mut query: Query<
-        &mut ServerSideConnection,
+        (&mut ServerSideConnection, Option<&ForwardedIdentity>),
         (
             Without<LoginState>,
             Without<AwaitingForwarding>,
             Without<OnlineLogin>,
         ),
     >,
-    forwarding: Option<Res<ProxyForwarding>>,
+    mode: Res<LoginMode>,
     mut online: OnlineStart,
     host: Option<Res<WorldHost>>,
     mut commands: Commands,
 ) {
-    let (Ok(mut con), Some(pkt)) = (query.get_mut(event.entity), event.packet()) else {
+    let (Ok((mut con, identity)), Some(pkt)) = (query.get_mut(event.entity), event.packet()) else {
         return;
     };
     if !is_valid_player_name(&pkt.username) {
         tracing::info!(name = ?pkt.username.0, "login refused: invalid characters in username");
-        con.kick(commands.entity(event.entity), invalid_player_name_reason());
+        con.kick(
+            commands.entity(event.entity),
+            DisconnectCause::InvalidName,
+            invalid_player_name_reason(),
+        );
         return;
     }
-    if forwarding.is_some() {
-        con.raw
-            .writer(&mut ConnectionBuffers::default())
-            .write_packet(&forwarding_query());
-        commands.entity(event.entity).try_insert(AwaitingForwarding);
+    if let Some(identity) = identity.cloned() {
+        let profile = forwarded_profile(pkt.username.0.to_owned(), identity);
+        commands
+            .entity(event.entity)
+            .try_remove::<ForwardedIdentity>();
+        request_auth(commands, event.entity, profile);
         return;
     }
     let host = host.as_deref();
-    let peer = con.remote_addr().ip();
-    if online.required(host, &pkt.username, peer) {
-        match online.begin(&mut con, &pkt.username) {
-            Ok(started) => {
-                commands.entity(event.entity).try_insert(started);
-            }
-            Err(reason) => con.kick(commands.entity(event.entity), reason),
+    let peer = con.peer();
+    match &*mode {
+        LoginMode::Velocity(_) => {
+            con.raw
+                .writer(&mut ConnectionBuffers::default())
+                .write_packet(&forwarding_query());
+            con.raw.send_written();
+            commands.entity(event.entity).try_insert(AwaitingForwarding);
+            return;
         }
-        return;
+        LoginMode::BungeeCord(_) => {
+            let refusal = ForwardingRefusal::NoForwardedData;
+            tracing::info!(?refusal, "login refused: no forwarded identity");
+            con.kick(
+                commands.entity(event.entity),
+                DisconnectCause::Forwarding,
+                refusal.reason(),
+            );
+            return;
+        }
+        LoginMode::Online if !host.is_some_and(|owner| claims_host(owner, &pkt.username, peer)) => {
+            match online.begin(&mut con, &pkt.username) {
+                Ok(started) => {
+                    commands.entity(event.entity).try_insert(started);
+                }
+                Err(reason) => con.kick(
+                    commands.entity(event.entity),
+                    DisconnectCause::Internal,
+                    reason,
+                ),
+            }
+            return;
+        }
+        LoginMode::Online | LoginMode::Offline => {}
     }
     match hello_profile(&pkt.username, host, peer) {
         Ok(profile) => request_auth(commands, event.entity, profile),
-        Err(reason) => con.kick(commands.entity(event.entity), reason),
+        Err(reason) => {
+            con.kick(
+                commands.entity(event.entity),
+                DisconnectCause::NotVerified,
+                reason,
+            );
+        }
     }
 }
 
 pub(crate) fn handle_custom_query_answer(
     event: On<Received<ServerboundCustomQueryAnswer<'static>>>,
     mut query: Query<(&mut ServerSideConnection, Has<AwaitingForwarding>)>,
-    forwarding: Option<Res<ProxyForwarding>>,
+    mode: Res<LoginMode>,
     mut commands: Commands,
 ) {
     let connection = event.entity;
     let Ok((mut con, awaiting)) = query.get_mut(connection) else {
         return;
     };
-    let checked = match (awaiting, forwarding, event.packet()) {
-        (true, Some(forwarding), Some(answer)) => forwarding.0.check(&answer),
+    let checked = match (awaiting, &*mode, event.packet()) {
+        (true, LoginMode::Velocity(secret), Some(answer)) => secret.check(&answer),
         _ => Err(ForwardingRefusal::UnexpectedAnswer),
     };
     let player = match checked {
         Ok(player) => player,
         Err(refusal) => {
             tracing::info!(?refusal, "login refused: forwarding answer");
-            con.kick(commands.entity(connection), refusal.reason());
+            con.kick(
+                commands.entity(connection),
+                DisconnectCause::Forwarding,
+                refusal.reason(),
+            );
             return;
         }
     };
-    let port = con.remote_addr().port();
-    let forwarded = SocketAddr::new(player.address, port);
-    if con.raw.remote_addr != forwarded {
-        con.raw.remote_addr = forwarded;
-    }
+    let peer = con.peer().with_client_ip(player.address);
+    con.raw.set_peer(peer);
     commands
         .entity(connection)
         .try_remove::<AwaitingForwarding>();
-    let profile = GameProfile {
-        id: player.id,
-        username: player.name,
-        properties: player.properties,
-    };
+    let profile = forwarded_profile(player.name, player.identity);
     request_auth(commands, connection, profile);
 }
 
@@ -237,7 +278,11 @@ fn end_slow_logins(
             continue;
         }
         tracing::info!(name = ?profile.map(|profile| &profile.username), "login timed out");
-        con.kick(commands.entity(connection), slow_login_reason());
+        con.kick(
+            commands.entity(connection),
+            DisconnectCause::LoginTimedOut,
+            slow_login_reason(),
+        );
         let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
             continue;
         };
@@ -269,6 +314,7 @@ fn finish_awaiting_logins(
         if *state == LoginState::AwaitingDeparture && !sessions.in_world(profile.id, None, in_play)
         {
             replies.finish(&mut con, profile);
+            con.raw.send_written();
             commands.entity(connection).try_insert(LoginState::Accepted);
         }
     }
@@ -292,6 +338,7 @@ pub(crate) fn handle_login_acknowledged(
     if login != Some(&LoginState::Accepted) {
         con.kick(
             commands.entity(event.entity),
+            DisconnectCause::UnexpectedPacket,
             premature_acknowledgement_reason(),
         );
         return;
@@ -342,19 +389,7 @@ pub(crate) fn on_login_accepted(
 
 #[cfg(test)]
 mod tests {
-    use super::{LoginConfigError, LoginPlugin, LoginSettings, is_valid_player_name};
-
-    #[test]
-    fn forwarding_and_online_mode_exclude_each_other() {
-        let online = LoginSettings::default();
-        let offline = LoginPlugin::offline().settings;
-        assert_eq!(
-            online.check_forwarding(true),
-            Err(LoginConfigError::ForwardingWithOnlineMode)
-        );
-        assert_eq!(online.check_forwarding(false), Ok(()));
-        assert_eq!(offline.check_forwarding(true), Ok(()));
-    }
+    use super::is_valid_player_name;
 
     #[test]
     fn a_player_name_is_printable_ascii_other_than_space() {

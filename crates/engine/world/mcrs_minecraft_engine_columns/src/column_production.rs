@@ -63,6 +63,16 @@ impl ColumnProduction {
             && self.lit.is_empty()
     }
 
+    #[must_use]
+    pub fn pending_columns(&self) -> usize {
+        self.wanted.len()
+    }
+
+    #[must_use]
+    pub fn failed_columns(&self) -> usize {
+        self.failed.len()
+    }
+
     pub(crate) fn views_match(&self, views: impl Iterator<Item = ChunkTrackingView>) -> bool {
         self.views.iter().copied().eq(views)
     }

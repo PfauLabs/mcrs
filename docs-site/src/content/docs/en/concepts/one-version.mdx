@@ -40,7 +40,7 @@ The command replaces the version file, the client jar descriptor, the generated 
 
 There are no datafixers, so mcrs does not upgrade old saves. A chunk or player file must carry the targeted `DataVersion`. When the value is missing or different, you get an error that names both numbers, because there is no migration chain.[^388] An unknown field in a file the game wrote is also a loud error, and mcrs does not keep such a field as raw bytes. Worlds written between an update and the ports that follow it are not worth keeping.
 
-A client of the targeted snapshot joins with no translation, and in offline mode too. Clients of older releases, down to 1.21.4, join through the translator described below.
+A client of the targeted snapshot joins with no translation. Clients of older releases, down to 1.21.4, join through the translator described below.
 
 The engine works with the packets of one version and does no version negotiation. Older packet layouts live only in the translation crates at the network edge.
 

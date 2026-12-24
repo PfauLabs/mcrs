@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::time::Duration;
 
 use bevy_ecs::component::Component;
 use bytes::Bytes;
@@ -12,6 +13,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 pub struct OutboundQueue {
     pub(crate) packets: VecDeque<QueuedPacket>,
     pub(crate) chat_index: PlayerChatIndex,
+    write_time: Duration,
 }
 
 impl OutboundQueue {
@@ -25,6 +27,15 @@ impl OutboundQueue {
 
     pub fn total_len(&self) -> usize {
         self.packets.len()
+    }
+
+    pub(crate) fn count_write(&mut self, spent: Duration) {
+        self.write_time = self.write_time.saturating_add(spent);
+    }
+
+    #[must_use]
+    pub fn write_time(&self) -> Duration {
+        self.write_time
     }
 
     pub fn iter(&self) -> impl DoubleEndedIterator<Item = &QueuedPacket> + ExactSizeIterator {

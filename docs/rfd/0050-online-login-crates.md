@@ -193,15 +193,16 @@ switch frame is `options_applied` (LOGIN-SW-003). The keys exist long before tha
 
 The login settings enter through the plugin (LOGIN-CFG-002, LOGIN-CFG-004, LOGIN-SES-001):
 
-- the online mode, with the default of LOGIN-CFG-002;
+- the login mode: online, offline or forwarded, with the default of LOGIN-CFG-002;
 - the property `prevent-proxy-connections`;
 - the key rotation period (LOGIN-CFG-004);
 - the has-joined URL of the session server; the join URL is a setting of the client join.
 
 The plugin does not read an environment variable or a file. The server binary maps three
 properties of `server.properties` to these settings. A configuration that turns on both
-forwarding and online mode is an error (FWD-CFG-002). The plugin fails at startup, with an error
-type that a caller can match on.
+forwarding and online mode is an error (FWD-CFG-002). `LoginMode` is one value, so the plugin has no
+form for that configuration. The server binary finds it when it reads its settings, before it opens a
+port. `NetworkPlugin` owns the login mode and publishes it as a resource, and the login reads it.
 
 ### The session call and the web client
 
@@ -291,7 +292,7 @@ At most three migrations are open at once. This one adds code and deletes the ol
 3. What is the default of the online mode in the plugin? LOGIN-CFG-002 says true for the server
    property. A test or an example then needs the session service, unless it turns the mode off.
    The proposal gives the plugin the default of the property and lets the fixtures set false.
-   Answer: online mode is on by default, and `LoginPlugin::offline()` turns it off
+   Answer: online mode is on by default, and `LoginMode::Offline` turns it off
    (determination 3).
 4. Does a login flood need a cap on open session calls? Each open call holds a pool thread for
    up to about ten seconds (LOGIN-SES-007). The proposal adds a cap as a setting of the plugin.
@@ -333,7 +334,7 @@ points.
    login settings. Each has a setting that replaces it. mcrs does not read the discovery
    document.
 3. **Online mode is on by default.** The plugin takes the default of the server property.
-   `LoginPlugin::offline()` turns it off, and the fixtures and embedded servers use it.
+   `LoginMode::Offline` turns it off, and the fixtures and embedded servers use it.
 4. **The cap on open session calls is 4 by default.** The has-joined stage enforces the cap.
    A call above the cap waits in the stage. The call runs on its own thread, not on the task
    pool, so a stalled call does not starve the pool.

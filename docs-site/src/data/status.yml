@@ -59,14 +59,14 @@
 - id: network
   title: { en: Network, ru: Сеть }
   summary:
-    en: "A vanilla Java client of the target snapshot can join in offline mode, without authentication."
-    ru: "Ванильный Java-клиент целевого снапшота подключается в offline mode, без аутентификации."
+    en: "A vanilla Java client of the target snapshot can join, in online mode or in offline mode."
+    ru: "Ванильный Java-клиент целевого снапшота подключается в онлайн-режиме и в офлайн-режиме."
   works:
-    en: "TCP with compression, status with MOTD and icon, transfer, LAN announce, whitelist and bans. Velocity modern forwarding, the PROXY protocol from trusted upstreams, a player cap, per-IP and join-rate limits, a packet rate limit and a budget for the NBT in one serverbound packet."
-    ru: "TCP со сжатием, status с MOTD и значком, transfer, LAN-анонс, whitelist и баны. Modern forwarding от Velocity, PROXY protocol от доверенных апстримов, лимит игроков, лимиты на IP и на частоту входов, лимит частоты пакетов и бюджет NBT в одном пакете от клиента."
+    en: "TCP with compression, online mode with encryption and a session check in both login forms, status with MOTD and icon, transfer, LAN announce, whitelist and bans. Velocity modern forwarding, BungeeCord forwarding with BungeeGuard tokens, the PROXY protocol from trusted upstreams, a player cap, per-IP and join-rate limits, a packet rate limit and a budget for the NBT in one serverbound packet."
+    ru: "TCP со сжатием, онлайн-режим с шифрованием и проверкой сессии в обеих формах входа, status с MOTD и значком, transfer, LAN-анонс, whitelist и баны. Modern forwarding от Velocity, forwarding от BungeeCord с токенами BungeeGuard, PROXY protocol от доверенных апстримов, лимит игроков, лимиты на IP и на частоту входов, лимит частоты пакетов и бюджет NBT в одном пакете от клиента."
   missing:
-    en: "No online mode and no encryption: a player who connects to the server directly joins under any name. The legacy BungeeCord forwarding is not supported. Bedrock is not supported in code."
-    ru: "Нет online mode и шифрования: игрок, который подключается к серверу напрямую, входит под любым ником. Старый форвардинг BungeeCord не поддерживается. Bedrock в коде не поддерживается."
+    en: "With online mode off, a player who connects to the server directly joins under any name. Forwarding together with online mode stops the server at start. Bedrock is not supported in code."
+    ru: "Если онлайн-режим выключен, игрок, который подключается к серверу напрямую, входит под любым ником. Форвардинг вместе с онлайн-режимом останавливает сервер при старте. Bedrock в коде не поддерживается."
   state: partial
   issues: [82, 296, 663]
   evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/login_handshake_e2e.rs; crates/engine/host/mcrs_minecraft_engine_server/Cargo.toml"

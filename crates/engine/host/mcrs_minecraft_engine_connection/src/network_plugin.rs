@@ -1,27 +1,24 @@
 use crate::status_publisher::{insert_status, refresh_status, status_due};
-use crate::{BridgeTelemetry, InboundRateLimit, ServerSideConnection, run_event_loop};
-use bevy_app::{App, AppExit, FixedPreUpdate, Plugin, PostStartup, Update};
+use crate::{BridgeTelemetry, InboundRateLimit, LoginMode, ServerSideConnection, run_event_loop};
+use crate::{NetworkSet, PreGamePass, TickWake, add_pre_game_pass};
+use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::{KeepAliveSource, RawConnection, certificate_hash_to_hex};
+use mcrs_minecraft_network::KeepAliveSource;
 use mcrs_minecraft_network_server::{
-    DisconnectTexts, ListenError, ListenSettings, default_favicon, listen,
+    AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, Upstream,
+    default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, SystemSet)]
-pub enum NetworkSet {
-    SpawnConnections,
-    RefreshStatus,
-}
+use tokio::sync::watch;
 
 pub struct NetworkPlugin {
     pub address: SocketAddr,
@@ -34,8 +31,8 @@ pub struct NetworkPlugin {
     pub enable_status: bool,
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
-    pub per_ip_accept_limit: bool,
-    pub proxy_upstreams: Vec<IpAddr>,
+    pub login_mode: LoginMode,
+    pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
 }
@@ -53,8 +50,8 @@ impl Default for NetworkPlugin {
             enable_status: true,
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
-            per_ip_accept_limit: true,
-            proxy_upstreams: Vec::new(),
+            login_mode: LoginMode::default(),
+            upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
         }
@@ -64,10 +61,14 @@ impl Default for NetworkPlugin {
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct BoundAddress(pub SocketAddr);
 
-#[derive(Resource, Clone, Copy, Debug)]
-pub struct WebTransportEndpoint {
-    pub address: SocketAddr,
-    pub certificate_hash: [u8; 32],
+#[derive(Resource)]
+pub struct Accepting(watch::Receiver<AcceptOutcomes>);
+
+impl Accepting {
+    #[must_use]
+    pub fn outcomes(&self) -> AcceptOutcomes {
+        *self.0.borrow()
+    }
 }
 
 #[derive(Resource)]
@@ -77,12 +78,6 @@ impl NetworkRuntime {
     #[must_use]
     pub fn handle(&self) -> &Handle {
         self.0.handle()
-    }
-}
-
-impl WebTransportEndpoint {
-    pub fn certificate_hash_hex(&self) -> String {
-        certificate_hash_to_hex(&self.certificate_hash)
     }
 }
 
@@ -97,6 +92,12 @@ impl Plugin for NetworkPlugin {
 
 fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError> {
     let runtime = Runtime::new()?;
+    add_pre_game_pass(app);
+    let wake = Some(
+        app.world_mut()
+            .get_resource_or_init::<TickWake>()
+            .pre_game_waker(),
+    );
     let listening = listen(
         ListenSettings {
             address: plugin.address,
@@ -107,18 +108,21 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             accepts_transfers: plugin.accepts_transfers,
             hide_online_players: plugin.hide_online_players,
             enable_status: plugin.enable_status,
-            per_ip_accept_limit: plugin.per_ip_accept_limit,
-            proxy_upstreams: plugin.proxy_upstreams.clone(),
+            bungeecord: plugin.login_mode.bungeecord().cloned(),
+            upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
             selector: plugin.selector,
+            wake,
         },
         runtime.handle(),
     )?;
 
     app.insert_resource(NetworkRuntime(runtime));
     app.insert_resource(BoundAddress(listening.address));
+    app.insert_resource(Accepting(listening.outcomes));
     app.insert_resource(plugin.rate_limit);
+    app.insert_resource(plugin.login_mode.clone());
     insert_status(app, listening.status);
     app.add_systems(
         Update,
@@ -126,10 +130,9 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             .run_if(status_due)
             .in_set(NetworkSet::RefreshStatus),
     );
-    app.insert_resource(WebTransportEndpoint {
-        address: listening.webtransport_address,
-        certificate_hash: listening.certificate_hash,
-    });
+    if let Some(webtransport) = listening.webtransport {
+        app.insert_resource(webtransport);
+    }
 
     let mut pending = Some(listening.accept);
     let start_accept_loop = move || {
@@ -143,22 +146,21 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
         .get_resource_or_insert_with(PacketDispatcher::serverbound)
         .set_nbt_budget(plugin.nbt_budget);
     app.init_resource::<BridgeTelemetry>();
-    app.add_systems(Update, run_event_loop);
+    app.add_systems(PreGamePass, run_event_loop.in_set(NetworkSet::ReadPackets));
 
     Ok(())
 }
 
 #[derive(Resource)]
-struct NewConnections(Receiver<Box<RawConnection<Transform>>>);
+struct NewConnections(Receiver<AcceptedConnection<Transform>>);
 
 fn add_connection_spawner(
     app: &mut App,
-    new_sessions_recv: Receiver<Box<RawConnection<Transform>>>,
+    new_sessions_recv: Receiver<AcceptedConnection<Transform>>,
 ) {
     app.insert_resource(NewConnections(new_sessions_recv));
-    app.configure_sets(FixedPreUpdate, NetworkSet::SpawnConnections);
     app.add_systems(
-        FixedPreUpdate,
+        PreGamePass,
         spawn_new_raw_connections
             .run_if(connections_pending)
             .in_set(NetworkSet::SpawnConnections),
@@ -173,35 +175,22 @@ fn connections_pending(new: Res<NewConnections>) -> bool {
     mcrs_lint,
     expect(
         mcrs::exclusive_system,
-        reason = "spawns the accepted connections at once, so the systems later in `FixedPreUpdate` see them in the same tick"
+        reason = "spawns the accepted connections at once, so the systems later in `PreGamePass` see them in the same pass"
     )
 )]
 fn spawn_new_raw_connections(world: &mut World) {
     world.try_resource_scope(|world, mut new: Mut<NewConnections>| {
         for _ in 0..new.0.len() {
             match new.0.try_recv() {
-                Ok(session) => world.spawn((
-                    ServerSideConnection { raw: session },
-                    ConnectionState::Login,
-                )),
+                Ok(AcceptedConnection { raw, identity }) => {
+                    let mut connection =
+                        world.spawn((ServerSideConnection { raw }, ConnectionState::Login));
+                    if let Some(identity) = identity {
+                        connection.insert(identity);
+                    }
+                }
                 Err(_) => break,
-            };
+            }
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use mcrs_minecraft_network::certificate_hash_from_hex;
-
-    #[test]
-    fn a_published_certificate_hash_round_trips_through_its_hex() {
-        let endpoint = WebTransportEndpoint {
-            address: "127.0.0.1:25565".parse().unwrap(),
-            certificate_hash: std::array::from_fn(|i| (i * 7 + 3) as u8),
-        };
-        let parsed = certificate_hash_from_hex(&endpoint.certificate_hash_hex()).unwrap();
-        assert_eq!(parsed, endpoint.certificate_hash);
-    }
 }

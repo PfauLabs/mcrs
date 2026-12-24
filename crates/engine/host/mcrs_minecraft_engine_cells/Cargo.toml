@@ -45,6 +45,7 @@ mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_region_disk.workspace = true

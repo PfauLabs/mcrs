@@ -3,6 +3,7 @@ mod hologram_plugin;
 use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;
 use glam::DVec3;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
@@ -30,7 +31,7 @@ fn main() -> AppExit {
 
     let mut server = MinecraftServerPlugins::default();
     server.network.bind_address.set_port(port);
-    server.network.login.online_mode = false;
+    server.network.login_mode = LoginMode::Offline;
     "flat".clone_into(&mut server.worlds.preset);
     server.worlds.spawn = Some(SPAWN.to_array());
     // A local demo: the reader of the README runs `/kill`.

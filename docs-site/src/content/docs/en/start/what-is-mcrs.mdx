@@ -63,7 +63,7 @@ The project is in early development.
 
 - World generation matches the real game on reference dumps, element by element. The check covers reference seeds and chunks, so it does not cover every seed.
 - The client draws terrain, sky, clouds, light and mobs. The native client shows health and food bars in survival and adventure modes, and a death screen.[^1085]
-- A vanilla client of the same snapshot can join the server in offline mode, chat, place and break blocks, and pick up the items that broken blocks drop. Changing the game mode and most other commands need operator rights.
+- A vanilla client of the same snapshot can join the server, chat, place and break blocks, and pick up the items that broken blocks drop. Changing the game mode and most other commands need operator rights.
 - Players have health, can die from `/damage` or `/kill`, and can respawn at the world spawn.[^1082] Death can drop inventory and send a chat message, controlled by the game rules.[^1084]
 - Players can hit living entities, with attack strength, baseline reach checks and server knockback. The native client can attack the entity under its crosshair.[^1106]
 
@@ -73,7 +73,7 @@ The [Status](/docs/en/start/status/) page has the full table, with a link to the
 
 mcrs is not Paper. It has no Bukkit-like API and no facade, because the project decided against them.[^437] The public surface is the crates and the plugins themselves. A loader for plugins as jar files, wasm or scripts does not exist either, and there is no decision about one yet. Today your code is a Rust Bevy plugin that you build together with the server, which is closer to Minestom than to Paper. The page [Not Paper](/docs/en/plugins/not-paper/) goes through this.
 
-mcrs is not ready for production. The server has no online mode and listens on all network interfaces without authentication.[^82]
+mcrs is not ready for production. The server listens on all network interfaces. Online mode is on by default, and with it off the server checks nobody.[^82]
 
 mcrs is not a launcher and not a mod. The client is a separate Rust application. It reads textures and models from the official game jar, and the repository ships no Mojang art.
 

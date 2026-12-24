@@ -6,15 +6,20 @@ use crate::pending_spawn_search::{
     PENDING_SPAWN_SEARCH_KEYS, apply_pending_spawn_search, capture_pending_spawn_search,
 };
 use crate::respawn_plugin::RespawnPlugin;
+use crate::spawn_residency::SpawnResidency;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct VanillaRespawnPlugin {
     pub join_distance: u8,
+    pub residency: SpawnResidency,
 }
 
 impl Default for VanillaRespawnPlugin {
     fn default() -> Self {
-        Self { join_distance: 3 }
+        Self {
+            join_distance: 3,
+            residency: SpawnResidency::OnDemand,
+        }
     }
 }
 
@@ -30,6 +35,7 @@ impl Plugin for VanillaRespawnPlugin {
         }
         app.add_dimension_plugin(RespawnPlugin {
             join_distance: self.join_distance,
+            residency: self.residency,
         });
     }
 }

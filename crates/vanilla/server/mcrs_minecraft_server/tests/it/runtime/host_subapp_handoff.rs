@@ -10,6 +10,7 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
 use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle, TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_entity::Transform;
@@ -46,7 +47,8 @@ fn build_host_app() -> App {
             .before(TickDimensionsSet::Tick),
     );
 
-    app.add_plugins(LoginPlugin::offline());
+    app.insert_resource(LoginMode::Offline);
+    app.add_plugins(LoginPlugin::default());
     app.add_plugins(ConfigurationStatePlugin);
 
     app
@@ -94,6 +96,7 @@ fn enter_prepared_world(app: &mut App, connection: Entity, host_anchor: Entity) 
     });
     app.update();
     crate::host_app::acknowledge_configuration(app, connection);
+    app.update();
 }
 
 fn live_dimension(app: &mut App, key: ResourceKeyBuf<Dimension>) -> Entity {

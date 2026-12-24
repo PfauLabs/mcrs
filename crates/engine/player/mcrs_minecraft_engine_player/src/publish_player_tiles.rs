@@ -1,4 +1,3 @@
-use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{
@@ -13,17 +12,17 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn, Pose};
+use mcrs_minecraft_replication::{
+    AttributeState, Listing, MobSignal, PlayerData, PlayerSpawn, Pose,
+};
 
 use crate::publish_pose::pose_entries;
 use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
 };
-use mcrs_minecraft_engine_shared::{GameProfile, Replicated, TileEvents, Visibility};
-
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub struct HiddenPlayer;
+use mcrs_minecraft_engine_shared::{
+    GameProfile, HiddenPlayer, Replicated, TileEvents, UnlistedPlayer, Visibility,
+};
 
 #[must_use]
 pub fn player_entity_id(session: PlayerSession) -> EntityId {
@@ -71,6 +70,7 @@ pub fn publish_player_tiles(
                 Option<&Dying>,
             ),
             Has<HiddenPlayer>,
+            Has<UnlistedPlayer>,
         ),
         With<Player>,
     >,
@@ -87,6 +87,7 @@ pub fn publish_player_tiles(
         attributes,
         (&body_pose, &shift, &sprinting, health, air, dying),
         hidden,
+        unlisted,
     ) in &mut players
     {
         if !dimensions.contains(dimension.0) {
@@ -94,7 +95,9 @@ pub fn publish_player_tiles(
         }
         let tile = TileKey::at(transform.translation);
         let game_mode = game_mode.map(|mode| mode.0).unwrap_or_default();
-        let visibility = visibility(hidden);
+        let corpse_removed = dying.is_some_and(|dying| dying.state().corpse_removed());
+        let visibility = visibility(hidden || corpse_removed);
+        let listing = listing(unlisted);
         let Some(mut replicated) = replicated else {
             let id = player_entity_id(session);
             events.push(
@@ -112,6 +115,7 @@ pub fn publish_player_tiles(
                             .unwrap_or_default(),
                         pose: pose(&transform),
                         game_mode,
+                        listing,
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
                         entries: pose_entries(body_pose, shift, sprinting, health, air, dying),
                     })
@@ -126,6 +130,7 @@ pub fn publish_player_tiles(
                 tile,
                 game_mode,
                 visibility,
+                listing,
             });
             continue;
         };
@@ -152,8 +157,23 @@ pub fn publish_player_tiles(
             );
         }
         if replicated.visibility != visibility {
+            if corpse_removed {
+                events.push(
+                    tile,
+                    id,
+                    EntityEvent::Data(PlayerData::Signal(MobSignal::Removed).into()),
+                );
+            }
             publish_visibility(&mut events, tile, id, visibility);
             replicated.visibility = visibility;
+        }
+        if replicated.listing != listing {
+            events.push(
+                tile,
+                id,
+                EntityEvent::Data(PlayerData::Listing(listing).into()),
+            );
+            replicated.listing = listing;
         }
     }
 }
@@ -166,17 +186,25 @@ fn visibility(hidden: bool) -> Visibility {
     }
 }
 
+fn listing(unlisted: bool) -> Listing {
+    if unlisted {
+        Listing::Unlisted
+    } else {
+        Listing::Listed
+    }
+}
+
 fn publish_visibility(
     events: &mut TileEvents,
     tile: TileKey,
     id: EntityId,
     visibility: Visibility,
 ) {
-    let data = match visibility {
-        Visibility::Shown => PlayerData::Show,
-        Visibility::Hidden => PlayerData::Hide,
+    let event = match visibility {
+        Visibility::Shown => EntityEvent::Show,
+        Visibility::Hidden => EntityEvent::Hide,
     };
-    events.push(tile, id, EntityEvent::Data(data.into()));
+    events.push(tile, id, event);
 }
 
 fn stored_attributes(attributes: &Attributes) -> Vec<AttributeState> {

@@ -45,8 +45,13 @@ detection set to error.
 - **`ChangeGameMode` changes the game mode of a player.** A direct write of `PlayerGameMode` sets a
   state, as a load does: the client gets the packets, but no observer of
   `GameModeChanged` runs.
+- **A marker that a plugin writes has no engine writer.** The engine derives its own reason from its
+  own state, and the publisher joins the two. `publish_player_tiles` hides a player for
+  `HiddenPlayer` or for a removed corpse of `Dying`.
 - **A fact that a packet states has no second message.** The code that routes the packet updates
   the state, so the order of the queue is the order of the facts.
+- **Only the Muxer ends the hold of a viewer that stays.** The codec changes its holders on `Hold`,
+  never on an event of the subject. The state of one subject in the Muxer is one record.
 
 ## Replies and caches
 
@@ -81,13 +86,20 @@ detection set to error.
   them at a wall-clock moment makes the starting world depend on thread timing.
 - **Syncing an unchanged inventory costs at most 3 us per player.** The sync compares slots in
   place and builds a stack value only to send it.
+- **A period of real time uses `Instant`, not a count of ticks.** `/tick rate` and `/tick sprint`
+  change the length of a tick. A duration of the game, such as the duration of an effect, stays a
+  count of ticks, also when a command takes it in seconds.
+- **Do not call `Entities::count_spawned` in each tick.** It reads every entity slot. Count when a
+  reader asks for the number.
 - **A deadline that measures the network belongs to the tasks of the connection.** Do not measure
   it in a system of the tick. A server loop publishes no clock for it.
 - **A network timer stops only for a fault of the server.** A state that the peer can hold, such as
   a full inbound queue, does not stop it.
-- **A connection ends when its entity despawns.** `ServerSideConnection::kick` sends the reason and
-  despawns. `ServerSideConnection::close` takes the `EndReason` of a connection that ended, and
-  counts it. Without a reason, use `try_despawn`. Do not remove
+- **A connection ends when its entity despawns, and each end states its cause.**
+  `ServerSideConnection::kick` sends the reason and despawns. `ServerSideConnection::close` takes
+  the `EndReason` of a connection that ended. `ServerSideConnection::end` despawns and sends
+  nothing. Do not call `try_despawn` on a connection: the metrics then count the cause
+  `unspecified`. A caller never counts the end. Do not remove
   `ServerSideConnection`: the entity then stays for the life of the process. The peer or a plugin
   can end a connection at each moment, so a deferred write to its entity uses `try_insert`.
   This is true also for a crate that does not name `ServerSideConnection`: the entity of a

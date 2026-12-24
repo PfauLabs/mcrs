@@ -102,8 +102,36 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   When the cache cannot frame a packet, `append_shared` queues the packet unframed and returns
   `FrameFailed`. The bridge counts the failure. This is the same for an unchanged packet and for a
   translated packet. The writer task then meets the same error and ends the session with its reason.
+
+  For a packet with a head for each connection, the form sees the head only. A form promises that the
+  output is the unchanged packet for each head.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
+
+### Frame hook
+
+Some proxies use their own layout of a compressed frame toward a server. `Upstream` of
+`mcrs_minecraft_network_server` describes a proxy by its IP address. It can hold a `FrameHook`, a
+`fn` pointer that lays out each compressed frame for that proxy. FRAME-012 of
+`docs/spec/compression.md` states the result.
+
+- The hook runs in the writer task, after compression and before the cipher. The shared frames and
+  the tick do not know it.
+- The hook places the zlib stream and does not get a buffer to copy it to. A shared frame thus stays
+  one allocation for all recipients. With a cipher, each connection has its own copy, as before.
+- `into_raw_connection` takes the hook. `PacketIo` does not hold it, because the packets that
+  `PacketIo` sends itself do not go through the writer task.
+- The writer holds the hook as an optional value and checks it once for each frame. The check is
+  small next to the cipher and the socket.
+- mcrs holds no layout of a named proxy.
+
+These options were not chosen:
+
+- A header function in the encoder and in the key of the shared frames. The tick then runs it.
+- A generic parameter of the connection. It reaches the engine.
+- A type parameter of the writer. It saves the check, but each function of the writer task then
+  carries it for one function pointer.
+- A chain of `dyn` handlers. A handler can break the framing.
 
 ### Inbound queue
 

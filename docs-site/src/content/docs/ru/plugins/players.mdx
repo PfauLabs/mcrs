@@ -25,7 +25,7 @@ import Example from '~/components/Example.astro';
 
 `GameProfile` - профиль, с которым клиент вошел на сервер:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, Component, serde::Serialize, serde::Deserialize)]\npub struct GameProfile"} title="GameProfile" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]\npub struct GameProfile"} title="GameProfile" />
 
 Режим игры лежит в крейте `mcrs_minecraft_game_mode`, поэтому сервер и клиент используют один и тот же компонент. `bevy` добавляет через feature-флаг derive `Component`:
 
@@ -87,12 +87,20 @@ import Example from '~/components/Example.astro';
 
 | Событие | Когда | Что может изменить наблюдатель |
 |---|---|---|
-| `Auth` | профиль известен, сервер еще не принял логин | `refusal`: `Some(text)` отказывает игроку с этим текстом |
+| `Auth` | профиль известен, сервер еще не принял логин | `refusal`: `Some(LoginRefusal { cause, reason })` отказывает игроку с текстом `reason`; причину `cause` считают метрики, для своей проверки берите `DisconnectCause::RefusedByPlugin` |
 | `Login` | конфигурация закончена, игрок еще не вошел в мир; не больше одного раза на соединение | `refusal`, как в `Auth` |
 | `Join` | сервер отправил игрока в мир измерения; сущность игрока появится там на одном из следующих тиков | ничего, событие сообщает факт |
 | `Leave` | мир измерения отпустил игрока, уже закрыт, или сервер перестал ждать от него сохранения | ничего, событие сообщает факт |
 
 `Auth`, `Login` и `Join` несут сущность соединения. Чтобы узнать игрока, прочитайте ее `GameProfile`. К моменту `Leave` соединения уже нет, поэтому событие несет сам профиль в поле `profile`.
+
+`Auth` и `Login` могут сработать и между двумя тиками, сразу после ответа клиента. `Join` всегда срабатывает в тике. Наблюдатель `Auth` или `Login` не должен рассчитывать на следующее:
+
+- что идет тик, что счетчик тиков меняется между двумя вызовами или что между `Auth` и `Login` работают системы `Update`;
+- что после `Login` игрок уже в мире. Он входит в следующем тике, и об этом сообщает `Join`. Если игрок уйдет раньше, не будет ни `Join`, ни `Leave`;
+- что записанные им сообщения прочитают сразу. Их прочитают системы следующего тика.
+
+Наблюдатель должен быстро завершаться: время между двумя тиками ограничено.
 
 ### Как изменить или выключить строки о входе и выходе
 
@@ -111,6 +119,15 @@ import Example from '~/components/Example.astro';
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
 
 Более удобного слоя для этого пока нет. Issue о нем мы не знаем, поэтому ничего не обещаем.
+
+## Заголовок и подвал списка игроков
+
+Движок, как и ванильный сервер, не отправляет ни заголовок, ни подвал. Плагин отправляет свой текст в `PacketPayload::TabList` из `mcrs_minecraft_engine_bus`: внутри лежит `ClientboundTabList` с полями `header` и `footer`. Клиент показывает последний полученный пакет, поэтому два плагина с таким пакетом перезаписывают текст друг друга.
+
+- Чтобы отправить текст вошедшему игроку, читайте сообщение `PlayerEnteredWorld` из `mcrs_minecraft_engine_shared` в системе `FixedUpdate` мира измерения и пишите `to(session, PacketPayload::TabList(...))`. Сессию берите из компонента `Owner` игрока. Сообщение приходит также после возрождения и смены измерения, и тогда тот же игрок получит текст еще раз.
+- Чтобы поменять текст у всех, один раз запишите `to_target(PacketTarget::AllPlayers, PacketPayload::TabList(...))`.
+
+Не отправляйте его из наблюдателя `Join`: игрок еще не в мире. В приложении хоста адресуйте одного игрока через `PacketTarget::PlayerSet`: пакет, который система хоста записала через `to`, сервер отбрасывает.
 
 Данные игрока сервер сохраняет в файлы игроков в папке мира, как описано на странице [Миры и сохранения](/docs/ru/server/worlds/). Компонент вашего плагина попадает в файл игрока, только если плагин зарегистрировал его с `PersistScope::Persisted`, об этом рассказывает страница о [сохраняемых компонентах](/docs/ru/plugins/persisted-components/).[^159]
 

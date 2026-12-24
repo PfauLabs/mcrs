@@ -49,7 +49,15 @@ impl<'de> de::Deserializer<'de> for TagDeserializer {
     type Error = Error;
 
     forward_to_deserialize_any! {
-        char str string seq tuple tuple_struct map struct identifier unit_struct
+        char str string seq tuple tuple_struct map struct identifier
+    }
+
+    fn deserialize_unit_struct<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value> {
+        self.deserialize_unit(visitor)
     }
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
@@ -233,7 +241,15 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<&'de NbtTag> {
     type Error = Error;
 
     forward_to_deserialize_any! {
-        char str string seq tuple tuple_struct map struct identifier unit_struct
+        char str string seq tuple tuple_struct map struct identifier
+    }
+
+    fn deserialize_unit_struct<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value> {
+        self.deserialize_unit(visitor)
     }
 
     borrowed_scalar_read!(

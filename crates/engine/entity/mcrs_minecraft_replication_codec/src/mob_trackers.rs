@@ -6,9 +6,6 @@ use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_kind::TrackingRange;
 use mcrs_minecraft_protocol::{Result, VarInt};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
-use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use rustc_hash::FxHashMap;
 use uuid::Uuid;
 
@@ -21,7 +18,7 @@ use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{
-    AttributeState, MobSignal, MobSpawn, MobState, ReportedEntry, SpawnLook, record, wire_id,
+    AttributeState, MobSpawn, MobState, ReportedEntry, SpawnLook, record, wire_id,
 };
 
 const BLOCKS_PER_COLUMN: u32 = 16;
@@ -32,19 +29,8 @@ const RESENDS_PER_TICK: usize = 1024;
 pub(crate) struct MobTrackers {
     mobs: FxHashMap<EntityId, Mob>,
     scratch: BytesMut,
-    signals: Vec<(EntityId, Bytes)>,
-    swings: Vec<PendingMobSwing>,
-    farewells: FxHashMap<EntityId, Vec<ViewerId>>,
     behind: BTreeSet<ViewerId>,
     missed: BTreeMap<ViewerId, BTreeSet<EntityId>>,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct PendingMobSwing {
-    subject: EntityId,
-    hand: Hand,
-    animation: SwingAnimationKind,
-    duration: i32,
 }
 
 #[derive(Debug)]
@@ -110,53 +96,6 @@ impl MobTrackers {
         };
     }
 
-    pub(crate) fn signal(
-        &mut self,
-        subject: EntityId,
-        signal: MobSignal,
-        holds: &HoldSet,
-    ) -> Result<()> {
-        if let MobSignal::Swing {
-            hand,
-            animation,
-            duration,
-        } = signal
-        {
-            self.swings.push(PendingMobSwing {
-                subject,
-                hand,
-                animation,
-                duration,
-            });
-            return Ok(());
-        }
-        if holds.holders(subject).is_empty() {
-            return Ok(());
-        }
-        let Some(packet) = signal.encode(subject)? else {
-            return Ok(());
-        };
-        self.signals.push((subject, packet));
-        Ok(())
-    }
-
-    pub(crate) fn farewell(
-        &self,
-        viewer: ViewerId,
-        subjects: &[EntityId],
-        chunks: &mut Vec<Bytes>,
-    ) {
-        for (subject, packet) in &self.signals {
-            let held = self
-                .farewells
-                .get(subject)
-                .is_some_and(|holders| holders.contains(&viewer));
-            if held && subjects.contains(subject) {
-                chunks.push(packet.clone());
-            }
-        }
-    }
-
     pub(crate) fn record(&mut self, subject: EntityId, state: MobState) {
         if let Some(mob) = self.mobs.get_mut(&subject) {
             mob.tracker.record(state);
@@ -181,17 +120,8 @@ impl MobTrackers {
         }
     }
 
-    pub(crate) fn despawn(&mut self, subject: EntityId, holds: &mut HoldSet) {
-        if self.mobs.remove(&subject).is_none() {
-            return;
-        }
-        let holders = holds.remove_subject(subject);
-        for viewer in &holders {
-            if let Some(missed) = self.missed.get_mut(viewer) {
-                missed.remove(&subject);
-            }
-        }
-        self.farewells.insert(subject, holders);
+    pub(crate) fn despawn(&mut self, subject: EntityId) {
+        self.mobs.remove(&subject);
     }
 
     pub(crate) fn tracking_range(&self, subject: EntityId) -> Option<u32> {
@@ -235,17 +165,13 @@ impl MobTrackers {
     }
 
     pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) -> bool {
-        if !self.mobs.contains_key(&subject) {
-            return false;
-        }
         if let Some(missed) = self.missed.get_mut(&viewer) {
             missed.remove(&subject);
         }
-        true
+        self.mobs.contains_key(&subject)
     }
 
-    pub(crate) fn forget(&mut self, viewer: ViewerId, holds: &mut HoldSet) {
-        holds.release_where(viewer, |subject| self.mobs.contains_key(&subject));
+    pub(crate) fn forget(&mut self, viewer: ViewerId) {
         self.behind.remove(&viewer);
         self.missed.remove(&viewer);
     }
@@ -254,19 +180,9 @@ impl MobTrackers {
         let Self {
             mobs,
             scratch,
-            signals,
-            swings,
-            farewells,
             behind,
             missed,
         } = self;
-        for (subject, packet) in signals.drain(..) {
-            for &viewer in holds.holders(subject) {
-                delivery.owe(viewer, packet.clone());
-            }
-        }
-        send_mob_swings(mobs, swings, holds, delivery);
-        farewells.clear();
         for (subject, holders) in holds.held() {
             let Some(mob) = mobs.get_mut(&subject) else {
                 continue;
@@ -296,38 +212,6 @@ impl MobTrackers {
             }
         }
         resend_missed(mobs, behind, missed, scratch, delivery);
-    }
-}
-
-fn send_mob_swings(
-    mobs: &FxHashMap<EntityId, Mob>,
-    swings: &mut Vec<PendingMobSwing>,
-    holds: &HoldSet,
-    delivery: &mut Delivery,
-) {
-    for swing in swings.drain(..) {
-        if !mobs.contains_key(&swing.subject) {
-            continue;
-        }
-        let observers = holds.holders(swing.subject);
-        if observers.is_empty() {
-            continue;
-        }
-        let packet = match record(&ClientboundSwingAnimation {
-            entity_id: wire_id(swing.subject),
-            hand: swing.hand,
-            animation: swing.animation,
-            duration: VarInt(swing.duration),
-        }) {
-            Ok(packet) => packet,
-            Err(error) => {
-                tracing::warn!("a mob swing did not encode: {error:#}");
-                continue;
-            }
-        };
-        for &viewer in observers {
-            delivery.owe(viewer, packet.clone());
-        }
     }
 }
 
@@ -690,13 +574,9 @@ mod tests {
         world.mobs.record(MOB, at(2.5));
         world.tick(3);
 
-        world.mobs.despawn(MOB, &mut world.holds);
+        world.mobs.despawn(MOB);
         world.mobs.set_backlog(BEHIND, Backlog::Clear);
 
-        assert!(
-            world.holds.holders(MOB).is_empty(),
-            "no client holds a mob that left"
-        );
         assert!(
             !world.tick(4).contains_key(&BEHIND),
             "the state of a mob that left is not resent"

@@ -431,17 +431,20 @@ For a new world, the server writes these files before its first tick:
    random `i64`.
 2. Then the server writes `level.dat` with these keys:
    - `LevelName`: the folder id of the save directory;
-   - `GameType`: the default game mode of the plugin configuration;
+   - `GameType`: the default game mode of the plugin configuration, or creative when the
+     configuration states none;
    - `difficulty_settings`: `difficulty` `normal`, `hardcore` 0, `locked` 0;
    - `allowCommands` 0;
-   - `initialized` 0. The first start of SAVE-NEW-002 then sets the spawn;
+   - `initialized` 1 and the `spawn` of SAVE-NEW-002, because this start is the first start;
    - `Time` 0, `LastPlayed`, and the version keys of SAVE-LEVEL-001.
 
 The order makes a stop between the two writes harmless: the next start finds a new world with its
 seed, not a world with a missing file.
 
-The default game mode of the plugin configuration applies only to a new world. A world with a
-`level.dat` uses its `GameType`.
+The plugin configuration can state a default game mode. When the server opens a world with a
+`level.dat`, it writes the stated mode to `GameType` before the first tick. When the configuration
+states no mode, the server keeps the `GameType` of the world. The local server of the client states
+no mode.
 
 Provenance: `design`. The reason for the refusal: a world with a `level.dat` and no seed is a
 damaged world, and a random seed changes its terrain at each column that the world generates

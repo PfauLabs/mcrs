@@ -1,3 +1,4 @@
+use crate::frame_output::FrameHook;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -11,17 +12,18 @@ use crate::outbound::{
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
 use crate::shared_frames::{FrameTarget, SharedAppend, SharedFrame, SharedFrames, SharedOutput};
+use crate::traffic::count;
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
-use crate::{Instant, ReceivedPacket};
+use crate::{Instant, ReceivedPacket, Traffic, TrafficMeter};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketLife,
-    TransformFault, Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
+    PacketLife, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -38,7 +40,7 @@ use std::collections::VecDeque;
 use std::io;
 use std::io::ErrorKind;
 use std::mem;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 #[cfg(not(target_family = "wasm"))]
 use std::pin::pin;
 use std::sync::Arc;
@@ -91,6 +93,7 @@ pub struct PacketIo<S> {
     announced: CompressionThreshold,
     inbound_cipher: Option<StreamDecryptor>,
     outbound_cipher: Option<StreamEncryptor>,
+    wake: Option<flume::Sender<()>>,
 }
 
 const READ_BUF_SIZE: usize = 4096;
@@ -142,7 +145,13 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             announced: CompressionThreshold(0),
             inbound_cipher: None,
             outbound_cipher: None,
+            wake: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_pre_game_wake(self, wake: Option<flume::Sender<()>>) -> Self {
+        Self { wake, ..self }
     }
 
     pub fn switch_cipher_inbound(&mut self, key: &StreamKey) {
@@ -280,11 +289,12 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
 
     pub fn into_raw_connection<T: FrameTransform + MaybeSend>(
         self,
-        remote_addr: SocketAddr,
+        peer: Peer,
         profile: &'static EndpointProfile,
         inbound: Inbound,
         transform: T,
         own: Option<ConnectionPackets>,
+        frame_hook: Option<FrameHook>,
     ) -> RawConnection<T>
     where
         S: ByteStream,
@@ -306,6 +316,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             let _ = inbound_switch.send(InboundSwitch::Resume(Box::new(cipher)));
         }
         let (answer_sender, answer) = watch::channel(None);
+        let (traffic_sender, traffic) = watch::channel(Traffic::default());
         let beats = own
             .as_ref()
             .is_some_and(|own| own.keep_alive == KeepAliveSource::Connection)
@@ -322,9 +333,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             writer: PacedWriter {
                 sink: writer,
                 stall: (from_client && HAS_TIMER).then_some(STALLED_WRITE),
+                traffic: traffic_sender.clone(),
             },
             frames: FrameWriter::new(self.enc, self.outbound, transform.clone())
                 .with_cipher(self.outbound_cipher)
+                .with_frame_hook(frame_hook)
                 .with_disconnect(own.map(|own| own.disconnect), profile),
             signal: Arc::clone(&signal),
             heartbeat,
@@ -337,6 +350,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             transform,
             state: from_client.then_some(ConnectionState::Login),
             answers,
+            traffic: traffic_sender,
+            wake: self.wake,
         };
         #[cfg(not(target_family = "wasm"))]
         {
@@ -346,7 +361,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 incoming_sender,
                 end_sender,
             ));
-            tokio::spawn(write_until_closed(writer, writer_end_sender));
         }
         #[cfg(target_family = "wasm")]
         {
@@ -356,16 +370,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 incoming_sender,
                 end_sender,
             ));
-            wasm_bindgen_futures::spawn_local(async move {
-                writer_loop(writer, &writer_end_sender).await;
-            });
         }
+        spawn_writer(writer, writer_end_sender);
 
         RawConnection {
             outgoing: outgoing_sender,
             rest: Some(rest_sender),
             recv: incoming_receiver,
-            remote_addr,
+            peer,
             profile,
             announced_compression: None,
             client_phase: WirePhase::Login,
@@ -378,6 +390,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             play_switch: None,
             queue,
             answer,
+            traffic,
         }
     }
 }
@@ -419,6 +432,8 @@ struct FrameReader<T> {
     transform: T,
     state: Option<ConnectionState>,
     answers: Option<AnswerCheck>,
+    traffic: watch::Sender<Traffic>,
+    wake: Option<flume::Sender<()>>,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -470,6 +485,8 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
         mut transform,
         state: client_state,
         answers,
+        traffic,
+        wake,
     } = frames;
     let mut raw = BytesMut::new();
     let mut state = InboundState::new(compression, client_state);
@@ -498,13 +515,22 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                 let start = raw.len();
                 match reader.read_buf(&mut raw).await {
                     Ok(0) => return EndReason::PeerClosed,
-                    Ok(_) => state.decrypt_from(&mut raw, start),
+                    Ok(read) => {
+                        count(&traffic, |traffic| {
+                            traffic.received_bytes =
+                                traffic.received_bytes.saturating_add(read as u64);
+                        });
+                        state.decrypt_from(&mut raw, start);
+                    }
                     Err(error) => return EndReason::Io(error.kind()),
                 }
                 continue;
             }
             Err(error) => return EndReason::Frame(error),
         };
+        count(&traffic, |traffic| {
+            traffic.received_frames = traffic.received_frames.saturating_add(1);
+        });
         sources = sources.saturating_add(1);
         match transform.inbound(&frame, &mut translated, &mut buffers) {
             Ok(Translated::Unchanged) => translated.push(frame),
@@ -530,6 +556,9 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             {
                 return reason;
             }
+            let pre_game = state
+                .client_state
+                .is_some_and(|state| state != ConnectionState::Game);
             let verdict = state.judge(frame.id, &frame.body);
             let packet = ReceivedPacket {
                 timestamp,
@@ -540,6 +569,9 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             };
             if incoming_sender.send(packet).await.is_err() {
                 return EndReason::Internal;
+            }
+            if pre_game && let Some(wake) = &wake {
+                let _ = wake.try_send(());
             }
         }
     }
@@ -697,6 +729,19 @@ struct WriterTask<W, T: FrameTransform> {
     heartbeat: Option<Heartbeat>,
 }
 
+fn spawn_writer<W, T>(task: WriterTask<W, T>, end: watch::Sender<Option<EndReason>>)
+where
+    W: AsyncWrite + Unpin + MaybeSend + 'static,
+    T: FrameTransform + MaybeSend,
+{
+    #[cfg(not(target_family = "wasm"))]
+    tokio::spawn(write_until_closed(task, end));
+    #[cfg(target_family = "wasm")]
+    wasm_bindgen_futures::spawn_local(async move {
+        writer_loop(task, &end).await;
+    });
+}
+
 #[cfg(not(target_family = "wasm"))]
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: WriterTask<W, T>,
@@ -769,7 +814,9 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
         idle = matches!(next, Err(TryRecvError::Empty));
         match next {
             Ok(batch) => {
+                let started = Instant::now();
                 let stop = frames.frame(batch);
+                writer.count_framing(started.elapsed());
                 writer.deliver(&mut frames, stop, end).await?;
                 if stop.is_some() {
                     return Ok(());
@@ -804,6 +851,7 @@ async fn next_beat(heartbeat: Option<&mut Heartbeat>, signal: &Notify, idle: boo
 struct PacedWriter<W> {
     sink: W,
     stall: Option<Duration>,
+    traffic: watch::Sender<Traffic>,
 }
 
 impl<W: AsyncWrite + Unpin> PacedWriter<W> {
@@ -825,7 +873,22 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         &mut self,
         frames: &mut FrameWriter<T>,
     ) -> Result<(), EndReason> {
-        in_time(self.stall, frames.write_to(&mut self.sink)).await
+        let made = frames.take_frames();
+        count(&self.traffic, |traffic| {
+            traffic.sent_frames = traffic.sent_frames.saturating_add(made);
+        });
+        let count_sent = |bytes: usize| {
+            count(&self.traffic, |traffic| {
+                traffic.sent_bytes = traffic.sent_bytes.saturating_add(bytes as u64);
+            });
+        };
+        in_time(self.stall, frames.write_to(&mut self.sink, count_sent)).await
+    }
+
+    fn count_framing(&self, spent: Duration) {
+        count(&self.traffic, |traffic| {
+            traffic.framing = traffic.framing.saturating_add(spent);
+        });
     }
 
     async fn flush(&mut self) -> Result<(), EndReason> {
@@ -850,11 +913,39 @@ async fn in_time(
     done.map_err(|error| EndReason::Io(error.kind()))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Peer {
+    Known(SocketAddr),
+    BehindProxy(SocketAddr),
+}
+
+impl Peer {
+    #[must_use]
+    pub fn known_ip(self) -> Option<IpAddr> {
+        match self {
+            Self::Known(address) => Some(address.ip().to_canonical()),
+            Self::BehindProxy(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn nearest_addr(self) -> SocketAddr {
+        match self {
+            Self::Known(address) | Self::BehindProxy(address) => address,
+        }
+    }
+
+    #[must_use]
+    pub fn with_client_ip(self, ip: IpAddr) -> Self {
+        Self::Known(SocketAddr::new(ip, self.nearest_addr().port()))
+    }
+}
+
 pub struct RawConnection<T = Identity> {
     outgoing: mpsc::Sender<OutboundBatch>,
     rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
     recv: InboundReceiver,
-    pub remote_addr: SocketAddr,
+    peer: Peer,
     profile: &'static EndpointProfile,
     announced_compression: Option<CompressionThreshold>,
     client_phase: WirePhase,
@@ -867,6 +958,7 @@ pub struct RawConnection<T = Identity> {
     inbound_switch: Option<mpsc::UnboundedSender<InboundSwitch>>,
     play_switch: Option<mpsc::UnboundedSender<InboundSwitch>>,
     answer: watch::Receiver<Option<Answer>>,
+    traffic: watch::Receiver<Traffic>,
 }
 
 struct HandOver {
@@ -949,7 +1041,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             outgoing: outgoing_tx,
             rest: None,
             recv: InboundReceiver::from_packets(inbound_rx),
-            remote_addr: addr,
+            peer: Peer::Known(addr),
             profile: EndpointProfile::NATIVE,
             announced_compression: None,
             client_phase: WirePhase::Login,
@@ -962,6 +1054,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             play_switch: None,
             queue: WriterQueue::default(),
             answer: watch::channel(None).1,
+            traffic: watch::channel(Traffic::default()).1,
         };
         (
             raw,
@@ -1009,6 +1102,11 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn unsent_bytes(&self) -> usize {
         self.queue.closed_bytes()
+    }
+
+    #[must_use]
+    pub fn traffic(&self) -> TrafficMeter {
+        TrafficMeter::new(self.traffic.clone())
     }
 
     #[must_use]
@@ -1115,6 +1213,15 @@ impl<T: FrameTransform> RawConnection<T> {
         self.profile
     }
 
+    #[must_use]
+    pub fn peer(&self) -> Peer {
+        self.peer
+    }
+
+    pub fn set_peer(&mut self, peer: Peer) {
+        self.peer = peer;
+    }
+
     pub fn end(&mut self) -> Option<EndReason> {
         self.observe_writer();
         self.end
@@ -1199,8 +1306,14 @@ impl<T: FrameTransform> RawConnection<T> {
                 }
                 Ok(())
             }
-            Err(AppendError::Encode(error)) => Err(error.into()),
-            Err(AppendError::Transform(fault)) => Err(self.end_by_transform(fault)),
+            Err(error) => Err(self.refuse_append(error)),
+        }
+    }
+
+    fn refuse_append(&mut self, error: AppendError) -> SendError {
+        match error {
+            AppendError::Encode(error) => error.into(),
+            AppendError::Transform(fault) => self.end_by_transform(fault),
         }
     }
 
@@ -1309,6 +1422,63 @@ impl<T: FrameTransform> RawConnection<T> {
         Ok(match made {
             Ok(_) => SharedAppend::Unframed,
             Err(_) => SharedAppend::FrameFailed,
+        })
+    }
+
+    pub fn add_headed_recipient(
+        &self,
+        head: &PacketHead,
+        body: &Bytes,
+        life: PacketLife,
+        frames: &mut SharedFrames<T>,
+    ) {
+        let longest = body.len().saturating_add(PacketHead::MAX_BYTES);
+        if self.queue.compression().compresses(longest)
+            && let Some(target) = self.frame_target(head.bytes())
+        {
+            frames.add_recipient(body, life, target);
+        }
+    }
+
+    pub fn append_headed(
+        &mut self,
+        head: PacketHead,
+        body: &Bytes,
+        frames: &mut SharedFrames<T>,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<SharedAppend, SendError> {
+        self.open()?;
+        let len = head.bytes().len().saturating_add(body.len());
+        let target = if self.queue.compression().compresses(len) {
+            self.frame_target(head.bytes())
+        } else {
+            None
+        };
+        let mut failed = false;
+        if let Some(target) = target {
+            let found = match frames.find_body(body, &target) {
+                Some(SharedFrame::Made(found)) => Some((found, SharedAppend::FrameReused)),
+                Some(SharedFrame::Wanted) => {
+                    let made = frames.make_body(body, &target);
+                    failed = made.is_err();
+                    made.ok()
+                        .flatten()
+                        .map(|found| (found, SharedAppend::FrameMade))
+                }
+                None => None,
+            };
+            if let Some((found, append)) = found {
+                self.queue.append_shared_body(head, found);
+                return Ok(append);
+            }
+        }
+        let written = self.queue.write_headed(&head, body, buffers);
+        self.forward_inbound_fact();
+        written.map_err(|error| self.refuse_append(error))?;
+        Ok(if failed {
+            SharedAppend::FrameFailed
+        } else {
+            SharedAppend::Unframed
         })
     }
 
@@ -1503,6 +1673,8 @@ mod tests {
             transform: Identity,
             state: None,
             answers: None,
+            traffic: watch::channel(Traffic::default()).0,
+            wake: None,
         }
     }
 
@@ -1609,21 +1781,22 @@ mod tests {
         let (stream, remote) = listener.accept().await.unwrap();
         (
             PacketIo::new(stream).into_raw_connection(
-                remote,
+                Peer::Known(remote),
                 profile,
                 Inbound::FromClient,
                 Identity,
                 own,
+                None,
             ),
             peer,
         )
     }
 
-    fn login_disconnect() -> ConnectionPackets {
+    fn login_disconnect(class: CloseClass) -> ConnectionPackets {
         ConnectionPackets {
             disconnect: DisconnectBodies::default()
                 .with(
-                    CloseClass::Protocol,
+                    class,
                     &ClientboundLoginDisconnect {
                         reason: Bounded("\"bad\""),
                     },
@@ -1691,7 +1864,7 @@ mod tests {
         for (profile, awaits_acknowledgement, last_id) in cases {
             runtime.block_on(async {
                 let (mut connection, mut peer) =
-                    loopback_with(profile, Some(login_disconnect())).await;
+                    loopback_with(profile, Some(login_disconnect(CloseClass::Internal))).await;
                 if awaits_acknowledgement {
                     connection.finish_login(steve(), Uuid::nil());
                 }
@@ -1728,7 +1901,8 @@ mod tests {
     fn a_dead_socket_ends_the_session_by_io_and_not_by_budget() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, peer) = loopback_with(v26_3(), Some(login_disconnect())).await;
+            let (mut connection, peer) =
+                loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             drop(peer);
             let reason = tokio::time::timeout(Duration::from_secs(10), async {
                 loop {
@@ -1754,7 +1928,8 @@ mod tests {
     fn a_malformed_inbound_frame_gets_the_disconnect_text_before_the_close() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback_with(v26_3(), Some(login_disconnect())).await;
+            let (mut connection, mut peer) =
+                loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             peer.write_all(&[0xFF; 6]).await.unwrap();
 
             assert!(matches!(ended(&mut connection).await, EndReason::Frame(_)));
@@ -1812,11 +1987,12 @@ mod tests {
             keep_alive: KeepAliveSource::Connection,
         };
         let connection = PacketIo::new(stream).into_raw_connection(
-            SocketAddr::from(([127, 0, 0, 1], 0)),
+            Peer::Known(SocketAddr::from(([127, 0, 0, 1], 0))),
             EndpointProfile::NATIVE,
             Inbound::FromClient,
             Identity,
             Some(own),
+            None,
         );
         (connection, peer)
     }

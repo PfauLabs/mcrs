@@ -11,6 +11,8 @@ sources:
   - src/main.rs
   - docs/spec/proxy-forwarding.md
   - docs/spec/proxy-protocol.md
+  - docs/spec/login.md
+  - crates/engine/host/mcrs_minecraft_engine_login/src/login_settings.rs
   - crates/app/client/mcrs_minecraft_client_dev/src/dev_knobs.rs
   - crates/app/mcrs_minecraft_client/src/native.rs
   - crates/data/registry/mcrs_minecraft_client_jar/src/native.rs
@@ -50,13 +52,13 @@ import Status from '~/components/Status.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-This page lists the `MCRS_*` environment variables that the server, developer tools, tests, benchmarks and build read, with their defaults. The server reads 17 of them. The variables of the client are on [Client variables](/docs/en/client/env-vars/).
+This page lists the `MCRS_*` environment variables that the server, developer tools, tests, benchmarks and build read, with their defaults. The variables of the client are on [Client variables](/docs/en/client/env-vars/).
 
 Public client plugin fields, including `ClientRegistriesPlugin.defer_definitions`, are described under [Library configuration](/docs/en/client/env-vars/#library-configuration).
 
 ## Server
 
-The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does `MCRS_FORWARDING` turned on with an empty `MCRS_FORWARDING_SECRET`. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these three variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
+The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING`, `MCRS_FORWARDING_PROXIES` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, a secret in `MCRS_FORWARDING_SECRET` with any mode other than `velocity`, or any mode other than `off` while `MCRS_ONLINE_MODE` is on. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
 
 A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off`, `0`, `false` or `no` for off, in upper or lower case. Whitespace around a value is removed before it is read.
 
@@ -66,7 +68,7 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_COMPUTE_THREADS` | plugin default | Size of the compute thread pool. A positive number. |
 | `MCRS_WORLD_SEED` | `0` | World seed, signed or unsigned 64-bit. A negative seed keeps its bits, like a Java long. |
 | `MCRS_WORLD_PRESET` | `normal` | World preset, short (`flat`) or namespaced (`minecraft:flat`), lower-cased. |
-| `MCRS_DEFAULT_GAMEMODE` | `creative` | Game mode of a new player: `survival`, `creative`, `adventure` or `spectator`. |
+| `MCRS_DEFAULT_GAMEMODE` | the mode of a saved world, `creative` otherwise | Game mode of a new player: `survival`, `creative`, `adventure` or `spectator`. A set value also applies to a saved world and replaces the mode in its `level.dat`. |
 | `MCRS_DIFFICULTY` | `easy` | World difficulty: `peaceful`, `easy`, `normal` or `hard`, or its number from `0` to `3`. Every start applies it over the saved difficulty; see [the difficulty of a world](/docs/en/server/worlds/#the-difficulty-is-set-at-every-start). |
 | `MCRS_MOB_AI` | on | Whether mobs think. Off removes the mob brain plugin. |
 | `MCRS_LAN_ANNOUNCE` | on | Whether the server announces itself on the local network. A server that listens on loopback never announces. |
@@ -74,15 +76,22 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_ACCEPT_TRANSFERS` | off | Whether the server accepts players that another server transfers. |
 | `MCRS_ENABLE_STATUS` | on | Whether the server answers status requests (the server list ping). |
 | `MCRS_HIDE_ONLINE_PLAYERS` | off | Whether the status leaves out the names of online players. The counts stay. |
-| `MCRS_FORWARDING` | off | Whether the server takes the player's UUID, name, profile properties and address from a Velocity proxy (modern forwarding). When it is on, every login must come through the proxy. |
-| `MCRS_FORWARDING_SECRET` | empty | The secret that the server shares with Velocity. The server uses the value exactly as it is and does not trim whitespace. |
+| `MCRS_ONLINE_MODE` | on | Whether the server checks each player with the Mojang session server and encrypts the connection. Turn it off for a proxy that forwards players, for a closed network and for tools. |
+| `MCRS_PREVENT_PROXY_CONNECTIONS` | off | Whether the server sends the address of the client with its session check, so that the session server can refuse a player who joins through a proxy. It has an effect only in online mode. |
+| `MCRS_KEY_ROTATION_PERIOD_SECONDS` | `60` | Seconds between two replacements of the key pair that the X25519 login form uses. A whole number; with `0` every login gets a new pair. |
+| `MCRS_FORWARDING` | `off` | Which proxy the server takes the player's UUID, name, profile properties and address from: `off`, `velocity` (modern forwarding), `bungeecord` or `bungeecord-unverified`. `on`, `1`, `true` and `yes` mean `velocity`, and `0`, `false` and `no` mean `off`. Any mode but `off` makes every login come through the proxy and needs `MCRS_ONLINE_MODE=off`. `bungeecord-unverified` checks no token and is safe only when a firewall admits the proxy alone and the proxy has `ip_forward: true`; otherwise a client can join as any player. |
+| `MCRS_FORWARDING_SECRET` | empty | The secret that the server shares with Velocity. The server uses the value exactly as it is and does not trim whitespace. When it is not empty and `MCRS_FORWARDING` is anything but `velocity`, the server does not start. |
+| `MCRS_FORWARDING_TOKENS` | empty | BungeeGuard tokens of your proxies, separated by commas, for `bungeecord`. Whitespace around a token is trimmed, and a token cannot contain a comma. When it holds a token and `MCRS_FORWARDING` is anything else, the server does not start. An empty value is the same as no variable. |
+| `MCRS_FORWARDING_PROXIES` | empty | IP addresses of the proxies that forward players, separated by commas, or `any`. The limit on new connections skips them. A proxy on the same machine that connects over loopback needs no entry. `any` turns the limit off for every address, so use it only when a firewall admits the proxy alone, for example when the address of a container changes. The list does not control access. When it is set and `MCRS_FORWARDING` is `off`, the server does not start. |
 | `MCRS_PROXY_UPSTREAMS` | empty | Exact IP addresses of trusted proxies, separated by commas. A connection from one of them must start with a PROXY protocol header, version 1 or 2, and the server takes the client address from that header. Leave the variable unset to turn the feature off. An empty value stops the server. |
 | `MCRS_LOCAL_PACKS` | none | Comma-separated names of extra local data pack folders; see [Add and check data packs](/docs/en/server/data-packs/) for selection, precedence and validation. |
 | `MCRS_SPAWN` | none | Join position as `x,y,z` in blocks, also read by the integrated server; see [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 | `MCRS_JOIN_DISTANCE` | `3` | How many columns around the player are loaded and lit before the player enters, from 0 to 32. A smaller value lets the player in sooner. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
+| `MCRS_METRICS_ADDRESS` | none | IP address and port of the metrics endpoint for Prometheus, for example `127.0.0.1:9100`. The server answers `GET /metrics` there. Without the variable the server collects no metrics. If the address is in use, the server writes an error to the log and runs without metrics. The endpoint has no password, so do not open the port to the internet. |
+| `MCRS_KEEP_SPAWN_LOADED` | `off` | When `on`, the server keeps the columns that a join needs around the world spawn loaded while no player is online. The dimension that players enter then keeps ticking, and the columns stay in memory. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 
-<Aside type="caution" title="No authentication">
-The server has no online mode yet.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet.
+<Aside type="caution" title="Online mode off">
+With `MCRS_ONLINE_MODE` off, the server checks nobody.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet.
 </Aside>
 
 The server also reads `ops.json`, `whitelist.json` and ban files from the working directory. Those are files, so this table does not list them.
@@ -108,6 +117,6 @@ The MCP launcher's client workflow is described in [Automate the client](/docs/e
 | `MCRS_BIN` | [`mob-bench/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/mob-bench/run.sh) | Path to the `mcrs` binary. The bench sets the server variables itself. |
 | `MCRS_VANILLA_SERVER` | [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh) | Address of a vanilla server that the script gives to the `mcrs` join test. |
 | `MCRS_DRAW_ONLY`, `MCRS_GPU_HOT`, `MCRS_SPLIT_DRAW` | `stress_field` example of entity render | Draw only `full_rigs` or `impostors`, GPU hold workgroups (default 16384), and split the draw in two passes. |
-| `MCRS_COMMIT_HASH` | build time of the network crate | Commit hash that the server reports. The crate reads it with `option_env!` when it is built, so the value at run time does not matter. |
+| `MCRS_COMMIT_HASH` | build of the server binary and of the network crate | Commit hash that the build reports; the value at run time does not matter. The brand of the server ends with its first 7 characters, for example `PfauLabs/mcrs@0.6.0+0123456`. Without the variable the server binary takes the hash from git, and leaves it out when the commit has the tag of the release, such as `v0.6.0`. An empty value always leaves the hash out. |
 
 [^82]: <Status issue={82} /> Tracks online mode: encryption and session authentication.

@@ -127,7 +127,7 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 | `Viewers` | a subject | materialized derived state of positions, view distances, held columns and visibility | the pairing system | a sorted small vector of viewer entities; the encode system reads the session and the epoch from the viewer |
 | last-sent state | a subject | authoritative: what the clients of its viewers hold, the position base included | the encode system | one value for each subject, shared by all its viewers, as the game does |
 | entity data entries | a subject | derived state, written by the crate that knows the type | vanilla or engine systems of that type | the wire-ready entries; the encode system compares them with the last-sent entries |
-| `HiddenPlayer` | a player | authoritative | the death and respawn systems | exists today |
+| `HiddenPlayer` | a player | authoritative | a plugin | exists today; the publisher derives the removal of a corpse from `Dying` |
 | placement epoch | a player | authoritative copy of a host fact, set once per arrival | the arrival of the player through `DimInput` | the epoch of the placement of the session in this world |
 | `HeldColumns` | a player | authoritative: what the client holds | the system that sends columns | a set of column positions |
 | view distance | a player | authoritative | the serverbound client settings | `PlayerViewDistance`, which exists |

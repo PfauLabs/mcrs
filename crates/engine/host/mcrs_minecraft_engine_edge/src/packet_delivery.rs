@@ -5,17 +5,21 @@ use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, Sess
 use mcrs_minecraft_text::Text;
 
 use mcrs_minecraft_engine_bridge::SessionConnection;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{
+    DisconnectCause, OutboundPlayerPacket, PacketPayload, PacketTarget,
+};
 
 pub(crate) fn deliver_all(world: &mut World, mut packets: Vec<OutboundPlayerPacket>) {
     if packets.iter().any(closes_connection) {
         let closes;
         (closes, packets) = packets.into_iter().partition(closes_connection);
         for close in closes {
-            if let (PacketTarget::SinglePlayer(session), PacketPayload::Disconnect(reason)) =
-                (close.target, close.data)
+            if let (
+                PacketTarget::SinglePlayer(session),
+                PacketPayload::Disconnect { cause, reason },
+            ) = (close.target, close.data)
             {
-                disconnect(world, session, reason);
+                disconnect(world, session, cause, reason);
             }
         }
     }
@@ -45,11 +49,19 @@ pub(crate) fn deliver_all(world: &mut World, mut packets: Vec<OutboundPlayerPack
 fn closes_connection(packet: &OutboundPlayerPacket) -> bool {
     matches!(
         (&packet.target, &packet.data),
-        (PacketTarget::SinglePlayer(_), PacketPayload::Disconnect(_))
+        (
+            PacketTarget::SinglePlayer(_),
+            PacketPayload::Disconnect { .. }
+        )
     )
 }
 
-pub(crate) fn disconnect(world: &mut World, session: PlayerSession, reason: Text) {
+pub(crate) fn disconnect(
+    world: &mut World,
+    session: PlayerSession,
+    cause: DisconnectCause,
+    reason: Text,
+) {
     let Some(connection) = world
         .get_resource::<SessionAnchors>()
         .and_then(|anchors| anchors.get(session))
@@ -62,7 +74,7 @@ pub(crate) fn disconnect(world: &mut World, session: PlayerSession, reason: Text
     if let Ok(mut entity) = entities.get_mut(connection)
         && let Some(mut socket) = entity.get_mut::<ServerSideConnection>()
     {
-        socket.kick(commands.entity(connection), reason);
+        socket.kick(commands.entity(connection), cause, reason);
     }
     world.flush();
 }

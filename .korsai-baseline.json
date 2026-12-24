@@ -1403,11 +1403,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::tick_wake::TickWake::waker",
-      "fingerprint": "028d62301b0ec33c"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_entity::physics::Rotation::ZERO",
       "fingerprint": "a9b105c9d25b0e02"
     },
@@ -1550,11 +1545,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_server::engine_plugin::EnginePlugin",
       "fingerprint": "99739656ec2587fa"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_server::runner::DEFAULT_TPS",
-      "fingerprint": "e3c341fcc90a0ece"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -2778,11 +2768,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_profile::profile_error::MAX_PROPERTIES",
-      "fingerprint": "b83f3dff0c1debee"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_protocol::common::MAX_CLICK_PAYLOAD",
       "fingerprint": "7ab721b8117e1412"
     },
@@ -3440,11 +3425,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_wire::error::Error::context",
       "fingerprint": "f3e34053c333aa55"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_wire::var_int::VarInt::MAX_SIZE",
-      "fingerprint": "38e3fc50e315cef5"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -5703,11 +5683,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_connection::network_plugin::WebTransportEndpoint::certificate_hash_hex",
-      "fingerprint": "ef619cbb23c94cdc"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_damage::pending_hits::PendingHits::retain",
       "fingerprint": "977c4c1350f2a815"
     },
@@ -5730,11 +5705,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_generation::column_answers::ColumnAnswers::push",
       "fingerprint": "a66b9d8af8a58419"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_login::login::LoginPlugin::offline",
-      "fingerprint": "77f8c52ba40dc00f"
     },
     {
       "rule": "unwired-code",

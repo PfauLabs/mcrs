@@ -1256,6 +1256,8 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
         .add_plugins(HeightmapPredicatesPlugin)
         .add_systems(Update, build_dimension_plans);
     app.update();
+    app.update();
+    assert!(app.world().get_resource::<WorldgenTemplates>().is_none());
 
     let plans = &app.world().resource::<DimensionPlans>().0;
     let mut buffers = BiomeBuffers::default();

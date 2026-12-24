@@ -1,16 +1,14 @@
 use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut, Ref};
-use bevy_ecs::component::Component;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::query::{Has, With};
+use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_damage::max_health;
-use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
+use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player::HiddenPlayer;
+use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_state::{
     Arrival, PlayerFileState, PlayerRequest, PlayerSprinting, SentAbilities, ShiftKey,
@@ -23,10 +21,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities
 
 use crate::send_health::SentHealth;
 
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub(crate) struct HiddenForRespawn;
-
 type RespawnedPlayer<'a> = (
     &'a Health,
     &'a mut PlayerFileState,
@@ -38,16 +32,9 @@ type RespawnedPlayer<'a> = (
     Option<&'a mut UnloadedClient>,
     Option<Ref<'a, PlayerSprinting>>,
     Option<&'a mut ShiftKey>,
-    Has<HiddenPlayer>,
+    Option<&'a Dying>,
 );
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::marker_toggle,
-        reason = "the marker flips only once per death and once per respawn, and the player tile publisher filters on it"
-    )
-)]
 pub(crate) fn respawn_players(
     mut requests: MessageReader<RespawnRequest>,
     mut players: Query<RespawnedPlayer, With<Player>>,
@@ -57,6 +44,7 @@ pub(crate) fn respawn_players(
     mut changes: MessageWriter<ChangeDimensionRequest>,
     mut health: MessageWriter<HealthRequest>,
     mut placements: MessageWriter<PlayerRequest>,
+    mut respawned: MessageWriter<PlayerRespawned>,
     mut commands: Commands,
 ) {
     for request in requests.read() {
@@ -72,7 +60,7 @@ pub(crate) fn respawn_players(
             unloaded,
             sprinting,
             shift,
-            hidden,
+            dying,
         )) = players.get_mut(player)
         else {
             continue;
@@ -131,12 +119,9 @@ pub(crate) fn respawn_players(
                 ..Arrival::absolute(request.transform)
             },
         });
-        let mut player = commands.entity(player);
-        player.remove::<SentHealth>();
-        if hidden {
-            player.remove::<HiddenPlayer>();
-        } else {
-            player.insert((HiddenPlayer, HiddenForRespawn));
+        commands.entity(player).remove::<SentHealth>();
+        if !dying.is_some_and(|dying| dying.state().corpse_removed()) {
+            respawned.write(PlayerRespawned { player });
         }
     }
 }
@@ -150,15 +135,4 @@ fn reset_file_state(state: &mut PlayerFileState) {
     state.ticks_frozen = fresh.ticks_frozen;
     state.fall_distance = fresh.fall_distance;
     state.portal_cooldown = fresh.portal_cooldown;
-}
-
-pub(crate) fn show_respawned_players(
-    players: Query<Entity, With<HiddenForRespawn>>,
-    mut commands: Commands,
-) {
-    for player in &players {
-        commands
-            .entity(player)
-            .remove::<(HiddenPlayer, HiddenForRespawn)>();
-    }
 }

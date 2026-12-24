@@ -1,26 +1,30 @@
 mod accept;
-mod forwarding_secret;
+mod accept_outcome;
+mod bungeecord;
+mod forwarding;
 mod intent;
 mod lan;
 mod listen;
 mod listen_error;
-mod ping_limits;
-mod play_pings;
 mod proxy_header;
 mod session_error;
 mod status;
+mod upstream;
+mod velocity;
 mod webtransport;
 
 pub use crate::accept::{
     ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC, GLOBAL_HANDSHAKE_CAP, TokenBucket,
 };
-pub use crate::forwarding_secret::{
-    EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardedPlayer, ForwardingRefusal,
-    ForwardingSecret, forwarding_query,
-};
-pub use crate::intent::DisconnectTexts;
+pub use crate::accept_outcome::{AcceptOutcome, AcceptOutcomes};
+pub use crate::bungeecord::{BungeeCordTrust, GuardTokens, GuardTokensError};
+pub use crate::forwarding::{ForwardedIdentity, ForwardedPlayer, ForwardingRefusal};
+pub use crate::intent::{AcceptedConnection, DisconnectTexts};
 pub use crate::listen::{ListenSettings, Listening, PendingAccept, listen};
 pub use crate::listen_error::{EncodeError, ListenError};
-pub use crate::ping_limits::PingLimits;
-pub use crate::play_pings::PlayPings;
 pub use crate::status::{StatusFrames, StatusPlayers, default_favicon};
+pub use crate::upstream::Upstream;
+pub use crate::velocity::{
+    EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardingSecret, forwarding_query,
+};
+pub use crate::webtransport::WebTransportEndpoint;

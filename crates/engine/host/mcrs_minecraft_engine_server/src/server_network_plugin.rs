@@ -1,16 +1,17 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
-use bevy_app::{App, AppExit, Plugin};
+use bevy_app::{App, Plugin};
 use mcrs_minecraft_engine_connection::InboundRateLimit;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network_server::{DisconnectTexts, ForwardingSecret, default_favicon};
+use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::Selector;
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
-    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold, ProxyForwarding,
+    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold,
 };
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
@@ -31,9 +32,9 @@ pub struct ServerNetworkPlugin {
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
     pub profile: ServerProfile,
+    pub login_mode: LoginMode,
     pub login: LoginSettings,
-    pub forwarding: Option<ForwardingSecret>,
-    pub proxy_upstreams: Vec<IpAddr>,
+    pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
 }
@@ -43,10 +44,7 @@ impl ServerNetworkPlugin {
         Self {
             bind_address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0).into(),
             compression_threshold: NetworkCompressionThreshold(-1),
-            login: LoginSettings {
-                online_mode: false,
-                ..LoginSettings::default()
-            },
+            login_mode: LoginMode::Offline,
             ..Default::default()
         }
     }
@@ -68,9 +66,9 @@ impl Default for ServerNetworkPlugin {
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
             profile: ServerProfile::default(),
+            login_mode: LoginMode::default(),
             login: LoginSettings::default(),
-            forwarding: None,
-            proxy_upstreams: Vec::new(),
+            upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
         }
@@ -80,11 +78,6 @@ impl Default for ServerNetworkPlugin {
 impl Plugin for ServerNetworkPlugin {
     fn build(&self, app: &mut App) {
         require::<Self, DimensionWorldsPlugin>(app);
-        if let Err(error) = self.login.check_forwarding(self.forwarding.is_some()) {
-            tracing::error!("{error}");
-            app.world_mut().write_message(AppExit::from_code(2));
-            return;
-        }
         app.insert_resource(KnownPackOffer(self.offer_known_packs));
         app.add_plugins(NetworkPlugin {
             address: self.bind_address,
@@ -97,8 +90,8 @@ impl Plugin for ServerNetworkPlugin {
             enable_status: self.enable_status,
             rate_limit: self.rate_limit,
             nbt_budget: self.nbt_budget,
-            per_ip_accept_limit: self.forwarding.is_none(),
-            proxy_upstreams: self.proxy_upstreams.clone(),
+            login_mode: self.login_mode.clone(),
+            upstreams: self.upstreams.clone(),
             disconnect: self.disconnect.clone(),
             selector: self.selector,
         });
@@ -114,9 +107,6 @@ impl Plugin for ServerNetworkPlugin {
         app.add_plugins(StatusPlugin);
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(self.profile);
-        if let Some(secret) = &self.forwarding {
-            app.insert_resource(ProxyForwarding(secret.clone()));
-        }
     }
 }
 

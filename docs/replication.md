@@ -157,7 +157,7 @@ A cell does not build packets. At the end of a tick, a cell publishes one batch 
 ```rust
 pub struct TileDeltas { pub tick: Tick, pub tiles: Vec<TileDelta> }                      // by TileKey
 pub struct TileDelta { pub tile: TileKey, pub count: u32, pub events: Vec<EntityEvent> } // by EntityId
-pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, Leave { to: TileKey }, Despawn, Effect(..) }
+pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, Leave { to: TileKey }, Hide, Show, Respawn, Despawn, Effect(..) }
 ```
 
 - The cell publishes only subjects that changed: a new transform, a spawn, a despawn, a move to
@@ -166,8 +166,24 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   entity, so it has no row move and no separate mob path. The publisher derives the tile
   crossing of each entity from its position (`Assigned`, `PublishedTile` and `Departures` of
   `mcrs_minecraft_engine_entity_motion_replication`).
-- `count` is the number of subjects in the tile. The Muxer uses it for the cap and the track
+- `Hide` removes a subject from the ranks of its tile, and `Show` puts it back. The cell decides
+  which subjects are hidden: a player is hidden when a plugin gives it `HiddenPlayer`, or when
+  `Dying` states that its corpse is gone. The Muxer applies the decision, and the codec does not
+  know it. A hidden subject has no rank and does not
+  count for the cap. The Muxer ignores `Hide` and `Show` for a subject that did not spawn.
+  The cell still publishes its moves and its tile crossings, because a hidden player is also a
+  viewer.
+- `Respawn` starts a new body with the same id. The subject keeps its rank. Each holder gets the
+  removal and then the spawn bundle in the same tick. A signal or a swing before the
+  `Respawn` belongs to the old body, and one after it belongs to the new body. Each goes only to the
+  holders of its body. A hidden player has no body.
+- `count` is the number of subjects in the tile that are not hidden. The Muxer uses it for the cap and the track
   radius, and does not read the events for that.
+- One batch holds a maximum of one life of an id. An id does not despawn and spawn again in the
+  same batch.
+- The Muxer decides which viewer holds a subject. A `Despawn` does not change the holders in the
+  codec. Each holder gets the loss from the Muxer, with the last signals of the subject before
+  the removal.
 - All other entity packets become events of the tile: equipment, animation, sound, passengers,
   damage. An entity packet outside the tile delta brings back the encode for each viewer.
 - The tracker leaves the tick. `sync_entities`, `update_tracked_by` and their components go
@@ -314,11 +330,15 @@ and the client must show the same set.
   subject at the edge of the cap does not send its skin data again and again.
 - The Muxer sends latency only for listed entries, a maximum of one time in 60 seconds.
 - A player that joins or leaves changes only the viewers whose set changes.
-- The header or the footer of the list shows the number of players online.
+- The engine sends no header and no footer of the list. A plugin can send them.
 
 The implementation today has these values and limits:
 
 - The policy lists the nearest players. No other policy exists yet.
+- A player with the component `UnlistedPlayer` is not a candidate of the policy and takes no place
+  in the maximum of 80. Its own entry stays listed. A viewer that sees the player gets the profile
+  entry with `listed = false`. `HiddenPlayer` alone does not change the list.
+  The two components go with the player to another dimension, and the save does not hold them.
 - The candidates of the policy are the players of the dimension of the viewer. The reference lists
   all players of the server. When a player changes dimension, the viewers of the old dimension
   remove its entry, and it removes their entries. This is `intentional_deviation`.
@@ -334,8 +354,6 @@ The implementation today has these values and limits:
 - The host measures the latency from the keep-alive on the wire and sends it to the muxer. A
   viewer gets the latency of its listed entries a maximum of one time in 1,200 ticks, and only
   the values that changed. An entry that becomes listed also brings its latency.
-- The host sends the header when the number changes. A player that a dimension attaches also
-  gets it.
 - All intervals count the ticks of the tile deltas of the dimension. No interval reads the wall
   clock.
 
@@ -351,7 +369,11 @@ The implementation today has these values and limits:
 
 The implementation today has these limits:
 
-- The server does not sign chat. All chat goes out as system chat, also local chat.
+- The server does not sign chat. A chat line of a player goes out as an unsigned `player_chat`,
+  which needs the profile entry of the sender at the recipient. A recipient in another dimension
+  or past the cap of the list can lack the entry, and then its client shows an error.
+- A chat line of a player with `UnlistedPlayer` goes out as `disguised_chat`, which needs no
+  profile entry.
 - The join message goes to the player and to the viewers that hold it at the end of the tick of
   its spawn. The leave message goes to the viewers that hold it. A change of dimension sends
   neither message.

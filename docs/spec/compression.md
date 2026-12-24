@@ -4,7 +4,8 @@ Version: see `assets/minecraft/version.json`.
 
 This document states how the game cuts a TCP byte stream into frames, how it
 compresses a frame, and how it encrypts the stream. These rules are the same in
-26.3 and in 26.4, except the keys of the cipher layer (FRAME-010).
+26.3 and in 26.4, except the keys of the cipher layer (FRAME-010). FRAME-012 is a
+choice of mcrs and not behaviour of the game.
 
 The rules here apply in every connection state. The LOGIN state turns compression
 and encryption on. The moment of that switch differs between the versions, and
@@ -166,6 +167,8 @@ short packet starts with a data length of 0. A large packet, for example
     send fails, and the sender closes the connection.
   - A compressed packet that makes a frame body of more than 2 097 151 bytes also
     fails (FRAME-003).
+  - When the writer of mcrs ends a connection, it writes the disconnect packet with a data length
+    of 0, also when `n` is equal to `t` or more. Each receiver accepts such a frame (step 1 of FRAME-007).
   - The game uses the default compression level of zlib. A receiver must not
     depend on the level. Any valid zlib stream is correct.
 
@@ -227,6 +230,35 @@ data length of 10 and a zlib stream. The client accepts it.
 Provenance: `source_suggested`. Confidence: medium. Experiment: send a vanilla
 server a LOGIN `hello` with a 17-character name. Capture a `login_disconnect`
 before the connection closes.
+
+### FRAME-012: Frame hook of an upstream
+
+- **Inputs:** a function that the user of the library gives for one upstream (PXP-CFG-001 of
+  `proxy-protocol.md`). The default is no function.
+- **Behavior:** the hook applies to the clientbound frames of each TCP connection from the upstream.
+  It applies only when the data length of the frame is not 0.
+- **Behavior:** the hook gets the packet id, the data length and the zlib stream. It writes the
+  frame body: its own bytes, and the zlib stream at the places that it selects. The server writes
+  the length prefix.
+- **Behavior:** the packet id is the id that the client of the connection reads.
+- **Invariants:**
+  - Without a hook, the frame is that of FRAME-005.
+  - A hook does not change the zlib stream.
+  - A frame body of 0 bytes, or above the limit of FRAME-003, ends the connection. The text of the
+    disconnect packet states an internal server error.
+  - The hook does not get the disconnect packet of the writer (FRAME-006). A hook that fails thus
+    cannot stop the text.
+  - A hook does not change the moment of the switch (`login.md`).
+- **Edge cases:**
+  - A frame with a data length of 0, and each frame before compression is on, does not change.
+  - A connection from another address and a WebTransport session have no hook.
+  - The server reads each serverbound frame as FRAME-007 states.
+- **Example:** a hook writes the data length, the packet id as a VarInt, and the zlib stream. The
+  proxy reads the id and does not inflate the packet. It removes the id before it sends the frame to
+  a vanilla client.
+
+Provenance: `design`. Kind: wire. Confidence: high. Reason: some proxies use their own layout of a
+compressed frame toward a server. The proxy defines the layout, so mcrs gives only the place.
 
 ## 3. Cipher layer
 

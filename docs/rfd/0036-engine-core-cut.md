@@ -270,7 +270,7 @@ migration is the placement pass for them. It can only lower the count.
 | Item | File today | The one namer | Determination of RFD 14 |
 |---|---|---|---|
 | `PlayerData`, `MobReport` | `player_data.rs`, `mob_report.rs` | `replication_data.rs` | 9 |
-| `SwingRecipients`, `PlayerSpawn` | `swing_recipients.rs`, `player_spawn.rs` | `player_data.rs` | 21 |
+| `Recipients`, `PlayerSpawn` | `swing_recipients.rs`, `player_spawn.rs` | `player_data.rs` | 21 |
 | `MobSpawn` | `mob_spawn.rs` | `mob_report.rs` | 21 |
 | `SpawnLook` | `spawn_look.rs` | `mob_spawn.rs` | 21 |
 | `wire_id`, `record` | `wire_id.rs`, `encode.rs` | `mob_signal.rs` | 22 |

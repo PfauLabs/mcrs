@@ -40,7 +40,7 @@ A detailed guide will come before the alpha. This page copies the commands of th
 </Aside>
 
 <Aside type="danger" title="Do not open the port to the internet">
-The server has no authentication, so anyone who reaches it can join under any name, including the name of an operator. It listens on all network interfaces (`0.0.0.0:25565`). Run it only on your own machine or on a trusted local network.
+The server is in early development. The server checks each player with Mojang by default. With `MCRS_ONLINE_MODE=off` and no proxy forwarding, anyone who reaches it can join under any name, including the name of an operator. It listens on all network interfaces (`0.0.0.0:25565`). Run it only on your own machine or on a trusted local network.
 </Aside>
 
 ## Start the server
@@ -54,7 +54,7 @@ The first command generates a world in memory. The second opens a Java Edition s
 
 ## Join with a vanilla client
 
-Use a vanilla client of the same snapshot, {fact('snapshot')}. The server announces itself in the LAN worlds list, and you can also join by the address `localhost:25565`. The server runs in offline mode.
+Use a vanilla client of the same snapshot, {fact('snapshot')}. The server announces itself in the LAN worlds list, and you can also join by the address `localhost:25565`. The server runs in online mode, so the client needs a Minecraft account. Set `MCRS_ONLINE_MODE=off` to join without one.
 
 ## What you can do
 

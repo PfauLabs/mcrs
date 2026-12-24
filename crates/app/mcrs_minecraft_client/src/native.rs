@@ -305,7 +305,7 @@ pub fn run() -> AppExit {
             ops_file: game_directory.as_ref().map(GameDirectory::ops_file),
             username,
             open_to_lan: knobs.open_to_lan(),
-            settings: knobs.server_settings(),
+            world: knobs.world_settings(),
             extend_server,
         };
         if let Some(game_directory) = &game_directory {

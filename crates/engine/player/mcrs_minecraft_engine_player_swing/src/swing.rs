@@ -15,7 +15,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
-use mcrs_minecraft_replication::SwingRecipients;
+use mcrs_minecraft_replication::Recipients;
 use mcrs_minecraft_swing::{SwingModifiers, SwingTracker};
 
 const DEFAULT_DURATION: i32 = 6;
@@ -95,13 +95,13 @@ impl SwingPlayer {
     }
 
     #[must_use]
-    pub const fn recipients(&self) -> SwingRecipients {
+    pub const fn recipients(&self) -> Recipients {
         match self.source {
-            SwingSource::Command => SwingRecipients::SelfAndObservers,
+            SwingSource::Command => Recipients::SelfAndObservers,
             SwingSource::Punch
             | SwingSource::Stab
             | SwingSource::Interaction
-            | SwingSource::Drop => SwingRecipients::Observers,
+            | SwingSource::Drop => Recipients::Observers,
         }
     }
 }

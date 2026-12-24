@@ -16,6 +16,23 @@ It differs from the game on purpose:
 - The game stops announcing for good after one failed send. This server keeps trying on every interval, and logs once when sending starts to fail and once when it recovers.
 - A MOTD that the client's parser cannot read, one that contains `[/MOTD]`, is not sent. The reason is logged once. The datagram length is not checked: the MOTD is a constant far below the 1024 bytes the client reads.
 
+## Upstreams
+
+`ListenSettings::upstreams` lists the proxies in front of the server by their exact IP address. `Upstream::any` matches every address, for a server whose port only proxies can reach. `Upstream::with_proxy_header` makes the listener read a PROXY protocol header, as [docs/spec/proxy-protocol.md](../../../docs/spec/proxy-protocol.md) states. PXP-CFG-001 there states which entry applies.
+
+A connection from an upstream that gives no address of the player is `Peer::BehindProxy`. The limits for one address, the loopback rights and the session request then use no address. A PROXY header or player forwarding makes the peer `Peer::Known`.
+
+`Upstream::with_frame_hook` takes a function that lays out each compressed frame for a proxy with its own format. [examples/proxy_frames](../../../examples/proxy_frames) is a complete server with such a function.
+
+The listener writes the length of the frame. A shared frame stays one allocation for all recipients when the connection has no cipher. With a cipher, each connection copies the frame, with or without a hook. A frame for one connection is copied once more when that connection has a hook. A connection from another address and a WebTransport session get the frames of the game. The rule is FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md).
+
+## Player forwarding
+
+A proxy can forward the players that it authenticated, as [docs/spec/proxy-forwarding.md](../../../docs/spec/proxy-forwarding.md) states. The accept limit still charges each connection of an address, and every connection comes from the proxy. So list the proxy in `ListenSettings::upstreams`, unless it connects from a loopback address.
+
+- Velocity needs no setting of the listener. The login sends `forwarding_query` and gives the answer to `ForwardingSecret::check`.
+- `ListenSettings::bungeecord` makes the listener check the host field of the handshake. `AcceptedConnection::identity` then holds the id and the properties of the player. The listener opens no WebTransport endpoint in this mode, so `Listening::webtransport` is `None`.
+
 ## Transfers
 
 A client that a transfer packet sends to the server opens its connection with the transfer intent. `ListenSettings::accepts_transfers` lets such a connection log in as a direct one, with the same version check. When it is off, which is the default, the client gets `multiplayer.disconnect.transfers_disabled`. The `mcrs` server binary turns it on from `MCRS_ACCEPT_TRANSFERS`, an on flag.

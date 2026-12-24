@@ -30,6 +30,7 @@ use rustc_hash::FxHashMap;
 use crate::autosave::AutosaveCadence;
 use crate::dim_tick;
 use crate::dim_tick::{DimInput, DimOutput, DimWorld, TickDimensions, TickDimensionsSet};
+use crate::dimension_stats::{DimensionStats, Measure};
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
@@ -805,6 +806,7 @@ struct Globals {
     tick_state: Option<TickState>,
     registries: Option<Versioned<RegistrySnapshot>>,
     dimensions: Option<RunningDimensions>,
+    measure: Measure,
 }
 
 impl Globals {
@@ -838,6 +840,9 @@ impl Globals {
             tick_state: changed(host),
             registries: changed(host),
             dimensions: changed(host),
+            measure: host
+                .get_resource::<DimensionStats>()
+                .map_or(Measure::Nothing, DimensionStats::measure),
         }
     }
 
@@ -883,6 +888,7 @@ impl Globals {
             column_requests,
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
+            measure: self.measure,
         }
     }
 }

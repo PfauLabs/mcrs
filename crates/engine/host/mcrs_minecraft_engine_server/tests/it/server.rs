@@ -15,7 +15,67 @@ use mcrs_minecraft_engine_server::{
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_network::join::{Join, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
+use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, VarInt};
+use tokio::net::TcpStream;
+
+pub async fn begin_login(
+    address: SocketAddr,
+    protocol_version: i32,
+    name: &str,
+) -> PacketIo<TcpStream> {
+    let mut io = PacketIo::connect(address).await.unwrap();
+    io.send_packet(&ServerboundHandshake {
+        protocol_version: VarInt(protocol_version),
+        server_address: Bounded(&address.ip().to_string()),
+        server_port: address.port(),
+        intent: Intent::Login,
+    })
+    .await
+    .unwrap();
+    io.send_packet(&ServerboundHello {
+        username: Bounded(name),
+        profile_id: Uuid::nil(),
+    })
+    .await
+    .unwrap();
+    io
+}
+
+pub fn server_app(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -> App {
+    let mut app = App::new();
+    add_server(&mut app, worlds, network);
+    app
+}
+
+pub fn add_server(app: &mut App, worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) {
+    app.add_plugins((
+        ServerCorePlugin {
+            owns_task_pools: false,
+            asset_path: Some(
+                std::fs::canonicalize("../../../..")
+                    .unwrap()
+                    .join("assets")
+                    .display()
+                    .to_string(),
+            ),
+            data_pack: DataPack::Directory(
+                mcrs_minecraft_client_jar::vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .to_owned(),
+            ),
+            ..Default::default()
+        },
+        worlds,
+        ServerNetworkPlugin {
+            announce_on_lan: false,
+            ..network
+        },
+    ));
+}
+
 pub struct RunningServer {
     pub address: SocketAddr,
     stop: Arc<AtomicBool>,
@@ -29,30 +89,7 @@ impl RunningServer {
     }
 
     pub fn start_in(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -> Self {
-        let mut app = App::new();
-        app.add_plugins((
-            ServerCorePlugin {
-                owns_task_pools: false,
-                asset_path: Some(
-                    std::fs::canonicalize("../../../..")
-                        .unwrap()
-                        .join("assets")
-                        .display()
-                        .to_string(),
-                ),
-                data_pack: DataPack::Directory(
-                    mcrs_minecraft_client_jar::vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .to_owned(),
-                ),
-                ..Default::default()
-            },
-            worlds,
-            ServerNetworkPlugin {
-                announce_on_lan: false,
-                ..network
-            },
-        ));
+        let mut app = server_app(worlds, network);
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {

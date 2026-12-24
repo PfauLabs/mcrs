@@ -11,6 +11,8 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_connection/src/server_side_connection_event.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
+  - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/player_entered_world.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs
@@ -43,7 +45,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/send_health.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_death/src/hide_dead_players.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/respawn_players.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/death_message.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_set.rs
@@ -101,7 +103,7 @@ In a plugin you write the query as a system parameter, for example `Query<(&Game
 
 `GameProfile` is the profile that the client logged in with:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, Component, serde::Serialize, serde::Deserialize)]\npub struct GameProfile"} title="GameProfile" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]\npub struct GameProfile"} title="GameProfile" />
 
 The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a client use the same component. Its `bevy` feature adds the `Component` derive:
 
@@ -163,12 +165,20 @@ The module `server_side_connection_event` of `mcrs_minecraft_engine_connection` 
 
 | Event | When | What an observer can change |
 |---|---|---|
-| `Auth` | the profile is known, before the server accepts the login | `refusal`: `Some(text)` refuses the player with this text |
+| `Auth` | the profile is known, before the server accepts the login | `refusal`: `Some(LoginRefusal { cause, reason })` refuses the player with the text `reason`; the metrics count the `cause`, which is `DisconnectCause::RefusedByPlugin` for a check of your own |
 | `Login` | the configuration is finished, before the player enters the world; at most once for a connection | `refusal`, as in `Auth` |
 | `Join` | the server has sent the player to a dimension world, which creates the player entity on a later tick | nothing, it reports a fact |
 | `Leave` | the dimension world let the player go, or it is closed, or the server stopped waiting for its save | nothing, it reports a fact |
 
 `Auth`, `Login` and `Join` carry the entity of the connection. Read the `GameProfile` of that entity to know the player. In `Leave` the connection is already gone, so the event carries the `profile` itself.
+
+`Auth` and `Login` can also run between two ticks, as soon as the answer of the client arrives. `Join` always runs in a tick. An observer of `Auth` or `Login` must not assume these things:
+
+- that a tick runs, that the tick clock moves between two calls, or that `Update` systems run between `Auth` and `Login`;
+- that the player is in a world after `Login`. The player enters in the next tick, and `Join` reports it. A player that leaves before that tick gets no `Join` and no `Leave`;
+- that messages it writes are read at once. The systems of the next tick read them.
+
+An observer must also return fast, because the time between two ticks is limited.
 
 ### Change or turn off the join and leave lines
 
@@ -187,6 +197,15 @@ mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
 
 A friendlier layer for this does not exist yet. We know of no issue for it, so we promise nothing.
+
+## Set the header and the footer of the player list
+
+The engine sends no header and no footer, as the vanilla server does. A plugin sends its own text in `PacketPayload::TabList` of `mcrs_minecraft_engine_bus`, which holds a `ClientboundTabList` with a `header` and a `footer`. The client shows the last packet that it got, so two plugins that both send one overwrite each other.
+
+- To give the text to a player who joins, read the message `PlayerEnteredWorld` of `mcrs_minecraft_engine_shared` in a `FixedUpdate` system of the dimension world, and write `to(session, PacketPayload::TabList(...))` with the session from the component `Owner` of the player. The message also comes after a respawn and a change of dimension, and then the same player gets the text again.
+- To change the text for everyone, write `to_target(PacketTarget::AllPlayers, PacketPayload::TabList(...))` once.
+
+Do not send it from an observer of `Join`: the player is not in the world yet. In the host app, address one player with `PacketTarget::PlayerSet`, because the server drops a packet that a host system writes with `to`.
 
 The server saves player data to the player files of the world folder, as [Worlds and saves](/docs/en/server/worlds/) describes. A component of your plugin goes into the player file only when the plugin registers it with `PersistScope::Persisted`, as the page on [persisted components](/docs/en/plugins/persisted-components/) explains.[^159]
 

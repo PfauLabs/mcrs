@@ -30,8 +30,9 @@ use std::time::{Duration, Instant};
 use bevy_app::{App, PluginGroup};
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
+use mcrs_metrics::Label;
 use mcrs_minecraft_engine_cells::DimCells;
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
@@ -185,7 +186,8 @@ fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes
         runner::between_ticks(&mut app);
         let between_ticks = between.elapsed();
         let tick = start.elapsed();
-        // `runner::drain_until`, without the time spent waiting.
+        // The first step of `runner::drain_until`, timed alone. The waiting and the passes of
+        // `PreGamePass` that follow it in `drain_until` are not timed.
         let drained = Instant::now();
         runner::drain(&mut app);
         let drain = drained.elapsed();
@@ -246,10 +248,11 @@ fn report_traffic(measured: &[TickTimes]) {
         since(total.shared_frames_total, earlier.shared_frames_total),
         since(total.framed_appends_total, earlier.framed_appends_total),
     );
-    let kinds: Vec<String> = PacketKind::ALL
+    let kinds: Vec<String> = total
+        .packets
         .iter()
-        .map(|&kind| {
-            let count = since(total.packets.get(kind), earlier.packets.get(kind));
+        .map(|(kind, count)| {
+            let count = since(count, earlier.packets.get(kind));
             format!("{} {count:.1}", kind.name())
         })
         .collect();

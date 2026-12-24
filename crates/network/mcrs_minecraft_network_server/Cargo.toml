@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_network_server"
-description = "The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement, the forwarding secret and the play pings"
+description = "The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement and the player forwarding of Velocity and BungeeCord"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
@@ -16,7 +16,9 @@ thiserror.workspace = true
 base64.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 bytes.workspace = true
+flume.workspace = true
 hmac.workspace = true
+mcrs_metrics.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_network.workspace = true
 mcrs_minecraft_protocol.workspace = true
@@ -37,11 +39,7 @@ default = []
 bevy = ["dep:bevy_ecs"]
 
 [dev-dependencies]
-glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_fixtures.workspace = true
-mcrs_minecraft_move_report.workspace = true
-mcrs_minecraft_move_validate.workspace = true
-proptest.workspace = true
 
 [[test]]
 name = "it"

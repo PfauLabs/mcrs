@@ -7,7 +7,9 @@ use bevy_ecs::prelude::{
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, disconnect, to};
+use mcrs_minecraft_engine_bus::{
+    DisconnectCause, GameTime, OutboundPlayerPacket, PacketPayload, disconnect, to,
+};
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -342,6 +344,7 @@ fn teleport(
 fn invalid_movement(owner: &Owner) -> OutboundPlayerPacket {
     disconnect(
         owner.0,
+        DisconnectCause::IllegalMove,
         Text::translate("multiplayer.disconnect.invalid_player_movement", Vec::new()),
     )
 }
@@ -629,7 +632,7 @@ mod tests {
         match sent.as_slice() {
             [packet] => match packet.data {
                 PacketPayload::PlayerPosition(_) => AcceptResult::Corrected,
-                PacketPayload::Disconnect(_) => AcceptResult::Disconnected,
+                PacketPayload::Disconnect { .. } => AcceptResult::Disconnected,
                 _ => AcceptResult::Unexpected,
             },
             _ => AcceptResult::Unexpected,

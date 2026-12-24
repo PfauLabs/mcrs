@@ -19,13 +19,14 @@ can see. It does not prescribe an architecture.
 - **Server**, **client**, **vanilla server**, **vanilla client**, **tick**: as `login.md`, section
   0.1, defines them.
 - **Client address**: the address of the connection after the PROXY protocol header
-  (`proxy-protocol.md`, PXP-USE-001) and after Velocity forwarding (`proxy-forwarding.md`,
+  (`proxy-protocol.md`, PXP-USE-001) and after proxy forwarding (`proxy-forwarding.md`,
   FWD-USE-002).
 - **Address**: the IP address of the client address, without the port. An IPv4-mapped IPv6
   address is the IPv4 address in its last 32 bits (PXP-CFG-002).
 - **Loopback address**: an address in `127.0.0.0/8`, or `::1`.
 - **Verification**: step 1 of `login.md`, LOGIN-SEQ-002. The server knows the profile and the
-  client address of the login. It has not sent `login_finished`.
+  client address of the login. It has not sent `login_finished`. LOGIN-SEQ-007 states the moment
+  of verification. It can be between two ticks.
 - **Joined connection**: a connection that passed each check of verification. It stays a joined
   connection until it closes. This includes a connection that waits for the departure of an older
   session (LOGIN-SEQ-002, step 3), a connection in CONFIGURATION and a connection in PLAY.
@@ -103,14 +104,18 @@ refusal with its reason. A login that passes all checks continues with step 2 of
 | 4 | the join rate | LIM-RATE-001 |
 
 - **Behavior:** the order inside row 1 is as `bans.md` and `whitelist.md` state.
-- **Behavior:** the checks use the client address after the forwarding answer. A forwarded login
+- **Behavior:** the checks use the client address after the forwarding check. A forwarded login
   thus gets the checks with the address of the player, not the address of the proxy.
 - **Behavior:** the checks of rows 2 to 4 apply also to a login with the transfer intent.
+- **Behavior:** the checks and their results are one unit (`login.md`, LOGIN-SEQ-007). The results
+  are the token that row 4 takes and the start of the joined connection. The server thus verifies
+  one login at a time.
 
 Provenance: `black_box_confirmed` for the whitelist before the player limit (`whitelist.md`,
 WL-JOIN-006). `design` for the address ban before the player limit: a ban reason tells
 the player more than a full server. `design` for rows 3 and 4: a limit that protects the server
-comes after the checks that tell the player why the player cannot join. Kind: semantic.
+comes after the checks that tell the player why the player cannot join. `design` for the unit: two
+logins must not both take the last slot or the last token. Kind: semantic.
 Confidence: high.
 
 ## 3. The player limit
@@ -131,7 +136,7 @@ Confidence: high.
   address has no exception.
 - **Behavior:** a player limit of `0` refuses each login.
 - **Postconditions:** the number of joined connections is never more than `M` after the check.
-  Two logins that the server verifies in the same tick count in the order of their verification.
+  Two logins that arrive together count in the order of their verification (LIM-JOIN-001).
 
 Provenance: `black_box_confirmed` for the key and the packet and for the English text (`assets/minecraft/lang/en_us.json` in the client jar). `design` for the
 count of joined connections and for the exception of the same profile id: see section 7. Kind:
@@ -175,15 +180,16 @@ clients from loopback. Kind: semantic. Confidence: high.
 
 ### LIM-IP-002: A proxy that does not give the client address
 
-- **Behavior:** when the server is behind a proxy with no Velocity forwarding and no PROXY
-  protocol header, each connection has the address of the proxy. All players then share one
-  address, so LIM-IP-001 refuses the player after the cap, and LIM-RATE-001 refuses a quick
-  login after the capacity of the bucket.
-- **Behavior:** such a setup must turn off the per-IP join cap and the join rate, with no value
-  for the two inputs of LIM-CFG-001. The server does not detect such a setup.
+- **Behavior:** when a proxy gives no client address, the client address is not known
+  (PXP-USE-003). LIM-IP-001 and LIM-RATE-001 do not check such a login. Its joined connection does
+  not count in `K`, and the login takes no token.
+- **Behavior:** the player limit of LIM-FULL-001 applies to such a login.
+- **Behavior:** the server knows a proxy only from the list of upstreams (PXP-CFG-001). The address
+  of a proxy that is not in the list counts as the address of one client. All its players then share
+  the cap and the bucket of that address.
 
-Provenance: `design`. The server cannot tell a proxy from one busy address; only the operator
-knows the setup. Kind: semantic. Confidence: high.
+Provenance: `design`. A check of the address of a proxy counts all its players as one. The server
+cannot tell a proxy that is not in the list from one busy address. Kind: semantic. Confidence: high.
 
 ## 5. The join rate
 
@@ -211,16 +217,22 @@ server describe a similar limit for each address. Kind: semantic. Confidence: hi
 
 ### LIM-RATE-002: The join rate and the per-IP accept limit
 
-- **Behavior:** the per-IP accept limit of PXP-USE-002 stays as it is: a bucket of `5` tokens for
+- **Behavior:** the per-IP accept limit of PXP-USE-002 is a bucket of `5` tokens for
   each address, with `0.5` token back each second. It charges each TCP connection when the server
-  accepts it, or after the PROXY protocol header. A refused connection closes with no packet.
+  accepts it, or after the PROXY protocol header, as PXP-USE-002 states. A refused connection
+  closes with no packet.
 - **Behavior:** a connection that the accept limit closes never reaches verification. It takes no
   token of the join bucket.
 - **Behavior:** the two buckets are independent. A login that both limits pass takes one token of
   each bucket.
-- **Behavior:** when Velocity forwarding is on, the accept limit is off, because the server sees
-  only the address of the proxy at the accept. The join rate then is the only rate limit for each
-  address. It uses the forwarded address.
+- **Behavior:** when proxy forwarding is on, in the Velocity mode or in the BungeeCord mode
+  (`proxy-forwarding.md`, FWD-CFG-001), the accept limit does not change. A proxy pays nothing when
+  its address is an upstream (PXP-USE-002) or a loopback address. FWD-CFG-004 states the list of the
+  proxies that forward. The join rate uses the forwarded address.
+- **Behavior:** when the accept limit refuses an address, the server logs a warning. The warning names
+  the address and tells the operator to list it when it is a proxy.
+- **Reason:** the server cannot know from the traffic that an address is a proxy. A limit that is off
+  for all addresses lets one host hold each handshake slot.
 
 Provenance: `design`. The accept limit stops a flood of TCP connections before it costs a login.
 The join rate gives a reason to the player, and it also works behind a proxy. Kind: semantic.

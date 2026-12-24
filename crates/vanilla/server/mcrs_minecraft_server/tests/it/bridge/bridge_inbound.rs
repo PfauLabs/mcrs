@@ -8,6 +8,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{DimInputs, OutboundQueue, bridge_inbound};
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::run_event_loop;
@@ -142,7 +143,13 @@ fn a_burst_of_100_packets_after_a_stall_of_3_seconds_keeps_the_connection() {
             world.get::<ServerSideConnection>(socket).is_some(),
             "MVC-INV-008: {limit:?}"
         );
-        assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 0);
+        assert_eq!(
+            world
+                .resource::<BridgeTelemetry>()
+                .disconnects
+                .get(DisconnectCause::Flood),
+            0
+        );
     }
 }
 
@@ -163,7 +170,13 @@ fn a_rate_above_the_limit_ends_the_connection() {
         world.get_entity(socket).is_err(),
         "MVC-VAN-019: the average of the third second is 57.8"
     );
-    assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 1);
+    assert_eq!(
+        world
+            .resource::<BridgeTelemetry>()
+            .disconnects
+            .get(DisconnectCause::Flood),
+        1
+    );
 }
 
 fn delivered_payloads(world: &World, dim: Entity) -> Vec<bytes::Bytes> {
@@ -177,11 +190,17 @@ fn delivered_payloads(world: &World, dim: Entity) -> Vec<bytes::Bytes> {
 
 #[test]
 fn the_packets_of_a_joining_player_wait_in_the_socket_until_it_is_in_the_dimension() {
+    for before_entry in [Place::Preparing, Place::Joining] {
+        packets_wait_until_in_the_dimension(before_entry);
+    }
+}
+
+fn packets_wait_until_in_the_dimension(before_entry: fn(Entity) -> Place) {
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    let (player, _) = mock_connection::register_player_at(&mut world, socket, Place::Joining(dim));
+    let (player, _) = mock_connection::register_player_at(&mut world, socket, before_entry(dim));
     let sent: Vec<ReceivedPacket> = (0..tx.max_capacity() as u32)
         .map(make_received_packet)
         .collect();
@@ -208,11 +227,17 @@ fn the_packets_of_a_joining_player_wait_in_the_socket_until_it_is_in_the_dimensi
 
 #[test]
 fn a_peer_that_leaves_while_it_joins_ends_its_connection_behind_unread_packets() {
+    for before_entry in [Place::Preparing, Place::Joining] {
+        peer_leaves_before_entry(before_entry);
+    }
+}
+
+fn peer_leaves_before_entry(before_entry: fn(Entity) -> Place) {
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    mock_connection::register_player_at(&mut world, socket, Place::Joining(dim));
+    mock_connection::register_player_at(&mut world, socket, before_entry(dim));
     tx.try_send(make_received_packet(0)).unwrap();
 
     run_inbound(&mut world);
@@ -609,7 +634,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
 #[test]
 fn a_packet_carries_the_tick_acknowledged_at_its_arrival_and_no_pong_reaches_the_game() {
     use mcrs_minecraft_engine_bridge::Probes;
-    use mcrs_minecraft_network_server::{PingLimits, PlayPings};
+    use mcrs_minecraft_move_validate::{PingLimits, PlayPings};
 
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");

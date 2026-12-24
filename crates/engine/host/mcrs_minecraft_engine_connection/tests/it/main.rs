@@ -1,4 +1,5 @@
 #![cfg(test)]
+mod bungeecord_handshake;
 mod pre_game_ingest;
 mod proxy_protocol;
 mod status;

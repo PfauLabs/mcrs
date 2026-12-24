@@ -1,8 +1,12 @@
 use bevy_app::{App, AppExit};
+use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::run_pending_flush;
 use mcrs_minecraft_engine_cells as cells;
-use mcrs_minecraft_engine_edge::{self as edge, Answers, TickWake, deliver_answers};
+use mcrs_minecraft_engine_channel::JoinPrepared;
+use mcrs_minecraft_engine_connection::{TickWake, Woken, run_pre_game_pass};
+use mcrs_minecraft_engine_edge::{self as edge, Answers, deliver_answers};
+use mcrs_minecraft_engine_tick::LoopStats;
 use std::num::NonZeroU32;
 use std::time::Instant;
 
@@ -38,6 +42,10 @@ pub fn take_dim_outputs(world: &mut World) {
     edge::receive_dim_outputs(world);
     edge::receive_dim_lifecycle(world);
     cells::apply_dim_edits(world, output);
+    let prepared = world.get_resource::<Messages<JoinPrepared>>();
+    if prepared.is_some_and(|prepared| !prepared.is_empty()) {
+        world.get_resource_or_init::<TickWake>().wake_pre_game();
+    }
 }
 
 pub fn drain_dim_spawn_queue(app: &mut App) {
@@ -51,15 +59,27 @@ pub fn drain_dim_despawn_queue(app: &mut App) {
 }
 
 pub fn drain_until(app: &mut App, deadline: Instant) {
+    let started = Instant::now();
+    drain(app);
+    observe_between_ticks(app, started);
     loop {
-        drain(app);
         let woken = app
             .world_mut()
             .get_resource_or_init::<TickWake>()
             .wait(deadline);
-        if !woken {
-            return;
+        let started = Instant::now();
+        match woken {
+            Some(Woken::Muxer) => drain(app),
+            Some(Woken::PreGame) => run_pre_game_pass(app.world_mut()),
+            None => return,
         }
+        observe_between_ticks(app, started);
+    }
+}
+
+fn observe_between_ticks(app: &mut App, started: Instant) {
+    if let Some(mut stats) = app.world_mut().get_resource_mut::<LoopStats>() {
+        stats.between_ticks.observe(started.elapsed().as_secs_f64());
     }
 }
 

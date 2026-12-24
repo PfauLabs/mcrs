@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use bevy_app::{
     First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Last, PostStartup,
     PostUpdate, PreStartup, PreUpdate, Startup, SubApp, Update,
@@ -11,7 +13,7 @@ use crate::tick::Tick;
 pub struct SubAppWorld<I, O> {
     sub_app: SubApp,
     apply: fn(&mut World, Tick, I),
-    take: fn(&mut World) -> O,
+    take: fn(&mut World, Option<Instant>) -> O,
     is_idle: Option<fn(&mut World) -> bool>,
     phase: Phase,
 }
@@ -24,7 +26,11 @@ enum Phase {
 
 impl<I, O> SubAppWorld<I, O> {
     #[must_use]
-    pub fn new(sub_app: SubApp, apply: fn(&mut World, Tick, I), take: fn(&mut World) -> O) -> Self {
+    pub fn new(
+        sub_app: SubApp,
+        apply: fn(&mut World, Tick, I),
+        take: fn(&mut World, ran_since: Option<Instant>) -> O,
+    ) -> Self {
         Self {
             sub_app,
             apply,
@@ -59,6 +65,7 @@ impl<I: Send + 'static, O: Send + 'static> CellWorld for SubAppWorld<I, O> {
             );
             self.phase = Phase::Running;
         }
+        let started = Instant::now();
         (self.apply)(world, tick, input);
         let idle = !starting && self.is_idle.is_some_and(|is_idle| is_idle(world));
         if !idle {
@@ -78,7 +85,7 @@ impl<I: Send + 'static, O: Send + 'static> CellWorld for SubAppWorld<I, O> {
                 ],
             );
         }
-        let output = (self.take)(world);
+        let output = (self.take)(world, (!idle).then_some(started));
         world.clear_trackers();
         output
     }
@@ -127,7 +134,7 @@ mod tests {
         world.resource_mut::<Log>().0.push(tick.0 * 100 + input);
     }
 
-    fn take(world: &mut World) -> Vec<u64> {
+    fn take(world: &mut World, _: Option<Instant>) -> Vec<u64> {
         world.resource::<Log>().0.clone()
     }
 

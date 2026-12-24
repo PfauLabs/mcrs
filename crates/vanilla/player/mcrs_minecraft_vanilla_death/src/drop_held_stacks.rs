@@ -1,15 +1,12 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::observer::On;
-use bevy_ecs::query::Has;
+use bevy_ecs::query::Changed;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_damage::{Dying, RespawnRequest};
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::PlayerBodyItem;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
@@ -22,31 +19,29 @@ use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
 type DeadPlayer<'a> = (
-    Has<Dying>,
+    &'a Dying,
     &'a PlayerHolders,
     &'a Transform,
     PlayerBody,
     Option<&'a EntityUuid>,
-    Has<HiddenPlayer>,
 );
 
 pub(crate) fn drop_held_at_removal(
-    insert: On<Insert<HiddenPlayer>>,
-    players: Query<DeadPlayer, With<Player>>,
+    players: Query<DeadPlayer, (With<Player>, Changed<Dying>)>,
     holder_slots: Query<&Slots>,
     mut commands: Commands,
 ) {
-    if let Ok((dying, holders, transform, body, uuid, _)) = players.get(insert.event().entity)
-        && dying
-    {
-        drop_held(
-            holders,
-            transform,
-            &body,
-            uuid,
-            &holder_slots,
-            commands.reborrow(),
-        );
+    for (dying, holders, transform, body, uuid) in &players {
+        if dying.state().removes_corpse_now() {
+            drop_held(
+                holders,
+                transform,
+                &body,
+                uuid,
+                &holder_slots,
+                commands.reborrow(),
+            );
+        }
     }
 }
 
@@ -57,7 +52,7 @@ pub(crate) fn drop_held_at_respawn(
     mut commands: Commands,
 ) {
     for request in requests.read() {
-        drop_held_of_shown_dead(request.player, &players, &holder_slots, commands.reborrow());
+        drop_held_of_dead(request.player, &players, &holder_slots, commands.reborrow());
     }
 }
 
@@ -74,21 +69,18 @@ pub(crate) fn drop_held_at_departure(
     };
     for departure in departures.read() {
         if let Some(&player) = index.0.get(&departure.session) {
-            drop_held_of_shown_dead(player, &players, &holder_slots, commands.reborrow());
+            drop_held_of_dead(player, &players, &holder_slots, commands.reborrow());
         }
     }
 }
 
-fn drop_held_of_shown_dead(
+fn drop_held_of_dead(
     player: Entity,
     players: &Query<DeadPlayer, With<Player>>,
     holder_slots: &Query<&Slots>,
     commands: Commands<'_, '_>,
 ) {
-    if let Ok((dying, holders, transform, body, uuid, hidden)) = players.get(player)
-        && dying
-        && !hidden
-    {
+    if let Ok((_, holders, transform, body, uuid)) = players.get(player) {
         drop_held(holders, transform, &body, uuid, holder_slots, commands);
     }
 }

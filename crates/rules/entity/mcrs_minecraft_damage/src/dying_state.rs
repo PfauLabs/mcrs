@@ -14,4 +14,9 @@ impl DyingState {
     pub const fn corpse_removed(&self) -> bool {
         self.death_time >= CORPSE_REMOVAL_TICKS
     }
+
+    #[must_use]
+    pub const fn removes_corpse_now(&self) -> bool {
+        self.death_time == CORPSE_REMOVAL_TICKS
+    }
 }

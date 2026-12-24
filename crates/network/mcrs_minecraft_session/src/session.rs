@@ -1,4 +1,4 @@
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{Property, check_properties, read_profile_id};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -10,11 +10,6 @@ pub const DEFAULT_HAS_JOINED_URL: &str =
     "https://sessionserver.mojang.com/session/minecraft/hasJoined";
 pub const JOIN_CONTENT_TYPE: &str = "application/json; charset=utf-8";
 pub const CLIENT_VERSION_HEADER: &str = "X-Client-Version";
-
-const MAX_PROPERTIES: usize = 16;
-const MAX_PROPERTY_NAME: usize = 64;
-const MAX_PROPERTY_VALUE: usize = 32767;
-const MAX_PROPERTY_SIGNATURE: usize = 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct JoinRequest<'a> {
@@ -234,28 +229,12 @@ pub fn classify_has_joined(answer: Result<SessionAnswer<'_>, NotCompleted>) -> H
 
 fn verified_profile(body: &[u8]) -> Option<VerifiedProfile> {
     let body: HasJoinedBody = serde_json::from_slice(body).ok()?;
-    let id = body.id?;
-    if !matches!(id.len(), 32 | 36) {
-        return None;
-    }
-    let id = Uuid::parse_str(&id).ok()?;
-    fits_login_finished(&body.properties).then_some(VerifiedProfile {
+    let id = read_profile_id(&body.id?)?;
+    check_properties(&body.properties).ok()?;
+    Some(VerifiedProfile {
         id,
         properties: body.properties,
     })
-}
-
-fn fits_login_finished(properties: &[Property]) -> bool {
-    let within = |text: &str, limit: usize| text.encode_utf16().count() <= limit;
-    properties.len() <= MAX_PROPERTIES
-        && properties.iter().all(|property| {
-            within(&property.name, MAX_PROPERTY_NAME)
-                && within(&property.value, MAX_PROPERTY_VALUE)
-                && property
-                    .signature
-                    .as_deref()
-                    .is_none_or(|signature| within(signature, MAX_PROPERTY_SIGNATURE))
-        })
 }
 
 #[cfg(test)]

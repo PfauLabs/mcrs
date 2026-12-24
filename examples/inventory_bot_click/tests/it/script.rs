@@ -24,7 +24,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_save::SaveLock;
-use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_server_settings::WorldSettings;
 use std::path::Path;
 const FIRST_HOTBAR_ENTRY: u16 = 36;
 const ENTRIES: std::ops::RangeInclusive<u16> = 9..=45;
@@ -106,7 +106,7 @@ fn bot(vanilla: &Path, assets: &str) -> App {
             ops_file: None,
             username: "Bot".to_owned(),
             open_to_lan: false,
-            settings: ServerSettings::default(),
+            world: WorldSettings::default(),
             extend_server: |_| {},
         },
     ));

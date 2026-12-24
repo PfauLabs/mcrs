@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use bevy_app::SubApp;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::ComponentId;
@@ -15,6 +17,7 @@ use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_voxel::{ColumnPos, SectionPos};
 
+use crate::dimension_stats::{DimensionSample, Measure, take_sample};
 use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
@@ -74,6 +77,7 @@ pub struct DimInput {
     pub(crate) column_requests: Vec<ColumnRequest>,
     pub(crate) store_answers: Vec<ColumnStoreOutput>,
     pub(crate) generated_answers: Vec<GenerationAnswer>,
+    pub(crate) measure: Measure,
 }
 
 #[derive(Default)]
@@ -94,6 +98,7 @@ pub struct DimOutput {
     pub(crate) generation_asks: Vec<GenerationWant>,
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
     pub(crate) player_save_failed: bool,
+    pub(crate) sample: Option<DimensionSample>,
 }
 
 impl DimOutput {
@@ -166,6 +171,7 @@ fn holds_busy_entity(world: &World) -> bool {
 }
 
 fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
+    world.insert_resource(input.measure);
     if let Some(request) = input.save {
         world.insert_resource(request);
     }
@@ -250,7 +256,7 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     }
 }
 
-fn take_output(world: &mut World) -> DimOutput {
+fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     let mut output = DimOutput::default();
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
@@ -307,6 +313,7 @@ fn take_output(world: &mut World) -> DimOutput {
             .get_resource::<LoadCentres>()
             .map(|centres| centres.columns().to_vec());
     }
+    output.sample = take_sample(world, ran_since);
     output
 }
 
@@ -398,6 +405,7 @@ mod tests {
             column_requests: Vec::new(),
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
+            measure: Measure::Nothing,
         }
     }
 
@@ -407,7 +415,7 @@ mod tests {
         apply_input(&mut world, Tick::default(), input(Some(SaveRequest::Dirty)));
         assert!(world.contains_resource::<SaveRequest>());
 
-        take_output(&mut world);
+        take_output(&mut world, None);
         assert!(!world.contains_resource::<SaveRequest>());
     }
 }

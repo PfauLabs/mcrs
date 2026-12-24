@@ -34,6 +34,7 @@ mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network_server.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true
@@ -59,6 +60,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+bevy_state.workspace = true
 mcrs_minecraft_key_exchange.workspace = true
 mcrs_minecraft_login_rsa.workspace = true
 mcrs_minecraft_session.workspace = true

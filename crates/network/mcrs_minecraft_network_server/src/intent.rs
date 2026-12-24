@@ -1,31 +1,40 @@
+use crate::accept_outcome::AcceptOutcome;
+use crate::bungeecord::BungeeCordTrust;
+use crate::forwarding::ForwardedIdentity;
 use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
-use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, RawConnection};
-use mcrs_minecraft_protocol::Bounded;
+use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection};
 use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
-use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::PingRequest;
 use mcrs_minecraft_protocol::status::PongResponse;
+use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol::{EndpointProfile, configuration, game};
 use mcrs_minecraft_text::Text;
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
 use tokio::time::timeout;
-use tracing::debug;
+use tracing::{debug, info};
 
 #[derive(Clone)]
 pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) enable_status: bool,
     pub(crate) accepts_transfers: bool,
     pub(crate) status: watch::Receiver<Bytes>,
-    pub(crate) connections: Sender<Box<RawConnection<S::Transform>>>,
+    pub(crate) connections: Sender<AcceptedConnection<S::Transform>>,
     pub(crate) own: ConnectionPackets,
     pub(crate) selector: S,
+    pub(crate) wake: Option<flume::Sender<()>>,
+    pub(crate) bungeecord: Option<BungeeCordTrust>,
+}
+
+pub struct AcceptedConnection<T> {
+    pub raw: Box<RawConnection<T>>,
+    pub identity: Option<ForwardedIdentity>,
 }
 
 #[derive(Clone, Debug)]
@@ -128,18 +137,31 @@ async fn close_gracefully<S: ByteStream>(io: PacketIo<S>) {
 pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
     settings: IntentSettings<X>,
     mut io: PacketIo<S>,
-    remote_addr: std::net::SocketAddr,
-) -> Result<(), SessionError> {
-    debug!("Handling intent from {}", remote_addr);
-    let handshake = io.recv_packet::<ServerboundHandshake>().await?;
-    let intent = handshake.intent;
-    let protocol_version = handshake.protocol_version.0;
+    peer: Peer,
+    frame_hook: Option<FrameHook>,
+) -> Result<AcceptOutcome, SessionError> {
+    debug!("Handling intent from {}", peer.nearest_addr());
+    let (VarInt(protocol_version), host, intent) = if settings.bungeecord.is_some() {
+        let handshake = io.recv_packet::<BungeeCordHandshake>().await?;
+        (
+            handshake.protocol_version,
+            handshake.server_address.0,
+            handshake.intent,
+        )
+    } else {
+        let handshake = io.recv_packet::<ServerboundHandshake>().await?;
+        (
+            handshake.protocol_version,
+            handshake.server_address.0,
+            handshake.intent,
+        )
+    };
 
     match intent {
         Intent::Status => {
             if !settings.enable_status {
                 close_gracefully(io).await;
-                return Ok(());
+                return Ok(AcceptOutcome::Refused);
             }
             let _request = io
                 .recv_packet::<mcrs_minecraft_protocol::status::StatusRequest>()
@@ -155,31 +177,53 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 })
                 .await?;
             }
+            Ok(AcceptOutcome::Status)
         }
         Intent::Transfer if !settings.accepts_transfers => {
             let reason = Text::translate("multiplayer.disconnect.transfers_disabled", vec![]);
             refuse_login(io, &reason).await?;
+            Ok(AcceptOutcome::Refused)
         }
         Intent::Login | Intent::Transfer => {
             let Some((profile, transform)) = EndpointProfile::of(protocol_version)
                 .and_then(|profile| Some((profile, settings.selector.select(profile)?)))
             else {
                 let reason = unsupported_version_reason(&settings.selector, protocol_version);
-                return refuse_login(io, &reason).await;
+                refuse_login(io, &reason).await?;
+                return Ok(AcceptOutcome::Refused);
             };
-            let raw_connection = io.into_raw_connection(
-                remote_addr,
-                profile,
-                Inbound::FromClient,
-                transform,
-                Some(settings.own),
-            );
+            let (peer, identity) = match settings.bungeecord.as_ref().map(|trust| trust.check(host))
+            {
+                Some(Ok((address, identity))) => (peer.with_client_ip(address), Some(identity)),
+                Some(Err(refusal)) => {
+                    info!(peer = %peer.nearest_addr(), ?refusal, "login refused: forwarded handshake");
+                    refuse_login(io, &refusal.reason()).await?;
+                    return Ok(AcceptOutcome::Refused);
+                }
+                None => (peer, None),
+            };
+            let raw = io
+                .with_pre_game_wake(settings.wake.clone())
+                .into_raw_connection(
+                    peer,
+                    profile,
+                    Inbound::FromClient,
+                    transform,
+                    Some(settings.own),
+                    frame_hook,
+                );
             settings
                 .connections
-                .send(Box::new(raw_connection))
+                .send(AcceptedConnection {
+                    raw: Box::new(raw),
+                    identity,
+                })
                 .await
                 .map_err(|_| SessionError::ReceiverClosed)?;
+            if let Some(wake) = settings.wake {
+                let _ = wake.try_send(());
+            }
+            Ok(AcceptOutcome::Login)
         }
     }
-    Ok(())
 }

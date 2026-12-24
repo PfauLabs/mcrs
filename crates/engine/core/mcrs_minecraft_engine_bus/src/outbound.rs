@@ -1,3 +1,4 @@
+use crate::disconnect_cause::DisconnectCause;
 use crate::player_chat::UnsignedPlayerChat;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -49,13 +50,18 @@ pub fn to(session: PlayerSession, data: PacketPayload) -> OutboundPlayerPacket {
     to_target(PacketTarget::SinglePlayer(session), data)
 }
 
-pub fn disconnect(session: PlayerSession, reason: Text) -> OutboundPlayerPacket {
-    to(session, PacketPayload::Disconnect(reason))
+pub fn disconnect(
+    session: PlayerSession,
+    cause: DisconnectCause,
+    reason: Text,
+) -> OutboundPlayerPacket {
+    to(session, PacketPayload::Disconnect { cause, reason })
 }
 
 pub fn illegal_characters(session: PlayerSession) -> OutboundPlayerPacket {
     disconnect(
         session,
+        DisconnectCause::IllegalChat,
         Text::translate("multiplayer.disconnect.illegal_characters", Vec::new()),
     )
 }
@@ -63,6 +69,7 @@ pub fn illegal_characters(session: PlayerSession) -> OutboundPlayerPacket {
 pub fn unexpected_last_seen(session: PlayerSession) -> OutboundPlayerPacket {
     disconnect(
         session,
+        DisconnectCause::ChatValidation,
         Text::translate("multiplayer.disconnect.chat_validation_failed", Vec::new()),
     )
 }
@@ -107,7 +114,10 @@ pub enum PacketPayload {
     LevelEvent(ClientboundLevelEvent),
     BlockChangedAck(ClientboundBlockChangedAck),
     BlockDestruction(ClientboundBlockDestruction),
-    Disconnect(Text),
+    Disconnect {
+        cause: DisconnectCause,
+        reason: Text,
+    },
     ChunkLoad {
         column: ColumnPos,
         packet: Bytes,

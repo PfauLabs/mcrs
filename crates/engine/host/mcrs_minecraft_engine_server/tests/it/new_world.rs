@@ -114,7 +114,7 @@ struct Expected {
 }
 
 #[test]
-fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
+fn a_world_opens_again_with_its_seed_and_its_settings() {
     let creator = Expected {
         level_name: "Named by the player",
         game_type: 1,
@@ -122,11 +122,27 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         allow_commands: true,
         difficulty: Difficulty::Hard,
     };
-    let cases: [(&str, fn(&Path), Expected); 2] = [
-        ("a folder with only level.dat_old", only_the_backup, creator),
+    let cases: [(&str, fn(&Path), Option<GameMode>, Expected); 3] = [
+        (
+            "a folder with only level.dat_old",
+            only_the_backup,
+            None,
+            creator,
+        ),
+        (
+            "a save with another mode than the stated one",
+            written_by_a_creator,
+            Some(GameMode::Adventure),
+            Expected {
+                game_type: 2,
+                game_mode: GameMode::Adventure,
+                ..creator
+            },
+        ),
         (
             "an empty folder",
             empty,
+            Some(GameMode::Survival),
             Expected {
                 level_name: "My World",
                 game_type: 0,
@@ -136,7 +152,7 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
             },
         ),
     ];
-    for (name, prepare, expected) in cases {
+    for (name, prepare, default_game_mode, expected) in cases {
         let dir = scratch("created");
         std::fs::create_dir_all(&dir).unwrap();
         prepare(&dir);
@@ -144,7 +160,7 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         let first = started(DimensionWorldsPlugin {
             world: Some(dir.clone()),
             seed: 42,
-            default_game_mode: GameMode::Survival,
+            default_game_mode,
             host: Some(WorldHost {
                 id: host,
                 name: "Host".to_owned(),
@@ -157,13 +173,17 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
             expected.difficulty,
             "{name}"
         );
+        assert_eq!(
+            first.world().resource::<DefaultGameMode>().0,
+            expected.game_mode,
+            "{name}"
+        );
         let dimensions = dimension_keys(&first);
         drop(first);
 
         let second = started(DimensionWorldsPlugin {
             world: Some(dir.clone()),
             seed: 9,
-            default_game_mode: GameMode::Adventure,
             ..Default::default()
         });
         assert_eq!(second.should_exit(), None, "{name}");

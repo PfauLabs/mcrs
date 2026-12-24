@@ -35,12 +35,13 @@ use mcrs_minecraft_save::{PlayerDat, RespawnData};
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 
 use crate::command::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, PlayServer, sent_to};
 use crate::support::{LevelStep, changes, level_steps};
-use mcrs_voxel::BlockPos;
+use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+use mcrs_voxel::{BlockPos, ColumnPos};
 
 const PLAYER: Uuid = Uuid::from_u128(1);
 
@@ -469,7 +470,10 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
         app.add_plugins((
             VanillaEntityPhysicsPlugin,
             VanillaEntityAttributesPlugin,
-            VanillaRespawnPlugin { join_distance: 0 },
+            VanillaRespawnPlugin {
+                join_distance: 0,
+                ..VanillaRespawnPlugin::default()
+            },
         ));
         let mut server = PlayServer::start(app, &[], 0);
         let dim = server.dim;
@@ -531,6 +535,53 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
             case.name
         );
     }
+}
+
+#[test]
+fn a_resident_spawn_keeps_the_entry_columns_loaded_with_no_player_and_follows_the_world_spawn() {
+    let mut app = host_app::make_host_app();
+    app.add_plugins((
+        VanillaEntityPhysicsPlugin,
+        VanillaEntityAttributesPlugin,
+        VanillaRespawnPlugin {
+            join_distance: 1,
+            residency: SpawnResidency::Resident,
+        },
+    ));
+    let mut server = PlayServer::start(app, &[], 0);
+    server.world().insert_resource(SavedSpawn(RespawnData {
+        pos: [8, 0, 8],
+        ..RespawnData::default()
+    }));
+    server.ticks_all(3);
+    let loaded = |server: &mut PlayServer, column: ColumnPos| {
+        let world = server.world();
+        world
+            .query::<&ColumnLoading>()
+            .single(world)
+            .unwrap()
+            .is_column_loaded(column)
+    };
+    let at_spawn = [
+        loaded(&mut server, ColumnPos::new(0, 0)),
+        loaded(&mut server, ColumnPos::new(1, 1)),
+        loaded(&mut server, ColumnPos::new(10, 10)),
+    ];
+    server.world().insert_resource(SavedSpawn(RespawnData {
+        pos: [168, 0, 168],
+        ..RespawnData::default()
+    }));
+    server.ticks_all(3);
+    let moved = [
+        loaded(&mut server, ColumnPos::new(0, 0)),
+        loaded(&mut server, ColumnPos::new(10, 10)),
+        loaded(&mut server, ColumnPos::new(11, 11)),
+    ];
+    assert_eq!(
+        (at_spawn, moved),
+        ([true, true, false], [false, true, true]),
+        "LOGIN-JOIN-002: the entry columns around the world spawn stay loaded with no player online"
+    );
 }
 
 #[derive(Resource, Default)]

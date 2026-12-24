@@ -10,21 +10,31 @@ use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::pending_spawn_search::{PendingSpawnSearch, cancel_spawn_search, finish_spawn_searches};
 use crate::prepare_joins::{
-    JoinDistance, JoinPreparation, begin_preparations, cancel_preparations, load_preparations,
-    place_preparations, release_entered,
+    JoinDistance, JoinPreparation, begin_preparations, cancel_preparations, keep_spawn_resident,
+    load_preparations, place_preparations, release_entered, spawn_site_changed,
 };
 use crate::request_respawns::request_respawns;
 use crate::respawn_command::{RespawnCommand, on_client_command};
+use crate::spawn_residency::SpawnResidency;
 
 const MAX_JOIN_DISTANCE: u8 = 32;
 
 #[derive(Clone)]
 pub(crate) struct RespawnPlugin {
     pub(crate) join_distance: u8,
+    pub(crate) residency: SpawnResidency,
 }
 
 impl Plugin for RespawnPlugin {
     fn build(&self, app: &mut App) {
+        if self.residency == SpawnResidency::Resident {
+            app.add_systems(
+                Update,
+                keep_spawn_resident
+                    .run_if(spawn_site_changed)
+                    .before(InboundPlayerSpawnSet),
+            );
+        }
         app.insert_resource(JoinDistance(self.join_distance.min(MAX_JOIN_DISTANCE)))
             .add_message::<PrepareJoin>()
             .add_message::<RespawnCommand>()

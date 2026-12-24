@@ -3,9 +3,10 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Died;
+use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
@@ -25,8 +26,7 @@ impl Plugin for DeathDropsPlugin {
         if !app.is_plugin_added::<EnchantmentEffectsPlugin>() {
             app.add_plugins(EnchantmentEffectsPlugin);
         }
-        app.add_observer(drop_held_at_removal)
-            .add_message::<Died>()
+        app.add_message::<Died>()
             .add_message::<RespawnRequest>()
             .add_message::<InboundPlayerDespawn>()
             .add_systems(
@@ -39,6 +39,13 @@ impl Plugin for DeathDropsPlugin {
                     drop_held_at_respawn.run_if(on_message::<RespawnRequest>),
                 )
                     .in_set(DamageSet::Report),
+            )
+            .add_systems(
+                FixedUpdate,
+                drop_held_at_removal
+                    .run_if(any_with_component::<Dying>)
+                    .in_set(DamageSet::PlayerTick)
+                    .after(DamageSet::PlayerCount),
             )
             .add_systems(
                 Update,

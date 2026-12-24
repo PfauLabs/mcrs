@@ -181,6 +181,11 @@ impl ColumnStoreLink {
             && self.written_checks.is_empty()
     }
 
+    #[must_use]
+    pub fn pending_columns(&self) -> usize {
+        self.reads.len().saturating_add(self.fetched.len())
+    }
+
     pub(crate) fn last_written(&self, column: ColumnPos) -> Option<ChunkVersion> {
         self.written_columns.get(&column).copied()
     }

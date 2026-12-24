@@ -75,8 +75,13 @@ fn status_exchange(address: SocketAddr) -> anyhow::Result<String> {
 }
 
 async fn status_request(address: SocketAddr) -> anyhow::Result<String> {
-    let mut io =
-        crate::support::handshake(address, VERSION.protocol_version, Intent::Status).await?;
+    let mut io = crate::support::handshake(
+        address,
+        VERSION.protocol_version,
+        crate::support::HOST,
+        Intent::Status,
+    )
+    .await?;
     io.send_packet(&StatusRequest).await?;
     Ok(io.recv_packet::<StatusResponse>().await?.json.to_owned())
 }

@@ -124,7 +124,9 @@ mod tests {
     use bevy_ecs::component::Component;
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_dimension::WorldSave;
-    use mcrs_minecraft_engine_shared::{GameProfile, PersistScope, PersistedAppExt};
+    use mcrs_minecraft_engine_shared::{
+        GameProfile, HiddenPlayer, PersistScope, PersistedAppExt, UnlistedPlayer,
+    };
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_save::{player_dat_path, read_player_dat};
@@ -168,6 +170,7 @@ mod tests {
                 player_bundle(),
                 test_profile(),
                 CarriedMarker(9),
+                (HiddenPlayer, UnlistedPlayer),
                 expected_swing,
             ))
             .id();
@@ -183,6 +186,14 @@ mod tests {
         carried.insert_into(world, arrived);
 
         assert_eq!(world.get::<CarriedMarker>(arrived), Some(&CarriedMarker(9)));
+        assert_eq!(
+            (
+                world.get::<HiddenPlayer>(arrived),
+                world.get::<UnlistedPlayer>(arrived)
+            ),
+            (Some(&HiddenPlayer), Some(&UnlistedPlayer)),
+            "a player that a plugin hid stays hidden and unlisted in the next dimension"
+        );
         assert_eq!(
             world.get::<PlayerSwing>(arrived),
             Some(&expected_swing),

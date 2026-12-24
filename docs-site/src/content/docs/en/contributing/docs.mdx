@@ -238,7 +238,7 @@ Go through this list before every PR that adds or changes a page.
 7. The game version and the counts come from `fact(...)` and are never typed by hand: `{fact('snapshot')}` reads `assets/minecraft/version.json`, and `{fact('crates')}` reads `facts.yml`.
 8. A page with changing content has the date and the commit of the last check.
 9. "We" is not used for a bigger group than it is. No "community" claims.
-10. A safety warning stands next to every run command: the server has no authentication, so do not open its port.
+10. A safety warning stands next to every run command: the server is in early development, so do not open its port.
 11. Goals and issues are shown as "direction, not a commitment".
 
 Drafts often get two facts wrong. First, the compiler does not check conflicts between Bevy systems. The scheduler checks the data access when it builds the graph. Second, the project rejected only a facade and a Bukkit-like API, and that decision says nothing about a plugin loader.[^437]

@@ -1,5 +1,5 @@
 use crate::admission_request::request_entry;
-use crate::join_sources::{PreparedJoin, place_joins, request_joins};
+use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
 use crate::login::NetworkCompressionThreshold;
 use crate::registry_records::RegistryRecords;
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
@@ -8,8 +8,8 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
-    Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, Without, on_message,
-    resource_exists,
+    Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, With, Without, any_with_component,
+    on_message, resource_exists,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::ScheduleSystem;
@@ -17,10 +17,12 @@ use bevy_ecs::system::{Local, Res};
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
+use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::JoinPrepared;
-use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
+use mcrs_minecraft_engine_connection::{
+    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, add_pre_game_pass,
+};
 use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks};
 use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
@@ -49,10 +51,14 @@ pub struct ConfigurationStatePlugin;
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<NetworkCompressionThreshold>();
+        app.init_resource::<ServerBrand>();
+        add_pre_game_pass(app);
         app.add_systems(
-            bevy_app::FixedPreUpdate,
-            start_configuration()
-                .after(mcrs_minecraft_engine_connection::NetworkSet::SpawnConnections),
+            PreGamePass,
+            (
+                start_configuration().in_set(NetworkSet::StartConfiguration),
+                prepare_joins().in_set(NetworkSet::PrepareJoins),
+            ),
         );
         app.add_observer(on_known_packs_response);
         app.add_observer(on_configuration_ack);
@@ -61,9 +67,10 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_message::<JoinPrepared>();
         app.add_systems(
             Update,
-            prepare_joins()
-                .before(HostNoticeSystems::OnlineCount)
-                .before(crate::shutdown::shutdown_system),
+            send_entries
+                .run_if(resource_exists::<DimensionList>)
+                .run_if(any_with_component::<EntrySnapshot>)
+                .after(crate::shutdown::shutdown_system),
         );
     }
 
@@ -88,6 +95,15 @@ impl Plugin for ConfigurationStatePlugin {
 
 pub fn start_configuration() -> ScheduleConfigs<ScheduleSystem> {
     on_configuration_enter.run_if(in_state(AppState::Playing))
+}
+
+#[derive(Resource)]
+pub struct ServerBrand(pub &'static str);
+
+impl Default for ServerBrand {
+    fn default() -> Self {
+        Self(identity::BRAND)
+    }
 }
 
 #[derive(Resource)]
@@ -127,8 +143,13 @@ pub fn negotiated(
 fn on_configuration_enter(
     mut query: Query<
         (Entity, &mut ServerSideConnection, &ConnectionState),
-        (Changed<ConnectionState>, Without<ConfigurationStep>),
+        (
+            With<PreGame>,
+            Changed<ConnectionState>,
+            Without<ConfigurationStep>,
+        ),
     >,
+    brand: Res<ServerBrand>,
     offer: Option<Res<KnownPackOffer>>,
     known: Res<KnownPacks>,
     features: Res<EnabledFeatures>,
@@ -142,9 +163,7 @@ fn on_configuration_enter(
 
         let mut writer = con.raw.writer(&mut buffers);
         writer.write_packet(&ClientboundCustomPayload(ClientboundPayload::Brand(
-            Brand {
-                brand: identity::BRAND,
-            },
+            Brand { brand: brand.0 },
         )));
         writer.write_packet(&ClientboundUpdateEnabledFeatures {
             features: features
@@ -158,6 +177,7 @@ fn on_configuration_enter(
         writer.write_packet(&ClientboundSelectKnownPacks {
             known_packs: offered.iter().map(offered_pack).collect(),
         });
+        con.raw.send_written();
         commands
             .entity(entity)
             .try_insert(ConfigurationStep::KnownPacks(offered));
@@ -198,6 +218,7 @@ fn on_known_packs_response(
         debug!("the registries are not sent: {error}");
         return;
     }
+    con.raw.send_written();
 
     step.set_if_neq(ConfigurationStep::Preparing);
 }
@@ -210,6 +231,7 @@ fn finish(
     con.raw
         .writer(buffers)
         .write_packet(&ClientboundFinishConfiguration);
+    con.raw.send_written();
     con.raw.check_play_moves();
     step.set_if_neq(ConfigurationStep::Finishing);
 }
@@ -247,6 +269,7 @@ fn finish_prepared_joins(
 fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut ServerSideConnection) {
     con.kick(
         commands.entity(connection),
+        DisconnectCause::UnexpectedPacket,
         Text::translate("disconnect.packetError", Vec::new()),
     );
 }
@@ -301,7 +324,11 @@ fn begin_entry(
     }
     let in_play = |connection| states.get(connection) == Ok(&ConnectionState::Game);
     if sessions.in_world(profile.id, Some(own), in_play) {
-        con.kick(commands.entity(due.connection), duplicate_login_reason());
+        con.kick(
+            commands.entity(due.connection),
+            DisconnectCause::DuplicateLogin,
+            duplicate_login_reason(),
+        );
         return;
     }
     request_entry(commands, due.connection);

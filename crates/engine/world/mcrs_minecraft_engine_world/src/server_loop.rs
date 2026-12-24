@@ -9,7 +9,7 @@ use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::{Duration, Instant};
 
 use crate::world_placement::WorldPlacement;
-use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_engine_tick::{LoopStats, TickPace};
 
 pub struct VoxelServerPlugin {
     pub tick_rate: NonZeroU32,
@@ -73,21 +73,41 @@ impl Plugin for VoxelServerPlugin {
 
 const MAX_BACKLOG: Duration = Duration::from_secs(2);
 
-fn next_deadline(previous: Instant, tick: Duration, at_once: bool, now: Instant) -> Instant {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Deadline {
+    at: Instant,
+    skipped_ticks: u64,
+}
+
+impl Deadline {
+    fn on_time(at: Instant) -> Self {
+        Self {
+            at,
+            skipped_ticks: 0,
+        }
+    }
+}
+
+fn next_deadline(previous: Instant, tick: Duration, at_once: bool, now: Instant) -> Deadline {
     if at_once {
-        return now;
+        return Deadline::on_time(now);
     }
     let Some(next) = previous.checked_add(tick) else {
-        return now;
+        return Deadline::on_time(now);
     };
-    if now.saturating_duration_since(next) > MAX_BACKLOG {
+    let behind = now.saturating_duration_since(next);
+    if behind > MAX_BACKLOG {
         tracing::warn!(
-            behind_ms = now.saturating_duration_since(next).as_millis() as u64,
+            behind_ms = behind.as_millis() as u64,
             "the server cannot keep up; it skips the ticks it is behind"
         );
-        return now;
+        let skipped = behind.as_nanos().checked_div(tick.as_nanos()).unwrap_or(0);
+        return Deadline {
+            at: now,
+            skipped_ticks: u64::try_from(skipped).unwrap_or(u64::MAX),
+        };
     }
-    next
+    Deadline::on_time(next)
 }
 
 pub fn run_schedules_on_one_thread(world: &mut World) {
@@ -142,6 +162,7 @@ pub fn run_server_loop(
             pace.begin_tick();
         }
         app.update();
+        let updated = start.elapsed();
         between_ticks(&mut app);
         let elapsed = start.elapsed();
         tracing::trace!(target: "mcrs_tick", micros = elapsed.as_micros() as u64);
@@ -158,7 +179,15 @@ pub fn run_server_loop(
                         Duration::from_nanos(pace.state().target_nanos()),
                     )
                 });
-        next = next_deadline(next, target, at_once, Instant::now());
+        let deadline = next_deadline(next, target, at_once, Instant::now());
+        next = deadline.at;
+        if let Some(mut stats) = app.world_mut().get_resource_mut::<LoopStats>() {
+            stats.update.observe(updated.as_secs_f64());
+            stats
+                .after_update
+                .observe(elapsed.saturating_sub(updated).as_secs_f64());
+            stats.count_skipped(deadline.skipped_ticks);
+        }
         until(&mut app, next);
     }
 }
@@ -172,9 +201,9 @@ mod tests {
     #[test]
     fn a_late_wake_does_not_move_the_ticks_after_it() {
         let start = Instant::now();
-        let first = next_deadline(start, TICK, false, start + Duration::from_millis(57));
+        let first = next_deadline(start, TICK, false, start + Duration::from_millis(57)).at;
         assert_eq!(first, start + TICK);
-        let second = next_deadline(first, TICK, false, first + Duration::from_millis(7));
+        let second = next_deadline(first, TICK, false, first + Duration::from_millis(7)).at;
         assert_eq!(
             second,
             start + 2 * TICK,
@@ -186,9 +215,21 @@ mod tests {
     fn a_backlog_up_to_two_seconds_is_caught_up_and_a_longer_one_is_dropped() {
         let start = Instant::now();
         let late = start + Duration::from_millis(1500);
-        assert_eq!(next_deadline(start, TICK, false, late), start + TICK);
+        assert_eq!(
+            next_deadline(start, TICK, false, late),
+            Deadline::on_time(start + TICK)
+        );
         let stalled = start + Duration::from_secs(3);
-        assert_eq!(next_deadline(start, TICK, false, stalled), stalled);
-        assert_eq!(next_deadline(start, TICK, true, late), late);
+        assert_eq!(
+            next_deadline(start, TICK, false, stalled),
+            Deadline {
+                at: stalled,
+                skipped_ticks: 59
+            }
+        );
+        assert_eq!(
+            next_deadline(start, TICK, true, late),
+            Deadline::on_time(late)
+        );
     }
 }

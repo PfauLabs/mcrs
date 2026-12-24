@@ -3,34 +3,44 @@
     reason = "the server binary reads its settings from the environment"
 )]
 
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use bevy_app::{App, AppExit, Plugin, PluginGroup, Update};
+use bevy_app::{App, AppExit, Last, Plugin, PluginGroup, Update};
 use bevy_ecs::error::{BevyError, ErrorContext, FallbackErrorHandler, Severity};
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_log::{Level, LogPlugin, tracing_subscriber};
+use mcrs_metrics::Page;
 use mcrs_minecraft_client_jar::{ClientJar, Progress};
 use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
 use mcrs_minecraft_engine_channel::ShutdownRequest;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_login::configuration::ServerBrand;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_metrics::{
+    CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
+    PacketMetricsPlugin, TickMetricsPlugin,
+};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_network_server::{EmptyForwardingSecret, ForwardingSecret};
+use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_server_settings::{
+    ForwardingProxies, LoginModeSetting, ServerSettings, SettingOutcome,
+};
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
-use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
 const LOG_FILTER: &str = "mcrs_minecraft_server=debug,mcrs_minecraft_engine=debug,mcrs_minecraft_engine_edge::column_views=trace,mcrs_minecraft_engine_session::chunk_view=trace,mcrs_minecraft_network=debug";
@@ -47,10 +57,25 @@ fn main() -> AppExit {
     serve()
 }
 
+fn respawn(settings: &ServerSettings) -> VanillaRespawnPlugin {
+    VanillaRespawnPlugin {
+        join_distance: settings
+            .world
+            .join_distance
+            .unwrap_or(VanillaRespawnPlugin::default().join_distance),
+        residency: if settings.keep_spawn_loaded {
+            SpawnResidency::Resident
+        } else {
+            SpawnResidency::OnDemand
+        },
+    }
+}
+
 fn serve() -> AppExit {
     let mut app = App::new();
     app.insert_resource(FallbackErrorHandler(log_instead_of_panic));
     app.add_dimension_plugin(LogInsteadOfPanicPlugin);
+    app.insert_resource(ServerBrand(env!("MCRS_SERVER_BRAND")));
     app.add_plugins(LogPlugin {
         filter: log_filter(std::env::var("RUST_LOG").ok().as_deref()),
         level: Level::INFO,
@@ -75,26 +100,15 @@ fn serve() -> AppExit {
             return AppExit::error();
         }
     };
-    let mut unreadable_proxy_setting = None;
-    let settings = ServerSettings::read(
+    let Some(settings) = ServerSettings::read(
         |name| std::env::var(format!("MCRS_{name}")).ok(),
-        |error| {
-            if matches!(error.name, "FORWARDING" | "PROXY_UPSTREAMS") {
-                unreadable_proxy_setting.get_or_insert(error);
-            } else {
-                bevy_log::warn!("{error}");
-            }
+        |error| match error.outcome {
+            SettingOutcome::KeepsDefault => bevy_log::warn!("{error}"),
+            SettingOutcome::StopsStart => bevy_log::error!("{error}"),
         },
-    );
-    if let Some(error) = unreadable_proxy_setting {
-        bevy_log::error!(
-            "MCRS_{}={:?} is not {}; the server does not start",
-            error.name,
-            error.value,
-            error.expected
-        );
+    ) else {
         return AppExit::error();
-    }
+    };
     let world = world_folder();
     let network = match network(&settings, world.as_deref()) {
         Ok(network) => network,
@@ -111,23 +125,19 @@ fn serve() -> AppExit {
         worlds: DimensionWorldsPlugin {
             world,
             ops,
-            seed: settings.world_seed,
-            preset: settings.world_preset.clone(),
+            seed: settings.world.seed,
+            preset: settings.world.preset.clone(),
             default_game_mode: settings.default_game_mode,
             start_difficulty: Some(settings.difficulty),
-            spawn: settings.spawn,
+            spawn: settings.world.spawn,
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),
         lighting: LightingPlugin::default(),
-        respawn: VanillaRespawnPlugin {
-            join_distance: settings
-                .join_distance
-                .unwrap_or(VanillaRespawnPlugin::default().join_distance),
-        },
+        respawn: respawn(&settings),
         network,
     }
-    .with_local_packs(settings.local_packs.iter().cloned())
+    .with_local_packs(settings.world.local_packs.iter().cloned())
     .build();
     if !settings.mob_ai {
         server = server.disable::<VanillaMobAiPlugin>();
@@ -144,8 +154,37 @@ fn serve() -> AppExit {
             answers: ConsoleAnswers::Log(english()),
         },
     ));
+    export_metrics(&mut app, settings.metrics_address);
     forward_shutdown_signal(&mut app);
     mcrs_minecraft_engine_server::run_server_loop_with(app, log_console_answers)
+}
+
+fn export_metrics(app: &mut App, address: Option<SocketAddr>) {
+    let Some(address) = address else {
+        return;
+    };
+    app.add_plugins((
+        MetricsExporterPlugin { address },
+        TickMetricsPlugin,
+        ConnectionMetricsPlugin,
+        PacketMetricsPlugin,
+        DimensionMetricsPlugin,
+    ));
+    app.add_systems(Last, write_build.in_set(CollectMetrics));
+}
+
+fn write_build(mut page: ResMut<Page>) {
+    page.gauge(
+        "mcrs_build_info",
+        "The release of the server and of the game.",
+    )
+    .sample(
+        &[
+            ("version", env!("CARGO_PKG_VERSION")),
+            ("minecraft", mcrs_minecraft_core::VERSION.name),
+        ],
+        1,
+    );
 }
 
 #[derive(Resource)]
@@ -194,26 +233,51 @@ impl Plugin for LogInsteadOfPanicPlugin {
 
 fn login_settings(settings: &ServerSettings) -> LoginSettings {
     LoginSettings {
-        online_mode: settings.online_mode,
         prevent_proxy_connections: settings.prevent_proxy_connections,
         key_rotation_period: Duration::from_secs(u64::from(settings.key_rotation_period_seconds)),
         ..LoginSettings::default()
     }
 }
 
-fn network(
-    settings: &ServerSettings,
-    world: Option<&Path>,
-) -> Result<ServerNetworkPlugin, EmptyForwardingSecret> {
+fn login_mode(setting: &LoginModeSetting) -> Result<LoginMode, String> {
+    Ok(match setting {
+        LoginModeSetting::Online => LoginMode::Online,
+        LoginModeSetting::Offline => LoginMode::Offline,
+        LoginModeSetting::Velocity(secret) => LoginMode::Velocity(
+            ForwardingSecret::new(&secret.0)
+                .map_err(|error| format!("MCRS_FORWARDING_SECRET: {error}"))?,
+        ),
+        LoginModeSetting::BungeeCord(tokens) => LoginMode::BungeeCord(BungeeCordTrust::Tokens(
+            GuardTokens::new(tokens.iter().map(|token| &token.0))
+                .map_err(|error| format!("MCRS_FORWARDING_TOKENS: {error}"))?,
+        )),
+        LoginModeSetting::BungeeCordUnverified => {
+            LoginMode::BungeeCord(BungeeCordTrust::Unverified)
+        }
+    })
+}
+
+fn upstreams(settings: &ServerSettings) -> Vec<Upstream> {
+    let mut upstreams: Vec<Upstream> = settings
+        .proxy_upstreams
+        .iter()
+        .map(|address| Upstream::new(*address).with_proxy_header())
+        .collect();
+    match &settings.forwarding_proxies {
+        ForwardingProxies::Listed(proxies) => {
+            upstreams.extend(proxies.iter().copied().map(Upstream::new));
+        }
+        ForwardingProxies::Any => upstreams.push(Upstream::any()),
+    }
+    upstreams
+}
+
+fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetworkPlugin, String> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
     if let Some(port) = settings.port {
         bind_address.set_port(port);
     }
-    let forwarding = settings
-        .forwarding
-        .then(|| ForwardingSecret::new(&settings.forwarding_secret))
-        .transpose()?;
     Ok(ServerNetworkPlugin {
         bind_address,
         announce_on_lan: settings.lan_announce,
@@ -224,9 +288,9 @@ fn network(
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         enable_status: settings.enable_status,
+        login_mode: login_mode(&settings.login_mode)?,
         login: login_settings(settings),
-        forwarding,
-        proxy_upstreams: settings.proxy_upstreams.clone(),
+        upstreams: upstreams(settings),
         selector: selector(settings, world),
         ..defaults
     })
@@ -237,7 +301,7 @@ fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {
     if world.is_some_and(|folder| folder.join("level.dat").is_file()) {
         selector
     } else {
-        selector.with_hashed_seed(obfuscate_seed(settings.world_seed as i64))
+        selector.with_hashed_seed(obfuscate_seed(settings.world.seed as i64))
     }
 }
 
@@ -280,6 +344,24 @@ async fn shutdown_signal() {
                 return;
             }
             Err(error) => bevy_log::error!("SIGTERM is not handled: {error}"),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_shutdown};
+        match (ctrl_break(), ctrl_close(), ctrl_shutdown()) {
+            (Ok(mut ctrl_break), Ok(mut close), Ok(mut system_shutdown)) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = ctrl_break.recv() => {}
+                    _ = close.recv() => {}
+                    _ = system_shutdown.recv() => {}
+                }
+                return;
+            }
+            (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                bevy_log::error!("the console events are not handled: {error}");
+            }
         }
     }
     if let Err(error) = tokio::signal::ctrl_c().await {

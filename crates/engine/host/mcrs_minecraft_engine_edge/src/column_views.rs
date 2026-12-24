@@ -20,6 +20,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 
 use crate::batch_pacing::BatchPacing;
+use crate::edge_stats::EdgeStats;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
     PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition, to,
@@ -280,6 +281,30 @@ impl ColumnViews {
     #[must_use]
     pub fn view(&self, session: PlayerSession) -> Option<ChunkTrackingView> {
         self.players.get(&session).map(|player| player.view)
+    }
+
+    pub(crate) fn stats(&self) -> EdgeStats {
+        EdgeStats {
+            viewers: self.players.len(),
+            queued_columns: self
+                .players
+                .values()
+                .map(|player| player.queued.len())
+                .sum(),
+            awaited_columns: self
+                .players
+                .values()
+                .map(|player| player.wanted.len())
+                .sum(),
+            streams: self.feeds.streams.len(),
+            versions: self
+                .feeds
+                .streams
+                .values()
+                .filter(|feed| feed.stream.version_len() > 0)
+                .count(),
+            version_bytes: self.feeds.bytes,
+        }
     }
 
     pub fn acknowledge_batch(&mut self, session: PlayerSession, desired_columns_per_tick: f32) {

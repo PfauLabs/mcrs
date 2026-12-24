@@ -1,4 +1,5 @@
 use crate::attribute_state::AttributeState;
+use crate::listing::Listing;
 use crate::mob_signal::MobSignal;
 use crate::player_entries::PlayerEntries;
 use crate::pose::Pose;
@@ -20,11 +21,10 @@ pub enum PlayerData {
         hand: Hand,
         animation: SwingAnimationKind,
         duration: i32,
-        recipients: SwingRecipients,
+        recipients: Recipients,
     },
     Signal(MobSignal),
-    Hide,
-    Show,
+    Listing(Listing),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,12 +35,13 @@ pub struct PlayerSpawn {
     pub properties: Vec<Property>,
     pub pose: Pose,
     pub game_mode: GameMode,
+    pub listing: Listing,
     pub attributes: Vec<AttributeState>,
     pub entries: PlayerEntries,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SwingRecipients {
+pub enum Recipients {
     #[default]
     Observers,
     SelfAndObservers,

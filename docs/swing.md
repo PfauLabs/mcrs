@@ -13,7 +13,7 @@ Behaviour comes from `docs/spec/arm-swing.md` (SWG), `docs/spec/block-placing.md
 | `MobSwing(SwingTracker)` on a `Mob` entity | authoritative truth (`started_at`, `scaled_duration`) | `take_mob_news` in `mcrs_minecraft_engine_entity_motion_replication`; required on `Mob` |
 | `SwingPlayer` message | temporal fact (request to start a player swing, with its cause `SwingSource`; the cause gives the recipients and the eligibility) | emitted by gameplay plugins (`vanilla_swing`, `vanilla_block_place`, `vanilla_inventory`), `player_order::swing`, or user plugins; consumed by `apply_player_swings`, and by `reset_on_swing` of `vanilla_player_attack` for the causes `Interaction` and `Drop` (`ATK-STR-002`) |
 | `MobSwung` message | temporal fact (request to start a mob swing) | written by a gameplay plugin; `take_mob_news` applies the cooldown and drops a refused swing |
-| `PendingPlayerSwings` / `MobNews` | per-tick replication outbox | drained into `TileEvents` once per tick (`publish_player_swings` / `take_mob_news` + `publish_motion`); `EntityCodec` and `MobTrackers` encode one `ClientboundSwingAnimation` `Bytes` buffer and share it across recipients |
+| `PendingPlayerSwings` / `MobNews` | per-tick replication outbox | drained into `TileEvents` once per tick (`publish_player_swings` / `take_mob_news` + `publish_motion`); `EntityCodec` encodes one `ClientboundSwingAnimation` `Bytes` buffer and share it across recipients |
 
 ## 2. Crate map
 
@@ -21,7 +21,7 @@ Behaviour comes from `docs/spec/arm-swing.md` (SWG), `docs/spec/block-placing.md
 |-------|-------|---------|
 | `mcrs_minecraft_swing` (`no_std`) | 3, rules | `SwingModifiers`, `SwingTracker`, `SwingKind`, `SwingAnimation` |
 | `mcrs_minecraft_protocol_game` | 3, data | `ClientboundSwingAnimation`, `ClientboundAnimate` |
-| `mcrs_minecraft_replication` | 3, data | `SwingRecipients`, `PlayerData::Swing`, and `MobSignal::Swing` encoded once and delivered without backlog replay |
+| `mcrs_minecraft_replication` | 3, data | `Recipients`, `PlayerData::Swing`, and `MobSignal::Swing` encoded once and delivered without backlog replay |
 | `mcrs_minecraft_engine` | 4 | `LoadedClientPlugin`, `UnloadedClient`, `PlayerSwingPlugin`, `SwingPlayer`, `SwingSource`, `PlayerOrder::Swing`, `MuxerStage` ordering (`views_out` -> `Entities` -> `changes_out`) |
 | `mcrs_minecraft_engine_mob`, `mcrs_minecraft_engine_entity_motion_replication` | 4 | `MobSwing`, `MobSwung`, `take_mob_news` and `publish_motion` swing forwarding |
 | `mcrs_minecraft_vanilla_swing`, `mcrs_minecraft_vanilla_block_place`, `mcrs_minecraft_vanilla_inventory`; planned `mcrs_minecraft_command_argument` & `mcrs_minecraft_vanilla_command` swing additions | 6 | `SwingPlugin` (`punch` and `stab`), the views `AttackAnimation`, `InteractAnimation` and `PiercingWeapon` over the stack, placement swing (`PLC-PLA-007`), hand-drop swing; planned `/swing` command (`SwingEntity`, with `SwingAnimationArgument` in layer 4 `mcrs_minecraft_command_argument`) |

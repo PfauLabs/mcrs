@@ -4,7 +4,7 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, MessageArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
-use mcrs_minecraft_engine_bus::disconnect;
+use mcrs_minecraft_engine_bus::{DisconnectCause, disconnect};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select_players,
@@ -57,7 +57,11 @@ pub(crate) fn run(
         )?;
         let kicked = i32::try_from(targets.len()).map_err(|_| CommandFailure::failed())?;
         for target in targets.players() {
-            output.send(disconnect(target.session, reason.clone()));
+            output.send(disconnect(
+                target.session,
+                DisconnectCause::Kicked,
+                reason.clone(),
+            ));
             output.success(
                 &call.invocation,
                 Text::translate(

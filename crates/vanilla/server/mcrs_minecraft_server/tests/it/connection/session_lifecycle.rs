@@ -8,6 +8,7 @@ use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_engine_bridge::{
     DimInputs, DisconnectProtocolPlugin, HostAnchorRef, SessionConnection,
 };
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
@@ -16,7 +17,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn make_app() -> App {
     let mut app = App::new();
-    app.add_plugins(LoginPlugin::offline());
+    app.insert_resource(LoginMode::Offline);
+    app.add_plugins(LoginPlugin::default());
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.init_resource::<DimInputs>();
     app.add_plugins(DisconnectProtocolPlugin);
