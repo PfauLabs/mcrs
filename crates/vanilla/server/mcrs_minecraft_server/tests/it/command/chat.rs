@@ -341,7 +341,9 @@ fn a_chat_session_update_is_checked_against_the_services_keys_and_the_held_sessi
         let (_, mut outgoing) = server.connect(sender);
         for (sent_before, update) in updates.iter().enumerate() {
             if sent_before > 0 {
-                server.world().insert_resource(ServicesKeys::default());
+                server
+                    .world()
+                    .insert_resource(ServicesKeys::from_der([&update.public_key]));
             }
             server.queue(
                 sender,

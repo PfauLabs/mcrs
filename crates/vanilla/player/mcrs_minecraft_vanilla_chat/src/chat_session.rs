@@ -116,7 +116,7 @@ pub(crate) fn handle_chat_session_update(
             return;
         }
     }
-    let Some(services) = services else {
+    let Some(services) = services.filter(|services| !services.is_empty()) else {
         return;
     };
     if !services.verify(
