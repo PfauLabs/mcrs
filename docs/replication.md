@@ -187,9 +187,9 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
 - All other entity packets become events of the tile: equipment, animation, sound, passengers,
   damage. An entity packet outside the tile delta brings back the encode for each viewer.
 - The equipment is one immutable component, `Equipment` of `mcrs_minecraft_entity_visual`, for a
-  player, a mob and an entity of a plugin. `publish_equipment` reports the whole value after a
-  change. The codec keeps the last value of each subject: a new viewer gets each slot that is not
-  empty in the spawn bundle, and a holder gets only the changed slots.
+  player, a mob and an entity of a plugin. `EquipmentReplicationPlugin` reports the whole value
+  after a change. The codec keeps the last value of each subject: a new viewer gets each slot that
+  is not empty in the spawn bundle, and a holder gets only the changed slots.
 - The tracker leaves the tick. `sync_entities`, `update_tracked_by` and their components go
   away. Subscriptions in the Muxer replace them.
 

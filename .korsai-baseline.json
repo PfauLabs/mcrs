@@ -1888,11 +1888,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_inventory_server_sync::inventory_sync_plugin::InventoryServerSet",
-      "fingerprint": "ec42e0a52e7ff4ba"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_item::dialog::DialogRef",
       "fingerprint": "8cc6fe30f0034f89"
     },

@@ -22,7 +22,6 @@ use crate::sent_selected::SentSelected;
 use crate::sync_held_slot::{note_client_selection, resend_held_slot, sync_held_slot};
 use crate::sync_menus::sync_menus;
 use crate::sync_work::SyncWork;
-use crate::wear_inventory::{selection_changed, wear_inventory};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InventoryServerSet {
@@ -60,12 +59,6 @@ impl Plugin for InventorySyncPlugin {
                     sync_menus.run_if(on_message::<SyncWork>.or_eager(on_message::<SlotChanged>)),
                 )
                     .chain()
-                    .in_set(InventoryServerSet::Sync),
-            )
-            .add_systems(
-                FixedUpdate,
-                wear_inventory
-                    .run_if(on_message::<SlotChanged>.or_eager(selection_changed))
                     .in_set(InventoryServerSet::Sync),
             )
             .add_observer(open_menu_sync)

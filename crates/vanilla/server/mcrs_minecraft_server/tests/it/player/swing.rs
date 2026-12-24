@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use bevy_app::FixedFirst;
+use bevy_app::{App, FixedFirst};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Res, ResMut, Resource};
 use bevy_math::DVec3;
@@ -11,12 +11,14 @@ use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_engine_bus::{ColumnRequest, ColumnVersion, PacketPayload, SubscriptionId};
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion_replication::EquipmentReplicationPlugin;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_inventory_server_sync::InventoryEquipmentPlugin;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
@@ -65,6 +67,13 @@ struct ObservedSwing {
 }
 
 pub(crate) fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
+    start_swing_server_with(dimensions, |_| {})
+}
+
+pub(crate) fn start_swing_server_with(
+    dimensions: &[(&str, &str)],
+    add_plugins: impl FnOnce(&mut App),
+) -> PlayServer {
     let mut app = host_app::make_host_app();
     install_item_table(app.world_mut(), test_item_table()).unwrap();
     app.insert_resource(CommandLimits(Limits::default()));
@@ -78,11 +87,14 @@ pub(crate) fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
         VanillaEntityPhysicsPlugin,
         VanillaBlocksPlugin::default(),
         VanillaItemEntityPlugin,
+        InventoryEquipmentPlugin,
+        EquipmentReplicationPlugin::default(),
         InventoryPersistencePlugin,
         VanillaBlockPlacePlugin,
         VanillaSwingPlugin,
         VanillaCommandsPlugin,
     ));
+    add_plugins(&mut app);
     let mut server = PlayServer::start_in(app, dimensions, &[(ALICE, 2)], 0);
     load_stone_column(&mut server);
     server
@@ -144,7 +156,7 @@ fn action(action: PlayerAction) -> ServerboundPlayerAction {
     }
 }
 
-fn confirm_move(server: &mut PlayServer, anchor: Entity, dim: Entity, to: DVec3) {
+pub(crate) fn confirm_move(server: &mut PlayServer, anchor: Entity, dim: Entity, to: DVec3) {
     let player = server.player_in(dim, anchor).unwrap();
     server
         .world_in(dim)

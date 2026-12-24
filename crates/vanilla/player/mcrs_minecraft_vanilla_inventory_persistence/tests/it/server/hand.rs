@@ -1,15 +1,25 @@
+use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::With;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::Commands;
+use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_entity::EquipmentCommandsExt;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_visual::Equipment;
+use mcrs_minecraft_inventory_server_sync::InventoryEquipmentPlugin;
+use mcrs_minecraft_inventory_server_sync::InventoryServerSet;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
@@ -22,6 +32,7 @@ use crate::server::click::sent;
 use crate::server::fixture::DIRT;
 use crate::server::fixture::STONE;
 use crate::server::fixture::app;
+use crate::server::fixture::build_dimension_plugins;
 use crate::server::fixture::dropped;
 use crate::server::fixture::put;
 use crate::server::fixture::stacks;
@@ -133,23 +144,33 @@ fn pld_dth_003_a_client_that_is_not_loaded_drops_and_swaps_nothing() {
     }
 }
 
+type Worn = Vec<(EquipmentSlot, Kind, u8)>;
+
+fn worn(world: &World, player: Entity) -> Worn {
+    let equipment = world.get::<Equipment>(player);
+    EquipmentSlot::ALL
+        .into_iter()
+        .filter_map(|slot| {
+            let stack = equipment?.get(slot)?;
+            Some((slot, stack.kind, stack.count.get()))
+        })
+        .collect()
+}
+
+fn dressed_app() -> App {
+    let mut app = app();
+    app.add_plugins(InventoryEquipmentPlugin);
+    build_dimension_plugins(&mut app);
+    app
+}
+
 #[test]
 fn pld_eqp_002_a_player_wears_its_selected_slot_its_off_hand_and_its_armour() {
-    let mut app = app();
+    let mut app = dressed_app();
     let world = app.world_mut();
     let player = joined(world);
-    let worn = |world: &World| -> Vec<(EquipmentSlot, Kind, u8)> {
-        let equipment = world.get::<Equipment>(player);
-        EquipmentSlot::ALL
-            .into_iter()
-            .filter_map(|slot| {
-                let stack = equipment?.get(slot)?;
-                Some((slot, stack.kind, stack.count.get()))
-            })
-            .collect()
-    };
     world.run_schedule(FixedUpdate);
-    assert_eq!(worn(world), [(EquipmentSlot::MainHand, STONE, 5)]);
+    assert_eq!(worn(world, player), [(EquipmentSlot::MainHand, STONE, 5)]);
 
     for (index, count) in [(1, 2), (36, 3), (37, 4), (38, 5), (39, 6), (40, 7)] {
         put(world, player, index, DIRT, count);
@@ -164,7 +185,7 @@ fn pld_eqp_002_a_player_wears_its_selected_slot_its_off_hand_and_its_armour() {
         (EquipmentSlot::Chest, DIRT, 5),
         (EquipmentSlot::Head, DIRT, 6),
     ];
-    assert_eq!(worn(world), expected);
+    assert_eq!(worn(world, player), expected);
 
     let before = world.entity(player).get_change_ticks::<Equipment>();
     put(world, player, 0, DIRT, 1);
@@ -175,4 +196,62 @@ fn pld_eqp_002_a_player_wears_its_selected_slot_its_off_hand_and_its_armour() {
         before.map(|ticks| ticks.changed),
         "a hotbar slot that is not selected changes nothing"
     );
+}
+
+#[test]
+fn pld_eqp_008_a_plugin_and_the_inventory_keep_the_slots_of_each_other() {
+    let saddle = || Some(ItemTemplate::new(DIRT, Count::ONE));
+    let saddled = move |players: Query<Entity, With<Player>>, mut commands: Commands| {
+        for player in &players {
+            commands
+                .entity(player)
+                .set_equipment_slot(EquipmentSlot::Saddle, saddle());
+        }
+    };
+    let both = [
+        (EquipmentSlot::MainHand, STONE, 5),
+        (EquipmentSlot::Saddle, DIRT, 1),
+    ];
+    let mut before = dressed_app();
+    before.add_systems(
+        FixedUpdate,
+        saddled.before_ignore_deferred(InventoryServerSet::Sync),
+    );
+    let mut after = dressed_app();
+    after.add_systems(
+        FixedUpdate,
+        saddled.after_ignore_deferred(InventoryServerSet::Sync),
+    );
+    for mut app in [before, after] {
+        let world = app.world_mut();
+        let player = joined(world);
+        world.run_schedule(FixedUpdate);
+        assert_eq!(worn(world, player), both);
+    }
+
+    let mut app = dressed_app();
+    let world = app.world_mut();
+    let player = joined(world);
+    world.run_schedule(FixedUpdate);
+    let mut replaced = Equipment::default();
+    replaced.set(EquipmentSlot::Saddle, saddle());
+    world.entity_mut(player).insert(replaced);
+    world.run_schedule(FixedUpdate);
+    assert_eq!(
+        worn(world, player),
+        both,
+        "the engine restores its slots after a write of the whole value"
+    );
+    world.entity_mut(player).remove::<Equipment>();
+    world.run_schedule(FixedUpdate);
+    assert_eq!(worn(world, player), both[..1]);
+}
+
+#[test]
+fn pld_eqp_008_without_the_plugin_the_inventory_does_not_change_the_equipment() {
+    let mut app = app();
+    let world = app.world_mut();
+    let player = joined(world);
+    world.run_schedule(FixedUpdate);
+    assert_eq!(worn(world, player), []);
 }

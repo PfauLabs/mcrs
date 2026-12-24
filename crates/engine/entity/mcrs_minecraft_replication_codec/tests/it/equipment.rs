@@ -175,3 +175,25 @@ fn pld_eqp_003_004_the_bundle_holds_the_worn_slots_and_a_change_only_its_slots()
         );
     }
 }
+
+#[test]
+fn pld_eqp_003_a_new_entity_with_the_id_of_a_removed_one_wears_nothing() {
+    for spawn in [spawn_event(SUBJECT, "Alice", 0.5), mob()] {
+        let mut codec = EntityCodec::default();
+        let helmet = vec![(EquipmentSlot::Head, stack(6).unwrap())];
+        apply_events(&mut codec, 0, vec![spawn.clone(), worn(helmet)]);
+        finish(&mut codec, 0).unwrap();
+        let gone = SubjectEvent {
+            subject: EntityId(SUBJECT),
+            event: EntityEvent::Despawn,
+        };
+        apply_events(&mut codec, 1, vec![gone]);
+        finish(&mut codec, 1).unwrap();
+
+        apply_events(&mut codec, 2, vec![spawn]);
+        assert_eq!(
+            equipment(&gain(&mut codec, FIRST)).unwrap(),
+            Vec::<Slots>::new()
+        );
+    }
+}

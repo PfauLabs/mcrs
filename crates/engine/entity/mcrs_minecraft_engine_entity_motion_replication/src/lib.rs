@@ -17,5 +17,6 @@ pub use appearance::Appearance;
 pub use entity_motion_replication_plugin::EntityMotionReplicationPlugin;
 pub use entity_motion_replication_plugin::MotionPublish;
 pub use network_ids::NetworkIds;
+pub use publish_equipment::{EquipmentReplicationPlugin, SeenStack};
 pub use published_tile::PublishedTile;
 pub use spawn_order::SpawnOrder;
