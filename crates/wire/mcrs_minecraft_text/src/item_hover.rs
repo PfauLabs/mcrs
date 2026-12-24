@@ -1,4 +1,5 @@
 use mcrs_minecraft_codec::int_value;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,7 @@ fn is_one(count: &i32) -> bool {
     *count == 1
 }
 
+#[data_value]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum DialogRef {

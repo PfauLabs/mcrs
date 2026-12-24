@@ -1,25 +1,26 @@
-use crate::field_name;
 use std::borrow::Cow;
 
 use mcrs_minecraft_codec::int_value;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::wire_as_named;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-use crate::tagged_compound::{tagged_compound, variant};
 use crate::text_types::{Naming, Resolving};
 use crate::{ItemHover, TextMap, TextSerde, TextTypes};
 
-#[derive(Clone, PartialEq, Debug, Serialize)]
+#[data_value]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(
     tag = "action",
     rename_all = "snake_case",
-    bound(serialize = "I: TextSerde")
+    bound(serialize = "I: TextSerde", deserialize = "I: TextSerde")
 )]
 pub enum ClickEvent<I: TextTypes = ItemHover> {
     OpenUrl {
+        #[serde(deserialize_with = "untrusted_uri")]
         url: Cow<'static, str>,
     },
     #[serde(skip)]
@@ -27,15 +28,18 @@ pub enum ClickEvent<I: TextTypes = ItemHover> {
         path: Cow<'static, str>,
     },
     RunCommand {
+        #[serde(deserialize_with = "chat_string")]
         command: Cow<'static, str>,
     },
     SuggestCommand {
+        #[serde(deserialize_with = "chat_string")]
         command: Cow<'static, str>,
     },
     ShowDialog {
         dialog: I::Dialog,
     },
     ChangePage {
+        #[serde(deserialize_with = "positive_int")]
         page: i32,
     },
     CopyToClipboard {
@@ -48,86 +52,6 @@ pub enum ClickEvent<I: TextTypes = ItemHover> {
     },
 }
 
-impl<'de, I: TextSerde> Deserialize<'de> for ClickEvent<I> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        struct Url {
-            #[serde(deserialize_with = "untrusted_uri")]
-            url: String,
-        }
-
-        #[derive(Deserialize)]
-        struct Command {
-            #[serde(deserialize_with = "chat_string")]
-            command: String,
-        }
-
-        #[derive(Deserialize)]
-        #[serde(bound = "I: TextSerde")]
-        struct Dialog<I: TextTypes> {
-            dialog: I::Dialog,
-        }
-
-        #[derive(Deserialize)]
-        struct Page {
-            #[serde(deserialize_with = "positive_int")]
-            page: i32,
-        }
-
-        #[derive(Deserialize)]
-        struct Value {
-            value: String,
-        }
-
-        #[derive(Deserialize)]
-        struct Custom {
-            id: ResourceLocationBuf,
-            #[serde(default)]
-            payload: Option<NbtTag>,
-        }
-
-        let (action, fields) = tagged_compound(d, field_name::ACTION)?;
-        Ok(match action.as_str() {
-            "open_url" => ClickEvent::OpenUrl {
-                url: variant::<D, Url>(fields)?.url.into(),
-            },
-            "run_command" => ClickEvent::RunCommand {
-                command: variant::<D, Command>(fields)?.command.into(),
-            },
-            "suggest_command" => ClickEvent::SuggestCommand {
-                command: variant::<D, Command>(fields)?.command.into(),
-            },
-            field_name::SHOW_DIALOG => ClickEvent::ShowDialog {
-                dialog: variant::<D, Dialog<I>>(fields)?.dialog,
-            },
-            "change_page" => ClickEvent::ChangePage {
-                page: variant::<D, Page>(fields)?.page,
-            },
-            "copy_to_clipboard" => ClickEvent::CopyToClipboard {
-                value: variant::<D, Value>(fields)?.value.into(),
-            },
-            "custom" => {
-                let Custom { id, payload } = variant::<D, Custom>(fields)?;
-                ClickEvent::Custom { id, payload }
-            }
-            other => {
-                return Err(de::Error::unknown_variant(
-                    other,
-                    &[
-                        "open_url",
-                        "run_command",
-                        "suggest_command",
-                        field_name::SHOW_DIALOG,
-                        "change_page",
-                        "copy_to_clipboard",
-                        "custom",
-                    ],
-                ));
-            }
-        })
-    }
-}
-
 fn positive_int<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
     let value = int_value(d)?;
     if value < 1 {
@@ -138,7 +62,7 @@ fn positive_int<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
     Ok(value)
 }
 
-fn chat_string<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+fn chat_string<'de, D: Deserializer<'de>>(d: D) -> Result<Cow<'static, str>, D::Error> {
     let value = String::deserialize(d)?;
     if let Some(c) = value
         .chars()
@@ -148,13 +72,13 @@ fn chat_string<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
             "Disallowed chat character: '{c}'"
         )));
     }
-    Ok(value)
+    Ok(value.into())
 }
 
-fn untrusted_uri<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+fn untrusted_uri<'de, D: Deserializer<'de>>(d: D) -> Result<Cow<'static, str>, D::Error> {
     let value = String::deserialize(d)?;
     check_web_uri(&value).map_err(de::Error::custom)?;
-    Ok(value)
+    Ok(value.into())
 }
 
 fn check_web_uri(value: &str) -> Result<(), String> {

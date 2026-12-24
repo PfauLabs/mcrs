@@ -2,22 +2,20 @@ use crate::field_name;
 use std::borrow::Cow;
 use std::fmt;
 use std::io::Write;
-use std::marker::PhantomData;
 use std::ops::{self, Deref, DerefMut};
 use std::str::FromStr;
 
-use mcrs_minecraft_codec::{ArgbInt, IntArray, NonEmpty};
-use mcrs_minecraft_dispatch::{Buffered, BufferedFields, BufferedView};
+use mcrs_minecraft_codec::{ArgbInt, IntArray};
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::optional_flag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
-use mcrs_minecraft_wire::{Decode, Encode, Result, wire_as_named};
-use serde::de::{DeserializeOwned, IgnoredAny, IntoDeserializer, Unexpected, Visitor};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, wire_as_named};
+use serde::de::Unexpected;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use uuid::Uuid;
 
-use crate::tagged_compound::{tagged_compound, variant};
+use crate::held_fields::{read, required};
 use crate::text_types::{Naming, Resolving};
 use crate::{
     ClickEvent, Color, DataSource, ItemHover, ObjectInfo, ScoreboardValueContent, TextMap,
@@ -241,192 +239,56 @@ impl<I: TextSerde> fmt::Display for Text<I> {
 
 impl<'de, I: TextSerde> Deserialize<'de> for Text<I> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let human_readable = deserializer.is_human_readable();
-        match deserializer.deserialize_any(TextVisitor::<I>::new(human_readable))? {
-            TranslateArg::Text(text) => Ok(text),
-            TranslateArg::Bool(v) => Err(de::Error::invalid_type(
-                Unexpected::Bool(v),
-                &TextVisitor::<I>::new(human_readable),
-            )),
-            TranslateArg::Number(tag) => Err(de::Error::invalid_type(
-                unexpected_number(&tag),
-                &TextVisitor::<I>::new(human_readable),
-            )),
+        Self::from_held(DataValue::deserialize(deserializer)?.as_ref())
+    }
+}
+
+impl<I: TextSerde> Text<I> {
+    fn from_held<E: de::Error>(value: DataValueRef<'_>) -> Result<Self, E> {
+        if let Some(text) = value.as_str() {
+            return Ok(Text::text(text.to_owned()));
         }
-    }
-}
-
-fn unexpected_number(tag: &NbtTag) -> Unexpected<'static> {
-    match *tag {
-        NbtTag::Byte(v) => Unexpected::Signed(v.into()),
-        NbtTag::Short(v) => Unexpected::Signed(v.into()),
-        NbtTag::Int(v) => Unexpected::Signed(v.into()),
-        NbtTag::Long(v) => Unexpected::Signed(v),
-        NbtTag::Float(v) => Unexpected::Float(v.into()),
-        NbtTag::Double(v) => Unexpected::Float(v),
-        _ => Unexpected::Other("a number"),
-    }
-}
-
-fn text_flag<'de, D: Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
-    if d.is_human_readable() {
-        Option::deserialize(d)
-    } else {
-        optional_flag(d)
-    }
-}
-
-struct Flag(Option<bool>);
-
-impl<'de> Deserialize<'de> for Flag {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        text_flag(d).map(Flag)
-    }
-}
-
-struct TextVisitor<I> {
-    human_readable: bool,
-    types: PhantomData<I>,
-}
-
-impl<I> TextVisitor<I> {
-    fn new(human_readable: bool) -> Self {
-        TextVisitor {
-            human_readable,
-            types: PhantomData,
-        }
-    }
-}
-
-impl<'de, I: TextSerde> Visitor<'de> for TextVisitor<I> {
-    type Value = TranslateArg<I>;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        write!(formatter, "a text component data type")
-    }
-
-    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
-        Ok(TranslateArg::Bool(v))
-    }
-
-    fn visit_i8<E: de::Error>(self, v: i8) -> Result<Self::Value, E> {
-        Ok(TranslateArg::Number(NbtTag::Byte(v)))
-    }
-
-    fn visit_i16<E: de::Error>(self, v: i16) -> Result<Self::Value, E> {
-        Ok(TranslateArg::Number(NbtTag::Short(v)))
-    }
-
-    fn visit_i32<E: de::Error>(self, v: i32) -> Result<Self::Value, E> {
-        Ok(TranslateArg::Number(NbtTag::Int(v)))
-    }
-
-    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-        TranslateArg::number(v.into_deserializer())
-    }
-
-    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-        TranslateArg::number(v.into_deserializer())
-    }
-
-    fn visit_f32<E: de::Error>(self, v: f32) -> Result<Self::Value, E> {
-        Ok(TranslateArg::Number(NbtTag::Float(v)))
-    }
-
-    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-        TranslateArg::number(v.into_deserializer())
-    }
-
-    fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
-        Ok(TranslateArg::Text(Text::text(v.to_string())))
-    }
-
-    fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
-        Ok(TranslateArg::Text(Text::text(v)))
-    }
-
-    fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-        let Some(mut res) = seq.next_element::<Text<I>>()? else {
-            return Err(de::Error::custom("List must have contents"));
-        };
-
-        while let Some(child) = seq.next_element::<Text<I>>()? {
-            res += child;
-        }
-
-        Ok(TranslateArg::Text(res))
-    }
-
-    fn visit_map<A: de::MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        let mut text = Text::default();
-        let mut fields = BufferedFields::new(self.human_readable);
-        let mut with = Vec::new();
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
-                field_name::EXTRA => {
-                    let extra: Option<NonEmpty<Text<I>>> = map.next_value()?;
-                    text.extra = extra.map_or_else(Vec::new, |extra| extra.0);
-                }
-                "color" => text.style.color = map.next_value()?,
-                "shadow_color" => text.style.shadow_color = map.next_value()?,
-                "bold" => text.style.bold = map.next_value::<Flag>()?.0,
-                "italic" => text.style.italic = map.next_value::<Flag>()?.0,
-                "underlined" => text.style.underlined = map.next_value::<Flag>()?.0,
-                "strikethrough" => text.style.strikethrough = map.next_value::<Flag>()?.0,
-                "obfuscated" => text.style.obfuscated = map.next_value::<Flag>()?.0,
-                field_name::CLICK_EVENT => text.style.click_event = map.next_value()?,
-                field_name::HOVER_EVENT => text.style.hover_event = map.next_value()?,
-                "insertion" => {
-                    let insertion: Option<String> = map.next_value()?;
-                    text.style.insertion = insertion.map(Cow::Owned);
-                }
-                "font" => text.style.font = map.next_value()?,
-                field_name::WITH => {
-                    let args: Option<Vec<TranslateArg<I>>> = map.next_value()?;
-                    with = args.unwrap_or_default();
-                }
-                field_name::TYPE
-                | field_name::TEXT
-                | field_name::TRANSLATE
-                | field_name::FALLBACK
-                | field_name::KEYBIND
-                | field_name::SCORE
-                | field_name::SELECTOR
-                | field_name::SEPARATOR
-                | field_name::NBT
-                | field_name::INTERPRET
-                | field_name::PLAIN
-                | field_name::SOURCE
-                | field_name::ENTITY
-                | field_name::BLOCK
-                | field_name::STORAGE
-                | field_name::OBJECT
-                | field_name::ATLAS
-                | field_name::SPRITE
-                | field_name::PLAYER
-                | field_name::HAT => {
-                    let value = map.next_value()?;
-                    fields.insert(key, value);
-                }
-                _ => {
-                    map.next_value::<IgnoredAny>()?;
-                }
+        if let Some(mut items) = value.items() {
+            let first = items
+                .next()
+                .ok_or_else(|| E::custom("List must have contents"))?;
+            let mut text = Self::from_held(first)?;
+            for child in items {
+                text += Self::from_held::<E>(child)?;
             }
+            return Ok(text);
         }
-        text.content = match fields.get(field_name::TYPE).map(BufferedView::value) {
-            Some(Buffered::Str(kind)) => TextContent::read(kind, &fields)?,
-            Some(_) => return Err(de::Error::custom("'type' is not a string")),
-            None => TYPES
-                .iter()
-                .find_map(|kind| TextContent::read::<A::Error>(kind, &fields).ok())
-                .ok_or_else(|| {
-                    de::Error::custom("data did not match any variant of untagged enum TextContent")
-                })?,
+        if value.kind() != DataKind::Map {
+            return Err(E::invalid_type(
+                unexpected(value),
+                &"a text component data type",
+            ));
+        }
+        let extra = match value.get(field_name::EXTRA) {
+            Some(extra) => {
+                let children = extra
+                    .items()
+                    .filter(|children| children.len() > 0)
+                    .ok_or_else(|| E::custom("'extra' is not a list with contents"))?;
+                children.map(Self::from_held).collect::<Result<_, E>>()?
+            }
+            None => Vec::new(),
         };
-        if let TextContent::Translate { with: args, .. } = &mut text.content {
-            *args = with;
-        }
-        Ok(TranslateArg::Text(text))
+        Ok(Text(Box::new(TextNode {
+            content: TextContent::from_held(value)?,
+            extra,
+            style: Style::from_held(value)?,
+        })))
+    }
+}
+
+fn unexpected(value: DataValueRef<'_>) -> Unexpected<'_> {
+    if let Some(integer) = value.integer() {
+        Unexpected::Signed(integer)
+    } else if let Some(float) = value.float() {
+        Unexpected::Float(float)
+    } else {
+        Unexpected::Other("null or a boolean")
     }
 }
 
@@ -479,64 +341,76 @@ impl<I: TextSerde> Encode for Text<I> {
 
 impl<I: TextSerde> Decode<'_> for Text<I> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        mcrs_minecraft_nbt_serde::decode_wire(r)
+        let value = DataValue::from(NbtTag::decode(r)?);
+        Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::other)
     }
 }
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
+#[derive(Clone, PartialEq, Debug, Serialize)]
+#[serde(bound(serialize = "I: TextSerde"))]
 pub struct Style<I: TextTypes> {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
 
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shadow_color: Option<ArgbInt>,
 
-    #[serde(
-        default,
-        deserialize_with = "text_flag",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub bold: Option<bool>,
 
-    #[serde(
-        default,
-        deserialize_with = "text_flag",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub italic: Option<bool>,
 
-    #[serde(
-        default,
-        deserialize_with = "text_flag",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub underlined: Option<bool>,
 
-    #[serde(
-        default,
-        deserialize_with = "text_flag",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub strikethrough: Option<bool>,
 
-    #[serde(
-        default,
-        deserialize_with = "text_flag",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub obfuscated: Option<bool>,
 
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub click_event: Option<ClickEvent<I>>,
 
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hover_event: Option<HoverEvent<I>>,
 
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub insertion: Option<Cow<'static, str>>,
 
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub font: Option<ResourceLocationBuf>,
+}
+
+impl<'de, I: TextSerde> Deserialize<'de> for Style<I> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = DataValue::deserialize(deserializer)?;
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(de::Error::custom("a style is a map"));
+        }
+        Self::from_held(value.as_ref())
+    }
+}
+
+impl<I: TextSerde> Style<I> {
+    fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
+        Ok(Style {
+            color: read(fields, "color")?,
+            shadow_color: read(fields, "shadow_color")?,
+            bold: read(fields, "bold")?,
+            italic: read(fields, "italic")?,
+            underlined: read(fields, "underlined")?,
+            strikethrough: read(fields, "strikethrough")?,
+            obfuscated: read(fields, "obfuscated")?,
+            click_event: read(fields, field_name::CLICK_EVENT)?,
+            hover_event: fields
+                .get(field_name::HOVER_EVENT)
+                .map(HoverEvent::from_held)
+                .transpose()?,
+            insertion: read(fields, "insertion")?,
+            font: read(fields, "font")?,
+        })
+    }
 }
 
 impl<I: TextTypes> Default for Style<I> {
@@ -680,81 +554,79 @@ const TYPES: [&str; 7] = [
 ];
 
 impl<I: TextSerde> TextContent<I> {
-    fn read<E: de::Error>(kind: &str, fields: &BufferedFields) -> Result<Self, E> {
-        let content = match kind {
+    fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
+        match fields.get(field_name::TYPE) {
+            Some(kind) => {
+                let kind = kind
+                    .as_str()
+                    .ok_or_else(|| E::custom("'type' is not a string"))?;
+                Self::of_kind(kind, fields)
+            }
+            None => TYPES
+                .iter()
+                .find_map(|kind| Self::of_kind::<E>(kind, fields).ok())
+                .ok_or_else(|| {
+                    E::custom("data did not match any variant of untagged enum TextContent")
+                }),
+        }
+    }
+
+    fn of_kind<E: de::Error>(kind: &str, fields: DataValueRef<'_>) -> Result<Self, E> {
+        Ok(match kind {
             "text" => TextContent::Text {
-                text: required::<String, E>(fields, field_name::TEXT)?.into(),
+                text: required(fields, field_name::TEXT)?,
             },
             "translatable" => TextContent::Translate {
-                translate: required::<String, E>(fields, field_name::TRANSLATE)?.into(),
-                fallback: lenient::<String>(fields, field_name::FALLBACK).map(Cow::Owned),
-                with: Vec::new(),
+                translate: required(fields, field_name::TRANSLATE)?,
+                fallback: fields
+                    .get(field_name::FALLBACK)
+                    .and_then(DataValueRef::as_str)
+                    .map(|fallback| Cow::Owned(fallback.to_owned())),
+                with: match fields.get(field_name::WITH) {
+                    Some(with) => with
+                        .items()
+                        .ok_or_else(|| E::custom("'with' is not a list"))?
+                        .map(TranslateArg::from_held)
+                        .collect::<Result<_, E>>()?,
+                    None => Vec::new(),
+                },
             },
             "keybind" => TextContent::Keybind {
-                keybind: required::<String, E>(fields, field_name::KEYBIND)?.into(),
+                keybind: required(fields, field_name::KEYBIND)?,
             },
             "score" => TextContent::ScoreboardValue {
                 score: required(fields, field_name::SCORE)?,
             },
             "selector" => TextContent::EntityNames {
-                selector: required::<String, E>(fields, field_name::SELECTOR)?.into(),
-                separator: read(fields, field_name::SEPARATOR)?,
+                selector: required(fields, field_name::SELECTOR)?,
+                separator: read_text(fields, field_name::SEPARATOR)?,
             },
             "nbt" => {
-                let nbt = required::<String, E>(fields, field_name::NBT)?;
-                let interpret = flag(fields, field_name::INTERPRET);
-                let plain = flag(fields, field_name::PLAIN);
-                let separator = lenient::<Text<I>>(fields, field_name::SEPARATOR);
-                let source = DataSource::deserialize(
-                    subset(
-                        fields,
-                        &[
-                            field_name::SOURCE,
-                            field_name::ENTITY,
-                            field_name::BLOCK,
-                            field_name::STORAGE,
-                        ],
-                    )
-                    .into_deserializer(),
-                )?;
+                let nbt = required(fields, field_name::NBT)?;
+                let source = DataSource::from_held(fields)?;
+                let interpret = lenient_flag(fields, field_name::INTERPRET);
+                let plain = lenient_flag(fields, field_name::PLAIN);
                 if interpret && plain {
                     return Err(E::custom("'interpret' and 'plain' flags can't be both on"));
                 }
                 TextContent::Nbt {
-                    nbt: nbt.into(),
+                    nbt,
                     interpret,
                     plain,
-                    separator,
+                    separator: read_text::<I, E>(fields, field_name::SEPARATOR)
+                        .ok()
+                        .flatten(),
                     source,
                 }
             }
-            "object"
-                if fields.get(field_name::PLAYER).is_some()
-                    && is_json_non_boolean(fields, field_name::HAT) =>
-            {
-                return Err(E::custom("'hat' is not a boolean"));
-            }
             "object" => TextContent::Object {
-                object: ObjectInfo::deserialize(
-                    subset(
-                        fields,
-                        &[
-                            field_name::OBJECT,
-                            field_name::ATLAS,
-                            field_name::SPRITE,
-                            field_name::PLAYER,
-                            field_name::HAT,
-                        ],
-                    )
-                    .into_deserializer(),
-                )?,
-                fallback: read(fields, field_name::FALLBACK)?,
+                object: ObjectInfo::from_held(fields)?,
+                fallback: read_text(fields, field_name::FALLBACK)?,
             },
             other => {
                 return Err(E::custom(format_args!("Unknown element id: {other}")));
             }
-        };
-        Ok(content)
+        })
     }
 }
 
@@ -877,16 +749,19 @@ impl<I: TextSerde> Serialize for TranslateArg<I> {
     }
 }
 
-impl<I: TextTypes> TranslateArg<I> {
-    fn number<'de, E: de::Error>(d: impl Deserializer<'de, Error = E>) -> Result<Self, E> {
-        <NbtTag as Deserialize>::deserialize(d).map(TranslateArg::Number)
+impl<I: TextSerde> TranslateArg<I> {
+    fn from_held<E: de::Error>(value: DataValueRef<'_>) -> Result<Self, E> {
+        match value.kind() {
+            DataKind::Bool => value.read().map(TranslateArg::Bool),
+            DataKind::Number => value.read().map(TranslateArg::Number),
+            _ => Text::from_held(value).map(TranslateArg::Text),
+        }
     }
 }
 
 impl<'de, I: TextSerde> Deserialize<'de> for TranslateArg<I> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let visitor = TextVisitor::new(d.is_human_readable());
-        d.deserialize_any(visitor)
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::from_held(DataValue::deserialize(deserializer)?.as_ref())
     }
 }
 
@@ -911,20 +786,30 @@ pub enum HoverEvent<I: TextTypes> {
 }
 
 impl<'de, I: TextSerde> Deserialize<'de> for HoverEvent<I> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let (action, fields) = tagged_compound(d, field_name::ACTION)?;
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::from_held(DataValue::deserialize(deserializer)?.as_ref())
+    }
+}
+
+impl<I: TextSerde> HoverEvent<I> {
+    fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
+        if fields.kind() != DataKind::Map {
+            return Err(E::custom("a hover event is a map"));
+        }
+        let action: String = required(fields, field_name::ACTION)?;
         Ok(match action.as_str() {
             field_name::SHOW_TEXT => HoverEvent::ShowText {
-                value: required(&fields, field_name::VALUE)?,
+                value: read_text(fields, field_name::VALUE)?
+                    .ok_or_else(|| E::missing_field(field_name::VALUE))?,
             },
-            field_name::SHOW_ITEM => HoverEvent::ShowItem(Box::new(variant::<D, I>(fields)?)),
+            field_name::SHOW_ITEM => HoverEvent::ShowItem(Box::new(fields.read()?)),
             field_name::SHOW_ENTITY => HoverEvent::ShowEntity {
-                id: required(&fields, field_name::ID)?,
-                uuid: read_uuid(&fields)?,
-                name: read(&fields, field_name::NAME)?,
+                id: required(fields, field_name::ID)?,
+                uuid: read_uuid(fields)?,
+                name: read_text(fields, field_name::NAME)?,
             },
             other => {
-                return Err(de::Error::unknown_variant(
+                return Err(E::unknown_variant(
                     other,
                     &[
                         field_name::SHOW_TEXT,
@@ -959,54 +844,15 @@ impl<A: TextTypes> HoverEvent<A> {
     }
 }
 
-fn required<T: DeserializeOwned, E: de::Error>(
-    fields: &BufferedFields,
-    key: &'static str,
-) -> Result<T, E> {
-    read(fields, key)?.ok_or_else(|| E::missing_field(key))
-}
-
-fn read<T: DeserializeOwned, E: de::Error>(
-    fields: &BufferedFields,
+fn read_text<I: TextSerde, E: de::Error>(
+    fields: DataValueRef<'_>,
     key: &str,
-) -> Result<Option<T>, E> {
-    fields
-        .get(key)
-        .map(|value| T::deserialize(value.deserializer()).map_err(E::custom))
-        .transpose()
+) -> Result<Option<Text<I>>, E> {
+    fields.get(key).map(Text::from_held).transpose()
 }
 
-fn subset(fields: &BufferedFields, keys: &[&str]) -> BufferedFields {
-    let mut subset = BufferedFields::new(fields.is_human_readable());
-    for key in keys {
-        if let Some(value) = fields.get(key) {
-            subset.insert((*key).to_owned(), value.value().clone());
-        }
-    }
-    subset
-}
-
-fn lenient<T: DeserializeOwned>(fields: &BufferedFields, key: &str) -> Option<T> {
-    read::<T, de::value::Error>(fields, key).ok().flatten()
-}
-
-fn flag(fields: &BufferedFields, key: &str) -> bool {
-    match fields
-        .get(key)
-        .map(|value| (value.value(), value.is_human_readable()))
-    {
-        Some((&Buffered::F32(number), false)) => number != 0.0,
-        Some((&Buffered::F64(number), false)) => number != 0.0,
-        _ => lenient::<Flag>(fields, key)
-            .and_then(|flag| flag.0)
-            .unwrap_or(false),
-    }
-}
-
-fn is_json_non_boolean(fields: &BufferedFields, key: &str) -> bool {
-    fields.get(key).is_some_and(|value| {
-        value.is_human_readable() && !matches!(value.value(), Buffered::Bool(_))
-    })
+fn lenient_flag(fields: DataValueRef<'_>, key: &str) -> bool {
+    matches!(read::<bool, de::value::Error>(fields, key), Ok(Some(true)))
 }
 
 fn serialize_uuid<S: serde::Serializer>(uuid: &Uuid, s: S) -> Result<S::Ok, S::Error> {
@@ -1021,11 +867,11 @@ pub fn parse_hyphenated_uuid(v: &str) -> Option<Uuid> {
         .filter(|_| v.len() == HYPHENATED_LENGTH && v.matches('-').count() == 4)
 }
 
-fn read_uuid<E: de::Error>(fields: &BufferedFields) -> Result<Uuid, E> {
-    match fields.get(field_name::UUID).map(BufferedView::value) {
-        Some(Buffered::Str(v)) => parse_hyphenated_uuid(v)
+fn read_uuid<E: de::Error>(fields: DataValueRef<'_>) -> Result<Uuid, E> {
+    match fields.get(field_name::UUID).and_then(DataValueRef::as_str) {
+        Some(v) => parse_hyphenated_uuid(v)
             .ok_or_else(|| E::custom(format_args!("Invalid UUID {v}: Invalid UUID string: {v}"))),
-        _ => required::<IntArray<4>, E>(fields, field_name::UUID)
+        None => required::<IntArray<4>, E>(fields, field_name::UUID)
             .map(mcrs_minecraft_profile::ints_uuid),
     }
 }
