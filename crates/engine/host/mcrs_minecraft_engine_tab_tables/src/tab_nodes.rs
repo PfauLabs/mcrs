@@ -96,6 +96,16 @@ impl TabNodes {
         self.nodes.get(&id)
     }
 
+    pub(crate) fn children<'a>(
+        &'a self,
+        world: TabWorld,
+        children: &'a [Entity],
+    ) -> impl Iterator<Item = &'a Node> {
+        children
+            .iter()
+            .filter_map(move |&child| self.get(world.node(child)))
+    }
+
     pub(crate) fn list_of(&self, views: &Views) -> ListId {
         let dimension = TabWorld::Dimension(views.dimension);
         let viewed = [

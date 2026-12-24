@@ -129,15 +129,22 @@ impl TabTexts {
     }
 
     pub(crate) fn rename(&mut self, look: &mut HeldLook) {
-        self.ended.insert(look.name);
+        self.end(look.name);
         look.name = NameId(self.next());
     }
 
     pub(crate) fn release(&mut self, look: &HeldLook) {
-        self.ended.insert(look.name);
+        self.end(look.name);
         self.remove(look.frame.header);
         self.remove(look.frame.footer);
         self.remove_skin(look.skin);
+    }
+
+    fn end(&mut self, name: NameId) {
+        self.ended.insert(name);
+        if self.ended.len() > self.names.len() {
+            self.sweep();
+        }
     }
 
     pub(crate) fn sweep(&mut self) {

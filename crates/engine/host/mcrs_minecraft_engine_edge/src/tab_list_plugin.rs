@@ -3,7 +3,7 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageWriter, Messages};
 use bevy_ecs::observer::On;
-use bevy_ecs::prelude::{Changed, Commands, Component, Local, Populated, Query, Res, ResMut};
+use bevy_ecs::prelude::{Commands, Component, Local, Query, Res, ResMut};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::world::{Mut, World};
@@ -40,7 +40,6 @@ impl Plugin for TabListPlugin {
             (
                 receive_nodes.run_if(on_message::<OutboundTabNode>),
                 receive_views.run_if(views_changed),
-                show_hats,
                 send_changes.run_if(lists_changed),
                 send_latency.run_if(latency_due),
             )
@@ -135,26 +134,6 @@ fn new_player(
     })
 }
 
-pub(crate) fn change_listings(
-    world: &mut World,
-    dimension: Entity,
-    reports: &[OutboundTabPlayer],
-    packets: &mut Vec<OutboundPlayerPacket>,
-) {
-    if reports.is_empty() {
-        return;
-    }
-    with_lists(world, |world, lists| {
-        for report in reports {
-            if !lists.lists(report) {
-                lists.change(dimension, report);
-            }
-        }
-        lists.flush(&latency_in(world), packets);
-    });
-    write(world, packets);
-}
-
 pub(crate) fn change_players(
     world: &mut World,
     dimension: Entity,
@@ -224,6 +203,7 @@ fn leave(leave: On<Leave>, mut lists: ResMut<TabLists>) {
 fn configure_hat(
     on: On<Received<ConfigurationInformation<'static>>>,
     hats: Query<&mut HatShown>,
+    lists: ResMut<TabLists>,
     commands: Commands,
 ) {
     if let Some(packet) = on.packet() {
@@ -231,6 +211,7 @@ fn configure_hat(
             on.entity,
             packet.0.displayed_skin_parts.hat(),
             hats,
+            lists,
             commands,
         );
     }
@@ -239,6 +220,7 @@ fn configure_hat(
 fn play_hat(
     on: On<Received<GameInformation<'static>>>,
     hats: Query<&mut HatShown>,
+    lists: ResMut<TabLists>,
     commands: Commands,
 ) {
     if let Some(packet) = on.packet() {
@@ -246,6 +228,7 @@ fn play_hat(
             on.entity,
             packet.0.displayed_skin_parts.hat(),
             hats,
+            lists,
             commands,
         );
     }
@@ -255,8 +238,10 @@ fn record_hat(
     connection: Entity,
     hat: bool,
     mut hats: Query<&mut HatShown>,
+    mut lists: ResMut<TabLists>,
     mut commands: Commands,
 ) {
+    lists.show_hat(connection, hat);
     match hats.get_mut(connection) {
         Ok(mut held) => {
             held.set_if_neq(HatShown(hat));
@@ -288,12 +273,6 @@ fn receive_views(
         if let Ok((session, views)) = sessions.get(viewer) {
             lists.view_from_session(session.0, views.map(|views| views.0));
         }
-    }
-}
-
-fn show_hats(hats: Populated<(Entity, &HatShown), Changed<HatShown>>, mut lists: ResMut<TabLists>) {
-    for (connection, &HatShown(hat)) in &hats {
-        lists.show_hat(connection, hat);
     }
 }
 

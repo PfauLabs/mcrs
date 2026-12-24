@@ -97,7 +97,6 @@ pub fn receive_dim_outputs(world: &mut World) {
         deliver_client_packets(world, dim, packets, &tab.players, lists);
         left.extend(departed);
         saved.extend(released);
-        tab_list_plugin::change_players(world, dim, &tab.players, &mut lists.packets);
         muxer_link::publish(world, dim, tiles);
         for departure in departures {
             departure_routing::route_departure(world, dim, departure);
@@ -127,7 +126,7 @@ fn deliver_client_packets(
     reports: &[OutboundTabPlayer],
     lists: &mut ListBuffers,
 ) {
-    tab_list_plugin::change_listings(world, dim, reports, &mut lists.packets);
+    tab_list_plugin::change_players(world, dim, reports, &mut lists.packets);
     let joined = tab_list_plugin::joined(&packets);
     let mut packets = packets.into_iter().enumerate().peekable();
     for joiner in &joined {

@@ -1,10 +1,12 @@
-use std::cmp::{Ordering, Reverse};
+use std::cmp::Reverse;
 
+use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_tab_list::{TabNodeKind, TabPlayers, TabSource};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_tab_list::{
-    Audience, Look, PlaceId, PlaceWriter, PlayerRow, RowLatency, TabContent, TooManyColumns,
+    Audience, ColumnWriter, Look, PlaceId, PlaceWriter, PlayerRow, RowLatency, TabContent,
+    TooManyColumns,
 };
 use mcrs_minecraft_text::Text;
 
@@ -26,7 +28,7 @@ struct PlayersPlace<'a> {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SortedRow {
     row: PlayerRow,
-    player: usize,
+    name_place: usize,
 }
 
 #[derive(Debug)]
@@ -42,7 +44,6 @@ pub(crate) struct Fill<'a> {
 impl Fill<'_> {
     pub(crate) fn write(mut self, content: &mut TabContent) -> Faults {
         self.sources.clear();
-        let mut faults = Faults::default();
         let list = match self.list {
             ListId::Vanilla => None,
             ListId::Tree(id) => self.nodes.get(id).map(|node| (id, node)),
@@ -64,50 +65,66 @@ impl Fill<'_> {
                 limit: usize::MAX,
             };
             self.write_players(online, &mut content.run());
-            return faults;
+            return Faults::default();
         };
         let nodes = self.nodes;
-        let children = || {
-            let children = children.iter().map(|&child| id.world.node(child));
-            children.filter_map(|child| nodes.get(child))
-        };
         let is_column = |node: &Node| matches!(node.kind, TabNodeKind::Column { .. });
-        if !children().any(is_column) {
-            let mut places = content.run();
-            for child in children() {
-                self.write_place(child, None, &mut places);
-            }
+        let mut faults = if nodes.children(id.world, children).any(is_column) {
+            self.write_columns(id.world, children, look.ping(), content.columns())
         } else {
-            let mut columns = content.columns();
-            for child in children() {
-                match &child.kind {
-                    TabNodeKind::Column { children } => {
-                        let blank = Look {
-                            latency: fixed(child.look.ping().or(look.ping())),
-                            ..Look::default()
-                        };
-                        match columns.column(blank) {
-                            Ok(mut places) => {
-                                let children = children.iter().map(|&child| id.world.node(child));
-                                for row in children.filter_map(|child| nodes.get(child)) {
-                                    self.write_place(row, child.only_for, &mut places);
-                                }
-                            }
-                            Err(TooManyColumns) => faults.extra_columns = true,
-                        }
-                    }
-                    TabNodeKind::Text(_) | TabNodeKind::Players { .. } => {
-                        faults.rows_beside_columns = true;
-                    }
-                    TabNodeKind::List { .. } => {}
-                }
-            }
-        }
+            self.write_run(id.world, children, None, &mut content.run());
+            Faults::default()
+        };
         faults.no_dimension = id.world == TabWorld::Host
             && self
                 .sources
                 .contains(&TabSource::Set(TabPlayers::Dimension));
         faults
+    }
+
+    fn write_columns(
+        &mut self,
+        world: TabWorld,
+        children: &[Entity],
+        ping: Option<i32>,
+        mut columns: ColumnWriter<'_>,
+    ) -> Faults {
+        let mut faults = Faults::default();
+        let nodes = self.nodes;
+        for child in nodes.children(world, children) {
+            match &child.kind {
+                TabNodeKind::Column { children } => {
+                    let blank = Look {
+                        latency: fixed(child.look.ping().or(ping)),
+                        ..Look::default()
+                    };
+                    match columns.column(blank) {
+                        Ok(mut places) => {
+                            self.write_run(world, children, child.only_for, &mut places);
+                        }
+                        Err(TooManyColumns) => faults.extra_columns = true,
+                    }
+                }
+                TabNodeKind::Text(_) | TabNodeKind::Players { .. } => {
+                    faults.rows_beside_columns = true;
+                }
+                TabNodeKind::List { .. } => {}
+            }
+        }
+        faults
+    }
+
+    fn write_run(
+        &mut self,
+        world: TabWorld,
+        children: &[Entity],
+        column_viewer: Option<Uuid>,
+        places: &mut PlaceWriter<'_>,
+    ) {
+        let nodes = self.nodes;
+        for child in nodes.children(world, children) {
+            self.write_place(child, column_viewer, places);
+        }
     }
 
     fn write_place(
@@ -168,27 +185,20 @@ impl Fill<'_> {
         }
         let list = self.list;
         let players = self.players;
-        let shown = players.iter().enumerate();
-        let shown = shown.filter(|(_, player)| shows(source, list, player));
+        let shown = players.iter().filter(|player| shows(source, list, player));
         self.rows.clear();
-        self.rows.extend(shown.map(|(at, player)| SortedRow {
+        self.rows.extend(shown.map(|player| SortedRow {
             row: player.row(place.look, self.texts),
-            player: at,
+            name_place: player.name_place,
         }));
         if self.rows.is_empty() {
             return;
         }
-        let rank = |row: &PlayerRow| {
-            let spectates = row.look.game_mode == GameMode::Spectator;
-            (Reverse(row.order), spectates)
-        };
-        self.rows.sort_by(|a, b| {
-            let by_name = || match (players.get(a.player), players.get(b.player)) {
-                (Some(a), Some(b)) => a.compare_names(b),
-                _ => Ordering::Equal,
-            };
-            rank(&a.row).cmp(&rank(&b.row)).then_with(by_name)
-        });
+        self.rows
+            .sort_unstable_by_key(|SortedRow { row, name_place }| {
+                let spectates = row.look.game_mode == GameMode::Spectator;
+                (Reverse(row.order), spectates, *name_place)
+            });
         let mut left = place.limit;
         self.rows.retain(|SortedRow { row, .. }| {
             let fits = left > 0;

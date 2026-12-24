@@ -67,13 +67,23 @@ impl Watching {
         let viewer = Viewer { id, sees };
         self.state
             .patch(&viewer, table, diff, scratch, &mut self.patch);
-        for packet in diff.changes().packets() {
-            if self.patch.takes(&packet) {
-                self.client.read(packet);
+        let held = self.client.clone();
+        let shared = diff.changes().packets();
+        let shared = shared.filter(|packet| self.patch.takes(packet));
+        let mut dropped = Vec::new();
+        for packet in shared.chain(self.patch.own().packets()) {
+            if let Packet::Unlist(uuids) | Packet::Remove(uuids) = packet {
+                dropped.extend(uuids);
             }
-        }
-        for packet in self.patch.own().packets() {
             self.client.read(packet);
+        }
+        for uuid in dropped {
+            let profile = |client: &Client| {
+                let entry = client.row(uuid)?;
+                Some((entry.profile_name, entry.look.skin))
+            };
+            let kept = profile(&held).is_some() && profile(&held) == profile(&self.client);
+            assert!(!kept, "a row that stays goes away for a moment: {uuid}");
         }
     }
 }

@@ -9,11 +9,11 @@ use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 
-use crate::tab_changes::{TabNodeChanges, TabPlayerChanges};
+use crate::tab_changes::TabNodeChanges;
 use crate::tab_look::{TabLook, TabLookParts};
 use crate::tab_tree::{
     DefaultTabList, IsTabNode, OnlyFor, TabColumn, TabLimit, TabList, TabPlayer, TabPlayers,
-    TabText, ViewsList,
+    TabText,
 };
 
 #[derive(Message, Clone, Debug, PartialEq)]
@@ -72,17 +72,6 @@ pub(crate) fn note_emptied_parent(
     if parents.contains(emptied.entity) {
         changes.note(emptied.entity);
     }
-}
-
-pub(crate) fn note_new_view(insert: On<Insert<ViewsList>>, mut changes: ResMut<TabPlayerChanges>) {
-    changes.note(insert.entity);
-}
-
-pub(crate) fn note_ended_view(
-    remove: On<Remove<ViewsList>>,
-    mut changes: ResMut<TabPlayerChanges>,
-) {
-    changes.note(remove.entity);
 }
 
 pub(crate) fn note_changed_children(

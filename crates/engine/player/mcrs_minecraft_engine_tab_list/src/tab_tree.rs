@@ -6,7 +6,7 @@ use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 
-use crate::tab_changes::TabNodeChanges;
+use crate::tab_changes::{TabNodeChanges, TabPlayerChanges};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[component(immutable, on_insert = note_node, on_remove = note_node)]
@@ -50,6 +50,7 @@ pub struct OnlyFor(pub Entity);
 pub struct OwnTabNodes(EntityHashSet);
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[component(on_insert = note_viewer, on_remove = note_viewer)]
 #[relationship(relationship_target = ListViewers)]
 pub struct ViewsList(pub Entity);
 
@@ -77,6 +78,12 @@ pub(crate) fn is_node(world: &DeferredWorld<'_>, entity: Entity) -> bool {
 
 pub(crate) fn note_node(mut world: DeferredWorld<'_>, context: HookContext) {
     if let Some(mut changes) = world.get_resource_mut::<TabNodeChanges>() {
+        changes.note(context.entity);
+    }
+}
+
+fn note_viewer(mut world: DeferredWorld<'_>, context: HookContext) {
+    if let Some(mut changes) = world.get_resource_mut::<TabPlayerChanges>() {
         changes.note(context.entity);
     }
 }

@@ -82,6 +82,11 @@ impl Client {
         self.listed.iter().map(|uuid| &self.entries[uuid])
     }
 
+    pub fn row(&self, uuid: Uuid) -> Option<&TabEntry> {
+        let entry = self.entries.get(&uuid)?;
+        self.listed.contains(&uuid).then_some(entry)
+    }
+
     pub fn holds(&self, uuid: Uuid) -> Holds {
         match (
             self.entries.contains_key(&uuid),

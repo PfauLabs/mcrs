@@ -233,12 +233,11 @@ impl TabTable {
                             run,
                         };
                         let open = run.checked_sub(1).map(key);
-                        match slots.last_mut().filter(|slot| Some(slot.key) == open) {
-                            Some(slot) => slot.rows += 1,
-                            None => {
-                                slots.push(Slot::new(key(run), 1));
-                                run += 1;
-                            }
+                        if let Some(slot) = slots.last_mut().filter(|slot| Some(slot.key) == open) {
+                            slot.rows += 1;
+                        } else {
+                            slots.push(Slot::new(key(run), 1));
+                            run += 1;
                         }
                         let entry = TabEntry::new(row.player, EntryName::Player, row.look);
                         self.push_row(entry, place.audience, hidden, slots.len() - 1);

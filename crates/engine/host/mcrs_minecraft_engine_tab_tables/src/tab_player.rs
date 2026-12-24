@@ -1,5 +1,3 @@
-use std::cmp::Ordering;
-
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -34,6 +32,7 @@ pub(crate) struct TabPlayer {
     pub(crate) profile: ListedProfile,
     pub(crate) username: Text,
     pub(crate) plain_name: RawText<'static>,
+    pub(crate) name_place: usize,
     pub(crate) state: RowState,
     pub(crate) sight: RowSight,
     pub(crate) look: HeldLook,
@@ -84,6 +83,14 @@ impl TabPlayer {
         }
     }
 
+    pub(crate) fn is_before(&self, username: &Text, uuid: Uuid) -> bool {
+        let [name, other] = [&self.username, username].map(|name| {
+            let name = name.collapse_to_string().unwrap_or_default();
+            name.chars().flat_map(char::to_lowercase)
+        });
+        name.cmp(other).then(self.uuid.cmp(&uuid)).is_lt()
+    }
+
     pub(crate) fn is_hidden(&self) -> bool {
         !self.sight.reasons.is_empty()
     }
@@ -92,8 +99,9 @@ impl TabPlayer {
         self.uuid == player.uuid || self.sight.sees_row_of(&player.sight)
     }
 
-    pub(crate) fn follows_its_list(&self) -> bool {
-        self.sight.sees.is_empty() && !self.client.viewer.has_own_rows()
+    pub(crate) fn follows_its_list_at(&self, players: &[Uuid]) -> bool {
+        let client = &self.client.viewer;
+        self.sight.sees.is_empty() && players.iter().all(|uuid| client.follows_table_at(uuid))
     }
 
     pub(crate) fn unlisted_game_mode(&self, target: &PacketTarget) -> GameMode {
@@ -111,14 +119,6 @@ impl TabPlayer {
             }
             _ => true,
         }
-    }
-
-    pub(crate) fn compare_names(&self, other: &Self) -> Ordering {
-        let [name, other] = [self, other].map(|player| {
-            let name = player.username.collapse_to_string().unwrap_or_default();
-            name.chars().flat_map(char::to_lowercase)
-        });
-        name.cmp(other)
     }
 
     fn order(&self, child: Option<&HeldLook>) -> i32 {

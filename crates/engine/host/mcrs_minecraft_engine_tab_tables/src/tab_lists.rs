@@ -121,6 +121,7 @@ impl Work {
 #[derive(Resource, Debug, Default)]
 pub struct TabLists {
     players: Vec<TabPlayer>,
+    sessions: FxHashMap<PlayerSession, Uuid>,
     departed: Vec<Uuid>,
     hidden: Vec<Uuid>,
     revealed: Vec<Uuid>,
@@ -142,12 +143,6 @@ impl TabLists {
         self.find(session).is_some()
     }
 
-    pub fn lists(&self, report: &OutboundTabPlayer) -> bool {
-        self.players
-            .iter()
-            .any(|player| player.session == report.session && player.sight == report.sight)
-    }
-
     pub fn join(
         &mut self,
         joiner: NewTabPlayer,
@@ -164,6 +159,14 @@ impl TabLists {
         let Some(plain_name) = encoded(&username) else {
             return;
         };
+        let mut name_place = 0;
+        for player in &mut self.players {
+            if player.is_before(&username, uuid) {
+                name_place += 1;
+            } else {
+                player.name_place += 1;
+            }
+        }
         let report = joiner.report;
         let session = report.session;
         let player = TabPlayer {
@@ -173,6 +176,7 @@ impl TabLists {
             profile: joiner.profile,
             username,
             plain_name,
+            name_place,
             state: RowState {
                 game_mode: report.game_mode,
                 hat: joiner.hat,
@@ -189,7 +193,9 @@ impl TabLists {
         };
         let at = self.players.partition_point(|player| player.uuid < uuid);
         self.revealed.push(uuid);
-        self.players.insert(at, player);
+        self.players.push(player);
+        self.players.sort_by_key(|player| player.uuid);
+        self.sessions.insert(session, uuid);
         self.resolve(at);
         self.mark(at, |_| true);
         self.recompute();
@@ -209,10 +215,16 @@ impl TabLists {
         else {
             return;
         };
+        for player in &mut self.players {
+            if player.name_place > left.name_place {
+                player.name_place -= 1;
+            }
+        }
         mark_shown(&mut self.tables, &left, |_| true);
         if let Some(table) = left.list.and_then(|list| self.tables.get_mut(&list)) {
             table.viewers = table.viewers.saturating_sub(1);
         }
+        self.sessions.remove(&left.session);
         self.texts.release(&left.look);
         self.departed.push(uuid);
         self.changed = true;
@@ -228,12 +240,11 @@ impl TabLists {
             return;
         }
         let everyone: Takers = self.players.iter().map(|player| player.session).collect();
-        for uuid in self.departed.drain(..) {
-            if !everyone.is_empty() {
-                let everyone = PacketTarget::PlayerSet(everyone.clone());
-                push(&everyone, remove_packet(&[uuid]), packets);
-            }
+        if !everyone.is_empty() {
+            let everyone = PacketTarget::PlayerSet(everyone);
+            push(&everyone, remove_packet(&self.departed), packets);
         }
+        self.departed.clear();
     }
 
     pub fn change(&mut self, dimension: Entity, report: &OutboundTabPlayer) {
@@ -350,9 +361,10 @@ impl TabLists {
     }
 
     fn find(&self, session: PlayerSession) -> Option<usize> {
+        let uuid = self.sessions.get(&session)?;
         self.players
-            .iter()
-            .position(|player| player.session == session)
+            .binary_search_by(|player| player.uuid.cmp(uuid))
+            .ok()
     }
 
     fn mark(&mut self, player: usize, through: impl Fn(TabSource) -> bool) {
@@ -431,7 +443,6 @@ impl TabLists {
         let work = &mut self.work;
         work.diff.compute(&TabRows::default(), table.wanted());
         work.patch(&mut self.players, joiner, &self.hidden, table);
-        let Work { diff, patch, .. } = work;
         let Some(player) = self.players.get_mut(joiner) else {
             return;
         };
@@ -446,16 +457,7 @@ impl TabLists {
         let Some(joiner) = self.players.get(joiner) else {
             return;
         };
-        let entries = diff
-            .changes()
-            .packets()
-            .filter(|packet| patch.takes(packet))
-            .chain(patch.own().packets())
-            .filter_map(|packet| match packet {
-                Packet::Add(entries) => Some(entries),
-                _ => None,
-            })
-            .flatten();
+        let entries = joiner.client.viewer.rows(table);
         let rows = Rows {
             players: &self.players,
             texts: &self.texts,
@@ -557,7 +559,7 @@ impl TabLists {
             let Some(list) = viewer.list.filter(|_| joiner != Some(viewer.session)) else {
                 continue;
             };
-            if viewer.follows_its_list() {
+            if !new_seers.contains(&viewer.uuid) && viewer.follows_its_list_at(revealed) {
                 sharing.entry(list).or_default().push(viewer.session);
                 continue;
             }

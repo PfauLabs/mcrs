@@ -4,7 +4,7 @@ use core::cmp::Ordering;
 use uuid::Uuid;
 
 use crate::changes::{Changes, Packet, Step};
-use crate::diff::TabDiff;
+use crate::diff::{Moved, TabDiff};
 use crate::entry::TabEntry;
 use crate::row::Override;
 use crate::table::{TabScratch, TabTable};
@@ -43,14 +43,6 @@ impl TabPatch {
         self.replaced_fields = 0;
     }
 
-    fn replace(&mut self, step: Step) {
-        match step {
-            Step::Keep => {}
-            Step::Change(fields) => self.replaced_fields |= fields.bit(),
-            Step::Roster => self.replaces_roster = true,
-        }
-    }
-
     fn replaces(&self, step: Step) -> bool {
         match step {
             Step::Keep => false,
@@ -71,8 +63,8 @@ pub struct TabViewer {
 
 impl TabViewer {
     #[must_use]
-    pub fn has_own_rows(&self) -> bool {
-        !self.overrides.is_empty()
+    pub fn follows_table_at(&self, uuid: &Uuid) -> bool {
+        find(&self.overrides, uuid).is_none()
     }
 
     #[must_use]
@@ -81,6 +73,12 @@ impl TabViewer {
             Some(own) => own.entry.as_ref(),
             None => table.wanted().get(uuid),
         }
+    }
+
+    pub fn rows<'a>(&'a self, table: &'a TabTable) -> impl Iterator<Item = &'a TabEntry> + Clone {
+        let common = table.wanted().entries().iter();
+        let common = common.filter(|entry| find(&self.overrides, &entry.uuid).is_none());
+        common.chain(self.overrides.iter().filter_map(|row| row.entry.as_ref()))
     }
 
     pub fn patch(
@@ -121,6 +119,7 @@ impl TabViewer {
         diff: &TabDiff,
         patch: &mut TabPatch,
     ) {
+        patch.replaces_roster = !self.follows_roster(wanted, diff);
         let mut held = self.overrides.iter().peekable();
         let mut wanted = wanted.iter().peekable();
         loop {
@@ -138,14 +137,42 @@ impl TabViewer {
             let moved = diff.find(uuid);
             let common = table.wanted().get(uuid);
             let common_held = moved.map_or(common, |moved| moved.held.as_ref());
-            let held = held.map_or(common_held, |row| row.entry.as_ref());
+            let shared = moved.filter(|moved| moved.step == Step::Roster && !patch.replaces_roster);
+            let held = match shared {
+                Some(moved) => moved.wanted.as_ref(),
+                None => held.map_or(common_held, |row| row.entry.as_ref()),
+            };
             let wanted = wanted.map_or(common, |row| row.entry.as_ref());
             let step = Step::between(diff.occasion, held, wanted);
             patch.own.push(step, held, wanted);
-            if let Some(moved) = moved {
-                patch.replace(moved.step);
+            if let Some(Moved {
+                step: Step::Change(fields),
+                ..
+            }) = moved
+            {
+                patch.replaced_fields |= fields.bit();
             }
         }
+    }
+
+    fn follows_roster(&self, wanted: &[Override], diff: &TabDiff) -> bool {
+        let roster = |own: &Override| {
+            let moved = diff.find(&own.uuid);
+            moved.filter(|moved| moved.step == Step::Roster)
+        };
+        let held_alike = self.overrides.iter().all(|own| {
+            roster(own).is_none_or(|moved| match (&own.entry, &moved.held) {
+                (None, None) => true,
+                (Some(own), Some(common)) => own.same_profile(common),
+                _ => false,
+            })
+        });
+        let keeps_entry = |own: &Override| {
+            let held = roster(own).and_then(|moved| moved.held.as_ref());
+            held.zip(own.entry.as_ref())
+                .is_some_and(|(held, wanted)| held.same_profile(wanted))
+        };
+        held_alike && !wanted.iter().any(keeps_entry)
     }
 }
 
