@@ -16,8 +16,8 @@ use bevy_tasks::futures::check_ready;
 use mcrs_engine_cell::{CellId, Cells, Tick};
 use mcrs_engine_link::Placement;
 use mcrs_engine_store::{
-    BatchRecord, ChunkVersion, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, MemoryDisk,
-    RecordDecision, RecordSize, VersionedChunk,
+    BatchRecord, ChunkVersion, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
+    MemoryDisk, Reading, RecordDecision, RecordSize, VersionedChunk,
 };
 use mcrs_engine_store::{SharedStore, StoreInput, StoreOutput};
 use mcrs_minecraft_anvil::StoredColumn;
@@ -25,7 +25,7 @@ use mcrs_minecraft_core::{Versioned, WorldDifficulty};
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
-use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
+use mcrs_minecraft_region_disk::{DecodedColumn, RegionDisk, RegionDiskError};
 use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
 
@@ -181,6 +181,7 @@ impl DiskStore for ColumnDisk {
     type Key = ColumnPos;
     type Chunk = StoredColumn;
     type Encoded = ColumnRecord;
+    type Decoded = DecodedColumn;
     type Error = RegionDiskError;
     type Region = RegionPos;
 
@@ -188,10 +189,39 @@ impl DiskStore for ColumnDisk {
         RegionPos::from(key)
     }
 
-    fn read(&mut self, key: ColumnPos) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
+    fn read(
+        &mut self,
+        key: ColumnPos,
+        begin: impl FnOnce() -> DecodeEnd<Self>,
+    ) -> Reading<StoredColumn, RegionDiskError> {
         match self {
-            Self::Memory(disk) => disk.read(key),
-            Self::Region(disk) => disk.read(key),
+            Self::Memory(disk) => Reading::Done(Ok(disk.read_chunk(key))),
+            Self::Region(disk) => {
+                let Some(pool) = AsyncComputeTaskPool::try_get() else {
+                    return Reading::Done(disk.read_column(key));
+                };
+                let record = match disk.stored_record(key) {
+                    Ok(Some(record)) => record,
+                    Ok(None) => return Reading::Done(Ok(DiskRead::Missing)),
+                    Err(error) => return Reading::Done(Err(error)),
+                };
+                let decoder = disk.decoder();
+                let end = begin();
+                pool.spawn(async move { end.finish(decoder.decode(key, &record)) })
+                    .detach();
+                Reading::Started
+            }
+        }
+    }
+
+    fn finish_read(
+        &mut self,
+        key: ColumnPos,
+        decoded: DecodedColumn,
+    ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
+        match self {
+            Self::Memory(_) => Err(RegionDiskError::OtherDisk),
+            Self::Region(disk) => disk.finish_read(key, decoded),
         }
     }
 
@@ -210,7 +240,7 @@ impl DiskStore for ColumnDisk {
         &mut self,
         key: ColumnPos,
         chunk: &StoredColumn,
-        begin: impl FnOnce() -> EncodeEnd<ColumnRecord, RegionDiskError>,
+        begin: impl FnOnce() -> EncodeEnd<Self>,
     ) -> Encoding<ColumnRecord, RegionDiskError> {
         match self {
             Self::Memory(_) => Encoding::Done(Ok(ColumnRecord::Memory(Box::new(chunk.clone())))),
