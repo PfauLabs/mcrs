@@ -134,9 +134,9 @@ that has no rule.
 | ID | Behaviour | Use in this design |
 |---|---|---|
 | C1 | The client ignores a move, data, motion, sync or remove packet for an entity id that it does not know. | A viewer can receive a tile blob with subjects that it does not have. |
-| C2 | The client does not create a player entity without the profile entry of that UUID. It logs a warning. | The profile entry goes before the spawn, in the same bundle. |
-| C3 | The client draws a player whose profile entry is not listed. | Profile entries of the visible set use `listed = false`. |
-| C4 | The player list shows a maximum of 80 entries. | The Muxer lists a maximum of 80 players. |
+| C2 | The client does not create a player entity without the profile entry of that UUID. It logs a warning. | The host sends the profile entry before the spawn (section 7.5). For an unlisted player, the codec sends the profile-only entry in the same bundle, before the spawn. |
+| C3 | The client draws a player whose profile entry is not listed. | An unlisted player has a profile-only entry that the client does not list. The host sends a full entry only for a listed player (section 7.5). |
+| C4 | The player list shows a maximum of 80 entries. | None. The host sends the entry of each listed online player and the own entry of the receiver (section 7.5). |
 | C5 | The client interpolates each move over a fixed number of client ticks. A path of steps with tick offsets keeps the motion continuous. With one step each 4 ticks, the subject does not stop. With one step each 10 ticks, it stops about half of the time. | Tiers 1 to 3 send paths of steps. |
 | C6 | A relative move changes each axis by a maximum of about 8 blocks for each step. A larger change needs an absolute position sync. | The Muxer sends a keyframe when a delta overflows. |
 | C7 | The client draws players up to some hundreds of blocks. Only the server decides which players a client shows. | The cap is the only limit of the draw cost. |
@@ -320,42 +320,33 @@ and the client must show the same set.
 
 ## 7.5 Profile entries and the player list
 
-- The profile entries of a viewer are the players of its visible set, with `listed = false`, and
-  a maximum of 80 listed players (C3, C4). A policy selects the listed players: party, nearest,
-  operators.
-- The Muxer sends the profile entry of a subject in the bundle of its spawn, before the spawn
-  (C2, C8).
-- The Muxer encodes a profile entry one time for each player and profile version.
-- An entry stays in a cache with hysteresis after its subject leaves the visible set. Thus a
-  subject at the edge of the cap does not send its skin data again and again.
-- The Muxer sends latency only for listed entries, a maximum of one time in 60 seconds.
-- A player that joins or leaves changes only the viewers whose set changes.
+The rules of the player list are in `docs/spec/player-list.md`. The host owns one list for all
+dimensions. The Muxer and the codec send no profile entry of a listed player and no list packet.
+
+- Each client holds the profile entry of each listed player. The visible set and the dimension
+  have no effect.
+- The host encodes the name and the properties of a player one time, at its join. The packets of
+  each later joiner use these bytes and the fields that change.
+- The list for a joiner goes in more than one packet when its entries are larger than 512 KiB.
+- The host sends the removal of an entry in the tick that the dimension removes the player. The
+  removal goes after the packets that all dimensions made in that tick. It does not wait for the
+  save of the player or for the Muxer. Thus `player_info_remove` and `remove_entities` have no
+  fixed order.
 - The engine sends no header and no footer of the list. A plugin can send them.
 
-The implementation today has these values and limits:
+A player with the component `UnlistedPlayer` is an unlisted player (PLIST-UNL-001 to
+PLIST-UNL-007). `HiddenPlayer` alone does not change the list.
 
-- The policy lists the nearest players. No other policy exists yet.
-- A player with the component `UnlistedPlayer` is not a candidate of the policy and takes no place
-  in the maximum of 80. Its own entry stays listed. A viewer that sees the player gets the profile
-  entry with `listed = false`. `HiddenPlayer` alone does not change the list.
-  The two components go with the player to another dimension, and the save does not hold them.
-- The candidates of the policy are the players of the dimension of the viewer. The reference lists
-  all players of the server. When a player changes dimension, the viewers of the old dimension
-  remove its entry, and it removes their entries. This is `intentional_deviation`.
-- The own entry of a viewer comes with its login. It counts as one of the 80 listed entries.
-- A viewer checks its listed entries a maximum of one time in 20 ticks. It checks them only after
-  a player joins, leaves or changes section in the dimension. Thus players that do not move cost
-  no work and no bytes.
-- An entry that is not listed and not in the visible set stays for 600 ticks. Then the muxer
-  sends `player_info_remove`. A disconnect removes the entry at the end of the tick of the
-  despawn.
-- The profile entry is in the spawn bundle only when the client does not have the entry. An entry
-  that the policy lists first goes before the change of the listing, outside a bundle.
-- The host measures the latency from the keep-alive on the wire and sends it to the muxer. A
-  viewer gets the latency of its listed entries a maximum of one time in 1,200 ticks, and only
-  the values that changed. An entry that becomes listed also brings its latency.
-- All intervals count the ticks of the tile deltas of the dimension. No interval reads the wall
-  clock.
+- A dimension reports a change of `UnlistedPlayer` at the end of the tick, one time for each
+  player that changed. The report of a login goes with the login. Thus the host sends no entry of
+  a player that is unlisted from its first tick.
+- The host applies the change before the packets of the same output. Thus the full entry comes
+  before the first `player_chat`, and before the first spawn without a profile-only entry.
+- The host sends the full entry, the game mode, the hat and the latency of an unlisted player only
+  to its own client. The removal at the departure goes to all clients.
+- The codec puts the profile-only entry in the spawn bundle, immediately before the `add_entity`.
+  It keeps the encoded entry only while the player is unlisted. It keeps no record of the entries
+  of a client, and it never sends a removal.
 
 ## 7.6 Chat and other broadcasts
 
@@ -363,20 +354,18 @@ The implementation today has these values and limits:
   also has its own message index. Thus a signed chat to all players costs O(N²) bytes.
 - Global chat goes out as system chat. Local chat in a radius stays signed when the sender is in
   the visible set of the recipient. This is `intentional_deviation`.
-- Messages about a player that joins or leaves go only to the players near that player.
+- Messages about a player that joins or leaves go to all players (PLIST-JOIN-001, PLIST-DEP-001).
 - A broadcast with the same bytes for all players, such as the time, is encoded one time. Each
   edge gets one copy.
 
 The implementation today has these limits:
 
 - The server does not sign chat. A chat line of a player goes out as an unsigned `player_chat`,
-  which needs the profile entry of the sender at the recipient. A recipient in another dimension
-  or past the cap of the list can lack the entry, and then its client shows an error.
+  which needs the profile entry of the sender at the recipient. Each client has the entry of
+  each listed player.
 - A chat line of a player with `UnlistedPlayer` goes out as `disguised_chat`, which needs no
   profile entry.
-- The join message goes to the player and to the viewers that hold it at the end of the tick of
-  its spawn. The leave message goes to the viewers that hold it. A change of dimension sends
-  neither message.
+- A change of dimension sends no join message and no leave message.
 
 ## 7.7 Spawn bundles by distance
 

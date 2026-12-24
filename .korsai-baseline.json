@@ -1383,11 +1383,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::muxer_link::MuxerLink::send_latency",
-      "fingerprint": "d02eec193cde7f7d"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_edge::muxer_stage::MuxerCall",
       "fingerprint": "5466e93807d1e5da"
     },

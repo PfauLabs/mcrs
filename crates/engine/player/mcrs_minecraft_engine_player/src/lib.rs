@@ -1,6 +1,7 @@
 mod despawn_inbound_player;
 mod dim_player_plugin;
 mod drain_player_despawn;
+mod player_listing;
 mod player_respawned;
 mod player_signal;
 mod player_tracker;

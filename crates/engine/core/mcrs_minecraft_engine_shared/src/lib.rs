@@ -21,7 +21,8 @@ pub use default_game_mode::DefaultGameMode;
 pub use dim_inbox_drain::DimInboxDrain;
 pub use game_profile::{GameProfile, OnlineMode, player_display_name};
 pub use inbound::{
-    InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerReleased,
+    InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundGameMode,
+    OutboundListing, OutboundPlayerLeft, OutboundPlayerReleased,
 };
 pub use ops::{DefaultOpLevel, EditOps, OPS_FILE, OpList, OpListEntry, OpListError, WorldHost};
 pub use persisted_registry::{

@@ -494,7 +494,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### replication
 
 - `mcrs_minecraft_replication`: The values of Minecraft entity replication that a dimension writes for the edge: player and mob reports, signals, spawn looks, attribute states, poses and the record encoder
-- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery, motion and the player list policy, as encoded packets
+- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends
 
 ### Other
 

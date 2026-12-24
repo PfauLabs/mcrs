@@ -1,6 +1,5 @@
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
-use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_replication::Listing;
 use serde::{Deserialize, Serialize};
 
@@ -8,7 +7,6 @@ use serde::{Deserialize, Serialize};
 pub struct Replicated {
     pub id: EntityId,
     pub tile: TileKey,
-    pub game_mode: GameMode,
     pub visibility: Visibility,
     pub listing: Listing,
 }

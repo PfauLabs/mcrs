@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_bus::{
 };
 use mcrs_minecraft_engine_player_flow::Departure;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
+use mcrs_minecraft_engine_shared::{OutboundGameMode, OutboundListing};
 
 #[derive(Message, Clone, Copy, Debug)]
 pub struct DimOpened {
@@ -32,7 +33,10 @@ pub struct DimDelivered {
 #[derive(Default)]
 pub struct ClientOutput {
     pub packets: Vec<OutboundPlayerPacket>,
+    pub left: Vec<PlayerSession>,
     pub released: Vec<PlayerSession>,
+    pub game_modes: Vec<OutboundGameMode>,
+    pub listings: Vec<OutboundListing>,
     pub tiles: TileDeltas<ReplicationData>,
     pub orders: Vec<OrderedPlayer>,
     pub handoffs: Vec<CommandHandoff>,
@@ -46,7 +50,10 @@ pub struct ClientOutput {
 impl ClientOutput {
     pub fn append(&mut self, other: Self) {
         self.packets.extend(other.packets);
+        self.left.extend(other.left);
         self.released.extend(other.released);
+        self.game_modes.extend(other.game_modes);
+        self.listings.extend(other.listings);
         self.tiles.tiles.extend(other.tiles.tiles);
         self.orders.extend(other.orders);
         self.handoffs.extend(other.handoffs);
