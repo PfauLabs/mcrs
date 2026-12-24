@@ -1123,12 +1123,13 @@ impl<'de> Deserialize<'de> for NbtCompound {
                 self,
                 mut map: A,
             ) -> Result<Self::Value, A::Error> {
-                let mut compound = NbtCompound::new();
-                while let Some(key) = map.next_key::<String>()? {
-                    map.next_value::<NbtTag>()
-                        .map(|value| compound.put(&key, value))?;
+                let mut child_tags = Vec::new();
+                while let Some(entry) = map.next_entry()? {
+                    child_tags.push(entry);
                 }
-                Ok(compound)
+                Ok(NbtCompound {
+                    child_tags: fold_duplicate_keys(child_tags),
+                })
             }
         }
 

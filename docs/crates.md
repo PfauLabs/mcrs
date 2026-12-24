@@ -29,6 +29,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## wire
 
+### data
+
+- `mcrs_minecraft_data_value`: A held JSON or NBT value that keeps its format, and the read and write of a type that must hold its input before it can decode
+- `mcrs_minecraft_data_value_derive`: The data_value attribute of mcrs_minecraft_data_value
+
 ### dispatch
 
 - `mcrs_minecraft_dispatch`: The buffer of a decoder and the read and write of an enum that a tag field selects

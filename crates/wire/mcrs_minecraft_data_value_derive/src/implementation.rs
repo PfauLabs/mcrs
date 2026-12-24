@@ -1,0 +1,69 @@
+use proc_macro2::TokenStream as Tokens;
+use quote::quote;
+use syn::punctuated::Punctuated;
+use syn::{Data, DeriveInput, Result, Token, Type, WherePredicate, parse_quote};
+
+use crate::held_copy::{HeldCopy, held_type};
+use crate::serde_attrs::{metas, nested, text};
+
+pub(crate) fn deserialize(
+    input: &DeriveInput,
+    copy: &HeldCopy,
+    mode: Option<&Type>,
+    body: &Tokens,
+) -> Result<Tokens> {
+    let HeldCopy { definition, check } = copy;
+    let held = held_type(input, mode);
+    let name = &input.ident;
+    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    let mut generics = input.generics.clone();
+    let arguments = match mode {
+        Some(mode) => {
+            generics.params.clear();
+            generics.where_clause = None;
+            quote!(<#mode>)
+        }
+        None => {
+            let bounds = de_bounds(input)?;
+            generics.make_where_clause().predicates.extend(bounds);
+            quote!(#ty_generics)
+        }
+    };
+    generics.params.insert(0, parse_quote!('de));
+    let (de_generics, _, de_where) = generics.split_for_impl();
+    let checked = check.as_ref().map(|_| quote!(const { #held::CHECK };));
+    let takes_rest = matches!(input.data, Data::Enum(_)).then(|| {
+        quote! {
+            impl #impl_generics ::mcrs_minecraft_data_value::TakesRest for #name #ty_generics #where_clause {}
+        }
+    });
+    Ok(quote! {
+        const _: () = {
+            #definition
+            #check
+            #takes_rest
+            #[automatically_derived]
+            impl #de_generics ::serde::Deserialize<'de> for #name #arguments #de_where {
+                fn deserialize<__D: ::serde::Deserializer<'de>>(
+                    deserializer: __D,
+                ) -> ::core::result::Result<Self, __D::Error> {
+                    #checked
+                    #body
+                }
+            }
+        };
+    })
+}
+
+fn de_bounds(input: &DeriveInput) -> Result<Vec<WherePredicate>> {
+    let bound = nested(&metas(&input.attrs)?, "bound")?;
+    if let Some(bound) = text(&bound, "deserialize")? {
+        let predicates =
+            bound.parse_with(Punctuated::<WherePredicate, Token![,]>::parse_terminated)?;
+        return Ok(predicates.into_iter().collect());
+    }
+    let params = input.generics.type_params().map(|param| &param.ident);
+    Ok(params
+        .map(|param| parse_quote!(#param: ::serde::Deserialize<'de>))
+        .collect())
+}

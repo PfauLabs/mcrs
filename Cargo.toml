@@ -119,6 +119,8 @@ mcrs_minecraft_protocol_serverbound = { path = "crates/data/protocol/mcrs_minecr
 mcrs_minecraft_client_column = { path = "crates/data/protocol/mcrs_minecraft_client_column" }
 mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
 mcrs_minecraft_nbt_serde = { path = "crates/wire/mcrs_minecraft_nbt_serde" }
+mcrs_minecraft_data_value = { path = "crates/wire/mcrs_minecraft_data_value" }
+mcrs_minecraft_data_value_derive = { path = "crates/wire/mcrs_minecraft_data_value_derive" }
 mcrs_minecraft_dispatch = { path = "crates/wire/mcrs_minecraft_dispatch" }
 mcrs_minecraft_dispatch_derive = { path = "crates/wire/mcrs_minecraft_dispatch_derive" }
 mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
@@ -678,6 +680,10 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_nbt_serde"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_data_value"]
 opt-level = 3
 codegen-backend = "llvm"
 

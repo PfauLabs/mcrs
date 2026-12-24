@@ -6246,6 +6246,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_data_value"
+version = "0.6.0"
+dependencies = [
+ "mcrs_minecraft_data_value_derive",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_resource",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_data_value_derive"
+version = "0.6.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.115",
+]
+
+[[package]]
 name = "mcrs_minecraft_datapack"
 version = "0.6.0"
 dependencies = [

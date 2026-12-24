@@ -1,0 +1,125 @@
+use std::collections::BTreeMap;
+use std::fmt::Debug;
+
+use mcrs_minecraft_data_value::{DataValue, data_value};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+
+#[data_value]
+#[derive(Debug, PartialEq, Deserialize)]
+struct Entry {
+    weight: Option<i32>,
+    #[serde(flatten)]
+    place: Place,
+    #[serde(flatten)]
+    kind: Kind<i32>,
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Place {
+    x: Option<i32>,
+}
+
+#[data_value]
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+enum Kind<T> {
+    Many { items: Vec<T> },
+    One { item: Option<T> },
+}
+
+#[data_value]
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(untagged, expecting = "a number, a text or a place")]
+enum Choice {
+    Number(i64),
+    Text(String),
+    At { x: Option<i32>, z: i32 },
+}
+
+fn read<T: DeserializeOwned + Debug>(text: &str) -> Result<T, String> {
+    let streamed = serde_json::from_str::<DataValue>(text).map_err(|error| error.to_string())?;
+    streamed
+        .read::<T, serde_json::Error>()
+        .map_err(|error| error.to_string())
+}
+
+#[track_caller]
+fn check<T: DeserializeOwned + Debug + PartialEq>(cases: &[(&str, Result<T, &str>)]) {
+    for (text, expected) in cases {
+        let read = read::<T>(text);
+        match (&read, expected) {
+            (Ok(value), Ok(expected)) => assert_eq!(value, expected, "{text}"),
+            (Err(error), Err(expected)) => {
+                assert!(error.starts_with(expected), "{text}: {error}");
+            }
+            _ => panic!("{text}: {read:?} is not {expected:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_held_json_value_reads_by_one_table() {
+    let entry = |weight, x, kind| Entry {
+        weight,
+        place: Place { x },
+        kind,
+    };
+    check(&[
+        (
+            r#"{"type":"One","item":3,"x":1,"weight":2}"#,
+            Ok(entry(Some(2), Some(1), Kind::One { item: Some(3) })),
+        ),
+        (
+            r#"{"type":"One","item":null,"x":null,"weight":null,"other":null}"#,
+            Ok(entry(None, None, Kind::One { item: None })),
+        ),
+        (r#"{"type":"Many","items":[1,null]}"#, Err("items[1]: ")),
+        (
+            r#"{"type":"One","item":1,"extra":1}"#,
+            Err("unknown field `extra`"),
+        ),
+        (
+            r#"{"type":"One","type":"One"}"#,
+            Err("duplicate field `type`"),
+        ),
+        (r#"{"item":1}"#, Err("missing field `type`")),
+        (
+            r#"{"type":"One","weight":1,"weight":1}"#,
+            Err("duplicate field `weight`"),
+        ),
+        (
+            r#"{"type":"One","weight":"a"}"#,
+            Err("weight: invalid type"),
+        ),
+    ]);
+    check(&[
+        ("1", Ok(Choice::Number(1))),
+        (r#""a""#, Ok(Choice::Text("a".into()))),
+        (r#"{"x":null,"z":1.0}"#, Ok(Choice::At { x: None, z: 1 })),
+        ("null", Err("null is not a value")),
+        ("true", Err("a number, a text or a place")),
+    ]);
+    check(&[
+        ("[1, 2]", Ok(vec![Some(1), Some(2)])),
+        ("[1, null]", Err("[1]: null is not a value")),
+    ]);
+    check(&[
+        (
+            r#"{"a":1}"#,
+            Ok(BTreeMap::from([("a".to_owned(), Some(1))])),
+        ),
+        (r#"{"a":null}"#, Err("a: null is not a value")),
+    ]);
+    check(&[
+        ("1.0", Ok(1_i32)),
+        ("1.5", Err("invalid type: floating point")),
+    ]);
+    check(&[("1.0", Ok(1_u8)), ("-1", Err("invalid value"))]);
+    check(&[
+        ("9223372036854775808", Ok(1_u64 << 63)),
+        ("18446744073709551615", Ok(u64::MAX)),
+    ]);
+    check(&[("9223372036854775808", Err::<i64, _>("invalid value"))]);
+    check(&[("1", Ok(1.0_f64)), ("1.5", Ok(1.5))]);
+}

@@ -58,7 +58,7 @@ macro_rules! static_registry {
                 let text = <std::borrow::Cow<'de, str> as $crate::__serde::Deserialize>::deserialize(deserializer)?;
                 let location = $crate::__ResourceLocation::read(&text).map_err(D::Error::custom)?;
                 Self::get(location).ok_or_else(|| {
-                    D::Error::custom($crate::unknown_entry(
+                    D::Error::custom(::mcrs_minecraft_resource::unknown_entry(
                         <Self as ::mcrs_minecraft_resource::Registered>::REGISTRY.location(),
                         &location,
                     ))

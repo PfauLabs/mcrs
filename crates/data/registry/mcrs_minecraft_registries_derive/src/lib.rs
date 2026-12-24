@@ -1,5 +1,5 @@
 use proc_macro::TokenStream;
-use proc_macro2::{Span, TokenStream as Tokens};
+use proc_macro2::{Span, TokenStream as Tokens, TokenTree};
 use quote::{ToTokens, format_ident, quote};
 use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
@@ -111,16 +111,19 @@ fn bound_serde(input: &mut DeriveInput) -> Result<()> {
 fn name_mode(attrs: &mut [Attribute]) {
     for attr in attrs {
         if let Meta::List(list) = &mut attr.meta
-            && list
-                .path
-                .segments
-                .last()
-                .is_some_and(|segment| segment.ident == "dispatch")
+            && let Some(segment) = list.path.segments.last()
+            && (segment.ident == "dispatch"
+                || segment.ident == "data_value" && reads_registry(&list.tokens))
         {
             let args = &list.tokens;
             list.tokens = quote!(mode = ::mcrs_minecraft_registries::Named, #args);
         }
     }
+}
+
+fn reads_registry(args: &Tokens) -> bool {
+    let mut args = args.clone().into_iter();
+    args.any(|token| matches!(token, TokenTree::Ident(name) if name == "registry"))
 }
 
 fn insert_attr(attrs: &mut Vec<Attribute>, at: usize, attr: Attribute) {

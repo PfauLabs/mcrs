@@ -1,4 +1,4 @@
-use serde::de::value::{MapDeserializer, SeqDeserializer};
+use serde::de::value::{MapAccessDeserializer, MapDeserializer, SeqDeserializer};
 use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 use std::convert::identity;
@@ -197,6 +197,13 @@ impl<'de> de::Deserializer<'de> for TagDeserializer {
     ) -> Result<V::Value> {
         match self.0 {
             NbtTag::String(variant) => visitor.visit_enum(variant.into_deserializer()),
+            NbtTag::Compound(v) if v.child_tags.len() == 1 => {
+                visitor.visit_enum(MapAccessDeserializer::new(MapDeserializer::new(
+                    v.child_tags
+                        .into_iter()
+                        .map(|(key, tag)| (key, TagDeserializer(tag))),
+                )))
+            }
             other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
@@ -340,6 +347,13 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<&'de NbtTag> {
     ) -> Result<V::Value> {
         match self.0 {
             NbtTag::String(variant) => visitor.visit_enum(variant.as_str().into_deserializer()),
+            NbtTag::Compound(v) if v.child_tags.len() == 1 => {
+                visitor.visit_enum(MapAccessDeserializer::new(MapDeserializer::new(
+                    v.child_tags
+                        .iter()
+                        .map(|(key, tag)| (key.as_str(), TagDeserializer(tag))),
+                )))
+            }
             _ => self.deserialize_any(visitor),
         }
     }
