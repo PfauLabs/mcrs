@@ -118,9 +118,9 @@ import Example from '~/components/Example.astro';
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
 
-`system_message(session, &text)` собирает строку чата, `to(session, payload)` - любой другой пакет, а `disconnect(session, cause, reason)` закрывает соединение игрока. Все три функции лежат в `mcrs_minecraft_engine_bus`. Их результат записывайте через `MessageWriter<OutboundPlayerPacket>`.
+`system_message(session, &text)` собирает строку чата, `to(session, payload)` - любой другой пакет, а `disconnect(session, cause, reason)` закрывает соединение игрока. Все три функции лежат в `mcrs_minecraft_engine_bus`. Их результат записывайте через `MessageWriter<OutboundPlayerPacket>`: для `to` и `disconnect` - `writer.write(...)`, для `system_message` - `writer.write_batch(...)`. `system_message` возвращает `Option`: если текст не удалось закодировать, там `None`.
 
-Они работают и в мире измерения, и в приложении хоста. Пакет из приложения хоста доходит только до игрока, который уже в мире. Отброшенный пакет сервер считает в метрике `mcrs_undeliverable_packets_total` и пишет в лог на уровне `debug`. `disconnect` закрывает соединение и того игрока, который еще входит.
+Они работают и в мире измерения, и в приложении хоста. Пакет из приложения хоста доходит только до игрока, который уже в мире. Если пакет адресован конкретному игроку и не дошел, сервер считает его в метрике `mcrs_undeliverable_packets_total` и пишет в лог на уровне `debug`. `disconnect` закрывает соединение и того игрока, который еще входит. Пакеты, записанные игроку раньше, дойдут до него, а записанные позже будут отброшены.
 
 Из приложения хоста отправляйте только то, что не зависит от мира игрока: строку чата, свой пакет (custom payload) или отключение. Меню, инвентарь, здоровье и позиция принадлежат миру измерения, поэтому отправляйте их из него. Если хост отправит `PacketPayload::OpenScreen`, клиент покажет меню, которого на сервере нет. К тому же при смене измерения пакет хоста может прийти раньше пакета `respawn` нового мира, и тогда клиент может потерять состояние из этого пакета.
 

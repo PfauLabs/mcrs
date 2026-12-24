@@ -70,7 +70,7 @@ row says something else.
 | Throttle | `BEHIND_BYTES = 512 KiB`, `CLEAR_BYTES = 64 KiB` | `grep -n const .../edge/src/backlog.rs` |
 | End of a stalled writer | The writer task: one batch not taken in `STALLED_WRITE` = 30 s. The bridge: `MAX_UNSENT_BYTES` = 256 MiB | `grep -rn 'STALLED_WRITE\|MAX_UNSENT' crates/network/mcrs_minecraft_network/src crates/engine/host/mcrs_minecraft_engine_bridge/src` |
 | Entity bytes today | `PacketPayload::Replication` becomes `QueuedPacket::Records` and goes to `append_deferred` per connection, a separate lane. Only `Encoded` payloads reach `append_shared` and `SharedFrames` | `crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge_queue.rs`, `bridge.rs` |
-| The fence of a target | None by epoch. `SinglePlayer` and `PlayerSet` reach a player who is in the world. A `Disconnect` for one player also reaches a player who is joining | `bridge.rs`, the match on `PacketTarget` |
+| The fence of a target | None by epoch, after the removal of the placement epoch; `8de506f690` still has it. A packet reaches a player who is in the world. A `Disconnect` also reaches a player who is joining | `bridge.rs`, the match on `PacketTarget` |
 | Ids | Players take odd ids from the session. Other entities take even ids from a range that the host grants at the creation of a world and on request. `wire_id` truncates the id to 32 bits without a check | `network_id.rs`, `entity_ids.rs`, `sub_app_builder.rs`, `wire_id.rs` |
 | `MotionHold` | The server freezes an entity without an id. The client uses the same marker to keep an entity out of the motion step | `grep -rn MotionHold crates` |
 | View distance | `PlayerViewDistance` stores the request of the client, not clamped. No crate implements the property `entity-broadcast-range-percentage` | `chunk_view.rs`; `grep -rn broadcast crates` |
@@ -267,13 +267,11 @@ host owns the buffer, it cuts the payloads from it. Each payload goes through `a
 `append_deferred`. The step that moves the entities deletes `PacketPayload::Replication`,
 `QueuedPacket::Records` and `append_deferred`.
 
-**The fence.** The dimension world stamps the epoch, not the host. Today no packet has an epoch.
-The host stamped a packet when the output arrived, from its current placement, so a late output of
-the old world got the new epoch and the fence dropped nothing. That stamp and the epoch of the
-placement are deleted. Step 3 adds the epoch to the placement and to the packet. In this design, every player spawn that `DimInput` carries holds the current epoch:
-the spawn at a login, the arrival after a dimension change (`Arrive`) and the return after a
-failed change (`Return`). The dimension world stores it on the player. Every packet of a
-dimension world with listed recipients carries the session and the stored epoch of each:
+**The fence.** The dimension world stamps the epoch, not the host. Every player spawn that
+`DimInput` carries holds the current epoch: the spawn at a login, the arrival after a dimension
+change (`Arrive`) and the return after a failed change (`Return`). The dimension world stores it
+on the player. Every packet of a dimension world with listed recipients carries the session and
+the stored epoch of each:
 
 - a packet in the batch: the session and epoch of each recipient;
 - an `OutboundPlayerPacket` in `ClientOutput.packets`, the own-client path included: the session
@@ -288,20 +286,31 @@ bridge fences it by the placement: it goes only to the sessions that are placed 
 dimension now. The output of the Muxer, the columns included, has no epoch: the host flushes it
 before it changes the placement.
 
+**The old stamp.** Today no packet has an epoch. The host stamped a packet when the output
+arrived, with the epoch of the current placement. A late output of the old world therefore got
+the new epoch, and the fence dropped nothing. That stamp and the epoch of the placement are
+deleted. Step 3 adds the epoch to the placement and to the packet.
+
 **A packet without an epoch.** A host system writes a packet with `to` and gives no epoch, because
 it has no copy of the placement that can become old. The bridge delivers the packet by the
 placement at the flush: the player is in a dimension, and the connection is in the play state.
-The bridge counts and logs a packet for one player that it drops. `PacketPayload::Disconnect` is
-an action on the connection, not a packet in its queue. The bridge ends the connection with the
-cause of the message, also for a player who is still joining. This rule is the same for a message
-of the host and of a dimension world.
+The bridge counts and logs each player that a packet names and does not reach.
 
-**What the host sends.** The host sends only what does not depend on the world of the player: a
-chat line, a custom payload, a disconnect, and the server-wide state that the new world sends
-again in its level packets. State that belongs to a world, such as a menu, the inventory, the
-health or the position, goes from the dimension world that owns it. The host places a player in
-the new dimension before the new world sends `respawn`, so a host packet can arrive before
-`respawn`. This is safe under the rule. Two alternatives were rejected:
+**A disconnect.** `PacketPayload::Disconnect` is the last entry of the queue of a connection. The
+dispatch writes the packets before it, and then ends the connection with the cause of the message.
+It drops the packets after it, a second disconnect included. A disconnect reaches each connection
+of its target, also while the player is joining. This rule is the same for a message of the host
+and of a dimension world. A dimension that closes sends its players the same message, so an
+earlier disconnect keeps its own reason.
+
+**What the host sends.** The host sends only what does not depend on the world of the player. This
+is a chat line, a custom payload, a disconnect, and server-wide state. The new world sends the
+server-wide state again in its level packets. A menu, the inventory, the health and the position
+belong to a world, so the dimension world that owns them sends them.
+
+**A host packet before `respawn`.** The host places a player in the new dimension before the new
+world sends `respawn`. A host packet can therefore arrive before `respawn`. This is safe under the
+rule. Two alternatives were rejected:
 
 - `Place::Joining` until `respawn`: the player loses each broadcast of that time, chat included.
   When the arrival fails, the host never reads the packets of that player again.

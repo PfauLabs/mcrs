@@ -109,8 +109,12 @@ detection set to error.
   This is true also for a crate that does not name `ServerSideConnection`: the entity of a
   `Received` packet in the main app is the connection.
 - **The bridge is the one place that acts on an `OutboundPlayerPacket`.** `bridge_outbound` picks
-  the recipients and ends a connection for `PacketPayload::Disconnect`. Do not act on the message
-  in a step before it: a message of a host system does not pass that step.
+  the recipients. Do not act on the message in a step before it: a message of a host system does
+  not pass that step.
+- **A disconnect is the last entry of the queue of its connection.** The dispatch writes the packets
+  before it and then ends the connection. To end a player in the world, write
+  `PacketPayload::Disconnect`. A direct `kick` goes out before the packets that wait, and hides the
+  reason of an earlier disconnect.
 - **The host sends a player only what does not depend on the world of the player.** A menu, the
   inventory, the health and the position go from the dimension world that owns them.
 - **The queue of the socket is the only queue of unread packets.** A system that cannot accept a
