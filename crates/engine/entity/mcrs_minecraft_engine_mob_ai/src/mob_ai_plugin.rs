@@ -9,6 +9,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Commands;
@@ -19,6 +20,7 @@ use bevy_ecs::world::EntityWorldMut;
 use core::marker::PhantomData;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Orientation;
@@ -40,8 +42,18 @@ use mcrs_minecraft_resource::TagKey;
 
 use crate::AiDriver;
 use crate::MobAiState;
+use crate::PathBudget;
 use crate::ai_memory::AiMemory;
 use crate::ai_panic_causes::AiPanicCauses;
+use crate::path_types::PathTypes;
+use crate::path_types::build_path_types;
+use crate::search_paths::search_paths;
+use crate::search_queue::SearchQueue;
+use crate::search_queue::searches_wait;
+use crate::shape_changes::ShapeChanges;
+use crate::shape_changes::collect_shape_changes;
+use crate::shape_changes::forget_shape_changes;
+use crate::shape_changes::shapes_changed;
 use crate::think_mobs::decay_steering;
 use crate::think_mobs::think_mobs;
 
@@ -66,6 +78,9 @@ impl<A> MobAiPlugin<A> {
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MobAiSet;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct ThinkSet;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct ThinkSlot(u32);
@@ -94,6 +109,10 @@ struct MobAiSetPlugin;
 impl Plugin for MobAiSetPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<WorldSeed>();
+        app.init_resource::<PathBudget>();
+        app.init_resource::<SearchQueue>();
+        app.init_resource::<ShapeChanges>();
+        app.add_message::<BlockPlaced>();
         app.configure_sets(
             FixedUpdate,
             MobAiSet
@@ -101,10 +120,32 @@ impl Plugin for MobAiSetPlugin {
                 .after(DamageSet::Count)
                 .before(TickSet::Simulate)
                 .run_if(resource_exists::<Baked<Tables>>)
+                .run_if(resource_exists::<PathTypes>)
                 .run_if(tick_runs_normally)
                 .in_set(GameTickSystems),
         )
-        .add_systems(FixedUpdate, decay_steering.in_set(MobAiSet));
+        .configure_sets(FixedUpdate, ThinkSet.in_set(MobAiSet).after(decay_steering))
+        .add_systems(
+            FixedUpdate,
+            (
+                build_path_types
+                    .run_if(resource_exists_and_changed::<Baked<Tables>>)
+                    .after(TickSet::ClientInput)
+                    .before(MobAiSet),
+                collect_shape_changes
+                    .run_if(on_message::<BlockPlaced>)
+                    .in_set(TickSet::DomainInput),
+                decay_steering.in_set(MobAiSet),
+                search_paths
+                    .run_if(searches_wait)
+                    .in_set(MobAiSet)
+                    .after(ThinkSet),
+                forget_shape_changes
+                    .run_if(shapes_changed)
+                    .in_set(MobAiSet)
+                    .after(ThinkSet),
+            ),
+        );
     }
 }
 
@@ -137,9 +178,8 @@ where
                     .after(TickSet::ClientInput)
                     .before(MobAiSet),
                 think_mobs::<A>
-                    .in_set(MobAiSet)
+                    .in_set(ThinkSet)
                     .in_set(ThinkSlot(slot))
-                    .after(decay_steering)
                     .run_if(resource_exists::<AiDriver<A>>)
                     .run_if(resource_exists::<GameTime>),
             ),

@@ -5,6 +5,7 @@ mod follower;
 mod look_control;
 mod mob_control;
 mod move_control;
+mod navigation;
 
 pub use angles::*;
 pub use control_input::*;
@@ -13,3 +14,4 @@ pub use follower::*;
 pub use look_control::*;
 pub use mob_control::*;
 pub use move_control::*;
+pub use navigation::*;

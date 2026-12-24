@@ -2333,11 +2333,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_ai::ground_cell::GroundCell::is_walkable",
-      "fingerprint": "c2611f66abab068b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_mob_control::angles::pitch_to",
       "fingerprint": "5c07734f0aa7d9fb"
     },
@@ -2353,11 +2348,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::IN_LIQUID",
-      "fingerprint": "fdabc39dee8dd654"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::PASSENGER",
       "fingerprint": "21942f1c74021444"
     },
@@ -2365,11 +2355,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::contains",
       "fingerprint": "ff29b93596d0c7bd"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::follower::Follower::applied",
-      "fingerprint": "2c5d7fbed10f9412"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -6040,31 +6025,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY",
       "fingerprint": "a237894e536c45f9"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::union",
-      "fingerprint": "91a7617b228b2391"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::follower::Follower::accept",
-      "fingerprint": "c382c46d32c74a37"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::follower::Follower::path",
-      "fingerprint": "5d22fcd2f4548d94"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::mob_control::MobControl::end_reason",
-      "fingerprint": "45f94743628a93cc"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::mob_control::MobControl::has_path",
-      "fingerprint": "df3ac89ee8774378"
     },
     {
       "rule": "unwired-code",

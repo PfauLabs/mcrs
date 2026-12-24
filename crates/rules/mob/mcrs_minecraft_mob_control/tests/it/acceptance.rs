@@ -4,12 +4,12 @@ use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_control::PathResult;
-use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
 
 use super::fixture;
 use super::fixture::path;
+use super::fixture::step;
 
 #[test]
 fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
@@ -21,11 +21,11 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
         BlockPos::new(11, 0, 0),
     ]);
     let mut follower = fixture::following(route.clone(), &input);
-    assert_eq!(follower.step(&input).ended, None);
+    assert_eq!(step(&mut follower, &input).ended, None);
     assert_eq!(follower.path().unwrap().next, 1);
     for tick in 1..=100 {
         input.tick = tick;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(step(&mut follower, &input).ended, None);
     }
     let mut result = route;
     result.target = BlockPos::new(12, 0, 0);
@@ -34,7 +34,7 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
     result.nodes[1].malus = 8.0;
     assert_eq!(
         follower.accept(
-            PathResult::Search(result),
+            PathResult::Search(&mut result),
             2.0,
             &input,
             |_| false,
@@ -48,8 +48,7 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
     assert_eq!(kept.nodes[1].malus, 0.0);
     assert_eq!(kept.target, BlockPos::new(12, 0, 0));
     assert_eq!(kept.reach, 2);
-    assert_eq!(follower.step(&input).ended, Some(PathEnd::Stuck));
-    assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
+    assert_eq!(step(&mut follower, &input).ended, Some(PathEnd::Stuck));
     assert_eq!(
         follower.accept(
             PathResult::NoPathToEntity,
@@ -60,17 +59,18 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
         ),
         PathAcceptance::Same
     );
-    assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
-    follower.apply(&PathIntent::Clear, input.position);
-    assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
-    follower.apply(
-        &PathIntent::Walk {
-            target: DVec3::new(20.5, 0.0, 0.5),
-            speed_modifier: 1.0,
-        },
-        input.position,
+    assert_eq!(
+        follower.accept(PathResult::NoPath, 3.0, &input, |_| false, |_| false),
+        PathAcceptance::Dropped
     );
-    assert_eq!(follower.end_reason(), None);
+    follower.accept(
+        PathResult::Search(&mut path([BlockPos::new(20, 0, 0)])),
+        1.0,
+        &input,
+        |_| false,
+        |_| false,
+    );
+    assert!(follower.is_running());
 }
 
 #[test]
@@ -83,11 +83,11 @@ fn req_004_missing_entity_results_preserve_everything_and_other_missing_or_done_
     for result in [
         PathResult::NoPathToEntity,
         PathResult::NoPath,
-        PathResult::Search(Path::default()),
-        PathResult::Search(done),
+        PathResult::Search(&mut Path::default()),
+        PathResult::Search(&mut done),
     ] {
         let mut follower = fixture::following(route.clone(), &input);
-        follower.step(&input);
+        step(&mut follower, &input);
         let before = follower.clone();
         let keeps = matches!(result, PathResult::NoPathToEntity);
         let outcome = follower.accept(result, 2.0, &input, |_| false, |_| false);
@@ -125,7 +125,7 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
     let cauldron = |at| at == BlockPos::new(0, 0, 0) || at == BlockPos::new(1, 1, 1);
     assert_eq!(
         follower.accept(
-            PathResult::Search(route.clone()),
+            PathResult::Search(&mut route.clone()),
             1.0,
             &input,
             cauldron,
@@ -160,10 +160,19 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
         PathAcceptance::Same
     );
     assert_eq!(
-        follower.accept(PathResult::Search(route), 3.0, &input, cauldron, |_| false),
+        follower.accept(
+            PathResult::Search(&mut route),
+            3.0,
+            &input,
+            cauldron,
+            |_| false
+        ),
         PathAcceptance::Same
     );
-    assert_eq!(follower.step(&input).wanted.unwrap().speed_modifier, 3.0);
+    assert_eq!(
+        step(&mut follower, &input).wanted.unwrap().speed_modifier,
+        3.0
+    );
 }
 
 #[test]
@@ -174,7 +183,7 @@ fn req_004_cauldrons_keep_a_higher_following_node_and_reject_coordinate_overflow
         route.nodes[0].kind = PathType::WalkableDoor;
         let mut follower = Follower::default();
         follower.accept(
-            PathResult::Search(route),
+            PathResult::Search(&mut route),
             1.0,
             &input,
             |at| at.x == 10,
@@ -186,10 +195,10 @@ fn req_004_cauldrons_keep_a_higher_following_node_and_reject_coordinate_overflow
         assert_eq!(nodes[1].kind, PathType::Walkable);
     }
     let mut follower = Follower::default();
-    let invalid = path([BlockPos::new(10, i32::MAX, 0)]);
+    let mut invalid = path([BlockPos::new(10, i32::MAX, 0)]);
     assert_eq!(
         follower.accept(
-            PathResult::Search(invalid),
+            PathResult::Search(&mut invalid),
             1.0,
             &input,
             |_| true,
@@ -211,13 +220,13 @@ fn req_004_a_cauldron_copies_the_path_type_that_disables_cutting_the_next_corner
     route.next = 1;
     let mut follower = Follower::default();
     follower.accept(
-        PathResult::Search(route),
+        PathResult::Search(&mut route),
         1.0,
         &input,
         |at| at.x == 0,
         |_| false,
     );
-    follower.step(&input);
+    step(&mut follower, &input);
     assert_eq!(follower.path().unwrap().next, 1);
     assert_eq!(
         follower.path().unwrap().nodes[1].kind,
@@ -245,12 +254,12 @@ fn req_004_a_changed_search_result_restarts_the_timeout_and_an_equal_one_keeps_i
             path([BlockPos::new(1, 0, 0), BlockPos::new(2, 0, 0)]),
             &input,
         );
-        follower.step(&input);
+        step(&mut follower, &input);
         input.tick = 59;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(step(&mut follower, &input).ended, None);
         assert_eq!(
             follower.accept(
-                PathResult::Search(path(second)),
+                PathResult::Search(&mut path(second)),
                 2.0,
                 &input,
                 |_| false,
@@ -259,6 +268,6 @@ fn req_004_a_changed_search_result_restarts_the_timeout_and_an_equal_one_keeps_i
             acceptance
         );
         input.tick = 61;
-        assert_eq!(follower.step(&input).ended, ended);
+        assert_eq!(step(&mut follower, &input).ended, ended);
     }
 }

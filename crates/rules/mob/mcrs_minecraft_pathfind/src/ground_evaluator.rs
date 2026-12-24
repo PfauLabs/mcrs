@@ -1,7 +1,8 @@
 use crate::path_type_table::PathState;
 use crate::region_world::RegionWorld;
 use crate::{
-    MobFlags, PathInputs, PathQueries, PathTypeTable, SearchRegion, SearchScratch, StateFlags,
+    MobFlags, PathInputs, PathQueries, PathTypeTable, SearchRegion, SearchScratch, SectionCache,
+    StateFlags,
 };
 use glam::DVec3;
 use mcrs_minecraft_collision_query::{NoBodies, Tables, View};
@@ -16,7 +17,8 @@ pub struct GroundEvaluator<'a, 'w, W: CollisionWorld + 'w> {
     pub(crate) types: &'a PathTypeTable,
     pub(crate) mob: &'a MobInputs,
     pub(crate) region: &'a SearchRegion,
-    pub(crate) scratch: &'a mut SearchScratch<W::Section<'w>>,
+    pub(crate) scratch: &'a mut SearchScratch,
+    pub(crate) sections: SectionCache<W::Section<'w>>,
 }
 impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
     pub fn new(
@@ -25,7 +27,7 @@ impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
         types: &'a PathTypeTable,
         mob: &'a MobInputs,
         region: &'a SearchRegion,
-        scratch: &'a mut SearchScratch<W::Section<'w>>,
+        scratch: &'a mut SearchScratch,
     ) -> Option<Self> {
         if !mob.entity.position.is_finite()
             || !mob.bounds.min.is_finite()
@@ -40,7 +42,15 @@ impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
             return None;
         }
         scratch.clear();
-        PathQueries::new(world, types, &mob.path, region, &mut scratch.paths)?;
+        let mut sections = SectionCache::default();
+        PathQueries::new(
+            world,
+            types,
+            &mob.path,
+            region,
+            &mut scratch.paths,
+            &mut sections,
+        )?;
         Some(Self {
             world,
             tables,
@@ -48,6 +58,7 @@ impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
             mob,
             region,
             scratch,
+            sections,
         })
     }
     pub(crate) fn queries(&mut self) -> PathQueries<'_, 'w, W> {
@@ -57,6 +68,7 @@ impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
             mob: &self.mob.path,
             region: self.region,
             scratch: &mut self.scratch.paths,
+            sections: &mut self.sections,
         }
     }
     pub(crate) fn state(&mut self, at: BlockPos) -> PathState {
@@ -399,7 +411,7 @@ impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
         for x in (low.x >> 4)..=(high.x >> 4) {
             for y in (low.y >> 4)..=(high.y >> 4) {
                 for z in (low.z >> 4)..=(high.z >> 4) {
-                    self.queries().load_section(SectionPos::new(x, y, z));
+                    self.sections.load(self.world, SectionPos::new(x, y, z));
                 }
             }
         }
@@ -407,7 +419,7 @@ impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
         let world = RegionWorld {
             world: self.world,
             region: self.region,
-            scratch: self.scratch,
+            sections: &self.sections,
         };
         let hit = mcrs_minecraft_collision_query::intersects(
             View::new(&world, &NoBodies, self.tables),

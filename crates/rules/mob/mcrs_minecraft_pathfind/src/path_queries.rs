@@ -1,6 +1,6 @@
 use crate::malus_table::TYPES;
 use crate::path_type_table::PathState;
-use crate::{MobFlags, PathInputs, PathScratch, PathTypeTable, SearchRegion};
+use crate::{MobFlags, PathInputs, PathScratch, PathTypeTable, SearchRegion, SectionCache};
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_world::{CollisionSection, CollisionWorld, SectionLookup};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
@@ -10,7 +10,8 @@ pub struct PathQueries<'a, 'w, W: CollisionWorld + 'w> {
     pub(crate) types: &'a PathTypeTable,
     pub(crate) mob: &'a PathInputs,
     pub(crate) region: &'a SearchRegion,
-    pub(crate) scratch: &'a mut PathScratch<W::Section<'w>>,
+    pub(crate) scratch: &'a mut PathScratch,
+    pub(crate) sections: &'a mut SectionCache<W::Section<'w>>,
 }
 
 impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
@@ -19,7 +20,8 @@ impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
         types: &'a PathTypeTable,
         mob: &'a PathInputs,
         region: &'a SearchRegion,
-        scratch: &'a mut PathScratch<W::Section<'w>>,
+        scratch: &'a mut PathScratch,
+        sections: &'a mut SectionCache<W::Section<'w>>,
     ) -> Option<Self> {
         if !mob.width.is_finite()
             || mob.width <= 0.0
@@ -38,39 +40,16 @@ impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
             mob,
             region,
             scratch,
+            sections,
         })
-    }
-
-    pub(crate) fn load_section(&mut self, at: SectionPos) -> usize {
-        let holds =
-            |entry: &Option<(SectionPos, _)>| entry.as_ref().is_some_and(|(pos, _)| *pos == at);
-        let last = self.scratch.last_section;
-        if self.scratch.sections.get(last).is_some_and(holds) {
-            return last;
-        }
-        let slot = if let Some(slot) = self.scratch.sections.iter().position(holds) {
-            slot
-        } else {
-            let slot = self.scratch.next_section;
-            self.scratch.next_section = (slot + 1) % 64;
-            if let Some(entry) = self.scratch.sections.get_mut(slot) {
-                *entry = Some((at, self.world.section(at)));
-            }
-            slot
-        };
-        self.scratch.last_section = slot;
-        slot
     }
 
     pub(crate) fn state(&mut self, at: BlockPos) -> PathState {
         if !self.region.contains(at) {
             return PathState::AIR;
         }
-        let slot = self.load_section(SectionPos::from(at));
-        match self.scratch.sections.get(slot) {
-            Some(Some((_, SectionLookup::Loaded(section)))) => {
-                self.types.state(section.state(LocalPos::from(at)))
-            }
+        match self.sections.load(self.world, SectionPos::from(at)) {
+            SectionLookup::Loaded(section) => self.types.state(section.state(LocalPos::from(at))),
             _ => PathState::AIR,
         }
     }

@@ -7,22 +7,21 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
+use bevy_ecs::system::SystemParam;
+use bevy_utils::Parallel;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::takes_step;
-use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
-use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits};
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
@@ -30,6 +29,7 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_voxel::BlockPos;
 
 use crate::BlockGoalWorld;
 use crate::MobAiState;
@@ -38,34 +38,44 @@ use crate::ai_memory::AiStep;
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::ai_players::Players;
-use crate::sensed::Sensed;
+use crate::path_targets::PathTargets;
+use crate::path_types::PathTypes;
+use crate::search_queue::QueuedSearch;
+use crate::search_queue::SearchQueue;
+use crate::sensed::Senses;
+use crate::shape_changes::ShapeChanges;
 use crate::sight_blocks::SightBlocks;
 
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct Thinker<A: Send + Sync + 'static> {
-    id: &'static MotionId,
-    size: &'static EntitySize,
-    head_limits: &'static HeadLimits,
-    key: &'static EntityUuid,
-    body: &'static Body,
-    orientation: Option<&'static Orientation>,
+    mob: Entity,
+    senses: Senses,
     age: &'static Age,
-    attributes: &'static Attributes,
-    dying: Has<Dying>,
-    hits: Option<&'static HitRecord>,
     held: Has<MotionHold>,
     memory: &'static mut AiMemory,
     steering: &'static mut Steering,
     mob_ai: &'static mut MobAiState<A>,
 }
 
+#[derive(SystemParam)]
+pub(crate) struct PathParts<'w, 's> {
+    types: Res<'w, PathTypes>,
+    changes: Res<'w, ShapeChanges>,
+    mobs: Option<Res<'w, MobIndex>>,
+    bodies: Query<'w, 's, &'static Body>,
+    requests: Local<'s, Parallel<Vec<QueuedSearch>>>,
+    queue: ResMut<'w, SearchQueue>,
+}
+
 struct ThinkPass<'a, A: 'static> {
     tick: u64,
     seed: WorldSeed,
-    players: AiPlayers<'a, 'a, 'a>,
     world: BlockGoalWorld<'a>,
-    sections: SightBlocks<'a>,
+    sections: &'a SightBlocks<'a>,
+    targets: PathTargets<'a>,
+    changes: &'a [BlockPos],
+    requests: &'a Parallel<Vec<QueuedSearch>>,
     panic_causes: &'a AiPanicCauses<A>,
 }
 
@@ -96,6 +106,7 @@ pub(crate) fn think_mobs<A>(
     players: Players,
     panic_causes: Res<AiPanicCauses<A>>,
     mut thinkers: Query<Thinker<A>>,
+    mut paths: PathParts,
     mut last_pass: Local<Option<u64>>,
 ) where
     A: MobAi + Send + Sync + 'static,
@@ -118,17 +129,30 @@ pub(crate) fn think_mobs<A>(
         return;
     }
     *last_pass = Some(now);
+    let sections = SightBlocks(&blocks);
+    let players = AiPlayers(&players);
     let pass = ThinkPass {
         tick: now,
         seed: *seed,
-        players: AiPlayers(&players),
         world: BlockGoalWorld::new(&blocks, &tables.collision),
-        sections: SightBlocks(&blocks),
+        sections: &sections,
+        targets: PathTargets {
+            players: &players,
+            mobs: paths.mobs.as_deref(),
+            bodies: &paths.bodies,
+            blocks: &sections,
+            types: &paths.types.0,
+        },
+        changes: &paths.changes.0,
+        requests: &paths.requests,
         panic_causes: &panic_causes,
     };
     thinkers
         .par_iter_mut()
         .for_each(|thinker| pass.think(thinker));
+    for requests in paths.requests.iter_mut().filter(|list| !list.is_empty()) {
+        paths.queue.0.append(requests);
+    }
 }
 
 impl<A> ThinkPass<'_, A>
@@ -137,66 +161,48 @@ where
 {
     fn think(&self, thinker: ThinkerItem<'_, '_, A>) {
         let ThinkerItem {
-            id,
-            size,
-            head_limits,
-            key,
-            body,
-            orientation,
+            mob,
+            senses,
             age,
-            attributes,
-            dying,
-            hits,
             held,
             memory,
-            mut steering,
+            steering,
             mob_ai,
         } = thinker;
-        let sensed = Sensed {
-            id: id.0,
-            key: *key,
-            size: *size,
-            head_limits: *head_limits,
-            body: body.state(),
-            orientation: orientation.map(Orientation::state),
-            attributes: attributes.instances(),
-            dying,
-            hits: hits.map(HitRecord::state),
-        };
-        let step = if takes_step(&self.sections, body.state().position, held) {
+        let sensed = senses.sensed();
+        let step = if takes_step(self.sections, sensed.body.position, held) {
             AiStep::Run {
                 tick_count: u64::from(age.get()).saturating_add(1),
             }
         } else {
             AiStep::Skip
         };
+        let rules = mob_ai.0.rules();
         let memory = memory.into_inner();
-        let observed = memory.observe(
-            self.panic_causes,
-            &self.players,
-            mob_ai.0.rules(),
-            step,
-            sensed,
-        );
-        if let AiStep::Run { tick_count } = observed.step
-            && is_full_evaluation(tick_count, key.phase_offset())
-        {
+        let observed = memory.observe(self.panic_causes, self.targets.players, rules, step, sensed);
+        memory.notice_changes(sensed.body, self.changes, self.tick);
+        let AiStep::Run { tick_count } = observed.step else {
+            return;
+        };
+        if is_full_evaluation(tick_count, sensed.key.phase_offset()) {
             let turn = Turn {
                 tick: self.tick,
                 tick_count,
                 seed: self.seed,
                 view: &observed.view,
-                players: &self.players,
+                players: self.targets.players,
                 world: &self.world,
             };
             let mut intents = Intents::default();
             mob_ai.into_inner().0.evaluate(&turn, &mut intents);
-            memory.apply(&intents, sensed.body);
+            memory.apply(&intents, self.tick);
         }
-        if matches!(observed.step, AiStep::Run { .. }) {
-            let mut next = *steering;
-            memory.steer(&self.world, self.tick, sensed, &mut next);
-            steering.set_if_neq(next);
+        match memory.search_request(&self.world, &self.targets, self.tick, sensed) {
+            Some(request) => {
+                let search = QueuedSearch::new(mob, sensed, request, rules);
+                self.requests.scope(|requests| requests.push(search));
+            }
+            None => memory.steer(&self.world, self.tick, sensed, steering),
         }
     }
 }

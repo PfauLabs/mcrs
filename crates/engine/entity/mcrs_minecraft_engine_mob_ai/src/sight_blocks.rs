@@ -4,9 +4,11 @@ use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_engine_section::DimensionView;
+use mcrs_minecraft_mob_ai::BuildHeight;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::Unavailable;
+use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -14,6 +16,16 @@ use mcrs_voxel::SectionPos;
 pub(crate) struct SightBlocks<'a>(pub(crate) &'a DimensionView<'a>);
 
 pub(crate) struct SightSection<'s>(<DimensionView<'s> as BlockVolume>::Section<'s>);
+
+impl SightBlocks<'_> {
+    pub(crate) fn build_height(&self) -> BuildHeight {
+        let bounds = self.0.bounds();
+        BuildHeight {
+            min: bounds.min.y,
+            max: bounds.max.y,
+        }
+    }
+}
 
 impl CollisionWorld for SightBlocks<'_> {
     type Section<'s>

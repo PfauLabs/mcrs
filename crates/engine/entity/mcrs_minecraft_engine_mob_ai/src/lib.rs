@@ -5,7 +5,12 @@ mod ai_players;
 mod block_goal_world;
 mod mob_ai_plugin;
 mod mob_ai_state;
+mod path_targets;
+mod path_types;
+mod search_paths;
+mod search_queue;
 mod sensed;
+mod shape_changes;
 mod sight_blocks;
 mod think_mobs;
 
@@ -15,3 +20,4 @@ pub use block_goal_world::BlockGoalWorld;
 pub use mob_ai_plugin::MobAiPlugin;
 pub use mob_ai_plugin::MobAiSet;
 pub use mob_ai_state::MobAiState;
+pub use search_queue::PathBudget;

@@ -5,15 +5,6 @@ pub struct GroundCell {
     pub walk_value: f32,
 }
 
-impl GroundCell {
-    #[must_use]
-    pub fn is_walkable(&self) -> bool {
-        self.flags.contains(CellFlags::STABLE_FLOOR)
-            && !self.flags.contains(CellFlags::LEGACY_SOLID)
-            && self.malus == 0.0
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CellFlags(u8);
 

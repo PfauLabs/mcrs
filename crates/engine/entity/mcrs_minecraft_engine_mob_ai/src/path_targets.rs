@@ -1,0 +1,40 @@
+use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_mob::MobIndex;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_mob_view::PathTarget;
+use mcrs_minecraft_pathfind::PathTypeTable;
+use mcrs_minecraft_pathfind::ground_target;
+use mcrs_voxel::BlockPos;
+
+use crate::ai_players::AiPlayers;
+use crate::sight_blocks::SightBlocks;
+
+pub(crate) struct PathTargets<'a> {
+    pub(crate) players: &'a AiPlayers<'a, 'a, 'a>,
+    pub(crate) mobs: Option<&'a MobIndex>,
+    pub(crate) bodies: &'a Query<'a, 'a, &'static Body>,
+    pub(crate) blocks: &'a SightBlocks<'a>,
+    pub(crate) types: &'a PathTypeTable,
+}
+
+impl PathTargets<'_> {
+    pub(crate) fn locate(&self, target: PathTarget) -> Option<BlockPos> {
+        let at = match target {
+            PathTarget::Block(at) => at,
+            PathTarget::Entity(key) => self.block_of(key)?,
+        };
+        let height = self.blocks.build_height();
+        ground_target(self.blocks, self.types, height.min..=height.max, at)
+    }
+
+    fn block_of(&self, key: EntityUuid) -> Option<BlockPos> {
+        let mob = self
+            .mobs
+            .and_then(|mobs| mobs.get(key))
+            .and_then(|mob| self.bodies.get(mob).ok())
+            .map(|body| body.state().position);
+        mob.or_else(|| self.players.position(key))
+            .map(BlockPos::from)
+    }
+}

@@ -1,20 +1,17 @@
 use crate::{BodyFlags, ControlInput, PathEnd};
-use core::slice;
+use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_mob_view::{PathIntent, Progress};
-use mcrs_minecraft_path::{Node, Path};
+use mcrs_minecraft_path::{Node, Path, PathStatus};
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Follower {
     path: Path,
     speed_modifier: f32,
-    floor: Option<f64>,
     ticks: u64,
     stuck: StuckCheck,
     timeout: Timeout,
-    end_reason: Option<PathEnd>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -47,15 +44,6 @@ const STUCK_TICKS: u64 = 100;
 
 impl Follower {
     #[must_use]
-    pub const fn applied(&self) -> Progress {
-        if self.is_running() {
-            Progress::Running
-        } else {
-            Progress::Ended
-        }
-    }
-
-    #[must_use]
     pub const fn is_running(&self) -> bool {
         self.path.next < self.path.nodes.len()
     }
@@ -65,14 +53,9 @@ impl Follower {
         self.is_running().then_some(&self.path)
     }
 
-    #[must_use]
-    pub const fn end_reason(&self) -> Option<PathEnd> {
-        self.end_reason
-    }
-
     pub fn accept(
         &mut self,
-        mut result: PathResult,
+        mut result: PathResult<'_>,
         speed_modifier: f32,
         input: &ControlInput,
         is_cauldron: impl Fn(BlockPos) -> bool,
@@ -91,11 +74,11 @@ impl Follower {
         }
         if let PathResult::Search(path) = result {
             if outcome == PathAcceptance::Changed {
-                self.path = path;
-                self.floor = None;
+                mem::swap(&mut self.path, path);
             } else {
                 self.path.target = path.target;
                 self.path.reach = path.reach;
+                self.path.status = path.status;
             }
         }
         if outcome == PathAcceptance::Changed {
@@ -105,35 +88,26 @@ impl Follower {
         outcome
     }
 
-    pub fn apply(&mut self, intent: &PathIntent, position: DVec3) {
-        match *intent {
-            PathIntent::Walk {
-                target,
-                speed_modifier,
-            } => {
-                let mut node = Node::new(BlockPos::from(target));
-                node.kind = PathType::Walkable;
-                let outcome = nodes_acceptance(&self.path, slice::from_ref(&node), 0);
-                if outcome == PathAcceptance::Changed {
-                    self.path.clear();
-                    self.path.target = node.position;
-                    self.path.nodes.push(node);
-                    let temporary = DVec3::new(position.x, (position.y + 0.5).floor(), position.z);
-                    self.start_path(temporary);
-                }
-                self.floor = Some(target.y);
-                self.speed_modifier = speed_modifier;
-            }
-            PathIntent::Clear => self.drop_path(),
-        }
+    #[must_use]
+    pub(crate) fn leads_to(&self, target: BlockPos) -> bool {
+        self.path.target == target
+            || self.path.status == PathStatus::Reached
+                && self.path.nodes.last().is_some_and(|end| {
+                    end.position
+                        .checked_manhattan_distance(*target)
+                        .is_some_and(|distance| distance <= self.path.reach)
+                })
     }
 
-    pub fn step(&mut self, input: &ControlInput) -> FollowerStep {
-        let floor = self.floor;
-        self.step_with(input, |_| false, |_| floor)
+    pub(crate) const fn status(&self) -> PathStatus {
+        self.path.status
     }
 
-    pub fn step_with(
+    pub(crate) fn set_speed_modifier(&mut self, speed_modifier: f32) {
+        self.speed_modifier = speed_modifier;
+    }
+
+    pub fn step(
         &mut self,
         input: &ControlInput,
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
@@ -252,17 +226,14 @@ impl Follower {
     fn start_path(&mut self, position: DVec3) {
         self.reset_stuck(position);
         self.timeout = Timeout::default();
-        self.end_reason = None;
     }
 
-    fn drop_path(&mut self) {
-        self.path.nodes.clear();
-        self.path.next = 0;
+    pub(crate) fn drop_path(&mut self) {
+        self.path.next = self.path.nodes.len();
     }
 
     fn end(&mut self, end: PathEnd) -> FollowerStep {
         self.drop_path();
-        self.end_reason = Some(end);
         FollowerStep {
             wanted: None,
             ended: Some(end),
@@ -331,7 +302,7 @@ pub enum PathAcceptance {
 }
 
 #[must_use]
-fn acceptance(current: &Path, result: &PathResult) -> PathAcceptance {
+fn acceptance(current: &Path, result: &PathResult<'_>) -> PathAcceptance {
     match result {
         PathResult::NoPathToEntity => PathAcceptance::Same,
         PathResult::NoPath => PathAcceptance::Dropped,
@@ -364,10 +335,10 @@ fn nodes_acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptan
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug, PartialEq)]
 #[non_exhaustive]
-pub enum PathResult {
-    Search(Path),
+pub enum PathResult<'p> {
+    Search(&'p mut Path),
     Current,
     NoPath,
     NoPathToEntity,

@@ -15,6 +15,8 @@ use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_ai::ChickenGoals;
@@ -43,7 +45,7 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         idle_time: 0,
         damage: None,
         disabled: ControlFlags::NONE,
-        path: Progress::Ended,
+        path: Progress::Idle,
     }
 }
 
@@ -66,12 +68,13 @@ fn decide<A: MobAi + Default>(
     intents
 }
 
-fn walk(intents: &Intents) -> Option<(DVec3, f32)> {
+fn walk(intents: &Intents) -> Option<(BlockPos, f32)> {
     match intents.path {
-        Some(PathIntent::Walk {
-            target,
+        Some(PathIntent::Navigate(PathOrder {
+            target: PathTarget::Block(target),
+            reach: 1,
             speed_modifier,
-        }) => Some((target, speed_modifier)),
+        })) => Some((target, speed_modifier)),
         _ => None,
     }
 }
@@ -192,10 +195,8 @@ fn a_pig_in_the_middle_of_a_pond_strolls_to_land_beyond_ten_blocks() {
             target
         });
     let target = target.expect("the pig strolls out of the pond");
-    let block = (target.x.floor() as i32, target.z.floor() as i32);
-    let in_pond = (pond.min_x..=pond.max_x).contains(&block.0)
-        && (pond.min_z..=pond.max_z).contains(&block.1);
-    assert!(!in_pond, "the stroll ends on land: {target}");
+    assert!(!pond.holds(target), "the stroll ends on land: {target:?}");
+    let target = target.bottom_centre();
     let reach = (target.x - start.x).abs().max((target.z - start.z).abs());
     assert!(
         (10.5..=15.5).contains(&reach),
@@ -221,7 +222,7 @@ fn a_burning_pig_panics_into_the_nearest_water() {
     };
     assert_eq!(
         walk(&decide::<PigGoals>(&view, HIT_TICK + 1, &[], &ground)),
-        Some((DVec3::new(13.5, 0.0, 32.5), 1.25)),
+        Some((BlockPos::new(13, 0, 32), 1.25)),
         "the panic walks into the water 3 blocks east at once"
     );
 }

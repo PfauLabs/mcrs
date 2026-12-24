@@ -1,4 +1,5 @@
 mod ground_evaluator;
+mod ground_target;
 mod malus_table;
 mod mob_flags;
 mod open_set;
@@ -14,13 +15,15 @@ mod state_flags;
 mod targets;
 
 pub use ground_evaluator::{GroundEvaluator, MobInputs};
+pub use ground_target::ground_target;
 pub use malus_table::MalusTable;
 pub use mob_flags::MobFlags;
 pub use path_inputs::PathInputs;
 pub use path_queries::PathQueries;
 pub use path_scratch::PathScratch;
 pub use path_search::{PathSearch, SearchLimits, SearchStatus, find_path};
-pub use path_type_table::{PathState, PathTypeTable, PathTypeTableError};
+pub use path_type_table::{PathState, PathTypeTable};
+pub use region_world::SectionCache;
 pub use search_region::SearchRegion;
 pub use search_scratch::SearchScratch;
 pub use state_flags::StateFlags;

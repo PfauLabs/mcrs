@@ -2,6 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_collision_shape::Shape;
 use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_collision_world::sight_clear;
@@ -12,7 +13,6 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume::Unavailable;
-use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockPos;
 
 use crate::sight_blocks::SightBlocks;
@@ -38,14 +38,10 @@ pub struct BlockGoalWorld<'a> {
 impl<'a> BlockGoalWorld<'a> {
     #[must_use]
     pub fn new(blocks: &'a DimensionView<'a>, table: &'a CollisionTable) -> Self {
-        let bounds = blocks.bounds();
         Self {
             blocks,
             table,
-            height: BuildHeight {
-                min: bounds.min.y,
-                max: bounds.max.y,
-            },
+            height: SightBlocks(blocks).build_height(),
         }
     }
 
@@ -68,6 +64,22 @@ impl<'a> BlockGoalWorld<'a> {
         }
         let shape = self.table.shape_without_context(state.class)?;
         Some(f64::from(at.y) + shape.top())
+    }
+
+    pub(crate) fn holds(&self, at: BlockPos, flags: BlockFlags) -> bool {
+        self.state(at).flags.intersects(flags)
+    }
+
+    pub(crate) fn floor_level(&self, at: BlockPos) -> Option<f64> {
+        let below = self.state(at.below());
+        if below.flags.contains(BlockFlags::AIR) {
+            return None;
+        }
+        let top = self
+            .table
+            .shape_without_context(below.class)
+            .map_or(0.0, Shape::top);
+        Some(f64::from(at.y) - 1.0 + top)
     }
 
     fn block_path_type(

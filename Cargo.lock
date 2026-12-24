@@ -7293,13 +7293,17 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "bevy_utils",
+ "criterion",
  "glam",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_collision_table",
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
@@ -7308,6 +7312,7 @@ dependencies = [
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_attributes",
+ "mcrs_minecraft_engine_physics_fixtures",
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_session",
@@ -7322,6 +7327,9 @@ dependencies = [
  "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_path",
+ "mcrs_minecraft_pathfind",
+ "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
@@ -7477,6 +7485,7 @@ dependencies = [
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_physics",
  "mcrs_minecraft_engine_section",
+ "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
@@ -8461,12 +8470,10 @@ dependencies = [
 name = "mcrs_minecraft_goals"
 version = "0.6.0"
 dependencies = [
- "glam",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
- "mcrs_voxel",
 ]
 
 [[package]]
@@ -10309,7 +10316,7 @@ name = "mcrs_minecraft_mob_ai"
 version = "0.6.0"
 dependencies = [
  "glam",
- "libm",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
@@ -10342,6 +10349,7 @@ dependencies = [
  "criterion",
  "glam",
  "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_entity_type_key",
@@ -10391,6 +10399,7 @@ version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_entity_key",
+ "mcrs_voxel",
 ]
 
 [[package]]
@@ -13107,6 +13116,7 @@ dependencies = [
  "bevy_ecs",
  "glam",
  "libm",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_damage",

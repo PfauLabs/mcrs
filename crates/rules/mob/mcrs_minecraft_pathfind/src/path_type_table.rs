@@ -1,6 +1,5 @@
 use crate::StateFlags;
-use core::fmt;
-use mcrs_minecraft_collision_shape::{CollisionTable, PathType};
+use mcrs_minecraft_collision_shape::{BlockFlags, CollisionTable, PathType, Shape};
 use mcrs_voxel::BlockStateId;
 
 #[derive(Clone, Copy, Debug)]
@@ -20,59 +19,39 @@ impl PathState {
 #[derive(Clone, Debug)]
 pub struct PathTypeTable(Vec<PathState>);
 impl PathTypeTable {
-    pub fn new(
-        collision: &CollisionTable,
-        flags: &[StateFlags],
-    ) -> Result<Self, PathTypeTableError> {
-        if flags.len() != collision.len() {
-            return Err(PathTypeTableError {
-                collision: collision.len(),
-                flags: flags.len(),
-            });
-        }
-        let states = flags
-            .iter()
-            .enumerate()
-            .map(|(index, &flags)| {
-                let Some(id) = u16::try_from(index)
-                    .ok()
-                    .and_then(|n| BlockStateId::checked(n, collision.len()))
-                else {
-                    return PathState::AIR;
-                };
+    #[must_use]
+    pub fn new(collision: &CollisionTable) -> Self {
+        let states = (0..collision.len())
+            .map_while(|index| BlockStateId::checked(u16::try_from(index).ok()?, collision.len()))
+            .map(|id| {
                 let state = collision.state(id);
-                let top = collision
-                    .shape_without_context(state.class)
-                    .map_or(0.0, mcrs_minecraft_collision_shape::Shape::top);
+                let shape = collision.shape_without_context(state.class);
+                let marks = [
+                    (state.flags.contains(BlockFlags::AIR), StateFlags::AIR),
+                    (shape.is_none(), StateFlags::LAND_PATHFINDABLE),
+                    (
+                        state.flags.contains(BlockFlags::WATER),
+                        StateFlags::FLOATABLE_FLUID,
+                    ),
+                    (
+                        state.flags.contains(BlockFlags::LEGACY_SOLID),
+                        StateFlags::SOLID,
+                    ),
+                ];
                 PathState {
                     kind: state.path,
-                    top,
-                    flags,
+                    top: shape.map_or(0.0, Shape::top),
+                    flags: marks
+                        .into_iter()
+                        .filter(|(set, _)| *set)
+                        .fold(StateFlags::default(), |flags, (_, flag)| flags.union(flag)),
                 }
             })
             .collect();
-        Ok(Self(states))
+        Self(states)
     }
     #[must_use]
     pub fn state(&self, id: BlockStateId) -> PathState {
         self.0.get(id.index()).copied().unwrap_or(PathState::AIR)
     }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PathTypeTableError {
-    pub collision: usize,
-    pub flags: usize,
-}
-
-impl fmt::Display for PathTypeTableError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "collision table has {} states but flags have {} entries",
-            self.collision, self.flags
-        )
-    }
-}
-
-impl core::error::Error for PathTypeTableError {}

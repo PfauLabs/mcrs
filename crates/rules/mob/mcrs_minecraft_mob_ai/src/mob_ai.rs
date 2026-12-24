@@ -1,4 +1,5 @@
 use crate::{GoalWorld, PlayerRows};
+use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
 
@@ -24,4 +25,11 @@ pub struct Turn<'a, W: ?Sized, P: ?Sized> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AiRules {
     pub idle_reset_range: f64,
+    pub path_costs: &'static [PathCost],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PathCost {
+    pub kind: PathType,
+    pub malus: f32,
 }

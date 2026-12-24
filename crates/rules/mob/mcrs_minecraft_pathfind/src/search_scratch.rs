@@ -7,29 +7,17 @@ use mcrs_minecraft_path::NodeId;
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashMap;
 
-pub struct SearchScratch<S> {
+#[derive(Default)]
+pub struct SearchScratch {
     pub(crate) nodes: Vec<Node>,
     pub(crate) positions: FxHashMap<BlockPos, NodeId>,
-    pub(crate) paths: PathScratch<S>,
+    pub(crate) paths: PathScratch,
     pub(crate) collisions: FxHashMap<[u64; 6], bool>,
     pub(crate) entities: Vec<EntityCollider>,
     pub(crate) open: OpenSet,
     pub(crate) targets: Targets,
 }
-impl<S> Default for SearchScratch<S> {
-    fn default() -> Self {
-        Self {
-            nodes: Vec::new(),
-            positions: FxHashMap::default(),
-            paths: PathScratch::default(),
-            collisions: FxHashMap::default(),
-            entities: Vec::new(),
-            open: OpenSet::default(),
-            targets: Targets::default(),
-        }
-    }
-}
-impl<S> SearchScratch<S> {
+impl SearchScratch {
     pub fn clear(&mut self) {
         self.nodes.clear();
         self.positions.clear();

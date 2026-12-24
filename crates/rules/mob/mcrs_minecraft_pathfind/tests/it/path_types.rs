@@ -1,8 +1,8 @@
 use crate::fixture::{self, BLOCKS, SPECIAL, TYPES};
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_pathfind::{
-    MalusTable, MobFlags, PathInputs, PathQueries, PathScratch, PathTypeTable, PathTypeTableError,
-    SearchRegion, StateFlags,
+    MalusTable, MobFlags, PathInputs, PathQueries, PathScratch, SearchRegion, SectionCache,
+    StateFlags,
 };
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -24,13 +24,6 @@ fn state_tables_bake_context_free_tops_and_preserve_supplied_flags() {
     assert_eq!(
         water.flags,
         StateFlags::FLOATABLE_FLUID.union(StateFlags::LAND_PATHFINDABLE)
-    );
-    assert_eq!(
-        PathTypeTable::new(&BLOCKS.table, &[]).unwrap_err(),
-        PathTypeTableError {
-            collision: BLOCKS.table.len(),
-            flags: 0,
-        }
     );
 }
 
@@ -118,8 +111,16 @@ fn block_types_read_the_floor_and_the_first_danger_in_visit_order() {
         let mob = PathInputs::new(at, 0.6, 1.95);
         let region = SearchRegion::new(at, 16.0, 0..=16);
         let mut scratch = PathScratch::default();
-        let mut queries =
-            PathQueries::new(&world, &SPECIAL.types, &mob, &region, &mut scratch).expect("queries");
+        let mut sections = SectionCache::default();
+        let mut queries = PathQueries::new(
+            &world,
+            &SPECIAL.types,
+            &mob,
+            &region,
+            &mut scratch,
+            &mut sections,
+        )
+        .expect("queries");
         assert_eq!(queries.block_path_type(at), case.expected);
     }
 }
@@ -164,8 +165,16 @@ impl MobCase<'_> {
         mob.malus = self.malus;
         let region = SearchRegion::new(at, 16.0, 0..=16);
         let mut scratch = PathScratch::default();
-        let mut queries =
-            PathQueries::new(&world, &SPECIAL.types, &mob, &region, &mut scratch).expect("queries");
+        let mut sections = SectionCache::default();
+        let mut queries = PathQueries::new(
+            &world,
+            &SPECIAL.types,
+            &mob,
+            &region,
+            &mut scratch,
+            &mut sections,
+        )
+        .expect("queries");
         assert_eq!(queries.mob_path_type(at), self.expected);
     }
 }
@@ -346,8 +355,10 @@ fn region_reads_include_whole_chunks_and_treat_unloaded_or_missing_states_as_air
     }
     let mut scratch = PathScratch::default();
     for (case, world) in cases.iter().zip(&worlds) {
+        let mut sections = SectionCache::default();
         let mut queries =
-            PathQueries::new(world, &TYPES, &mob, &region, &mut scratch).expect("queries");
+            PathQueries::new(world, &TYPES, &mob, &region, &mut scratch, &mut sections)
+                .expect("queries");
         assert_eq!(queries.block_path_type(case.at), case.expected);
     }
 }

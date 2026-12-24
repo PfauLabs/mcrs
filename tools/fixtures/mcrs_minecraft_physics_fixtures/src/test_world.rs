@@ -199,7 +199,7 @@ impl TestBlocks {
         };
         let plain = BlockFlags::empty();
         let default = BlockMotion::DEFAULT;
-        let _air = push(&[], plain, default);
+        let _air = push(&[], BlockFlags::AIR, default);
         let stone = push(
             &[cube([0.0; 3], [1.0; 3])],
             BlockFlags::SUFFOCATES | BlockFlags::SOLID_RENDER | BlockFlags::LEGACY_SOLID,

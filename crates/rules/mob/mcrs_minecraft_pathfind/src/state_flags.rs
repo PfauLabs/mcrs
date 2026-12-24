@@ -5,6 +5,7 @@ impl StateFlags {
     pub const AIR: Self = Self(1);
     pub const LAND_PATHFINDABLE: Self = Self(2);
     pub const FLOATABLE_FLUID: Self = Self(4);
+    pub const SOLID: Self = Self(8);
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)

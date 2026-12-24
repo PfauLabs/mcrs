@@ -3,7 +3,6 @@ use mcrs_minecraft_mob_ai::BuildHeight;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
-use mcrs_minecraft_mob_ai::straight_route;
 use mcrs_voxel::BlockPos;
 
 const WATER_MALUS: f32 = 8.0;
@@ -75,33 +74,5 @@ impl GoalWorld for FlatGround {
 
     fn line_of_sight(&self, _from: DVec3, _to: DVec3) -> bool {
         true
-    }
-
-    fn route(&self, from: DVec3, target: BlockPos) -> Option<DVec3> {
-        match self.pond {
-            Some(_) => straight_route(&Wading(self), from, target),
-            None => straight_route(self, from, target),
-        }
-    }
-}
-
-struct Wading<'a>(&'a FlatGround);
-
-impl GoalWorld for Wading<'_> {
-    fn build_height(&self) -> BuildHeight {
-        self.0.build_height()
-    }
-
-    fn cell(&self, at: BlockPos) -> GroundCell {
-        let cell = self.0.cell(at);
-        if cell.flags.contains(CellFlags::WATER) {
-            GroundCell { malus: 0.0, ..cell }
-        } else {
-            cell
-        }
-    }
-
-    fn line_of_sight(&self, from: DVec3, to: DVec3) -> bool {
-        self.0.line_of_sight(from, to)
     }
 }
