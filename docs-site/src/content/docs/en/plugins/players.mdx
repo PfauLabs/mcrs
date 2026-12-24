@@ -38,7 +38,7 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/own_attributes.rs
   - issue:158
   - issue:159
-  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/health_state.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_request.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
@@ -343,7 +343,7 @@ The client of mcrs does not answer an offer yet, so it stays in the configuratio
 
 mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a session. The chat plugin does this for a player who has chat hidden:
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
 
 `system_message(session, &text)` builds a chat line, `to(session, payload)` builds any other packet, and `disconnect(session, cause, reason)` ends the connection of the player. All three are functions of `mcrs_minecraft_engine_bus`. Write their result with a `MessageWriter<OutboundPlayerPacket>`: `writer.write(...)` for `to` and `disconnect`, and `writer.write_batch(...)` for `system_message`. `system_message` returns an `Option`, which is `None` when the text cannot be encoded.
 

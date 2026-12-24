@@ -11,6 +11,7 @@ mod node;
 mod node_id;
 mod node_kind;
 mod requirement;
+mod suggests;
 mod usage;
 
 pub use argument_handle::ArgumentHandle;
@@ -22,4 +23,5 @@ pub use node::Node;
 pub use node_id::NodeId;
 pub use node_kind::NodeKind;
 pub use requirement::Requirement;
+pub use suggests::Suggests;
 pub use usage::{Presence, UsageDepth};

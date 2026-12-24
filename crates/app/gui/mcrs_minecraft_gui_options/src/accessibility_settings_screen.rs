@@ -9,6 +9,7 @@ use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 use crate::controls_screen::ControlsScreen;
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
 use crate::option_sub_screen::{self, OptionList, option_sub_screen};
+use crate::option_toggle::OptionToggle;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::WidgetTooltip;
@@ -86,6 +87,7 @@ fn fov_effects_caption(language: &ClientLanguage, scale: f32) -> String {
 
 impl OptionScreen for AccessibilitySettingsScreen {
     const DONE: WidgetId = option_sub_screen::DONE;
+    const TOGGLES: &'static [OptionToggle] = &[];
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {
         let widgets =

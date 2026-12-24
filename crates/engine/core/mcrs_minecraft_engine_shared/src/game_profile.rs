@@ -1,10 +1,14 @@
 use bevy_ecs::component::Component;
+use bevy_ecs::resource::Resource;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::{Bounded, uuid};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{IntoText, Text};
 use std::borrow::Cow;
+
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnlineMode(pub bool);
 
 #[derive(Debug, Clone, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]
 pub struct GameProfile {

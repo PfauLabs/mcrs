@@ -667,13 +667,13 @@ mod tests {
         }
 
         let predicate: BlockPredicate<Named> = serde_json::from_str(
-            r#"{"type":"minecraft:would_survive","state":{"id":"test:absent","properties":{"stage":"1"}}}"#,
+            r#"{"type":"minecraft:would_survive","state":{"id":"minecraft:wheat","properties":{"stage":"1"}}}"#,
         )
         .unwrap();
         let error = compile_predicate(&predicate, &Nothing).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "unknown block state: test:absent[stage=1]"
+            "unknown block state: minecraft:wheat[stage=1]"
         );
 
         let predicate: BlockPredicate<Named> =

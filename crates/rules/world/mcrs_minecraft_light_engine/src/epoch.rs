@@ -1,5 +1,3 @@
-use rayon::prelude::*;
-
 use std::sync::Arc;
 
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
@@ -43,8 +41,6 @@ pub struct EpochStats {
     pub sky_rounds: usize,
     pub area_cells: usize,
 }
-
-const PARALLEL_SECTION_LIMIT: usize = 1 << 18;
 
 struct SkyFrontier {
     floor: [i32; SectionPos::AREA],
@@ -165,10 +161,8 @@ impl LightJob {
 
         let relax_span = tracing::info_span!("light_relax").entered();
         let table = SpreadTable::new(&layout, &blocks, &registry);
-        let (block_rounds, sky_rounds) = rayon::join(
-            || relax(&block_field, &table, &blocks, &registry, block_seeds),
-            || relax(&sky_field, &table, &blocks, &registry, sky_seeds),
-        );
+        let block_rounds = relax(&block_field, &table, &blocks, &registry, block_seeds);
+        let sky_rounds = relax(&sky_field, &table, &blocks, &registry, sky_seeds);
         drop(relax_span);
 
         let _read_back = tracing::info_span!("light_read_back").entered();
@@ -229,19 +223,11 @@ fn read_back(
             sky_light,
         })
     };
-    if layout.cell_count() >= PARALLEL_SECTION_LIMIT {
-        published
-            .into_par_iter()
-            .enumerate()
-            .filter_map(read_back)
-            .collect()
-    } else {
-        published
-            .into_iter()
-            .enumerate()
-            .filter_map(read_back)
-            .collect()
-    }
+    published
+        .into_iter()
+        .enumerate()
+        .filter_map(read_back)
+        .collect()
 }
 
 #[derive(Default)]
@@ -290,7 +276,6 @@ impl<'a> Seeder<'a> {
             dark,
         } = input;
         let sky_frontiers: Vec<Option<SkyFrontier>> = (0..layout.column_count())
-            .into_par_iter()
             .map(|column_index| {
                 let floors = sky_floors.get(column_index)?.as_deref()?;
                 Some(SkyFrontier::of(
@@ -328,16 +313,9 @@ impl<'a> Seeder<'a> {
 
     fn seeds(&self) -> (Vec<CellIndex>, Vec<CellIndex>) {
         let section_count = self.layout.section_count();
-        let per_section: Vec<SectionSeeds> = if self.layout.cell_count() >= PARALLEL_SECTION_LIMIT {
-            (0..section_count)
-                .into_par_iter()
-                .map(|section_index| self.seed_section(section_index))
-                .collect()
-        } else {
-            (0..section_count)
-                .map(|section_index| self.seed_section(section_index))
-                .collect()
-        };
+        let per_section: Vec<SectionSeeds> = (0..section_count)
+            .map(|section_index| self.seed_section(section_index))
+            .collect();
         let (block, sky): (Vec<Vec<CellIndex>>, Vec<Vec<CellIndex>>) = per_section
             .into_iter()
             .map(|seeds| (seeds.block, seeds.sky))

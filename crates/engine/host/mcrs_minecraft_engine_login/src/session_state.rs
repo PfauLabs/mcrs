@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_bridge::{Departing, SessionConnection};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_protocol::uuid;
+use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_text::Text;
 
 #[derive(Debug, Default, Component, PartialEq, Eq, Clone, Copy)]
@@ -19,6 +20,7 @@ pub enum LoginState {
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub enum ConfigurationStep {
     KnownPacks(Vec<KnownPack>),
+    Registries(ClientPacks),
     ResourcePacks { pending: Vec<uuid::Uuid> },
     Preparing,
     Finishing,

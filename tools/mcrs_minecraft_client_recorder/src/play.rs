@@ -346,18 +346,11 @@ fn entity_data(entity: DataEntity, r: &mut &[u8]) -> Vec<Event> {
                 return events;
             }
         };
-        let undecoded = matches!(
-            value,
-            MetaDataValue::Particle | MetaDataValue::Particles | MetaDataValue::ResolvableProfile
-        );
         events.push(Event::EntityData(EntityData {
             entity,
             index,
             value: data_text(serializer, &value),
         }));
-        if undecoded {
-            return events;
-        }
     }
 }
 

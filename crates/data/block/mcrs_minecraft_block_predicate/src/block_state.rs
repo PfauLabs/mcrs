@@ -1,5 +1,6 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BlockStateId;
 use serde::{Deserialize, Serialize};
@@ -38,22 +39,38 @@ impl BlockState {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StatedBlockState {
+pub(crate) struct StatedBlockState {
     id: ResourceLocationBuf,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "text_entries"
+    )]
     properties: Option<BTreeMap<String, String>>,
+}
+
+impl From<StatedBlockState> for BlockState {
+    fn from(state: StatedBlockState) -> Self {
+        BlockState {
+            name: state.id,
+            properties: state.properties,
+        }
+    }
 }
 
 impl<'de> Deserialize<'de> for BlockState {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match Form::deserialize(deserializer)? {
-            Form::Bare(name) => Ok(BlockState::bare(name)),
-            Form::Stated(state) => Ok(BlockState {
-                name: state.id,
-                properties: state.properties,
-            }),
-        }
+        of_a_known_block(match Form::deserialize(deserializer)? {
+            Form::Bare(name) => BlockState::bare(name),
+            Form::Stated(state) => state.into(),
+        })
+    }
+}
+
+pub(crate) fn of_a_known_block<E: serde::de::Error>(state: BlockState) -> Result<BlockState, E> {
+    match Block::get(state.name.as_location()) {
+        Some(_) => Ok(state),
+        None => Err(E::custom(format_args!("unknown block: {}", state.name))),
     }
 }
 
@@ -88,7 +105,7 @@ pub fn try_resolve_state(blocks: &BlockDefinitions, state: &BlockState) -> Optio
     let block = blocks.block(state.name.as_str())?;
     let mut id = block.default_state_id;
     for (property, value) in state.properties.iter().flatten() {
-        id = block.with_text(id, property, value)?;
+        id = block.with_text(id, property, value).unwrap_or(id);
     }
     Some(id)
 }
@@ -117,6 +134,35 @@ mod tests {
             serde_json::to_string(&state).unwrap(),
             r#"{"id":"minecraft:water","properties":{"level":"0"}}"#
         );
+    }
+
+    #[test]
+    fn a_provider_reads_the_one_form_that_is_valid() {
+        type Provider = crate::provider::BlockStateProvider<mcrs_minecraft_registries::Named>;
+        let read = |json: &str| {
+            serde_json::from_str::<Provider>(json)
+                .map(|provider| serde_json::to_string(&provider).unwrap())
+                .map_err(|error| error.to_string())
+        };
+        let typed = r#"{"type":"minecraft:simple","state":"minecraft:dirt"}"#;
+        assert_eq!(read(typed).as_deref(), Ok(typed));
+        assert_eq!(
+            read(r#"{"type":"minecraft:simple","state":"minecraft:dirt","id":"my:note"}"#)
+                .as_deref(),
+            Ok(typed)
+        );
+        assert_eq!(
+            read(r#"{"type":"minecraft:simple","id":"minecraft:stone"}"#).as_deref(),
+            Ok(r#"{"id":"minecraft:stone"}"#)
+        );
+        read(r#"{"type":"minecraft:simple","state":"minecraft:dirt","id":"minecraft:stone"}"#)
+            .unwrap_err();
+        assert_eq!(
+            read(r#"{"type":"minecraft:simple","state":"minecraft:nope","id":"minecraft:stone"}"#)
+                .as_deref(),
+            Ok(r#"{"id":"minecraft:stone"}"#)
+        );
+        read("{}").unwrap_err();
     }
 
     #[test]

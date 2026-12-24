@@ -11,12 +11,11 @@ use mcrs_minecraft_protocol::common::CookieResponse;
 use mcrs_minecraft_protocol::common::{CustomClickAction, Pong, ResourcePack, ServerboundPayload};
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::{
-    CommandArgumentSignature, MessageSignature, PlayerAction,
+    ChatSession, CommandArgumentSignature, MessageSignature, PlayerAction,
 };
 use mcrs_minecraft_protocol_field::{Hand, LpVec3, RecipeBookType};
 
 use mcrs_voxel::BlockPos;
-use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ServerboundAttack {
@@ -218,11 +217,8 @@ pub struct ServerboundChat<'a> {
     pub last_seen_messages: MessageSignature,
 }
 
-#[derive(Clone, Debug, Encode, Decode)]
-pub struct ServerboundChatSessionUpdate {
-    pub session_id: Uuid,
-    pub public_key: [u8; 32],
-}
+#[derive(Clone, Debug, PartialEq, Encode, Decode, From)]
+pub struct ServerboundChatSessionUpdate<'a>(pub ChatSession<'a>);
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ServerboundChunkBatchReceived {

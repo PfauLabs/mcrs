@@ -10,6 +10,12 @@ pub enum BuildError {
     RedirectWithChildren(NodeId),
     RedirectCycle(NodeId),
     RedirectSibling(NodeId),
+    CommandConflict(NodeId),
+    SuggestionConflict(NodeId),
+    InvalidLiteral(NodeId),
+    ChildOfGreedy(NodeId),
+    SkippedArgument { node: NodeId, argument: NodeId },
+    UnreachedArgument { node: NodeId, argument: NodeId },
     TooManyNodes,
 }
 
@@ -33,6 +39,26 @@ impl fmt::Display for BuildError {
             BuildError::RedirectSibling(node) => write!(
                 f,
                 "node {node:?} has an argument child with a redirect and another argument child"
+            ),
+            BuildError::CommandConflict(node) => write!(f, "node {node:?} already has a command"),
+            BuildError::SuggestionConflict(node) => {
+                write!(f, "node {node:?} already has suggestions")
+            }
+            BuildError::InvalidLiteral(node) => write!(
+                f,
+                "the literal {node:?} is empty or has a space, so no line can match it"
+            ),
+            BuildError::ChildOfGreedy(node) => write!(
+                f,
+                "node {node:?} reads to the end of the line, so its children never match"
+            ),
+            BuildError::SkippedArgument { node, argument } => write!(
+                f,
+                "the redirect of node {node:?} skips the argument {argument:?} above its target"
+            ),
+            BuildError::UnreachedArgument { node, argument } => write!(
+                f,
+                "no path carries the argument {argument:?} to the node {node:?} that reads it"
             ),
             BuildError::TooManyNodes => f.write_str("the tree has more nodes than an id can hold"),
         }

@@ -9,6 +9,7 @@ use mcrs_minecraft_client_local_server::test_support::creative_player;
 use mcrs_minecraft_client_local_server::test_support::give;
 use mcrs_minecraft_client_local_server::test_support::item_kind;
 use mcrs_minecraft_client_local_server::test_support::joined;
+use mcrs_minecraft_client_local_server::test_support::offline_server;
 use mcrs_minecraft_client_local_server::test_support::open;
 use mcrs_minecraft_client_local_server::test_support::player_slot;
 use mcrs_minecraft_client_local_server::test_support::round_trip;
@@ -107,7 +108,7 @@ fn bot(vanilla: &Path, assets: &str) -> App {
             username: "Bot".to_owned(),
             open_to_lan: false,
             world: WorldSettings::default(),
-            extend_server: |_| {},
+            extend_server: offline_server,
         },
     ));
     count_server_answers(&mut app);

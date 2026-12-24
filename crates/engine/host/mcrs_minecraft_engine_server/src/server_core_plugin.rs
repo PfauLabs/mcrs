@@ -18,6 +18,7 @@ pub struct ServerCorePlugin {
     pub worlds: Placement,
     pub muxer: Placement,
     pub compute_threads: Option<NonZeroUsize>,
+    pub background_threads: Option<NonZeroUsize>,
 }
 
 impl Default for ServerCorePlugin {
@@ -31,6 +32,7 @@ impl Default for ServerCorePlugin {
             worlds: Placement::Thread,
             muxer: Placement::Thread,
             compute_threads: None,
+            background_threads: None,
         }
     }
 }
@@ -71,6 +73,7 @@ impl Plugin for ServerCorePlugin {
             asset_path: self.asset_path.clone(),
             worlds: self.worlds,
             compute_threads: self.compute_threads,
+            background_threads: self.background_threads,
         });
         app.add_plugins(mcrs_minecraft_assets::MinecraftCorePlugin);
         app.add_plugins(mcrs_minecraft_engine_registries::RegistryLoadPlugin);

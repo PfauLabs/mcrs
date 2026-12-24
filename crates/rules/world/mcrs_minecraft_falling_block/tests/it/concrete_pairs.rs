@@ -100,11 +100,10 @@ fn fbk_trg_002_the_packs_merge_and_a_broken_entry_fails_the_load() {
 }
 
 #[test]
-fn fbk_trg_002_a_file_without_values_or_with_an_unknown_key_does_not_parse() {
-    for json in [r#"{"replace": true}"#, r#"{"values": {}, "extra": 1}"#] {
-        assert!(
-            serde_json::from_str::<ConcretePairsFile>(json).is_err(),
-            "{json}"
-        );
-    }
+fn fbk_trg_002_a_file_needs_values_and_ignores_an_unknown_key() {
+    serde_json::from_str::<ConcretePairsFile>(r#"{"replace": true}"#).unwrap_err();
+    assert_eq!(
+        serde_json::from_str::<ConcretePairsFile>(r#"{"values": {}, "extra": 1}"#).unwrap(),
+        ConcretePairsFile::default()
+    );
 }

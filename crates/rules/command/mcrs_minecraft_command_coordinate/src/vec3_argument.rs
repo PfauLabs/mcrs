@@ -3,7 +3,7 @@ use crate::coordinate_reader::{
 };
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,10 +37,12 @@ impl Vec3Argument {
     }
 }
 
-impl<S> Argument<S> for Vec3Argument {
+impl ArgumentType for Vec3Argument {
     type Value<'a> = Coordinates;
     type Error = CoordinatesError;
+}
 
+impl<S> Argument<S> for Vec3Argument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

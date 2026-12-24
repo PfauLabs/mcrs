@@ -1068,7 +1068,7 @@ impl mcrs_minecraft_protocol::Encode for ClientboundPlayerInfoUpdate<'_> {
             }
 
             if self.actions.initialize_chat() {
-                entry.chat_data.encode(&mut w)?;
+                entry.chat_session.encode(&mut w)?;
             }
 
             if self.actions.update_game_mode() {
@@ -1118,7 +1118,7 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for ClientboundPlayerInfoUpdate<'a>
             }
 
             if actions.initialize_chat() {
-                entry.chat_data = mcrs_minecraft_protocol::Decode::decode(r)?;
+                entry.chat_session = mcrs_minecraft_protocol::Decode::decode(r)?;
             }
 
             if actions.update_game_mode() {

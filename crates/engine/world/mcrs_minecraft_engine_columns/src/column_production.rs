@@ -339,7 +339,7 @@ impl ColumnProduction {
                         lights,
                     );
                 }
-                Err(NoColumn::Abandoned) => {
+                Err(NoColumn::AskAgain) => {
                     self.fetching.remove(&column);
                     self.recheck_ring(column);
                 }

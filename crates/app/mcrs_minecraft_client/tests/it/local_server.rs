@@ -5,7 +5,9 @@ use bevy::ecs::message::Messages;
 use bevy::ecs::resource::IsResource;
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::LeaveRequest;
-use mcrs_minecraft_client_local_server::test_support::{joined, open, update_until};
+use mcrs_minecraft_client_local_server::test_support::{
+    joined, offline_server, online_server_without_services, open, update_until,
+};
 use mcrs_minecraft_client_local_world::{
     LocalServer, LocalServerError, LocalServerStopped, LocalWorldOrigin, OpenLocalWorld,
 };
@@ -34,6 +36,7 @@ fn stopped(app: &mut App) -> Option<Result<(), LocalServerError>> {
 static SERVER_TICKS: AtomicU64 = AtomicU64::new(0);
 
 fn count_server_ticks(server: &mut App) {
+    offline_server(server);
     server.add_systems(FixedLast, || {
         SERVER_TICKS.fetch_add(1, Ordering::SeqCst);
     });
@@ -101,6 +104,7 @@ static HOST_JOINED: AtomicBool = AtomicBool::new(false);
 static HOST_LEVEL: AtomicU8 = AtomicU8::new(0);
 
 fn record_host_grant(server: &mut App) {
+    online_server_without_services(server);
     server.add_systems(
         FixedLast,
         |profiles: Query<&GameProfile>, ops: Option<Res<OpList>>| {

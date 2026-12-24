@@ -34,7 +34,7 @@ use mcrs_minecraft_random_tick::{
     Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, ShardId, Spread, StreamSeed,
 };
 use mcrs_minecraft_region_disk::CorpusBlockStates;
-use mcrs_minecraft_region_file::RegionFile;
+use mcrs_minecraft_region_file::{RegionError, RegionFile};
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
@@ -371,10 +371,21 @@ fn load(
             if !area.contains(pos) {
                 continue;
             }
-            match region.read_record(pos, |nbt| {
-                let mut blocks = CorpusBlockStates(definitions);
-                parse_chunk_in_slot(pos, nbt, &mut blocks, &mut AnyBiome, |_| true)
-            }) {
+            let read = region
+                .stored_record(pos)
+                .map_err(|error| RegionError {
+                    path: error.path,
+                    kind: error.kind.widen(),
+                })
+                .and_then(|stored| {
+                    stored.map_or(Ok(None), |stored| {
+                        stored.decode(|nbt| {
+                            let mut blocks = CorpusBlockStates(definitions);
+                            parse_chunk_in_slot(pos, nbt, &mut blocks, &mut AnyBiome, |_| true)
+                        })
+                    })
+                });
+            match read {
                 Ok(Some(read)) if blocks_complete(&read.value) => {
                     columns += 1;
                     for section in read.value.sections {

@@ -218,7 +218,9 @@ it is touched for another reason.
 
 - **No shared ownership.** No `Arc` or `Rc`. Data has one owner, and the owner
   lends it. Data that crosses a world or a thread is moved, or copied when its
-  version changes.
+  version changes. One exception (RFD 71): an immutable value that `'static`
+  pool tasks read can have shared ownership. Give each kind of such a value one
+  named type and one release rule. Interior mutability stays forbidden.
 - **No interior mutability or locks.** No `Mutex`, `RwLock`, `RefCell`, `Cell`,
   `OnceCell` holding mutable state, or atomics used as shared state.
 - **No trait objects.** No `dyn` and no `Any`. A heterogeneous set is a generic

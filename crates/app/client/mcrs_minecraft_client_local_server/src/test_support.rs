@@ -10,8 +10,10 @@ use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_connection::ClientSession;
 use mcrs_minecraft_client_local_world::{LocalServerError, LocalWorldOrigin, OpenLocalWorld};
 use mcrs_minecraft_client_session::JoinedGame;
+use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_login::login::{LoginSettings, ServicesKeysSource};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
@@ -118,6 +120,17 @@ pub fn received_creative_slots(world: &mut World) -> Option<Vec<ReceivedCreative
             })
         })
         .collect()
+}
+
+pub fn offline_server(server: &mut App) {
+    server.insert_resource(LoginMode::Offline);
+}
+
+pub fn online_server_without_services(server: &mut App) {
+    server.insert_resource(LoginSettings {
+        services_keys: ServicesKeysSource::Off,
+        ..LoginSettings::default()
+    });
 }
 
 pub(crate) fn tap_server(

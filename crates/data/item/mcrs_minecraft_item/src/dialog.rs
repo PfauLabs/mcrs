@@ -65,7 +65,6 @@ impl AfterAction {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PlainMessage<M: Refs = Resolved> {
     pub contents: Text<M>,
     #[serde(default, skip_serializing_if = "is_default")]
@@ -98,7 +97,6 @@ impl<'de> Deserialize<'de> for Description<Named> {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ItemBody<M: Refs = Resolved> {
     pub item: ItemValue<M>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -139,7 +137,6 @@ impl<'de> Deserialize<'de> for InputKey {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BooleanInput<M: Refs = Resolved> {
     pub key: InputKey,
     pub label: Text<M>,
@@ -155,7 +152,7 @@ validated!(NumberRangeInput<Named>);
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct NumberRangeInput<M: Refs = Resolved> {
     pub key: InputKey,
     #[serde(default, skip_serializing_if = "is_default")]
@@ -208,7 +205,7 @@ impl<M: Refs> Validate for NumberRangeInput<M> {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct OptionEntry<M: Refs = Resolved> {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -255,7 +252,7 @@ validated!(SingleOptionInput<Named>);
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct SingleOptionInput<M: Refs = Resolved> {
     pub key: InputKey,
     #[serde(default, skip_serializing_if = "is_default")]
@@ -283,7 +280,6 @@ impl<M: Refs> Validate for SingleOptionInput<M> {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Multiline {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_lines: Option<Positive>,
@@ -295,7 +291,7 @@ validated!(TextInput<Named>);
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct TextInput<M: Refs = Resolved> {
     pub key: InputKey,
     #[serde(default, skip_serializing_if = "is_default")]
@@ -373,7 +369,6 @@ impl<'de> Deserialize<'de> for CommandTemplate {
 
 #[dispatch(registry = mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType, unsupported(OpenUrl, RunCommand, SuggestCommand, ShowDialog, ChangePage, CopyToClipboard, Custom))]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum DynamicAction {
     #[dispatch(DynamicRunCommand)]
     RunCommand { template: CommandTemplate },
@@ -470,30 +465,18 @@ impl<'de> Deserialize<'de> for Action<Named> {
         let kind = entry.location();
         let name = kind.path();
 
-        let given: Vec<String> = compound
-            .child_tags
-            .iter()
-            .map(|(key, _)| key.clone())
-            .collect();
         compound.child_tags.push((
             field_name::ACTION.to_owned(),
             NbtTag::String(name.to_owned()),
         ));
-        let event: ClickEvent<Named> =
-            from_tag(NbtTag::Compound(compound)).map_err(D::Error::custom)?;
-        let written = to_nbt_compound(&event).map_err(D::Error::custom)?;
-        if let Some(unknown) = given.iter().find(|key| written.get(key).is_none()) {
-            return Err(D::Error::custom(format_args!(
-                "unknown field `{unknown}` in the {kind} action"
-            )));
-        }
-        Ok(Action::Static(event))
+        from_tag(NbtTag::Compound(compound))
+            .map(Action::Static)
+            .map_err(D::Error::custom)
     }
 }
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ActionButton<M: Refs = Resolved> {
     pub label: Text<M>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -523,7 +506,7 @@ macro_rules! dialog_type {
 
         #[registry_value]
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-        #[serde(remote = "Self", deny_unknown_fields)]
+        #[serde(remote = "Self")]
         pub struct $name<M: Refs = Resolved> {
             pub title: Text<M>,
             #[serde(default, skip_serializing_if = "Option::is_none")]

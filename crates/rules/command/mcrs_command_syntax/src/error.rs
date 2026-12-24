@@ -125,10 +125,14 @@ impl<E> SyntaxError<E> {
     }
 
     pub fn map_into<F: From<E>>(self) -> SyntaxError<F> {
+        self.map(F::from)
+    }
+
+    pub fn map<F>(self, map: impl FnOnce(E) -> F) -> SyntaxError<F> {
         SyntaxError {
             kind: match self.kind {
                 ErrorKind::Library(kind) => ErrorKind::Library(kind),
-                ErrorKind::Argument(kind) => ErrorKind::Argument(F::from(kind)),
+                ErrorKind::Argument(kind) => ErrorKind::Argument(map(kind)),
             },
             position: self.position,
         }

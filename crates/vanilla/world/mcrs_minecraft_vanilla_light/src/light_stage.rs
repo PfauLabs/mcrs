@@ -22,10 +22,9 @@ pub(crate) struct LightStage {
     world: LightWorld,
     pending: PendingEdits,
     queue: LightQueue,
-    epochs: InFlight<Epoch, Option<Task<()>>>,
+    epochs: InFlight<Epoch, Task<()>>,
     dispatched: u64,
     budget: LightBudget,
-    light_pool: Option<LightPool>,
     awaiting: FxHashMap<ColumnPos, Settle>,
     settle_due: bool,
     relit: Vec<PublishedLight>,
@@ -138,7 +137,6 @@ impl LightStage {
             epochs: InFlight::default(),
             dispatched: 0,
             budget: LightBudget::default(),
-            light_pool: None,
             awaiting: FxHashMap::default(),
             settle_due: false,
             relit: Vec::new(),
@@ -208,7 +206,6 @@ impl LightStage {
             return;
         }
         let occupied: Vec<FieldArea> = self.epochs.iter().map(|epoch| epoch.area).collect();
-        let light_pool = LightPool::for_threads(&mut self.light_pool, self.budget.threads);
         for batch in self
             .queue
             .drain_batches(self.budget.cells_per_epoch, &occupied, free)
@@ -224,13 +221,7 @@ impl LightStage {
                 seq: self.dispatched,
             };
             self.dispatched = self.dispatched.wrapping_add(1);
-            let task = match light_pool {
-                Some(light_pool) => {
-                    light_pool.spawn(move || end.finish(job.run()));
-                    None
-                }
-                None => Some(pool.spawn(async move { end.finish(job.run()) })),
-            };
+            let task = pool.spawn(async move { end.finish(job.run()) });
             self.epochs.push(id, epoch, task);
         }
     }
@@ -291,7 +282,7 @@ struct Owed<'a> {
     world: &'a LightWorld,
     pending: &'a PendingEdits,
     queue: &'a LightQueue,
-    epochs: &'a InFlight<Epoch, Option<Task<()>>>,
+    epochs: &'a InFlight<Epoch, Task<()>>,
     dispatched: u64,
 }
 
@@ -357,33 +348,6 @@ impl Owed<'_> {
                     .saturating_sub(1),
             ),
         })
-    }
-}
-
-struct LightPool {
-    threads: usize,
-    pool: Option<rayon::ThreadPool>,
-}
-
-impl LightPool {
-    fn new(threads: usize) -> Self {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .thread_name(|index| format!("Light ({index})"))
-            .build()
-            .map_err(|error| tracing::warn!(%error, "the light runs on the async compute pool"))
-            .ok();
-        Self { threads, pool }
-    }
-
-    fn for_threads(slot: &mut Option<Self>, threads: usize) -> Option<&rayon::ThreadPool> {
-        if slot
-            .as_ref()
-            .is_none_or(|light_pool| light_pool.threads != threads)
-        {
-            *slot = Some(Self::new(threads));
-        }
-        slot.as_ref()?.pool.as_ref()
     }
 }
 

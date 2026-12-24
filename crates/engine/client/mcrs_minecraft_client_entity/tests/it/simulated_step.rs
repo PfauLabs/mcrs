@@ -22,7 +22,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
@@ -62,6 +62,7 @@ fn client_over_a_floor() -> Client {
     client.app.insert_resource(store);
     client.app.insert_resource(blocks);
     client.app.insert_resource(registries);
+    client.app.insert_resource(test_item_table());
     client.app.insert_resource(tables);
     client
 }

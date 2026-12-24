@@ -4,9 +4,7 @@ use bevy_ecs::prelude::{Query, Res, ResMut, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::ChunkStructures;
-use mcrs_minecraft_engine_columns::{
-    PendingColumnFacts, SectionEdits, StoredColumnLandSet, TakenFromStore,
-};
+use mcrs_minecraft_engine_columns::{PendingColumnFacts, SectionEdits, TakenFromStore};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_random::WorldSeed;
@@ -24,7 +22,6 @@ pub(crate) fn build_monument_world(
         FixedUpdate,
         rebuild_saved_monument_rooms
             .in_set(TickSet::DomainInput)
-            .after(StoredColumnLandSet)
             .run_if(|landed: Option<Res<PendingColumnFacts>>| {
                 landed.is_some_and(|landed| !landed.0.is_empty())
             }),

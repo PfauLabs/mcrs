@@ -897,7 +897,7 @@ pub fn finish_player_saves(
     request: Option<Res<SaveRequest>>,
     mut released: MessageWriter<OutboundPlayerReleased>,
 ) {
-    if request.is_some_and(|request| *request == SaveRequest::All) {
+    if request.is_some_and(|request| request.writes_all()) {
         queue.flush();
     } else {
         queue.reap();

@@ -263,7 +263,7 @@ fn remove_the_others(
 
 Метода `player.sendMessage()` в mcrs нет. Низкоуровневый способ - записать пакет в сессию. Плагин чата так и поступает с игроком, который скрыл чат:
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
 
 `system_message(session, &text)` собирает строку чата, `to(session, payload)` - любой другой пакет, а `disconnect(session, cause, reason)` закрывает соединение игрока. Все три функции лежат в `mcrs_minecraft_engine_bus`. Их результат записывайте через `MessageWriter<OutboundPlayerPacket>`: для `to` и `disconnect` - `writer.write(...)`, для `system_message` - `writer.write_batch(...)`. `system_message` возвращает `Option`: если текст не удалось закодировать, там `None`.
 

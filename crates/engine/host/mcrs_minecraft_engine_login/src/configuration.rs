@@ -24,7 +24,8 @@ use mcrs_minecraft_engine_connection::server_side_connection_event::{
     NotOffered, OfferResourcePacks, ResourcePackAnswered, ResourcePackNotOffered, ResourcePackOffer,
 };
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, add_pre_game_pass,
+    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
+    add_pre_game_pass,
 };
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -47,7 +48,7 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, Encode, WritePacket};
+use mcrs_minecraft_protocol::{ConnectionState, Encode, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound;
 use mcrs_minecraft_protocol_serverbound::serverbound;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
@@ -86,7 +87,10 @@ impl Plugin for ConfigurationStatePlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world_mut();
-        let threshold = CompressionThreshold(world.resource::<NetworkCompressionThreshold>().0);
+        let threshold = world
+            .resource::<NetworkCompressionThreshold>()
+            .announced()
+            .unwrap_or_default();
         let records = world
             .get_resource::<CurrentRegistries>()
             .ok_or_else(|| "no plugin that finished before this one loaded them".to_owned())
@@ -197,7 +201,6 @@ fn on_configuration_enter(
 fn on_known_packs_response(
     event: On<Received<ServerboundSelectKnownPacks<'static>>>,
     mut connections: Query<(&mut ServerSideConnection, Option<&mut ConfigurationStep>)>,
-    mut registries: ResMut<RegistryRecords>,
     mut commands: Commands,
 ) {
     let Ok((mut con, step)) = connections.get_mut(event.entity) else {
@@ -221,19 +224,40 @@ fn on_known_packs_response(
     );
 
     let packs = negotiated(offered, &packs_response.known_packs);
-    let sent = con
-        .raw
-        .append_prepared(|transform| registries.install(transform, packs));
-    if let Err(error) = sent {
-        debug!("the registries are not sent: {error}");
-        return;
-    }
-    con.raw.send_written();
+    step.set_if_neq(ConfigurationStep::Registries(packs));
+}
 
-    step.set_if_neq(ConfigurationStep::ResourcePacks {
-        pending: Vec::new(),
-    });
-    start_resource_pack_step(commands, event.entity);
+fn any_waits_for_registries(steps: Query<&ConfigurationStep>) -> bool {
+    steps
+        .iter()
+        .any(|step| matches!(step, ConfigurationStep::Registries(_)))
+}
+
+fn send_registries(
+    mut registries: ResMut<RegistryRecords>,
+    mut connections: Query<(Entity, &mut ServerSideConnection, &mut ConfigurationStep)>,
+    wake: Res<TickWake>,
+    mut commands: Commands,
+) {
+    registries.finish_prepared();
+    for (connection, mut con, mut step) in &mut connections {
+        let ConfigurationStep::Registries(packs) = *step else {
+            continue;
+        };
+        match con.raw.append_prepared(|transform, threshold| {
+            registries.install(transform, threshold, packs, &wake)
+        }) {
+            Ok(true) => {
+                con.raw.send_written();
+                step.set_if_neq(ConfigurationStep::ResourcePacks {
+                    pending: Vec::new(),
+                });
+                start_resource_pack_step(commands.reborrow(), connection);
+            }
+            Ok(false) => {}
+            Err(error) => debug!("the registries are not sent: {error}"),
+        }
+    }
 }
 
 pub trait ResourcePackCommandsExt {
@@ -555,6 +579,7 @@ fn refuse_configuration_ack(
 
 fn prepare_joins() -> ScheduleConfigs<ScheduleSystem> {
     (
+        send_registries.run_if(any_waits_for_registries),
         request_joins,
         place_joins.run_if(resource_exists::<DimensionList>),
         finish_prepared_joins.run_if(on_message::<JoinPrepared>),

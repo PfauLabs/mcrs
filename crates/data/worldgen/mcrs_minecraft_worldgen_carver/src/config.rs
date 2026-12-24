@@ -16,7 +16,6 @@ fn is_one(provider: &FloatProvider) -> bool {
 #[dispatch(registry = crate::carver_type_keys::CarverType)]
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_reflect::TypePath))]
-#[serde(deny_unknown_fields)]
 pub enum CarverConfig {
     Cave {
         probability: f32,
@@ -47,7 +46,6 @@ impl mcrs_minecraft_resource::RegistryValue for CarverConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct CanyonShape {
     pub distance_factor: FloatProvider,
     pub thickness: FloatProvider,

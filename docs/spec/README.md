@@ -95,8 +95,18 @@ These tools run an experiment against the game:
   `tools/vanilla-client` plays.
 - `tools/vanilla-server` starts the vanilla server for a script.
 
-A confirmed label cites a recording or a fixture in this repository. A screenshot in a pull
-request is not an artefact.
+A confirmed label cites one of these artefacts by its path:
+
+- a recording or a fixture in this repository;
+- a report that the game produced, under `assets/mcrs/reports/` (`registry.md`, section 0.4). The
+  game did not produce `names.json`;
+- a file of the pinned client jar, by its path in the jar.
+
+A document can cite an artefact one time, in its section on provenance, for all its rules. A
+screenshot in a pull request is not an artefact.
+
+The experiment of a rule with the label `source_suggested` (`registry.md`, section 0.3) can wait
+for its run. `docs/clean-room.md` states when the label changes.
 
 ## One owner for each test
 
@@ -112,7 +122,8 @@ A specification is ready when "Unresolved" is empty and no rule carries `source_
 ## Forbidden in a specification
 
 - A captured result, transcript or run log.
-- An experiment that has not run.
+- An experiment that has not run, unless a rule with the label `source_suggested` or an item of
+  "Unresolved" names it.
 - A "Milestone" field.
 - Text about our code: a crate, a type or a file name, an implementation plan, a hook,
   parallelism, cost, "this server" or a plan for a parity test.
