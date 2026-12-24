@@ -6611,6 +6611,7 @@ dependencies = [
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",

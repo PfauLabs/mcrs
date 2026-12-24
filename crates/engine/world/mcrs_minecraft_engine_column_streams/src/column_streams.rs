@@ -930,8 +930,15 @@ mod tests {
         let mut asks = Vec::new();
         let mut asked: FxHashMap<ColumnPos, usize> = FxHashMap::default();
         let mut delivered = Vec::new();
+        let mut unproduced = 0;
         for _ in 0..12 {
             app.world_mut().run_schedule(FixedUpdate);
+            unproduced += app
+                .world_mut()
+                .resource_mut::<Messages<ColumnUnproduced>>()
+                .drain()
+                .filter(|&ColumnUnproduced(column)| column == waiting)
+                .count();
             let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
             let mut answers = Vec::new();
             let mut generated = Vec::new();
@@ -973,6 +980,7 @@ mod tests {
             Some(Pending::Fetching),
             "the waiting column stays in production rather than unavailable"
         );
+        assert_eq!(unproduced, 0, "the waiting column is never dropped");
         assert!(
             !delivered.contains(&waiting),
             "the waiting column stays unsent"

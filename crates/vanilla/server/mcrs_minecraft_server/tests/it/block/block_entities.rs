@@ -191,7 +191,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 
     let (mut app, dim, section) = app_with_section(section_pos());
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), InDimension(dim), loaded);
+    spawn_block_entities(commands.reborrow(), InDimension(dim), section, loaded);
     app.world_mut().flush();
     app.world_mut().run_schedule(FixedUpdate);
 
@@ -277,7 +277,7 @@ fn despawning_a_section_leaves_no_orphan_block_entity() {
         every_kind().into_iter().map(|(entry, _)| entry).collect();
     let count = entries.len();
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), InDimension(dim), entries);
+    spawn_block_entities(commands.reborrow(), InDimension(dim), section, entries);
     app.world_mut().flush();
     app.world_mut().run_schedule(FixedUpdate);
 
@@ -385,9 +385,16 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
         write_block(&mut server, breaker.dimension, pos, from, clients);
         ticks(&mut server, 2);
         let saved = saved_block_entities(&saved_column(vec![positioned(id)])).unwrap();
+        let section = server
+            .world()
+            .get::<SectionIndex>(breaker.dimension)
+            .unwrap()
+            .get(pos)
+            .unwrap();
         spawn_block_entities(
             server.world().commands(),
             InDimension(breaker.dimension),
+            section,
             saved,
         );
         server.world().flush();

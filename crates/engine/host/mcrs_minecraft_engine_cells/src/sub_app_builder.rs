@@ -53,6 +53,7 @@ use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_volume::ColumnLayout;
 
 fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, DimSpawnError> {
     let unknown = || UnknownDimensionType {
@@ -92,7 +93,8 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
         .cloned()
         .ok_or(DimSpawnError::NoPackRoots)?;
 
-    let disk = column_disk(app.world(), request, type_config)?;
+    let layout = type_config.layout().ok_or(DimSpawnError::NoColumnExtent)?;
+    let disk = column_disk(app.world(), request, layout)?;
 
     let label_entity = app
         .world_mut()
@@ -128,6 +130,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
     let traces_columns = app.world().contains_resource::<ColumnTraceSender>();
     let cell = CellContext {
         type_config,
+        layout,
         has_sky,
         has_weather,
         roots,
@@ -145,6 +148,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
 
 struct CellContext {
     type_config: DimensionTypeConfig,
+    layout: ColumnLayout,
     has_sky: bool,
     has_weather: bool,
     roots: mcrs_minecraft_assets::packs::PackRoots,
@@ -252,7 +256,7 @@ fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellConte
     switch_generation(
         app.world(),
         request,
-        type_config,
+        cell.layout,
         label_entity,
         &mut sub_app,
     );
@@ -269,7 +273,7 @@ pub struct GenerationClaim;
 fn switch_generation(
     host: &World,
     request: &DimSpawnRequest,
-    type_config: DimensionTypeConfig,
+    layout: ColumnLayout,
     label: Entity,
     sub_app: &mut SubApp,
 ) {
@@ -285,20 +289,20 @@ fn switch_generation(
         dimension,
         "no generator claims this dimension; a column that is not saved is air"
     );
-    let biome = host
+    let the_void = host
         .get_resource::<CurrentRegistries>()
         .and_then(|registries| {
             registries.id_of(rl!("minecraft:worldgen/biome"), rl!("minecraft:the_void"))
-        })
-        .and_then(|biome| u8::try_from(biome).ok());
-    if let Some((layout, biome)) = type_config.layout().zip(biome) {
-        store.fill_missing_with_air(layout, biome);
-    } else {
-        error!(
+        });
+    let biome = the_void.and_then(|id| u8::try_from(id).ok());
+    if biome.is_none() {
+        warn!(
             dimension,
-            "the dimension has no extent or no biome minecraft:the_void; its missing columns do not load"
+            ?the_void,
+            "minecraft:the_void has no biome id below 256; the columns of air take the biome 0"
         );
     }
+    store.fill_missing_with_air(layout, biome.unwrap_or_default());
 }
 
 fn land_cell_sub_app(
@@ -534,7 +538,7 @@ pub struct SynchronousChunkWrites(pub SynchronousWrites);
 fn column_disk(
     world: &World,
     request: &DimSpawnRequest,
-    type_config: DimensionTypeConfig,
+    layout: ColumnLayout,
 ) -> Result<ColumnDisk, DimSpawnError> {
     let Some(save) = world.get_resource::<WorldSave>() else {
         return Ok(ColumnDisk::Memory(MemoryDisk::new()));
@@ -550,7 +554,6 @@ fn column_disk(
                 dimension_type: request.dimension_type.number(),
             })?;
     let dir = region_dir(&save.0, &request.dimension).ok_or(DimSpawnError::DimensionOutsideSave)?;
-    let layout = type_config.layout().ok_or(DimSpawnError::NoColumnExtent)?;
     let sync = world
         .get_resource::<SynchronousChunkWrites>()
         .copied()

@@ -19,6 +19,7 @@ pub struct SectionBlockEntities(Vec<Entity>);
 pub struct BlockEntityPos(pub BlockPos);
 
 #[derive(Component, Clone, Debug, PartialEq)]
+#[component(immutable)]
 pub struct BlockEntity(pub GeneratedBlockEntity);
 
 #[derive(SystemParam)]
@@ -40,6 +41,7 @@ impl BlockEntities<'_, '_> {
 pub fn spawn_block_entities(
     mut commands: Commands,
     dim: InDimension,
+    section: Entity,
     entries: impl IntoIterator<Item = GeneratedBlockEntity>,
 ) {
     for entry in entries {
@@ -47,6 +49,7 @@ pub fn spawn_block_entities(
         commands.spawn((
             BlockEntityPos(BlockPos::new(pos.x, pos.y, pos.z)),
             dim,
+            InSection(section),
             BlockEntity(entry),
         ));
     }

@@ -1,13 +1,18 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::{Discard, Insert};
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Local, ParamSet, Query, Res, ResMut, Single};
+use bevy_ecs::prelude::{
+    Commands, Component, Has, Local, On, ParamSet, Query, Res, ResMut, Single,
+};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnLightSettled, ColumnLoading, LightGated,
 };
-use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
+use mcrs_minecraft_engine_section::{
+    BlockEntity, ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
+};
 use mcrs_voxel::ColumnPos;
 
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
@@ -51,6 +56,34 @@ pub(crate) fn mark_changed_sections(
         if let Ok(mut edits) = edits.get_mut(placed.chunk) {
             edits.set_if_neq(SectionEdits::Unsaved);
         }
+    }
+}
+
+pub(crate) fn mark_added_block_entity(
+    added: On<Insert<InSection>>,
+    links: Query<&InSection>,
+    edits: Query<&mut SectionEdits>,
+) {
+    mark_section_of(added.entity, &links, edits);
+}
+
+pub(crate) fn mark_replaced_block_entity(
+    replaced: On<Discard<BlockEntity>>,
+    links: Query<&InSection>,
+    edits: Query<&mut SectionEdits>,
+) {
+    mark_section_of(replaced.entity, &links, edits);
+}
+
+fn mark_section_of(
+    block_entity: Entity,
+    links: &Query<&InSection>,
+    mut edits: Query<&mut SectionEdits>,
+) {
+    if let Ok(&InSection(section)) = links.get(block_entity)
+        && let Ok(mut edits) = edits.get_mut(section)
+    {
+        edits.set_if_neq(SectionEdits::Unsaved);
     }
 }
 
@@ -311,8 +344,10 @@ fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin
 mod tests {
     use super::*;
     use bevy_app::App;
+    use bevy_ecs::world::World;
     use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_anvil::StoredTick;
+    use mcrs_minecraft_block_entity::GeneratedBlockEntity;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
@@ -361,6 +396,33 @@ mod tests {
             .insert(SectionEdits::Unsaved);
         app.update();
         assert_eq!(app.world().resource::<Dirty>().0, [section]);
+    }
+
+    #[test]
+    fn a_block_entity_marks_its_section_when_it_comes_changes_or_leaves() {
+        let mut app = App::new();
+        app.add_observer(mark_added_block_entity);
+        app.add_observer(mark_replaced_block_entity);
+        let section = app.world_mut().spawn(SectionEdits::Saved).id();
+        let chest = |seed| {
+            BlockEntity(GeneratedBlockEntity::chest(
+                BlockPos::new(0, 0, 0),
+                "loot".to_owned(),
+                seed,
+            ))
+        };
+        let world = app.world_mut();
+        let take_mark = |world: &mut World| {
+            let marked = *world.get::<SectionEdits>(section).unwrap();
+            world.entity_mut(section).insert(SectionEdits::Saved);
+            marked
+        };
+        let entity = world.spawn((InSection(section), chest(0))).id();
+        assert_eq!(take_mark(world), SectionEdits::Unsaved, "it comes");
+        world.entity_mut(entity).insert(chest(1));
+        assert_eq!(take_mark(world), SectionEdits::Unsaved, "it changes");
+        world.despawn(entity);
+        assert_eq!(take_mark(world), SectionEdits::Unsaved, "it leaves");
     }
 
     #[test]

@@ -90,7 +90,6 @@ impl ColumnRead {
 pub(crate) enum ReadFrom {
     Store,
     Generation,
-    Empty,
 }
 
 pub struct ViewedColumn {
@@ -107,8 +106,13 @@ pub enum Delivery {
 
 pub(crate) struct FetchedColumn {
     pub(crate) column: ColumnPos,
-    pub(crate) from: ReadFrom,
-    pub(crate) found: Option<VersionedChunk<StoredColumn>>,
+    pub(crate) found: Result<VersionedChunk<StoredColumn>, NoColumn>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NoColumn {
+    Abandoned,
+    Refused,
 }
 
 fn air_column(layout: ColumnLayout, biome: u8) -> StoredColumn {
@@ -133,7 +137,8 @@ impl ColumnStoreLink {
         self.generation = Generation::Air { layout, biome };
     }
 
-    fn generates(&self) -> bool {
+    #[must_use]
+    pub fn generates(&self) -> bool {
         self.generation == Generation::World
     }
 
@@ -159,11 +164,10 @@ impl ColumnStoreLink {
         true
     }
 
-    fn read_empty(&mut self, column: ColumnPos) -> Option<VersionedChunk<StoredColumn>> {
+    fn air(&self) -> Option<VersionedChunk<StoredColumn>> {
         let Generation::Air { layout, biome } = self.generation else {
             return None;
         };
-        self.reads.get_mut(&column)?.from = ReadFrom::Empty;
         Some(VersionedChunk {
             version: ChunkVersion::default(),
             chunk: air_column(layout, biome),
@@ -225,7 +229,7 @@ impl ColumnStoreLink {
                 return Some((column, found));
             }
             if !self.read_generated(column) {
-                return Some((column, self.read_empty(column)));
+                return Some((column, self.air()));
             }
         }
         None
@@ -397,8 +401,16 @@ impl ColumnStoreLink {
         }
     }
 
-    pub(crate) fn put_lit(&mut self, column: ColumnPos, chunk: VersionedChunk<StoredColumn>) {
-        self.sent.push(StoreInput::Put { key: column, chunk });
+    pub(crate) fn put_lit(&mut self, column: ColumnPos, version: ChunkVersion, lit: &StoredColumn) {
+        if self.generates() {
+            self.sent.push(StoreInput::Put {
+                key: column,
+                chunk: VersionedChunk {
+                    version,
+                    chunk: lit.clone(),
+                },
+            });
+        }
     }
 
     pub(crate) fn refuse(&mut self, column: ColumnPos, sections: Vec<Entity>) {
@@ -489,14 +501,9 @@ impl ColumnStoreLink {
     pub(crate) fn push_fetched(
         &mut self,
         column: ColumnPos,
-        from: ReadFrom,
-        found: Option<VersionedChunk<StoredColumn>>,
+        found: Result<VersionedChunk<StoredColumn>, NoColumn>,
     ) {
-        self.fetched.push_back(FetchedColumn {
-            column,
-            from,
-            found,
-        });
+        self.fetched.push_back(FetchedColumn { column, found });
     }
 }
 
@@ -571,7 +578,7 @@ mod tests {
 
         link.receive_generated(vec![GenerationAnswer {
             column: columns[0],
-            outcome: GenerationOutcome::Missing,
+            outcome: GenerationOutcome::Abandoned,
         }]);
         assert!(link.next_generated().is_none());
         sent.clear();

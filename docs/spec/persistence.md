@@ -1104,15 +1104,22 @@ generated column when the world generator answers (SAVE-COLUMN-005) and when its
 scheduled ticks leave the simulation queues on every cold path, also when the column is not
 written.
 
-A change to a block entity after its section landed marks the section dirty. A block entity that is
-created in the same tick as the section lands does not mark the section, because the section is
-already new. A save-all request writes each loaded column that this server owns, except a column
-that came back from the data layer unchanged. The two conditions at the start of this rule state
-what a change is.
+A block entity that comes, changes or leaves after its section landed marks the section dirty. The
+block entities that land with the section do not mark it. A plugin that changes the biomes, the
+structures or the record of a loaded column marks a section of that column dirty itself.
+
+A save-all request writes each loaded column that this server owns, except a column that came back
+from the data layer unchanged. Such a column obeys all these conditions:
+
+- each section came from a dirty column or a region file;
+- no section changed since it landed;
+- no scheduled block or fluid tick changed since the column landed.
 
 A dimension with no world generator uses a column of air for each column with no record. This column
-counts as a column that came back from the data layer unchanged, and its light is not written.
-Thus only a change writes it. Reason: a later start with a world generator can then generate it.
+counts as a column that came back from the data layer unchanged. Thus only a change writes it.
+Reason: a later start with a world generator can then generate it. The biome of the column is
+`minecraft:the_void`. When that biome has no id below 256, the biome is the biome with the id 0, and
+the server writes a warning.
 
 Every `6000` host ticks, the dimension writes the loaded columns that have a changed section or
 changed scheduled ticks. The write copies their scheduled ticks and does not take them out of the
@@ -1740,7 +1747,11 @@ structures as the unlit column. Only the light is new. The dirty column follows 
 The light pass runs for an unlit column only when the world loads it or a read gets it. An unlit
 column that nobody loads and nobody reads stays unlit in the data layer.
 
-Results:
+A dimension with no world generator does the light pass, but it does not write the lit column. The
+light at the edge of the saved map comes from columns of air (SAVE-COLUMN-002). After a later start
+with a world generator, that light is wrong.
+
+Results, for a dimension with a world generator:
 
 - A read after the second write gets the lit column and needs no light pass.
 - A column goes through the light pass one time while the data layer keeps its lit column.

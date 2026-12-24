@@ -17,9 +17,10 @@ use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
 use crate::column_production::ColumnProduction;
-use crate::column_store::{ColumnRead, ColumnStoreLink, ReadFrom};
+use crate::column_store::{ColumnRead, ColumnStoreLink, NoColumn, ReadFrom};
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
+use crate::section_edits::SectionEdits;
 use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
 
 #[derive(Component, Clone, Copy, Debug, Default)]
@@ -103,16 +104,15 @@ pub(crate) fn land_stored_columns(
         let Some(read) = store.take_read(column) else {
             continue;
         };
-        let from = read.from;
         store.check_written(column);
         let reads_store = production.reads_store(column);
-        let kept = if let Some(chunk) = found {
+        let answer = if let Some(chunk) = found {
             let (kept, landed) = if !reads_store {
                 (None, Some(chunk.chunk))
             } else if read.sections.is_empty() {
-                (Some(chunk), None)
+                (Some(Ok(chunk)), None)
             } else {
-                (Some(chunk.clone()), Some(chunk.chunk))
+                (Some(Ok(chunk.clone())), Some(chunk.chunk))
             };
             if let Some(stored) = landed {
                 let landing = Landing {
@@ -123,7 +123,7 @@ pub(crate) fn land_stored_columns(
                     facts: &mut pending_facts,
                     column,
                     sections: &read.sections,
-                    from,
+                    from: read.from,
                 };
                 land_column(
                     landing,
@@ -138,10 +138,10 @@ pub(crate) fn land_stored_columns(
             kept
         } else {
             drop_sections(&read, &mut stages);
-            None
+            reads_store.then_some(Err(NoColumn::Abandoned))
         };
-        if reads_store {
-            store.push_fetched(column, from, kept);
+        if let Some(answer) = answer {
+            store.push_fetched(column, answer);
         }
     }
 }
@@ -166,7 +166,7 @@ fn next_read(
                 };
                 return Some((column, Some(chunk)));
             }
-            GenerationOutcome::Missing => return Some((column, None)),
+            GenerationOutcome::Abandoned => return Some((column, None)),
             GenerationOutcome::Failed => refuse_column(store, production, column, stages),
         }
     }
@@ -233,7 +233,7 @@ fn refuse_column(
     store.check_written(column);
     store.refuse(column, read.sections);
     if production.reads_store(column) {
-        store.push_fetched(column, read.from, None);
+        store.push_fetched(column, Err(NoColumn::Refused));
     }
 }
 
@@ -276,7 +276,7 @@ fn land_column(
     let StoredColumn {
         min_section_y,
         sections,
-        block_entities,
+        mut block_entities,
         unknown_block_entities,
         heightmaps,
         structures,
@@ -291,6 +291,7 @@ fn land_column(
     } = stored;
     let mut contents: Vec<Option<StoredSection>> = sections.into_iter().map(Some).collect();
     let mut landed_rows: Vec<i32> = Vec::new();
+    let dim = InDimension(landing.dim);
     for &section in landing.sections {
         if stages.get(section) != Some(SectionStage::Fetching) {
             continue;
@@ -317,19 +318,17 @@ fn land_column(
             stages.set(section, SectionStage::Loading);
             continue;
         }
+        let held =
+            block_entities.extract_if(.., |entry| entry.position().y >> SectionPos::BITS == pos.y);
+        spawn_block_entities(commands.reborrow(), dim, section, held);
         let mut entity = commands.entity(section);
-        entity.try_insert(content.biomes);
+        entity.try_insert((content.biomes, SectionEdits::Saved));
         if landing.from != ReadFrom::Generation {
             entity.try_insert(TakenFromStore);
         }
         stages.set(section, SectionStage::Loaded);
         landed_rows.push(pos.y);
     }
-    let block_entities = block_entities
-        .into_iter()
-        .filter(|entry| landed_rows.contains(&(entry.position().y >> SectionPos::BITS)));
-    let dim = InDimension(landing.dim);
-    spawn_block_entities(commands.reborrow(), dim, block_entities);
     let mut raw_by_row: std::collections::BTreeMap<i32, Vec<_>> = std::collections::BTreeMap::new();
     for entry in unknown_block_entities {
         if let Some(y) = entry.get_int("y") {
