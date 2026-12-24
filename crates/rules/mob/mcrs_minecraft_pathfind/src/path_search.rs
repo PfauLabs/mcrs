@@ -19,6 +19,7 @@ pub struct PathSearch<'e, 'a, 'w, W: CollisionWorld + 'w> {
     reach: u32,
     popped: usize,
     status: SearchStatus,
+    stopped_at_length: bool,
 }
 
 impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
@@ -35,7 +36,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         evaluator.scratch.targets.set(targets);
         let start = evaluator.start();
         let at = evaluator.scratch.node(start)?.position;
-        if !evaluator.region.contains(at) {
+        if !evaluator.region.contains_node(at) {
             return None;
         }
         let scratch = &mut evaluator.scratch;
@@ -52,6 +53,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             reach,
             popped: 0,
             status: SearchStatus::Pending,
+            stopped_at_length: false,
         })
     }
 
@@ -95,6 +97,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             return;
         }
         if targets::distance(at, self.start) >= self.limits.length {
+            self.stopped_at_length = true;
             return;
         }
         let mut neighbours = [None; 8];
@@ -109,7 +112,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             let tentative = cost + distance + node.malus;
             if node.walked < self.limits.length
                 && (node.heap_index.is_none() || tentative < node.g)
-                && self.evaluator.region.contains(node.position)
+                && self.evaluator.region.contains_node(node.position)
             {
                 node.previous = Some(id);
                 node.g = tentative;
@@ -129,7 +132,8 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         let scratch = &self.evaluator.scratch;
         let length = self.limits.length;
         let left_out = |node: &Node| !node.closed && node.walked >= length;
-        if length <= 0.0 || !scratch.open.is_empty() || scratch.nodes.iter().any(left_out) {
+        if self.stopped_at_length || !scratch.open.is_empty() || scratch.nodes.iter().any(left_out)
+        {
             PathStatus::SearchLimit
         } else {
             PathStatus::NoWay

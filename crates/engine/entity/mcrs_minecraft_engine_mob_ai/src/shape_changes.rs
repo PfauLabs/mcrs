@@ -25,6 +25,8 @@ pub(crate) fn collect_shape_changes(
             .filter(|block| shape(block.old_state) != shape(block.new_state))
             .map(|block| block.block_pos),
     );
+    changes.0.sort_unstable_by_key(|at| (at.x, at.y, at.z));
+    changes.0.dedup();
 }
 
 pub(crate) fn shapes_changed(changes: Res<ShapeChanges>) -> bool {

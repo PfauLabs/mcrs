@@ -445,3 +445,49 @@ fn ord_008_a_mob_more_than_a_block_from_its_leg_drops_its_path_and_searches_at_o
         assert_eq!(rig.navigation.progress(), Progress::Running);
     }
 }
+
+#[test]
+fn ord_004_a_recompute_that_waits_does_not_stop_the_comparison_with_the_entity() {
+    let mut rig = Rig::new();
+    let change = [BlockPos::new(10, 0, 0)];
+    rig.order(QUARRY, 1);
+    rig.compare(BlockPos::new(20, 0, 0));
+    rig.accept(Some(&mut with_reach(line(20), 1)));
+    rig.input.tick = 30;
+    rig.navigation
+        .notice_changes(rig.input.position, &change, 30);
+    assert!(rig.compare(BlockPos::new(20, 0, 0)).is_some());
+    rig.accept(Some(&mut with_reach(line(20), 1)));
+    let searched = (31..=60).find(|&tick| {
+        rig.input.tick = tick;
+        rig.navigation
+            .notice_changes(rig.input.position, &change, tick);
+        rig.compare(BlockPos::new(20, 0, 9)).is_some()
+    });
+    assert_eq!(searched, Some(40));
+}
+
+#[test]
+fn ord_007_blocks_that_change_near_the_path_do_not_stretch_the_window() {
+    let mut rig = Rig::new();
+    let target = BlockPos::new(20, 0, 0);
+    let change = [BlockPos::new(10, 0, 0)];
+    rig.order(PathTarget::Block(target), 0);
+    rig.compare(target);
+    rig.accept(Some(&mut line(20)));
+    let stuck = (0..1000).find(|&side| {
+        let tick = rig.input.tick;
+        rig.navigation
+            .notice_changes(rig.input.position, &change, tick);
+        if rig.compare(target).is_some() {
+            let turn = BlockPos::new(20, 0, side % 2);
+            let nodes = (0..20)
+                .map(|x| BlockPos::new(x, 0, 0))
+                .chain([turn, target]);
+            rig.accept(Some(&mut path(nodes)));
+        }
+        rig.step();
+        rig.navigation.progress() == Progress::Stuck
+    });
+    assert_eq!(stuck, Some(100));
+}

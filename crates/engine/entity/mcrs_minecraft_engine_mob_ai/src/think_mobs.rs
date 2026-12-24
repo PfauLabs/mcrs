@@ -22,12 +22,14 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_voxel::BlockPos;
 
@@ -39,7 +41,6 @@ use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::ai_players::Players;
 use crate::path_targets::PathTargets;
-use crate::path_types::PathTypes;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
 use crate::sensed::Senses;
@@ -60,10 +61,10 @@ pub(crate) struct Thinker<A: Send + Sync + 'static> {
 
 #[derive(SystemParam)]
 pub(crate) struct PathParts<'w, 's> {
-    types: Res<'w, PathTypes>,
+    types: Res<'w, PathTypeTable>,
     changes: Res<'w, ShapeChanges>,
     mobs: Option<Res<'w, MobIndex>>,
-    bodies: Query<'w, 's, &'static Body>,
+    bodies: Query<'w, 's, (&'static EntityUuid, &'static Body)>,
     requests: Local<'s, Parallel<Vec<QueuedSearch>>>,
     queue: ResMut<'w, SearchQueue>,
 }
@@ -141,7 +142,7 @@ pub(crate) fn think_mobs<A>(
             mobs: paths.mobs.as_deref(),
             bodies: &paths.bodies,
             blocks: &sections,
-            types: &paths.types.0,
+            types: &paths.types,
         },
         changes: &paths.changes.0,
         requests: &paths.requests,
@@ -169,7 +170,9 @@ where
             steering,
             mut mob_ai,
         } = thinker;
-        let sensed = senses.sensed();
+        let Some(sensed) = senses.sensed() else {
+            return;
+        };
         let step = if takes_step(self.sections, sensed.body.position, held) {
             AiStep::Run {
                 tick_count: u64::from(age.get()).saturating_add(1),

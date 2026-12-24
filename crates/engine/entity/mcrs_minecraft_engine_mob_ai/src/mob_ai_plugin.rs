@@ -36,6 +36,7 @@ use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
@@ -45,7 +46,6 @@ use crate::MobAiState;
 use crate::PathBudget;
 use crate::ai_memory::AiMemory;
 use crate::ai_panic_causes::AiPanicCauses;
-use crate::path_types::PathTypes;
 use crate::path_types::build_path_types;
 use crate::search_paths::search_paths;
 use crate::search_queue::SearchQueue;
@@ -120,7 +120,7 @@ impl Plugin for MobAiSetPlugin {
                 .after(DamageSet::Count)
                 .before(TickSet::Simulate)
                 .run_if(resource_exists::<Baked<Tables>>)
-                .run_if(resource_exists::<PathTypes>)
+                .run_if(resource_exists::<PathTypeTable>)
                 .run_if(tick_runs_normally)
                 .in_set(GameTickSystems),
         )

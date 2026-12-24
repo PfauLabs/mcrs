@@ -32,7 +32,7 @@ const _: () = assert!(size_of::<StateCollision>() == 44);
 impl StateCollision {
     pub const AIR: StateCollision = StateCollision {
         class: ShapeClass::Empty,
-        flags: BlockFlags::empty(),
+        flags: BlockFlags::AIR,
         inside: InsideEffect::None,
         inside_shape: InsideShape::FullCube,
         motion: BlockMotion::DEFAULT,

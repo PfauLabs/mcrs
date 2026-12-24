@@ -2,6 +2,7 @@ use mcrs_minecraft_collision_shape::Axis;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::InsideShape;
 use mcrs_minecraft_collision_shape::ShapeClass;
+use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_voxel::BlockStateId;
 
 use crate::common;
@@ -17,11 +18,16 @@ fn state(name: &str) -> BlockStateId {
 fn the_table_of_the_vanilla_corpus_keeps_the_shapes_and_flags() {
     every_corpus_coordinate_is_on_the_half_pixel_grid();
     every_corpus_state_round_trips();
+    a_position_outside_the_world_reads_as_the_block_air();
     the_tags_and_names_set_their_flags_and_motion();
     rch_007_marks_exactly_the_blocks_with_an_inside_action();
     inp_021_marks_the_states_that_cause_suffocation();
     rch_008_gives_the_inside_shapes_of_the_table();
     scaffolding_gives_the_bottom_slab_only_with_distance_and_bottom();
+}
+
+fn a_position_outside_the_world_reads_as_the_block_air() {
+    assert_eq!(table().state(BlockStateId::AIR), StateCollision::AIR);
 }
 
 fn every_corpus_coordinate_is_on_the_half_pixel_grid() {

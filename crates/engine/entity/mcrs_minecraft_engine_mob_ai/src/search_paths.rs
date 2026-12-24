@@ -33,7 +33,6 @@ use mcrs_minecraft_pathfind::find_path;
 use crate::BlockGoalWorld;
 use crate::PathBudget;
 use crate::ai_memory::AiMemory;
-use crate::path_types::PathTypes;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
 use crate::sensed::Sensed;
@@ -67,7 +66,7 @@ pub(crate) fn search_paths(
     world: WorldView,
     time: Res<GameTime>,
     tables: Res<Baked<Tables>>,
-    types: Res<PathTypes>,
+    types: Res<PathTypeTable>,
     budget: Res<PathBudget>,
     mut queue: ResMut<SearchQueue>,
     mut seekers: Query<Seeker>,
@@ -94,7 +93,7 @@ pub(crate) fn search_paths(
             table: &tables.collision,
         },
         tables: &tables,
-        types: &types.0,
+        types: &types,
     };
     let turns = &*turns;
     seekers
@@ -123,7 +122,9 @@ impl SearchPass<'_> {
             memory,
             steering,
         } = seeker;
-        let sensed = senses.sensed();
+        let Some(sensed) = senses.sensed() else {
+            return;
+        };
         let memory = memory.into_inner();
         if let Some(Some(search)) = turns.get(&mob) {
             let found = self.find(sensed, search, buffers);

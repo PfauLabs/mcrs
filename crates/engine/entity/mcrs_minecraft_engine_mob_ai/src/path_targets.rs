@@ -14,7 +14,7 @@ use crate::sight_blocks::SightBlocks;
 pub(crate) struct PathTargets<'a> {
     pub(crate) players: &'a AiPlayers<'a, 'a, 'a>,
     pub(crate) mobs: Option<&'a MobIndex>,
-    pub(crate) bodies: &'a Query<'a, 'a, &'static Body>,
+    pub(crate) bodies: &'a Query<'a, 'a, (&'static EntityUuid, &'static Body)>,
     pub(crate) blocks: &'a SightBlocks<'a>,
     pub(crate) types: &'a PathTypeTable,
 }
@@ -31,12 +31,15 @@ impl PathTargets<'_> {
     }
 
     fn block_of(&self, key: EntityUuid) -> Option<BlockPos> {
-        let mob = self
-            .mobs
-            .and_then(|mobs| mobs.get(key))
-            .and_then(|mob| self.bodies.get(mob).ok())
-            .map(|body| body.state().position);
-        mob.or_else(|| self.players.position(key))
+        let position = |(_, body): (&EntityUuid, &Body)| body.state().position;
+        let mob = self.mobs.and_then(|mobs| mobs.get(key));
+        mob.and_then(|mob| self.bodies.get(mob).ok())
+            .map(position)
+            .or_else(|| self.players.position(key))
+            .or_else(|| {
+                let mut bodies = self.bodies.iter();
+                bodies.find(|(body_key, _)| **body_key == key).map(position)
+            })
             .map(BlockPos::from)
     }
 }

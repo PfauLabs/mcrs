@@ -42,7 +42,7 @@ pub fn ground_target<W: CollisionWorld>(
             .unwrap_or(high.saturating_add(1));
     }
     while holds(y, StateFlags::SOLID) {
-        y = y.saturating_add(1);
+        y = y.checked_add(1)?;
     }
     Some(at_level(target, y))
 }

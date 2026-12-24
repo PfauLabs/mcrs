@@ -24,6 +24,15 @@ struct HeldOrder {
     window: Option<Window>,
 }
 
+impl HeldOrder {
+    fn due_request(&self, recomputed: u64, tick: u64) -> Option<Request> {
+        self.request.filter(|request| match request.cause {
+            Cause::Order => true,
+            Cause::BlockChange => tick.saturating_sub(recomputed) > RECOMPUTE_PAUSE,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Window {
     start: DVec3,
@@ -141,15 +150,10 @@ impl Navigation {
     #[must_use]
     pub fn target_to_compare(&self, tick: u64) -> Option<PathTarget> {
         let held = self.held.as_ref()?;
-        let due = match held.request.map(|request| request.cause) {
-            Some(Cause::Order) => true,
-            Some(Cause::BlockChange) => tick.saturating_sub(self.recomputed) > RECOMPUTE_PAUSE,
-            None => {
-                matches!(held.order.target, PathTarget::Entity(_))
-                    && (!self.follower.is_running()
-                        || tick.saturating_sub(held.searched) >= COMPARE_PAUSE)
-            }
-        };
+        let due = held.due_request(self.recomputed, tick).is_some()
+            || matches!(held.order.target, PathTarget::Entity(_))
+                && (!self.follower.is_running()
+                    || tick.saturating_sub(held.searched) >= COMPARE_PAUSE);
         due.then_some(held.order.target)
     }
 
@@ -170,7 +174,7 @@ impl Navigation {
         let reuses = |path: &Path| {
             path.status == PathStatus::Reached && path.target == target && path.reach <= reach
         };
-        let since = match held.request {
+        let since = match held.due_request(self.recomputed, tick) {
             Some(request)
                 if request.cause == Cause::Order && self.follower.path().is_some_and(reuses) =>
             {
@@ -191,11 +195,12 @@ impl Navigation {
                 return None;
             }
             None => {
+                let since = held.request.map_or(tick, |request| request.since);
                 held.request = Some(Request {
-                    since: tick,
+                    since,
                     cause: Cause::Order,
                 });
-                tick
+                since
             }
         };
         Some(SearchRequest {
@@ -279,6 +284,7 @@ impl Navigation {
             return false;
         };
         let reach = stuck_reach(mob_speed(held.order.speed_modifier, input.movement_speed));
+        let waits = held.due_request(self.recomputed, input.tick).is_some();
         let window = held.window.get_or_insert(Window {
             start: input.position,
             ticks: 0,
@@ -289,7 +295,7 @@ impl Navigation {
                 start: input.position,
                 ticks: 0,
             };
-        } else if held.request.is_none() {
+        } else if !waits {
             window.ticks = window.ticks.saturating_add(1);
         }
         window.ticks > STUCK_TICKS

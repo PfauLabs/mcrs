@@ -16,6 +16,7 @@ impl PathState {
         flags: StateFlags::AIR,
     };
 }
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 #[derive(Clone, Debug)]
 pub struct PathTypeTable(Vec<PathState>);
 impl PathTypeTable {

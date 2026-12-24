@@ -7330,6 +7330,7 @@ dependencies = [
  "mcrs_minecraft_path",
  "mcrs_minecraft_pathfind",
  "mcrs_minecraft_physics_fixtures",
+ "mcrs_minecraft_pose",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
@@ -10631,6 +10632,7 @@ dependencies = [
 name = "mcrs_minecraft_pathfind"
 version = "0.6.0"
 dependencies = [
+ "bevy_ecs",
  "criterion",
  "glam",
  "mcrs_minecraft_collision_query",

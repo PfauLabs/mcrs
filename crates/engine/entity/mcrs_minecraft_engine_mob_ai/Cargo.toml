@@ -39,7 +39,8 @@ mcrs_minecraft_mob_control.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_path.workspace = true
-mcrs_minecraft_pathfind.workspace = true
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_pathfind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_random = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }

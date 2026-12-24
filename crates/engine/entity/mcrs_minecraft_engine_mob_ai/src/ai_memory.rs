@@ -212,7 +212,9 @@ fn control_input(
     sensed: Sensed<'_>,
     steering: &Steering,
 ) -> Option<ControlInput> {
-    let rotations = *sensed.orientation.filter(|_| sensed.is_alive())?;
+    if !sensed.is_alive() {
+        return None;
+    }
     let position = sensed.body.position;
     let feet = BlockPos::from(position);
     let marks = [
@@ -222,7 +224,7 @@ fn control_input(
     Some(ControlInput {
         tick,
         position,
-        rotations,
+        rotations: *sensed.orientation,
         body: BodyData {
             width: sensed.size.width,
             eye_height: sensed.size.eye_height,

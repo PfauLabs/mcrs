@@ -6,15 +6,24 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::PathBudget;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
+use mcrs_minecraft_engine_tick::PaceEdit;
+use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::PathCost;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -353,4 +362,99 @@ fn rcp_001_only_a_new_change_of_a_shape_makes_the_mob_search_again() {
             "water has no collision shape: {visited:?}"
         );
     }
+}
+
+#[test]
+fn typ_004_a_mob_of_twice_the_size_does_not_plan_a_way_through_a_gap_of_one_block() {
+    for (scale, end) in [
+        (1.0, Progress::Arrived),
+        (2.0, Progress::Unreachable(PathFailure::NoWay)),
+    ] {
+        let mut errands = Errands::new(1);
+        let stone = errands.blocks.stone;
+        errands.fill([-3, 0, -3], [4, 2, 3], stone).unwrap();
+        errands
+            .fill([-2, 0, -2], [3, 2, 2], BlockStateId::AIR)
+            .unwrap();
+        errands
+            .fill([4, 0, 0], [4, 2, 0], BlockStateId::AIR)
+            .unwrap();
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.set_attribute(pig, Attribute::Scale, scale);
+        errands.steps(4);
+        errands.order(pig, Errands::to([8, 0, 0]), 1);
+        assert_eq!(heard_end(&mut errands, pig), end, "scale {scale}");
+    }
+}
+
+#[test]
+fn ord_002_a_mob_walks_to_a_dropped_item() {
+    let mut errands = Errands::new(1);
+    let item = errands.scene.spawn(
+        EntityId(2),
+        EntityUuid::from_u128(2),
+        BodyStart::new(BodyState {
+            position: Errands::block([8, 0, 0]).bottom_centre(),
+            ..BodyState::default()
+        }),
+        EntityType::Item,
+    );
+    errands
+        .scene
+        .app
+        .world_mut()
+        .entity_mut(item)
+        .remove::<Mob>();
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.order(pig, PathTarget::Entity(EntityUuid::from_u128(2)), 1);
+    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+}
+
+#[test]
+fn ord_006_a_mob_that_cannot_turn_takes_no_place_in_the_budget() {
+    let mut errands = Errands::new(1);
+    errands
+        .scene
+        .app
+        .insert_resource(PathBudget { nodes_per_tick: 1 });
+    let rigid = errands.pig(1, [0, 0, 6]);
+    let pig = errands.pig(2, [0, 0, 0]);
+    errands.steps(4);
+    errands
+        .scene
+        .app
+        .world_mut()
+        .entity_mut(rigid)
+        .remove::<Orientation>();
+    errands.order(rigid, Errands::to([6, 0, 6]), 0);
+    errands.order(pig, Errands::to([6, 0, 0]), 0);
+    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+}
+
+fn set_pace(errands: &mut Errands, edit: PaceEdit) {
+    let mut pace = TickPace::new(20);
+    pace.edit(edit);
+    pace.begin_tick();
+    errands.scene.app.insert_resource(pace.state());
+}
+
+#[test]
+fn rcp_003_a_block_placed_while_the_ticks_are_frozen_changes_the_path_after_the_freeze() {
+    let mut errands = Errands::new(1);
+    let stone = errands.blocks.stone;
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(30);
+    order_with_length(&mut errands, pig, Errands::to([14, 0, 0]), 48);
+    errands.steps(6);
+    set_pace(&mut errands, PaceEdit::Freeze);
+    errands.steps(3);
+    errands.fill([7, 0, -4], [7, 1, 4], stone).unwrap();
+    errands.steps(3);
+    set_pace(&mut errands, PaceEdit::Unfreeze);
+    let visited = errands.run_until_the_order_ends(pig, 400);
+    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+    assert!(
+        visited.iter().all(|at| at.x != 6 || at.z != 0),
+        "the pig turns before it comes to the wall: {visited:?}"
+    );
 }
