@@ -30,8 +30,7 @@ use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_volume::BlockVolume;
 use smallvec::SmallVec;
 
-use crate::hit::{ProjectileOwner, Struck};
-use crate::launch::LaunchedBy;
+use crate::hit::Struck;
 use crate::projectile::{Landing, Launcher, Progress, Projectile};
 use crate::settle::{Flown, FoundHit, Stop};
 
@@ -50,7 +49,6 @@ pub(crate) struct Flying {
     orientation: &'static mut Orientation,
     age: &'static mut Age,
     outcome: &'static mut StepOutcome,
-    launched_by: Option<&'static LaunchedBy>,
 }
 
 #[derive(SystemParam)]
@@ -138,7 +136,8 @@ impl FlyingItem<'_, '_> {
         let from = body.position;
         let velocity = projectile.velocity_to_fly(body.velocity)?;
         let redirected = projectile.progress != Progress::Flying || velocity != projectile.velocity;
-        let step = projectile.flight.step(velocity, projectile.medium());
+        let medium = projectile.medium();
+        let step = projectile.flight.step(velocity, medium);
         let family = projectile.flight.family;
         if family == ProjectileFamily::Arrow
             && let Some(PathStop::Block(hit)) = path_stop(world, table, from, from)
@@ -146,6 +145,7 @@ impl FlyingItem<'_, '_> {
             let landing = Landing {
                 position: from,
                 velocity: DVec3::ZERO,
+                progress: Progress::Stopped(medium),
                 in_water: projectile.in_water,
                 left_owner: projectile.left_owner,
             };
@@ -171,24 +171,26 @@ impl FlyingItem<'_, '_> {
         let left_owner = projectile.left_owner
             || (family == ProjectileFamily::Arrow
                 && bodies.is_clear_of(launcher, bounds(from), step.at_hit));
-        let land = |position, velocity| Landing {
+        let land = |position, velocity, progress| Landing {
             position,
             velocity,
+            progress,
             in_water: in_water(&bounds(position)),
             left_owner: left_owner
                 || (family == ProjectileFamily::Thrown
                     && bodies.is_clear_of(launcher, bounds(position), velocity)),
         };
+        let stopped = |position| land(position, DVec3::ZERO, Progress::Stopped(medium));
         let end = match stop {
             None => Stop {
                 struck: None,
                 point: to,
-                landing: land(to, step.after),
+                landing: land(to, step.after, Progress::Flying),
             },
             Some(PathStop::Unloaded(point)) => Stop {
                 struck: None,
                 point,
-                landing: land(point, velocity),
+                landing: land(point, velocity, Progress::Flying),
             },
             Some(PathStop::Block(hit)) => {
                 let back = match family {
@@ -198,7 +200,7 @@ impl FlyingItem<'_, '_> {
                 Stop {
                     struck: Some(struck_block(&hit, step.displacement)),
                     point: hit.point,
-                    landing: land(hit.point - back, DVec3::ZERO),
+                    landing: stopped(hit.point - back),
                 }
             }
         };
@@ -219,7 +221,7 @@ impl FlyingItem<'_, '_> {
             .map(|Candidate { target, point, .. }| Stop {
                 struck: Some(Struck::Entity(target)),
                 point,
-                landing: land(point, DVec3::ZERO),
+                landing: stopped(point),
             });
         Some(Course {
             stops: stops.chain([end]).collect(),
@@ -233,7 +235,7 @@ impl FlyingItem<'_, '_> {
         let Some(&first) = course.stops.first() else {
             return;
         };
-        self.projectile.land(first.landing, first.progress());
+        self.projectile.land(first.landing);
         if course.turns {
             let next = turned(self.orientation.state(), course.at_hit);
             *self.orientation.step() = next;
@@ -249,16 +251,11 @@ impl FlyingItem<'_, '_> {
         if first.struck.is_none() {
             return;
         }
-        let owner = self.projectile.launcher.map(|launcher| ProjectileOwner {
-            entity: self.launched_by.map(|by| by.0),
-            key: launcher.key,
-            player: launcher.player,
-        });
         let hit = FoundHit {
             entity: self.entity,
             key: *self.key,
-            owner,
             velocity: course.at_hit,
+            redirected: course.redirected,
             stops: course.stops,
         };
         flown.found.scope(|list| list.push(hit));

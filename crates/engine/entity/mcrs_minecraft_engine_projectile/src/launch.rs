@@ -88,12 +88,11 @@ type OwnerParts = (
 
 pub(crate) fn show_launched(
     inserted: On<Insert<(Projectile, LaunchedBy)>>,
-    mut launched: Query<(&mut Projectile, Option<&LaunchedBy>, Has<Weightless>)>,
+    mut launched: Query<(&mut Projectile, Option<&LaunchedBy>, Option<&Weightless>)>,
     owners: Query<OwnerParts>,
     mut commands: Commands,
 ) {
-    let Ok((mut projectile, launched_by, was_weightless)) = launched.get_mut(inserted.entity)
-    else {
+    let Ok((mut projectile, launched_by, shown)) = launched.get_mut(inserted.entity) else {
         return;
     };
     let owner = launched_by.and_then(|by| owners.get(by.0).ok());
@@ -105,8 +104,8 @@ pub(crate) fn show_launched(
     entity.try_insert(Appearance {
         look: SpawnLook::Custom { data },
     });
-    let weightless = projectile.flight.gravity == 0.0;
-    if weightless != was_weightless {
-        entity.try_insert(Weightless(weightless));
+    let weightless = Weightless(projectile.flight.gravity == 0.0);
+    if weightless != shown.copied().unwrap_or_default() {
+        entity.try_insert(weightless);
     }
 }

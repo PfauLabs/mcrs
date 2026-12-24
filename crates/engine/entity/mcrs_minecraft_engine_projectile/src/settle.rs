@@ -6,14 +6,15 @@ use bevy_utils::Parallel;
 use glam::DVec3;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_entity_motion_state::{Movers, StepOutcome};
 use mcrs_minecraft_entity_key::EntityUuid;
 use smallvec::SmallVec;
 
 use crate::hit::{
     HitState, ProjectileHit, ProjectileHitCheck, ProjectileHitClaim, ProjectileOwner, Struck,
 };
-use crate::projectile::{Landing, Progress, Projectile};
+use crate::launch::LaunchedBy;
+use crate::projectile::{Landing, Projectile};
 
 #[derive(Resource, Default)]
 pub(crate) struct Flown {
@@ -27,8 +28,8 @@ pub(crate) struct Flown {
 pub(crate) struct FoundHit {
     pub(crate) entity: Entity,
     pub(crate) key: EntityUuid,
-    pub(crate) owner: Option<ProjectileOwner>,
     pub(crate) velocity: DVec3,
+    pub(crate) redirected: bool,
     pub(crate) stops: SmallVec<[Stop; 2]>,
 }
 
@@ -37,16 +38,6 @@ pub(crate) struct Stop {
     pub(crate) struck: Option<Struck>,
     pub(crate) point: DVec3,
     pub(crate) landing: Landing,
-}
-
-impl Stop {
-    pub(crate) const fn progress(&self) -> Progress {
-        if self.struck.is_some() {
-            Progress::Stopped
-        } else {
-            Progress::Flying
-        }
-    }
 }
 
 pub(crate) fn settle_flight(
@@ -90,34 +81,44 @@ pub(crate) fn hold_velocities(
 fn report_hit(world: &mut World, found: &FoundHit) {
     let mut here = true;
     for stop in &found.stops {
-        if !here && !move_on(world, found.entity, stop) {
-            return;
+        if !here {
+            move_on(world, found, stop);
         }
         here = false;
-        let Some(struck) = stop.struck else {
+        let Some(hit) = hit_at(world, found, stop) else {
             return;
         };
-        let hit = ProjectileHit {
-            entity: found.entity,
-            owner: found.owner,
-            struck,
-            point: stop.point,
-            velocity: found.velocity,
-            state: HitState::Open,
-        };
-        if let Struck::Entity(target) = struck
+        if let Struck::Entity(target) = hit.struck
             && !strikes(world, &hit, target)
         {
             continue;
         }
+        if world.get_entity(found.entity).is_err() {
+            return;
+        }
         let mut claim = ProjectileHitClaim::new(hit);
         world.trigger_ref(&mut claim);
+        world.trigger(*claim.hit());
         world.flush();
-        if world.get_entity(found.entity).is_ok() {
-            world.trigger(*claim.hit());
-        }
         return;
     }
+}
+
+fn hit_at(world: &World, found: &FoundHit, stop: &Stop) -> Option<ProjectileHit> {
+    let projectile = world.get::<Projectile>(found.entity)?;
+    let owner = projectile.launcher.map(|launcher| ProjectileOwner {
+        entity: world.get::<LaunchedBy>(found.entity).map(|by| by.0),
+        key: launcher.key,
+        player: launcher.player,
+    });
+    Some(ProjectileHit {
+        entity: found.entity,
+        owner,
+        struck: stop.struck?,
+        point: stop.point,
+        velocity: found.velocity,
+        state: HitState::Open,
+    })
 }
 
 fn strikes(world: &mut World, hit: &ProjectileHit, target: HitTarget) -> bool {
@@ -130,22 +131,24 @@ fn strikes(world: &mut World, hit: &ProjectileHit, target: HitTarget) -> bool {
     let mut check = ProjectileHitCheck::new(*hit);
     world.trigger_ref(&mut check);
     world.flush();
-    !check.is_denied()
+    !check.is_denied() && world.get_entity(target.entity).is_ok()
 }
 
-fn move_on(world: &mut World, entity: Entity, stop: &Stop) -> bool {
-    let Ok(mut flying) = world.get_entity_mut(entity) else {
-        return false;
+fn move_on(world: &mut World, found: &FoundHit, stop: &Stop) {
+    let Ok(mut flying) = world.get_entity_mut(found.entity) else {
+        return;
     };
     if let Some(mut projectile) = flying.get_mut::<Projectile>() {
-        projectile.land(stop.landing, stop.progress());
+        projectile.land(stop.landing);
     }
     if let Some(mut body) = flying.get_mut::<Body>() {
         let body = body.step();
         body.position = stop.landing.position;
         body.velocity = stop.landing.velocity;
     }
-    true
+    if let Some(mut outcome) = flying.get_mut::<StepOutcome>() {
+        outcome.kernel.bounced = stop.struck.is_some() || found.redirected;
+    }
 }
 
 fn remove_spent(world: &mut World, entity: Entity) {

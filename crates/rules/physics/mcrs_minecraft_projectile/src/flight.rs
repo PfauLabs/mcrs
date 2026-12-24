@@ -63,14 +63,17 @@ impl Flight {
             Medium::Water => self.water_drag,
         });
         match self.family {
-            ProjectileFamily::Arrow => FlightStep {
-                displacement: velocity,
-                at_hit: match medium {
-                    Medium::Air => velocity,
-                    Medium::Water => velocity * drag,
-                },
-                after: velocity * drag - fall,
-            },
+            ProjectileFamily::Arrow => {
+                let slowed = (velocity * drag).clamp_length_max(Self::MAX_SPEED);
+                FlightStep {
+                    displacement: velocity,
+                    at_hit: match medium {
+                        Medium::Air => velocity,
+                        Medium::Water => slowed,
+                    },
+                    after: (slowed - fall).clamp_length_max(Self::MAX_SPEED),
+                }
+            }
             ProjectileFamily::Thrown => {
                 let velocity = ((velocity - fall) * drag).clamp_length_max(Self::MAX_SPEED);
                 FlightStep {

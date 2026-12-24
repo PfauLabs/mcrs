@@ -75,6 +75,21 @@ fn prj_lib_005_a_step_is_not_longer_than_the_limit() {
     };
     let step = falling.step(DVec3::NEG_Y * Flight::MAX_SPEED, Medium::Air);
     assert_eq!(step.displacement, DVec3::NEG_Y * Flight::MAX_SPEED);
+    for flight in [Flight::ARROW, Flight::THROWN] {
+        let flight = Flight {
+            gravity: Flight::MAX_SPEED,
+            air_drag: f32::MAX,
+            water_drag: f32::MIN,
+            ..flight
+        };
+        for medium in [Medium::Air, Medium::Water] {
+            let step = flight.step(DVec3::new(10.0, 0.0, 10.0), medium);
+            for velocity in [step.displacement, step.at_hit, step.after] {
+                let longest = Flight::MAX_SPEED * (1.0 + f64::EPSILON * 4.0);
+                assert!(velocity.length() <= longest, "{medium:?}: {step:?}");
+            }
+        }
+    }
 }
 
 #[test]

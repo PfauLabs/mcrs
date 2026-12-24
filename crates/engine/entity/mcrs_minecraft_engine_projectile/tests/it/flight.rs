@@ -54,23 +54,40 @@ enum OnHit {
     RemoveTarget,
     Turn,
     Keep,
+    Deflect,
+    Hurl,
+    ClaimAndRemove,
+    RemoveShots,
+    RemoveOwner,
+    RemoveShotInCheck,
+    RemoveTargetInCheck,
 }
 
 fn deny(
     mut check: On<ProjectileHitCheck>,
+    on_hit: Res<OnHit>,
     spared: Query<(), With<Spared>>,
     mut asked: ResMut<Asked>,
+    mut commands: Commands,
 ) {
     asked.0 += 1;
+    match (*on_hit, target_of(check.hit())) {
+        (OnHit::RemoveShotInCheck, _) => commands.entity(check.hit().entity).despawn(),
+        (OnHit::RemoveTargetInCheck, Some(target)) => commands.entity(target).despawn(),
+        _ => {}
+    }
     if target_of(check.hit()).is_some_and(|target| spared.contains(target)) {
         check.event_mut().deny();
     }
 }
 
-fn claim(mut claim: On<ProjectileHitClaim>, on_hit: Res<OnHit>) {
-    if *on_hit == OnHit::Claim {
+fn claim(mut claim: On<ProjectileHitClaim>, on_hit: Res<OnHit>, mut commands: Commands) {
+    if matches!(*on_hit, OnHit::Claim | OnHit::ClaimAndRemove) {
         assert!(claim.event_mut().claim(), "the first claim succeeds");
         assert!(!claim.event_mut().claim(), "the second claim fails");
+    }
+    if *on_hit == OnHit::ClaimAndRemove {
+        commands.entity(claim.hit().entity).despawn();
     }
 }
 
@@ -90,6 +107,25 @@ fn record(
             .resume(hit.velocity),
         (OnHit::RemoveTarget, Some(target)) => commands.entity(target).despawn(),
         (OnHit::Keep, _) => projectiles.get_mut(hit.entity).unwrap().live_for(20),
+        (OnHit::Deflect, _) => projectiles
+            .get_mut(hit.entity)
+            .unwrap()
+            .deflect(hit.velocity.normalize() * -1.0),
+        (OnHit::Hurl, _) => {
+            let mut projectile = projectiles.get_mut(hit.entity).unwrap();
+            projectile.resume(hit.velocity);
+            let write = BodyWrite::Velocity(DVec3::Z * 500.0);
+            bodies.write(BodyRequest::new(hit.entity, write));
+        }
+        (OnHit::RemoveShots, _) => {
+            let owner = hit.owner.and_then(|owner| owner.entity).unwrap();
+            commands.entity(owner).despawn_related::<Launched>();
+        }
+        (OnHit::RemoveOwner, _) => {
+            if let Some(owner) = hit.owner.and_then(|owner| owner.entity) {
+                commands.entity(owner).despawn();
+            }
+        }
         (OnHit::Turn, _) => {
             let write = BodyWrite::Velocity(DVec3::Y);
             bodies.write(BodyRequest::new(hit.entity, write));
@@ -191,7 +227,8 @@ impl Range {
         events
             .filter_map(|event| match event.event {
                 EntityEvent::Spawn(ReplicationData::Mob(report))
-                | EntityEvent::Move(ReplicationData::Mob(report)) => Some(report),
+                | EntityEvent::Move(ReplicationData::Mob(report))
+                | EntityEvent::Data(ReplicationData::Mob(report)) => Some(report),
                 _ => None,
             })
             .collect()
@@ -401,6 +438,38 @@ fn prj_lib_002_a_claimed_hit_stops_the_projectile_once_until_its_lifetime_ends()
     assert!(world.get::<Projectile>(arrow).unwrap().is_stopped());
     assert_eq!(range.hits_after(1), []);
     assert!(range.app().world().get_entity(arrow).is_err());
+}
+
+#[test]
+fn prj_lib_002_a_claimer_that_removes_the_projectile_leaves_the_report_to_others() {
+    let mut range = Range::new();
+    range.on_hit(OnHit::ClaimAndRemove);
+    let pig = range.pig(4.0);
+    range.scene.step();
+    let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 6.0), None);
+    let hits = range.hits_after(1);
+    let reported: Vec<_> = hits
+        .iter()
+        .map(|hit| (hit.entity, target_of(hit), hit.state()))
+        .collect();
+    assert_eq!(reported, [(arrow, Some(pig), HitState::Claimed)]);
+    assert!(range.app().world().get_entity(arrow).is_err());
+}
+
+#[test]
+fn prj_lib_002_a_check_that_removes_a_side_of_the_hit_ends_it() {
+    for on_hit in [OnHit::RemoveShotInCheck, OnHit::RemoveTargetInCheck] {
+        let mut range = Range::new();
+        range.on_hit(on_hit);
+        range.pig(4.0);
+        range.scene.step();
+        let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 6.0), None);
+        assert_eq!(range.hits_after(1), [], "{on_hit:?}");
+        let end = range.app().world().get::<Body>(arrow);
+        let end = end.map(|body| body.state().position);
+        let flies_on = on_hit == OnHit::RemoveTargetInCheck;
+        assert_eq!(end, flies_on.then_some(HEIGHT + DVec3::X * 6.0));
+    }
 }
 
 #[test]
@@ -787,6 +856,54 @@ fn prj_lib_008_the_hits_of_a_tick_apply_by_key_and_skip_a_removed_target() {
 }
 
 #[test]
+fn prj_lib_008_an_earlier_hit_can_remove_the_later_projectile_or_its_owner() {
+    for (on_hit, owners) in [
+        (OnHit::RemoveShots, vec![true]),
+        (OnHit::RemoveOwner, vec![true, false]),
+    ] {
+        let mut range = Range::new();
+        range.on_hit(on_hit);
+        let owner = range.pig(-6.0);
+        range.pig(4.0);
+        range.scene.step();
+        let launch = Launch::new(straight(), HEIGHT, DVec3::X * 6.0);
+        for key in [8, 9] {
+            range.launch_as(key, launch, Some(owner));
+        }
+        let hits = range.hits_after(1);
+        let named = |hit: &ProjectileHit| hit.owner.is_some_and(|owner| owner.entity.is_some());
+        assert_eq!(hits.iter().map(named).collect::<Vec<_>>(), owners);
+        let asked = range.app().world().resource::<Asked>().0;
+        assert_eq!(asked, owners.len(), "{on_hit:?}");
+    }
+}
+
+#[test]
+fn prj_lib_005_the_viewers_get_no_velocity_above_the_limit() {
+    let mut range = Range::new();
+    range.on_hit(OnHit::Hurl);
+    range.pig(4.0);
+    range.scene.step();
+    let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 6.0), None);
+    assert_eq!(range.hits_after(1).len(), 1);
+    assert_eq!(range.body(arrow).velocity, DVec3::Z * Flight::MAX_SPEED);
+}
+
+#[test]
+fn prj_lib_009_a_denied_hit_sends_no_new_velocity() {
+    let mut range = Range::new();
+    let friend = range.pig(4.0);
+    range.app().world_mut().entity_mut(friend).insert(Spared);
+    range.scene.step();
+    range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 0.5), None);
+    let _ = range.step_and_count_forced_moves();
+    for _ in 0..12 {
+        assert_eq!(range.step_and_count_forced_moves(), 0);
+    }
+    assert_eq!(range.app().world().resource::<Asked>().0, 1);
+}
+
+#[test]
 fn prj_lib_009_a_new_velocity_reaches_the_viewers_in_the_next_tick() {
     let mut range = Range::new();
     let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 0.5), None);
@@ -905,6 +1022,49 @@ fn prj_flt_001_water_slows_an_arrow_from_the_tick_after_it_enters() {
 }
 
 #[test]
+fn prj_flt_001_a_bounce_uses_the_water_state_of_the_tick_of_the_hit() {
+    let blocks = &test_corpus().0;
+    let water = blocks.default_state_of(Block::Water.id());
+    let drag = f64::from(Flight::ARROW.air_drag);
+    for (name, from, velocity, target, flights, bounced) in [
+        ("from air into water", 19.0, -6.0, 14.0, 1, drag),
+        ("from water into air", 2.0, 11.0, 18.0, 2, -1.0),
+    ] {
+        let table = collision_table(blocks, block_tags().unwrap());
+        let mut scene = TestScene::empty(Tables::new(table));
+        scene.app.insert_resource(blocks.clone());
+        for y in -1..=1 {
+            for x in -1..=2 {
+                for z in -1..=0 {
+                    let block = if x < 1 { water } else { BlockStateId::AIR };
+                    scene.load_section(SectionPos::new(x, y, z), block);
+                }
+            }
+        }
+        let mut range = Range::in_scene(scene);
+        range.on_hit(OnHit::Deflect);
+        range.pig(target);
+        range.scene.step();
+        let launch = Launch::new(
+            Flight {
+                gravity: 0.0,
+                ..Flight::ARROW
+            },
+            HEIGHT.with_x(from),
+            DVec3::X * velocity,
+        );
+        let arrow = range.launch(launch, None);
+        let hits = range.hits_after(flights);
+        let [hit] = hits[..] else {
+            panic!("{name}: {hits:?}");
+        };
+        range.scene.step();
+        let moved = range.body(arrow).position - hit.point;
+        assert!((moved.x - bounced).abs() < 1.0E-6, "{name}: {moved}");
+    }
+}
+
+#[test]
 fn prj_flt_006_the_rotation_turns_to_a_new_velocity_by_a_fifth() {
     let mut range = Range::new();
     let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X), None);
@@ -975,6 +1135,40 @@ fn prj_net_001_the_viewers_get_the_spawn_with_the_owner_and_the_stop() {
         assert_eq!(spawns, [(EntityType::Arrow, look, entries)]);
         assert_eq!(stops, 1);
     }
+}
+
+#[test]
+fn prj_lib_001_each_new_launch_of_an_entity_shows_its_own_gravity() {
+    let mut range = Range::new();
+    let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::ZERO), None);
+    let mut shown = Vec::new();
+    for gravity in [0.0, 0.01, 0.0] {
+        let flight = Flight {
+            gravity,
+            ..straight()
+        };
+        let body = projectile_body(
+            EntityUuid::from_u128(1 << 64),
+            Launch::new(flight, HEIGHT, DVec3::ZERO),
+        );
+        let world = range.app().world_mut();
+        world.entity_mut(arrow).insert(body.unwrap());
+        range.scene.step();
+        for report in range.reports() {
+            let entries = match report {
+                MobReport::Spawn(spawn) => spawn.entries,
+                MobReport::Entries(entries) => entries,
+                _ => continue,
+            };
+            shown.extend(entries.into_iter().filter_map(|shown| {
+                match (shown.entry.index, shown.entry.value) {
+                    (5, MetaDataValue::Boolean(weightless)) => Some(weightless),
+                    _ => None,
+                }
+            }));
+        }
+    }
+    assert_eq!(shown, [true, false, true]);
 }
 
 #[test]

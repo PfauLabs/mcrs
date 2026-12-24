@@ -26,6 +26,7 @@ pub(crate) struct Launcher {
 pub(crate) struct Landing {
     pub(crate) position: DVec3,
     pub(crate) velocity: DVec3,
+    pub(crate) progress: Progress,
     pub(crate) in_water: bool,
     pub(crate) left_owner: bool,
 }
@@ -33,7 +34,7 @@ pub(crate) struct Landing {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Progress {
     Flying,
-    Stopped,
+    Stopped(Medium),
     Resumed(DVec3),
 }
 
@@ -51,8 +52,8 @@ impl Projectile {
         }
     }
 
-    pub(crate) const fn land(&mut self, landing: Landing, progress: Progress) {
-        self.progress = progress;
+    pub(crate) const fn land(&mut self, landing: Landing) {
+        self.progress = landing.progress;
         self.velocity = landing.velocity;
         self.in_water = landing.in_water;
         self.left_owner = landing.left_owner;
@@ -73,7 +74,7 @@ impl Projectile {
     pub(crate) fn velocity_to_fly(&self, body: DVec3) -> Option<DVec3> {
         let written = body != self.velocity && body.is_finite();
         let velocity = match self.progress {
-            Progress::Stopped => return None,
+            Progress::Stopped(_) => return None,
             Progress::Flying | Progress::Resumed(_) if written => body,
             Progress::Flying => self.velocity,
             Progress::Resumed(velocity) => velocity,
@@ -85,13 +86,13 @@ impl Projectile {
         if self.is_stopped() || !body.is_finite() {
             self.velocity
         } else {
-            body
+            body.clamp_length_max(Flight::MAX_SPEED)
         }
     }
 
     #[must_use]
     pub const fn is_stopped(&self) -> bool {
-        matches!(self.progress, Progress::Stopped)
+        matches!(self.progress, Progress::Stopped(_))
     }
 
     pub fn resume(&mut self, velocity: DVec3) {
@@ -101,7 +102,9 @@ impl Projectile {
     }
 
     pub fn deflect(&mut self, velocity: DVec3) {
-        self.resume(self.flight.after_hit(velocity, self.medium()));
+        if let Progress::Stopped(medium) = self.progress {
+            self.resume(self.flight.after_hit(velocity, medium));
+        }
     }
 
     pub const fn live_for(&mut self, ticks: u32) {
