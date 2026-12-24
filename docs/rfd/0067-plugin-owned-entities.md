@@ -11,6 +11,7 @@ issue #1416.
 
 The maintainer decided two points: each value of an entity is one component, and `EntityTypeData`
 goes away. The other choices are proposals of the author, and the maintainer accepted the direction.
+A later pull request extends the table of section 2 to the entities that move (section "Status").
 
 ## Terms
 
@@ -188,14 +189,13 @@ app.entity_data(&[EntityType::TextDisplay])
 - `restart` is an `entry` that goes out on each insert, also with an equal value. Entry 8 of a
   display needs this, because each arrival starts a transition (SED-NET-002).
 
-**Open: the entities that move.** This part, up to the custom name, waits for the decision of the
-maintainer (section "Status"). The system reads each entity that has a network id and a published tile: a still body, a
-mob, an item and a falling block. Without this, the name of a mob is a component that reaches no
-viewer. A moving entity also has values that the engine sends: the health, the pose and the looks of
-a mob, the stack of an item, the start of a falling block. The codec keeps them apart from the
-components of the table, and one index goes out once. The value of a row wins over the value of the
-engine with the same index, also when it is the default. After the `remove` of the last component of
-the row, the value of the engine goes out again.
+**The entities that move use the same table.** The system reads each entity that has a network id
+and a published tile: a still body, a mob, an item and a falling block. Without this, the name of a
+mob is a component that reaches no viewer. A moving entity also has values that the engine sends:
+the health, the pose and the looks of a mob, the stack of an item, the start of a falling block. The
+codec keeps them apart from the components of the table, and one index goes out once. The value of a
+row wins over the value of the engine with the same index, also when it is the default. After the
+`remove` of the last component of the row, the value of the engine goes out again.
 
 A flag component of a `bits` row owns its bits and not the byte. One plugin can insert `Glowing` and
 another one `Invisible`, and a `remove` of the first one leaves the bit of the second one. The other
@@ -397,6 +397,9 @@ second and removes the entity after some time.
   wire-ready entries of each subject. The table of this RFD can replace that component. The
   determination of RFD 57 must settle it.
 - A plugin needs the reason of a spawn or of a removal, and the marker of the owner is not enough.
+- A plugin needs one bit of a byte that the engine also fills, such as "no AI" of a mob, or the
+  flags of a player when the table serves players. The codec then has to merge the value of the row with
+  the value of the engine by bit. Today the value of the row replaces it.
 
 ## Objections
 
@@ -426,6 +429,7 @@ the text. These objections remain:
 
 ## Status
 
-2026-12-24: the part "Open: the entities that move" of section 2 is a proposal. The maintainer
-accepted this RFD without it: the table served still bodies only. The decision is open. If the answer
-is no, the queries of the table take `With<Still>` again, and a mob keeps an empty list of entries.
+2026-12-24: pull request #1522 extends this RFD to the entities that move. The published text gave the
+table of section 2 to still bodies only, so a `CustomName` or a `Glowing` on a mob reached no viewer. The
+table now serves a mob, an item and a falling block too. The merge of that pull request accepts the
+extension.
