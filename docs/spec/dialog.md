@@ -362,9 +362,28 @@ Provenance: source_suggested. Kind: semantic. Confidence: medium.
 
 - **Behavior:** the element shows the text, wrapped (DLG-SCR-010).
 - **Edge cases:** where a `plain_message` is the description of an `item` element, a bare text
-  is also accepted. It is a `plain_message` with that text and the width 200.
+  is also accepted. It is a `plain_message` with that text and the width 200. An element of the
+  body does not accept a bare text.
+- **Selection of the form:** the reader of a description applies these steps:
+  1. When the value is a valid `plain_message` object, the reader takes it. The object needs a valid
+     `contents` and, when `width` is present, a valid `width`. The reader ignores each other field.
+  2. Else the reader reads the whole value as a text (`text-component.md`). The text ignores
+     `contents` and `width` (TXT-SAV-006).
+  3. When the value is also not a valid text, the load fails.
 
-Provenance: source_suggested. Kind: semantic. Confidence: medium. Experiment: DLG-EXP-001.
+| Description | Result |
+|-------------|--------|
+| `"a"`, `["a","b"]`, `{"text":"a"}` | the text, width 200 |
+| `{"contents":"b"}` | the text `b`, width 200 |
+| `{"text":"a","contents":"b"}` | the text `b`, width 200; the reader ignores `text` |
+| `{"text":"a","contents":5}`, `{"text":"a","contents":null}` | the text `a`, width 200 |
+| `{"text":"a","width":100}` | the text `a`, width 200 |
+| `{"text":"a","contents":"b","width":0}` | the text `a`, width 200 |
+| `{"contents":"b","width":0}` | a load error |
+
+Provenance: source_suggested. Kind: semantic. Confidence: medium. Experiment: DLG-EXP-001, and
+decode each description of the table with the dialog decoder of the game. No capture of that decode
+is committed yet.
 
 ### DLG-BODY-002: Element `item`
 

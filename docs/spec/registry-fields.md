@@ -240,7 +240,12 @@ Reason: a decode and an evaluation must not exhaust the stack of the thread. The
 - **Behavior:**
   - In an optional field, `null` has the same result as an absent field. The field takes its default, or no value when it has no default. The server does not write the field (REG-FLD-003).
   - In a required field, `null` fails the decode, as an absent field does. The fault is a fault of the load (REG-ERR-001).
-  - At the top level of an entity predicate (REG-FLD-624), each key with the value `null` fails the decode. REG-FLD-006 states the top-level keys. Inside the value of such a key, the first two statements apply.
+  - In a field that the schema does not name, the decode ignores `null`, as it ignores each other value (REG-ENTRY-003). A list or an object that contains `null` is also ignored there.
+  - In a list of a field that the schema names, an element `null` fails the decode.
+  - In a map object (REG-ENTRY-003), each key with the value `null` fails the decode. An entity predicate (REG-FLD-624) and the map of item components are such objects. Inside the value of such a key, the other statements apply.
+  - In a vertical anchor (REG-FLD-336), a key with the value `null` fails the decode.
+  - Inside raw NBT data, for example `custom_data`, a `null` fails the decode, because NBT has no such value.
+- **NBT form:** NBT has no `null`, so these statements apply only to JSON. The other results of a field are the same in the two forms.
 - **Examples:**
 
 | JSON | Result |
@@ -255,6 +260,9 @@ Reason: a decode and an evaluation must not exhaust the stack of the thread. The
 | entity predicate `{"flags": null}`, `{"location": null}`, `{"team": null}`, `{"nbt": null}`, `{"type": null}` | fault of the load |
 | `set_count` with `"count": null` | fault of the load: `count` is required |
 | `random_chance` with `"chance": null` | fault of the load: `chance` is required |
+| `random_chance` with `"chance": 0.5, "zzz": null` or `"chance": 0.5, "zzz": [null]` | decodes as `{"chance": 0.5}` |
+| item component map `{"damage": null}` | fault of the load |
+| item component map `{"custom_data": {"a": null}}` | fault of the load |
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode each JSON value of the table with the decoders of the game. The decode runs through `tools/vanilla-oracle`. No capture of the run is committed yet.
 
@@ -902,11 +910,11 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - The network form is the same as the file form.
-  - The top-level value of an entry is an inline value of a block state provider (REG-FLD-304). It cannot be a key.
+  - The top-level value of an entry is an inline value of a block state provider (REG-FLD-304). A string there is a fault of the load, also when it is the key of a block or of another entry.
   - The inline value is either a typed object with `type`, or a full-form block state (REG-FLD-303) object. block state provider (REG-FLD-304) gives the two forms.
 - **Nested types:** block state provider (REG-FLD-304).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
 
 ### REG-FLD-133: Registry `block_sound_set`
 
@@ -1807,11 +1815,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `radius` is a required float. Its value is 0 or more. A reader rejects a negative value.
-  - The network form of the options is one 4-byte float, `radius`, after the particle type id.
+  - `radius` is a required float. The write always writes it.
+  - In the file form and in the NBT form, the value is finite and is 0 or more. The value 0 is valid. A negative value, a NaN or an infinity fails the decode. The value `-0.0` fails the decode.
+  - The network form of the options is one 4-byte float, `radius`, after the particle type id. The network form has no check of the range (PTO-NET-002).
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode the particle with the bounds of the range and with a value outside each bound, in JSON and in the network form.
 
 ### REG-FLD-272: particle options `bubble_column_up`
 
@@ -1824,11 +1833,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `pop_chance` | `0.0` | no |
 
 - **Write form notes:**
-  - `pop_chance` is a float in the range 0.0 to 1.0. A reader rejects a value outside the range.
-  - The network form of the options is one 4-byte float, `pop_chance`, after the particle type id. The network form always writes the value.
+  - `pop_chance` is an optional float.
+  - In the file form and in the NBT form, the value is in the range 0.0 to 1.0. The two bounds are valid. A value outside the range fails the decode. It does not decode as the default. The value `-0.0` fails the decode.
+  - The network form of the options is one 4-byte float, `pop_chance`, after the particle type id. The network form always writes the value. It has no check of the range (PTO-NET-002).
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as REG-FLD-271.
 
 ## 5. Small registry types, sound event, block state, block state provider and world generation block predicate
 
@@ -1964,13 +1974,15 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - Some parents accept only the full form. The parent rule states this. There, the write uses the full form also for the default state.
   - A block with only one state has no `properties` field.
   - For any other block, the full form always writes `properties`.
-  - `properties` is lenient. An invalid `properties` object reads as the default state of the block.
+  - `properties` is lenient. A `properties` that is not an object reads as the default state of the block.
+  - A property with an invalid value reads as its value in the default state. The other properties keep their values.
+  - The load ignores a property that the block does not have.
   - The write always writes every property of the block in `properties`.
   - The load reads an absent property as its value in the default state of the block.
   - Property values are strings, integers or booleans. They are not references.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as REG-FLD-304.
 
 ### REG-FLD-304: block state provider
 
@@ -1988,14 +2000,35 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The write writes a key for a reference and an inline value otherwise.
   - An inline value has one of two forms. The typed form is an object with `type` and the fields of that type.
   - The block state form is a full-form block state (REG-FLD-303) object with `id` and `properties`. It reads as the type `simple`.
-  - The load fails when an object is valid in both forms.
+  - The block state form is valid when `id` is the key of a block. No value of `properties` makes it not valid, because `properties` is lenient (REG-FLD-303).
+  - The typed form is valid when `type` and the fields of that type are valid.
+  - The load reads an object in the two forms. The order of the two reads has no effect on the result:
+
+| Valid forms | Result |
+|-------------|--------|
+| one form | the value of that form; the load ignores the fields of the other form, also when they have an invalid value |
+| the two forms | a fault of the load, also when the two values are equal |
+| no form | a fault of the load |
+
+  - Examples of an inline value:
+
+| JSON | Result |
+|------|--------|
+| `{"id": "minecraft:stone"}` | `simple` with the default state of stone |
+| `{"type": "minecraft:simple", "id": "minecraft:stone"}` | `simple` with stone: the typed form has no `state` |
+| `{"type": "minecraft:nope", "id": "minecraft:stone"}` | `simple` with stone |
+| `{"type": "minecraft:simple", "state": "minecraft:stone", "id": "minecraft:nope"}` | `simple` with stone |
+| `{"type": "minecraft:simple", "state": "minecraft:stone", "properties": {}}` | `simple` with stone: the block state form has no `id` |
+| `{"type": "minecraft:simple", "state": "minecraft:stone", "id": "minecraft:stone"}` | a fault of the load |
+| `{}` | a fault of the load |
+
   - The write always writes a `simple` provider in the block state form. It never writes `"type": "minecraft:simple"`.
   - The write never writes a `simple` provider as a short-form block key.
   - The write writes every other type in the typed form.
   - The type ids are `copy_properties`, `dual_noise`, `noise`, `noise_threshold`, `random_block`, `randomized_int`, `rotated`, `rule_based`, `simple` and `weighted`.
 - **Nested types:** block state (REG-FLD-303), block state provider `simple` (REG-FLD-305), block state provider `copy_properties` (REG-FLD-306), block state provider `randomized_int` (REG-FLD-307), block state provider `rotated` (REG-FLD-308), block state provider `random_block` (REG-FLD-309), block state provider `weighted` (REG-FLD-310), block state provider `noise` (REG-FLD-311), block state provider `dual_noise` (REG-FLD-312), block state provider `noise_threshold` (REG-FLD-313), block state provider `rule_based` (REG-FLD-314).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode each JSON value of the table with the decoder of the game for an entry of `worldgen/block_state_provider`. No capture of the run is committed yet.
 
 ### REG-FLD-305: block state provider `simple`
 
@@ -2408,9 +2441,8 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - This type has no `offset` field.
-  - `min_inclusive` and `max_inclusive` are required. Each is a vertical anchor.
-  - A vertical anchor is an object with one key: `absolute`, `above_bottom` or `below_top`. The value is an integer. A vertical anchor holds no references.
-- **Nested types:** none.
+  - `min_inclusive` and `max_inclusive` are required. Each is a vertical anchor (REG-FLD-336).
+- **Nested types:** vertical anchor (REG-FLD-336).
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
@@ -2437,6 +2469,41 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Nested types:** none.
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+
+### REG-FLD-336: vertical anchor
+
+- **Reached from:** world generation block predicate `height_range` (REG-FLD-331), and the values of the registries of `worldgen/` that contain a height, for example a height provider, a carver and a surface rule.
+- **References:** none.
+- **Fields left out on write:** none.
+- **Write form notes:**
+  - A vertical anchor is an object with exactly one key. The key selects the block y:
+
+| Key | Block y |
+|-----|---------|
+| `absolute` | the value |
+| `above_bottom` | the lowest y of the generation range plus the value |
+| `below_top` | the highest y of the generation range minus the value |
+| `relative_to_sea_level` | the sea level of the generator plus the value |
+
+  - The value is an integer (REG-FLD-007) in the range −2032 to 2031. The two bounds are valid.
+  - An object with no key or with more than one key fails the decode. This applies also when only one of the keys is in the table, and when the value of another key is `null`. Thus REG-ENTRY-003 does not apply to the keys of a vertical anchor.
+  - A key has no namespace. `minecraft:absolute` fails the decode.
+  - A value that is not an object fails the decode.
+  - A height provider is a vertical anchor or an object with `type`. An object that is a valid vertical anchor is a constant height. The load reads each other object in the form with `type`. That form ignores an unknown field.
+- **Examples:**
+
+| JSON | Result |
+|------|--------|
+| `{"absolute": 2031}` | valid |
+| `{"absolute": 2032}`, `{"absolute": -2033}` | a fault of the load |
+| `{}`, `{"zzz": 3}` | a fault of the load |
+| `{"absolute": 1, "above_bottom": 2}` | a fault of the load |
+| `{"absolute": 1, "zzz": 3}`, `{"absolute": 1, "zzz": null}` | a fault of the load, also as a height provider |
+| height provider `{"type": "minecraft:constant", "value": {"absolute": 1}, "zzz": 3}` | the constant height 1 |
+
+- **Nested types:** none.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode each JSON value of the table with the decoders of the game for a vertical anchor and for a height provider. No capture of the run is committed yet.
 
 ## 6. Enchantment types
 
@@ -2475,6 +2542,8 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - Each map key is a key of `enchantment_effect_component_type`. The key selects the value form in this table.
   - Each "list of" value is always a list. A load step validates the list. This step does not change the write form.
+  - A key that is not in the registry fails the decode. A key with the value `null` also fails.
+  - Inside the value of a key, the load ignores a field that the schema does not name (REG-ENTRY-003). The network form does not contain that field. For example, `"prevent_armor_change": {"zzz": 1}` is `{}` on the wire.
 
 | Key | Value |
 |-----|-------|
@@ -2512,7 +2581,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Nested types:** enchantment conditional effect (REG-FLD-352), enchantment targeted conditional effect (REG-FLD-353), enchantment equipment drops conditional effect (REG-FLD-354), enchantment attribute effect (REG-FLD-385), crossbow charging sounds (REG-FLD-355), enchantment value effect (REG-FLD-356), enchantment entity effect (REG-FLD-364), enchantment location-based effect (REG-FLD-365), enchantment damage immunity effect (REG-FLD-363), sound event (REG-FLD-302).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put `"zzz": 1` in a conditional effect, in its `effect` and in its `requirements`. Join, and record the registry data of the enchantment.
 
 ### REG-FLD-352: enchantment conditional effect
 
@@ -3349,7 +3418,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `width` | `200` | no |
 
 - **Write form notes:**
-  - In the field `description` of dialog body `item` (REG-FLD-413), the load also accepts a bare text component. The write always uses the object form `{"contents": ...}`. `width` is left out when it is 200.
+  - In the field `description` of dialog body `item` (REG-FLD-413), the load also accepts a bare text component. DLG-BODY-001 of `dialog.md` states how the load selects the form. The write always uses the object form `{"contents": ...}`. `width` is left out when it is 200.
 - **Nested types:** text component (REG-FLD-429) (`contents`).
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
@@ -7943,14 +8012,12 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - REG-FLD-300: the default of `style` is the empty style. The analysis did not confirm that a loaded `{}` compares equal to the empty style.
 - REG-FLD-303: the full form of a block state uses `id` and `properties`, not `Name` and `Properties`. Clients and tools that expect `Name` fail.
 - REG-FLD-303: the full form writes every property in `properties`, and a parent that accepts both forms writes the default state in the short form.
-- REG-FLD-304: the load fails when an inline object is valid both as a typed provider and as a block state. The analysis did not test an object with both `id` and `type`.
+- REG-FLD-304: the load fails when an inline object is valid both as a typed provider and as a block state.
 - REG-FLD-304: the write writes a `simple` provider in the block state form, never with `type`.
 - REG-FLD-317: the world generation block predicate is a different type from the block predicate (REG-FLD-614). A type list that merges the two is wrong.
 - REG-FLD-320: `state` is a state properties predicate (REG-FLD-615). The analysis recorded only its default `{}` and that it holds no references.
-- REG-FLD-331: the analysis did not expand the vertical anchor. It assumes that the anchor forms `absolute`, `above_bottom` and `below_top` hold no references.
 - REG-FLD-377, REG-FLD-378: `block_state` can be a key of `worldgen/block_state_provider`. It is not verified that the client has this registry.
 - REG-FLD-354: the set of strings that `enchanted` accepts is not confirmed.
-- REG-FLD-377, REG-FLD-378: world generation block predicate (REG-FLD-317) contains a vertical anchor in the type `height_range`. The anchor forms (`absolute`, `above_bottom`, `below_top`) are assumed to hold no reference.
 - REG-FLD-122: an explicit `exclusive_set` value `[]` is expected to be left out on write, and a tag value is expected to be always written.
 - REG-FLD-379, REG-FLD-385: `run_function.function` and the attribute effect `id` are treated as plain identifiers, not references.
 - REG-FLD-122: the registry `enchantment_provider` is not synced and no enchantment field refers to it.

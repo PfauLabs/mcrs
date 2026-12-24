@@ -524,9 +524,37 @@ The schema of each registry, meaning its fields, types, defaults and numeric
 ranges, is out of scope (§0.6). The following holds for every registry:
 
 - A missing required field, a value of the wrong type, a value out of range, or a string that is not a valid identifier where one is required is an entry error (REG-ERR-001).
-- Fields that the schema does not name are ignored, at any depth of the entry, in every data-pack registry. They are not an error, not a warning, and they do not reach the network form or any other output. This is the game's behaviour and the rule this specification adopts.
+- Fields that the schema does not name are ignored, at any depth of the entry, in every data-pack registry, except in the places of the list below. They are not an error, not a warning, and they do not reach the network form or any other output. This is the game's behaviour and the rule this specification adopts.
+- The value of an ignored field has no effect. It can be `null`, or a list or an object that contains `null` (REG-FLD-011).
+- This rule applies to each entry type of a data pack, for example a dimension type, a world preset, a dialog, a recipe and the `display` of an advancement. It applies also to each registry of `worldgen/`, with the exceptions below.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: in a pack, copy
+**Exceptions.** In three places, the decode does not ignore an unknown key:
+
+1. A **vertical anchor** has exactly one key. A second key is an entry error (REG-FLD-336).
+2. A **map object** has keys that are data, not names of fields. The rule of the map states the valid keys and the valid values. A value that is not valid is an entry error. A key that is not a valid key of the map is also an entry error. The objects of the table below are map objects.
+3. **Raw NBT data**, for example the item component `custom_data` and the entity data of a spawner entry, keeps each field (REG-FLD-005).
+
+| Map object | Keys |
+|------------|------|
+| `attributes` of a dimension type and of a biome | environment attribute ids |
+| `tracks` of a timeline | environment attribute ids |
+| `time_markers` of a timeline | identifiers; each identifier is valid |
+| the maps of mob spawns and spawn costs of a biome | mob categories and entity type ids |
+| `spawn_overrides` of a structure | mob categories |
+| each element of `spawn_target` of the noise settings | density function ids |
+| `dimensions` of a world preset | dimension ids; each key is one more dimension |
+| `effects` of an enchantment | enchantment effect component ids (REG-FLD-351) |
+| an entity predicate, at its top level | REG-FLD-006 |
+| `components` and `predicates` of an item | component ids and component predicate ids |
+| the state properties of a block predicate or of a fluid predicate | property names |
+| `effects` of a mob effect predicate, `enchantments` of `set_enchantments` | mob effect ids, enchantment ids |
+| `criteria` of an advancement, `key` of a shaped recipe | names and symbols that the file selects |
+| `shapes` of the firework star recipe | firework shape names |
+
+The object `properties` of a block state is not a map object. An unknown property there is
+ignored (REG-FLD-303).
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: in a pack, copy
 `damage_type/arrow.json` to `t:arrow2` and add `"zzz": 1`. Expected: the server
 starts, and the registry data packet contains `t:arrow2` without `zzz`. To cover
 the decoder families, repeat with one entry each of `wolf_variant`,

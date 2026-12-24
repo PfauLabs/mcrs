@@ -390,13 +390,21 @@ experiment of CHAT-CHK-001, the vanilla client gets `player_chat` packets with n
 
 - **Places:** the serverbound packet `chat_session_update` is one chat session data. The action
   "initialize chat" of `player_info_update` carries an Optional chat session data for each player.
-- **Errors:** a public key that is not a valid X.509 RSA key is a decode error. A Byte Array
-  longer than its limit is a decode error.
+- **Errors:** a public key that is not a valid X.509 RSA key is a decode error of the packet, in the
+  two directions. Such a key is, for example, empty, of another algorithm or followed by more
+  bytes. The decode does not check the size of the key. A Byte Array longer than its limit is a
+  decode error.
+- **Result of a decode error:** for `chat_session_update`, the server disconnects the player with
+  `disconnect.genericReason`. For `player_info_update`, the client closes the connection.
+- **Key signature:** the decode does not check the key signature. The server checks it when it
+  handles the packet (CHAT-SES-002, step 4). A client that gets a key signature that is not valid
+  stays connected, and the player of that entry has no chat session on that client.
 - **Versions:** the form is the same from protocol 772 to protocol 778.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join an online server
 with a signed-in vanilla client. Record `chat_session_update` and `player_info_update`, and
-confirm the four fields.
+confirm the four fields. Then send a `chat_session_update` with an empty public key, and record the
+disconnect reason.
 
 ### CHAT-CHK-001: Checks of `chat_command_signed` on a connection with no signed message
 

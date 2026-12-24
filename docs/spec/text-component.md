@@ -745,6 +745,33 @@ checks the range of the field after the conversion. A string is an error.
 not apply to JSON. A `payload` that has an NBT array is a JSON array of numbers. A read of that
 JSON gives a List tag, not the array. Thus JSON does not keep each `payload`.
 
+**TXT-JSN-007** (`source_suggested`, semantic). In JSON, a key with the value `null` is an absent
+key, in the map form, in the map of `score`, in a click event and in a hover event. This has these
+results:
+
+| Key with `null` | Result |
+|-----------------|--------|
+| `extra`, `with`, `fallback`, `separator`, a style field, `click_event`, `hover_event`, `payload` | absent |
+| `type` | absent; TXT-SAV-005 selects the content kind |
+| a necessary field of the content kind | that content kind is not valid (TXT-SAV-004, TXT-SAV-005) |
+| a necessary field of an event, for example `action` or `url` | an error |
+| a key that this document does not list | the reader ignores the key (TXT-SAV-006) |
+
+The reader ignores an unlisted key also when its value is a list or an object that contains `null`.
+A `null` as the text itself, or as an element of `extra` or of `with`, is an error (TXT-SAV-001). A
+`null` inside the value of `payload` is an error of the text, because NBT has no `null`. For example:
+
+| JSON | Text |
+|------|------|
+| `{"text":"a","bold":null,"extra":null}` | the plain text `a` |
+| `{"text":"a","junk":[null,{"b":null}]}` | the plain text `a` |
+| `{"text":null,"translate":"t"}` | the translation `t` |
+| `{"text":null}`, `{"type":"text","text":null}` | an error |
+| `{"text":"a","extra":[null]}`, `null` | an error |
+
+Confidence: medium. Experiment: decode each JSON value of the table with the text reader of the game.
+No capture of the run is committed yet.
+
 **TXT-JSN-006** (`source_suggested`, semantic). The JSON form has no other difference from the
 saved form in NBT. In SNBT, the saved form is the same tree in the syntax of `snbt.md`.
 

@@ -637,6 +637,26 @@ a cat from this entry. For example, a cat that sits on a chest blocks the lid of
 (`client-crosshair.md`, CHR-SHOW-002). The type artefact confirms the index and the serializer of
 each entry of `minecraft:cat`. The entries from 20 belong to the cat part, not to the tame mob part.
 
+**TRK-DATA-008** (`source_suggested`, wire, confidence: medium). Observer: the vanilla client. These
+values of `set_entity_data` are decode errors of the packet, and the client closes the connection:
+
+- a serializer id that is not in the table of TRK-DATA-001;
+- a block state (14) with an id out of the block state registry, also a negative id;
+- a particle (16) with an unknown particle type or with options that do not decode (PTO-NET-001 and
+  PTO-NET-002 of `particle-options.md`);
+- a list of particles (17) with one such particle.
+
+An error in one entry is an error of the whole packet. No entry applies. A particle with a Float out
+of the range of its file form is not an error (PTO-NET-002). The value of an optional block state (15)
+is a VarInt: 0 for no block state, else the block state id.
+
+Experiment: send each of these values to the vanilla client in the entity data of one entity. Record
+whether the client stays connected.
+
+**TRK-DATA-009** (`source_suggested`, wire, confidence: medium). Observer: the vanilla client. An
+optional block state (15) that is not 0 and is out of the block state registry is not a decode error.
+The client reads it as air and stays connected.
+
 ## 7. Updates
 
 **TRK-UPD-001** (`source_suggested_black_box_confirmed`, wire, confidence: high). Let `c` be the
