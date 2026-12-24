@@ -11998,6 +11998,7 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_enchantment_effects",
  "mcrs_minecraft_engine_access",
  "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_block_update",
