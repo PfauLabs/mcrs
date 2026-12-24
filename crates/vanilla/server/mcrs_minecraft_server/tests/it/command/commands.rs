@@ -485,7 +485,7 @@ fn client_parses_the_tree(joined: &[PacketPayload]) {
     );
 }
 
-fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
+pub(crate) fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
     use mcrs_minecraft_text::Color;
     let mut context = Text::text("");
     if !before.is_empty() {

@@ -1,25 +1,31 @@
-use crate::command::commands::{GUEST, OPERATOR, command_host};
+use crate::command::commands::{
+    GUEST, OPERATOR, command_host, error_context, red, sent_tree, translated,
+};
 use crate::host_app::PlayServer;
 use crate::support::replies;
 use bevy_app::App;
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::lifetimeless::SQuery;
 use mcrs_command::Limits;
 use mcrs_command_reader::{IntegerArgument, StringArgument, StringValue};
-use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command::{CommandLevel, WireArgument};
 use mcrs_minecraft_command_argument::PlayerNameArgument;
-use mcrs_minecraft_command_context::{CommandResult, Modified, ModifyResult};
+use mcrs_minecraft_command_context::{CommandResult, CommandSet, Modified, ModifyResult};
 use mcrs_minecraft_command_effects::{
-    Ask, CommandOutput, CommandTreeBuilder, Feedback, Input, NodeCall as Call, Suggested, Target,
+    Ask, CommandOutput, CommandTreeBuilder, Custom, CustomArgument, Feedback, Input,
+    NodeCall as Call, Refusal, Suggested, SuggestionChoice, Target, Token, TypeNode,
 };
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::IntoText;
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNodesExt};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNode, VanillaNodesExt};
 
 #[derive(Component)]
 struct HomeOf {
@@ -356,4 +362,382 @@ fn every_error_of_the_tree_is_listed_and_stops_the_start() {
     assert_eq!(app.should_exit(), None);
     app.finish();
     assert_eq!(app.should_exit(), Some(bevy_app::AppExit::error()));
+}
+
+#[derive(Clone, PartialEq)]
+struct Arena {
+    names: Vec<&'static str>,
+}
+
+impl CustomArgument for Arena {
+    type Native = StringArgument;
+    type Value<'a> = StringValue<'a>;
+    type Param = ();
+
+    fn native(&self) -> StringArgument {
+        StringArgument::Phrase
+    }
+
+    fn read<'a>(
+        &self,
+        token: Token<'a, StringArgument>,
+        (): (),
+    ) -> Result<StringValue<'a>, Refusal> {
+        if self.names.iter().any(|&name| token.value == name) {
+            return Ok(token.value);
+        }
+        Err(Refusal::at(0, format!("no arena '{}'", token.text())))
+    }
+
+    fn suggest(&self, node: TypeNode) -> SuggestionChoice {
+        node.suggests_strings(&self.names)
+    }
+}
+
+#[derive(Clone, PartialEq)]
+struct Duration;
+
+impl CustomArgument for Duration {
+    type Native = StringArgument;
+    type Value<'a> = i32;
+    type Param = ();
+
+    fn native(&self) -> StringArgument {
+        StringArgument::Word
+    }
+
+    fn read<'a>(&self, token: Token<'a, StringArgument>, (): ()) -> Result<i32, Refusal> {
+        token.parse(|reader| {
+            let mut seconds = 0;
+            while reader.peek().is_some() {
+                let start = reader.cursor();
+                let count = IntegerArgument::read(reader)?;
+                let unit = reader.read_while(|c| c.is_ascii_alphabetic());
+                seconds += count
+                    * match unit.text(reader.input()) {
+                        "m" => 60,
+                        "h" => 3600,
+                        unit => return Err(Refusal::at(start, format!("no unit '{unit}'"))),
+                    };
+            }
+            Ok(seconds)
+        })
+    }
+
+    fn suggest(&self, node: TypeNode) -> SuggestionChoice {
+        node.suggests(|mut ask: Ask| ask.suggest_all(["5m", "1h"]))
+    }
+}
+
+#[derive(Clone, PartialEq)]
+struct Neighbour;
+
+impl CustomArgument for Neighbour {
+    type Native = PlayerNameArgument;
+    type Value<'a> = Entity;
+    type Param = SQuery<(Entity, &'static HomeOf)>;
+
+    fn native(&self) -> PlayerNameArgument {
+        PlayerNameArgument::Online
+    }
+
+    fn read<'a>(
+        &self,
+        token: Token<'a, PlayerNameArgument>,
+        homes: Query<(Entity, &HomeOf)>,
+    ) -> Result<Entity, Refusal> {
+        let found = homes.iter().find(|(_, home)| token.value == home.owner);
+        let (home, _) = found.ok_or_else(|| format!("{} has no home", token.text()))?;
+        Ok(home)
+    }
+
+    fn suggest(&self, node: TypeNode) -> SuggestionChoice {
+        node.suggests(friends)
+    }
+}
+
+struct Neighbours(Entity);
+
+impl Input for Neighbours {
+    type At<'a> = Neighbours;
+}
+
+type Booking<'a> = (Option<StringValue<'a>>, Option<i32>);
+
+fn book(call: Call<Booking>, mut output: CommandOutput) -> CommandResult {
+    let (arena, seconds) = call.input;
+    let text = format!("{:?} {seconds:?}", arena.map(owned));
+    say(&mut output, call.invocation, text)
+}
+
+fn times_of_the_pit(mut ask: Ask<StringValue>) -> Suggested {
+    if ask.input == "old pit" {
+        ask.suggest("9m");
+        return Suggested::Done;
+    }
+    Suggested::OfType
+}
+
+fn visit(
+    call: Call<Neighbours>,
+    mut homes: Query<&mut HomeOf>,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let mut distance = 0;
+    if let Ok(mut home) = homes.get_mut(call.input.0) {
+        home.distance += 1;
+        distance = home.distance;
+    }
+    say(&mut output, call.invocation, format!("walked {distance}"))
+}
+
+fn evict(call: Call<Neighbours>, mut homes: Query<&mut HomeOf>) -> ModifyResult {
+    if let Ok(mut home) = homes.get_mut(call.input.0) {
+        home.owner = "";
+    }
+    Ok(Modified::One(call.invocation.source.clone()))
+}
+
+fn arenas() -> Arena {
+    Arena {
+        names: vec!["spire", "old pit"],
+    }
+}
+
+fn add_time(mut arena: VanillaNode<(Custom<Arena>,)>) {
+    arena
+        .arg("time", Duration)
+        .suggests_with(times_of_the_pit, |(arena,), _| arena)
+        .optional()
+        .runs_with(book, |(arena, seconds), _| (Some(arena), seconds));
+}
+
+fn add_typed_commands(app: &mut App) {
+    app.add_command("arena", |mut arena| {
+        arena
+            .arg("arena", arenas())
+            .absent::<Custom<Duration>>()
+            .runs_with(book, |(arena, seconds), _| (Some(arena), seconds));
+    });
+    app.add_command("arena", |mut arena| {
+        let again = arena.target();
+        let mut name = arena.arg("arena", arenas());
+        let seen = name.seen();
+        name.literal("and").redirect(again);
+        add_time(name.literal("for"));
+        arena
+            .literal("last")
+            .earlier(seen)
+            .runs_with(book, |(arena,), _| (arena, None));
+    });
+    app.add_command("wait", |mut wait| {
+        wait.arg("time", Duration)
+            .runs_with(book, |(seconds,), _| (None, Some(seconds)));
+    });
+    app.add_command("call", |mut call| {
+        call.arg("host", Neighbour)
+            .runs_with(visit, |(host,), _| Neighbours(host));
+    });
+    app.add_command("evict", |mut evicted| {
+        evicted
+            .arg("host", Neighbour)
+            .literal("run")
+            .modify(Target::ROOT, evict, |(host,), _| Neighbours(host));
+    });
+}
+
+#[derive(Clone, PartialEq)]
+struct Broken;
+
+impl CustomArgument for Broken {
+    type Native = StringArgument;
+    type Value<'a> = StringValue<'a>;
+    type Param = Commands<'static, 'static>;
+
+    fn native(&self) -> StringArgument {
+        StringArgument::Word
+    }
+
+    fn read<'a>(
+        &self,
+        token: Token<'a, StringArgument>,
+        _: Commands,
+    ) -> Result<StringValue<'a>, Refusal> {
+        Ok(token.value)
+    }
+
+    fn suggest(&self, node: TypeNode) -> SuggestionChoice {
+        node.suggests_native()
+    }
+}
+
+#[derive(Clone, PartialEq)]
+struct Unwritable;
+
+impl CustomArgument for Unwritable {
+    type Native = StringArgument;
+    type Value<'a> = StringValue<'a>;
+    type Param = ();
+
+    fn native(&self) -> StringArgument {
+        StringArgument::Word
+    }
+
+    fn read<'a>(
+        &self,
+        token: Token<'a, StringArgument>,
+        (): (),
+    ) -> Result<StringValue<'a>, Refusal> {
+        Ok(token.value)
+    }
+
+    fn suggest(&self, node: TypeNode) -> SuggestionChoice {
+        node.suggests_strings(["fine", "not a word"])
+    }
+}
+
+#[test]
+fn a_plugin_type_reads_live_data_refuses_and_suggests() {
+    let mut app = command_host(Limits::default());
+    add_typed_commands(&mut app);
+    let dimensions = [("minecraft:overworld", "minecraft:overworld")];
+    let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
+    let (op, joined) = server.join(OPERATOR, "Op");
+    server.join(GUEST, "Ada");
+    server.world().spawn(HomeOf {
+        owner: "Ada",
+        name: "mine",
+        distance: 7,
+    });
+
+    type NativeArgument = <VanillaCommands as CommandSet>::Argument;
+    let names = ["spire", "\"old pit\""].map(Into::into).to_vec();
+    let phrase = NativeArgument::from(StringArgument::Phrase);
+    let name = NativeArgument::from(PlayerNameArgument::Online);
+    let tree = sent_tree(&joined);
+    for (shown, native, expected) in [
+        ("arena", phrase, SuggestionType::Literal(names)),
+        (
+            "host",
+            name,
+            SuggestionType::Key(rl!("minecraft:ask_server")),
+        ),
+    ] {
+        let sent = tree.nodes.iter().find_map(|node| match &node.kind {
+            CommandNodeKind::Argument {
+                name,
+                parser,
+                suggestions,
+            } if name == shown => Some((parser, suggestions)),
+            _ => None,
+        });
+        let expected = (&native.wire().unwrap(), &Some(expected));
+        assert_eq!(sent, Some(expected), "{shown}");
+    }
+
+    let suggested: [(&str, i32, &[&str]); 7] = [
+        ("/arena ", 7, &["\"old pit\"", "last", "spire"]),
+        ("/arena \"o", 7, &["\"old pit\""]),
+        ("/arena spire for ", 17, &["1h", "5m"]),
+        ("/arena \"old pit\" for ", 21, &["9m"]),
+        ("/wait 5", 6, &["5m"]),
+        ("/call ", 6, &["Ada", "Op"]),
+        ("/call A", 7, &["da", "nna"]),
+    ];
+    for (text, start, expected) in suggested {
+        let expected = expected.iter().map(|&text| (text.to_owned(), None));
+        let expected = (start, expected.collect());
+        assert_eq!(ask(&mut server, op, text), expected, "{text}");
+    }
+
+    let refused = |message: Text<Named>, before: &str, rest: &str| {
+        vec![
+            red(message),
+            error_context(before, rest, &format!("{before}{rest}")),
+        ]
+    };
+    let ran = [
+        ("arena spire", vec!["Some(\"spire\") None".into_text()]),
+        (
+            "arena \"old pit\" for 1h5m",
+            vec!["Some(\"old pit\") Some(3900)".into_text()],
+        ),
+        (
+            "arena \"old pit\" and spire and last",
+            vec!["Some(\"spire\") None".into_text()],
+        ),
+        (
+            "arena pit",
+            refused("no arena 'pit'".into_text(), "arena ", "pit"),
+        ),
+        (
+            "arena \"pit\"",
+            refused("no arena 'pit'".into_text(), "arena \"", "pit\""),
+        ),
+        (
+            "arena \"pit",
+            refused(
+                translated("parsing.quote.expected.end", &[]),
+                "arena \"pit",
+                "",
+            ),
+        ),
+        (
+            "wait 5m3x",
+            refused("no unit 'x'".into_text(), "wait 5m", "3x"),
+        ),
+        (
+            "wait 5m-",
+            refused(translated("parsing.int.invalid", &["-"]), "wait 5m", "-"),
+        ),
+        (
+            "call Bo",
+            refused("Bo has no home".into_text(), "call ", "Bo"),
+        ),
+        ("call Ada", vec!["walked 8".into_text()]),
+        (
+            "evict Ada run call Ada",
+            vec![red("Ada has no home".into_text())],
+        ),
+        (
+            "call Ada",
+            refused("Ada has no home".into_text(), "call ", "Ada"),
+        ),
+    ];
+    for (line, expected) in ran {
+        assert_eq!(replies(&mut server, op, line), expected, "{line}");
+    }
+
+    let mut app = App::new();
+    app.add_command("book", |mut book| {
+        book.arg("arena", arenas());
+        book.arg("arena", Arena { names: vec![] });
+        book.arg("arena", Duration);
+        book.arg("arena", StringArgument::Phrase);
+        book.literal("a").arg("broken", Broken);
+        book.literal("b").arg("unwritable", Unwritable);
+    });
+    let tree = app
+        .world_mut()
+        .remove_resource::<CommandTreeBuilder<VanillaCommands>>()
+        .unwrap();
+    let errors = tree.freeze().err().expect("the tree has errors");
+    let listed: Vec<_> = errors
+        .iter()
+        .map(|error| (error.path.as_str(), error.fault.to_string()))
+        .collect();
+    let clash = "node NodeId(1) has a child NodeId(2) of that name with other fields";
+    let broken = std::any::type_name::<Broken>();
+    let broken = format!("the parameter of the argument type {broken} writes to the world");
+    let unwritable = "the argument cannot read its suggestion \"not a word\"";
+    assert_eq!(
+        listed,
+        [
+            ("/book <arena>", clash.to_owned()),
+            ("/book <arena>", clash.to_owned()),
+            ("/book <arena>", clash.to_owned()),
+            ("/book a <broken>", broken),
+            ("/book b <unwritable>", unwritable.to_owned()),
+        ]
+    );
 }

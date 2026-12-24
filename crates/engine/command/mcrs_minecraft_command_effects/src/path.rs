@@ -1,52 +1,38 @@
-use bevy_ecs::prelude::{FromWorld, Mut, World};
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::SystemState;
-use mcrs_command_graph::{Contains, NodeId};
-use mcrs_command_reader::{Argument, ArgumentType};
-use mcrs_minecraft_command::Source;
+use mcrs_command_graph::NodeId;
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
+use mcrs_minecraft_command::{Source, error_message};
 use mcrs_minecraft_command_context::{
-    CommandContext, CommandFailure, CommandSet, Invocation, RunningCommand, SetLookup,
+    CommandFailure, CommandSet, Invocation, Native, NodeArgument, ParseWorld, RunningCommand,
+    SetGraph, SetLookup,
 };
 use std::marker::PhantomData;
 
-#[derive(Resource)]
-pub struct ArgumentReader<S: CommandSet>(SystemState<CommandContext<'static, 'static, S>>);
+pub(crate) const LONGEST_PATH: usize = 12;
 
-impl<S: CommandSet> FromWorld for ArgumentReader<S> {
-    fn from_world(world: &mut World) -> Self {
-        Self(SystemState::new(world))
+pub struct Reading<'v, 'r, 'w, S: CommandSet> {
+    pub(crate) world: &'r mut ParseWorld<'w, S>,
+    pub(crate) graph: &'r SetGraph<S>,
+    pub(crate) running: &'v RunningCommand,
+    pub(crate) invocation: &'v Invocation,
+}
+
+impl<'v, 'r, S: CommandSet> Reading<'v, 'r, '_, S> {
+    pub(crate) fn last(
+        &self,
+        slot: Slot,
+    ) -> Result<Option<(&'r NodeArgument<S>, usize)>, CommandFailure> {
+        let stage = self.invocation.stage();
+        let last = slot.and_then(|node| {
+            let span = self.running.chain.last_in_pass(stage, node)?;
+            Some((node, span.start))
+        });
+        let Some((node, start)) = last else {
+            return Ok(None);
+        };
+        let argument = self.graph.node(node).and_then(|node| node.argument());
+        let argument = argument.ok_or_else(CommandFailure::failed)?;
+        Ok(Some((argument, start)))
     }
-}
-
-pub struct Reading<'v, 'r, 'w, 's, S: CommandSet> {
-    context: &'r CommandContext<'w, 's, S>,
-    running: &'v RunningCommand,
-    invocation: &'r Invocation,
-}
-
-pub(crate) fn read_with<'v, S: CommandSet, T>(
-    world: &mut World,
-    running: &'v RunningCommand,
-    invocation: &Invocation,
-    read: impl FnOnce(&World, &Reading<'v, '_, '_, '_, S>) -> Option<Result<T, CommandFailure>>,
-) -> Result<T, CommandFailure> {
-    world
-        .try_resource_scope(|world, mut reader: Mut<ArgumentReader<S>>| {
-            let world: &World = world;
-            let context = reader
-                .0
-                .get(world)
-                .inspect_err(|error| tracing::error!("the arguments cannot be read: {error}"))
-                .ok()?;
-            let reading = Reading {
-                context: &context,
-                running,
-                invocation,
-            };
-            read(world, &reading)
-        })
-        .flatten()
-        .unwrap_or_else(|| Err(CommandFailure::failed()))
 }
 
 pub type Slot = Option<NodeId>;
@@ -57,33 +43,36 @@ pub trait Element<S: CommandSet>: 'static {
     type Value<'v>;
 
     fn read<'v>(
-        reading: &Reading<'v, '_, '_, '_, S>,
+        reading: &mut Reading<'v, '_, '_, S>,
         slot: Slot,
     ) -> Result<Self::Value<'v>, CommandFailure>;
 }
 
 pub trait Reads<S: CommandSet>: ArgumentType + 'static {
     fn last<'v>(
-        reading: &Reading<'v, '_, '_, '_, S>,
+        reading: &mut Reading<'v, '_, '_, S>,
         slot: Slot,
     ) -> Result<Option<Self::Value<'v>>, CommandFailure>;
 }
 
 impl<S, A> Reads<S> for A
 where
-    S: CommandSet<Argument: Contains<A>, Error: From<A::Error>>,
-    A: for<'a, 'w, 's> Argument<Source<'a, SetLookup<'w, 's, S>>> + 'static,
+    S: CommandSet,
+    A: Native<S> + for<'a, 'w, 's> Argument<Source<'a, SetLookup<'w, 's, S>>>,
 {
     fn last<'v>(
-        reading: &Reading<'v, '_, '_, '_, S>,
+        reading: &mut Reading<'v, '_, '_, S>,
         slot: Slot,
     ) -> Result<Option<A::Value<'v>>, CommandFailure> {
-        let Some(node) = slot else {
+        let Some((argument, start)) = reading.last(slot)? else {
             return Ok(None);
         };
-        reading
-            .context
-            .last_in_pass::<A>(reading.running, reading.invocation, node)
+        let argument = A::stored(argument.native()).ok_or_else(CommandFailure::failed)?;
+        let line = &reading.running.line;
+        argument
+            .parse_in(&mut Reader::at(line, start), reading.world)
+            .map(Some)
+            .map_err(|error| CommandFailure(error_message(line, &reading.world.shown(error))))
     }
 }
 
@@ -91,7 +80,7 @@ impl<S: CommandSet, A: Reads<S>> Element<S> for A {
     type Value<'v> = A::Value<'v>;
 
     fn read<'v>(
-        reading: &Reading<'v, '_, '_, '_, S>,
+        reading: &mut Reading<'v, '_, '_, S>,
         slot: Slot,
     ) -> Result<A::Value<'v>, CommandFailure> {
         A::last(reading, slot)?.ok_or_else(CommandFailure::failed)
@@ -102,7 +91,7 @@ impl<S: CommandSet, A: Reads<S>> Element<S> for Optional<A> {
     type Value<'v> = Option<A::Value<'v>>;
 
     fn read<'v>(
-        reading: &Reading<'v, '_, '_, '_, S>,
+        reading: &mut Reading<'v, '_, '_, S>,
         slot: Slot,
     ) -> Result<Option<A::Value<'v>>, CommandFailure> {
         A::last(reading, slot)
@@ -119,7 +108,7 @@ pub trait Path<S: CommandSet>: 'static {
     type Push<E: Element<S>>;
 
     fn read<'v>(
-        reading: &Reading<'v, '_, '_, '_, S>,
+        reading: &mut Reading<'v, '_, '_, S>,
         slots: &[Slot],
     ) -> Result<Self::Values<'v>, CommandFailure>;
 }
@@ -139,7 +128,7 @@ macro_rules! path {
             type Push<New: Element<S>> = $push;
 
             fn read<'v>(
-                _reading: &Reading<'v, '_, '_, '_, S>,
+                _reading: &mut Reading<'v, '_, '_, S>,
                 _slots: &[Slot],
             ) -> Result<Self::Values<'v>, CommandFailure> {
                 Ok(($($all::read(_reading, _slots.get($i).copied().flatten())?,)*))

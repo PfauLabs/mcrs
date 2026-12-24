@@ -7,11 +7,11 @@ use crate::pass::{PassBuffers, commands_pending, run_commands};
 use bevy_app::{App, AppExit, FixedPreUpdate, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, CommandTree, RunningCommand, SetGraph,
+    CommandSet, CommandTargets, CommandTree, NodeArgument, Parser, PluginArgument, RunningCommand,
+    SetGraph,
 };
 use mcrs_minecraft_command_effects::{
-    ArgumentReader, CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers,
-    SourceHandlers,
+    CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers, SourceHandlers,
 };
 use mcrs_minecraft_engine_channel::CommandHandoff;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -55,6 +55,9 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
                 return;
             }
         };
+        for argument in plugin_arguments(&graph) {
+            app.world_mut().remove_resource_by_id(argument.values);
+        }
         let limits = app
             .world()
             .get_resource::<CommandLimits>()
@@ -77,6 +80,13 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
     }
 }
 
+fn plugin_arguments<S: CommandSet>(
+    graph: &SetGraph<S>,
+) -> impl Iterator<Item = &PluginArgument<S>> {
+    let arguments = graph.nodes().filter_map(|(_, node)| node.argument());
+    arguments.filter_map(NodeArgument::plugin)
+}
+
 struct DimCommandPlugin<S: CommandSet> {
     packets: CommandTreePackets,
     graph: SetGraph<S>,
@@ -95,6 +105,11 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
     fn build(&self, app: &mut App) {
+        for argument in plugin_arguments(&self.graph) {
+            if !(argument.is_installed)(app.world(), argument.index) {
+                tracing::error!("a dimension misses the value of an argument type of a plugin");
+            }
+        }
         app.insert_resource(self.packets.clone());
         app.insert_resource(CommandTree::<S>::new(self.graph.clone()));
         app.insert_resource(self.limits);
@@ -106,7 +121,7 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
-        app.init_resource::<ArgumentReader<S>>();
+        app.init_resource::<Parser<S>>();
         app.add_message::<CommandHandoff>();
         app.add_observer(queue_command_line)
             .add_observer(queue_signed_command_line)

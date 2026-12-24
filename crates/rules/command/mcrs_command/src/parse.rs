@@ -141,7 +141,7 @@ impl<'a, 's, E: Copy> ParseResult<'a, 's, E> {
         ))
     }
 
-    pub fn suggestion_parent_at(&self, cursor: usize) -> SuggestionParent<'s> {
+    pub fn suggestion_parent_at(&self, cursor: usize) -> SuggestionParent {
         let cursor = cursor.min(self.input.len());
         let mut contexts = self.contexts().peekable();
         while let Some(context) = contexts.next() {
@@ -174,25 +174,21 @@ impl<'a, 's, E: Copy> ParseResult<'a, 's, E> {
         source: &S,
         matches: fn(&str, &str) -> bool,
         out: &mut Vec<Suggestion<'t, T>>,
-        mut argument: impl FnMut(&'t Node<A, R, H>, &ContextView<'_>, &mut SuggestionBuilder<'t, '_, T>),
+        mut argument: impl FnMut(NodeId, &'t Node<A, R, H>, &mut SuggestionBuilder<'t, '_, T>),
     ) -> usize
     where
         'a: 't,
         R: Requirement<S>,
         T: PartialEq,
     {
-        let SuggestionParent {
-            node,
-            start,
-            context,
-        } = self.suggestion_parent_at(self.input().len());
+        let SuggestionParent { node, start } = self.suggestion_parent_at(self.input().len());
         let Some(parent) = graph.node(node) else {
             return start;
         };
         let mut builder = SuggestionBuilder::new(self.input(), start, out);
-        for &child in parent.children() {
+        for &id in parent.children() {
             let Some(child) = graph
-                .node(child)
+                .node(id)
                 .filter(|child| child.requirement().test(source))
             else {
                 continue;
@@ -206,7 +202,7 @@ impl<'a, 's, E: Copy> ParseResult<'a, 's, E> {
                     builder.suggest_matching(strings.iter().map(|text| &**text), matches);
                 }
                 (NodeKind::Argument { .. }, Suggests::Type | Suggests::Source(_)) => {
-                    argument(child, &context, &mut builder);
+                    argument(id, child, &mut builder);
                 }
             }
         }

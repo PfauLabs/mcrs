@@ -1,9 +1,10 @@
+use crate::ask::TextForm;
 use crate::handlers::HandlerKey;
 use crate::registrar::{Builder, CommandRegistrar, Modifiers, Registration, RegistrationError};
 use bevy_ecs::resource::Resource;
 use mcrs_command_graph::{BuildError, GraphBuilder, NodeId, NodeKind};
 use mcrs_minecraft_command::{PermissionCheck, WireArgument};
-use mcrs_minecraft_command_context::{CommandSet, Handler, HandlerWorld, SetGraph};
+use mcrs_minecraft_command_context::{CommandSet, Handler, HandlerWorld, NodeArgument, SetGraph};
 use std::fmt;
 use std::mem;
 use std::panic::Location;
@@ -17,8 +18,26 @@ pub enum TreeFault {
     Tree(#[from] BuildError),
     #[error("the argument cannot read its suggestion {0:?}")]
     Suggestion(Box<str>),
+    #[error("the parameter of the argument type {0} writes to the world")]
+    WritingParam(&'static str),
     #[error("the command tree holds as many handlers as a handler key can count")]
     TooManyHandlers,
+}
+
+pub(crate) fn write_suggestions(
+    form: TextForm,
+    texts: impl IntoIterator<Item = impl AsRef<str>>,
+    faults: &mut Vec<TreeFault>,
+) -> Box<[Box<str>]> {
+    let mut written = Vec::new();
+    for text in texts {
+        let text = text.as_ref();
+        match form.write(text) {
+            Some(text) => written.push(text.into()),
+            None => faults.push(TreeFault::Suggestion(text.into())),
+        }
+    }
+    written.into()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -203,7 +222,7 @@ impl<S: CommandSet> CommandTreeBuilder<S> {
         self.keep(edited, caller);
     }
 
-    pub(crate) fn argument(&self, node: NodeId) -> Option<&S::Argument> {
+    pub(crate) fn argument(&self, node: NodeId) -> Option<&NodeArgument<S>> {
         self.builder.node(node)?.argument()
     }
 

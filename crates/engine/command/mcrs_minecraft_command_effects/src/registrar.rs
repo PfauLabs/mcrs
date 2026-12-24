@@ -1,9 +1,9 @@
 use crate::handlers::HandlerKey;
 use mcrs_command_graph::{ArgumentHandle, BuildError, ForkMode, GraphBuilder, NodeId};
 use mcrs_minecraft_command::PermissionCheck;
-use mcrs_minecraft_command_context::{CommandSet, Handler, HandlerWorld};
+use mcrs_minecraft_command_context::{CommandSet, Handler, HandlerWorld, NodeArgument};
 
-pub(crate) type Builder<S> = GraphBuilder<<S as CommandSet>::Argument, PermissionCheck, Handler>;
+pub(crate) type Builder<S> = GraphBuilder<NodeArgument<S>, PermissionCheck, Handler>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TablesUsed {
@@ -189,7 +189,7 @@ pub trait Placement<S: CommandSet> {
 
     fn add(
         self,
-        builder: &mut GraphBuilder<S::Argument, PermissionCheck, Handler>,
+        builder: &mut Builder<S>,
         parent: NodeId,
         name: &str,
         check: PermissionCheck,
@@ -203,7 +203,7 @@ impl<S: CommandSet> Placement<S> for LiteralNode {
 
     fn add(
         self,
-        builder: &mut GraphBuilder<S::Argument, PermissionCheck, Handler>,
+        builder: &mut Builder<S>,
         parent: NodeId,
         name: &str,
         check: PermissionCheck,
@@ -221,12 +221,14 @@ impl<S: CommandSet, T: Into<S::Argument>> Placement<S> for ArgumentNode<T> {
 
     fn add(
         self,
-        builder: &mut GraphBuilder<S::Argument, PermissionCheck, Handler>,
+        builder: &mut Builder<S>,
         parent: NodeId,
         name: &str,
         check: PermissionCheck,
     ) -> Result<ArgumentHandle<T>, BuildError> {
-        builder.argument(parent, name, self.0, check)
+        let argument = NodeArgument::Native(self.0.into());
+        let handle = builder.argument(parent, name, argument, check)?;
+        Ok(handle.retyped())
     }
 
     fn node(handle: ArgumentHandle<T>) -> NodeId {

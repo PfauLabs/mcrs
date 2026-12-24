@@ -5,7 +5,7 @@ mod exec;
 mod parse;
 mod suggest;
 
-use mcrs_command::{ArgumentSet, ContextView};
+use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{Contains, Graph, GraphBuilder, Node, NodeId, Requirement};
 use mcrs_command_reader::{Argument, BoolArgument, IntegerArgument, Reader, StringArgument};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
@@ -82,11 +82,7 @@ impl ArgumentSet<u8> for TestArgument {
     }
 }
 
-pub fn suggest_type(
-    node: &TestNode,
-    _: &ContextView<'_>,
-    builder: &mut SuggestionBuilder<'_, '_, ()>,
-) {
+pub fn suggest_type(_: NodeId, node: &TestNode, builder: &mut SuggestionBuilder<'_, '_, ()>) {
     if let Some(TestArgument::Bool(_)) = node.argument() {
         BoolArgument::suggest(builder);
     }

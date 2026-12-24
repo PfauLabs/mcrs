@@ -1,6 +1,6 @@
 use crate::ask::{Ask, Call, SourceRequest, Suggested};
 use crate::input::Input;
-use crate::path::{Path, Slot, read_with};
+use crate::path::{LONGEST_PATH, Path, Reading, Slot};
 use bevy_app::{App, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
@@ -9,7 +9,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, System, SystemId, SystemInput};
 use bevy_ecs::world::World;
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandSet, Handler, Invocation, Modified, RunningCommand,
+    CommandFailure, CommandSet, Handler, Invocation, Modified, Parser, RunningCommand,
 };
 use std::marker::PhantomData;
 use std::mem;
@@ -101,19 +101,27 @@ fn run_system<I: SystemInput + 'static, O: 'static>(
 
 #[derive(Component)]
 pub(crate) struct Given<S: CommandSet, P: 'static, F: Send + Sync + 'static> {
-    slots: Vec<Slot>,
+    slots: [Slot; LONGEST_PATH],
     input: F,
     path: PhantomData<fn() -> (S, P)>,
 }
 
 impl<S: CommandSet, P, F: Clone + Send + Sync + 'static> Clone for Given<S, P, F> {
     fn clone(&self) -> Self {
-        Self::new(self.slots.clone(), self.input.clone())
+        Self {
+            slots: self.slots,
+            input: self.input.clone(),
+            path: PhantomData,
+        }
     }
 }
 
 impl<S: CommandSet, P, F: Send + Sync + 'static> Given<S, P, F> {
-    pub(crate) fn new(slots: Vec<Slot>, input: F) -> Self {
+    pub(crate) fn new(path: &[Slot], input: F) -> Self {
+        let mut slots = [None; LONGEST_PATH];
+        for (slot, &node) in slots.iter_mut().zip(path) {
+            *slot = node;
+        }
         Self {
             slots,
             input,
@@ -156,11 +164,37 @@ impl<S: CommandSet, P: Path<S>, F: Send + Sync + 'static> Given<S, P, F> {
     where
         F: for<'a> Fn(P::Values<'a>, &'a Invocation) -> T::At<'a>,
     {
-        read_with::<S, _>(world, running, invocation, |world, reading| {
-            let given = world.get::<Self>(system)?;
-            let values = P::read(reading, &given.slots);
-            Some(values.map(|values| (given.input)(values, invocation)))
-        })
+        let given = world.get::<Self>(system);
+        let slots = given.ok_or_else(CommandFailure::failed)?.slots;
+        let values = Parser::<S>::scope(world, &invocation.source, |graph, world, _| {
+            let mut reading = Reading {
+                world,
+                graph,
+                running,
+                invocation,
+            };
+            P::read(&mut reading, &slots)
+        });
+        let values = values.unwrap_or_else(|| Err(CommandFailure::failed()))?;
+        let given = world.get::<Self>(system);
+        let given = given.ok_or_else(CommandFailure::failed)?;
+        Ok((given.input)(values, invocation))
+    }
+}
+
+#[derive(Clone, Component)]
+pub(crate) struct GivenNothing<F: Send + Sync + 'static>(pub(crate) F);
+
+impl<F: Send + Sync + 'static> GivenNothing<F> {
+    pub(crate) fn asks<T: Input + 'static, O: Into<Suggested> + 'static>(&self) -> AskFn
+    where
+        F: for<'v> Fn((), &'v Invocation) -> T::At<'v>,
+    {
+        |world, system, request| {
+            let input = (world.get::<Self>(system)?.0)((), request.invocation);
+            let ask = request.ask::<T>(input);
+            run_system::<Ask<'static, T>, O>(world, system, ask).map(Into::into)
+        }
     }
 }
 

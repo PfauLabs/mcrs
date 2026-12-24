@@ -1,5 +1,6 @@
 use crate::ask::{Ask, Call, Suggested, TextForm};
-use crate::command_tree_builder::{CommandTreeBuilder, TreeFault};
+use crate::command_tree_builder::{CommandTreeBuilder, write_suggestions};
+use crate::custom_argument::{IntoArgument, TypeInstaller};
 use crate::handlers::{Given, NodeSystemPlugin};
 use crate::input::Input;
 use crate::path::{EndsWithArgument, Optional, Path, Reads, Slot};
@@ -104,18 +105,34 @@ impl<'r, 'b, S: CommandSet, P: Path<S>, K> Node<'r, 'b, S, P, K> {
     }
 
     #[track_caller]
-    pub fn arg<A: Reads<S> + Into<S::Argument>>(
+    pub fn arg<A: IntoArgument<S, M>, M>(
         &mut self,
         name: &str,
         argument: A,
-    ) -> Node<'_, 'b, S, P::Push<A>, AtArgument>
+    ) -> Node<'_, 'b, S, P::Push<A::Element>, AtArgument>
     where
-        P::Push<A>: Path<S>,
+        P::Push<A::Element>: Path<S>,
     {
-        let node = self.child(name, Location::caller(), |builder, parent, check| {
-            let argument: S::Argument = argument.into();
-            let handle = builder.argument(parent, name, argument, check)?;
-            Ok(handle.node())
+        let caller = Location::caller();
+        let node = self.node.and_then(|parent| {
+            let mut installer = TypeInstaller {
+                app: self.registration.app,
+                tree: &mut self.registration.tree,
+                parent,
+                caller,
+                faults: Vec::new(),
+            };
+            let argument = argument.into_argument(&mut installer);
+            let faults = installer.faults;
+            let node = self.child(name, caller, |builder, parent, check| {
+                let handle = builder.argument(parent, name, argument, check)?;
+                Ok(handle.node())
+            });
+            for fault in faults {
+                let tree = &mut self.registration.tree;
+                tree.fault(fault, node.unwrap_or(parent), caller);
+            }
+            node
         });
         let mut child = self.at(node);
         child.slots.push(node);
@@ -286,7 +303,7 @@ impl<'r, 'b, S: CommandSet, P: Path<S>, K> Node<'r, 'b, S, P, K> {
         caller: Caller,
     ) -> Option<Handler> {
         let key = self.registration.tree.next_key(self.node?, caller)?;
-        let given = Given::<S, P, _>::new(self.slots.clone(), input);
+        let given = Given::<S, P, _>::new(&self.slots, input);
         let call = given.runs::<T, O>();
         self.registration
             .app
@@ -348,7 +365,7 @@ impl<'r, 'b, S: CommandSet, P: EndsWithArgument<S>> Node<'r, 'b, S, P, AtArgumen
         let Some(key) = self.registration.tree.next_key(node, caller) else {
             return self;
         };
-        let given = Given::<S, P::Before, _>::new(self.slots.clone(), input);
+        let given = Given::<S, P::Before, _>::new(&self.slots, input);
         let call = given.asks::<T, O>();
         self.registration
             .app
@@ -373,16 +390,13 @@ impl<'r, 'b, S: CommandSet, P: EndsWithArgument<S>> Node<'r, 'b, S, P, AtArgumen
         };
         let tree = &mut self.registration.tree;
         let form = tree.argument(node).map_or(TextForm::Free, TextForm::of);
-        let mut written = Vec::new();
-        for text in strings {
-            let text = text.as_ref();
-            match form.write(text) {
-                Some(text) => written.push(text.into()),
-                None => tree.fault(TreeFault::Suggestion(text.into()), node, caller),
-            }
+        let mut faults = Vec::new();
+        let written = write_suggestions(form, strings, &mut faults);
+        for fault in faults {
+            tree.fault(fault, node, caller);
         }
         self.edit(caller, |builder, node| {
-            builder.suggests(node, Suggests::Strings(written.into()))
+            builder.suggests(node, Suggests::Strings(written))
         })
     }
 }

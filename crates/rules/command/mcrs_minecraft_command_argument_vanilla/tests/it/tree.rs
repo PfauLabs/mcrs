@@ -121,7 +121,7 @@ fn reply(graph: &VanillaGraph<u32>, text: &str) -> (VarInt, VarInt, Vec<String>)
     let mut scratch = ParseScratch::default();
     let parse = scratch.parse(graph, text, 1, &mut { OP });
     let mut out = Vec::new();
-    parse.suggest(graph, &OP, text_matches, &mut out, |node, _, builder| {
+    parse.suggest(graph, &OP, text_matches, &mut out, |_, node, builder| {
         if let Some(argument) = node.argument() {
             argument.suggest(&OP, builder);
         }

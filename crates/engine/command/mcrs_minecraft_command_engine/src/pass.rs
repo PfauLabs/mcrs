@@ -144,19 +144,11 @@ impl Run<'_> {
             source,
             chain: std::mem::take(&mut self.running.chain),
         };
-        let parsed = self
-            .world
-            .run_system_cached_with(parse_line::<S>, &mut input);
+        let parsed = parse_line::<S>(self.world, &mut input);
         let LineToParse { line, chain, .. } = input;
         self.running.chain = chain;
         settle(self.world);
-        match parsed {
-            Ok(parsed) => (line, parsed),
-            Err(error) => {
-                tracing::error!("a command line did not parse: {error}");
-                (line, None)
-            }
-        }
+        (line, parsed)
     }
 
     fn line<S: CommandSet>(&mut self, queued: QueuedLine) -> String {
