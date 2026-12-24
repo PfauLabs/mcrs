@@ -1,0 +1,98 @@
+bow in the hand
+  -> set_carried_item 0
+
+draw
+  -> use_item main sequence 50
+  <- block_changed_ack 50
+  observer: entry 8 is 1
+
+cancel_use_item
+  -> player_action 7
+  observer: entry 8 is 0
+
+release_use_item after the cancel
+  -> player_action 6
+
+draw
+  -> use_item main sequence 51
+  <- block_changed_ack 51
+  observer: entry 8 is 1
+
+release_use_item
+  -> player_action 6
+  <- add_entity arrow
+  observer: entry 8 is 0
+
+draw
+  -> use_item main sequence 52
+  <- block_changed_ack 52
+  observer: entry 8 is 1
+
+another slot
+  -> set_carried_item 3
+  observer: entry 8 is 0
+
+release_use_item with another slot
+  -> player_action 6
+
+slot back
+  -> set_carried_item 0
+
+draw
+  -> use_item main sequence 53
+  <- block_changed_ack 53
+  observer: entry 8 is 1
+
+swap_item_with_offhand
+  -> player_action 8
+  observer: entry 8 is 0
+
+release_use_item after the swap
+  -> player_action 6
+
+draw with the off hand
+  -> use_item off sequence 54
+  <- block_changed_ack 54
+  observer: entry 8 is 3
+
+release_use_item
+  -> player_action 6
+  <- add_entity arrow
+  observer: entry 8 is 2
+
+bow back in the main hand
+
+draw
+  -> use_item main sequence 55
+  <- block_changed_ack 55
+  observer: entry 8 is 1
+
+spectator mode during the draw
+  observer: entry 8 is 0
+
+release_use_item in spectator mode
+  -> player_action 6
+
+survival mode
+
+draw
+  -> use_item main sequence 56
+  <- block_changed_ack 56
+  observer: entry 8 is 1
+
+another stack in the slot
+  observer: entry 8 is 0
+
+release_use_item after the new stack
+  -> player_action 6
+
+use_item_on on stone and use_item with a bow
+  -> use_item_on main sequence 60
+  -> use_item main sequence 61
+  <- block_changed_ack 61
+  observer: entry 8 is 1
+
+release_use_item
+  -> player_action 6
+  <- add_entity arrow
+  observer: entry 8 is 0

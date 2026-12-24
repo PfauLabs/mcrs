@@ -1,0 +1,12 @@
+difficulty peaceful
+gamerule spawn_mobs false
+gamerule advance_time false
+gamerule advance_weather false
+summon pig -0.9 -60 0.5 {NoAI:1b,Invulnerable:1b}
+JOIN
+op Recorder
+WAIT 1
+setblock 0 -59 2 minecraft:stone
+setblock 0 -58 2 minecraft:stone
+setblock 2 -60 0 minecraft:chest
+gamemode survival Recorder

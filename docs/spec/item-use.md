@@ -31,9 +31,11 @@ client sends the action 7. `item-stack.md` states the component `use_cooldown`.
 
 ### 0.2 Provenance
 
-The labels are those of `registry.md`, section 0.3. Section 8 lists the experiments. A rule with the
-label `design` has none. No experiment of this document has run. Thus each rule with the label
-`source_suggested` or `documentation` is unverified, and section 9 names what depends on it.
+The labels are those of `registry.md`, section 0.3. Section 8 lists the experiments and their results. The
+experiments E1, E2, E4 and E5 ran on the server 26.4 and on the vanilla client 26.4. Their files and their
+recordings are in `tools/vanilla-server/experiments/item-use/`. The experiments E3 and E6 did not run. Section 9
+names what depends on them. A rule with the label `design` states what mcrs does. When a recording shows the
+same behaviour in the reference, the rule names the experiment.
 
 ### 0.3 ID prefixes
 
@@ -50,7 +52,7 @@ label `design` has none. No experiment of this document has run. Thus each rule 
 
 ## 1. The action cancel_use_item
 
-**ITU-CAN-001** (`source_suggested`, semantic, confidence: high). When the server handles the action 7
+**ITU-CAN-001** (`source_suggested_black_box_confirmed`, semantic, confidence: high). When the server handles the action 7
 `cancel_use_item` of a player, it does these steps in order:
 
 1. It stops the use of the item with no release effect. A bow shoots no arrow, a crossbow does not
@@ -63,9 +65,12 @@ label `design` has none. No experiment of this document has run. Thus each rule 
 When the player was not using an item, steps 1 and 3 change nothing, and the server sends no game event.
 The server ignores the action until the client has loaded the level (`entity-damage.md`, DMG-SHD-005).
 
+Experiment E1 shows the flag, and that an action 6 after the cancel shoots no arrow. It does not show the idle
+time and the game event (U6).
+
 ## 2. The interaction with an entity
 
-**ITU-ENT-001** (`source_suggested`, semantic, confidence: medium). When the server handles the packet
+**ITU-ENT-001** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). When the server handles the packet
 `interact` for a player and an entity, it first sets the idle time to 0 and sets the shift key state of
 the player from the packet. Then it runs the interaction for the hand of the packet:
 
@@ -82,9 +87,13 @@ the player from the packet. Then it runs the interaction for the hand of the pac
    materials, who keeps the stack.
 5. Else the result is "pass".
 
+Experiment E2 shows steps 2 and 3 with a saddled pig: a player with a snowball mounts it, and a player with a
+snowball on cooldown does not. It shows step 1 for an entity with no menu: a spectator does not mount the pig.
+Step 4 and the menu of step 1 have no recording (U1).
+
 ## 3. The packets of one click
 
-**ITU-CLK-001** (`documentation`, wire, confidence: medium). A click has at most four steps, in this
+**ITU-CLK-001** (`black_box_confirmed`, wire, confidence: high). A click has at most four steps, in this
 order:
 
 1. The use of the target with the main hand: `interact` for an entity, `use_item_on` for a block.
@@ -97,6 +106,11 @@ predicts to have an effect. Thus a click on an entity can also give a `use_item`
 a click can reach the server for both hands. All the steps come before the `client_tick_end` of their
 client tick.
 
+In experiment E4, a stick and a stone on a pig give `interact` and `use_item` with the main hand, and then both
+with the off hand. A snowball in the main hand ends the click at step 2, also when the off hand
+holds a snowball. A chest that opens and a dirt block that the client places
+end it at step 1. Thus a client sends no `use_item` for a block that it places.
+
 **ITU-CLK-002** (`design`, semantic, confidence: high). The server puts the packets of a player into
 clicks. A packet continues the last click when both these conditions are true:
 
@@ -106,8 +120,9 @@ clicks. A packet continues the last click when both these conditions are true:
 Otherwise the packet starts a new click. The rule reads no time and no sequence, so the delay of the
 network does not change its result.
 
-**ITU-CLK-003** (`documentation`, wire, confidence: medium). While the use key stays down, the client
-starts a new click each 4 client ticks.
+**ITU-CLK-003** (`black_box_confirmed`, wire, confidence: high). While the use key stays down, the client
+starts a new click each 4 client ticks, also when the item is on cooldown. While the client draws a bow, it starts
+no click. At the release of the key it sends the action 6. Experiment E4.
 
 **ITU-CLK-004** (`design`, semantic, confidence: medium). Each click of a held key is one use, because
 an item such as a snowball acts again on each of them. The server marks a click as held when it starts
@@ -137,7 +152,7 @@ arrives. The first row whose condition is true decides the step:
 | 3 | target | `interact` | the target is dead, is a player in spectator mode, or is the player itself |
 | 4 | reach | `interact`, `use_item_on` | the target is out of reach (ITU-REF-003, ITU-REF-006) |
 | 5 | height | `use_item_on` | the block is outside the height limits (ITU-REF-008) |
-| 6 | teleport | each | the player has an open teleport (ITU-REF-007) |
+| 6 | teleport | `use_item_on` | the player has an open teleport (ITU-REF-007) |
 | 7 | rate | each | the click is above the limit of ITU-CLK-005 |
 | 8 | none: the step is claimed | each | an earlier step of the click is claimed (ITU-EVT-002) |
 | 9 | empty hand | each | the hand is empty (ITU-REF-005) |
@@ -151,9 +166,10 @@ with the claim does not refuse the rest of the click.
 
 A spectator and a cooldown do not refuse a `use_item_on`. In spectator mode, a block with a screen opens
 (`block-placing.md`, PLC-INT-005), and the clicked block acts before the server looks at the cooldown of the
-item (PLC-ORD-001, steps 7 and 8). The behaviour that acts on the block must test both itself. The vanilla
-placement does this. For a plugin this choice is a design, and no recording of a click on a block with an item on
-cooldown confirms it (U7).
+item (PLC-ORD-001, steps 7 and 8). In experiment E2, a chest opens for a spectator and for a player with an item on
+cooldown. The behaviour that acts on the block must test both itself. The vanilla placement does this.
+
+In experiment E2, a `use_item` and an `interact` do nothing in spectator mode and on cooldown.
 
 A step that the rows 1 to 11 decide gives no check event. A negative sequence closes the connection too, whatever the reason of
 the refusal is (`block-placing.md`, PLC-SEQ-006). An `interact` with the id of no entity in the dimension of the player
@@ -175,10 +191,10 @@ use of a target with an empty main hand is a normal use: the hand opens a door.
 PLC-CUR-001 of `block-placing.md` accept it. A click that one of those rules refuses gets the answer of
 that rule, and the state of the click is refused with the reason reach.
 
-**ITU-REF-007** (`design`, semantic, confidence: medium). An open teleport is a teleport that the client has
-not accepted (`teleport-confirmation.md`). Until then, the server does not know that the client uses the
-position that the server has. For a `use_item_on`, PLC-TEL-001 of `block-placing.md` gives the rule. For the
-other two packets it is a design, and U8 names what is open.
+**ITU-REF-007** (`black_box_confirmed`, semantic, confidence: high). An open teleport is a teleport that the
+client has not accepted (`teleport-confirmation.md`). It refuses a `use_item_on` with the refresh and the
+acknowledgement (`block-placing.md`, PLC-TEL-001). It does not refuse the other two packets. In experiment E2, a
+player with an open teleport throws a snowball and mounts a pig, and does not open a chest.
 
 **ITU-REF-008** (`design`, semantic, confidence: high). A clicked block outside the height limits of the
 dimension is refused with the answer of PLC-HGT-001 of `block-placing.md`.
@@ -250,6 +266,9 @@ event:
 | A new lasting use starts | cancel |
 | The player leaves the dimension, for another one or for good | cancel |
 
+In experiment E1, the reference ends the draw of a bow for each cause of the first five rows, and in spectator
+mode. The flag `using` becomes false, and only the first row shoots an arrow. The other rows have no recording.
+
 The actions 6 to 8 are those of `entity-damage.md`, DMG-SHD-005. The state is gone before the event. After
 the last cause, the entity of the player can be gone too. A change of the count or of a component of the
 same stack ends nothing.
@@ -259,6 +278,9 @@ player shows the lasting use: bit 0 is set during the use, and bit 1 is set with
 server sends each change to the player and to its viewers. A viewer that starts to see the player gets the
 entry with the spawn.
 
+In experiment E1, the reference sends the value 1 for the main hand and 3 for the off hand. After the release of
+the off hand it sends 2: it keeps bit 1. mcrs sends 0. Bit 1 has no meaning when bit 0 is not set.
+
 ## 7. The cooldown and the acknowledgement
 
 **ITU-CDN-001** (`design`, semantic, confidence: medium). The cooldown group of a stack is the field
@@ -266,38 +288,32 @@ entry with the spawn.
 stack. The item gives its name to the group, so a stack with the `cooldown_group` `minecraft:ender_pearl` shares
 the cooldown of an ender pearl. A cooldown has an end tick, and the group is active in each tick before the end tick.
 
-**ITU-ACK-001** (`documentation`, semantic, confidence: medium). The server acknowledges the sequence of
+**ITU-ACK-001** (`black_box_confirmed`, semantic, confidence: high). The server acknowledges the sequence of
 each `use_item`, refused or not, as it acknowledges a `use_item_on` (`block-placing.md`, PLC-SEQ-001 and
 PLC-SEQ-006). The requests of one tick share one acknowledgement with the highest sequence. The client
-drops its prediction of the blocks with that packet.
+drops its prediction of the blocks with that packet. In experiment E5, the sequences 5 and 6 of one tick give one
+acknowledgement with 6, and the sequences 9 and 7 give one with 9. An empty hand, a cooldown and spectator mode
+give an acknowledgement too. A negative sequence gives a disconnect.
 
 ## 8. Experiments
 
 | Experiment | Steps | Rules |
 |------------|-------|-------|
-| E1 | Draw a bow, send the action 7, read the entity data packets, the game events and the arrows. Send it again when not using. | ITU-CAN-001 |
-| E2 | Hold an ender pearl on cooldown. Right-click a saddled horse and a villager. Repeat with no cooldown. Read the passenger and the menu packets. | ITU-ENT-001 |
-| E3 | Hold a stack with `equip_on_interact` and right-click a sheep. Read the game events and the hand stack. Repeat in creative mode. | ITU-ENT-001 |
-| E4 | Connect the vanilla client through a proxy that records each packet. Press the use key for one client tick on a pig, on stone and on nothing. Use these pairs of main hand and off hand: stick and stone, nothing and snowball, snowball and stone, stick and nothing. Hold the key for 20 client ticks. Read the packets between two `client_tick_end` packets. | ITU-CLK-001, ITU-CLK-003 |
-| E5 | Send `use_item` with the sequence 5 and `use_item_on` with the sequence 6 between two ticks. Read `block_changed_ack`. Send `use_item` with the sequence -1. Read the disconnect. | ITU-ACK-001 |
-| E6 | Connect the vanilla client. Claim the `use_item` of a bow, then of a bread. Read the screen for 40 ticks: the animation, the count and the packets `player_action`. Repeat without step 2 of ITU-EVT-005. | ITU-EVT-005, ITU-LST-003 |
+| E1 | Run the cases `lasting`. The bot draws a bow and sends the action 7, the action 6, another hotbar slot or the action 8. It also gets spectator mode and another stack during the draw, and draws with the off hand. The observer reads the entry 8. Result: the entry is 1 during a draw, 3 with the off hand, and bit 0 is not set after each cause. Only the action 6 with the bow still in the hand gives an arrow. A `use_item_on` on stone and a `use_item` in one tick draw the bow. | ITU-CAN-001, ITU-LST-002, ITU-LST-003 |
+| E2 | Run the cases `refusals` and `open`. The bot uses a chest and a saddled pig with a snowball, with a snowball on cooldown, in spectator mode, and with a teleport that it does not accept. Result: the chest opens in the first three cases, and not with the open teleport. The bot mounts the pig in the first case and with the open teleport. With the open teleport, a `use_item` throws a snowball. | ITU-ENT-001, ITU-REF-002, ITU-REF-007 |
+| E3 | Hold a stack with `equip_on_interact` and right-click a sheep. Read the game events and the hand stack. Repeat in creative mode. Did not run. | ITU-ENT-001 |
+| E4 | Run the vanilla client with `client.py`. It presses the use key for one client tick on a pig, on stone, on a chest and on nothing, with pairs of items in the two hands. It holds the key for 20 client ticks. Read the packets between two `client_tick_end` packets. Result: `recordings/client.txt`. | ITU-CLK-001, ITU-CLK-003 |
+| E5 | Run the cases `refusals`. The bot sends two sequences between two ticks, and then the sequence -1. Result: `recordings/refusals.txt`. | ITU-ACK-001 |
+| E6 | Connect the vanilla client. Claim the `use_item` of a bow, then of a bread. Read the screen for 40 ticks: the animation, the count and the packets `player_action`. Repeat without step 2 of ITU-EVT-005. Did not run. | ITU-EVT-005, ITU-LST-003 |
 
 ## 9. Unresolved
 
 - **U1**: ITU-ENT-001, step 1. The set of entities that provide a menu to a spectator has no specification.
-  ITU-CAN-001 and ITU-ENT-001 have no recording. Experiments E1 to E3 decide them.
-- **U2**: ITU-CLK-001 and ITU-CLK-003 have no recording. Experiment E4 decides them. When the client sends
-  its steps in another order, a claim does not cover the later steps of the click, and the held mark
-  of ITU-CLK-004 is wrong when the period of the key is not 4 client ticks.
-- **U3**: ITU-ACK-001 has no recording for `use_item`. Experiment E5 decides it.
+  Step 4 has no recording. Experiment E3 decides it.
 - **U4**: the clientbound packet that shows a cooldown on the item has no specification here. Without it,
   the client does not show a cooldown that only the server started.
 - **U5**: no recording shows what the client does with the entry 8 of its own player. When the client ignores
   it, the animation of a claimed use continues until the player releases the key. The uses of the server
   stay correct. Experiment E6 decides it.
-- **U6**: ITU-CAN-001 names an idle time and a game event. mcrs implements neither of them.
-- **U7**: ITU-REF-002 leaves a `use_item_on` open for a spectator and for an item on cooldown. The rules of
-  `block-placing.md` say so for the clicked block. No recording shows a plugin what a vanilla client expects when
-  a chest opens for an item on cooldown.
-- **U8**: ITU-REF-007 refuses `interact` and `use_item` during an open teleport. No recording shows what the
-  reference does with these two packets.
+- **U6**: ITU-CAN-001 names an idle time and a game event. No recording shows them, and mcrs implements neither
+  of them.

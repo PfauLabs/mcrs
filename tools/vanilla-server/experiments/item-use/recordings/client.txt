@@ -1,0 +1,72 @@
+pig, stick and stone
+  tick 0: interact main, use_item main sequence 1, interact off, use_item off sequence 2
+
+pig, nothing and snowball
+  tick 0: interact main, interact off, use_item off sequence 3
+
+pig, snowball and stone
+  tick 0: interact main, use_item main sequence 4
+
+pig, stick and nothing
+  tick 0: interact main, use_item main sequence 5, interact off
+
+stone, stick and stone
+  tick 0: use_item_on main sequence 6, use_item main sequence 7, use_item_on off sequence 8
+
+stone, nothing and snowball
+  tick 0: use_item_on main sequence 9, use_item_on off sequence 10, use_item off sequence 11
+
+stone, snowball and stone
+  tick 0: use_item_on main sequence 12, use_item main sequence 13
+
+stone, stick and nothing
+  tick 0: use_item_on main sequence 14, use_item main sequence 15, use_item_on off sequence 16
+
+stone, dirt and snowball
+  tick 0: use_item_on main sequence 17
+
+chest, snowball and stone
+  tick 0: use_item_on main sequence 18
+
+air, stick and stone
+  tick 0: use_item main sequence 19, use_item off sequence 20
+
+air, nothing and snowball
+  tick 0: use_item off sequence 21
+
+air, snowball and snowball
+  tick 0: use_item main sequence 22
+
+air, nothing and nothing
+
+stone, stick and nothing, key down for 20 ticks
+  tick 0: use_item_on main sequence 23, use_item main sequence 24, use_item_on off sequence 25
+  tick 4: use_item_on main sequence 26, use_item main sequence 27, use_item_on off sequence 28
+  tick 8: use_item_on main sequence 29, use_item main sequence 30, use_item_on off sequence 31
+  tick 12: use_item_on main sequence 32, use_item main sequence 33, use_item_on off sequence 34
+  tick 16: use_item_on main sequence 35, use_item main sequence 36, use_item_on off sequence 37
+
+air, snowball and nothing, key down for 20 ticks
+  tick 0: use_item main sequence 38
+  tick 4: use_item main sequence 39
+  tick 8: use_item main sequence 40
+  tick 12: use_item main sequence 41
+  tick 16: use_item main sequence 42
+
+air, bow and nothing, key down for 20 ticks
+  tick 0: use_item main sequence 43
+  tick 20: player_action 6
+
+stone, bow and nothing, key down for 20 ticks
+  tick 0: use_item_on main sequence 44, use_item main sequence 45
+  tick 20: player_action 6
+
+air, snowball on cooldown, key down for 20 ticks
+  tick 0: use_item main sequence 46
+  tick 4: use_item main sequence 47
+  tick 8: use_item main sequence 48
+  tick 12: use_item main sequence 49
+  tick 16: use_item main sequence 50
+
+chest, snowball on cooldown
+  tick 0: use_item_on main sequence 51
