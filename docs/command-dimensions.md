@@ -28,7 +28,7 @@ reached the players. The order is:
 
 A line ends, with all its effects in this world, before the next line starts. This is the
 ordering policy. A line that waits for a load is the exception: it holds only the later lines of
-its player (RFD 73).
+its player (RFD 74).
 
 The host keeps the command graph that it froze, `CommandTree`. Each dimension world holds a
 copy of the graph, the handlers and the `commands` packets of each command level.

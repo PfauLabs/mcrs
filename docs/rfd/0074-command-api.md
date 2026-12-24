@@ -1,4 +1,4 @@
-# RFD 73: The command API of a plugin
+# RFD 74: The command API of a plugin
 
 - Authors: andreypfau
 - State: published

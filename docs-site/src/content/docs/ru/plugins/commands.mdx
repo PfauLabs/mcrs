@@ -10,7 +10,7 @@ import Status from '~/components/Status.astro';
 import Example from '~/components/Example.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-Плагин объявляет команду как дерево узлов. Обработчик - это система Bevy, которая запускается для готовой строки команды. Каждый игрок получает ту часть дерева, которую разрешает его уровень.[^pr579] Устройство и причины решений описаны в [RFD 73](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0073-command-api.md).[^1509]
+Плагин объявляет команду как дерево узлов. Обработчик - это система Bevy, которая запускается для готовой строки команды. Каждый игрок получает ту часть дерева, которую разрешает его уровень.[^pr579] Устройство и причины решений описаны в [RFD 74](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0074-command-api.md).[^1509]
 
 Код на этой странице взят из сервера-примера [`examples/homes`](https://github.com/PfauLabs/mcrs/tree/main/examples/homes) и из тестов репозитория. Пример запускается командой `cargo run -p mcrs_minecraft_homes -- 25565`. Если вы знаете Paper, ближе всего его Commands API. Аналога `plugin.yml` и `onCommand` здесь нет.
 

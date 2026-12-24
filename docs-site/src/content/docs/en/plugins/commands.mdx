@@ -37,7 +37,7 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/plugin_commands.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs
   - docs/command-dimensions.md
-  - docs/rfd/0073-command-api.md
+  - docs/rfd/0074-command-api.md
   - pr:579
   - pr:1077
   - pr:1078
@@ -55,7 +55,7 @@ import Status from '~/components/Status.astro';
 import Example from '~/components/Example.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-A plugin declares a command as a tree of nodes. A handler is a Bevy system that runs for a complete command line. The server sends each player the part of the tree that the player's level allows.[^pr579] The design and its reasons are in [RFD 73](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0073-command-api.md).[^1509]
+A plugin declares a command as a tree of nodes. A handler is a Bevy system that runs for a complete command line. The server sends each player the part of the tree that the player's level allows.[^pr579] The design and its reasons are in [RFD 74](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0074-command-api.md).[^1509]
 
 The code on this page comes from the example server [`examples/homes`](https://github.com/PfauLabs/mcrs/tree/main/examples/homes) and from the repository tests. Run the example with `cargo run -p mcrs_minecraft_homes -- 25565`. If you know Paper, the nearest thing is its Commands API. Nothing here corresponds to `plugin.yml` and `onCommand`.
 
