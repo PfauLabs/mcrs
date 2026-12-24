@@ -1,41 +1,52 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::DoubleArgument;
 use mcrs_minecraft_attribute_key::AttributeBases;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceArgument;
-use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
 };
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceEdit};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
-use mcrs_minecraft_vanilla_command_set::EntityView;
-use mcrs_minecraft_vanilla_command_set::{DeadPlayers, SelectionBuffers, select};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{
+    DeadPlayers, EntityView, SelectionBuffers, VanillaContext, VanillaNodesExt, select_parsed,
+};
 
 static NO_INSTANCES: AttributeSet = AttributeSet::new();
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Get,
-    BaseGet,
-    BaseSet,
-    BaseReset,
+struct Request<'a> {
+    target: Selector<'a>,
+    attribute: ResourceLocation<'a>,
+    action: Action,
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct AttributeCommand {
-    target: ArgumentHandle<EntityArgument>,
-    attribute: ArgumentHandle<ResourceArgument>,
-    scale: ArgumentHandle<DoubleArgument>,
-    base_scale: ArgumentHandle<DoubleArgument>,
-    value: ArgumentHandle<DoubleArgument>,
+enum Action {
+    Get { scale: f64 },
+    BaseGet { scale: f64 },
+    BaseSet(f64),
+    BaseReset,
+}
+
+impl Input for Request<'_> {
+    type At<'a> = Request<'a>;
+}
+
+impl<'a> Request<'a> {
+    fn new(target: Selector<'a>, attribute: ResourceLocation<'a>, action: Action) -> Self {
+        Self {
+            target,
+            attribute,
+            action,
+        }
+    }
 }
 
 struct Holder<'a> {
@@ -44,78 +55,70 @@ struct Holder<'a> {
     stored: Option<&'a AttributeSet>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<AttributeCommand, BuildError> {
-    let root = registrar
-        .literal(NodeId::ROOT, "attribute")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let target = registrar
-        .arg(root, "target", EntityArgument::ONE_ENTITY)
-        .id()?;
-    let attribute = registrar
-        .arg(
-            target.node(),
+pub(crate) fn add(app: &mut App) {
+    app.add_command("attribute", |root| {
+        let mut root = root.requires(CommandLevel::Gamemasters);
+        let mut target = root.arg("target", EntityArgument::ONE_ENTITY);
+        let mut attribute = target.arg(
             "attribute",
             ResourceArgument {
                 registry: rl!("minecraft:attribute"),
             },
-        )
-        .id()?;
-    let get = registrar
-        .literal(attribute.node(), "get")
-        .runs(Branch::Get)
-        .id()?;
-    let scale = registrar
-        .arg(get, "scale", DoubleArgument::ANY)
-        .runs(Branch::Get)
-        .id()?;
-    let base = registrar.literal(attribute.node(), "base").id()?;
-    let set = registrar.literal(base, "set").id()?;
-    let value = registrar
-        .arg(set, "value", DoubleArgument::ANY)
-        .runs(Branch::BaseSet)
-        .id()?;
-    let base_get = registrar.literal(base, "get").runs(Branch::BaseGet).id()?;
-    let base_scale = registrar
-        .arg(base_get, "scale", DoubleArgument::ANY)
-        .runs(Branch::BaseGet)
-        .id()?;
-    registrar
-        .literal(base, "reset")
-        .runs(Branch::BaseReset)
-        .id()?;
-    Ok(AttributeCommand {
-        target,
-        attribute,
-        scale,
-        base_scale,
-        value,
-    })
+        );
+        attribute
+            .literal("get")
+            .runs_with(access_attribute, |(target, attribute), _| {
+                Request::new(target, attribute, Action::Get { scale: 1.0 })
+            })
+            .arg("scale", DoubleArgument::ANY)
+            .runs_with(access_attribute, |(target, attribute, scale), _| {
+                Request::new(target, attribute, Action::Get { scale })
+            });
+        let mut base = attribute.literal("base");
+        base.literal("set")
+            .arg("value", DoubleArgument::ANY)
+            .runs_with(access_attribute, |(target, attribute, value), _| {
+                Request::new(target, attribute, Action::BaseSet(value))
+            });
+        base.literal("get")
+            .runs_with(access_attribute, |(target, attribute), _| {
+                Request::new(target, attribute, Action::BaseGet { scale: 1.0 })
+            })
+            .arg("scale", DoubleArgument::ANY)
+            .runs_with(access_attribute, |(target, attribute, scale), _| {
+                Request::new(target, attribute, Action::BaseGet { scale })
+            });
+        base.literal("reset")
+            .runs_with(access_attribute, |(target, attribute), _| {
+                Request::new(target, attribute, Action::BaseReset)
+            });
+    });
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, edit: AttributeEdit) {
     worlds.world_mut().trigger(edit);
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, AttributeCommand>>,
+fn access_attribute(
+    call: Call<Request>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut edits: ResMut<EffectQueue<AttributeEdit>>,
     attributes: Query<&Attributes>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
-    let command = call.command;
-    let location = context.arg(&call.invocation, command.attribute)?;
+    let Request {
+        target,
+        attribute: location,
+        action,
+    } = call.input;
     let attribute = Attribute::get(location).ok_or_else(CommandFailure::failed)?;
     found.with(|targets| {
-        let dead = match call.branch {
-            Branch::Get | Branch::BaseGet => DeadPlayers::Select,
-            Branch::BaseSet | Branch::BaseReset => DeadPlayers::Skip,
+        let dead = match action {
+            Action::Get { .. } | Action::BaseGet { .. } => DeadPlayers::Select,
+            Action::BaseSet(_) | Action::BaseReset => DeadPlayers::Skip,
         };
-        select(&context, &call.invocation, command.target, dead, targets)?;
+        select_parsed(&context, &call.invocation.source, &target, dead, targets)?;
         let view = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
@@ -142,25 +145,22 @@ pub(crate) fn run(
                 vec![TranslateArg::Text(name), TranslateArg::Text(attribute_name)],
             ));
         };
-        let (key, shown, result) = match call.branch {
-            Branch::Get => {
-                let scale = context.opt(&call.invocation, command.scale)?;
-                let result = scaled(value, scale.unwrap_or(1.0));
+        let (key, shown, result) = match action {
+            Action::Get { scale } => {
+                let result = scaled(value, scale);
                 ("commands.attribute.value.get.success", value, result)
             }
-            Branch::BaseGet => {
-                let scale = context.opt(&call.invocation, command.base_scale)?;
-                let result = scaled(base, scale.unwrap_or(1.0));
+            Action::BaseGet { scale } => {
+                let result = scaled(base, scale);
                 ("commands.attribute.base_value.get.success", base, result)
             }
-            Branch::BaseSet => {
+            Action::BaseSet(new_base) => {
                 holder.stored.ok_or_else(not_a_holder)?;
-                let new_base = context.arg(&call.invocation, command.value)?;
                 let edit = edit(holder.entity, attribute, new_base);
                 output.effect(&mut edits, edit);
                 ("commands.attribute.base_value.set.success", new_base, 1)
             }
-            Branch::BaseReset => {
+            Action::BaseReset => {
                 holder.stored.ok_or_else(not_a_holder)?;
                 let edit = edit(holder.entity, attribute, type_base);
                 output.effect(&mut edits, edit);
@@ -168,7 +168,7 @@ pub(crate) fn run(
             }
         };
         output.success(
-            &call.invocation,
+            call.invocation,
             Text::translate_args(
                 key,
                 vec![

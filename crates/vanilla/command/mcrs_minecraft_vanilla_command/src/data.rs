@@ -1,14 +1,14 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::DoubleArgument;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument_vanilla::{
-    EntityArgument, NbtPathArgument, NbtPathValue, VanillaArgument,
+    EntityArgument, NbtPathArgument, NbtPathValue, Selector,
 };
-use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_coordinate::{BlockPosArgument, block_floor};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
+use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
+use mcrs_minecraft_command_effects::{CommandOutput, Feedback, Input, NodeCall as Call};
 use mcrs_minecraft_engine_shared::CaptureCause;
 use mcrs_minecraft_engine_shared::PersistedError;
 use mcrs_minecraft_engine_shared::PersistedRegistry;
@@ -17,99 +17,174 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
-use mcrs_minecraft_vanilla_command_set::BodyView;
-use mcrs_minecraft_vanilla_command_set::DimensionView;
-use mcrs_minecraft_vanilla_command_set::EntityView;
-use mcrs_minecraft_vanilla_command_set::{DeadPlayers, SelectionBuffers, select};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Form {
-    Entity,
-    Block,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct Arguments<T> {
-    target: ArgumentHandle<T>,
-    path: ArgumentHandle<NbtPathArgument>,
-    scale: ArgumentHandle<DoubleArgument>,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct DataCommand {
-    entity: Arguments<EntityArgument>,
-    block: Arguments<BlockPosArgument>,
-}
+use mcrs_minecraft_vanilla_command_set::{
+    BodyView, DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaContext,
+    VanillaNodesExt, select_parsed,
+};
 
 pub(crate) enum Holder {
     Entity(Text),
     Block([i32; 3]),
 }
 
-struct Found {
-    holder: Holder,
-    data: NbtCompound,
+struct EntityData<'a> {
+    target: Selector<'a>,
     path: Option<NbtPathValue>,
     scale: Option<f64>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Form>,
-) -> Result<DataCommand, BuildError> {
-    let data = registrar
-        .literal(NodeId::ROOT, "data")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let get = registrar.literal(data, "get").id()?;
-    let entity = registrar.literal(get, "entity").id()?;
-    let entity = arguments(registrar, entity, EntityArgument::ONE_ENTITY, Form::Entity)?;
-    let block = registrar.literal(get, "block").id()?;
-    let block = arguments(registrar, block, BlockPosArgument, Form::Block)?;
-    Ok(DataCommand { entity, block })
+impl Input for EntityData<'_> {
+    type At<'a> = EntityData<'a>;
 }
 
-fn arguments<T: Copy + Into<VanillaArgument>>(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Form>,
-    parent: NodeId,
-    argument: T,
-    form: Form,
-) -> Result<Arguments<T>, BuildError> {
-    let target = registrar.arg(parent, "target", argument).runs(form).id()?;
-    let path = registrar
-        .arg(target.node(), "path", NbtPathArgument)
-        .runs(form)
-        .id()?;
-    let scale = registrar
-        .arg(path.node(), "scale", DoubleArgument::ANY)
-        .runs(form)
-        .id()?;
-    Ok(Arguments {
-        target,
-        path,
-        scale,
-    })
+impl<'a> EntityData<'a> {
+    fn new(target: Selector<'a>) -> Self {
+        Self {
+            target,
+            path: None,
+            scale: None,
+        }
+    }
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Form, DataCommand>>,
+struct BlockData {
+    target: Coordinates,
+    path: Option<NbtPathValue>,
+    scale: Option<f64>,
+}
+
+impl Input for BlockData {
+    type At<'a> = BlockData;
+}
+
+impl BlockData {
+    fn new(target: Coordinates) -> Self {
+        Self {
+            target,
+            path: None,
+            scale: None,
+        }
+    }
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("data", |data| {
+        let mut data = data.requires(CommandLevel::Gamemasters);
+        let mut get = data.literal("get");
+        get.literal("entity")
+            .arg("target", EntityArgument::ONE_ENTITY)
+            .runs_with(get_entity, |(target,), _| EntityData::new(target))
+            .arg("path", NbtPathArgument)
+            .runs_with(get_entity, |(target, path), _| EntityData {
+                path: Some(path),
+                ..EntityData::new(target)
+            })
+            .arg("scale", DoubleArgument::ANY)
+            .runs_with(get_entity, |(target, path, scale), _| EntityData {
+                target,
+                path: Some(path),
+                scale: Some(scale),
+            });
+        get.literal("block")
+            .arg("target", BlockPosArgument)
+            .runs_with(get_block, |(target,), _| BlockData::new(target))
+            .arg("path", NbtPathArgument)
+            .runs_with(get_block, |(target, path), _| BlockData {
+                path: Some(path),
+                ..BlockData::new(target)
+            })
+            .arg("scale", DoubleArgument::ANY)
+            .runs_with(get_block, |(target, path, scale), _| BlockData {
+                target,
+                path: Some(path),
+                scale: Some(scale),
+            });
+    });
+}
+
+fn get_entity(
+    call: Call<EntityData>,
     context: VanillaContext,
-    dimension: DimensionView,
     mut found: Local<SelectionBuffers>,
     mut access: ParamSet<(&World, CommandOutput)>,
 ) -> CommandResult {
-    let Found {
-        holder,
+    let EntityData {
+        target,
+        path,
+        scale,
+    } = call.input;
+    let world = access.p0();
+    let (name, data) = found.with(|targets| {
+        select_parsed(
+            &context,
+            &call.invocation.source,
+            &target,
+            DeadPlayers::Select,
+            targets,
+        )?;
+        let target = targets
+            .first()
+            .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
+        let data = match target {
+            EntityView::Player(player) => {
+                player_data(world, player.entity.ok_or_else(CommandFailure::failed)?)?
+            }
+            EntityView::Body { view, .. } => body_data(view),
+        };
+        Ok::<_, CommandFailure>((target.display_name(), data))
+    })?;
+    let mut output = access.p1();
+    report(
+        call.invocation,
+        &mut output,
+        Holder::Entity(name),
         data,
         path,
         scale,
-    } = match call.branch {
-        Form::Entity => find_entity(&call, &context, &mut found, access.p0())?,
-        Form::Block => find_block(&call, &context, &dimension)?,
-    };
-    let invocation = &call.invocation;
+    )
+}
+
+fn get_block(
+    call: Call<BlockData>,
+    context: VanillaContext,
+    dimension: DimensionView,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let BlockData {
+        target,
+        path,
+        scale,
+    } = call.input;
+    let source = context.source(&call.invocation.source)?;
+    let pos =
+        block_floor(target.position(source.position, source.anchor_position(), source.look()));
+    dimension.readable(pos)?;
+    let entry = dimension
+        .block_entity(pos)
+        .ok_or_else(|| CommandFailure::translate("commands.data.block.invalid", vec![]))?;
+    let data = saved_data(entry).map_err(|error| {
+        tracing::error!("the data of a block entity was not captured: {error}");
+        CommandFailure::failed()
+    })?;
+    report(
+        call.invocation,
+        &mut output,
+        Holder::Block(pos),
+        data,
+        path,
+        scale,
+    )
+}
+
+fn report(
+    invocation: &Invocation,
+    output: &mut CommandOutput,
+    holder: Holder,
+    data: NbtCompound,
+    path: Option<NbtPathValue>,
+    scale: Option<f64>,
+) -> CommandResult {
     let data = NbtTag::Compound(data);
-    let mut output = access.p1();
     let Some(path) = path else {
         output.success(invocation, holder.query(&data), Feedback::Source);
         return Ok(1);
@@ -129,68 +204,6 @@ pub(crate) fn run(
         Feedback::Source,
     );
     Ok(result)
-}
-
-fn find_entity(
-    call: &Call<Form, DataCommand>,
-    context: &VanillaContext,
-    found: &mut SelectionBuffers,
-    world: &World,
-) -> Result<Found, CommandFailure> {
-    let arguments = call.command.entity;
-    found.with(|targets| {
-        select(
-            context,
-            &call.invocation,
-            arguments.target,
-            DeadPlayers::Select,
-            targets,
-        )?;
-        let target = targets
-            .first()
-            .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
-        let path = context.opt(&call.invocation, arguments.path)?;
-        let scale = context.opt(&call.invocation, arguments.scale)?;
-        let data = match target {
-            EntityView::Player(player) => {
-                player_data(world, player.entity.ok_or_else(CommandFailure::failed)?)?
-            }
-            EntityView::Body { view, .. } => body_data(view),
-        };
-        Ok(Found {
-            holder: Holder::Entity(target.display_name()),
-            data,
-            path,
-            scale,
-        })
-    })
-}
-
-fn find_block(
-    call: &Call<Form, DataCommand>,
-    context: &VanillaContext,
-    dimension: &DimensionView,
-) -> Result<Found, CommandFailure> {
-    let source = context.source(&call.invocation.source)?;
-    let pos = block_floor(
-        context
-            .arg(&call.invocation, call.command.block.target)?
-            .position(source.position, source.anchor_position(), source.look()),
-    );
-    dimension.readable(pos)?;
-    let entry = dimension
-        .block_entity(pos)
-        .ok_or_else(|| CommandFailure::translate("commands.data.block.invalid", vec![]))?;
-    let data = saved_data(entry).map_err(|error| {
-        tracing::error!("the data of a block entity was not captured: {error}");
-        CommandFailure::failed()
-    })?;
-    Ok(Found {
-        holder: Holder::Block(pos),
-        data,
-        path: context.opt(&call.invocation, call.command.block.path)?,
-        scale: context.opt(&call.invocation, call.command.block.scale)?,
-    })
 }
 
 impl Holder {

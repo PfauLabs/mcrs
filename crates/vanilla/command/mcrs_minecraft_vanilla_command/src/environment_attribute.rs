@@ -1,61 +1,41 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
+use mcrs_minecraft_command_effects::{CommandOutput, Feedback, NodeCall as Call};
 use mcrs_minecraft_dimension_environment::attribute_trace::{AttributeTrace, TraceRow};
 use mcrs_minecraft_dimension_environment::environment::{DimensionAttributes, EnvironmentContext};
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_environment_attribute::{ModifierText, ValueText};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text_flatten::NoHost;
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Get,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct EnvironmentAttributeCommand {
-    attribute: ArgumentHandle<ResourceArgument>,
-}
-
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<EnvironmentAttributeCommand, BuildError> {
-    let root = registrar
-        .literal(NodeId::ROOT, "environmentattribute")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let attribute = registrar
-        .arg(
-            root,
+pub(crate) fn add(app: &mut App) {
+    app.add_command("environmentattribute", |root| {
+        let mut root = root.requires(CommandLevel::Gamemasters);
+        root.arg(
             "attribute",
             ResourceArgument {
                 registry: rl!("minecraft:environment_attribute"),
             },
         )
-        .id()?;
-    registrar
-        .literal(attribute.node(), "get")
-        .runs(Branch::Get)
-        .id()?;
-    Ok(EnvironmentAttributeCommand { attribute })
+        .literal("get")
+        .runs_with(get, |(attribute,), _| attribute);
+    });
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, EnvironmentAttributeCommand>>,
+fn get(
+    call: Call<ResourceLocation>,
     context: VanillaContext,
     clocks: Res<WorldClocks>,
     mut output: CommandOutput,
     mut ticks: Local<Vec<i64>>,
 ) -> CommandResult {
-    let location = context.arg(&call.invocation, call.command.attribute)?;
-    let attribute = EnvironmentAttribute::get(location).ok_or_else(CommandFailure::failed)?;
+    let attribute = EnvironmentAttribute::get(call.input).ok_or_else(CommandFailure::failed)?;
     let source = context.source(&call.invocation.source)?;
     let registry_lookup = context.lookup().registry_lookup();
     let (Some(registries), Some(dimension_type), Some(dimension)) = (
@@ -73,7 +53,7 @@ pub(crate) fn run(
     attributes.clock_ticks(&clocks, &mut ticks);
     let trace = attributes.trace(attribute, &EnvironmentContext { ticks: &ticks });
     for line in lines(attribute, &trace) {
-        output.success(&call.invocation, Text::text(line), Feedback::Source);
+        output.success(call.invocation, Text::text(line), Feedback::Source);
     }
     Ok(1)
 }

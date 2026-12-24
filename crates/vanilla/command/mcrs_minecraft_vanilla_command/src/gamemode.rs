@@ -1,19 +1,19 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::GameModeArgument;
-use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector};
 use mcrs_minecraft_command_context::CommandResult;
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, SelfSource, targets_or_self,
+    DeadPlayers, SelectionBuffers, SelfSource, VanillaContext, VanillaNodesExt,
+    parsed_targets_or_self,
 };
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SetGameMode {
@@ -21,50 +21,48 @@ pub struct SetGameMode {
     pub mode: GameMode,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct GameModeCommand {
-    mode: ArgumentHandle<GameModeArgument>,
-    target: ArgumentHandle<EntityArgument>,
+struct Order<'a> {
+    mode: GameMode,
+    target: Option<Selector<'a>>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, ()>,
-) -> Result<GameModeCommand, BuildError> {
-    let gamemode = registrar
-        .literal(NodeId::ROOT, "gamemode")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let mode = registrar
-        .arg(gamemode, "gamemode", GameModeArgument)
-        .runs(())
-        .in_any_world()
-        .id()?;
-    let target = registrar
-        .arg(mode.node(), "target", EntityArgument::PLAYERS)
-        .runs(())
-        .in_any_world()
-        .id()?;
-    Ok(GameModeCommand { mode, target })
+impl Input for Order<'_> {
+    type At<'a> = Order<'a>;
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("gamemode", |gamemode| {
+        let mut gamemode = gamemode.requires(CommandLevel::Gamemasters);
+        gamemode
+            .arg("gamemode", GameModeArgument)
+            .in_any_world()
+            .runs_with(change_mode, |(mode,), _| Order { mode, target: None })
+            .arg("target", EntityArgument::PLAYERS)
+            .in_any_world()
+            .runs_with(change_mode, |(mode, target), _| Order {
+                mode,
+                target: Some(target),
+            });
+    });
 }
 
 fn mode_text(mode: GameMode) -> Text {
     Text::translate(mode.translation_key(), vec![])
 }
 
-pub(crate) fn run(
-    In(call): In<Call<(), GameModeCommand>>,
+fn change_mode(
+    call: Call<Order>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut modes: ResMut<EffectQueue<SetGameMode>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
-    let command = call.command;
-    let mode = context.arg(&call.invocation, command.mode)?;
+    let Order { mode, target } = call.input;
     found.with(|targets| {
-        targets_or_self(
+        parsed_targets_or_self(
             &context,
-            &call.invocation,
-            command.target,
+            &call.invocation.source,
+            target.as_ref(),
             "argument.entity.notfound.player",
             SelfSource::Player,
             DeadPlayers::Skip,
@@ -85,7 +83,7 @@ pub(crate) fn run(
             );
             if Some(target.session) == call.invocation.source.player {
                 output.success(
-                    &call.invocation,
+                    call.invocation,
                     Text::translate("commands.gamemode.success.self", vec![mode_text(mode)]),
                     Feedback::SourceAndOperators,
                 );
@@ -95,7 +93,7 @@ pub(crate) fn run(
                     &Text::translate("gameMode.changed", vec![mode_text(mode)]),
                 );
                 output.success(
-                    &call.invocation,
+                    call.invocation,
                     Text::translate(
                         "commands.gamemode.success.other",
                         vec![target.display_name(), mode_text(mode)],

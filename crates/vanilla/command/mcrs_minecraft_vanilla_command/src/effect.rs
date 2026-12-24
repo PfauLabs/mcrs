@@ -72,6 +72,18 @@ impl Input for Give<'_> {
     type At<'a> = Give<'a>;
 }
 
+impl<'a> Give<'a> {
+    fn new(targets: Selector<'a>, effect: ResourceOrTag<'a>) -> Self {
+        Self {
+            targets,
+            effect,
+            length: Length::Default,
+            amplifier: 0,
+            hide: false,
+        }
+    }
+}
+
 pub(crate) fn add(app: &mut App) {
     app.add_command("effect", |effect| {
         let mut effect = effect.requires(CommandLevel::Gamemasters);
@@ -90,16 +102,9 @@ pub(crate) fn add(app: &mut App) {
             });
         let mut give_node = effect.literal("give");
         let mut targets = give_node.arg("targets", TARGETS);
-        let mut effect =
-            targets
-                .arg("effect", MOB_EFFECT)
-                .runs_with(give, |(targets, effect), _| Give {
-                    targets,
-                    effect,
-                    length: Length::Default,
-                    amplifier: 0,
-                    hide: false,
-                });
+        let mut effect = targets
+            .arg("effect", MOB_EFFECT)
+            .runs_with(give, |(targets, effect), _| Give::new(targets, effect));
         give_tree(effect.arg("seconds", SECONDS).optional());
         give_tree(effect.literal("infinite").absent::<IntegerArgument>());
     });
@@ -113,28 +118,22 @@ type GivePath = (
 
 fn give_tree(node: VanillaNode<GivePath>) {
     node.runs_with(give, |(targets, effect, seconds), _| Give {
-        targets,
-        effect,
         length: Length::of(seconds),
-        amplifier: 0,
-        hide: false,
+        ..Give::new(targets, effect)
     })
     .arg("amplifier", AMPLIFIER)
     .runs_with(give, |(targets, effect, seconds, amplifier), _| Give {
-        targets,
-        effect,
         length: Length::of(seconds),
         amplifier,
-        hide: false,
+        ..Give::new(targets, effect)
     })
     .arg("hideParticles", BoolArgument)
     .runs_with(give, |(targets, effect, seconds, amplifier, hide), _| {
         Give {
-            targets,
-            effect,
             length: Length::of(seconds),
             amplifier,
             hide,
+            ..Give::new(targets, effect)
         }
     });
 }

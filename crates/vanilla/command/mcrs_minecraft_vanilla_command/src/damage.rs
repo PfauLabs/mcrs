@@ -1,21 +1,22 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::World;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceArgument;
-use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument};
+use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument, Selector};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
 };
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
 use mcrs_minecraft_engine_damage::{CommandHits, Defences, Health, HitTarget, HurtTimers};
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
-use mcrs_minecraft_vanilla_command_set::{DeadPlayers, SelectionBuffers, select};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{
+    DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, select_parsed,
+};
 
 const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
 
@@ -34,49 +35,50 @@ pub(crate) fn apply(worlds: &mut Worlds, HitMob { target, hit }: HitMob) {
     hits.push(target, WriterKey::Command { sequence: 0 }, hit);
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct DamageCommand {
-    target: ArgumentHandle<EntityArgument>,
-    amount: ArgumentHandle<FloatArgument>,
-    damage_type: ArgumentHandle<ResourceArgument>,
+struct Harm<'a> {
+    target: Selector<'a>,
+    amount: f32,
+    damage_type: Option<ResourceLocation<'a>>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, ()>,
-) -> Result<DamageCommand, BuildError> {
-    let damage = registrar
-        .literal(NodeId::ROOT, "damage")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let target = registrar
-        .arg(damage, "target", EntityArgument::ONE_ENTITY)
-        .id()?;
-    let amount = registrar
-        .arg(
-            target.node(),
-            "amount",
-            FloatArgument {
-                min: 0.0,
-                max: f32::MAX,
-            },
-        )
-        .runs(())
-        .id()?;
-    let damage_type = registrar
-        .arg(
-            amount.node(),
-            "damageType",
-            ResourceArgument {
-                registry: DAMAGE_TYPE,
-            },
-        )
-        .runs(())
-        .id()?;
-    Ok(DamageCommand {
-        target,
-        amount,
-        damage_type,
-    })
+impl Input for Harm<'_> {
+    type At<'a> = Harm<'a>;
+}
+
+impl<'a> Harm<'a> {
+    fn new(target: Selector<'a>, amount: f32) -> Self {
+        Self {
+            target,
+            amount,
+            damage_type: None,
+        }
+    }
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("damage", |damage| {
+        let mut damage = damage.requires(CommandLevel::Gamemasters);
+        damage
+            .arg("target", EntityArgument::ONE_ENTITY)
+            .arg(
+                "amount",
+                FloatArgument {
+                    min: 0.0,
+                    max: f32::MAX,
+                },
+            )
+            .runs_with(harm, |(target, amount), _| Harm::new(target, amount))
+            .arg(
+                "damageType",
+                ResourceArgument {
+                    registry: DAMAGE_TYPE,
+                },
+            )
+            .runs_with(harm, |(target, amount, damage_type), _| Harm {
+                damage_type: Some(damage_type),
+                ..Harm::new(target, amount)
+            });
+    });
 }
 
 pub(crate) fn damage_type_id(
@@ -91,8 +93,8 @@ pub(crate) fn damage_type_id(
         .ok_or_else(CommandFailure::failed)
 }
 
-pub(crate) fn run(
-    In(call): In<Call<(), DamageCommand>>,
+fn harm(
+    call: Call<Harm>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut hits: ResMut<EffectQueue<HitMob>>,
@@ -101,17 +103,17 @@ pub(crate) fn run(
     types: Option<Res<DamageTypeRules>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
-    let command = call.command;
-    let amount = context.arg(&call.invocation, command.amount)?;
-    let damage_type = match context.opt(&call.invocation, command.damage_type)? {
-        Some(name) => damage_type_id(&context, name)?,
-        None => damage_type_id(&context, rl!("minecraft:generic"))?,
-    };
+    let Harm {
+        target,
+        amount,
+        damage_type,
+    } = call.input;
+    let damage_type = damage_type_id(&context, damage_type.unwrap_or(rl!("minecraft:generic")))?;
     found.with(|targets| {
-        select(
+        select_parsed(
             &context,
-            &call.invocation,
-            command.target,
+            &call.invocation.source,
+            &target,
             DeadPlayers::Skip,
             targets,
         )?;
@@ -154,7 +156,7 @@ pub(crate) fn run(
             ));
         }
         output.success(
-            &call.invocation,
+            call.invocation,
             Text::translate_args(
                 "commands.damage.success",
                 vec![amount.into(), TranslateArg::Text(view.display_name())],

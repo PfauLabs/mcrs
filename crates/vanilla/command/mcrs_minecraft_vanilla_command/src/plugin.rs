@@ -21,26 +21,17 @@ impl Plugin for VanillaCommandsPlugin {
             .add_command_effect(attribute::apply)
             .add_command_effect(effect::apply);
         execute::add(app);
-        report_registration("gamemode", app.add_command(gamemode::build, gamemode::run));
-        report_registration("teleport", app.add_command(teleport::build, teleport::run));
-        report_registration("summon", app.add_command(summon::build, summon::run));
-        report_registration("kill", app.add_command(kill::build, kill::run));
-        report_registration("damage", app.add_command(damage::build, damage::run));
-        report_registration(
-            "attribute",
-            app.add_command(attribute::build, attribute::run),
-        );
-        report_registration(
-            "environmentattribute",
-            app.add_command(environment_attribute::build, environment_attribute::run),
-        );
+        gamemode::add(app);
+        teleport::add(app);
+        summon::add(app);
+        kill::add(app);
+        damage::add(app);
+        attribute::add(app);
+        environment_attribute::add(app);
         effect::add(app);
-        report_registration("data", app.add_command(data::build, data::run));
+        data::add(app);
         report_registration("fill", app.add_command(fill::build, fill::run));
-        report_registration(
-            "forceload",
-            app.add_command(forceload::build, forceload::run),
-        );
+        forceload::add(app);
         app.add_dimension_plugin(ForcedColumnsPlugin);
         app.add_dimension_plugin(fill::FillAnswerPlugin);
     }

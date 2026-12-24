@@ -1,13 +1,15 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::EntityAnchorArgument;
-use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation, PlayerEntry};
-use mcrs_minecraft_command_coordinate::{RotationArgument, Vec3Argument};
+use mcrs_minecraft_command_coordinate::{
+    Coordinates, RotationArgument, RotationValue, Vec3Argument,
+};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    AtArgument, CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Worlds,
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
@@ -22,11 +24,10 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_text::{IntoText, Text};
-use mcrs_minecraft_vanilla_command_set::EntityView;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, SelfSource, select, targets_or_self,
+    DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
+    VanillaNodesExt, parsed_targets_or_self, select_parsed,
 };
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Teleport {
@@ -54,98 +55,111 @@ pub struct TeleportPlayer {
     pub to: Teleport,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct TeleportCommand {
-    location: ArgumentHandle<Vec3Argument>,
-    destination: ArgumentHandle<EntityArgument>,
-    targets: ArgumentHandle<EntityArgument>,
-    target_location: ArgumentHandle<Vec3Argument>,
-    rotation: ArgumentHandle<RotationArgument>,
-    facing_entity: ArgumentHandle<EntityArgument>,
-    facing_anchor: ArgumentHandle<EntityAnchorArgument>,
-    facing_location: ArgumentHandle<Vec3Argument>,
-    target_destination: ArgumentHandle<EntityArgument>,
+struct Move<'a> {
+    victims: Option<Selector<'a>>,
+    goal: Goal<'a>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    ToLocation,
-    ToEntity,
-    TargetsToLocation,
-    TargetsToLocationRotated,
-    TargetsFacingEntity,
-    TargetsFacingLocation,
-    TargetsToEntity,
+enum Goal<'a> {
+    Entity(Selector<'a>),
+    Location {
+        location: Coordinates,
+        turn: Turn<'a>,
+    },
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<TeleportCommand, BuildError> {
-    let teleport = registrar
-        .literal(NodeId::ROOT, "teleport")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let location = registrar
-        .arg(teleport, "location", Vec3Argument::CENTERED)
-        .runs(Branch::ToLocation)
+enum Turn<'a> {
+    Keep,
+    Rotate(RotationValue),
+    FaceEntity {
+        entity: Selector<'a>,
+        anchor: LookAnchor,
+    },
+    FacePosition(Coordinates),
+}
+
+impl Input for Move<'_> {
+    type At<'a> = Move<'a>;
+}
+
+impl<'a> Move<'a> {
+    fn victims(victims: Selector<'a>, location: Coordinates, turn: Turn<'a>) -> Self {
+        Self {
+            victims: Some(victims),
+            goal: Goal::Location { location, turn },
+        }
+    }
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("teleport", |teleport| {
+        let mut teleport = teleport.requires(CommandLevel::Gamemasters).alias("tp");
+        teleport
+            .arg("location", Vec3Argument::CENTERED)
+            .in_any_world()
+            .runs_with(teleport_victims, |(location,), _| Move {
+                victims: None,
+                goal: Goal::Location {
+                    location,
+                    turn: Turn::Keep,
+                },
+            });
+        teleport
+            .arg("destination", EntityArgument::ONE_ENTITY)
+            .in_any_world()
+            .runs_with(teleport_victims, |(destination,), _| Move {
+                victims: None,
+                goal: Goal::Entity(destination),
+            });
+        let mut targets = teleport.arg("targets", EntityArgument::ENTITIES);
+        location_tree(targets.arg("location", Vec3Argument::CENTERED));
+        targets
+            .arg("destination", EntityArgument::ONE_ENTITY)
+            .in_any_world()
+            .runs_with(teleport_victims, |(victims, destination), _| Move {
+                victims: Some(victims),
+                goal: Goal::Entity(destination),
+            });
+    });
+}
+
+type LocationPath = (EntityArgument, Vec3Argument);
+
+fn location_tree(node: VanillaNode<LocationPath, AtArgument>) {
+    let mut location = node
         .in_any_world()
-        .id()?;
-    let destination = registrar
-        .arg(teleport, "destination", EntityArgument::ONE_ENTITY)
-        .runs(Branch::ToEntity)
+        .runs_with(teleport_victims, |(victims, location), _| {
+            Move::victims(victims, location, Turn::Keep)
+        });
+    location
+        .arg("rotation", RotationArgument)
         .in_any_world()
-        .id()?;
-    let targets = registrar
-        .arg(teleport, "targets", EntityArgument::ENTITIES)
-        .id()?;
-    let target_location = registrar
-        .arg(targets.node(), "location", Vec3Argument::CENTERED)
-        .runs(Branch::TargetsToLocation)
+        .runs_with(teleport_victims, |(victims, location, rotation), _| {
+            Move::victims(victims, location, Turn::Rotate(rotation))
+        });
+    let mut facing = location.literal("facing");
+    facing
+        .literal("entity")
+        .arg("facingEntity", EntityArgument::ONE_ENTITY)
         .in_any_world()
-        .id()?;
-    let rotation = registrar
-        .arg(target_location.node(), "rotation", RotationArgument)
-        .runs(Branch::TargetsToLocationRotated)
+        .runs_with(teleport_victims, |(victims, location, entity), _| {
+            let anchor = LookAnchor::default();
+            Move::victims(victims, location, Turn::FaceEntity { entity, anchor })
+        })
+        .arg("facingAnchor", EntityAnchorArgument)
         .in_any_world()
-        .id()?;
-    let facing = registrar.literal(target_location.node(), "facing").id()?;
-    let entity = registrar.literal(facing, "entity").id()?;
-    let facing_entity = registrar
-        .arg(entity, "facingEntity", EntityArgument::ONE_ENTITY)
-        .runs(Branch::TargetsFacingEntity)
+        .runs_with(
+            teleport_victims,
+            |(victims, location, entity, anchor), _| {
+                Move::victims(victims, location, Turn::FaceEntity { entity, anchor })
+            },
+        );
+    facing
+        .arg("facingLocation", Vec3Argument::CENTERED)
         .in_any_world()
-        .id()?;
-    let facing_anchor = registrar
-        .arg(facing_entity.node(), "facingAnchor", EntityAnchorArgument)
-        .runs(Branch::TargetsFacingEntity)
-        .in_any_world()
-        .id()?;
-    let facing_location = registrar
-        .arg(facing, "facingLocation", Vec3Argument::CENTERED)
-        .runs(Branch::TargetsFacingLocation)
-        .in_any_world()
-        .id()?;
-    let target_destination = registrar
-        .arg(targets.node(), "destination", EntityArgument::ONE_ENTITY)
-        .runs(Branch::TargetsToEntity)
-        .in_any_world()
-        .id()?;
-    registrar
-        .literal(NodeId::ROOT, "tp")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .redirect(teleport)
-        .id()?;
-    Ok(TeleportCommand {
-        location,
-        destination,
-        targets,
-        target_location,
-        rotation,
-        facing_entity,
-        facing_anchor,
-        facing_location,
-        target_destination,
-    })
+        .runs_with(teleport_victims, |(victims, location, facing), _| {
+            Move::victims(victims, location, Turn::FacePosition(facing))
+        });
 }
 
 struct Destination {
@@ -156,11 +170,11 @@ struct Destination {
 fn one<'c>(
     context: &'c VanillaContext,
     call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
+    selector: &Selector<'_>,
     found: &mut SelectionBuffers,
 ) -> Result<EntityView<'c>, CommandFailure> {
     let first = found.with(|out| {
-        select(context, call, arg, DeadPlayers::Select, out)?;
+        select_parsed(context, &call.source, selector, DeadPlayers::Select, out)?;
         Ok::<_, CommandFailure>(out.first())
     })?;
     first.ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))
@@ -174,12 +188,12 @@ fn mob_not_supported() -> CommandFailure {
 
 fn to_entity(
     context: &VanillaContext,
-    call: &Call<Branch, TeleportCommand>,
-    arg: ArgumentHandle<EntityArgument>,
+    call: &Invocation,
+    selector: &Selector<'_>,
     found: &mut SelectionBuffers,
 ) -> Result<Destination, CommandFailure> {
-    let entity = one(context, &call.invocation, arg, found)?;
-    let dimension = entity.dimension_label(context.targets(), call.invocation.source.dimension);
+    let entity = one(context, call, selector, found)?;
+    let dimension = entity.dimension_label(context.targets(), call.source.dimension);
     Ok(Destination {
         to: Teleport {
             dimension,
@@ -191,66 +205,45 @@ fn to_entity(
                 pitch: false,
             },
             facing: None,
-            anchor: call.invocation.source.anchor,
+            anchor: call.source.anchor,
         },
         to_entity: Some(entity.display_name()),
     })
 }
 
 fn destination(
-    command: &TeleportCommand,
+    goal: Goal<'_>,
     context: &VanillaContext,
-    call: &Call<Branch, TeleportCommand>,
+    call: &Invocation,
     found: &mut SelectionBuffers,
 ) -> Result<Destination, CommandFailure> {
-    let source = context.source(&call.invocation.source)?;
-    let (location, rotation, facing) = match call.branch {
-        Branch::ToEntity => return to_entity(context, call, command.destination, found),
-        Branch::TargetsToEntity => {
-            return to_entity(context, call, command.target_destination, found);
-        }
-        Branch::ToLocation => (context.arg(&call.invocation, command.location)?, None, None),
-        Branch::TargetsToLocation => (
-            context.arg(&call.invocation, command.target_location)?,
-            None,
-            None,
-        ),
-        Branch::TargetsToLocationRotated => (
-            context.arg(&call.invocation, command.target_location)?,
-            Some(context.arg(&call.invocation, command.rotation)?),
-            None,
-        ),
-        Branch::TargetsFacingEntity => {
-            let EntityView::Player(entity) =
-                one(context, &call.invocation, command.facing_entity, found)?
-            else {
+    let source = context.source(&call.source)?;
+    let (location, turn) = match goal {
+        Goal::Entity(selector) => return to_entity(context, call, &selector, found),
+        Goal::Location { location, turn } => (location, turn),
+    };
+    let (rotation, facing) = match turn {
+        Turn::Keep => (None, None),
+        Turn::Rotate(rotation) => (Some(rotation), None),
+        Turn::FaceEntity { entity, anchor } => {
+            let EntityView::Player(entity) = one(context, call, &entity, found)? else {
                 return Err(mob_not_supported());
             };
-            let at: LookAnchor = context
-                .opt(&call.invocation, command.facing_anchor)?
-                .unwrap_or_default();
-            (
-                context.arg(&call.invocation, command.target_location)?,
-                None,
-                Some(Facing::Player {
-                    player: entity.session,
-                    at,
-                }),
-            )
+            let player = entity.session;
+            (None, Some(Facing::Player { player, at: anchor }))
         }
-        Branch::TargetsFacingLocation => (
-            context.arg(&call.invocation, command.target_location)?,
+        Turn::FacePosition(position) => (
             None,
-            Some(Facing::Position(
-                context
-                    .arg(&call.invocation, command.facing_location)?
-                    .position(source.position, source.anchor_position(), source.look()),
-            )),
+            Some(Facing::Position(position.position(
+                source.position,
+                source.anchor_position(),
+                source.look(),
+            ))),
         ),
     };
     Ok(Destination {
         to: Teleport {
-            dimension: call.invocation.source.dimension,
+            dimension: call.source.dimension,
             position: location.position(source.position, source.anchor_position(), source.look()),
             rotation: rotation.map(|rotation| rotation.resolve(source.look())),
             relative_position: location.relative(),
@@ -275,20 +268,23 @@ fn coordinate(value: f64) -> Text {
     format!("{value:.6}").into_text()
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, TeleportCommand>>,
+fn teleport_victims(
+    call: Call<Move>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut teleports: ResMut<EffectQueue<TeleportPlayer>>,
     mut found_victims: Local<SelectionBuffers>,
     mut found_entity: Local<SelectionBuffers>,
 ) -> CommandResult {
-    let command = call.command;
+    let Move {
+        victims: selector,
+        goal,
+    } = call.input;
     found_victims.with(|victims| {
-        targets_or_self(
+        parsed_targets_or_self(
             &context,
-            &call.invocation,
-            command.targets,
+            &call.invocation.source,
+            selector.as_ref(),
             "argument.entity.notfound.entity",
             SelfSource::Entity,
             DeadPlayers::Skip,
@@ -297,7 +293,7 @@ pub(crate) fn run(
         if victims.bodies().next().is_some() {
             return Err(mob_not_supported());
         }
-        let destination = destination(&command, &context, &call, &mut found_entity)?;
+        let destination = destination(goal, &context, call.invocation, &mut found_entity)?;
         if !within_world_bounds(destination.to.position) {
             return Err(CommandFailure::translate(
                 "commands.teleport.invalidPosition",
@@ -318,7 +314,7 @@ pub(crate) fn run(
         }
         let moved = victims.len();
         let message = success_message(first, moved, destination);
-        output.success(&call.invocation, message, Feedback::SourceAndOperators);
+        output.success(call.invocation, message, Feedback::SourceAndOperators);
         Ok(i32::try_from(moved).unwrap_or(i32::MAX))
     })
 }
