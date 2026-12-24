@@ -418,7 +418,7 @@ impl EntityCodec {
         chunks.push(delimiter.clone());
         chunks.extend(profile);
         chunks.push(add_player);
-        let entries = state.entries.changed_from(&PlayerEntries::default());
+        let entries = state.entries.changed_from(Some(&PlayerEntries::default()));
         if !entries.is_empty() {
             chunks.push(record(&ClientboundSetEntityData {
                 entity_id: wire_id(subject),
@@ -499,7 +499,7 @@ impl EntityCodec {
             let Some(state) = subjects.get_mut(&subject) else {
                 continue;
             };
-            let changed = state.entries.changed_from(&state.sent_entries);
+            let changed = state.entries.changed_from(Some(&state.sent_entries));
             state.sent_entries = state.entries;
             if changed.is_empty() {
                 continue;

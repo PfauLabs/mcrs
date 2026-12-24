@@ -27,6 +27,11 @@ impl ClientView {
         self.entries.is_empty()
     }
 
+    pub fn forget(&mut self) {
+        self.entries.fill(SlotView::Unknown);
+        self.cursor = SlotView::Unknown;
+    }
+
     #[must_use]
     pub fn entry(&self, slot: ViewSlot) -> Option<&SlotView> {
         match slot {

@@ -309,7 +309,7 @@ and the entity data. Thus the client holds the state of every other viewer, and 
 move fits its base. A missed mob gets no relative move until its state goes.
 
 The writer of a connection has two lanes. The ordered lane holds the columns, the teleports, the
-keep-alives, the probes and every other packet in the order of the server. The deferred lane
+keep-alives and every other packet in the order of the server. The deferred lane
 holds the entity bytes of the Muxer in their own order, so a spawn stays before the updates of
 its entity and a removal after them. The writer takes the deferred lane only when the ordered
 lane is empty, in batches of 64 KiB, so a column waits behind little entity data. A respawn, a

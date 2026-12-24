@@ -3,6 +3,7 @@ use mcrs_minecraft_body_grid::push_vector;
 use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::Change;
@@ -17,7 +18,6 @@ use mcrs_minecraft_move_report::Move;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::SneakingSpeed;
 use mcrs_minecraft_player_motion_state::SprintSpeed;
 use mcrs_minecraft_player_motion_state::Teleport;
@@ -215,7 +215,7 @@ fn rsp_001_report_far_above_prediction_resets_to_accepted_state() {
         setback.velocity, accepted.body.velocity,
         "RSP-001 keeps the velocity"
     );
-    assert_eq!(setback.relative, Relative::YAW | Relative::PITCH);
+    assert_eq!(setback.relative, RelativeFlags::ROTATION);
     assert_eq!(session.step(FORWARD).mode, Mode::Exempt, "RSP-003");
     assert!(passes(session.prediction.accept(setback.position)));
 }
@@ -362,7 +362,7 @@ fn lat_008_an_accept_matches_the_destination_of_a_candidate() {
         velocity: DVec3::ZERO,
         yaw: 0.0,
         pitch: 0.0,
-        relative: Relative::X | Relative::Y | Relative::Z,
+        relative: RelativeFlags::POSITION,
     };
     let mut destination = session.client;
     let mut rotation = session.input.rotation;

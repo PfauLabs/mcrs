@@ -12,6 +12,8 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
   - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
+  - crates/engine/core/mcrs_minecraft_engine_bus/src/system_message.rs
+  - crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/player_entered_world.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
@@ -196,6 +198,12 @@ mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
 
+`system_message(session, &text)` builds a chat line, `to(session, payload)` builds any other packet, and `disconnect(session, cause, reason)` ends the connection of the player. All three are functions of `mcrs_minecraft_engine_bus`. Write their result with a `MessageWriter<OutboundPlayerPacket>`: `writer.write(...)` for `to` and `disconnect`, and `writer.write_batch(...)` for `system_message`. `system_message` returns an `Option`, which is `None` when the text cannot be encoded.
+
+The three work in a dimension world and in the host app. A packet from the host app reaches only a player who is in the world. When a packet names a player and does not reach them, the server counts it in the metric `mcrs_undeliverable_packets_total` and logs it at the level `debug`. `disconnect` also ends the connection of a player who is still joining. The packets that you wrote to the player before it arrive first, and the packets after it are dropped.
+
+From the host app, send only what does not depend on the world of the player: a chat line, a custom payload or a disconnect. A menu, the inventory, the health and the position belong to a dimension world, so send them from that world. If the host app sends `PacketPayload::OpenScreen`, the client shows a menu that the server does not have. During a change of dimension, a packet from the host app can also arrive before the `respawn` packet of the new world, and the client can then lose the state that it carried.
+
 A friendlier layer for this does not exist yet. We know of no issue for it, so we promise nothing.
 
 ## Set the header and the footer of the player list
@@ -205,7 +213,9 @@ The engine sends no header and no footer, as the vanilla server does. A plugin s
 - To give the text to a player who joins, read the message `PlayerEnteredWorld` of `mcrs_minecraft_engine_shared` in a `FixedUpdate` system of the dimension world, and write `to(session, PacketPayload::TabList(...))` with the session from the component `Owner` of the player. The message also comes after a respawn and a change of dimension, and then the same player gets the text again.
 - To change the text for everyone, write `to_target(PacketTarget::AllPlayers, PacketPayload::TabList(...))` once.
 
-Do not send it from an observer of `Join`: the player is not in the world yet. In the host app, address one player with `PacketTarget::PlayerSet`, because the server drops a packet that a host system writes with `to`.
+An observer of `Join` is too early for this, as [the table of the events](#observe-a-login-a-join-and-a-leave) shows.
+
+## Save data of a player
 
 The server saves player data to the player files of the world folder, as [Worlds and saves](/docs/en/server/worlds/) describes. A component of your plugin goes into the player file only when the plugin registers it with `PersistScope::Persisted`, as the page on [persisted components](/docs/en/plugins/persisted-components/) explains.[^159]
 

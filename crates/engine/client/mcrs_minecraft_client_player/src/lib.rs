@@ -19,7 +19,7 @@ pub use client_player_plugin::ClientPlayerPlugin;
 pub use game_mode::PermissionLevel;
 pub use hardcore_mode::HardcoreMode;
 pub use health_packets::FoodLevel;
-pub use local_motion::{LocalMotion, local_dimensions, write_motion_inputs};
+pub use local_motion::{LocalMotion, local_dimensions, teleport_local_player, write_motion_inputs};
 pub use local_player::{
     LastSentInput, LastSentMovement, LocalPlayerBody, LocalPlayerTick, LookOverride, MovePacket,
     PositionOverride, Sprint, TICKS_PER_SECOND,

@@ -1,12 +1,17 @@
 use bevy::math::IVec2;
-use mcrs_minecraft_gui_atlas::{BLANK, GUI_TEXTURES, GuiAtlasParts};
+use mcrs_minecraft_gui_atlas::{BLANK, GuiAtlasParts};
 use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
 
 use mcrs_minecraft_font::Weight;
+use mcrs_minecraft_gui_chat::ChatDrawPlugin;
 use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
 use mcrs_minecraft_gui_fixtures::gui_test_assets::{corpus_font, gui_atlas, stitch_requests_of};
-use mcrs_minecraft_gui_hud::{AirHudPlugin, ExperienceHudPlugin, HealthHudPlugin};
+use mcrs_minecraft_gui_hud::{
+    AirHudPlugin, BossBarHudPlugin, CrosshairPlugin, ExperienceHudPlugin, GameModeSwitcherPlugin,
+    HealthHudPlugin, HotbarPlugin,
+};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use std::sync::LazyLock;
 
 static ATLAS: LazyLock<GuiAtlasParts> = LazyLock::new(|| gui_atlas(&stitch_requests()));
@@ -18,6 +23,11 @@ fn stitch_requests() -> StitchRequests {
         ExperienceHudPlugin,
         HealthHudPlugin,
         AirHudPlugin,
+        BossBarHudPlugin,
+        HotbarPlugin,
+        CrosshairPlugin,
+        GameModeSwitcherPlugin,
+        ChatDrawPlugin,
     ))
 }
 
@@ -28,18 +38,16 @@ fn the_gui_atlas_holds_every_region_and_the_digit_widths() {
         atlas: image,
         glint,
     } = &*ATLAS;
-    for name in GUI_TEXTURES
-        .iter()
-        .filter(|n| **n != "misc/enchanted_glint_item")
-    {
-        assert!(atlas.find_region(name).is_some(), "{name}");
-    }
+    let pack = ResourceSet::corpus().unwrap().files();
+    let missing = atlas.region("missing");
     for request in stitch_requests().iter() {
         let region = request.region();
-        assert!(atlas.find_region(region).is_some(), "{region}");
+        let path = request.texture_path();
         if let StitchRequest::Background { extent, .. } = request {
             assert_eq!(atlas.region(region).size().as_uvec2(), extent, "{region}");
         }
+        assert!(pack.image_within(&path, 2048).is_ok(), "{path}");
+        assert_ne!(atlas.region(region), missing, "{region}");
     }
     assert_eq!(
         atlas.region("container/generic_54").size(),

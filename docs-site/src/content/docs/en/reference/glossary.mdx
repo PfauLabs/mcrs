@@ -24,7 +24,6 @@ sources:
   - crates/rules/entity/mcrs_minecraft_damage/src/defence.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
-  - crates/network/mcrs_minecraft_move_validate/src/play_pings.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/inbound.rs
   - docs/lag-compensation.md
   - crates/data/storage/mcrs_minecraft_volume/src/lib.rs
@@ -91,7 +90,6 @@ Some of the scaling terms, such as shard and tile, come from the design in `docs
 | Section, column | A section is 16x16x16 blocks, and a column is a stack of sections. | Minestom `Chunk`, which holds `Section`s. |
 | Row | A row is one record in a particular table, such as a body-grid row. Such a table is a view for its consumer. Players and mobs are Bevy entities with components; a row does not own their health. | - |
 | Entity UUID, writer key | `EntityUuid` is the stable UUID used to order entities. `WriterKey` identifies a source of writes. A Bevy `Entity` id is local to a world and is a different kind of id. | - |
-| Acknowledged tick | `PlayPings` owns the last play tick acknowledged by one connection. This counts connection flushes, not server ticks. An inbound packet carries the acknowledgement and arrival time captured when it arrived. Counters from different connections cannot be compared. | - |
 | Health, defence | `Health`, `HurtTimers` and `HitRecord` are the shared health state of a player or mob. `HitGate` holds the inputs that reject a hit, and `Defence` holds the inputs that reduce it; `Defences` builds both at each hit. [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) describes the damage pipeline. | - |
 | Mob AI, goals | The mob AI is one pass over the mobs of a dimension world in each tick. For each mob it observes, evaluates the goals on the full-evaluation ticks of the mob, applies the intents and steers, all in the same tick. Goals are one kind of mob AI. The brain is the name of memories, sensors and behaviours. | Paper mob goals (`Mob`, `Goal`), loosely. |
 | Volume | A volume is one API for blocks, heights and biomes. Worldgen, the client and the kernels all use it. | Minestom `Block.Getter`, loosely. |

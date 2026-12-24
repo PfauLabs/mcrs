@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_world_time.workspace = true
@@ -59,7 +60,6 @@ mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_client_session_fixtures.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_collision_query.workspace = true
-mcrs_minecraft_core.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_client_local_player.workspace = true
 mcrs_minecraft_fixtures.workspace = true

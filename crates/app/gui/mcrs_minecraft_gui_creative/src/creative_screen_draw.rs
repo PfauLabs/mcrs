@@ -44,8 +44,6 @@ use mcrs_minecraft_gui_slots::ShownDragPreview;
 pub struct CreativeLayer;
 
 pub(crate) const ENTRY_SIZE: i32 = 16;
-const HIGHLIGHT_INSET: i32 = 4;
-const HIGHLIGHT_SIZE: i32 = 24;
 const DESTROY_SLOT_KEY: &str = "inventory.binSlot";
 
 pub(crate) fn draw_creative_screen(
@@ -263,7 +261,10 @@ fn draw_slots(
     let top_left = geometry.window().ivec2();
     let highlight = hit.corner().map(|corner| top_left + corner.ivec2());
     if let Some(at) = highlight {
-        layer.push(highlight_sprite(at, "container/slot_highlight_back"));
+        layer.push(menu_screen::highlight_sprite(
+            at,
+            menu_screen::SLOT_HIGHLIGHT_BACK,
+        ));
     }
     for slot in geometry.slots() {
         let Some(corner) = slot.corner() else {
@@ -279,7 +280,10 @@ fn draw_slots(
         }
     }
     if let Some(at) = highlight {
-        layer.push(highlight_sprite(at, "container/slot_highlight_front"));
+        layer.push(menu_screen::highlight_sprite(
+            at,
+            menu_screen::SLOT_HIGHLIGHT_FRONT,
+        ));
     }
 }
 
@@ -318,10 +322,6 @@ fn request_destroy_tooltip(
         return;
     }
     text_tooltip.request(TextTarget::DestroySlot, frame.pointer, request);
-}
-
-fn highlight_sprite(at: IVec2, region: &'static str) -> GuiQuad {
-    mcrs_minecraft_gui_scene::sprite(at - HIGHLIGHT_INSET, IVec2::splat(HIGHLIGHT_SIZE), region)
 }
 
 fn local_sprite(top_left: IVec2, rect: GuiRect, region: &'static str) -> GuiQuad {

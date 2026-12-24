@@ -100,6 +100,7 @@ pub(super) fn placer_in(
     ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
 ) -> (PlayServer, Placer, BlockPos) {
     let mut server = PlayServer::start(app, &[], 0);
+    server.leave_missing_columns_unanswered(server.dim);
     let sub_app = host_app::sub_app(&mut server.app, server.dim);
     sub_app.init_resource::<Captured>();
     sub_app.add_systems(Last, capture);

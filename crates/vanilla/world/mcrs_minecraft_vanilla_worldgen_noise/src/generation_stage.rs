@@ -609,7 +609,7 @@ impl GenerationStage {
         };
         Some(GenerationAnswer {
             column: col,
-            outcome: stored.map_or(GenerationOutcome::Missing, |stored| {
+            outcome: stored.map_or(GenerationOutcome::Failed, |stored| {
                 GenerationOutcome::Generated(Box::new(stored))
             }),
         })
@@ -777,7 +777,7 @@ impl mcrs_engine_link::Stage for GenerationStage {
         for column in self.abandoned.drain(..) {
             step.emit(GenerationAnswer {
                 column,
-                outcome: GenerationOutcome::Missing,
+                outcome: GenerationOutcome::Abandoned,
             });
         }
         for column in self.failed.drain(..) {

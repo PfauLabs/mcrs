@@ -1,9 +1,8 @@
 use glam::DVec3;
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
     ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRotateHead,
@@ -120,7 +119,7 @@ fn a_snap_during_a_move_carries_the_rest_of_the_path() {
         position: DVec3::new(0.5, 64.0, 101.0),
         velocity: DVec3::ZERO,
         look: Look::default(),
-        relatives: PositionFlags::default(),
+        relatives: RelativeFlags::default(),
         on_ground: true,
     });
     assert_eq!(z(&mut client), 101.0);

@@ -5,7 +5,7 @@ of a file. A bot or a vanilla client joins the server and the session is recorde
 
 ## Usage
 
-    MINECRAFT_EULA=true run.sh RELEASE COMMANDS OUT_DIR [ACTIONS] [--known-packs] [--no-accept]
+    MINECRAFT_EULA=true run.sh RELEASE COMMANDS OUT_DIR [ACTIONS] [--known-packs] [--no-accept] [--confirm=MODE] [--no-loaded]
 
 - `MINECRAFT_EULA=true` is required. The script stops without it.
 - `RELEASE`: `1.21.4` (protocol 769), `1.21.5` (protocol 770), `1.21.6` (protocol 771), `1.21.7` or `1.21.8` (protocol 772), `1.21.9` or `1.21.10` (protocol 773), `1.21.11`
@@ -15,9 +15,19 @@ of a file. A bot or a vanilla client joins the server and the session is recorde
   A line `WAIT <s>` waits for `<s>` seconds.
 - `OUT_DIR`: the output directory. The server runs in `OUT_DIR/server`.
 - `ACTIONS`: an optional actions file.
+
+`run.sh` gives each argument after `OUT_DIR` to `bot.py`. The bot stops with the exit code 2 for an
+argument that it does not know. When the session ends before `BOT_SECONDS`, or before the bot sent each
+action, the bot says so and the exit code of `run.sh` is 1. An experiment that expects a disconnect
+ends this way. With `CLIENT_INPUT`, no bot runs, and `run.sh` refuses these arguments.
+
 - `--known-packs`: an optional flag. The bot answers `select_known_packs` with the packs of the server.
 - `--no-accept`: an optional flag. The bot sends no `accept_code_of_conduct`, and stops after
   `BOT_SECONDS` when it never reaches the play state.
+- `--confirm=MODE`: an optional flag. It gives the answer of the bot to each `player_position`.
+  `bot.py` lists the modes. The bot gives no answer to a teleport when it does not know a value of
+  the result, for example a relative position after it mounts an entity.
+- `--no-loaded`: an optional flag. The bot does not send `player_loaded`.
 
 The bot of `bot.py` stays for the time of `BOT_SECONDS`.
 The bot declines each `resource_pack_push` of CONFIGURATION, so the server ends CONFIGURATION.

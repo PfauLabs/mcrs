@@ -18,7 +18,6 @@ use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use crate::column_views::{DimColumns, DimRequests};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
-use crate::packet_delivery;
 use mcrs_minecraft_engine_connection::TickWake;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
@@ -174,7 +173,7 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
             }
         }
         if !packets.is_empty() {
-            packet_delivery::deliver_all(world, packets);
+            world.write_message_batch(packets);
         }
     });
 }

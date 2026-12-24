@@ -2,6 +2,7 @@ use std::borrow::Cow;
 
 use crate::block::block_break::{breaker_at, default_state, part_state, server};
 use crate::support::{Out, saved_block_entities, ticks, write_block};
+use crate::world::world_server::place_block_entity;
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
@@ -14,7 +15,7 @@ use mcrs_minecraft_engine_column_streams::packet_entry;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_section::{
     BlockEntity, InSection, SectionBlockEntities, SectionIndex, SectionStage, SectionStageChanged,
-    reconcile_block_entities, spawn_block_entities,
+    spawn_block_entities,
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_nbt::Nbt;
@@ -153,7 +154,6 @@ fn wire_form(world: &World, entity: Entity) -> GeneratedBlockEntity {
 fn app_with_section(section_pos: SectionPos) -> (App, Entity, Entity) {
     let mut app = App::new();
     app.add_plugins(TicketPlugin);
-    app.add_systems(FixedUpdate, reconcile_block_entities);
     let dim = app
         .world_mut()
         .spawn((
@@ -189,11 +189,10 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         "the save form the generator wrote is what the anvil reader hands back"
     );
 
-    let (mut app, dim, section) = app_with_section(section_pos());
+    let (mut app, _, section) = app_with_section(section_pos());
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), InDimension(dim), loaded);
+    spawn_block_entities(commands.reborrow(), section, loaded);
     app.world_mut().flush();
-    app.world_mut().run_schedule(FixedUpdate);
 
     let held = app
         .world()
@@ -277,9 +276,8 @@ fn despawning_a_section_leaves_no_orphan_block_entity() {
         every_kind().into_iter().map(|(entry, _)| entry).collect();
     let count = entries.len();
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), InDimension(dim), entries);
+    spawn_block_entities(commands.reborrow(), section, entries);
     app.world_mut().flush();
-    app.world_mut().run_schedule(FixedUpdate);
 
     let held = app
         .world()
@@ -385,12 +383,9 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
         write_block(&mut server, breaker.dimension, pos, from, clients);
         ticks(&mut server, 2);
         let saved = saved_block_entities(&saved_column(vec![positioned(id)])).unwrap();
-        spawn_block_entities(
-            server.world().commands(),
-            InDimension(breaker.dimension),
-            saved,
-        );
-        server.world().flush();
+        for entry in saved {
+            place_block_entity(server.world(), entry);
+        }
         ticks(&mut server, 2);
 
         write_block(&mut server, breaker.dimension, pos, to, flags);

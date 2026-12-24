@@ -1,10 +1,6 @@
 use alloc::vec::Vec;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct PlayerRotation {
-    pub(crate) yaw: f32,
-    pub(crate) pitch: f32,
-}
+use mcrs_minecraft_core::Look;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct NpcPose {
@@ -77,12 +73,12 @@ impl Npcs {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
-    pub(crate) player_rotation: PlayerRotation,
+    pub(crate) player_rotation: Look,
     pub(crate) npcs: Npcs,
 }
 
 impl State {
     pub fn leave_game(&mut self) {
-        self.player_rotation = PlayerRotation::default();
+        self.player_rotation = Look::default();
     }
 }

@@ -4,7 +4,7 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::{EyeInWater, GuiTick};
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::{
     GuiBand, GuiLayer, GuiPhase, GuiSize, QuadSink, layer_stale, sprite,
 };
@@ -29,7 +29,7 @@ impl Plugin for AirHudPlugin {
         app.world_mut().spawn(AirLayer);
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
-            .extend([FULL, BURSTING, EMPTY].map(|region| StitchRequest::Sprite { region }));
+            .extend([FULL, BURSTING, EMPTY]);
         app.add_systems(
             PostUpdate,
             (

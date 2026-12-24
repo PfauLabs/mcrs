@@ -5,9 +5,10 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide};
 
-use crate::facts::{RegistryFacts, Tracked, finish};
+use crate::facts::{RegistryFacts, Teleport, Tracked};
 use crate::head::{EntityHead, removed_entities};
 use crate::plan::Plan;
 use crate::remap::{Remap, Remaps};
@@ -293,7 +294,7 @@ pub enum RegistryHold {
     Absent,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SessionState {
     pub hashed_seed: Option<i64>,
     pub entity_cap: usize,
@@ -305,6 +306,7 @@ pub struct SessionState {
     pub level_height: Option<i32>,
     pub registries: RegistryFacts,
     pub spectator: Tracked<bool>,
+    pub teleport: Tracked<Option<Teleport>>,
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
@@ -325,6 +327,7 @@ impl SessionState {
             level_height: None,
             registries: RegistryFacts::default(),
             spectator: Tracked::default(),
+            teleport: Tracked::default(),
             player: None,
             level: None,
             entities: HashMap::new(),
@@ -345,12 +348,15 @@ impl SessionState {
     }
 
     pub fn take_reader_facts(&mut self) -> Option<Result<Bytes, TranslateError>> {
-        let keys = &mut self.registries.keys;
-        if keys.is_published() && self.spectator.is_published() {
+        let facts = (
+            self.registries.keys.unpublished(),
+            self.spectator.unpublished(),
+            self.teleport.unpublished(),
+        );
+        if matches!(facts, (None, None, None)) {
             return None;
         }
         let mut out = BytesMut::new();
-        let facts = (keys.mark_published(), self.spectator.mark_published());
         let written = facts.encode((&mut out).writer());
         Some(
             written
@@ -360,10 +366,12 @@ impl SessionState {
     }
 
     pub fn read_reader_facts(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let mut input = body;
-        self.registries.keys.decode_from(&mut input)?;
-        self.spectator.decode_from(&mut input)?;
-        finish(input)
+        let (keys, spectator, teleport) =
+            decode_whole(body).map_err(|_| TranslateError::Internal)?;
+        self.registries.keys.receive(keys);
+        self.spectator.receive(spectator);
+        self.teleport.receive(teleport);
+        Ok(())
     }
 
     pub fn track_entities(

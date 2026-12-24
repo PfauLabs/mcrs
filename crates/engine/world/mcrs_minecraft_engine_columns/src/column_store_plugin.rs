@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
 
 use bevy_app::{App, FixedUpdate, Last, Plugin};
+use bevy_ecs::lifecycle::{Discard, Insert};
 use bevy_ecs::prelude::{on_message, resource_exists};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
@@ -8,14 +9,14 @@ use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoolSet, ColumnCoverage, ColumnLightSettled, ColumnTicketSet, SectionEntitySet,
 };
 use mcrs_minecraft_engine_section::{
-    ChunkSpawnSet, ColumnLifecycleSet, SectionStage, SectionStageChanged,
+    BlockEntity, ChunkSpawnSet, ColumnLifecycleSet, InSection, SectionStage, SectionStageChanged,
 };
 use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, mark_changed_sections, mark_final_light, report_cold_columns,
-    save_all_loaded_columns, save_dirty_loaded_columns, write_cold_columns,
+    SaveRequest, mark_block_entity, mark_changed_sections, mark_final_light, report_cold_columns,
+    save_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
@@ -62,6 +63,8 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_message::<ColumnUnproduced>();
         app.add_message::<ColumnCoverage>();
         app.register_required_components::<SectionStage, SectionEdits>();
+        app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
         app.configure_sets(Last, ColumnSaveSet.after(update_column_heightmaps));
         app.configure_sets(
@@ -120,11 +123,8 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         );
         app.add_systems(
             Last,
-            (
-                save_dirty_loaded_columns.run_if(resource_exists::<SaveRequest>),
-                save_all_loaded_columns.run_if(resource_exists::<SaveRequest>),
-            )
-                .chain()
+            save_loaded_columns
+                .run_if(resource_exists::<SaveRequest>)
                 .in_set(ColumnSaveSet),
         );
     }

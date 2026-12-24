@@ -586,7 +586,7 @@ Open points:
 | Layer | Where | Notes |
 |-------|-------|-------|
 | L0 | network threads, per connection, after the frame decode | MVC-CHK-023; a NaN or infinite value disconnects (engine fix E4) |
-| L1 | network threads, per connection, in stream order (MVC-LAY-003) | `MoveGuard`; probes inserted at write time (§8.5) |
+| L1 | network threads, per connection, in stream order (MVC-LAY-003) | `MoveGuard`; the probes of a lag-compensated check (§8.5) |
 | L1 → L2 | `DimInputs` | one `ClientTick` per client tick |
 | L2 | the world, `Simulate`, parallel over players | in parallel with `entity_tick` |
 
@@ -645,6 +645,9 @@ as a slice of `Pusher`: the hull of the positions of each pusher over the server
 client can show, and the size of its box.
 
 ### 8.5 Probes and the write queue
+
+The server sends no probe now. `docs/rfd/0073-client-checks-and-play-pings.md` states when the probes
+come back and the rules that they obey.
 
 A packet that is reordered or dropped on its way to the wire breaks the brackets of the probes.
 

@@ -96,6 +96,7 @@ pub(crate) fn start_swing_server_with(
     ));
     add_plugins(&mut app);
     let mut server = PlayServer::start_in(app, dimensions, &[(ALICE, 2)], 0);
+    server.leave_missing_columns_unanswered(server.dim);
     load_stone_column(&mut server);
     server
 }

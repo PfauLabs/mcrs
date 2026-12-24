@@ -233,11 +233,8 @@ impl Plugin for ColumnPlugin {
         );
         app.add_systems(
             FixedUpdate,
-            (
-                reconcile_columns.run_if(on_message::<SectionStageChanged>),
-                crate::block_entity::reconcile_block_entities,
-            )
-                .chain()
+            reconcile_columns
+                .run_if(on_message::<SectionStageChanged>)
                 .in_set(ColumnLifecycleSet),
         );
     }
