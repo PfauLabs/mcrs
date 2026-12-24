@@ -270,6 +270,12 @@ gives the wire ids. The base attributes are those of ATR-BASE-003 of `attributes
 The head turn speed, the pitch limit and the head yaw limit are the defaults of `mob-goals.md`,
 section 0.1. U6 records that no observation confirms them for these types.
 
+A baby zombie, husk, drowned, mooshroom, polar bear or villager has the box of CENTS-RIDE-010 of
+`client-entities.md`, and its eye height is the adult value times `0.5F` (PHY-BOX-003). Its base scale
+(`client-entity-definition.md`, CENT-SCR-004) is 0.5: in `Mojang/bedrock-samples`, the baby group of
+each of these types in `behavior_pack/entities/` has the component `minecraft:scale` with this value.
+The other six types are never babies (CENTS-DATA-004).
+
 ## 2. The life cycle of a mob
 
 **TRK-LIFE-001** (`source_suggested`, semantic, confidence: high). A mob is a row of the entity
@@ -462,9 +468,10 @@ more random parts: baby, left hand, attribute bonuses. `natural-spawning.md` sta
 The first spawn setup of a farm animal is `mob-animals.md`, ANIM-SPAWN-001. `summon` without
 `<nbt>` applies it, so TRK-DEV-001 does not apply to these four types.
 
-No document states the first spawn setup of the types of TRK-TYPE-006, so TRK-DEV-001 applies to
-them. A type of TRK-TYPE-006 with the ageable part (TRK-DATA-014) takes only the row "left handed"
-of ANIM-SPAWN-001.
+The first spawn setup of a wolf is `mob-wolf.md`, WOLF-VAR-003. No document states the setup of the
+cat, of the frog and of the types of TRK-TYPE-006. TRK-DEV-001 applies to all of them: the mooshroom,
+the polar bear, the villager, the cat, the wolf and the frog take only the row "left handed" of
+ANIM-SPAWN-001, and the other types of TRK-TYPE-006 take nothing.
 
 ## 4. The viewers of a subject
 
@@ -1055,10 +1062,13 @@ an entity that its own player controls.
 - **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type: for a
   zombified piglin a golden sword or a golden spear, the chance of a baby and of the left hand,
   and random attribute bonuses. The types of TRK-TYPE-006 also have a setup, for example the bow of
-  a skeleton.
+  a skeleton. A wolf gets a variant and a sound variant (WOLF-VAR-003).
 - **Visible to the client:** yes. Until `natural-spawning.md` lands, a summoned zombified piglin
-  holds nothing, is never a baby and is never left handed. A summoned mob of TRK-TYPE-006 holds
-  nothing, is never a baby and has the default form of its type.
+  holds nothing, is never a baby and is never left handed. A summoned mob of TRK-TYPE-006, cat, wolf
+  or frog holds nothing, is never a baby and has the default form of its type: for example, a wolf has
+  the variant `pale` and the sound variant `classic` in each biome. A summoned mooshroom, polar bear,
+  villager, cat, wolf or frog is left handed with the probability 0.05 of ANIM-SPAWN-001. No other
+  type of TRK-TYPE-006 is ever left handed.
 
 ### TRK-DEV-002: Keys of the `nbt` argument
 

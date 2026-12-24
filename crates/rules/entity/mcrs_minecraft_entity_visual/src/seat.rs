@@ -589,6 +589,13 @@ fn ride(kind: EntityType) -> Ride {
         .unwrap_or(DEFAULT_RIDE)
 }
 
+pub(crate) fn baby_box(kind: EntityType) -> (f32, f32) {
+    let ride = ride(kind);
+    ride.baby
+        .map_or(BabySize::Scaled(ride.age_scale), |baby| baby.size)
+        .of(EntitySize::of(kind))
+}
+
 #[derive(Clone, Copy)]
 enum Edit {
     Passengers(&'static [DVec3]),
