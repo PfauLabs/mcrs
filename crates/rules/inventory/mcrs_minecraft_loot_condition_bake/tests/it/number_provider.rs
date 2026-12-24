@@ -12,6 +12,9 @@ use mcrs_minecraft_loot_condition_bake::{
     bake_named_entries,
 };
 use mcrs_minecraft_loot_condition_file::{FloatProviderFile, IntProviderFile};
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -392,6 +395,30 @@ fn reg_fld_722_the_decode_is_strict() {
             serde_json::from_str::<IntProviderFile>(json).is_err(),
             "{json}"
         );
+    }
+    let constant_of = |value: NbtTag| {
+        NbtTag::Compound(NbtCompound::from_iter([
+            (
+                "type".to_string(),
+                NbtTag::String("minecraft:constant".to_string()),
+            ),
+            ("value".to_string(), value),
+        ]))
+    };
+    for (tag, read) in [
+        (NbtTag::Byte(5), Some("5")),
+        (NbtTag::Float(5.0), Some("5")),
+        (NbtTag::Double(5.7), Some("5")),
+        (NbtTag::Double(-5.7), Some("-5")),
+        (NbtTag::Long(4_294_967_301), None),
+        (NbtTag::Double(3e9), None),
+    ] {
+        for tag in [tag.clone(), constant_of(tag)] {
+            let written = from_tag::<IntProviderFile>(tag.clone())
+                .ok()
+                .map(|file| serde_json::to_string(&file).expect("a provider writes JSON"));
+            assert_eq!(written.as_deref(), read, "{tag:?}");
+        }
     }
     let float_cases = [
         r#"{"type": "minecraft:unknown"}"#,
