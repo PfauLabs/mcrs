@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_core.workspace = true
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_dispatch.workspace = true
 glam.workspace = true
 mcrs_minecraft_block.workspace = true

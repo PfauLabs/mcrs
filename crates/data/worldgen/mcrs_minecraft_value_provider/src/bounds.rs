@@ -1,10 +1,8 @@
 use std::cmp::Ordering;
-use std::fmt;
-use std::marker::PhantomData;
 
-use mcrs_minecraft_codec::{Number, int_value};
-use mcrs_minecraft_dispatch::MapFormDeserializer;
-use serde::de::{Error as _, MapAccess, Visitor};
+use mcrs_minecraft_codec::int_value;
+use mcrs_minecraft_data_value::{DataKind, DataValue};
+use serde::de::{Error as _, IntoDeserializer};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -85,29 +83,7 @@ impl<T: Bound> Serialize for MinMaxBounds<T> {
 }
 
 fn optional_bound<'de, T: Bound, D: Deserializer<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    struct OptionalBound<T>(PhantomData<T>);
-
-    impl<'de, T: Bound> Visitor<'de> for OptionalBound<T> {
-        type Value = Option<T>;
-
-        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-            f.write_str("a number")
-        }
-
-        fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
-            Ok(None)
-        }
-
-        fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
-            Ok(None)
-        }
-
-        fn visit_some<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-            T::read(d).map(Some)
-        }
-    }
-
-    d.deserialize_option(OptionalBound(PhantomData))
+    T::read(d).map(Some)
 }
 
 impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
@@ -121,53 +97,25 @@ impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
             max: Option<T>,
         }
 
-        struct BoundsVisitor<T>(PhantomData<T>, bool);
-
-        fn exactly<T: Bound, E: serde::de::Error>(number: Number) -> Result<MinMaxBounds<T>, E> {
-            let exact = T::read(number).map_err(E::custom)?;
-            Ok(MinMaxBounds {
+        let value = DataValue::deserialize(d)?;
+        if value.as_ref().kind() != DataKind::Map {
+            let exact = T::read(value.into_deserializer())?;
+            return Ok(MinMaxBounds {
                 min: Some(exact),
                 max: Some(exact),
-            })
+            });
         }
-
-        impl<'de, T: Bound> Visitor<'de> for BoundsVisitor<T> {
-            type Value = MinMaxBounds<T>;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a number or a {min, max} range")
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                let Range::<T> { min, max } =
-                    Range::deserialize(MapFormDeserializer::new(map, self.1))?;
-                if let (Some(lo), Some(hi)) = (min, max)
-                    && lo.compare(hi) == Ordering::Greater
-                {
-                    return Err(A::Error::custom(format_args!(
-                        "Swapped bounds in range: Optional[{}] is higher than Optional[{}]",
-                        lo.java_string(),
-                        hi.java_string()
-                    )));
-                }
-                Ok(MinMaxBounds { min, max })
-            }
-
-            fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                exactly(Number::I64(v, self.1))
-            }
-
-            fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                exactly(Number::U64(v, self.1))
-            }
-
-            fn visit_f64<E: serde::de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                exactly(Number::F64(v, self.1))
-            }
+        let Range::<T> { min, max } = value.read()?;
+        if let (Some(lo), Some(hi)) = (min, max)
+            && lo.compare(hi) == Ordering::Greater
+        {
+            return Err(D::Error::custom(format_args!(
+                "Swapped bounds in range: Optional[{}] is higher than Optional[{}]",
+                lo.java_string(),
+                hi.java_string()
+            )));
         }
-
-        let human_readable = d.is_human_readable();
-        d.deserialize_any(BoundsVisitor(PhantomData, human_readable))
+        Ok(MinMaxBounds { min, max })
     }
 }
 

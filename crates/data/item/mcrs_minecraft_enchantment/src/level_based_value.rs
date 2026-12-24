@@ -1,9 +1,6 @@
-use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_dispatch::MapFormDeserializer;
+use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
-use std::fmt;
 
-use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,37 +78,12 @@ pub enum DispatchedLevelBasedValue {
 
 impl<'de> Deserialize<'de> for LevelBasedValue {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct V(bool);
-
-        impl<'de> Visitor<'de> for V {
-            type Value = LevelBasedValue;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a number or a level based value object")
-            }
-
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<LevelBasedValue, E> {
-                Ok(LevelBasedValue::Constant(v as f32))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<LevelBasedValue, E> {
-                Ok(LevelBasedValue::Constant(v as f32))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<LevelBasedValue, E> {
-                Ok(LevelBasedValue::Constant(v as f32))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<LevelBasedValue, A::Error> {
-                <DispatchedLevelBasedValue as Deserialize>::deserialize(MapFormDeserializer::new(
-                    map, self.0,
-                ))
-                .map(LevelBasedValue::Dispatched)
-            }
+        let value = DataValue::deserialize(d)?;
+        if value.as_ref().kind() == DataKind::Map {
+            value.read().map(LevelBasedValue::Dispatched)
+        } else {
+            value.read().map(LevelBasedValue::Constant)
         }
-
-        let human_readable = d.is_human_readable();
-        d.deserialize_any(V(human_readable))
     }
 }
 

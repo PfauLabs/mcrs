@@ -79,7 +79,7 @@ impl BakedLocationPredicate {
         let block = predicate
             .block
             .as_ref()
-            .map(|block| BakedBlockPredicate::read(block.view(), names, registries, definitions))
+            .map(|block| BakedBlockPredicate::read(block.as_ref(), names, registries, definitions))
             .transpose()?;
         let fluid = predicate
             .fluid

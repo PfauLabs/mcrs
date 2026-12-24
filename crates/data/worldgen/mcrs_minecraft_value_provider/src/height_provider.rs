@@ -1,4 +1,4 @@
-use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
+use crate::constant_or_dispatch::ConstantOrDispatch;
 use crate::sample::next_int_guarded;
 use crate::{HeightContext, VerticalAnchor};
 use mcrs_minecraft_codec::{Bounded, is_default};
@@ -15,7 +15,7 @@ pub enum HeightProvider {
 
 impl<'de> Deserialize<'de> for HeightProvider {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match ConstantOrDispatch::deserialize(deserializer, BareForm::Map)? {
+        match ConstantOrDispatch::deserialize(deserializer)? {
             ConstantOrDispatch::Bare(value)
             | ConstantOrDispatch::Dispatched(DispatchedHeightProvider::Constant { value }) => {
                 Ok(Self::Constant(value))

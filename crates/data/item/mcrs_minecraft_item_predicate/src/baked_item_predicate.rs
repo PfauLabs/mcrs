@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_data_value::{DataValue, DataValueRef};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -19,8 +19,7 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::Deserialize;
-use serde::de::DeserializeSeed;
+use serde::de::{DeserializeSeed, IntoDeserializer, value};
 
 use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
@@ -40,14 +39,16 @@ pub struct BakedItemPredicate {
 
 impl BakedItemPredicate {
     pub fn read<L: NameLookup>(
-        saved: BufferedView<'_>,
+        saved: DataValueRef<'_>,
         names: &L,
         registries: &Registries,
     ) -> Result<Self, ItemPredicateIssue> {
         let mut bytes = Vec::new();
-        SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, names, &mut bytes)
-            .ok_or(UNREADABLE)?
-            .deserialize(saved.deserializer())
+        let seed =
+            SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, names, &mut bytes).ok_or(UNREADABLE)?;
+        saved
+            .read::<DataValue, value::Error>()
+            .and_then(|held| seed.deserialize(held.into_deserializer()))
             .map_err(|error| {
                 ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
             })?;
@@ -116,17 +117,18 @@ impl BakedItemPredicate {
 }
 
 fn exact_components<L: NameLookup>(
-    saved: BufferedView<'_>,
+    saved: DataValueRef<'_>,
     names: &L,
 ) -> Result<Box<[ExactComponent]>, ItemPredicateIssue> {
     let predicate = saved.get("components");
-    let Some(components) = predicate.and_then(BufferedView::entries) else {
+    let Some(components) = predicate.and_then(DataValueRef::entries) else {
         return Ok(Box::default());
     };
     components
         .map(|(name, component)| {
             let kind = DataComponentType::read(name).ok_or(UNREADABLE)?;
-            let saved = <NbtTag as Deserialize>::deserialize(component.deserializer())
+            let saved = component
+                .read::<NbtTag, value::Error>()
                 .map_err(|_| ItemPredicateIssue::UnreadableComponent)?;
             ExactComponent::bake_bytes(kind, &saved, names)
         })

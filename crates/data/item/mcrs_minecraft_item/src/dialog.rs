@@ -1,13 +1,11 @@
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
-use std::fmt;
 
 use crate::{ItemValue, Text};
 use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
-use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_dispatch::{Buffered, BufferedFields, MapFormDeserializer, buffered};
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef, data_value};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -17,8 +15,8 @@ use mcrs_minecraft_registries::{
 use mcrs_minecraft_text::field_name;
 type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<ItemValue<M>>;
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
-use serde::de::value::StrDeserializer;
-use serde::de::{Error as _, MapAccess, Visitor};
+use serde::de::value::{MapDeserializer, StrDeserializer};
+use serde::de::{self, Error as _, IntoDeserializer};
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -80,7 +78,9 @@ pub struct Description<M: Refs = Resolved>(pub PlainMessage<M>);
 
 impl<'de> Deserialize<'de> for Description<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[buffered(untagged)]
+        #[data_value]
+        #[derive(Deserialize)]
+        #[serde(untagged)]
         enum Repr {
             Message(PlainMessage<Named>),
             Contents(Text<Named>),
@@ -223,30 +223,18 @@ impl Serialize for OptionEntry<Named> {
 
 impl<'de> Deserialize<'de> for OptionEntry<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct EntryVisitor(bool);
-
-        impl<'de> Visitor<'de> for EntryVisitor {
-            type Value = OptionEntry<Named>;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("an option id or an option")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, id: &str) -> Result<OptionEntry<Named>, E> {
-                Ok(OptionEntry {
-                    id: id.to_owned(),
-                    display: None,
-                    initial: false,
-                })
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<OptionEntry<Named>, A::Error> {
-                OptionEntry::deserialize(MapFormDeserializer::new(map, self.0))
-            }
+        let value = DataValue::deserialize(d)?;
+        if let Some(id) = value.as_ref().as_str() {
+            return Ok(OptionEntry {
+                id: id.to_owned(),
+                display: None,
+                initial: false,
+            });
         }
-
-        let human_readable = d.is_human_readable();
-        d.deserialize_any(EntryVisitor(human_readable))
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom("expected an option id or an option"));
+        }
+        OptionEntry::deserialize(value.into_deserializer())
     }
 }
 
@@ -433,24 +421,53 @@ impl Serialize for Action<Named> {
     }
 }
 
+fn click_fields<E: de::Error>(
+    value: DataValueRef<'_>,
+    action: Option<&str>,
+) -> Result<DataValue, E> {
+    let replaced =
+        |key: &str| action.is_some() && (key == field_name::TYPE || key == field_name::ACTION);
+    if let Some(NbtTag::Compound(compound)) = value.as_nbt() {
+        let mut compound = compound.clone();
+        compound.child_tags.retain(|(key, _)| !replaced(key));
+        if let Some(action) = action {
+            let action = NbtTag::String(action.to_owned());
+            compound
+                .child_tags
+                .push((field_name::ACTION.to_owned(), action));
+        }
+        return Ok(DataValue::from(NbtTag::Compound(compound)));
+    }
+    let mut fields: Vec<(&str, DataValue)> = Vec::new();
+    for (key, field) in value.entries().into_iter().flatten() {
+        fields.retain(|(known, _)| *known != key);
+        if field.kind() != DataKind::Null && !replaced(key) {
+            fields.push((key, field.read()?));
+        }
+    }
+    if let Some(action) = action {
+        let action = DataValue::deserialize(StrDeserializer::<E>::new(action))?;
+        fields.push((field_name::ACTION, action));
+    }
+    DataValue::deserialize(MapDeserializer::new(fields.into_iter()))
+}
+
 impl<'de> Deserialize<'de> for Action<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let mut fields = BufferedFields::deserialize(d)?;
-        let kind = fields
-            .take(field_name::TYPE)
+        let value = DataValue::deserialize(d)?;
+        let kind = value
+            .as_ref()
+            .get(field_name::TYPE)
             .ok_or_else(|| D::Error::missing_field(field_name::TYPE))?;
-        let Buffered::Str(kind) = kind else {
+        let Some(kind) = kind.as_str() else {
             return Err(D::Error::custom("'type' is not a string"));
         };
-        let entry = DialogActionType::deserialize(StrDeserializer::<D::Error>::new(&kind))?;
+        let entry = DialogActionType::deserialize(StrDeserializer::<D::Error>::new(kind))?;
 
         match entry {
             DialogActionType::DynamicRunCommand | DialogActionType::DynamicCustom => {
-                fields.insert(
-                    field_name::TYPE.to_owned(),
-                    Buffered::Str(entry.as_static_str().to_owned()),
-                );
-                return <DynamicAction as Deserialize>::deserialize(fields.into_deserializer())
+                return click_fields::<D::Error>(value.as_ref(), None)?
+                    .read::<DynamicAction, D::Error>()
                     .map(Action::Dynamic);
             }
             DialogActionType::OpenUrl
@@ -462,13 +479,9 @@ impl<'de> Deserialize<'de> for Action<Named> {
             | DialogActionType::Custom => {}
         }
         let kind = entry.location();
-        let name = kind.path();
-
-        fields.insert(
-            field_name::ACTION.to_owned(),
-            Buffered::Str(name.to_owned()),
-        );
-        ClickEvent::<Named>::deserialize(fields.into_deserializer()).map(Action::Static)
+        click_fields::<D::Error>(value.as_ref(), Some(kind.path()))?
+            .read::<ClickEvent<Named>, D::Error>()
+            .map(Action::Static)
     }
 }
 

@@ -3,7 +3,7 @@ use core::num::NonZeroI64;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
@@ -177,11 +177,11 @@ impl<'a> ConditionBaker<'a> {
                 enchantment: self.enchantment(enchantment.as_location()),
                 chances: chances.0.clone().into_boxed_slice(),
             },
-            ConditionShape::MatchBlock(predicate) => self.match_block(predicate.view()),
+            ConditionShape::MatchBlock(predicate) => self.match_block(predicate.as_ref()),
             ConditionShape::MatchTool { predicate } => {
                 match predicate
                     .as_ref()
-                    .map(|predicate| self.tool_predicate(predicate.view()))
+                    .map(|predicate| self.tool_predicate(predicate.as_ref()))
                 {
                     None => Condition::MatchTool(None),
                     Some(None) => Condition::Never,
@@ -267,7 +267,7 @@ impl<'a> ConditionBaker<'a> {
         .unwrap_or(Condition::Never)
     }
 
-    fn match_block(&mut self, saved: BufferedView<'_>) -> Condition {
+    fn match_block(&mut self, saved: DataValueRef<'_>) -> Condition {
         let baked = BakedBlockPredicate::read(saved, self.names, self.registries, self.definitions);
         let Some(predicate) = self.baked(baked) else {
             return Condition::Never;
@@ -285,13 +285,13 @@ impl<'a> ConditionBaker<'a> {
 
     pub fn item_predicate(
         &mut self,
-        saved: BufferedView<'_>,
+        saved: DataValueRef<'_>,
     ) -> Reported<Option<BakedItemPredicate>> {
         let predicate = self.tool_predicate(saved);
         self.finish(predicate)
     }
 
-    fn tool_predicate(&mut self, saved: BufferedView<'_>) -> Option<BakedItemPredicate> {
+    fn tool_predicate(&mut self, saved: DataValueRef<'_>) -> Option<BakedItemPredicate> {
         let baked = BakedItemPredicate::read(saved, self.names, self.registries);
         self.baked(baked)
     }

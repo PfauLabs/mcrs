@@ -21,7 +21,7 @@ pub use compact_list::CompactList;
 pub use default_value::{default_true, is_default, is_true};
 pub use either::Either;
 pub use int_array::IntArray;
-pub use java_integer::{Number, int_value};
+pub use java_integer::int_value;
 pub use non_empty::NonEmpty;
 pub use object_only::ObjectOnly;
 pub use text_entries::text_entries;

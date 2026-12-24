@@ -1,5 +1,6 @@
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_dispatch::{BufferedValue, buffered};
+use mcrs_minecraft_dispatch::buffered;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -243,7 +244,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:filtered", alias = "filtered")]
     Filtered {
-        item_filter: BufferedValue,
+        item_filter: DataValue,
         on_pass: Option<Box<ModifierFile>>,
         on_fail: Option<Box<ModifierFile>>,
     },

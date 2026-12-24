@@ -3,7 +3,8 @@ use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
-use mcrs_minecraft_dispatch::{BufferedValue, buffered};
+use mcrs_minecraft_data_value::DataValue;
+use mcrs_minecraft_dispatch::buffered;
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, PlainValue, default_value, info,
@@ -77,10 +78,10 @@ pub(crate) enum ConditionShape {
         scores: KeyedFile<String, RangeFile<IntProviderFile>>,
     },
     #[serde(rename = "minecraft:match_block", alias = "match_block")]
-    MatchBlock(BufferedValue),
+    MatchBlock(DataValue),
     #[serde(rename = "minecraft:match_tool", alias = "match_tool")]
     MatchTool {
-        predicate: Option<BufferedValue>,
+        predicate: Option<DataValue>,
     },
     #[serde(rename = "minecraft:table_bonus", alias = "table_bonus")]
     TableBonus {

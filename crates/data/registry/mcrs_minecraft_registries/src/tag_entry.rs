@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::buffered;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -33,7 +33,9 @@ fn required_by_default() -> bool {
     true
 }
 
-#[buffered(untagged)]
+#[data_value]
+#[derive(Deserialize)]
+#[serde(untagged)]
 enum RawMember {
     Plain(String),
     Full(FullMember),

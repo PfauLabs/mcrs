@@ -1,17 +1,13 @@
 use mcrs_minecraft_codec::{NonEmpty, PositiveFloat};
-use std::fmt;
-use std::marker::PhantomData;
 use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer, MapFormDeserializer};
+use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceKey, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{IntProvider, Weighted};
 use serde::de::Error as _;
-use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::block_state::{BlockState, StatedBlockState, of_a_known_block, serialize_stated};
@@ -23,6 +19,7 @@ mcrs_minecraft_noise::bounded_float! {
     SignedUnitFloat as f32 in [-1.0, 1.0];
 }
 
+#[data_value]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum IntRange {
@@ -85,33 +82,16 @@ impl<V: RegistryValue> From<ResourceKey<'static, V::Registry>> for Holder<V> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Holder<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct HolderVisitor<T> {
-            human_readable: bool,
-            entry: PhantomData<T>,
+        let value = DataValue::deserialize(deserializer)?;
+        if let Some(id) = value.as_ref().as_str() {
+            return Ok(Holder::Reference(resource_location(id)?));
         }
-
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for HolderVisitor<T> {
-            type Value = Holder<T>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("a registry id or an inline entry")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, id: &str) -> Result<Self::Value, E> {
-                Ok(Holder::Reference(resource_location(id)?))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(MapFormDeserializer::new(map, self.human_readable))
-                    .map(|entry| Holder::Inline(Box::new(entry)))
-            }
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom(
+                "expected a registry id or an inline entry",
+            ));
         }
-
-        let human_readable = deserializer.is_human_readable();
-        deserializer.deserialize_any(HolderVisitor {
-            human_readable,
-            entry: PhantomData,
-        })
+        value.read().map(|entry| Holder::Inline(Box::new(entry)))
     }
 }
 
@@ -140,13 +120,13 @@ pub enum DirectBlockStateProvider<M: Refs = Resolved> {
 
 impl<'de> Deserialize<'de> for DirectBlockStateProvider<Named> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let human_readable = deserializer.is_human_readable();
-        let value = Buffered::deserialize(deserializer)?;
-        let read = |value| BufferedDeserializer::<D::Error>::new(value, human_readable);
-        let state = StatedBlockState::deserialize(read(value.clone()))
+        let value = DataValue::deserialize(deserializer)?;
+        let state = value
+            .as_ref()
+            .read::<StatedBlockState, D::Error>()
             .map(BlockState::from)
             .and_then(of_a_known_block);
-        let typed = <TypedBlockStateProvider<Named> as Deserialize>::deserialize(read(value));
+        let typed = value.read::<TypedBlockStateProvider<Named>, D::Error>();
         match (state, typed) {
             (Ok(_), Ok(_)) => Err(D::Error::custom(
                 "the value is both a block state and a block state provider",

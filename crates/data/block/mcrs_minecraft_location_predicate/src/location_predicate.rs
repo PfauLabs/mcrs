@@ -1,5 +1,5 @@
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
@@ -18,7 +18,7 @@ pub struct LocationPredicate<M: Refs = Resolved> {
     pub(crate) dimension: Option<ResourceKeyBuf<Dimension>>,
     pub(crate) smokey: Option<bool>,
     pub(crate) light: Option<LightPredicate>,
-    pub(crate) block: Option<BufferedValue>,
+    pub(crate) block: Option<DataValue>,
     pub(crate) fluid: Option<FluidPredicate<M>>,
     pub(crate) can_see_sky: Option<bool>,
 }
@@ -50,7 +50,7 @@ impl<'de> Deserialize<'de> for LocationPredicate<Named> {
             #[serde(default)]
             light: Option<LightPredicate>,
             #[serde(default)]
-            block: Option<BufferedValue>,
+            block: Option<DataValue>,
             #[serde(default)]
             fluid: Option<FluidPredicate<Named>>,
             #[serde(default)]

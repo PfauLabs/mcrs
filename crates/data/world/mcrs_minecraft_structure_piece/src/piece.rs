@@ -1,6 +1,5 @@
 use mcrs_minecraft_core::{HeightmapName, Mirror, Rotation, mirror, rotation};
-use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer};
+use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_int_array};
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -139,38 +138,19 @@ impl Serialize for SavedProcessors {
 
 impl<'de> Deserialize<'de> for SavedProcessors {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Processors(bool);
-        impl<'de> serde::de::Visitor<'de> for Processors {
-            type Value = SavedProcessors;
-
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("`processors` as a registry id, a compound with the list `processors` or a list")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<SavedProcessors, E> {
-                read_registry_id("processors", text).map(SavedProcessors::Reference)
-            }
-
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                self,
-                seq: A,
-            ) -> Result<SavedProcessors, A::Error> {
-                let processors: Vec<NbtCompound> =
-                    Deserialize::deserialize(SeqFormDeserializer::new(seq, self.0))?;
-                Ok(SavedProcessors::Inline(processors))
-            }
-
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                map: A,
-            ) -> Result<SavedProcessors, A::Error> {
-                let wrapped: WrappedProcessors<Vec<NbtCompound>> =
-                    Deserialize::deserialize(MapFormDeserializer::new(map, self.0))?;
-                Ok(SavedProcessors::Inline(wrapped.processors))
-            }
+        let value = DataValue::deserialize(deserializer)?;
+        if let Some(text) = value.as_ref().as_str() {
+            return read_registry_id("processors", text).map(Self::Reference);
         }
-        let human_readable = deserializer.is_human_readable();
-        deserializer.deserialize_any(Processors(human_readable))
+        match value.as_ref().kind() {
+            DataKind::List => value.read::<_, D::Error>().map(Self::Inline),
+            DataKind::Map => value
+                .read::<WrappedProcessors<Vec<NbtCompound>>, D::Error>()
+                .map(|wrapped| Self::Inline(wrapped.processors)),
+            _ => Err(D::Error::custom(
+                "expected `processors` as a registry id, a compound with the list `processors` or a list",
+            )),
+        }
     }
 }
 
@@ -188,6 +168,7 @@ pub struct SavedSingleElement {
     pub override_liquid_settings: Option<LiquidSettings>,
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "element_type", deny_unknown_fields)]
 pub enum SavedPoolElement {
@@ -781,6 +762,7 @@ pub struct MonumentRoomTag {
     pub connections: [i32; 6],
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MonumentChildTag {

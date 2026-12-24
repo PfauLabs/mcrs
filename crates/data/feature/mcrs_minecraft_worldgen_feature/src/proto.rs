@@ -1,12 +1,9 @@
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer};
+use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_registries::{KeySet, Named};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use std::fmt;
 
 use serde::de::Error as _;
-use serde::de::{MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::placement::IntOr;
@@ -51,38 +48,14 @@ impl PlacedFeatureSet {
 
 impl<'de> Deserialize<'de> for PlacedFeatureSet {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SetVisitor(bool);
-
-        impl<'de> Visitor<'de> for SetVisitor {
-            type Value = PlacedFeatureSet;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("a placed feature tag, a placed feature, or a list of them")
+        let value = DataValue::deserialize(deserializer)?;
+        match value.as_ref().as_str() {
+            Some(text) if text.starts_with('#') => PlacedFeatureSet::tagged(text),
+            _ if value.as_ref().kind() == DataKind::List => {
+                value.read().map(PlacedFeatureSet::List)
             }
-
-            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
-                if text.starts_with('#') {
-                    return PlacedFeatureSet::tagged(text);
-                }
-                Holder::deserialize(value::StrDeserializer::new(text))
-                    .map(|only| PlacedFeatureSet::List(vec![only]))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                Holder::deserialize(MapFormDeserializer::new(map, self.0))
-                    .map(|only| PlacedFeatureSet::List(vec![only]))
-            }
-
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                self,
-                seq: A,
-            ) -> Result<Self::Value, A::Error> {
-                Vec::deserialize(SeqFormDeserializer::new(seq, self.0)).map(PlacedFeatureSet::List)
-            }
+            _ => value.read().map(|only| PlacedFeatureSet::List(vec![only])),
         }
-
-        let human_readable = deserializer.is_human_readable();
-        deserializer.deserialize_any(SetVisitor(human_readable))
     }
 }
 

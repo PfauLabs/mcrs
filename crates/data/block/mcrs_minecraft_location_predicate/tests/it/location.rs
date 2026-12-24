@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_dispatch::BufferedValue;
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_location_predicate::{
@@ -384,10 +384,11 @@ fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
         ),
     ];
     for (json, at, block_entity, expected) in cases {
-        let saved: BufferedValue =
+        let saved: DataValue =
             serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
         let baked =
-            BakedBlockPredicate::read(saved.view(), lookup(), test_registries(), corpus()).unwrap();
+            BakedBlockPredicate::read(saved.as_ref(), lookup(), test_registries(), corpus())
+                .unwrap();
         let passes = baked.matches_state(Some(at), block_entity);
         assert_eq!(passes, expected, "{json}");
     }

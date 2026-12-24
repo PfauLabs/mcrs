@@ -1,18 +1,15 @@
 use std::fmt;
 use std::io::Write;
-use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_dispatch::{
-    Buffered, BufferedDeserializer, MapFormDeserializer, SeqFormDeserializer,
-};
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::{Id, Namer, Resolve, ResolveError, Resolver, TagId};
 use mcrs_minecraft_wire::{
     Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireId, WireNames,
 };
-use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::de::{self, Deserialize, Deserializer};
 use serde::ser::{Serialize, SerializeSeq, Serializer};
 
 use crate::static_key::StaticEntry;
@@ -103,42 +100,15 @@ fn location<E: de::Error>(text: &str) -> Result<ResourceLocationBuf, E> {
 
 impl<'de, R> Deserialize<'de> for KeySet<R> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SetVisitor<R> {
-            human_readable: bool,
-            registry: PhantomData<fn() -> R>,
+        let value = DataValue::deserialize(deserializer)?;
+        let Some(text) = value.as_ref().as_str() else {
+            return value.read().map(KeySet::List);
+        };
+        match text.strip_prefix('#') {
+            Some(tag) => location(tag).map(|tag| KeySet::Tag(TagKeyBuf::from_location(tag))),
+            None => location(text)
+                .map(|key| KeySet::List(Box::new([ResourceKeyBuf::from_location(key)]))),
         }
-
-        impl<'de, R> Visitor<'de> for SetVisitor<R> {
-            type Value = KeySet<R>;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a #tag, an identifier or a list of identifiers")
-            }
-
-            fn visit_str<E: de::Error>(self, text: &str) -> Result<KeySet<R>, E> {
-                match text.strip_prefix('#') {
-                    Some(tag) => {
-                        location(tag).map(|tag| KeySet::Tag(TagKeyBuf::from_location(tag)))
-                    }
-                    None => location(text)
-                        .map(|key| KeySet::List(Box::new([ResourceKeyBuf::from_location(key)]))),
-                }
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<KeySet<R>, A::Error> {
-                let keys = Vec::<ResourceKeyBuf<R>>::deserialize(SeqFormDeserializer::new(
-                    seq,
-                    self.human_readable,
-                ))?;
-                Ok(KeySet::List(keys.into_boxed_slice()))
-            }
-        }
-
-        let human_readable = deserializer.is_human_readable();
-        deserializer.deserialize_any(SetVisitor {
-            human_readable,
-            registry: PhantomData,
-        })
     }
 }
 
@@ -166,62 +136,11 @@ impl<R: Registered, V: Serialize> Serialize for Ref<Named, R, V> {
 
 impl<'de, R: Registered, V: Deserialize<'de>> Deserialize<'de> for Ref<Named, R, V> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct RefVisitor<R, V> {
-            human_readable: bool,
-            shape: PhantomData<fn() -> (R, V)>,
+        let value = DataValue::deserialize(deserializer)?;
+        match value.as_ref().as_str() {
+            Some(text) => location(text).map(|key| Ref::Id(ResourceKeyBuf::from_location(key))),
+            None => value.read().map(|inline| Ref::Inline(Arc::new(inline))),
         }
-
-        impl<'de, R: Registered, V: Deserialize<'de>> RefVisitor<R, V> {
-            fn inline<D: Deserializer<'de>>(deserializer: D) -> Result<Ref<Named, R, V>, D::Error> {
-                V::deserialize(deserializer).map(|value| Ref::Inline(Arc::new(value)))
-            }
-
-            fn scalar<E: de::Error>(self, value: Buffered) -> Result<Ref<Named, R, V>, E> {
-                Self::inline(BufferedDeserializer::new(value, self.human_readable))
-            }
-        }
-
-        impl<'de, R: Registered, V: Deserialize<'de>> Visitor<'de> for RefVisitor<R, V> {
-            type Value = Ref<Named, R, V>;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an identifier or an inline value")
-            }
-
-            fn visit_str<E: de::Error>(self, text: &str) -> Result<Self::Value, E> {
-                location(text).map(|key| Ref::Id(ResourceKeyBuf::from_location(key)))
-            }
-
-            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
-                self.scalar(Buffered::Bool(v))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                self.scalar(Buffered::U64(v))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                self.scalar(Buffered::I64(v))
-            }
-
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                self.scalar(Buffered::F64(v))
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-                Self::inline(SeqFormDeserializer::new(seq, self.human_readable))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                Self::inline(MapFormDeserializer::new(map, self.human_readable))
-            }
-        }
-
-        let human_readable = deserializer.is_human_readable();
-        deserializer.deserialize_any(RefVisitor {
-            human_readable,
-            shape: PhantomData,
-        })
     }
 }
 

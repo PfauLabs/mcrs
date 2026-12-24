@@ -1,7 +1,7 @@
 use std::fmt;
 
 use serde::Deserializer;
-use serde::de::{Visitor, value};
+use serde::de::Visitor;
 
 macro_rules! java_integer_value {
     ($name:ident, $ty:ty) => {
@@ -45,33 +45,3 @@ macro_rules! java_integer_value {
 }
 
 java_integer_value!(int_value, i32);
-
-pub enum Number {
-    I64(i64, bool),
-    U64(u64, bool),
-    F64(f64, bool),
-}
-
-impl<'de> Deserializer<'de> for Number {
-    type Error = value::Error;
-
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        match self {
-            Number::I64(v, _) => visitor.visit_i64(v),
-            Number::U64(v, _) => visitor.visit_u64(v),
-            Number::F64(v, _) => visitor.visit_f64(v),
-        }
-    }
-
-    fn is_human_readable(&self) -> bool {
-        match *self {
-            Number::I64(_, h) | Number::U64(_, h) | Number::F64(_, h) => h,
-        }
-    }
-
-    serde::forward_to_deserialize_any! {
-        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
-        option unit unit_struct newtype_struct seq tuple tuple_struct map struct enum
-        identifier ignored_any
-    }
-}

@@ -1,7 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, is_default};
-use mcrs_minecraft_dispatch::MapFormDeserializer;
+use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::is_air;
@@ -15,7 +15,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_registry_catalog::{Names, STATIC_REGISTRIES};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use serde::de::{Error as _, MapAccess, Visitor, value};
+use serde::de::Error as _;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -295,28 +295,17 @@ impl NameLookup for ScratchNames {
 
 impl<'de> Deserialize<'de> for SavedItem {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SavedItemVisitor(bool);
-
-        impl<'de> Visitor<'de> for SavedItemVisitor {
-            type Value = SavedItem;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("an item id or an item stack")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, id: &str) -> Result<SavedItem, E> {
-                let id = ResourceLocationBuf::deserialize(value::StrDeserializer::<E>::new(id))?;
-                SavedItem::new(id, Count::ONE, NbtCompound::new()).map_err(E::custom)
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<SavedItem, A::Error> {
-                SavedItemRepr::deserialize(MapFormDeserializer::new(map, self.0))?
-                    .item()
-                    .map_err(A::Error::custom)
-            }
+        let value = DataValue::deserialize(deserializer)?;
+        if value.as_ref().as_str().is_some() {
+            let id = value.read::<ResourceLocationBuf, D::Error>()?;
+            return SavedItem::new(id, Count::ONE, NbtCompound::new()).map_err(D::Error::custom);
         }
-
-        let human_readable = deserializer.is_human_readable();
-        deserializer.deserialize_any(SavedItemVisitor(human_readable))
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom("expected an item id or an item stack"));
+        }
+        value
+            .read::<SavedItemRepr, D::Error>()?
+            .item()
+            .map_err(D::Error::custom)
     }
 }

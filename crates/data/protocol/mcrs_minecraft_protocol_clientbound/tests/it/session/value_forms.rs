@@ -18,7 +18,7 @@ fn assert_same<T: DeserializeOwned + PartialEq + Debug>(snbt: &str, json: &str) 
 #[test]
 fn a_value_of_several_forms_reads_from_nbt_as_from_json() {
     type Check = fn(&str, &str);
-    let cases: [(Check, &str, &str); 3] = [
+    let cases: [(Check, &str, &str); 4] = [
         (
             assert_same::<DialogRef<Named>>,
             r#"{type:"minecraft:notice",title:"a",pause:0b,body:{type:"minecraft:item",item:{id:"minecraft:stone"},show_decorations:0b}}"#,
@@ -28,6 +28,11 @@ fn a_value_of_several_forms_reads_from_nbt_as_from_json() {
             assert_same::<DialogRef<Named>>,
             r#"{type:"minecraft:notice",title:"a",pause:0b,body:[{type:"minecraft:item",item:{id:"minecraft:stone"},show_decorations:0b}],inputs:[{type:"minecraft:single_option",key:"k",label:"l",options:[{id:"a",initial:0b},"b"]}]}"#,
             r#"{"type":"minecraft:notice","title":"a","pause":false,"body":[{"type":"minecraft:item","item":{"id":"minecraft:stone"},"show_decorations":false}],"inputs":[{"type":"minecraft:single_option","key":"k","label":"l","options":[{"id":"a","initial":false},"b"]}]}"#,
+        ),
+        (
+            assert_same::<DialogRef<Named>>,
+            r#"{type:"minecraft:notice",title:"a",inputs:[{type:"minecraft:single_option",key:"k",label:"l",options:[{id:"a"}]}]}"#,
+            r#"{"type":"minecraft:notice","title":"a","external_title":null,"inputs":[{"type":"minecraft:single_option","key":"k","label":"l","options":[{"id":"a","initial":null}]}]}"#,
         ),
         (
             assert_same::<EntityPredicate<Named>>,
