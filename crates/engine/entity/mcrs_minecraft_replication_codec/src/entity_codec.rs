@@ -1,5 +1,6 @@
 use crate::delivery::Delivery;
 use crate::delta_base::DeltaBase;
+use crate::equipment_ledger::EquipmentLedger;
 use crate::hold_set::HoldSet;
 use crate::list_packets::profile_record;
 use crate::mob_trackers::MobTrackers;
@@ -38,6 +39,7 @@ pub struct EntityCodec {
     delimiter: Option<Bytes>,
     delivery: Delivery,
     mobs: MobTrackers,
+    equipment: EquipmentLedger,
     attributed: Vec<EntityId>,
     posed: Vec<EntityId>,
     signals: BTreeMap<SignalKey, PendingSignal>,
@@ -147,11 +149,17 @@ impl EntityCodec {
         let mut entered = Vec::new();
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
+            if let EntityEvent::Spawn(_) = event {
+                self.equipment.restart(subject);
+            }
             match event {
                 EntityEvent::Spawn(data) | EntityEvent::Move(data) | EntityEvent::Data(data) => {
                     match data {
                         ReplicationData::Player(data) => self.apply_player(subject, data),
                         ReplicationData::Mob(report) => self.apply_mob(subject, report),
+                        ReplicationData::Equipment(stacks) => {
+                            self.equipment.record(subject, stacks);
+                        }
                     }
                 }
                 EntityEvent::Enter { .. } if self.mobs.contains(subject) => {}
@@ -162,8 +170,14 @@ impl EntityCodec {
                     self.respawns.entry(subject).or_insert(self.signals.len());
                     self.restart_motion(subject);
                 }
-                EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
-                EntityEvent::Despawn => self.despawn(subject),
+                EntityEvent::Despawn => {
+                    self.equipment.forget(subject);
+                    if self.mobs.contains(subject) {
+                        self.mobs.despawn(subject);
+                    } else {
+                        self.despawn(subject);
+                    }
+                }
             }
         }
         for subject in entered {
@@ -364,9 +378,33 @@ impl EntityCodec {
         state
             .attributes
             .write_spawn(wire_id(subject), &mut bundle)?;
+        if let Some(equipment) = self.equipment.spawn_packet(viewer, subject)? {
+            bundle.extend_from_slice(&equipment);
+        }
         bundle.extend_from_slice(&delimiter);
         chunks.push(bundle.freeze());
         self.holds.insert(viewer, subject);
+        Ok(())
+    }
+
+    fn spawn_mob(
+        &mut self,
+        viewer: ViewerId,
+        subject: EntityId,
+        chunks: &mut Vec<Bytes>,
+    ) -> Result<()> {
+        let delimiter = self.delimiter()?;
+        let equipment = self.equipment.spawn_packet(viewer, subject)?;
+        let Some(spawn) = self
+            .mobs
+            .gain(viewer, subject, self.tick, &mut self.holds)?
+        else {
+            return Ok(());
+        };
+        chunks.push(delimiter.clone());
+        chunks.extend(spawn);
+        chunks.extend(equipment);
+        chunks.push(delimiter);
         Ok(())
     }
 
@@ -474,17 +512,7 @@ impl ReplicationCodec for EntityCodec {
     fn hold(&mut self, viewer: ViewerId, change: Hold<'_>, chunks: &mut Vec<Bytes>) {
         match change {
             Hold::Gain { subject, .. } if self.mobs.contains(subject) => {
-                let gained = self.delimiter().and_then(|delimiter| {
-                    self.mobs.gain(
-                        viewer,
-                        subject,
-                        self.tick,
-                        &delimiter,
-                        &mut self.holds,
-                        chunks,
-                    )
-                });
-                if let Err(error) = gained {
+                if let Err(error) = self.spawn_mob(viewer, subject, chunks) {
                     tracing::warn!("the spawn bundle of a mob did not encode: {error:#}");
                 }
             }
@@ -524,6 +552,11 @@ impl ReplicationCodec for EntityCodec {
         self.send_signals();
         self.send_attributes();
         self.send_entries();
+        self.equipment.send(
+            |subject| self.subjects.contains_key(&subject) || self.mobs.contains(subject),
+            &self.holds,
+            &mut self.delivery,
+        );
         self.mobs.finish_tick(tick, &self.holds, &mut self.delivery);
         self.delivery.drain(out);
     }

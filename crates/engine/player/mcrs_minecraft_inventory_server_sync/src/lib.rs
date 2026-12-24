@@ -15,7 +15,9 @@ mod sync_held_slot;
 mod sync_menus;
 mod sync_work;
 mod unshown_entries;
+mod wear_inventory;
 mod wire_names;
 
 pub use inventory_sync_plugin::{InventoryServerSet, InventorySyncPlugin};
 pub use menu_sync::MenuSync;
+pub use wear_inventory::InventoryEquipmentPlugin;

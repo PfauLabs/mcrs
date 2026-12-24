@@ -1005,7 +1005,7 @@ receives the spawn bundle of TRK-SPN-001, with the same network id. The respawne
 
 ## 10. Equipment sync
 
-**PLD-EQP-001** (`source_suggested`, wire, confidence: high). The packet `set_equipment` (play
+**PLD-EQP-001** (`source_suggested_black_box_confirmed`: PLD-E10, wire, confidence: high). The packet `set_equipment` (play
 clientbound 105) has these fields:
 
 | Field | Type | Value |
@@ -1030,13 +1030,16 @@ slots read these places of the inventory:
 | `body` | 41 |
 | `saddle` | 42 |
 
-**PLD-EQP-003** (`source_suggested`, wire, confidence: high). When a viewer
+PLD-E10 confirms the row of `mainhand`, and that `item` can fill each of the eight slots of a player. The
+numbers 36 to 42 keep the label `source_suggested`: no packet of the run holds them.
+
+**PLD-EQP-003** (`source_suggested_black_box_confirmed`: PLD-E10, wire, confidence: high). When a viewer
 starts to track an entity, the viewer receives one `set_equipment` in the spawn bundle of
 TRK-SPN-001, step 4. The packet has one entry for each slot that is not empty, in the order of
 the slot ids. When all slots are empty, the bundle has no `set_equipment`. This rule applies to a player in three cases. The viewer enters the range of the player. The player joins the server inside the range of the viewer. The player respawns (PLD-NET-005). TRK-E1 shows the packet of
 a mob.
 
-**PLD-EQP-004** (`source_suggested`, semantic, confidence: medium). Each tick, the server compares
+**PLD-EQP-004** (`source_suggested_black_box_confirmed`: PLD-E10 and the parts below, semantic, confidence: high). Each tick, the server compares
 the stack of each equipment slot of a living entity with the last sent stack of that slot. A
 slot is changed when the item, the count or any component differs. The server then does these
 steps:
@@ -1049,8 +1052,9 @@ The server does not send this packet to the entity itself. A player gets the cha
 inventory from the packets of `inventory-transactions.md`. The comparison includes the count and
 the components. Thus a change of the count of the held stack, and a change of the damage of a
 tool, each make a packet. The packet goes in the tick in which the entity ticks. In that tick,
-it goes before the update packets of the tracker (TRK-UPD-002). The same tick can change a slot
-more than one time. The viewers see only the last value (kind: semantic).
+the packet of a player goes after the update packets of the tracker for that player (TRK-UPD-002).
+The packet of each other entity goes before them. The same tick can change a slot more than one
+time. The viewers see only the last value (kind: semantic).
 
 These parts of PLD-EQP-004 are `black_box_confirmed` (`equipment.md`, EQP-E1: the steps
 `viewer-*`):
@@ -1063,27 +1067,80 @@ These parts of PLD-EQP-004 are `black_box_confirmed` (`equipment.md`, EQP-E1: th
 - A new stack in the main hand of a cow, a new component of that stack, and the empty stack each
   give `set_equipment` to both players.
 
-The order in the tick and the content of an entry keep the label `source_suggested`.
-
-**PLD-EQP-005** (`source_suggested`, wire, confidence: medium). When the main hand
+**PLD-EQP-005** (`source_suggested_black_box_confirmed`: PLD-E10, wire, confidence: high). When the main hand
 and the off hand exchange their stacks in one tick, the server sends the entity event 55 to the
 tracking players. It sends no `set_equipment` for these two slots. The exchange has three
 conditions. Both slots changed. The new main-hand stack equals the last sent off-hand stack. The new off-hand
-stack equals the last sent main-hand stack. The server updates the last sent stacks of both
+stack equals the last sent main-hand stack. One of the two stacks can be empty. The server updates the last sent stacks of both
 slots. A change of another slot in that tick still makes a `set_equipment`. The client swaps its
 two stacks when it reads the event.
 
-**PLD-EQP-006** (`source_suggested`, semantic, confidence: medium). The last sent stacks of a new
+**PLD-EQP-006** (`source_suggested_black_box_confirmed`: PLD-E10, semantic, confidence: high). The last sent stacks of a new
 player object are empty. In the first tick of a player after it joins the server, each slot that is not empty is a changed
 slot (PLD-EQP-004). This is true also in the first tick after a respawn. The
 tracking players can then receive a `set_equipment` that repeats the entries of the spawn bundle
 (PLD-EQP-003). This repeat is of the kind unspecified: an implementation can send it or not,
 and a parity test must not compare it.
 
-**PLD-EQP-007** (`source_suggested`, semantic, confidence: medium). The drops of a death empty
+**PLD-EQP-007** (`source_suggested_black_box_confirmed`: PLD-E10, semantic, confidence: high). The drops of a death empty
 the equipment slots of a dying player (section 4). In the next tick of the dead player, the
 tracking players receive one `set_equipment` with an empty stack for each slot that was not
 empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
+
+**PLD-EQP-008** (`design`, semantic, confidence: high). A user of the library can give equipment to
+each entity that a viewer tracks: a mob, a player or an entity that a plugin owns. PLD-EQP-003 and
+PLD-EQP-004 apply to that equipment as to the equipment of a living entity.
+
+- The user can change one slot. The change keeps the other slots as they are at the time of the
+  change, so two users that change different slots in one tick do not undo each other.
+- When a slot changes more than one time in a tick, the viewers see only the last value.
+- When a viewer starts to track the entity in the tick of a change, the spawn bundle holds the
+  change. The viewer gets no second packet for it.
+- An entity that loses its equipment sends an empty stack for each slot that was not empty.
+- For a player with an inventory, the server sets the slots of PLD-EQP-002 that the inventory of
+  mcrs has. These are `mainhand`, `offhand`, `feet`, `legs`, `chest` and `head`. When a user writes
+  one of these slots, the server sets it again from the inventory at the latest in the next tick. The
+  server does not change `body` and `saddle`.
+- The user can switch off two parts, each on its own: the part that sets the slots of a player from
+  its inventory, and the part that sends the equipment to the viewers.
+
+Reason: the vanilla game has no such user. The item list of this rule follows from the size of the
+player inventory of mcrs, which has no place 41 and no place 42.
+
+**PLD-EQP-009** (`design`, semantic, confidence: high). A user of the library can change what the
+viewers see in a slot and keep the worn stack. This value is the look of the slot. A look is an empty
+slot or another stack.
+
+- The viewers see the look of a slot that has one, and the worn stack of each other slot. A slot can
+  have a look when the entity wears nothing there.
+- PLD-EQP-003 and PLD-EQP-004 apply to what the viewers see. A change of the worn stack under a look
+  thus sends no packet.
+- When the look of a slot goes away, the viewers see the stack that the entity wears at that time.
+- A look is not an equipment write (`equipment.md`, section 0). It changes no rule that reads the worn
+  stack. The server keeps a look when it sets the slots of a player from its inventory (PLD-EQP-008).
+- The user can change the look of one slot. The change keeps the looks of the other slots, as a
+  change of PLD-EQP-008 does.
+- A slot has one look. When two users set the look of one slot, the last write wins. When one of them
+  removes it, the viewers see the worn stack.
+- A respawn in the same dimension keeps the looks. A change of the dimension ends them, and the user
+  sets them again in the new dimension.
+- All the viewers see the same look. The entity itself gets no packet, so a player does not see its own
+  look.
+- The viewers get each component of a stack that they see, for example `custom_data`. A modified
+  client can read it. No rule of mcrs hides a component of a stack from the viewers, in `set_equipment`
+  or in the entity data of an item entity.
+
+Reason: a disguise, a cosmetic item or a hidden armour must not change what the entity wears, because
+other rules read the worn stack.
+
+**PLD-EQP-010** (`design`, wire, confidence: high). The wire form of one stack in `set_equipment` has
+a maximum of 131071 bytes. For a larger stack, the viewers get its item and its count with no
+component change, and the server logs a warning. The limit applies to the stacks that the
+viewers see (PLD-EQP-009).
+
+Reason: the packet can hold eight stacks. A frame over the limit of `compression.md` ends the
+connection of each viewer. The limit is one eighth of half of a frame. The other half is a reserve
+for the forms of older versions.
 
 ## 11. Intentional deviations
 
@@ -1257,6 +1314,19 @@ empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
 - **Bug reference:** `none`.
 - **Test:** a differential test compares the last position of the respawn.
 
+### PLD-DEV-012: An exchange of the hands sends `set_equipment`
+
+- **Rule:** PLD-EQP-005.
+- **Reference:** the server sends the entity event 55 and no `set_equipment` for the two hands.
+- **Behavior:** the server sends one `set_equipment` with the two changed slots (PLD-EQP-004).
+- **Reason:** the two packets give the client the same two stacks. The event also needs the two old
+  stacks on the client. One path for each change is simpler, and a viewer that has other stacks gets
+  the correct ones.
+- **Visible to the client:** no.
+- **Bug reference:** `none`.
+- **Test:** a differential test compares the stacks of the client after the exchange, not the
+  packets.
+
 ## 12. Unresolved
 
 
@@ -1300,3 +1370,4 @@ maximum height of the overworld is 319.
 | PLD-E7 | In the End, run `worldborder set 50`, with its centre at `0 0`. Run `setworldspawn 100 70 100` in the End, and join a player. Then run `setworldspawn 30 70 30` in the End, and join another player. | The first player joins at `(100.5, 1.0, 100.5)`. The column is void, and the minimum height of the End is 0. The second player joins at `(31.5, 63.0, 29.5)`, a column of the square of radius 1 around `30 30`. | PLD-RSP-005, PLD-RSP-006; `persistence.md` SAVE-DEV-006 |
 | PLD-E8 | In survival, join a player. Run `kill <name>`. Run `kick <name>` before a respawn. Join the same player name again. Run `data get entity <name> Health`. | `Health` is `0.0f` before the kick and after the second join. The log has one death message, at the kill, and none at the second join. | PLD-SCR-005 |
 | PLD-E9 | Join a player in survival and leave. In its player file, set `walkSpeed` to 0.2 and `flySpeed` to 0.08. Join again. Move the player to the Nether and back. Run `kill <name>` and respawn. Leave, and join again. After each step, read `abilities`, the base value of `movement_speed` and the packets. After each leave, read the player file. Set the two keys again, and repeat with a death in the Nether, with a blocked respawn point, and with the exit portal of the End. Then run `attribute <name> minecraft:movement_speed base set 0.3`, leave and join. | The values are those of PLD-RST-006. `player_abilities` has 0.08 and 0.2 at the join and at each change of dimension. At each respawn it has 0.05 and 0.1, and it comes before `respawn`. With the blocked respawn point, it also comes before event 0. The first `update_attributes` after each respawn has the base value 0.2. After the base value 0.3, the next join gives 0.1. | PLD-RST-006, PLD-NET-001, PLD-NET-006 |
+| PLD-E10 | Run `tools/vanilla-server/experiments/player-equipment/run.sh`. It changes each equipment slot of a player and exchanges its hands. It adds a later viewer, a new join, a death with `keep_inventory` and one without, two respawns, a cow with equipment and one without. | The packets are those of PLD-EQP-001 and PLD-EQP-003 to PLD-EQP-007. A change that goes back in the same tick gives no packet. The player itself gets none. An exchange of the hands gives the entity event 55, also when one hand is empty and when two commands of one tick make it. The first `set_equipment` after a join and after a respawn repeats the entries of the bundle. The record is `tools/vanilla-server/experiments/player-equipment/record/steps.jsonl`. | PLD-EQP-001 to PLD-EQP-007 |

@@ -6,11 +6,13 @@ use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_datapack::REPOSITORY_PACKS;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity_motion_replication::EquipmentReplicationPlugin;
 use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
+use mcrs_minecraft_inventory_server_sync::InventoryEquipmentPlugin;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_chat::{
@@ -106,6 +108,8 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaSprintAttributePlugin)
             .add(VanillaCreativeRangePlugin)
             .add(VanillaItemEntityPlugin)
+            .add(InventoryEquipmentPlugin)
+            .add(EquipmentReplicationPlugin)
             .add(VanillaFallingBlockPlugin)
             .add(VanillaBlocksPlugin::default())
             .add(VanillaMobAiPlugin)

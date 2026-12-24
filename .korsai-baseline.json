@@ -1618,11 +1618,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity_visual::equipment::Equipment::get",
-      "fingerprint": "091e36d422f5c7c3"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_entity_visual::head_turn::HEAD_TURN_TICKS",
       "fingerprint": "a1911907c70013d4"
     },
@@ -1880,11 +1875,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_inventory_player::creative_drops::CreativeDropLimit::counter",
       "fingerprint": "5cd30497d2b60376"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_inventory_server_sync::inventory_sync_plugin::InventoryServerSet",
-      "fingerprint": "ec42e0a52e7ff4ba"
     },
     {
       "rule": "pub-without-workspace-user",

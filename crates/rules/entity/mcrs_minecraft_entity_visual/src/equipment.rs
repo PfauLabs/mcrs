@@ -16,7 +16,11 @@ pub enum EquippableAsset<'a> {
     ItemDefault(WireId<Item>),
 }
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    component(immutable)
+)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Equipment {
     slots: [Option<ItemTemplate>; EquipmentSlot::ALL.len()],

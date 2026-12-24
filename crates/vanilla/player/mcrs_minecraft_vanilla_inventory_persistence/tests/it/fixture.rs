@@ -83,6 +83,10 @@ pub fn app() -> App {
 
 pub fn add_persistence(app: &mut App) {
     app.add_plugins(InventoryPersistencePlugin);
+    build_dimension_plugins(app);
+}
+
+pub fn build_dimension_plugins(app: &mut App) {
     let plugins = app
         .world_mut()
         .remove_resource::<DimensionPlugins>()

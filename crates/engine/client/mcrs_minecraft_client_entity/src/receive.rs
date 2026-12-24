@@ -5,7 +5,7 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{AcceptedEntityData, InSession, JoinedGame, LocalPlayer};
-use mcrs_minecraft_engine_entity::Riding;
+use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, Riding};
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob_attributes::{
@@ -258,12 +258,13 @@ fn on_set_equipment(
     entities: Res<NetworkEntities>,
     table: Option<Res<ItemTable>>,
     registries: Option<Res<CurrentRegistries>>,
-    mut equipment: Query<&mut Equipment>,
+    equipped: Query<(), With<Equipment>>,
+    mut commands: Commands,
 ) {
     if let Some(packet) = event.packet()
         && let (Some(table), Some(registries)) = (table, registries)
         && let Some(entity) = entities.get(packet.entity_id.0)
-        && let Ok(mut equipment) = equipment.get_mut(entity)
+        && equipped.contains(entity)
     {
         let names = RegistryNames::new(&registries, &table);
         for (slot, stack) in packet.slots {
@@ -271,7 +272,7 @@ fn on_set_equipment(
                 tracing::warn!("an equipment stack does not read: {error}");
                 None
             });
-            equipment.set(slot, held);
+            commands.entity(entity).set_equipment_slot(slot, held);
         }
     }
 }

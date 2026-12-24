@@ -538,7 +538,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_engine_damage` | The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry |
 | `mcrs_minecraft_engine_dimension` | The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the entity ids and births, and the labels and queues of the dimension sub-app |
 | `mcrs_minecraft_engine_edge` | The network edge of the host: the bridge between the connections and the dimension worlds, sessions, dimension inputs and outputs, entity replication and column views |
-| `mcrs_minecraft_engine_entity` | The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request |
+| `mcrs_minecraft_engine_entity` | The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the dimension change request, the look that covers a worn stack and the commands that change one slot of the equipment or of its look |
 | `mcrs_minecraft_engine_entity_motion` | The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel |
 | `mcrs_minecraft_engine_entity_motion_replication` | The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer |
 | `mcrs_minecraft_engine_entity_motion_state` | The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the grid slot, the movers of a tick and the sets of the motion pass |
@@ -572,7 +572,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_inventory_predict` | The clicks and the hand actions of the local player, predicted on the item holders of the client and sent to the server |
 | `mcrs_minecraft_inventory_server` | The input side of the player inventory: InventoryInput applied as requests, and the view model MenuSync |
 | `mcrs_minecraft_inventory_server_decode` | The stock decode of the inventory packets of a client into the message InventoryInput |
-| `mcrs_minecraft_inventory_server_sync` | The sync of the open menus of a player into the inventory packets of the server |
+| `mcrs_minecraft_inventory_server_sync` | The sync of the open menus of a player into the inventory packets of the server, and of its worn and held stacks into its equipment |
 | `mcrs_minecraft_player_holders` | The holders of a player, their vanilla slot policy and the restore of their stacks |
 | `mcrs_minecraft_vanilla_attributes` | Vanilla sources of attribute modifiers on the players of a dimension world: the sprint state and creative mode |
 | `mcrs_minecraft_vanilla_block_place` | Vanilla block placing in the dimension worlds: a block item used on a block face places its block |

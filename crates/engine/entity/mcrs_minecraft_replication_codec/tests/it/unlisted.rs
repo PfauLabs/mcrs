@@ -39,7 +39,10 @@ fn uuid(raw: u64) -> Uuid {
     Uuid::from_u128(u128::from(raw))
 }
 
-fn spawn(raw: u64, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<ReplicationData> {
+pub(crate) fn spawn(
+    raw: u64,
+    spawn_profile: Option<PlayerProfile>,
+) -> SubjectEvent<ReplicationData> {
     SubjectEvent {
         subject: EntityId(raw),
         event: EntityEvent::Spawn(

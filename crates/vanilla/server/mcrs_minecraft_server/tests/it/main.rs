@@ -79,6 +79,7 @@ mod player {
     mod death_drops;
     mod death_messages;
     mod drowning;
+    mod equipment;
     mod flight;
     mod inventory;
     mod own_attributes;

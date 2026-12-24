@@ -81,6 +81,78 @@ import Example from '~/components/Example.astro';
 
 Поэтому игроки, их политики слотов, `RequestCheck` и `EntryPressed` живут в мире измерения каждого игрока. Регистрируйте плагин через `app.add_dimension_plugin(ArenaRulesPlugin)`. Каждый мир измерения строит его клон после функций сборки измерения, так что `build` выделяет источник и добавляет наблюдателей в этом мире. Плагин должен реализовывать `Clone`, как оба плагина примера. Через `add_plugins` он попадет в главное приложение, где его наблюдатели никогда не увидят игрока. Свои события, например `EnterGame`, тоже вызывайте в мире игрока. Про `add_dimension_plugin` рассказывает страница [Измерения - отдельные миры](/docs/ru/plugins/dimensions/). Ни один тест репозитория пока не запускает эти плагины на сервере.
 
+## Как показать предметы на сущности
+
+`Equipment` из `mcrs_minecraft_entity_visual` хранит то, что на сущности надето: обе руки, броню, слот тела и седло. Другие игроки видят именно это, если слот не закрыт [другим видом](#как-показать-не-то-что-надето). Добавьте его мобу, игроку или сущности своего плагина, например стойке для брони:
+
+```rust
+use bevy_ecs::prelude::*;
+use mcrs_minecraft_engine_entity::EquipmentCommandsExt;
+use mcrs_minecraft_entity_kind::kind::ArmorStand;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+
+fn dress(stands: Query<Entity, Added<ArmorStand>>, mut commands: Commands) {
+    for stand in &stands {
+        let helmet = ItemTemplate::new(Kind(Item::IronHelmet.id().number()), Count::ONE);
+        commands
+            .entity(stand)
+            .set_equipment_slot(EquipmentSlot::Head, Some(helmet));
+    }
+}
+```
+
+Компонент неизменяемый. Чтобы поменять один слот, вызовите `set_equipment_slot` из `EquipmentCommandsExt`. Остальные слоты он читает в момент применения команды, поэтому два плагина, которые в одном тике меняют разные слоты, не затрут друг друга. `insert` заменяет все слоты сразу. Изменение уйдет каждому зрителю один раз, и только измененные слоты. Игрок, который подойдет позже, получит экипировку вместе с появлением сущности. Чтобы очистить все слоты, удалите компонент.
+
+У игрока с инвентарем руки и броню записывает `InventoryEquipmentPlugin`, и после записи вашего плагина он вернет их обратно. Плагину там остаются только `Body` и `Saddle`. На атрибуты и урон компонент не влияет. При смене измерения создается новая сущность игрока, поэтому свое значение нужно вставить еще раз.
+
+Стек больше 131071 байта уйдет зрителям без компонентов, а сервер запишет предупреждение в лог. Чтобы совсем не отправлять экипировку, вызовите `disable::<EquipmentReplicationPlugin>()` на группе плагинов.
+
+### Как показать не то, что надето
+
+Чтобы скрыть броню, показать декоративную шляпу или замаскировать игрока, задайте вид слота. `SlotLook::Empty` показывает пустой слот, `SlotLook::Stack` - другой стек. В `Equipment` и в инвентаре остается настоящий предмет:
+
+```rust
+use bevy_ecs::component::Component;
+use bevy_ecs::lifecycle::{Add, Remove};
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, SlotLook};
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+
+#[derive(Component)]
+struct InMatch;
+
+const ARMOUR: [EquipmentSlot; 4] = [
+    EquipmentSlot::Feet,
+    EquipmentSlot::Legs,
+    EquipmentSlot::Chest,
+    EquipmentSlot::Head,
+];
+
+fn hide_armour(start: On<Add<InMatch>>, mut commands: Commands) {
+    let mut player = commands.entity(start.entity);
+    for slot in ARMOUR {
+        player.set_equipment_look(slot, Some(SlotLook::Empty));
+    }
+}
+
+fn show_armour(end: On<Remove<InMatch>>, mut commands: Commands) {
+    let mut player = commands.entity(end.entity);
+    for slot in ARMOUR {
+        player.set_equipment_look(slot, None);
+    }
+}
+```
+
+`None` убирает вид, и зрители снова видят то, что надето. Виды слотов лежат в компоненте `EquipmentLook` из `mcrs_minecraft_engine_entity`. Что нужно учитывать:
+
+- У слота один вид. Если его задали два плагина, останется то, что записано последним. Если один из них уберет вид, пропадет и вид второго плагина, а зрители увидят надетый стек.
+- Все зрители видят одно и то же, а сам игрок на себе этого не видит.
+- При возрождении в том же измерении виды сохраняются. При смене измерения создается новая сущность игрока, уже без них. О ней сообщает `PlayerEnteredWorld`, там их и нужно задать заново.
+- Видимый стек зрители получают со всеми компонентами, включая `custom_data`, и измененный клиент может их прочитать. То же касается выброшенного предмета. Оставить компонент стека только на сервере в mcrs пока нельзя, поэтому не храните в стеке секреты.
+
 ## Инвентарь при смерти
 
 `VanillaDeathDropsPlugin` читает `Died` и выбрасывает основной инвентарь, затем вторую руку и броню от ботинок до шлема. Стеки с эффектом зачарования исчезновения удаляются. `keep_inventory` или режим наблюдателя сохраняет эти слоты. Плагин читает текущие игровые правила измерения; для своих правил отключите его.[^pr1084]
