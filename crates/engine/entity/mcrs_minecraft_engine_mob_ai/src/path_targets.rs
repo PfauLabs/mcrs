@@ -2,6 +2,7 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_pathfind::ground_target;
@@ -19,13 +20,14 @@ pub(crate) struct PathTargets<'a> {
 }
 
 impl PathTargets<'_> {
-    pub(crate) fn locate(&self, target: PathTarget) -> Option<BlockPos> {
+    pub(crate) fn locate(&self, target: PathTarget) -> Result<BlockPos, PathFailure> {
         let at = match target {
             PathTarget::Block(at) => at,
-            PathTarget::Entity(key) => self.block_of(key)?,
+            PathTarget::Entity(key) => self.block_of(key).ok_or(PathFailure::TargetGone)?,
         };
         let height = self.blocks.build_height();
         ground_target(self.blocks, self.types, height.min..=height.max, at)
+            .ok_or(PathFailure::ColumnNotLoaded)
     }
 
     fn block_of(&self, key: EntityUuid) -> Option<BlockPos> {

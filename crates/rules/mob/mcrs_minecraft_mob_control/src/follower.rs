@@ -12,6 +12,7 @@ pub struct Follower {
     ticks: u64,
     stuck: StuckCheck,
     timeout: Timeout,
+    leg_start: DVec3,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -40,7 +41,8 @@ pub struct Wanted {
     pub speed_modifier: f32,
 }
 
-const STUCK_TICKS: u64 = 100;
+pub(crate) const STUCK_TICKS: u64 = 100;
+const OFF_PATH: f64 = 1.0;
 
 impl Follower {
     #[must_use]
@@ -82,6 +84,7 @@ impl Follower {
             }
         }
         if outcome == PathAcceptance::Changed {
+            self.leg_start = input.position;
             self.start_path(temporary_position(input, has_floatable_fluid));
         }
         self.speed_modifier = speed_modifier;
@@ -89,14 +92,33 @@ impl Follower {
     }
 
     #[must_use]
-    pub(crate) fn leads_to(&self, target: BlockPos) -> bool {
-        self.path.target == target
+    pub(crate) fn leads_to(&self, target: BlockPos, reach: u32) -> bool {
+        self.path.target == target && self.path.reach <= reach
             || self.path.status == PathStatus::Reached
                 && self.path.nodes.last().is_some_and(|end| {
                     end.position
                         .checked_manhattan_distance(*target)
-                        .is_some_and(|distance| distance <= self.path.reach)
+                        .is_some_and(|distance| distance <= reach)
                 })
+    }
+
+    pub(crate) fn is_off_path(&self, position: DVec3, width: f32) -> bool {
+        let Some(node) = self.path.nodes.get(self.path.next) else {
+            return false;
+        };
+        let start = self.leg_start;
+        let end = node_point(node.position, width);
+        let leg = (end - start).with_y(0.0);
+        let along = (position - start).with_y(0.0);
+        let length = leg.length_squared();
+        let share = if length > 0.0 {
+            (along.dot(leg) / length).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        along.distance_squared(leg * share) > OFF_PATH * OFF_PATH
+            || position.y > start.y.max(end.y) + OFF_PATH
+            || position.y < start.y.min(end.y) - OFF_PATH
     }
 
     pub(crate) const fn status(&self) -> PathStatus {
@@ -131,15 +153,14 @@ impl Follower {
         if advance {
             self.path.next = self.path.next.saturating_add(1);
             self.reset_stuck(temporary);
+            self.leg_start = input.position;
             if !self.is_running() {
                 return self.end(PathEnd::Done);
             }
         }
         if can_update {
             if self.ticks.saturating_sub(self.stuck.tick) > STUCK_TICKS {
-                let speed = input.speed;
-                let scale = if speed >= 1.0 { speed } else { speed * speed };
-                let reach = f64::from(scale * STUCK_TICKS as f32 * 0.25);
+                let reach = stuck_reach(input.speed);
                 let moved = temporary.distance_squared(self.stuck.position);
                 self.reset_stuck(temporary);
                 if moved < reach * reach {
@@ -239,6 +260,11 @@ impl Follower {
             ended: Some(end),
         }
     }
+}
+
+pub(crate) fn stuck_reach(speed: f32) -> f64 {
+    let scale = if speed >= 1.0 { speed } else { speed * speed };
+    f64::from(scale * STUCK_TICKS as f32 * 0.25)
 }
 
 fn temporary_position(

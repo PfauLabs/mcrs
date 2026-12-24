@@ -2,13 +2,18 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
 const ARRIVED: [Progress; 3] = [Progress::Idle, Progress::Running, Progress::Arrived];
-const UNREACHABLE: [Progress; 3] = [Progress::Idle, Progress::Running, Progress::Unreachable];
+const NO_WAY: [Progress; 3] = [
+    Progress::Idle,
+    Progress::Running,
+    Progress::Unreachable(PathFailure::NoWay),
+];
 
 #[test]
 fn ord_002_a_pig_walks_around_a_wall_and_arrives() {
@@ -41,7 +46,7 @@ fn nod_006_a_pig_climbs_steps_of_one_block() {
 
 #[test]
 fn nod_008_a_pig_drops_three_blocks_and_not_four() {
-    for (height, heard) in [(3, ARRIVED), (4, UNREACHABLE)] {
+    for (height, heard) in [(3, ARRIVED), (4, NO_WAY)] {
         let mut errands = Errands::new(1);
         let stone = errands.blocks.stone;
         errands
@@ -82,7 +87,10 @@ fn ord_002_a_pig_walks_up_to_an_enclosed_target_and_hears_that_it_is_unreachable
     let pig = errands.pig(1, [0, 0, 0]);
     errands.order(pig, Errands::to([8, 0, 0]), 0);
     let visited = errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig), UNREACHABLE);
+    assert_eq!(
+        errands.heard(pig).last(),
+        Some(&Progress::Unreachable(PathFailure::SearchLimit))
+    );
     let end = visited.last().copied().unwrap_or(Errands::block([0, 0, 0]));
     assert!(
         end.manhattan_distance(*Errands::block([8, 0, 0])) <= 3,
@@ -92,9 +100,12 @@ fn ord_002_a_pig_walks_up_to_an_enclosed_target_and_hears_that_it_is_unreachable
 
 #[test]
 fn ord_005_a_missing_entity_and_an_unloaded_column_are_unreachable() {
-    for target in [
-        PathTarget::Entity(EntityUuid::from_u128(99)),
-        Errands::to([10_000, 0, 0]),
+    for (target, failure) in [
+        (
+            PathTarget::Entity(EntityUuid::from_u128(99)),
+            PathFailure::TargetGone,
+        ),
+        (Errands::to([10_000, 0, 0]), PathFailure::ColumnNotLoaded),
     ] {
         let mut errands = Errands::new(1);
         let pig = errands.pig(1, [0, 0, 0]);
@@ -103,7 +114,7 @@ fn ord_005_a_missing_entity_and_an_unloaded_column_are_unreachable() {
         errands.steps(8);
         assert_eq!(
             errands.heard(pig),
-            [Progress::Idle, Progress::Unreachable],
+            [Progress::Idle, Progress::Unreachable(failure)],
             "{target:?}"
         );
     }

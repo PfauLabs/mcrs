@@ -20,7 +20,7 @@ pub(crate) struct PigWatch {
 }
 
 impl MobAi for PigWatch {
-    fn rules(&self) -> &'static AiRules {
+    fn rules(&self) -> &AiRules {
         self.goals.rules()
     }
 

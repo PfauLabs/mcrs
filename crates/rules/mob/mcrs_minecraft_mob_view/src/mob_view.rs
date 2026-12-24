@@ -63,6 +63,14 @@ pub enum Progress {
     Idle,
     Running,
     Arrived,
-    Unreachable,
+    Unreachable(PathFailure),
     Stuck,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PathFailure {
+    NoWay,
+    SearchLimit,
+    TargetGone,
+    ColumnNotLoaded,
 }

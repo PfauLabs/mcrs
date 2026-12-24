@@ -56,6 +56,7 @@ fn mobs() -> Vec<Mob> {
                     path: Some(PathIntent::Navigate(PathOrder {
                         target: PathTarget::Block(target),
                         reach: 0,
+                        length: None,
                         speed_modifier: 1.0,
                     })),
                     ..Intents::default()

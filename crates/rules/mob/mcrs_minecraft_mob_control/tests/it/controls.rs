@@ -50,7 +50,7 @@ impl Walker {
         let Some(PathTarget::Block(target)) = navigation.target_to_compare(tick) else {
             return;
         };
-        if navigation.compare(Some(target), tick).is_some() {
+        if navigation.compare(Ok(target), tick).is_some() {
             navigation.accept(Some(&mut path([target])), &self.input, |_| false, |_| false);
         }
     }
@@ -102,6 +102,7 @@ fn walk_at(target: BlockPos, speed_modifier: f32) -> Intents {
         path: Some(PathIntent::Navigate(PathOrder {
             target: PathTarget::Block(target),
             reach: 0,
+            length: None,
             speed_modifier,
         })),
         ..Intents::default()

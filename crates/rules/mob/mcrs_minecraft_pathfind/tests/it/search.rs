@@ -49,49 +49,49 @@ fn src_001_budgets_and_walked_limits_keep_the_best_frontier_node() {
             length: 16.0,
             popped: 0,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 1,
             length: 16.0,
             popped: 0,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 2,
             length: 16.0,
             popped: 1,
             end: 1,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 3,
             length: 16.0,
             popped: 2,
             end: 2,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
             length: 0.0,
             popped: 1,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
             length: 1.0,
             popped: 1,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
             length: 2.0,
             popped: 2,
             end: 1,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
@@ -179,7 +179,7 @@ fn src_004_unreachable_targets_choose_by_manhattan_then_count_then_position() {
             &mut path,
         )
         .expect("partial path");
-        assert_eq!(path.status, PathStatus::Partial);
+        assert_eq!(path.status, PathStatus::NoWay);
         assert_eq!(path.target, case.expected);
         assert_eq!(
             path.nodes.last().map(|node| node.position),
@@ -281,7 +281,7 @@ fn src_003_magma_detours_and_lava_overrides_apply_the_mob_malus_table() {
         Case {
             world: lava.clone(),
             malus: MalusTable::default(),
-            status: PathStatus::Partial,
+            status: PathStatus::NoWay,
             detour: false,
         },
         Case {

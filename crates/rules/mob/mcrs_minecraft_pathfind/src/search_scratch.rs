@@ -16,6 +16,7 @@ pub struct SearchScratch {
     pub(crate) entities: Vec<EntityCollider>,
     pub(crate) open: OpenSet,
     pub(crate) targets: Targets,
+    pub(crate) too_long: Vec<NodeId>,
 }
 impl SearchScratch {
     pub fn clear(&mut self) {
@@ -26,6 +27,7 @@ impl SearchScratch {
         self.entities.clear();
         self.open.clear();
         self.targets.clear();
+        self.too_long.clear();
     }
     #[must_use]
     pub fn node(&self, id: NodeId) -> Option<&Node> {

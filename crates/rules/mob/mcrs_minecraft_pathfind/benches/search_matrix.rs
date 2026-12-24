@@ -136,7 +136,7 @@ fn scenarios() -> [Scenario; 8] {
             target: unreachable,
             budget: 561,
             expected_pops: 560,
-            expected_status: PathStatus::Partial,
+            expected_status: PathStatus::SearchLimit,
         },
         Scenario {
             name: "dense_floor_1508",
@@ -147,7 +147,7 @@ fn scenarios() -> [Scenario; 8] {
             target: unreachable,
             budget: 1509,
             expected_pops: 1508,
-            expected_status: PathStatus::Partial,
+            expected_status: PathStatus::SearchLimit,
         },
         Scenario {
             name: "dense_maze",
@@ -169,7 +169,7 @@ fn scenarios() -> [Scenario; 8] {
             target: unreachable,
             budget: 561,
             expected_pops: 560,
-            expected_status: PathStatus::Partial,
+            expected_status: PathStatus::SearchLimit,
         },
         Scenario {
             name: "dense_danger_10",
@@ -180,7 +180,7 @@ fn scenarios() -> [Scenario; 8] {
             target: unreachable,
             budget: 1509,
             expected_pops: 1508,
-            expected_status: PathStatus::Partial,
+            expected_status: PathStatus::SearchLimit,
         },
         Scenario {
             name: "dense_danger_30",
@@ -191,7 +191,7 @@ fn scenarios() -> [Scenario; 8] {
             target: unreachable,
             budget: 1509,
             expected_pops: 1508,
-            expected_status: PathStatus::Partial,
+            expected_status: PathStatus::SearchLimit,
         },
         Scenario {
             name: "dense_shore",
@@ -202,7 +202,7 @@ fn scenarios() -> [Scenario; 8] {
             target: unreachable,
             budget: 561,
             expected_pops: 560,
-            expected_status: PathStatus::Partial,
+            expected_status: PathStatus::SearchLimit,
         },
         Scenario {
             name: "dense_wide_floor_560",
@@ -213,7 +213,7 @@ fn scenarios() -> [Scenario; 8] {
             target: unreachable,
             budget: 561,
             expected_pops: 560,
-            expected_status: PathStatus::Partial,
+            expected_status: PathStatus::SearchLimit,
         },
     ]
 }

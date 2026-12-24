@@ -167,7 +167,7 @@ where
             held,
             memory,
             steering,
-            mob_ai,
+            mut mob_ai,
         } = thinker;
         let sensed = senses.sensed();
         let step = if takes_step(self.sections, sensed.body.position, held) {
@@ -177,9 +177,14 @@ where
         } else {
             AiStep::Skip
         };
-        let rules = mob_ai.0.rules();
         let memory = memory.into_inner();
-        let observed = memory.observe(self.panic_causes, self.targets.players, rules, step, sensed);
+        let observed = memory.observe(
+            self.panic_causes,
+            self.targets.players,
+            mob_ai.0.rules(),
+            step,
+            sensed,
+        );
         memory.notice_changes(sensed.body, self.changes, self.tick);
         let AiStep::Run { tick_count } = observed.step else {
             return;
@@ -194,12 +199,12 @@ where
                 world: &self.world,
             };
             let mut intents = Intents::default();
-            mob_ai.into_inner().0.evaluate(&turn, &mut intents);
+            mob_ai.0.evaluate(&turn, &mut intents);
             memory.apply(&intents, self.tick);
         }
         match memory.search_request(&self.world, &self.targets, self.tick, sensed) {
             Some(request) => {
-                let search = QueuedSearch::new(mob, sensed, request, rules);
+                let search = QueuedSearch::new(mob, sensed, request, mob_ai.0.rules());
                 self.requests.scope(|requests| requests.push(search));
             }
             None => memory.steer(&self.world, self.tick, sensed, steering),

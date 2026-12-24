@@ -5,6 +5,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_control::SearchRequest;
+use mcrs_minecraft_pathfind::MalusTable;
 
 use crate::sensed::Sensed;
 
@@ -24,14 +25,14 @@ impl Default for PathBudget {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct QueuedSearch {
     pub(crate) mob: Entity,
     pub(crate) key: EntityUuid,
     pub(crate) request: SearchRequest,
     pub(crate) length: f32,
     pub(crate) nodes: usize,
-    pub(crate) rules: &'static AiRules,
+    pub(crate) malus: MalusTable,
 }
 
 impl QueuedSearch {
@@ -39,17 +40,23 @@ impl QueuedSearch {
         mob: Entity,
         sensed: Sensed<'_>,
         request: SearchRequest,
-        rules: &'static AiRules,
+        rules: &AiRules,
     ) -> Self {
-        let follow_range = sensed.attributes.value_or_default(Attribute::FollowRange);
-        let length = (follow_range as f32).max(SHORTEST_LENGTH);
+        let length = request.length.map_or_else(
+            || {
+                let range = sensed.attributes.value_or_default(Attribute::FollowRange);
+                (range as f32).max(SHORTEST_LENGTH)
+            },
+            |length| length as f32,
+        );
+        let costs = rules.path_costs.iter();
         Self {
             mob,
             key: sensed.key,
             request,
             length,
             nodes: (length * NODES_PER_BLOCK) as usize,
-            rules,
+            malus: MalusTable::new(costs.map(|cost| (cost.kind, cost.malus))),
         }
     }
 }

@@ -62,7 +62,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 6_381_973_104_712_794_218;
+const SHORT_GOLDEN: u64 = 11_539_788_055_081_149_602;
 
 fn pig_goals(entity_type: EntityType) -> Option<PigGoals> {
     (entity_type == EntityType::Pig).then(PigGoals::default)
@@ -86,7 +86,7 @@ struct Watched {
 }
 
 impl MobAi for Watched {
-    fn rules(&self) -> &'static AiRules {
+    fn rules(&self) -> &AiRules {
         self.goals.rules()
     }
 
@@ -324,7 +324,7 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
 struct SecondAi(PigGoals);
 
 impl MobAi for SecondAi {
-    fn rules(&self) -> &'static AiRules {
+    fn rules(&self) -> &AiRules {
         self.0.rules()
     }
 

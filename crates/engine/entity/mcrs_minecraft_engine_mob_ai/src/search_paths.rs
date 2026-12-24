@@ -23,7 +23,6 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_pathfind::GroundEvaluator;
-use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pathfind::MobInputs;
 use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_pathfind::SearchLimits;
@@ -157,8 +156,7 @@ impl SearchPass<'_> {
         );
         mob.on_ground = body.flags.on_ground;
         mob.step_height = sensed.attributes.value_or_default(Attribute::StepHeight) as f32;
-        let costs = search.rules.path_costs.iter();
-        mob.path.malus = MalusTable::new(costs.map(|cost| (cost.kind, cost.malus)));
+        mob.path.malus = search.malus.clone();
         let height = self.world.build_height();
         let region = SearchRegion::new(
             mob.path.block_position,

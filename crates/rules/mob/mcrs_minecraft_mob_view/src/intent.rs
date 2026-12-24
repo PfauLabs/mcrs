@@ -19,6 +19,7 @@ pub enum PathIntent {
 pub struct PathOrder {
     pub target: PathTarget,
     pub reach: u32,
+    pub length: Option<u32>,
     pub speed_modifier: f32,
 }
 

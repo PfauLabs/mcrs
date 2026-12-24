@@ -1,6 +1,7 @@
-use crate::{ControlInput, Follower, FollowerStep, PathAcceptance, PathEnd, PathResult};
+use crate::follower::{STUCK_TICKS, stuck_reach};
+use crate::{ControlInput, Follower, FollowerStep, PathAcceptance, PathEnd, PathResult, mob_speed};
 use glam::DVec3;
-use mcrs_minecraft_mob_view::{PathIntent, PathOrder, PathTarget, Progress};
+use mcrs_minecraft_mob_view::{PathFailure, PathIntent, PathOrder, PathTarget, Progress};
 use mcrs_minecraft_path::{Path, PathStatus};
 use mcrs_voxel::BlockPos;
 
@@ -20,6 +21,13 @@ struct HeldOrder {
     order: PathOrder,
     searched: u64,
     request: Option<Request>,
+    window: Option<Window>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Window {
+    start: DVec3,
+    ticks: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,6 +46,7 @@ enum Cause {
 pub struct SearchRequest {
     pub target: BlockPos,
     pub reach: u32,
+    pub length: Option<u32>,
     pub since: u64,
 }
 
@@ -66,7 +75,13 @@ impl Navigation {
         };
         let mut since = tick;
         if let Some(held) = &mut self.held {
-            if held.order.target == order.target && held.order.reach == order.reach {
+            let speed_modifier = held.order.speed_modifier;
+            if held.order
+                == (PathOrder {
+                    speed_modifier,
+                    ..order
+                })
+            {
                 held.order.speed_modifier = order.speed_modifier;
                 self.follower.set_speed_modifier(order.speed_modifier);
                 return;
@@ -82,7 +97,21 @@ impl Navigation {
                 since,
                 cause: Cause::Order,
             }),
+            window: None,
         });
+    }
+
+    pub fn notice_position(&mut self, position: DVec3, width: f32, tick: u64) {
+        let Some(held) = &mut self.held else {
+            return;
+        };
+        if self.follower.is_off_path(position, width) {
+            self.follower.drop_path();
+            held.request = Some(Request {
+                since: held.request.map_or(tick, |request| request.since),
+                cause: Cause::Order,
+            });
+        }
     }
 
     pub fn notice_changes(&mut self, position: DVec3, changed: &[BlockPos], tick: u64) {
@@ -124,24 +153,41 @@ impl Navigation {
         due.then_some(held.order.target)
     }
 
-    pub fn compare(&mut self, target: Option<BlockPos>, tick: u64) -> Option<SearchRequest> {
+    pub fn compare(
+        &mut self,
+        target: Result<BlockPos, PathFailure>,
+        tick: u64,
+    ) -> Option<SearchRequest> {
         let held = self.held.as_mut()?;
-        let Some(target) = target else {
-            self.end(Progress::Unreachable);
-            return None;
+        let reach = held.order.reach;
+        let target = match target {
+            Ok(target) => target,
+            Err(failure) => {
+                self.end(Progress::Unreachable(failure));
+                return None;
+            }
         };
-        let path_target = self.follower.path().map(|path| path.target);
+        let reuses = |path: &Path| {
+            path.status == PathStatus::Reached && path.target == target && path.reach <= reach
+        };
         let since = match held.request {
-            Some(request) if request.cause == Cause::Order && path_target == Some(target) => {
+            Some(request)
+                if request.cause == Cause::Order && self.follower.path().is_some_and(reuses) =>
+            {
                 held.request = None;
                 self.follower.set_speed_modifier(held.order.speed_modifier);
                 return None;
             }
             Some(request) => request.since,
-            None if self.follower.leads_to(target) => {
+            None if self.follower.leads_to(target, reach) => {
                 if !self.follower.is_running() {
                     self.end_at_goal();
                 }
+                return None;
+            }
+            None if self.follower.status() != PathStatus::Reached
+                && tick.saturating_sub(held.searched) < COMPARE_PAUSE =>
+            {
                 return None;
             }
             None => {
@@ -154,7 +200,8 @@ impl Navigation {
         };
         Some(SearchRequest {
             target,
-            reach: held.order.reach,
+            reach,
+            length: held.order.length,
             since,
         })
     }
@@ -190,7 +237,7 @@ impl Navigation {
             has_floatable_fluid,
         );
         if acceptance == PathAcceptance::Dropped {
-            self.end(Progress::Unreachable);
+            self.end(Progress::Unreachable(PathFailure::NoWay));
         }
     }
 
@@ -217,13 +264,42 @@ impl Navigation {
             Some(PathEnd::Stuck | PathEnd::TimedOut) if !replaced => self.end(Progress::Stuck),
             _ => {}
         }
+        if self.makes_no_progress(input) {
+            self.end(Progress::Stuck);
+            return FollowerStep {
+                wanted: None,
+                ended: Some(PathEnd::Stuck),
+            };
+        }
         followed
+    }
+
+    fn makes_no_progress(&mut self, input: &ControlInput) -> bool {
+        let Some(held) = &mut self.held else {
+            return false;
+        };
+        let reach = stuck_reach(mob_speed(held.order.speed_modifier, input.movement_speed));
+        let window = held.window.get_or_insert(Window {
+            start: input.position,
+            ticks: 0,
+        });
+        let moved = (input.position - window.start).with_y(0.0).length_squared();
+        if moved >= reach * reach {
+            *window = Window {
+                start: input.position,
+                ticks: 0,
+            };
+        } else if held.request.is_none() {
+            window.ticks = window.ticks.saturating_add(1);
+        }
+        window.ticks > STUCK_TICKS
     }
 
     fn end_at_goal(&mut self) {
         self.end(match self.follower.status() {
             PathStatus::Reached => Progress::Arrived,
-            PathStatus::Partial => Progress::Unreachable,
+            PathStatus::NoWay => Progress::Unreachable(PathFailure::NoWay),
+            PathStatus::SearchLimit => Progress::Unreachable(PathFailure::SearchLimit),
         });
     }
 

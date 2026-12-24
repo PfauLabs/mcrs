@@ -73,6 +73,7 @@ fn walk(intents: &Intents) -> Option<(BlockPos, f32)> {
         Some(PathIntent::Navigate(PathOrder {
             target: PathTarget::Block(target),
             reach: 1,
+            length: None,
             speed_modifier,
         })) => Some((target, speed_modifier)),
         _ => None,

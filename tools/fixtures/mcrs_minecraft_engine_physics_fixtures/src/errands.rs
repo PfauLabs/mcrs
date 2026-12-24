@@ -1,12 +1,20 @@
+use std::borrow::Cow;
+
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
+use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -30,20 +38,16 @@ use mcrs_voxel::BlockStateId;
 use crate::floor::FLOOR;
 use crate::test_scene::TestScene;
 
-static RULES: AiRules = AiRules {
-    idle_reset_range: 0.0,
-    path_costs: &[],
-};
-
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Errand {
+    pub rules: AiRules,
     pub order: Option<PathOrder>,
     pub heard: Vec<Progress>,
 }
 
 impl MobAi for Errand {
-    fn rules(&self) -> &'static AiRules {
-        &RULES
+    fn rules(&self) -> &AiRules {
+        &self.rules
     }
 
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
@@ -59,7 +63,14 @@ impl MobAi for Errand {
 }
 
 fn errand(entity_type: EntityType) -> Option<Errand> {
-    (entity_type == EntityType::Pig).then(Errand::default)
+    (entity_type == EntityType::Pig).then(|| Errand {
+        rules: AiRules {
+            idle_reset_range: 0.0,
+            path_costs: Cow::Borrowed(&[]),
+        },
+        order: None,
+        heard: Vec::new(),
+    })
 }
 
 pub struct Errands {
@@ -144,6 +155,7 @@ impl Errands {
         brain.order = Some(PathOrder {
             target,
             reach,
+            length: None,
             speed_modifier: 1.0,
         });
     }
@@ -152,6 +164,31 @@ impl Errands {
         let world = self.scene.app.world_mut();
         let ai = world.get_mut::<MobAiState<Errand>>(pig);
         ai.map(|ai| &mut ai.into_inner().0)
+    }
+
+    pub fn set_attribute(&mut self, pig: Entity, attribute: Attribute, base: f64) {
+        self.scene.app.world_mut().trigger(AttributeEdit::instance(
+            pig,
+            attribute,
+            InstanceEdit::SetBase(base),
+        ));
+    }
+
+    pub fn write_body(&mut self, pig: Entity, write: BodyWrite) {
+        self.scene
+            .app
+            .world_mut()
+            .write_message(BodyRequest::new(pig, write));
+    }
+
+    pub fn move_player(&mut self, player: Entity, to: DVec3) {
+        if let Some(mut transform) = self.scene.app.world_mut().get_mut::<Transform>(player) {
+            let moved = Transform {
+                translation: to,
+                ..*transform
+            };
+            transform.set_if_neq(moved);
+        }
     }
 
     pub fn heard(&mut self, pig: Entity) -> Vec<Progress> {

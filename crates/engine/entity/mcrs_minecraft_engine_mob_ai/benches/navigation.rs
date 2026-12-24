@@ -55,6 +55,7 @@ fn order_all(errands: &mut Errands, pigs: &[Entity], target: Target, round: u64)
             brain.order = Some(PathOrder {
                 target: Errands::to([x + aside, y, z + ahead]),
                 reach: 0,
+                length: None,
                 speed_modifier: 0.0,
             });
         }

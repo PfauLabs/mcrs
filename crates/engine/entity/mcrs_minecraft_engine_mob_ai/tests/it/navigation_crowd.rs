@@ -13,7 +13,7 @@ use mcrs_minecraft_volume::Denied;
 
 const PIGS: u32 = 200;
 const PIG_NODES: usize = 256;
-const GOLDEN: u64 = 14_026_105_287_661_489_723;
+const GOLDEN: u64 = 9_483_393_417_640_828_114;
 
 fn pig_place(index: u32) -> [i32; 3] {
     let index = index as i32;

@@ -124,11 +124,11 @@ impl<A: FarmAnimal> FarmAnimalGoals<A> {
 }
 
 impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
-    fn rules(&self) -> &'static AiRules {
+    fn rules(&self) -> &AiRules {
         const {
             &AiRules {
                 idle_reset_range: IDLE_RESET_RANGE,
-                path_costs: A::PATH_COSTS,
+                path_costs: std::borrow::Cow::Borrowed(A::PATH_COSTS),
             }
         }
     }
@@ -208,6 +208,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
                     self.intents.path = Some(PathIntent::Navigate(PathOrder {
                         target: PathTarget::Block(BlockPos::from(destination)),
                         reach: PATH_REACH,
+                        length: None,
                         speed_modifier: speed,
                     }));
                 }

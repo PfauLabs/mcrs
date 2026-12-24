@@ -1,0 +1,358 @@
+use std::borrow::Cow;
+
+use bevy_ecs::entity::Entity;
+use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_damage::DamageSource;
+use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
+use mcrs_minecraft_engine_mob_ai::PathBudget;
+use mcrs_minecraft_engine_physics_fixtures::Errands;
+use mcrs_minecraft_engine_physics_fixtures::FLOOR;
+use mcrs_minecraft_mob_ai::PathCost;
+use mcrs_minecraft_mob_view::PathFailure;
+use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::PathTarget;
+use mcrs_minecraft_mob_view::Progress;
+use mcrs_voxel::BlockPos;
+use mcrs_voxel::BlockStateId;
+
+const PLAYER: PathTarget = PathTarget::Entity(Errands::PLAYER);
+
+fn heard_end(errands: &mut Errands, pig: Entity) -> Progress {
+    errands.run_until_the_order_ends(pig, 1000);
+    errands.heard(pig).last().copied().unwrap_or_default()
+}
+
+fn order_with_length(errands: &mut Errands, pig: Entity, target: PathTarget, length: u32) {
+    if let Some(brain) = errands.brain(pig) {
+        brain.order = Some(PathOrder {
+            target,
+            reach: 1,
+            length: Some(length),
+            speed_modifier: 1.0,
+        });
+    }
+}
+
+#[test]
+fn src_001_the_follow_range_is_the_search_length_of_an_order_without_one() {
+    for (range, end) in [
+        (16.0, Progress::Unreachable(PathFailure::SearchLimit)),
+        (32.0, Progress::Arrived),
+    ] {
+        let mut errands = Errands::new(1);
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.set_attribute(pig, Attribute::FollowRange, range);
+        errands.order(pig, Errands::to([24, 0, 0]), 1);
+        assert_eq!(heard_end(&mut errands, pig), end, "follow range {range}");
+    }
+}
+
+#[test]
+fn ord_001_the_length_of_an_order_replaces_the_follow_range_and_finds_the_way_around_a_house() {
+    for (length, end) in [
+        (32, Progress::Unreachable(PathFailure::SearchLimit)),
+        (48, Progress::Arrived),
+    ] {
+        let mut errands = Errands::new(1);
+        let stone = errands.blocks.stone;
+        errands.fill([3, 0, -5], [13, 2, 5], stone).unwrap();
+        let pig = errands.pig(1, [0, 0, 0]);
+        order_with_length(&mut errands, pig, Errands::to([16, 0, 0]), length);
+        assert_eq!(heard_end(&mut errands, pig), end, "length {length}");
+    }
+}
+
+#[test]
+fn src_006_a_mob_in_a_closed_pen_has_no_way() {
+    let mut errands = Errands::new(1);
+    let stone = errands.blocks.stone;
+    errands.fill([-3, 0, -3], [3, 1, 3], stone).unwrap();
+    errands
+        .fill([-2, 0, -2], [2, 1, 2], BlockStateId::AIR)
+        .unwrap();
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.order(pig, Errands::to([8, 0, 0]), 0);
+    assert_eq!(
+        heard_end(&mut errands, pig),
+        Progress::Unreachable(PathFailure::NoWay)
+    );
+}
+
+#[test]
+fn ord_002_a_player_that_leaves_during_the_chase_is_gone() {
+    let mut errands = Errands::new(1);
+    let player = errands.player([12, 0, 0]);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.order(pig, PLAYER, 1);
+    errands.steps(20);
+    errands.scene.app.world_mut().despawn(player);
+    assert_eq!(
+        heard_end(&mut errands, pig),
+        Progress::Unreachable(PathFailure::TargetGone)
+    );
+}
+
+#[test]
+fn ord_002_a_mob_arrives_on_the_ground_below_a_player_that_flies() {
+    let mut errands = Errands::new(1);
+    errands.player([8, 10, 0]);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.order(pig, PLAYER, 1);
+    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+}
+
+#[test]
+fn ord_003_an_order_with_a_smaller_reach_walks_on_to_that_reach() {
+    let mut errands = Errands::new(1);
+    errands.player([13, 0, 0]);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.order(pig, PLAYER, 8);
+    errands.steps(16);
+    errands.order(pig, PLAYER, 1);
+    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+    assert!(errands.position(pig).unwrap().x > 11.5);
+}
+
+#[test]
+fn ord_007_a_mob_on_honey_below_a_step_hears_stuck_while_the_player_moves() {
+    let mut errands = Errands::new(1);
+    let (honey, stone) = (errands.blocks.honey, errands.blocks.stone);
+    errands.fill([-6, -1, -6], [3, -1, 6], honey).unwrap();
+    errands.fill([4, 0, -20], [16, 0, 20], stone).unwrap();
+    let player = errands.player([10, 1, 0]);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(5);
+    errands.order(pig, PLAYER, 1);
+    let stuck = (0..2000).find(|tick| {
+        let z = f64::from((tick / 5) % 12) - 5.5;
+        errands.move_player(player, DVec3::new(10.5, f64::from(FLOOR) + 1.0, z));
+        errands.step();
+        errands.heard(pig).last() == Some(&Progress::Stuck)
+    });
+    assert!(stuck.is_some_and(|tick| tick < 400), "{stuck:?}");
+}
+
+#[test]
+fn ord_008_a_hit_that_knocks_a_mob_off_a_platform_makes_it_take_the_stairs() {
+    let mut errands = Errands::new(1);
+    let stone = errands.blocks.stone;
+    errands.fill([0, 0, 0], [20, 2, 4], stone).unwrap();
+    errands.fill([-1, 0, 0], [-1, 1, 4], stone).unwrap();
+    errands.fill([-2, 0, 0], [-2, 0, 4], stone).unwrap();
+    let pig = errands.pig(1, [1, 3, 0]);
+    order_with_length(&mut errands, pig, Errands::to([14, 3, 0]), 64);
+    errands.steps(40);
+    let before = errands.position(pig).unwrap();
+    assert!(before.x > 5.0, "{before}");
+    errands.write_body(pig, BodyWrite::Impulse(DVec3::new(0.0, 0.4, -0.6)));
+    let visited = errands.run_until_the_order_ends(pig, 1000);
+    assert!(
+        visited.contains(&Errands::block([7, 0, -2])) || visited.iter().any(|at| at.y == FLOOR),
+        "the hit knocks the pig to the ground: {visited:?}"
+    );
+    assert!(
+        visited.iter().any(|at| at.x == -2),
+        "the pig walks back to the stairs: {visited:?}"
+    );
+    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+}
+
+#[test]
+fn ord_008_a_mob_moved_behind_a_wall_walks_around_it() {
+    let mut errands = Errands::new(1);
+    let stone = errands.blocks.stone;
+    errands.fill([-4, 0, 5], [16, 2, 5], stone).unwrap();
+    errands.player([12, 0, 0]);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(5);
+    order_with_length(&mut errands, pig, PLAYER, 64);
+    errands.steps(30);
+    let before = errands.position(pig).unwrap();
+    errands.write_body(pig, BodyWrite::Position(before.with_z(8.5)));
+    let visited = errands.run_until_the_order_ends(pig, 1000);
+    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+    assert!(
+        visited.iter().any(|at| at.z == 5),
+        "the pig passes the end of the wall: {visited:?}"
+    );
+}
+
+#[test]
+fn ord_008_a_mob_moved_to_another_tower_does_not_walk_off_the_edge() {
+    let mut errands = Errands::new(1);
+    let stone = errands.blocks.stone;
+    errands.fill([0, 0, 0], [20, 9, 2], stone).unwrap();
+    errands.fill([0, 0, 14], [20, 9, 20], stone).unwrap();
+    let pig = errands.pig(1, [1, 10, 1]);
+    errands.steps(5);
+    order_with_length(&mut errands, pig, Errands::to([14, 10, 1]), 48);
+    errands.steps(30);
+    let before = errands.position(pig).unwrap();
+    errands.write_body(pig, BodyWrite::Position(before.with_z(17.5)));
+    let visited = errands.run_until_the_order_ends(pig, 1000);
+    assert!(
+        visited.iter().all(|at| at.y >= FLOOR + 10),
+        "the pig stays on the tower: {visited:?}"
+    );
+    assert_eq!(
+        errands.heard(pig).last(),
+        Some(&Progress::Unreachable(PathFailure::NoWay))
+    );
+}
+
+#[test]
+fn mal_001_the_path_costs_of_an_ai_let_its_mob_take_the_water() {
+    let costs = [PathType::Water, PathType::WaterBorder].map(|kind| PathCost { kind, malus: 0.0 });
+    for (path_costs, wades) in [(Vec::new(), false), (costs.to_vec(), true)] {
+        let mut errands = Errands::new(1);
+        let water = errands.blocks.water;
+        errands.fill([3, -1, -14], [4, -1, 1], water).unwrap();
+        errands.fill([3, -1, 5], [4, -1, 14], water).unwrap();
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.brain(pig).unwrap().rules.path_costs = Cow::Owned(path_costs);
+        errands.order(pig, Errands::to([7, 0, 0]), 0);
+        let visited = errands.run_until_the_order_ends(pig, 400);
+        assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+        assert_eq!(visited.iter().any(|at| at.y < FLOOR), wades, "{visited:?}");
+    }
+}
+
+#[test]
+fn req_004_a_node_in_a_cauldron_moves_up_and_a_mob_on_the_floor_never_reaches_it() {
+    for (state, end) in [
+        (BlockStateId::AIR, Progress::Arrived),
+        (Errands::new(1).blocks.cauldron, Progress::Stuck),
+    ] {
+        let mut errands = Errands::new(1);
+        let stone = errands.blocks.stone;
+        errands.fill([-1, 0, -1], [8, 1, 1], stone).unwrap();
+        errands
+            .fill([0, 0, 0], [7, 1, 0], BlockStateId::AIR)
+            .unwrap();
+        errands.fill([3, 0, 0], [3, 0, 0], state).unwrap();
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.order(pig, Errands::to([7, 0, 0]), 0);
+        assert_eq!(heard_end(&mut errands, pig), end);
+    }
+}
+
+#[test]
+fn ord_006_the_search_of_a_dead_mob_takes_no_place_and_the_first_search_ignores_the_budget() {
+    let mut errands = Errands::new(1);
+    errands
+        .scene
+        .app
+        .insert_resource(PathBudget { nodes_per_tick: 1 });
+    let dead = errands.pig(1, [0, 0, 6]);
+    let pig = errands.pig(2, [0, 0, 0]);
+    errands.steps(4);
+    let hit = Hit::new(1000.0, DamageSource::of(0));
+    errands.scene.hit(dead, hit).unwrap();
+    errands.steps(2);
+    errands.order(dead, Errands::to([6, 0, 6]), 0);
+    errands.order(pig, Errands::to([6, 0, 0]), 0);
+    errands.steps(6);
+    assert!(errands.position(pig).unwrap().x > 0.6);
+}
+
+#[test]
+fn ord_006_the_longest_wait_comes_before_the_lower_uuid() {
+    let mut errands = Errands::new(1);
+    errands
+        .scene
+        .app
+        .insert_resource(PathBudget { nodes_per_tick: 1 });
+    let row = |errands: &mut Errands, key: u32, z: i32| -> Vec<Entity> {
+        (0..8)
+            .map(|index| errands.pig(key + index as u32, [index * 3 - 12, 0, z]))
+            .collect()
+    };
+    let late = row(&mut errands, 1, 0);
+    let early = row(&mut errands, 100, 10);
+    errands.steps(4);
+    for (pigs, z) in [(&early, 13), (&late, 3)] {
+        for (index, &pig) in pigs.iter().enumerate() {
+            errands.order(pig, Errands::to([index as i32 * 3 - 12, 0, z]), 0);
+        }
+        errands.steps(2);
+    }
+    let mut moved = Vec::new();
+    for _ in 0..30 {
+        for &pig in early.iter().chain(&late) {
+            let z = errands.position(pig).unwrap().z;
+            let start = if early.contains(&pig) { 10.5 } else { 0.5 };
+            if z != start && !moved.contains(&pig) {
+                moved.push(pig);
+            }
+        }
+        errands.step();
+    }
+    assert_eq!(moved.len(), 16, "each pig gets its search");
+    let (first, _) = moved.split_at(early.len());
+    assert!(
+        first.iter().all(|pig| early.contains(pig)),
+        "{first:?} before {early:?}"
+    );
+}
+
+#[test]
+fn nod_003_a_mob_with_the_step_height_2_climbs_two_blocks() {
+    for (height, end) in [
+        (0.6, Progress::Unreachable(PathFailure::SearchLimit)),
+        (2.0, Progress::Arrived),
+    ] {
+        let mut errands = Errands::new(1);
+        let stone = errands.blocks.stone;
+        errands.fill([3, 0, -24], [12, 1, 24], stone).unwrap();
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.set_attribute(pig, Attribute::StepHeight, height);
+        errands.order(pig, Errands::to([6, 2, 0]), 0);
+        assert_eq!(heard_end(&mut errands, pig), end, "step height {height}");
+    }
+}
+
+#[test]
+fn req_001_a_mob_in_deep_water_searches_before_it_touches_the_ground() {
+    for (state, moves) in [
+        (BlockStateId::AIR, false),
+        (Errands::new(1).blocks.water, true),
+    ] {
+        let mut errands = Errands::new(1);
+        errands.fill([-3, 0, -3], [6, 9, 3], state).unwrap();
+        let pig = errands.pig(1, [0, 8, 0]);
+        errands.order(pig, Errands::to([4, 0, 0]), 0);
+        errands.steps(6);
+        let at = errands.position(pig).unwrap();
+        assert!(
+            at.y > f64::from(FLOOR) + 1.0,
+            "still above the ground: {at}"
+        );
+        assert_eq!(at.x != 0.5, moves, "{at}");
+    }
+}
+
+#[test]
+fn rcp_001_only_a_new_change_of_a_shape_makes_the_mob_search_again() {
+    for shape_change_before in [false, true] {
+        let mut errands = Errands::new(1);
+        let (stone, water) = (errands.blocks.stone, errands.blocks.water);
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.steps(30);
+        order_with_length(&mut errands, pig, Errands::to([14, 0, 0]), 48);
+        errands.steps(4);
+        if shape_change_before {
+            errands.fill([3, 0, 4], [3, 0, 4], stone).unwrap();
+        }
+        errands.steps(4);
+        errands.fill([9, 0, 0], [9, 0, 0], water).unwrap();
+        let visited = errands.run_until_the_order_ends(pig, 400);
+        assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+        assert!(
+            visited.contains(&BlockPos::new(9, FLOOR, 0)),
+            "water has no collision shape: {visited:?}"
+        );
+    }
+}

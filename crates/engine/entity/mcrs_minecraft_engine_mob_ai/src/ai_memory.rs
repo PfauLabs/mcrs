@@ -133,6 +133,7 @@ impl AiMemory {
             return None;
         }
         let navigation = &mut self.navigation;
+        navigation.notice_position(sensed.body.position, sensed.size.width, tick);
         let target = navigation.target_to_compare(tick)?;
         navigation.compare(targets.locate(target), tick)
     }
