@@ -135,7 +135,7 @@ mod tests {
     use crate::column_generation::{GenerationAnswer, GenerationOutcome};
     use crate::column_store::ColumnStoreOutput;
     use crate::heightmap::PendingColumnHeightmaps;
-    use crate::stored_columns_landing::tests::empty_column;
+    use crate::stored_columns_landing::tests::{empty_chunk, empty_column};
     use crate::stored_columns_landing::{LandingPace, PendingColumnFacts, land_stored_columns};
 
     fn store_world() -> World {
@@ -146,6 +146,7 @@ mod tests {
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
+        world.init_resource::<LandingPace>();
         world
     }
 
@@ -183,13 +184,7 @@ mod tests {
             for &column in left.iter().chain([&held]) {
                 store.put(column, empty_column());
             }
-            let mut world = World::new();
-            MessageRegistry::register_message::<BlockPlaced>(&mut world);
-            MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-            MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-            world.init_resource::<PendingColumnHeightmaps>();
-            world.init_resource::<PendingColumnFacts>();
-            world.init_resource::<LandingPace>();
+            let mut world = store_world();
             world.spawn((Dimension, SectionIndex::new()));
             world.insert_resource(ColumnProduction::default());
             world.insert_resource(store);
@@ -251,31 +246,12 @@ mod tests {
     fn a_column_that_waits_for_a_failed_neighbour_does_not_fetch_it_again() {
         let waiting = ColumnPos::new(0, 0);
         let failed = ColumnPos::new(1, 0);
-        let mut store = ColumnStoreLink::default();
-        store.generate_through_world();
-        let mut production = ColumnProduction::default();
-        production.want(waiting, &store);
-        let mut world = World::new();
-        MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.insert_resource(LightGated);
-        world.spawn((Dimension, SectionIndex::new()));
-        world.spawn(SentChunkView(Some(ChunkTrackingView::new(
-            SectionPos::new(0, 0, 0),
-            4,
-            4,
-        ))));
-        world.insert_resource(production);
-        world.insert_resource(store);
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
-        let answers = [
-            (vec![StoreOutput::Missing { key: waiting }], vec![]),
+        let generated = (
+            waiting,
+            GenerationOutcome::Generated(Box::new(empty_column())),
+        );
+        let refused = (failed, GenerationOutcome::Failed);
+        for (order, wanted, answers) in [
             (
                 "the column arrives first",
                 vec![waiting],
@@ -351,25 +327,7 @@ mod tests {
         store.put(waiting, empty_column());
         let mut production = ColumnProduction::default();
         production.want(waiting, &store);
-        let mut world = World::new();
-        MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.insert_resource(LightGated);
-        world.spawn((Dimension, SectionIndex::new()));
-        world.spawn(SentChunkView(Some(ChunkTrackingView::new(
-            SectionPos::new(0, 0, 0),
-            4,
-            4,
-        ))));
-        world.insert_resource(production);
-        world.insert_resource(store);
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
+        let (mut world, viewer) = viewed_world(store, production);
         let Some(version) = world.resource::<ColumnStoreLink>().last_written(waiting) else {
             panic!("a wanted column keeps its write");
         };

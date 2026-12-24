@@ -824,6 +824,10 @@ mod tests {
                     production.want(case.column, world.resource::<ColumnStoreLink>());
                 });
             run_tick(&mut app);
+            app.world_mut()
+                .resource_mut::<ColumnStoreLink>()
+                .receive(vec![StoreOutput::Missing { key: case.column }]);
+            run_tick(&mut app);
             let unproduced = app.world().resource::<Messages<ColumnUnproduced>>();
             assert!(
                 unproduced
@@ -934,6 +938,12 @@ mod tests {
         let mut unproduced = 0;
         for _ in 0..12 {
             run_tick(&mut app);
+            unproduced += app
+                .world_mut()
+                .resource_mut::<Messages<ColumnUnproduced>>()
+                .drain()
+                .filter(|&ColumnUnproduced(column)| column == waiting)
+                .count();
             let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
             let mut answers = Vec::new();
             let mut generated = Vec::new();

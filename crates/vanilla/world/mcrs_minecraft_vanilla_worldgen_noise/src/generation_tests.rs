@@ -1806,7 +1806,7 @@ impl<'a> RandomWants<'a> {
                 *count = count.saturating_sub(1);
             }
             match answer.outcome {
-                GenerationOutcome::Missing => continue,
+                GenerationOutcome::Abandoned => continue,
                 GenerationOutcome::Failed => panic!("seed {seed}: {column:?} failed"),
                 GenerationOutcome::Generated(_) => {}
             }

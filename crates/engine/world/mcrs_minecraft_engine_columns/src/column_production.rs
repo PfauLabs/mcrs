@@ -351,14 +351,11 @@ impl ColumnProduction {
                         lights,
                     );
                 }
-                Err(NoColumn::Abandoned) => {
+                Err(NoColumn::AskAgain) => {
                     self.fetching.remove(&column);
                     self.recheck_ring(column);
                 }
-                FetchedAnswer::Landed => {
-                    self.fetching.remove(&column);
-                }
-                FetchedAnswer::Unheld => {
+                Err(NoColumn::Refused) => {
                     self.fetching.remove(&column);
                     self.drop_wanted(column, store);
                     if self.is_viewed(column) {

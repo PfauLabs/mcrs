@@ -1,11 +1,13 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::{EntityEvent, EventPattern};
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Has, Local, Query, Res, ResMut, Single};
+use bevy_ecs::prelude::{Commands, Has, Local, On, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading};
-use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
+use mcrs_minecraft_engine_section::{
+    ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
+};
 use mcrs_voxel::ColumnPos;
 
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
@@ -59,10 +61,6 @@ type SectionMarks = (
     Has<TakenFromStore>,
     &'static SectionEdits,
 );
-
-fn unsaved(edits: Option<&SectionEdits>) -> bool {
-    edits == Some(&SectionEdits::Unsaved)
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
@@ -200,7 +198,7 @@ pub(crate) fn save_loaded_columns(
             let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
             let unchanged = match *request {
                 SaveRequest::Dirty => !has_unsaved(column_sections, &marks.as_readonly()),
-                SaveRequest::All => {
+                SaveRequest::All | SaveRequest::Last => {
                     origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
                 }
             };
@@ -223,65 +221,17 @@ pub(crate) fn save_loaded_columns(
             }
         }
     }
-    commands.remove_resource::<SaveRequest>();
-}
-
-fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> Vec<Entity> {
-    column
-        .iter()
-        .filter_map(|lookup| match lookup {
-            SectionLookup::Loaded(section) if unsaved(section) => Some(section),
-            _ => None,
-        })
-        .collect()
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only on a save request, and each snapshot moves into the column store"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
-pub(crate) fn save_all_loaded_columns(
-    dims: Query<(&ColumnLoading, &ColumnIndex)>,
-    columns: Query<&ColumnSections>,
-    snapshots: ColumnSnapshots,
-    mut store: ResMut<ColumnStoreLink>,
-    scheduled: Option<Res<ScheduledTicks>>,
-    time: Res<GameTime>,
-    mut commands: Commands,
-    request: Option<Res<SaveRequest>>,
-    mut edits: Query<&mut SectionEdits>,
-) {
-    let Some(request) = request.filter(|request| request.writes_all()) else {
-        return;
-    };
-    let now = GameTick(time.0);
-    for (loading, index) in &dims {
-        for column in loading.loaded_columns() {
-            let Some(slot) = index.get(&column) else {
-                continue;
-            };
-            let Some(rows) = columns.get(slot.entity).ok().and_then(section_rows) else {
-                continue;
-            };
-            let copied = scheduled
-                .as_deref()
-                .map(|scheduled| scheduled.copy_column(column, rows, now));
-            if let Some(stored) = snapshots.take_unlit(slot.entity) {
-                store.put(column, restamp(stored, copied, now));
-            }
-        }
-    }
     if *request == SaveRequest::Last {
         store.put_waiting_generated();
     }
-    for mut edits in &mut edits {
-        edits.set_if_neq(SectionEdits::Saved);
-    }
     commands.remove_resource::<SaveRequest>();
+}
+
+fn has_unsaved(column: &ColumnSections, marks: &Query<SectionMarks>) -> bool {
+    column.iter().any(|lookup| {
+        matches!(lookup, SectionLookup::Loaded(section)
+            if marks.get(section).is_ok_and(|(_, _, edits)| *edits == SectionEdits::Unsaved))
+    })
 }
 
 fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin> {

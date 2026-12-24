@@ -13,13 +13,10 @@ rustflags = ['-Zcodegen-backend=llvm']
 rustflags = ["-C", "target-cpu=x86-64-v3", "-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
 
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-cpu=x86-64-v3"]
+rustflags = ["-C", "target-cpu=x86-64-v3", "-Zcodegen-backend=llvm"]
 
 [target.aarch64-apple-darwin]
 rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
-
-[target.x86_64-pc-windows-msvc]
-rustflags = ['-Zcodegen-backend=llvm']
 
 [unstable]
 codegen-backend = true

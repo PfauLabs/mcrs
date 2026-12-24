@@ -20,8 +20,7 @@ use tracing::info_span;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
 use crate::column_production::ColumnProduction;
-use crate::column_store::ColumnOrigin;
-use crate::column_store::{Answer, Arrived, ColumnRead, ColumnStoreLink, FetchedAnswer, ReadFrom};
+use crate::column_store::{Answer, Arrived, ColumnStoreLink, NoColumn, ReadFrom};
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
 use crate::section_edits::SectionEdits;
@@ -144,7 +143,7 @@ pub(crate) fn fetch_loading_columns(
         reason = "allocates only for a column that the store returns in this tick, and the landed sections move into the section entities"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn land_stored_columns(
     dim: Single<(Entity, &mut SectionIndex, Option<&SectionSimulation>), With<Dimension>>,
     mut random_ticks: Option<ResMut<RandomTickIndex>>,
@@ -169,62 +168,19 @@ pub(crate) fn land_stored_columns(
     );
     pace.note_landed(units);
     for arrived in answers.drain(..) {
-        let Some((column, found)) = read_arrived(&mut store, &production, &mut stages, arrived)
+        let Some((column, chunk)) = read_arrived(&mut store, &production, &mut stages, arrived)
         else {
             continue;
         };
         let Some(read) = store.take_read(column) else {
             continue;
         };
-        let from = read.from;
-        store.check_written(column);
         let reads_store = production.reads_store(column);
-        let answer = if let Some(chunk) = found {
-            let into_sections = read
-                .sections
-                .iter()
-                .any(|&section| stages.get(section) == Some(SectionStage::Fetching));
-            if into_sections {
-                let landing = Landing {
-                    dim,
-                    index: &mut *section_index,
-                    random_ticks: random_ticks.as_deref_mut(),
-                    simulation,
-                    facts: &mut pending_facts,
-                    column,
-                    sections: &read.sections,
-                    from,
-                };
-                land_column(
-                    landing,
-                    chunk.chunk,
-                    &mut stages,
-                    &positions,
-                    commands.reborrow(),
-                    &mut pending_heightmaps,
-                    scheduled.as_deref_mut(),
-                );
-                store.note_landed();
-                Some(FetchedAnswer::Landed)
-            } else if reads_store {
-                Some(match from {
-                    ReadFrom::Store => FetchedAnswer::Stored(chunk),
-                    ReadFrom::Generation => {
-                        store.put_generated(column, chunk.chunk.clone());
-                        FetchedAnswer::Generated(chunk.chunk)
-                    }
-                })
-            } else {
-                if from == ReadFrom::Generation {
-                    store.put_generated(column, chunk.chunk);
-                }
-                None
-            }
-        } else {
-            drop_sections(&read, from, &mut stages);
-            Some(FetchedAnswer::Unheld)
-        };
-        if let Some(stored) = landed {
+        let into_sections = read
+            .sections
+            .iter()
+            .any(|&section| stages.get(section) == Some(SectionStage::Fetching));
+        if into_sections {
             let landing = Landing {
                 dim,
                 index: &mut *section_index,
@@ -237,16 +193,27 @@ pub(crate) fn land_stored_columns(
             };
             land_column(
                 landing,
-                stored,
+                chunk.chunk,
                 &mut stages,
                 &positions,
                 commands.reborrow(),
                 &mut pending_heightmaps,
                 scheduled.as_deref_mut(),
             );
+            store.note_landed();
+            if reads_store {
+                store.push_fetched(column, Err(NoColumn::AskAgain));
+            }
+            continue;
         }
-        if let Some(chunk) = kept {
-            store.push_fetched(column, Ok(chunk));
+        match (read.from, reads_store) {
+            (ReadFrom::Store, true) => store.push_fetched(column, Ok(chunk)),
+            (ReadFrom::Store, false) => {}
+            (ReadFrom::Generation, true) => {
+                store.put_generated(column, chunk.chunk.clone());
+                store.push_fetched(column, Ok(chunk));
+            }
+            (ReadFrom::Generation, false) => store.put_generated(column, chunk.chunk),
         }
     }
 }
@@ -264,31 +231,37 @@ fn read_arrived(
     production: &ColumnProduction,
     stages: &mut SectionStages,
     arrived: Arrived,
-) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
-    let GenerationAnswer { column, outcome } = match arrived.answer {
-        Answer::Stored(answer) => return store.read_stored(*answer),
-        Answer::Generated(answer) => answer,
+) -> Option<(ColumnPos, VersionedChunk<StoredColumn>)> {
+    let (column, reason) = match arrived.answer {
+        Answer::Stored(answer) => {
+            let (column, found) = store.read_stored(*answer)?;
+            if let Some(chunk) = found {
+                return Some((column, chunk));
+            }
+            (column, NoColumn::Refused)
+        }
+        Answer::Generated(GenerationAnswer { column, outcome }) => {
+            let awaited = store.awaits_generation(column);
+            match outcome {
+                GenerationOutcome::Generated(chunk) if awaited => {
+                    let chunk = VersionedChunk {
+                        version: ChunkVersion::default(),
+                        chunk: *chunk,
+                    };
+                    return Some((column, chunk));
+                }
+                GenerationOutcome::Generated(chunk) => {
+                    store.put_generated(column, *chunk);
+                    return None;
+                }
+                _ if !awaited => return None,
+                GenerationOutcome::Abandoned => (column, NoColumn::AskAgain),
+                GenerationOutcome::Failed => (column, NoColumn::Refused),
+            }
+        }
     };
-    if !store.awaits_generation(column) {
-        if let GenerationOutcome::Generated(chunk) = outcome {
-            store.put_generated(column, *chunk);
-        }
-        return None;
-    }
-    match outcome {
-        GenerationOutcome::Generated(chunk) => Some((
-            column,
-            Some(VersionedChunk {
-                version: ChunkVersion::default(),
-                chunk: *chunk,
-            }),
-        )),
-        GenerationOutcome::Missing => Some((column, None)),
-        GenerationOutcome::Failed => {
-            refuse_column(store, production, column, stages);
-            None
-        }
-    }
+    give_up_column(store, production, column, stages, reason);
+    None
 }
 
 const READ_RETRY_MILLIS: u64 = 5_000;
@@ -343,7 +316,7 @@ fn give_up_column(
     };
     let next = match reason {
         NoColumn::Refused => SectionStage::Loading,
-        NoColumn::Abandoned => SectionStage::Unloading,
+        NoColumn::AskAgain => SectionStage::Unloading,
     };
     read.sections.retain(|&section| {
         let held = stages.get(section) == Some(SectionStage::Fetching);
@@ -355,17 +328,8 @@ fn give_up_column(
     if reason == NoColumn::Refused {
         store.refuse(column, read.sections);
     }
-}
-
-fn drop_sections(read: &ColumnRead, from: ReadFrom, stages: &mut SectionStages) {
-    let next = match from {
-        ReadFrom::Store => SectionStage::Loading,
-        ReadFrom::Generation => SectionStage::Unloading,
-    };
-    for &section in &read.sections {
-        if stages.get(section) == Some(SectionStage::Fetching) {
-            stages.set(section, next);
-        }
+    if production.reads_store(column) {
+        store.push_fetched(column, Err(reason));
     }
 }
 

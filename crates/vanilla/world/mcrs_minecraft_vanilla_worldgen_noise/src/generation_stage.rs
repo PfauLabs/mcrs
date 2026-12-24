@@ -912,7 +912,7 @@ fn pack(ctx: &DimensionWorldgen, rows: Range<i32>, inputs: PackInputs) -> Genera
     };
     GenerationAnswer {
         column: col,
-        outcome: stored.map_or(GenerationOutcome::Missing, |stored| {
+        outcome: stored.map_or(GenerationOutcome::Failed, |stored| {
             GenerationOutcome::Generated(Box::new(stored))
         }),
     }
@@ -1140,7 +1140,7 @@ impl GenerationStage {
         for column in self.abandoned.drain(..) {
             step.emit(GenerationAnswer {
                 column,
-                outcome: GenerationOutcome::Missing,
+                outcome: GenerationOutcome::Abandoned,
             });
         }
         for column in self.failed.drain(..) {

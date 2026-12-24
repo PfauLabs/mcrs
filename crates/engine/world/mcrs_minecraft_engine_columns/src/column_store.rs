@@ -14,7 +14,12 @@ use crate::column_generation::{
     ColumnWant, GenerationAnswer, GenerationOutcome, GenerationPin, WantKind,
 };
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+use mcrs_minecraft_engine_section::air_section;
+use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 
@@ -103,6 +108,21 @@ enum Generation {
         layout: ColumnLayout,
         biome: u8,
     },
+}
+
+impl Generation {
+    fn fill_missing(self, answer: ColumnStoreOutput) -> ColumnStoreOutput {
+        match (self, answer) {
+            (Self::Air { layout, biome }, StoreOutput::Missing { key }) => StoreOutput::Found {
+                key,
+                chunk: VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk: air_column(layout, biome),
+                },
+            },
+            (_, answer) => answer,
+        }
+    }
 }
 
 pub(crate) struct ColumnRead {
@@ -273,11 +293,23 @@ pub(crate) struct FetchedColumn {
     pub(crate) found: Result<VersionedChunk<StoredColumn>, NoColumn>,
 }
 
-pub(crate) enum FetchedAnswer {
-    Stored(VersionedChunk<StoredColumn>),
-    Generated(StoredColumn),
-    Landed,
-    Unheld,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NoColumn {
+    AskAgain,
+    Refused,
+}
+
+fn air_column(layout: ColumnLayout, biome: u8) -> StoredColumn {
+    let mut column = StoredColumn::new(
+        ChunkStatus::Full,
+        layout.min_section_y(),
+        ColumnHeightmapSet::new(layout),
+    );
+    let section = StoredSection::new(air_section(), BiomePalette::homogeneous(biome), None, None);
+    column
+        .sections
+        .extend(layout.section_ys().map(|_| section.clone()));
+    column
 }
 
 impl ColumnStoreLink {
@@ -331,16 +363,6 @@ impl ColumnStoreLink {
         true
     }
 
-    fn air(&self) -> Option<VersionedChunk<StoredColumn>> {
-        let Generation::Air { layout, biome } = self.generation else {
-            return None;
-        };
-        Some(VersionedChunk {
-            version: ChunkVersion::default(),
-            chunk: air_column(layout, biome),
-        })
-    }
-
     pub fn is_idle(&self) -> bool {
         self.sent.is_empty()
             && self.answers.is_empty()
@@ -370,10 +392,11 @@ impl ColumnStoreLink {
             .store_answers
             .saturating_add(count(answers.len()));
         self.gets_in_flight = self.gets_in_flight.saturating_sub(answers.len());
+        let generation = self.generation;
         self.arrive(
             answers
                 .into_iter()
-                .map(|answer| Answer::Stored(Box::new(answer))),
+                .map(|answer| Answer::Stored(Box::new(generation.fill_missing(answer)))),
         );
     }
 
@@ -683,13 +706,7 @@ impl ColumnStoreLink {
 
     pub(crate) fn put_generated(&mut self, column: ColumnPos, chunk: StoredColumn) {
         if self.last_written(column).is_none() {
-            self.put_lit(
-                column,
-                VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk,
-                },
-            );
+            self.put_version(column, ChunkVersion::default(), chunk);
         }
     }
 
@@ -706,8 +723,17 @@ impl ColumnStoreLink {
         }
     }
 
-    pub(crate) fn put_lit(&mut self, column: ColumnPos, chunk: VersionedChunk<StoredColumn>) {
-        self.sent.push(StoreInput::Put { key: column, chunk });
+    pub(crate) fn put_lit(&mut self, column: ColumnPos, version: ChunkVersion, lit: &StoredColumn) {
+        if self.generates() {
+            self.put_version(column, version, lit.clone());
+        }
+    }
+
+    fn put_version(&mut self, column: ColumnPos, version: ChunkVersion, chunk: StoredColumn) {
+        self.sent.push(StoreInput::Put {
+            key: column,
+            chunk: VersionedChunk { version, chunk },
+        });
     }
 
     pub(crate) fn refuse(&mut self, column: ColumnPos, sections: Vec<Entity>) {

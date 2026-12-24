@@ -3425,7 +3425,7 @@ dependencies = [
 
 [[package]]
 name = "genbench"
-version = "0.5.8"
+version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_region_file",
  "mcrs_voxel",
