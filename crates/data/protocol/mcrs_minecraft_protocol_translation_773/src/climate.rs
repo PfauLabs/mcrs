@@ -1,7 +1,7 @@
 use alloc::string::{String, ToString};
 
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_dimension::Skybox;
-use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, BedRule774, fold_bed_rule_774, fold_layers,
 };
@@ -76,8 +76,8 @@ impl<'a> Layers<'a> {
 }
 
 pub(crate) fn rgb_value(tag: &NbtTag) -> Option<[f32; 3]> {
-    let source = BufferedValue::deserialize(TagDeserializer(tag)).ok()?;
-    AttributeValue::read_network(AttributeType::RgbColor, source.view())
+    let source = DataValue::deserialize(TagDeserializer(tag)).ok()?;
+    AttributeValue::read_network(AttributeType::RgbColor, source.as_ref())
         .ok()?
         .as_rgb()
 }

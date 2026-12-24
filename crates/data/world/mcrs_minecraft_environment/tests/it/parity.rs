@@ -1,12 +1,10 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_dispatch::BufferedValue;
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Named;
-use serde::Deserialize;
 use serde_json::Value;
 
 use mcrs_minecraft_environment::{ClockTime, ClockTimeMarker};
@@ -33,8 +31,8 @@ fn rows(value: &Value) -> &Vec<Value> {
     value.as_array().unwrap()
 }
 
-fn view(tag: &NbtTag) -> BufferedValue {
-    BufferedValue::deserialize(TagDeserializer(tag)).unwrap()
+fn view(tag: &NbtTag) -> DataValue {
+    DataValue::from(tag.clone())
 }
 
 fn tag(value: &Value) -> NbtTag {
@@ -88,7 +86,7 @@ fn value(kind: AttributeType, value: &Value) -> AttributeValue {
         AttributeType::Integer => NbtTag::Int(value.as_i64().unwrap() as i32),
         _ => tag(value),
     };
-    AttributeValue::read(kind, view(&tag).view()).unwrap()
+    AttributeValue::read(kind, view(&tag).as_ref()).unwrap()
 }
 
 fn floats(value: &AttributeValue) -> Vec<f32> {
@@ -129,7 +127,7 @@ fn the_modifiers_agree_with_the_artefact() {
                     _ => read_argument(
                         attribute.unwrap(),
                         modifier,
-                        view(&tag(&case["argument"])).view(),
+                        view(&tag(&case["argument"])).as_ref(),
                     )
                     .unwrap(),
                 };
@@ -313,7 +311,7 @@ fn the_vanilla_timelines_sample_as_the_artefact() {
             for sample in rows(&track["samples"]) {
                 let ticks = sample[0].as_i64().unwrap();
                 let wanted =
-                    read_argument(attribute, modifier, view(&tag(&sample[1])).view()).unwrap();
+                    read_argument(attribute, modifier, view(&tag(&sample[1])).as_ref()).unwrap();
                 let got = actual.sample(ticks).unwrap();
                 let context = format!("{name} {attribute_name} at {ticks}");
                 if eased {

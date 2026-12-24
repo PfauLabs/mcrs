@@ -1,10 +1,10 @@
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_trig::wrap_degrees;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, value};
 use serde::{Serialize, Serializer};
 
 use crate::attribute_table::{HeapAttribute, PlainAttribute, info};
@@ -154,12 +154,13 @@ fn default_heap(attribute: HeapAttribute) -> AttributeValue {
     }
 }
 
-fn decode<T: DeserializeOwned>(source: BufferedView<'_>) -> Result<T, AttributeReadError> {
-    T::deserialize(source.deserializer())
+fn decode<T: DeserializeOwned>(source: DataValueRef<'_>) -> Result<T, AttributeReadError> {
+    source
+        .read::<T, value::Error>()
         .map_err(|error| AttributeReadError::Decode(error.to_string()))
 }
 
-fn boolean(source: BufferedView<'_>, form: Form) -> Result<bool, AttributeReadError> {
+fn boolean(source: DataValueRef<'_>, form: Form) -> Result<bool, AttributeReadError> {
     let read = match form {
         Form::File => color::byte_flag(source),
         Form::Network => color::number(source).map(Number::boolean),
@@ -167,13 +168,13 @@ fn boolean(source: BufferedView<'_>, form: Form) -> Result<bool, AttributeReadEr
     read.ok_or(AttributeReadError::Expected("a boolean"))
 }
 
-pub fn read_float(source: BufferedView<'_>) -> Result<f32, AttributeReadError> {
+pub fn read_float(source: DataValueRef<'_>) -> Result<f32, AttributeReadError> {
     color::number(source)
         .map(Number::float)
         .ok_or(AttributeReadError::Expected("a number"))
 }
 
-fn read_integer(source: BufferedView<'_>, form: Form) -> Result<i32, AttributeReadError> {
+fn read_integer(source: DataValueRef<'_>, form: Form) -> Result<i32, AttributeReadError> {
     let read = match form {
         Form::File => source.integer().and_then(|value| i32::try_from(value).ok()),
         Form::Network => color::number(source).map(Number::integer),
@@ -181,7 +182,7 @@ fn read_integer(source: BufferedView<'_>, form: Form) -> Result<i32, AttributeRe
     read.ok_or(AttributeReadError::Expected("an int"))
 }
 
-fn tri_state(source: BufferedView<'_>) -> Result<TriState, AttributeReadError> {
+fn tri_state(source: DataValueRef<'_>) -> Result<TriState, AttributeReadError> {
     let read = match source.as_str() {
         Some("default") => Some(TriState::Default),
         Some("true") => Some(TriState::True),
@@ -201,21 +202,21 @@ fn tri_state(source: BufferedView<'_>) -> Result<TriState, AttributeReadError> {
 impl AttributeValue {
     pub fn read(
         kind: AttributeType,
-        source: BufferedView<'_>,
+        source: DataValueRef<'_>,
     ) -> Result<AttributeValue, AttributeReadError> {
         Self::read_in(kind, source, Form::File)
     }
 
     pub fn read_network(
         kind: AttributeType,
-        source: BufferedView<'_>,
+        source: DataValueRef<'_>,
     ) -> Result<AttributeValue, AttributeReadError> {
         Self::read_in(kind, source, Form::Network)
     }
 
     pub(crate) fn read_in(
         kind: AttributeType,
-        source: BufferedView<'_>,
+        source: DataValueRef<'_>,
         form: Form,
     ) -> Result<AttributeValue, AttributeReadError> {
         use AttributeType as T;

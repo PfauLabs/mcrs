@@ -1,8 +1,10 @@
 use std::fmt::Write as _;
 
-use mcrs_minecraft_dispatch::{Buffered, BufferedView};
+use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_modifier::{Number, argb, byte, hex_argb, hex_rgb, rgb};
-use mcrs_minecraft_nbt_serde::ArrayKind;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use serde::Deserialize;
+use serde::de::value;
 
 use crate::read_error::AttributeReadError;
 
@@ -31,23 +33,31 @@ pub(crate) enum Form {
     Network,
 }
 
-pub(crate) fn number(value: BufferedView<'_>) -> Option<Number> {
-    match *value.value() {
-        Buffered::F32(number) => Some(Number::Float(f64::from(number))),
-        Buffered::F64(number) => Some(Number::Float(number)),
-        Buffered::U64(number) if i64::try_from(number).is_err() => {
-            Some(Number::Float(number as f64))
-        }
-        _ => value.integer().map(Number::Integer),
-    }
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Scalar {
+    Integer(i64),
+    Float(f64),
 }
 
-pub(crate) fn byte_flag(value: BufferedView<'_>) -> Option<bool> {
-    let byte = match *value.value() {
-        Buffered::I8(byte) => Some(i64::from(byte)),
-        Buffered::Bool(flag) if value.is_human_readable() => Some(i64::from(flag)),
-        _ if value.is_human_readable() => value.integer(),
-        _ => None,
+pub(crate) fn number(value: DataValueRef<'_>) -> Option<Number> {
+    if value.kind() != DataKind::Number {
+        return None;
+    }
+    Some(match value.read::<Scalar, value::Error>().ok()? {
+        Scalar::Integer(number) => Number::Integer(number),
+        Scalar::Float(number) => Number::Float(number),
+    })
+}
+
+pub(crate) fn byte_flag(value: DataValueRef<'_>) -> Option<bool> {
+    let byte = match value.as_nbt() {
+        Some(&NbtTag::Byte(byte)) => Some(i64::from(byte)),
+        Some(_) => None,
+        None if value.kind() == DataKind::Bool => {
+            value.read::<bool, value::Error>().ok().map(i64::from)
+        }
+        None => value.integer(),
     };
     match byte {
         Some(0) => Some(false),
@@ -56,7 +66,7 @@ pub(crate) fn byte_flag(value: BufferedView<'_>) -> Option<bool> {
     }
 }
 
-fn list_channels<const N: usize>(value: BufferedView<'_>) -> Option<[f32; N]> {
+fn list_channels<const N: usize>(value: DataValueRef<'_>) -> Option<[f32; N]> {
     let items = value.items()?;
     let mut out = [0.0; N];
     if items.len() != N {
@@ -68,33 +78,18 @@ fn list_channels<const N: usize>(value: BufferedView<'_>) -> Option<[f32; N]> {
     Some(out)
 }
 
-fn array_channels<const N: usize>(value: BufferedView<'_>) -> Option<[f32; N]> {
-    let Buffered::Array(kind, payload) = value.value() else {
-        return None;
-    };
-    let items: Vec<f32> = match kind {
-        ArrayKind::Byte => payload
-            .iter()
-            .map(|item| f32::from(i8::from_ne_bytes([*item])))
-            .collect(),
-        ArrayKind::Int => (payload.as_chunks().0.iter())
-            .map(|&chunk| Number::Integer(i64::from(i32::from_be_bytes(chunk))).float())
-            .collect(),
-        ArrayKind::Long => (payload.as_chunks().0.iter())
-            .map(|&chunk| Number::Integer(i64::from_be_bytes(chunk)).float())
-            .collect(),
-    };
-    items.try_into().ok()
-}
-
-fn channels<const N: usize>(value: BufferedView<'_>, form: Form) -> Option<[f32; N]> {
+fn channels<const N: usize>(value: DataValueRef<'_>, form: Form) -> Option<[f32; N]> {
+    let array = matches!(
+        value.as_nbt(),
+        Some(NbtTag::ByteArray(_) | NbtTag::IntArray(_) | NbtTag::LongArray(_))
+    );
     match form {
-        Form::File => list_channels(value),
-        Form::Network => list_channels(value).or_else(|| array_channels(value)),
+        Form::File if array => None,
+        Form::File | Form::Network => list_channels(value),
     }
 }
 
-fn packed(value: BufferedView<'_>, form: Form) -> Option<u32> {
+fn packed(value: DataValueRef<'_>, form: Form) -> Option<u32> {
     let number = match form {
         Form::File => value.integer().map(Number::Integer),
         Form::Network => number(value),
@@ -103,7 +98,7 @@ fn packed(value: BufferedView<'_>, form: Form) -> Option<u32> {
 }
 
 pub(crate) fn read_rgb(
-    value: BufferedView<'_>,
+    value: DataValueRef<'_>,
     form: Form,
 ) -> Result<[f32; 3], AttributeReadError> {
     let read = match value.as_str() {
@@ -118,7 +113,7 @@ pub(crate) fn read_rgb(
 }
 
 pub(crate) fn read_argb(
-    value: BufferedView<'_>,
+    value: DataValueRef<'_>,
     form: Form,
 ) -> Result<[f32; 4], AttributeReadError> {
     let read = match value.as_str() {

@@ -1,7 +1,7 @@
 use core::fmt;
 
 use glam::DVec3;
-use mcrs_minecraft_dispatch::{Buffered, BufferedValue};
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_environment_attribute::{
     AttributeReadError, AttributeType, AttributeValue, PlainValue, default_value, info,
 };
@@ -21,7 +21,7 @@ pub struct AttributeCheck {
 #[derive(Deserialize)]
 struct AttributeCheckFile {
     attribute: EnvironmentAttribute,
-    value: BufferedValue,
+    value: DataValue,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,10 +54,10 @@ impl TryFrom<AttributeCheckFile> for AttributeCheck {
 
     fn try_from(file: AttributeCheckFile) -> Result<Self, AttributeCheckError> {
         let kind = info(file.attribute).kind;
-        if !accepts(kind, file.value.view().value()) {
+        if !accepts(kind, file.value.as_ref()) {
             return Err(AttributeCheckError::ValueType(kind));
         }
-        let value = AttributeValue::read(kind, file.value.view())?;
+        let value = AttributeValue::read(kind, file.value.as_ref())?;
         Ok(AttributeCheck {
             attribute: file.attribute,
             matches_default: same_value(&default_value(file.attribute), &value),
@@ -111,25 +111,13 @@ fn same_bits(first: &[f32], second: &[f32]) -> bool {
         .eq(second.iter().map(|value| value.to_bits()))
 }
 
-fn accepts(kind: AttributeType, value: &Buffered) -> bool {
+fn accepts(kind: AttributeType, value: DataValueRef<'_>) -> bool {
     use AttributeType as T;
-    let boolean = matches!(value, Buffered::Bool(_));
-    let number = matches!(
-        value,
-        Buffered::I8(_)
-            | Buffered::I16(_)
-            | Buffered::I32(_)
-            | Buffered::I64(_)
-            | Buffered::U8(_)
-            | Buffered::U16(_)
-            | Buffered::U32(_)
-            | Buffered::U64(_)
-            | Buffered::F32(_)
-            | Buffered::F64(_)
-    );
-    let string = matches!(value, Buffered::Str(_));
-    let object = matches!(value, Buffered::Map(_));
-    let list = matches!(value, Buffered::Seq(_) | Buffered::Array(..));
+    let boolean = value.kind() == DataKind::Bool;
+    let number = value.kind() == DataKind::Number;
+    let string = value.kind() == DataKind::String;
+    let object = value.kind() == DataKind::Map;
+    let list = value.kind() == DataKind::List;
     match kind {
         T::Boolean => boolean,
         T::TriState => boolean || string,

@@ -1,8 +1,8 @@
 use std::num::NonZeroU8;
 
 use glam::DVec3;
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
@@ -794,8 +794,8 @@ fn loot_cnd_019_environment_attribute_check_reads_by_position() {
             ("probability".to_owned(), probability.into()),
         ]);
         let list = NbtTag::List(vec![entry.into()]);
-        let list = BufferedValue::deserialize(TagDeserializer(&list)).expect("a list");
-        let mut value = AttributeValue::read(AttributeType::AmbientParticles, list.view())
+        let list = DataValue::deserialize(TagDeserializer(&list)).expect("a list");
+        let mut value = AttributeValue::read(AttributeType::AmbientParticles, list.as_ref())
             .expect("an ambient particle");
         if let AttributeValue::AmbientParticles(particles) = &mut value {
             for particle in particles {

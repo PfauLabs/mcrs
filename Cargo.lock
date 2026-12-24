@@ -8115,7 +8115,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_codec",
- "mcrs_minecraft_dispatch",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",
@@ -8136,7 +8136,7 @@ name = "mcrs_minecraft_environment_attribute"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_codec",
- "mcrs_minecraft_dispatch",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_environment_key",
  "mcrs_minecraft_environment_modifier",
@@ -9764,8 +9764,8 @@ name = "mcrs_minecraft_loot_condition"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_environment",
- "mcrs_minecraft_dispatch",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_environment_attribute",
@@ -10900,8 +10900,8 @@ name = "mcrs_minecraft_protocol_translation_773"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension",
- "mcrs_minecraft_dispatch",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",

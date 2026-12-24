@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::BufferedView;
+use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_modifier::{
     Bounds, Operation, argb_alpha_blend, argb_blend_to_gray, argb_multiply, float_alpha_blend,
     rgb_alpha_blend, rgb_blend_to_gray,
@@ -78,7 +78,7 @@ impl From<PlainArgument> for Argument {
     }
 }
 
-fn unit(name: &'static str, source: Option<BufferedView<'_>>) -> Result<f32, AttributeReadError> {
+fn unit(name: &'static str, source: Option<DataValueRef<'_>>) -> Result<f32, AttributeReadError> {
     let value = read_float(source.ok_or(AttributeReadError::Missing(name))?)?;
     if Bounds::UNIT.contains(value) {
         Ok(value)
@@ -228,14 +228,14 @@ impl Argument {
 
     pub(crate) fn read_in(
         kind: ArgumentKind,
-        source: BufferedView<'_>,
+        source: DataValueRef<'_>,
         form: Form,
     ) -> Result<Argument, AttributeReadError> {
         match kind {
             ArgumentKind::Value(kind) => {
                 AttributeValue::read_in(kind, source, form).map(Argument::Value)
             }
-            ArgumentKind::FloatBlend if source.is_map() => {
+            ArgumentKind::FloatBlend if source.kind() == DataKind::Map => {
                 let value = read_float(
                     source
                         .get("value")
@@ -251,7 +251,7 @@ impl Argument {
                 value: read_float(source)?,
                 alpha: 1.0,
             }),
-            ArgumentKind::Gray if source.is_map() => Ok(Argument::Gray {
+            ArgumentKind::Gray if source.kind() == DataKind::Map => Ok(Argument::Gray {
                 brightness: unit("brightness", source.get("brightness"))?,
                 factor: unit("factor", source.get("factor"))?,
             }),

@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_dispatch::{Buffered, BufferedValue, BufferedView};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocation;
-use serde::de::{self, IgnoredAny, MapAccess, Visitor};
+use serde::de::{self, IgnoredAny, IntoDeserializer, MapAccess, Visitor, value};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -74,7 +73,7 @@ pub(crate) fn check_range(
 pub fn read_argument(
     attribute: EnvironmentAttribute,
     modifier: Operation,
-    source: BufferedView<'_>,
+    source: DataValueRef<'_>,
 ) -> Result<Argument, AttributeReadError> {
     read_argument_in(attribute, modifier, source, Form::File)
 }
@@ -82,7 +81,7 @@ pub fn read_argument(
 fn read_argument_in(
     attribute: EnvironmentAttribute,
     modifier: Operation,
-    source: BufferedView<'_>,
+    source: DataValueRef<'_>,
     form: Form,
 ) -> Result<Argument, AttributeReadError> {
     let kind: AttributeType = info(attribute).kind;
@@ -97,7 +96,7 @@ fn read_argument_in(
 
 fn read_entry(
     attribute: EnvironmentAttribute,
-    source: BufferedView<'_>,
+    source: DataValueRef<'_>,
     form: Form,
 ) -> Result<ModifierEntry, AttributeReadError> {
     let kind = info(attribute).kind;
@@ -108,7 +107,7 @@ fn read_entry(
             argument: Argument::Value(value),
         });
     }
-    if !source.is_map() {
+    if source.kind() != DataKind::Map {
         return Err(AttributeReadError::ExpectedValueOrModifier(format!(
             "{kind:?}"
         )));
@@ -130,17 +129,17 @@ pub fn fold_layers<'a>(
     let key = attribute.as_static_str();
     let mut value = default_value(attribute);
     for tag in layers.into_iter().filter_map(|layer| layer.get(key)) {
-        value = read_entry(attribute, view(tag)?.view(), Form::Network)?.apply(value);
+        value = read_entry(
+            attribute,
+            DataValue::from(tag.clone()).as_ref(),
+            Form::Network,
+        )?
+        .apply(value);
     }
     Ok(value.sanitized(attribute))
 }
 
-fn view(tag: &NbtTag) -> Result<BufferedValue, AttributeReadError> {
-    BufferedValue::deserialize(TagDeserializer(tag))
-        .map_err(|error| AttributeReadError::Decode(error.to_string()))
-}
-
-fn read_operation(source: Option<BufferedView<'_>>) -> Result<Operation, AttributeReadError> {
+fn read_operation(source: Option<DataValueRef<'_>>) -> Result<Operation, AttributeReadError> {
     let source = source.ok_or(AttributeReadError::Missing("modifier"))?;
     let name = source
         .as_str()
@@ -153,7 +152,7 @@ fn read_operation(source: Option<BufferedView<'_>>) -> Result<Operation, Attribu
 enum FileBoolean {
     Value(bool),
     Modifier {
-        modifier: Option<BufferedValue>,
+        modifier: Option<DataValue>,
         argument: bool,
     },
     Other(IgnoredAny),
@@ -162,21 +161,22 @@ enum FileBoolean {
 impl FileBoolean {
     fn read(self, attribute: EnvironmentAttribute) -> Result<ModifierEntry, AttributeReadError> {
         match self {
-            Self::Value(value) => {
-                let value = Buffered::Bool(value);
-                read_entry(attribute, BufferedView::text(&value), Form::File)
-            }
+            Self::Value(value) => read_entry(attribute, flag(value)?.as_ref(), Form::File),
             Self::Modifier { modifier, argument } => {
-                let modifier = read_operation(modifier.as_ref().map(BufferedValue::view))?;
-                let argument = Buffered::Bool(argument);
+                let modifier = read_operation(modifier.as_ref().map(DataValue::as_ref))?;
                 Ok(ModifierEntry {
                     modifier,
-                    argument: read_argument(attribute, modifier, BufferedView::text(&argument))?,
+                    argument: read_argument(attribute, modifier, flag(argument)?.as_ref())?,
                 })
             }
             Self::Other(_) => Err(AttributeReadError::Expected("a boolean")),
         }
     }
+}
+
+fn flag(value: bool) -> Result<DataValue, AttributeReadError> {
+    DataValue::deserialize(value.into_deserializer())
+        .map_err(|error: value::Error| AttributeReadError::Decode(error.to_string()))
 }
 
 impl Serialize for ModifierEntry {
@@ -241,9 +241,8 @@ impl ModifierMap {
         };
         let tag = mcrs_minecraft_nbt_serde::to_nbt_tag(&argument)
             .map_err(|error| refused(AttributeReadError::Decode(error.to_string())))?;
-        let argument = view(&tag)
-            .and_then(|source| read_argument(attribute, modifier, source.view()))
-            .map_err(refused)?;
+        let argument =
+            read_argument(attribute, modifier, DataValue::from(tag).as_ref()).map_err(refused)?;
         self.0
             .insert(attribute, ModifierEntry { modifier, argument });
         Ok(())
@@ -276,9 +275,7 @@ impl<'de> Deserialize<'de> for ModifierMap {
                         (Form::File, AttributeType::Boolean) => {
                             map.next_value::<FileBoolean>()?.read(attribute)
                         }
-                        _ => {
-                            read_entry(attribute, map.next_value::<BufferedValue>()?.view(), self.0)
-                        }
+                        _ => read_entry(attribute, map.next_value::<DataValue>()?.as_ref(), self.0),
                     };
                     let entry = entry.map_err(|message| {
                         de::Error::custom(format!("{}: {message}", attribute.as_static_str()))
