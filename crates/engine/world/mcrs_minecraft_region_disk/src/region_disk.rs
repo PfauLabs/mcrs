@@ -42,7 +42,7 @@ use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
-const OPEN_REGIONS: usize = 4;
+const OPEN_REGIONS: usize = 32;
 
 const COPY_RETRY: Duration = Duration::from_secs(60);
 
@@ -77,7 +77,7 @@ pub struct RegionDisk {
     layout: ColumnLayout,
     blocks: Blocks,
     registries: Registries,
-    open: FxHashMap<RegionPos, RegionFile>,
+    open: Vec<(RegionPos, RegionFile)>,
     held: FxHashMap<RegionPos, HeldHeader>,
     durable: FxHashMap<ColumnPos, ChunkVersion>,
     quarantine: Option<PathBuf>,
@@ -126,7 +126,7 @@ impl RegionDisk {
             layout,
             blocks,
             registries,
-            open: FxHashMap::default(),
+            open: Vec::new(),
             held: FxHashMap::default(),
             durable: FxHashMap::default(),
             quarantine: None,
@@ -463,13 +463,11 @@ impl RegionDisk {
     }
 
     fn keep_open(&mut self, at: RegionPos, region: RegionFile) {
-        if self.open.len() >= OPEN_REGIONS
-            && let Some(oldest) = self.open.keys().next().copied()
-            && let Some(closed) = self.open.remove(&oldest)
-        {
+        if self.open.len() >= OPEN_REGIONS {
+            let (oldest, closed) = self.open.remove(0);
             self.release(oldest, closed);
         }
-        self.open.insert(at, region);
+        self.open.push((at, region));
     }
 
     fn release(&mut self, at: RegionPos, region: RegionFile) {
@@ -479,7 +477,8 @@ impl RegionDisk {
     }
 
     fn take_region(&mut self, at: RegionPos) -> Result<Option<RegionFile>, RegionError> {
-        if let Some(region) = self.open.remove(&at) {
+        if let Some(index) = self.open.iter().position(|(open_at, _)| *open_at == at) {
+            let (_, region) = self.open.remove(index);
             return Ok(region.exists().then_some(region));
         }
         let opened = match self.held.get(&at) {
@@ -1353,8 +1352,8 @@ mod tests {
         bytes[..4].copy_from_slice(&((3u32 << 8) | 1).to_be_bytes());
         std::fs::write(&path, bytes).unwrap();
         let region = RegionPos::new(0, 0);
-        for x in 1..32 {
-            if !disk.open.contains_key(&region) {
+        for x in 1..=i32::try_from(OPEN_REGIONS).unwrap() {
+            if !disk.open.iter().any(|(open_at, _)| *open_at == region) {
                 break;
             }
             write(
@@ -1364,7 +1363,7 @@ mod tests {
             )
             .unwrap();
         }
-        assert!(!disk.open.contains_key(&region));
+        assert!(!disk.open.iter().any(|(open_at, _)| *open_at == region));
 
         write(&mut disk, later, versioned(Block::Stone, ChunkStatus::Full)).unwrap();
         let bytes = std::fs::read(&path).unwrap();
@@ -1527,7 +1526,7 @@ mod tests {
         let dir = temp_dir("release");
         let _ = std::fs::remove_dir_all(&dir);
         let mut disk = disk_with_quarantine(&dir);
-        for x in 0..5 {
+        for x in 0..=i32::try_from(OPEN_REGIONS).unwrap() {
             write(
                 &mut disk,
                 ColumnPos::new(x * 32, 0),
@@ -1538,7 +1537,7 @@ mod tests {
             )
             .unwrap();
         }
-        for x in 0..5 {
+        for x in 0..=i32::try_from(OPEN_REGIONS).unwrap() {
             assert!(
                 disk.read(ColumnPos::new(x * 32, 0))
                     .unwrap()
