@@ -65,10 +65,9 @@ impl UserItem<'_, '_> {
             .all(|&place| eye.distance_squared(place) < limit * limit)
     }
 
-    fn open_teleport(&self) -> Option<UseItemRefusal> {
+    fn has_open_teleport(&self) -> bool {
         self.teleport
             .is_some_and(|teleport| teleport.pending().is_some())
-            .then_some(UseItemRefusal::Teleport)
     }
 }
 
@@ -128,10 +127,8 @@ pub(crate) fn on_interact(
     };
     let refusal = if !target.alive || target.spectator || used.entity == entity {
         Some(UseItemRefusal::Target)
-    } else if user.reaches(&target, used.point) {
-        user.open_teleport()
     } else {
-        Some(UseItemRefusal::Reach)
+        (!user.reaches(&target, used.point)).then_some(UseItemRefusal::Reach)
     };
     let item_use = ItemUse {
         entity,
@@ -172,10 +169,8 @@ pub(crate) fn on_use_item(
     let look = packet.look;
     let refusal = if sequence.0 < 0 {
         Some(UseItemRefusal::Sequence)
-    } else if look.is_finite() {
-        user.open_teleport()
     } else {
-        Some(UseItemRefusal::Look)
+        (!look.is_finite()).then_some(UseItemRefusal::Look)
     };
     let item_use = ItemUse {
         entity,
@@ -233,7 +228,7 @@ pub(crate) fn on_use_item_on(
     } else if is_outside_heights(&world, user.dimension, target.pos) {
         Some(UseItemRefusal::Height)
     } else {
-        user.open_teleport()
+        user.has_open_teleport().then_some(UseItemRefusal::Teleport)
     };
     let item_use = ItemUse {
         entity,

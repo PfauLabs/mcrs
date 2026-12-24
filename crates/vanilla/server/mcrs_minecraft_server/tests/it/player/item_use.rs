@@ -864,7 +864,7 @@ fn itu_ref_002_only_the_block_step_is_open_to_a_spectator_and_with_a_cooldown() 
 }
 
 #[test]
-fn itu_ref_007_and_008_an_open_teleport_and_the_height_limits_give_no_check_event() {
+fn itu_ref_007_and_008_an_open_teleport_and_the_height_limits_refuse_a_block() {
     let refused = |reason| UseItemState::Refused(reason);
     let mut scene = Scene::start();
     scene.hold(Some(STICK), None);
@@ -876,12 +876,25 @@ fn itu_ref_007_and_008_an_open_teleport_and_the_height_limits_give_no_check_even
         .translation = top;
     let _ = scene.server.ticks_all(2);
     let highest = BlockPos::new(8, 319, 9);
-    let open = refused(UseItemRefusal::Teleport);
+    let near = scene.place_interaction(9, DVec3::new(0.0, 0.0, 2.0), 1.0);
     scene.use_item_on(MAIN, highest);
-    scene.send(&[U(MAIN)]);
+    scene.send(&[U(MAIN), TickEnd]);
+    scene.interact(near, MAIN, DVec3::ZERO);
+    let entity = Seen::Check {
+        hand: MAIN,
+        target: Some(Clicked::Entity(near)),
+        held: false,
+    };
     assert_eq!(
         scene.seen(),
-        [Seen::Block(MAIN, open), Seen::Item(MAIN, open)]
+        [
+            Seen::Block(MAIN, refused(UseItemRefusal::Teleport)),
+            scene.check(MAIN, false),
+            Seen::Item(MAIN, OPEN),
+            entity,
+            Seen::Entity(MAIN, OPEN),
+        ],
+        "an open teleport stops only the step of the block"
     );
     scene.accept_teleport();
     scene.use_item_on(MAIN, highest.offset(0, 1, 0));
