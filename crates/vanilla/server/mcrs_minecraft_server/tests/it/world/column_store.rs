@@ -175,23 +175,19 @@ fn a_dimension_without_a_generator_streams_every_column_of_a_view() {
     sub_app.add_systems(Last, capture_published);
     server.join(Uuid::from_u128(1), "player");
 
-    let deadline = Instant::now() + PATIENCE;
-    loop {
-        let published = &server.world().resource::<Published>().0;
-        let streams = |column| {
-            published.iter().any(
-                |entry| matches!(entry, PublishedColumn::Version(version) if version.column == column),
-            )
-        };
-        if ColumnPos::new(0, 0).square(2).all(streams) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "a column that the disk does not have never streamed"
-        );
-        server.ticks_all(1);
-    }
+    tick_until(
+        &mut server.app,
+        dim,
+        "the stream of every column of the view",
+        |world| {
+            let published = &world.resource::<Published>().0;
+            ColumnPos::new(0, 0).square(2).all(|column| {
+                published.iter().any(|entry| {
+                    matches!(entry, PublishedColumn::Version(version) if version.column == column)
+                })
+            })
+        },
+    );
 }
 
 fn light_rows(light: &ColumnLight) -> impl Iterator<Item = RowLight<'_>> {

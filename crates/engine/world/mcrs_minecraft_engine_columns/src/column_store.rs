@@ -225,11 +225,8 @@ impl ColumnStoreLink {
                 StoreOutput::Missing { .. } => None,
             };
             self.read_recovered_region(column);
-            if found.is_some() {
-                return Some((column, found));
-            }
-            if !self.read_generated(column) {
-                return Some((column, self.air()));
+            if found.is_some() || !self.read_generated(column) {
+                return Some((column, found.or_else(|| self.air())));
             }
         }
         None

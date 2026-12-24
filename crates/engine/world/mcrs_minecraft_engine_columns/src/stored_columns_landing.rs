@@ -17,7 +17,7 @@ use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
 use crate::column_production::ColumnProduction;
-use crate::column_store::{ColumnRead, ColumnStoreLink, NoColumn, ReadFrom};
+use crate::column_store::{ColumnStoreLink, NoColumn, ReadFrom};
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
 use crate::section_edits::SectionEdits;
@@ -104,48 +104,41 @@ pub(crate) fn land_stored_columns(
 ) {
     let (dim, section_index, simulation) = dim.into_inner();
     let section_index = section_index.into_inner();
-    while let Some((column, found)) = next_read(&mut store, &production, &mut stages) {
+    while let Some((column, chunk)) = next_read(&mut store, &production, &mut stages) {
         let Some(read) = store.take_read(column) else {
             continue;
         };
         store.check_written(column);
-        let reads_store = production.reads_store(column);
-        let answer = if let Some(chunk) = found {
-            let (kept, landed) = if !reads_store {
-                (None, Some(chunk.chunk))
-            } else if read.sections.is_empty() {
-                (Some(Ok(chunk)), None)
-            } else {
-                (Some(Ok(chunk.clone())), Some(chunk.chunk))
-            };
-            if let Some(stored) = landed {
-                let landing = Landing {
-                    dim,
-                    index: &mut *section_index,
-                    random_ticks: random_ticks.as_deref_mut(),
-                    simulation,
-                    facts: &mut pending_facts,
-                    column,
-                    sections: &read.sections,
-                    from: read.from,
-                };
-                land_column(
-                    landing,
-                    stored,
-                    &mut stages,
-                    &positions,
-                    commands.reborrow(),
-                    &mut pending_heightmaps,
-                    scheduled.as_deref_mut(),
-                );
-            }
-            kept
+        let (kept, landed) = if !production.reads_store(column) {
+            (None, Some(chunk.chunk))
+        } else if read.sections.is_empty() {
+            (Some(chunk), None)
         } else {
-            drop_sections(&read, &mut stages);
-            reads_store.then_some(Err(NoColumn::Abandoned))
+            (Some(chunk.clone()), Some(chunk.chunk))
         };
-        if let Some(answer) = answer {
-            store.push_fetched(column, answer);
+        if let Some(stored) = landed {
+            let landing = Landing {
+                dim,
+                index: &mut *section_index,
+                random_ticks: random_ticks.as_deref_mut(),
+                simulation,
+                facts: &mut pending_facts,
+                column,
+                sections: &read.sections,
+                from: read.from,
+            };
+            land_column(
+                landing,
+                stored,
+                &mut stages,
+                &positions,
+                commands.reborrow(),
+                &mut pending_heightmaps,
+                scheduled.as_deref_mut(),
+            );
+        }
+        if let Some(chunk) = kept {
+            store.push_fetched(column, Ok(chunk));
         }
     }
 }
@@ -154,12 +147,12 @@ fn next_read(
     store: &mut ColumnStoreLink,
     production: &ColumnProduction,
     stages: &mut SectionStages,
-) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
+) -> Option<(ColumnPos, VersionedChunk<StoredColumn>)> {
     while let Some((column, found)) = store.next_stored() {
-        if found.is_some() {
-            return Some((column, found));
+        if let Some(chunk) = found {
+            return Some((column, chunk));
         }
-        refuse_column(store, production, column, stages);
+        give_up_column(store, production, column, stages, NoColumn::Refused);
     }
     while let Some(GenerationAnswer { column, outcome }) = store.next_generated() {
         match outcome {
@@ -168,10 +161,14 @@ fn next_read(
                     version: ChunkVersion::default(),
                     chunk: *chunk,
                 };
-                return Some((column, Some(chunk)));
+                return Some((column, chunk));
             }
-            GenerationOutcome::Abandoned => return Some((column, None)),
-            GenerationOutcome::Failed => refuse_column(store, production, column, stages),
+            GenerationOutcome::Abandoned => {
+                give_up_column(store, production, column, stages, NoColumn::Abandoned);
+            }
+            GenerationOutcome::Failed => {
+                give_up_column(store, production, column, stages, NoColumn::Refused);
+            }
         }
     }
     None
@@ -218,34 +215,33 @@ pub(crate) fn retry_unreadable_columns(
     unreadable.clear();
 }
 
-fn refuse_column(
+fn give_up_column(
     store: &mut ColumnStoreLink,
     production: &ColumnProduction,
     column: ColumnPos,
     stages: &mut SectionStages,
+    reason: NoColumn,
 ) {
     let Some(mut read) = store.take_read(column) else {
         return;
     };
+    let next = match reason {
+        NoColumn::Refused => SectionStage::Loading,
+        NoColumn::Abandoned => SectionStage::Unloading,
+    };
     read.sections.retain(|&section| {
         let held = stages.get(section) == Some(SectionStage::Fetching);
         if held {
-            stages.set(section, SectionStage::Loading);
+            stages.set(section, next);
         }
         held
     });
     store.check_written(column);
-    store.refuse(column, read.sections);
-    if production.reads_store(column) {
-        store.push_fetched(column, Err(NoColumn::Refused));
+    if reason == NoColumn::Refused {
+        store.refuse(column, read.sections);
     }
-}
-
-fn drop_sections(read: &ColumnRead, stages: &mut SectionStages) {
-    for &section in &read.sections {
-        if stages.get(section) == Some(SectionStage::Fetching) {
-            stages.set(section, SectionStage::Unloading);
-        }
+    if production.reads_store(column) {
+        store.push_fetched(column, Err(reason));
     }
 }
 
@@ -327,7 +323,7 @@ fn land_column(
         spawn_block_entities(commands.reborrow(), dim, section, held);
         let mut entity = commands.entity(section);
         entity.try_insert((content.biomes, SectionEdits::Saved));
-        if landing.from != ReadFrom::Generation {
+        if landing.from == ReadFrom::Store {
             entity.try_insert(TakenFromStore);
         }
         stages.set(section, SectionStage::Loaded);
@@ -389,6 +385,13 @@ pub(crate) mod tests {
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
     use mcrs_engine_store::{StoreInput, StoreOutput};
+
+    pub(crate) fn empty_chunk() -> VersionedChunk<StoredColumn> {
+        VersionedChunk {
+            version: ChunkVersion::default(),
+            chunk: empty_column(),
+        }
+    }
 
     pub(crate) fn empty_column() -> StoredColumn {
         StoredColumn::new(

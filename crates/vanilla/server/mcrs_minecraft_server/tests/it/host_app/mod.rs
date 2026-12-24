@@ -1,4 +1,5 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
+use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -9,7 +10,6 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use bevy_app::{App, SubApp, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
@@ -21,7 +21,6 @@ use bevy_ecs::world::World;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
-use bevy_tasks::block_on;
 use bevy_time::{Fixed, Time, TimePlugin, TimeUpdateStrategy};
 use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
@@ -66,8 +65,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_voxel::ColumnPos;
-
-const LAND_PATIENCE: Duration = Duration::from_secs(120);
 
 pub fn add_assets(app: &mut App) {
     let roots = mcrs_minecraft_assets::packs::PackRoots {
@@ -168,6 +165,16 @@ pub fn sub_app(app: &mut App, label: Entity) -> &mut SubApp {
 
 pub fn world(app: &mut App, label: Entity) -> &mut World {
     sub_app(app, label).world_mut()
+}
+
+fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
+    let slot = world
+        .query::<&ColumnIndex>()
+        .single(world)
+        .ok()
+        .and_then(|index| index.get(&column))
+        .map(|slot| slot.entity);
+    slot.is_some_and(|entity| world.get::<SurfaceHeightmap>(entity).is_some())
 }
 
 pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
@@ -289,29 +296,13 @@ impl PlayServer {
 
     pub fn land_stored_columns(&mut self, columns: impl IntoIterator<Item = ColumnPos>) {
         for column in columns {
-            let deadline = Instant::now() + LAND_PATIENCE;
-            while !self.has_heightmaps(column) {
-                assert!(Instant::now() < deadline, "{column:?} never landed");
-                block_on(
-                    self.app
-                        .world_mut()
-                        .resource_mut::<DimCells>()
-                        .stores_answered(),
-                );
-                self.ticks_all(1);
-            }
+            tick_until(
+                &mut self.app,
+                self.dim,
+                "the landing of a column",
+                |world| has_heightmaps(world, column),
+            );
         }
-    }
-
-    fn has_heightmaps(&mut self, column: ColumnPos) -> bool {
-        let world = self.world();
-        let slot = world
-            .query::<&ColumnIndex>()
-            .single(world)
-            .ok()
-            .and_then(|index| index.get(&column))
-            .map(|slot| slot.entity);
-        slot.is_some_and(|entity| world.get::<SurfaceHeightmap>(entity).is_some())
     }
 
     pub fn connect(&mut self, anchor: Entity) -> (Entity, OutboundReceiver) {

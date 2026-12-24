@@ -1,17 +1,15 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::lifecycle::{Discard, Insert};
+use bevy_ecs::event::{EntityEvent, EventPattern};
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{
-    Commands, Component, Has, Local, On, ParamSet, Query, Res, ResMut, Single,
-};
+use bevy_ecs::prelude::{Commands, Component, Has, Local, On, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnLightSettled, ColumnLoading, LightGated,
 };
 use mcrs_minecraft_engine_section::{
-    BlockEntity, ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
+    ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
 };
 use mcrs_voxel::ColumnPos;
 
@@ -59,28 +57,12 @@ pub(crate) fn mark_changed_sections(
     }
 }
 
-pub(crate) fn mark_added_block_entity(
-    added: On<Insert<(InSection, BlockEntity)>>,
+pub(crate) fn mark_block_entity<E: EventPattern<Event: EntityEvent>>(
+    changed: On<E>,
     links: Query<&InSection>,
-    edits: Query<&mut SectionEdits>,
-) {
-    mark_section_of(added.entity, &links, edits);
-}
-
-pub(crate) fn mark_replaced_block_entity(
-    replaced: On<Discard<(InSection, BlockEntity)>>,
-    links: Query<&InSection>,
-    edits: Query<&mut SectionEdits>,
-) {
-    mark_section_of(replaced.entity, &links, edits);
-}
-
-fn mark_section_of(
-    block_entity: Entity,
-    links: &Query<&InSection>,
     mut edits: Query<&mut SectionEdits>,
 ) {
-    if let Ok(&InSection(section)) = links.get(block_entity)
+    if let Ok(&InSection(section)) = links.get(changed.event_target())
         && let Ok(mut edits) = edits.get_mut(section)
     {
         edits.set_if_neq(SectionEdits::Unsaved);
@@ -205,89 +187,21 @@ fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) 
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
-pub(crate) fn save_dirty_loaded_columns(
-    dims: Query<(&ColumnLoading, &ColumnIndex)>,
-    columns: Query<ColumnMarks>,
-    snapshots: ColumnSnapshots,
-    mut store: ResMut<ColumnStoreLink>,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
-    time: Res<GameTime>,
-    mut edits: Query<&mut SectionEdits>,
-    mut commands: Commands,
-    request: Option<Res<SaveRequest>>,
-) {
-    if request.as_deref() != Some(&SaveRequest::Dirty) {
-        return;
-    }
-    let now = GameTick(time.0);
-    for (loading, index) in &dims {
-        for column in loading.loaded_columns() {
-            let Some(slot) = index.get(&column) else {
-                continue;
-            };
-            let Ok((column_sections, _)) = columns.get(slot.entity) else {
-                continue;
-            };
-            let Some(rows) = section_rows(column_sections) else {
-                continue;
-            };
-            let copied = scheduled
-                .as_deref()
-                .map(|scheduled| scheduled.copy_column(column, rows, now));
-            let dirty = dirty_sections(column_sections, |section| unsaved(edits.get(section).ok()));
-            let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
-            if dirty.is_empty() && !ticks_changed {
-                continue;
-            }
-            let Some(stored) = snapshots.take_unlit(slot.entity) else {
-                continue;
-            };
-            if let (Some(scheduled), Some(copied)) = (scheduled.as_deref_mut(), &copied) {
-                scheduled.note_recorded(column, &copied.ticks);
-            }
-            store.put(column, restamp(stored, copied, now));
-            for section in dirty {
-                if let Ok(mut edits) = edits.get_mut(section) {
-                    edits.set_if_neq(SectionEdits::Saved);
-                }
-            }
-        }
-    }
-    commands.remove_resource::<SaveRequest>();
-}
-
-fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> Vec<Entity> {
-    column
-        .iter()
-        .filter_map(|lookup| match lookup {
-            SectionLookup::Loaded(section) if unsaved(section) => Some(section),
-            _ => None,
-        })
-        .collect()
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only on a save request, and each snapshot moves into the column store"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
-pub(crate) fn save_all_loaded_columns(
+pub(crate) fn save_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<&ColumnSections>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
+    mut marks: Query<(
+        &'static SectionStage,
+        Has<TakenFromStore>,
+        Option<&'static mut SectionEdits>,
+    )>,
     mut commands: Commands,
-    request: Option<Res<SaveRequest>>,
-    mut marks: ParamSet<(Query<SectionMarks>, Query<&mut SectionEdits>)>,
+    request: Res<SaveRequest>,
 ) {
-    if request.as_deref() != Some(&SaveRequest::All) {
-        return;
-    }
     let now = GameTick(time.0);
     for (loading, index) in &dims {
         for column in loading.loaded_columns() {
@@ -304,21 +218,43 @@ pub(crate) fn save_all_loaded_columns(
                 .as_deref()
                 .map(|scheduled| scheduled.copy_column(column, rows, now));
             let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
-            if !ticks_changed && origin(column_sections, &marks.p0()) == Some(Origin::Unchanged) {
+            let dirty = dirty_sections(column_sections, |section| {
+                unsaved(marks.get(section).ok().and_then(|(_, _, edits)| edits))
+            });
+            let unchanged = match *request {
+                SaveRequest::Dirty => dirty.is_empty(),
+                SaveRequest::All => {
+                    origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
+                }
+            };
+            if unchanged && !ticks_changed {
                 continue;
             }
-            if let Some(stored) = snapshots.take_unlit(slot.entity) {
-                if let (Some(scheduled), Some(copied)) = (scheduled.as_deref_mut(), &copied) {
-                    scheduled.note_recorded(column, &copied.ticks);
+            let Some(stored) = snapshots.take_unlit(slot.entity) else {
+                continue;
+            };
+            if let (Some(scheduled), Some(copied)) = (scheduled.as_deref_mut(), &copied) {
+                scheduled.note_recorded(column, &copied.ticks);
+            }
+            store.put(column, restamp(stored, copied, now));
+            for section in dirty {
+                if let Ok((_, _, Some(mut edits))) = marks.get_mut(section) {
+                    edits.set_if_neq(SectionEdits::Saved);
                 }
-                store.put(column, restamp(stored, copied, now));
             }
         }
     }
-    for mut edits in &mut marks.p1() {
-        edits.set_if_neq(SectionEdits::Saved);
-    }
     commands.remove_resource::<SaveRequest>();
+}
+
+fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> Vec<Entity> {
+    column
+        .iter()
+        .filter_map(|lookup| match lookup {
+            SectionLookup::Loaded(section) if unsaved(section) => Some(section),
+            _ => None,
+        })
+        .collect()
 }
 
 fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin> {
@@ -350,6 +286,9 @@ fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin
 mod tests {
     use super::*;
     use bevy_app::App;
+    use bevy_ecs::lifecycle::{Discard, Insert};
+    use bevy_ecs::prelude::resource_exists;
+    use bevy_ecs::schedule::IntoScheduleConfigs;
     use bevy_ecs::world::World;
     use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_anvil::StoredTick;
@@ -358,6 +297,7 @@ mod tests {
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
     use mcrs_minecraft_engine_dimension::InDimension;
+    use mcrs_minecraft_engine_section::BlockEntity;
     use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, SectionStates, Ticking};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_random_tick::{SubTick, TickKey};
@@ -407,8 +347,8 @@ mod tests {
     #[test]
     fn a_block_entity_marks_its_section_when_it_comes_changes_or_leaves() {
         let mut app = App::new();
-        app.add_observer(mark_added_block_entity);
-        app.add_observer(mark_replaced_block_entity);
+        app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
         let section = app.world_mut().spawn(SectionEdits::Saved).id();
         let chest = |seed| {
             BlockEntity(GeneratedBlockEntity::chest(
@@ -463,7 +403,7 @@ mod tests {
             app.insert_resource(ColumnStoreLink::default());
             app.add_systems(
                 bevy_app::Update,
-                (save_dirty_loaded_columns, save_all_loaded_columns),
+                save_loaded_columns.run_if(resource_exists::<SaveRequest>),
             );
             let dim = app.world_mut().spawn_empty().id();
             let section = app

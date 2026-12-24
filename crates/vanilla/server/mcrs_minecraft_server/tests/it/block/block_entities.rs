@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_column_streams::packet_entry;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_section::{
     BlockEntity, InSection, SectionBlockEntities, SectionIndex, SectionStage, SectionStageChanged,
-    reconcile_block_entities, spawn_block_entities,
+    spawn_block_entities,
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_nbt::Nbt;
@@ -153,7 +153,6 @@ fn wire_form(world: &World, entity: Entity) -> GeneratedBlockEntity {
 fn app_with_section(section_pos: SectionPos) -> (App, Entity, Entity) {
     let mut app = App::new();
     app.add_plugins(TicketPlugin);
-    app.add_systems(FixedUpdate, reconcile_block_entities);
     let dim = app
         .world_mut()
         .spawn((

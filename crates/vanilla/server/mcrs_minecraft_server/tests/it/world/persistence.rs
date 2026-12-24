@@ -26,7 +26,9 @@ use mcrs_minecraft_engine_entity::{
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_section::{BlockEntity, BlockEntityPos, SectionIndex, SectionStage};
+use mcrs_minecraft_engine_section::{
+    BlockEntity, BlockEntityPos, SectionIndex, SectionStage, spawn_block_entities,
+};
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
@@ -138,15 +140,17 @@ fn save(app: &mut App, expected: AppExit) {
 fn spawn_chest(app: &mut App, label: Entity) {
     let world = dimension_world(app, label);
     let dimension = dimension_of(world);
-    world.spawn((
-        BlockEntityPos(CHEST),
-        InDimension(dimension),
-        BlockEntity(GeneratedBlockEntity::Chest(ContainerData::looted(
-            CHEST,
-            "minecraft:chests/simple_dungeon".to_owned(),
-            7,
-        ))),
+    let section = world
+        .get::<SectionIndex>(dimension)
+        .and_then(|index| index.get(SectionPos::from(CHEST)))
+        .expect("the section of the chest is loaded");
+    let chest = GeneratedBlockEntity::Chest(ContainerData::looted(
+        CHEST,
+        "minecraft:chests/simple_dungeon".to_owned(),
+        7,
     ));
+    spawn_block_entities(world.commands(), InDimension(dimension), section, [chest]);
+    world.flush();
     host_app::tick(app);
 }
 

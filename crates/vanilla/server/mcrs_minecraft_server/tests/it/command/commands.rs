@@ -40,7 +40,6 @@ use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
-use mcrs_minecraft_engine_section::BlockEntity;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -240,21 +239,20 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
 }
 
 fn place_block_entity(server: &mut PlayServer, entry: GeneratedBlockEntity) {
-    use mcrs_minecraft_engine_section::{BlockEntityPos, InSection, SectionIndex};
+    use mcrs_minecraft_engine_dimension::InDimension;
+    use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
     use mcrs_voxel::SectionPos;
     let pos = entry.position();
     let world = server.world();
-    let section = world
-        .query::<&SectionIndex>()
+    let (dimension, index) = world
+        .query::<(Entity, &SectionIndex)>()
         .single(world)
-        .unwrap()
+        .unwrap();
+    let section = index
         .get(SectionPos::from(pos))
         .unwrap_or_else(|| panic!("the section of {pos:?} is loaded"));
-    world.spawn((
-        BlockEntityPos(mcrs_voxel::BlockPos::new(pos.x, pos.y, pos.z)),
-        InSection(section),
-        BlockEntity(entry),
-    ));
+    spawn_block_entities(world.commands(), InDimension(dimension), section, [entry]);
+    world.flush();
 }
 
 pub(crate) fn sent_tree(packets: &[PacketPayload]) -> ClientboundCommands<'_> {

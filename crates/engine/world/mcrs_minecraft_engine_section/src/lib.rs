@@ -16,7 +16,6 @@ pub use block_entity::BlockEntity;
 pub use block_entity::BlockEntityPos;
 pub use block_entity::InSection;
 pub use block_entity::SectionBlockEntities;
-pub use block_entity::reconcile_block_entities;
 pub use block_entity::spawn_block_entities;
 pub use chunk_spawn_set::ChunkSpawnSet;
 pub use column::Column;

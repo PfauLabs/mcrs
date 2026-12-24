@@ -52,8 +52,9 @@ use mcrs_minecraft_engine_world::{
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_worldgen_key::biome_keys::THE_VOID;
+use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
 
 fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, DimSpawnError> {
     let unknown = || UnknownDimensionType {
@@ -291,9 +292,7 @@ fn switch_generation(
     );
     let the_void = host
         .get_resource::<CurrentRegistries>()
-        .and_then(|registries| {
-            registries.id_of(rl!("minecraft:worldgen/biome"), rl!("minecraft:the_void"))
-        });
+        .and_then(|registries| registries.id_of(BIOME.location(), THE_VOID.location()));
     let biome = the_void.and_then(|id| u8::try_from(id).ok());
     if biome.is_none() {
         warn!(

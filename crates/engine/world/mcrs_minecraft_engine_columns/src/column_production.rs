@@ -68,6 +68,12 @@ impl ColumnProduction {
         !self.due.is_empty() || !self.fetching.is_empty() || !self.lit.is_empty()
     }
 
+    pub(crate) fn recheck_loaded(&mut self, column: ColumnPos) {
+        if self.failed.contains(&column) {
+            self.recheck_ring(column);
+        }
+    }
+
     pub(crate) fn recheck_ring(&mut self, column: ColumnPos) {
         self.due.extend(column.square(1));
     }
@@ -418,14 +424,15 @@ impl ColumnProduction {
             let Some(wanted) = self.wanted.get(&column) else {
                 continue;
             };
-            if wanted.content.is_none() {
+            let Some(content) = &wanted.content else {
                 self.fetch(column, loading, store);
                 continue;
-            }
+            };
             if wanted.light != Ask::NotAsked {
                 continue;
             }
-            if !waits_for_ring(wanted, lights) {
+            let keeps_light = content.stored.is_lit() && wanted.delivery == Delivery::Version;
+            if lights == Lights::No || keeps_light {
                 self.finish(column, None, loading, store);
                 continue;
             }
@@ -444,17 +451,8 @@ impl ColumnProduction {
     }
 }
 
-fn is_loaded(loading: Option<&ColumnLoading>, column: ColumnPos) -> bool {
+pub(crate) fn is_loaded(loading: Option<&ColumnLoading>, column: ColumnPos) -> bool {
     loading.is_some_and(|loading| loading.is_column_loaded(column))
-}
-
-fn waits_for_ring(wanted: &Wanted, lights: Lights) -> bool {
-    wanted.light == Ask::NotAsked
-        && lights == Lights::Yes
-        && wanted
-            .content
-            .as_ref()
-            .is_some_and(|content| !content.stored.is_lit() || wanted.delivery != Delivery::Version)
 }
 
 fn check_left_columns(
@@ -611,7 +609,7 @@ impl Wanted {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_engine_store::VersionedChunk;
+    use crate::stored_columns_landing::tests::empty_chunk;
 
     fn brute_force(old: &[ChunkTrackingView], new: &[ChunkTrackingView]) -> Vec<ColumnPos> {
         let mut columns = Vec::new();
@@ -663,13 +661,6 @@ mod tests {
         assert_eq!(production.take_dropped().as_slice(), [column]);
     }
 
-    fn generated() -> VersionedChunk<StoredColumn> {
-        VersionedChunk {
-            version: ChunkVersion::default(),
-            chunk: crate::stored_columns_landing::tests::empty_column(),
-        }
-    }
-
     #[derive(Clone, Copy, Debug)]
     enum WhileUnlit {
         StaysCold,
@@ -698,11 +689,11 @@ mod tests {
             let mut loading = ColumnLoading::bounded(0..=0);
             let mut pending = Vec::new();
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
-            store.push_fetched(column, Ok(generated()));
+            store.push_fetched(column, Ok(empty_chunk()));
             production.take_store_answers(&mut store, Lights::Yes);
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
             for near in column.square(1).filter(|near| *near != column) {
-                store.push_fetched(near, Ok(generated()));
+                store.push_fetched(near, Ok(empty_chunk()));
             }
             production.take_store_answers(&mut store, Lights::Yes);
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);

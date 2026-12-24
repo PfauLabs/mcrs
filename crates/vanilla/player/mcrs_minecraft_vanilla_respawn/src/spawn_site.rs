@@ -216,9 +216,11 @@ impl SpawnSite<'_, '_> {
             max_y: config.max_y(),
         };
         let height_fix = || {
-            (!self.spawns_over_void(index, spawn, config.min_y))
-                .then(|| blocks.height_fix(spawn))
-                .flatten()
+            if self.spawns_over_void(index, spawn, config.min_y) {
+                None
+            } else {
+                blocks.height_fix(spawn)
+            }
         };
         if self.default_mode() == GameMode::Adventure {
             return height_fix().unwrap_or(centre);
