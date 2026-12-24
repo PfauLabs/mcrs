@@ -1,6 +1,9 @@
-use mcrs_minecraft_damage::HitOutcome;
+use bevy_app::FixedUpdate;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::ResMut;
+use mcrs_minecraft_damage::{DamageSource, Hit, HitOutcome};
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
-use mcrs_minecraft_engine_damage::{Health, HurtTimers};
+use mcrs_minecraft_engine_damage::{DamageRequest, DamageSet, Health, HurtTimers, PendingHits};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 
@@ -123,5 +126,71 @@ fn the_hit_order_depends_on_neither_the_spawn_order_nor_the_thread_count() {
             (states.clone(), seen.clone()),
             "{order:?} at {executor:?}"
         );
+    }
+}
+
+#[test]
+fn a_filter_changes_the_amounts_and_keeps_the_keys_the_order_and_the_follow_ups() {
+    let mut app = scene::app(Executor::Single);
+    let [primary, swept, other] = [3, 2, 1].map(|uuid| scene::living_target(&mut app, uuid, 20.0));
+    let writer = WriterKey::Command { sequence: 0 };
+    let hit = |amount, damage_type| Hit::new(amount, DamageSource::of(damage_type));
+    let mut pending = app.world_mut().resource_mut::<PendingHits>();
+    let first = pending.push(primary, writer, hit(6.0, LARGE), None);
+    let follow_up = pending
+        .push_follow_up(first, swept, hit(1.0, SMALL))
+        .expect("the primary hit is in the list");
+    let last = pending.push(other, writer, hit(4.0, LARGE), None);
+    app.add_systems(FixedUpdate, change_amounts.in_set(DamageSet::PacketFilter));
+
+    scene::tick(&mut app);
+
+    let seen: Vec<_> = scene::damaged(&app)
+        .into_iter()
+        .map(|damaged| (damaged.hit, damaged.target, damaged.report.health))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (first, primary.entity, 3.0),
+            (follow_up, swept.entity, 5.0),
+            (last, other.entity, 2.0),
+        ]
+    );
+}
+
+fn change_amounts(mut hits: ResMut<PendingHits>) {
+    hits.map_amounts(|request: &DamageRequest| match request.follows {
+        Some(_) => 5.0,
+        None => request.hit.amount * 0.5,
+    });
+}
+
+#[test]
+fn dmg_hit_002_an_amount_that_is_not_finite_keeps_the_old_one_and_zero_does_not_cancel() {
+    let cases = [
+        (f32::NAN, 6.0),
+        (f32::INFINITY, 6.0),
+        (f32::NEG_INFINITY, 6.0),
+        (-3.0, 0.0),
+        (0.0, 0.0),
+        (2.0, 2.0),
+    ];
+    for (changed, lost) in cases {
+        let mut app = scene::app(Executor::Single);
+        let target = scene::living(&mut app, 1, 20.0);
+        let writer = WriterKey::Command { sequence: 0 };
+        scene::push(&mut app, scene::request(target, 6.0, LARGE, writer));
+        app.world_mut()
+            .resource_mut::<PendingHits>()
+            .map_amounts(|_| changed);
+
+        scene::tick(&mut app);
+
+        let seen: Vec<_> = scene::damaged(&app)
+            .into_iter()
+            .map(|damaged| (damaged.report.outcome, damaged.report.health))
+            .collect();
+        assert_eq!(seen, [(HitOutcome::Full, lost)], "{changed}");
     }
 }

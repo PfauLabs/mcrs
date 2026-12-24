@@ -151,8 +151,12 @@ The packet chain:
    it appends its hits to `PendingHits` and the data of their knockback to `AttackKnockbacks`. It
    applies no hit. `PacketCollect` takes a source that writes a request after the handlers. The
    engine adds no system to it.
-2. `PacketFilter`. A user system takes `ResMut<PendingHits>`. It changes an amount or removes a
-   request. It sees the hits of all packets of the tick as one batch, in the order of the packets.
+2. `PacketFilter`. A user system takes `ResMut<PendingHits>`. It changes amounts with `map_amounts` or
+   removes requests with `retain`. A changed amount keeps the key, the place in the order, the
+   knockback and the follow-up hits of the hit. `map_amounts` keeps the old amount when the new one is
+   NaN or infinite, because DMG-HIT-002 turns such an amount into the largest one. An amount of 0 does
+   not cancel a hit: the hit starts the cooldown and is a full hit. Only `retain` cancels. The system
+   sees the hits of all packets of the tick as one batch, in the order of the packets.
    The engine adds no system to this set.
 3. `PacketApply`. `apply_hits` applies the requests in the order of the queue, that is the order of
    arrival. Each hit applies after the earlier hits. Thus the health, the damage cooldown, the
@@ -171,7 +175,7 @@ The pass chain:
 
 1. `Collect`. Each source of the pass appends its requests. The motion step appends the own hits of an entity (step action,
    inside actions, freezing, fall, crowd; DMG-ORD-002) through a per-thread queue.
-2. `Filter`. A user system takes `ResMut<PendingHits>`. It changes an amount or removes a request.
+2. `Filter`. A user system takes `ResMut<PendingHits>`, as in `PacketFilter`.
    It sees the hits of the pass as one batch. The engine adds no system to this set.
 3. `Apply`. `apply_hits` sorts the queue by (`EntityUuid` of the target, `WriterKey`,
    sequence). A hit with `follows` takes the place of its primary hit and applies directly after it.

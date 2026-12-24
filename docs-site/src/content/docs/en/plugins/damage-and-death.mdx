@@ -87,7 +87,9 @@ The vanilla `/damage` and `/kill` effects push their hits for players and mobs t
 
 ## Filter hits and read results
 
-To cancel packet attacks and other hits queued before simulation, put your system in `DamageSet::PacketFilter`. To cancel a command hit, add a system to `DamageSet::PacketFilter` of the `CommandSettle` schedule that edits `CommandHits`. `DamageSet::Filter` handles the later, post-motion batch and does not intercept those packet attacks. Each hook reads the requests with `requests()` and removes them with `retain()`.
+To cancel packet attacks and other hits queued before simulation, put your system in `DamageSet::PacketFilter`. `DamageSet::Filter` handles the later, post-motion batch and does not intercept those packet attacks. Each hook takes `ResMut<PendingHits>`, reads the requests with `requests()`, changes their amounts with `map_amounts()` and removes them with `retain()`. A changed amount keeps the order, the knockback and the follow-up hits of the hit. If your closure returns NaN or infinity, the hit keeps its old amount. An amount of 0 does not cancel a hit: the target still gets the hurt signal, the knockback and the damage cooldown. To cancel, use `retain()`.
+
+A plugin cannot filter the hits of `/damage` and `/kill`: `CommandHits` has no public method that reads or changes its requests.
 
 Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Damaged`, and a death also produces `Died`; both players and mobs use the same damage kernel.
 

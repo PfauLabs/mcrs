@@ -120,6 +120,15 @@ impl PendingHits {
         self.requests.retain(keep);
     }
 
+    pub fn map_amounts(&mut self, mut amount: impl FnMut(&DamageRequest) -> f32) {
+        for request in &mut self.requests {
+            let changed = amount(request);
+            if changed.is_finite() {
+                request.hit.amount = changed;
+            }
+        }
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.requests.is_empty()
