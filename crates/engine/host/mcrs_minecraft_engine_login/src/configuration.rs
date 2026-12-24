@@ -70,7 +70,7 @@ impl Plugin for ConfigurationStatePlugin {
             send_entries
                 .run_if(resource_exists::<DimensionList>)
                 .run_if(any_with_component::<EntrySnapshot>)
-                .after(crate::shutdown::shutdown_system),
+                .after(crate::login::end_slow_logins),
         );
     }
 

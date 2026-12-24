@@ -1,10 +1,9 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::With;
 use bevy_ecs::system::{Query, SystemParam};
 use mcrs_minecraft_datapack::KnownPack;
 use mcrs_minecraft_engine_bridge::{Departing, SessionConnection};
-use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_protocol::uuid;
 use mcrs_minecraft_text::Text;
@@ -29,6 +28,13 @@ pub(crate) fn duplicate_login_reason() -> Text {
     Text::translate("multiplayer.disconnect.duplicate_login", Vec::new())
 }
 
+pub(crate) struct KnownSession {
+    pub(crate) anchor: Entity,
+    pub(crate) session: PlayerSession,
+    pub(crate) place: Place,
+    pub(crate) connection: Option<Entity>,
+}
+
 #[derive(SystemParam)]
 pub(crate) struct SessionsById<'w, 's> {
     anchors: Query<
@@ -36,30 +42,28 @@ pub(crate) struct SessionsById<'w, 's> {
         's,
         (
             Entity,
+            &'static Session,
             &'static GameProfile,
             &'static SessionPlacement,
             Option<&'static SessionConnection>,
         ),
-        With<Session>,
     >,
     departing: Query<'w, 's, &'static Departing>,
 }
 
 impl SessionsById<'_, '_> {
-    pub(crate) fn of(
-        &self,
-        id: uuid::Uuid,
-    ) -> impl Iterator<Item = (Entity, Place, Option<Entity>)> {
+    pub(crate) fn of(&self, id: uuid::Uuid) -> impl Iterator<Item = KnownSession> {
         self.anchors
             .iter()
-            .filter(move |(_, profile, ..)| profile.id == id)
-            .map(|(anchor, _, placement, connection)| {
-                (
+            .filter(move |(_, _, profile, ..)| profile.id == id)
+            .map(
+                |(anchor, &Session(session), _, placement, connection)| KnownSession {
                     anchor,
-                    placement.place(),
-                    connection.map(SessionConnection::entity),
-                )
-            })
+                    session,
+                    place: placement.place(),
+                    connection: connection.map(SessionConnection::entity),
+                },
+            )
     }
 
     pub(crate) fn saving(&self, id: uuid::Uuid) -> bool {
@@ -75,8 +79,9 @@ impl SessionsById<'_, '_> {
         in_play: impl Fn(Entity) -> bool,
     ) -> bool {
         self.saving(id)
-            || self.of(id).any(|(anchor, place, connection)| {
-                Some(anchor) != own && (place.in_world() || connection.is_some_and(&in_play))
+            || self.of(id).any(|known| {
+                Some(known.anchor) != own
+                    && (known.place.in_world() || known.connection.is_some_and(&in_play))
             })
     }
 }

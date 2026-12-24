@@ -8,7 +8,10 @@ use bytes::BytesMut;
 use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
 };
-use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin, HostAnchorRef};
+use mcrs_minecraft_engine_bridge::{
+    BridgeFrames, DimInputs, DisconnectProtocolPlugin, HostAnchorRef, PendingConnections,
+    attach_outbound_queue, run_pending_flush,
+};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
@@ -84,6 +87,9 @@ fn server(host: Option<WorldHost>) -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.add_message::<OutboundPlayerPacket>();
     app.init_resource::<DimInputs>();
+    app.init_resource::<BridgeFrames>();
+    app.init_resource::<PendingConnections>();
+    app.add_observer(attach_outbound_queue);
     app.add_plugins(DisconnectProtocolPlugin);
     if let Some(host) = host {
         app.insert_resource(host);
@@ -107,6 +113,7 @@ struct Client {
 
 impl Client {
     fn received(&mut self, app: &mut App) -> Vec<PacketFrame> {
+        run_pending_flush(app.world_mut());
         if let Some(mut con) = app
             .world_mut()
             .get_mut::<ServerSideConnection>(self.connection)
@@ -613,6 +620,7 @@ fn a_login_held_for_a_save_that_never_comes_ends_after_six_hundred_ticks() {
 
     let mut second = connect(&mut app);
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());
+    run_pending_flush(app.world_mut());
     assert!(last_despawn(&app, dim).is_some());
 
     for _ in 0..600 {
@@ -1091,6 +1099,7 @@ fn add_ban(app: &mut App, uuid: Uuid, name: &str, reason: Option<&str>) {
         reason.map(str::to_owned),
     )));
     app.update();
+    run_pending_flush(app.world_mut());
 }
 
 fn banned() -> Text {
@@ -1178,6 +1187,7 @@ fn ban_exp_001_a_new_ban_does_not_disconnect_a_player_whose_ban_has_expired() {
 fn turn_the_check_on(app: &mut App) {
     app.world_mut().trigger(EditWhitelist::SetEnabled(true));
     app.update();
+    run_pending_flush(app.world_mut());
 }
 
 #[test]
@@ -1233,6 +1243,7 @@ fn wl_enf_002_a_remove_disconnects_with_the_check_on_and_not_with_the_check_off(
 
         app.world_mut().trigger(EditWhitelist::Remove(STEVE));
         app.update();
+        run_pending_flush(app.world_mut());
 
         assert_eq!(connected(&app, &client), stays, "{enabled}");
     }
