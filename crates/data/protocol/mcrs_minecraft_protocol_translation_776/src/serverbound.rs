@@ -42,7 +42,7 @@ pub(crate) fn accept_teleportation(
     let sent = c.session.teleport.get().filter(|sent| sent.id == id);
     c.state.inbound.answer = match sent {
         Some(sent) if !sent.flags.intersects(OF_CLIENT) => {
-            confirm(id, sent.position, sent.look, &mut c.out)?;
+            confirm(id, sent.position, sent.look.limit_pitch(), &mut c.out)?;
             TeleportAnswer::Repeats(id)
         }
         _ => TeleportAnswer::Completes(id),
@@ -62,7 +62,7 @@ pub(crate) fn move_player_pos_rot(
             let (position, look) = match sent {
                 Some(sent) => (
                     sent.flags.select_position(position, sent.position),
-                    sent.flags.select_look(look, sent.look),
+                    sent.flags.select_look(look, sent.look.limit_pitch()),
                 ),
                 None => (position, look),
             };

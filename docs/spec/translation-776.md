@@ -1880,11 +1880,12 @@ medium.
     client tick (`movement-checks.md`, MVC-PKT-010).
 - **Teleport with no relative position and no relative rotation:** the up hop writes the 26.3
   `accept_teleportation` at once, in place of the 26.2 packet. It takes the position and the rotation
-  from the `player_position` packet with the same id. It does not limit the pitch, because the server
-  limits it (MVC-VAN-002).
+  from the `player_position` packet with the same id.
 - **Other teleport:** when `x`, `y`, `z`, the yaw or the pitch is relative, the up hop holds the accept
   until the answer. It then writes the accept. Each relative value comes from the answer. Each absolute
   value comes from the `player_position` packet.
+- **Pitch limit:** the up hop limits an absolute pitch of `player_position` to the range from −90 to
+  90. The client does the same before it answers (`entity-physics.md`, PHY-SRV-010).
 - **Other id:** when the id is not the id of the last `player_position`, the up hop also holds the accept
   until the answer. It then writes the accept with the position and the rotation of the answer. The
   server ignores such an accept (TP-CONFIRM-ACC-010).
@@ -1900,8 +1901,8 @@ medium.
 - **Output:** an accept and its answer give one 26.3 packet. The connection closes after 64 packets with
   no output, so the up hop must not drop both.
 - **End of a held accept:**
-  - The answer never comes: the accept stays held. The next `move_player_*` packet that is not an answer
-    causes a resend (TP-CONFIRM-RES-006). The resend has no relative flag, so its accept does not wait.
+  - The answer never comes: the accept stays held. A `move_player_*` packet that is not an answer
+    causes a resend when more than 20 ticks have passed after the teleport (TP-CONFIRM-RES-006). The resend has no relative flag, so its accept does not wait.
   - An accept with another id comes first: it replaces the held one, and the up hop adds 1 to `dropped`.
   - The game state ends first: the up hop forgets the held accept and the due answer, and adds nothing.
     The ids start again after a new configuration (TP-CONFIRM-ID-001).

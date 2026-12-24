@@ -14,6 +14,14 @@ impl Look {
     pub fn is_finite(self) -> bool {
         self.yaw.is_finite() && self.pitch.is_finite()
     }
+
+    #[must_use]
+    pub fn limit_pitch(self) -> Self {
+        Self {
+            pitch: self.pitch.clamp(-90.0, 90.0),
+            ..self
+        }
+    }
 }
 
 bitflags::bitflags! {
@@ -75,11 +83,7 @@ impl RelativeFlags {
             yaw: kept.yaw + sent.yaw,
             pitch: kept.pitch + sent.pitch,
         };
-        let Look { yaw, pitch } = self.select_look(moved, sent);
-        Look {
-            yaw,
-            pitch: pitch.clamp(-90.0, 90.0),
-        }
+        self.select_look(moved, sent).limit_pitch()
     }
 
     fn select(self, axes: [Self; 3], relative: DVec3, absolute: DVec3) -> DVec3 {
