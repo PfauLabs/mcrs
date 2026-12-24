@@ -240,6 +240,23 @@ fn dynamic_full_blocks() -> Checked<BTreeSet<String>> {
     Ok(dynamic)
 }
 
+#[test]
+fn reg_fld_303_a_jigsaw_with_an_invalid_orientation_reads_as_its_default_state() -> Checked {
+    let resolved = |properties: &str| -> Checked<_> {
+        let state: PaletteState = serde_json::from_str(&format!(
+            r#"{{"id":"minecraft:jigsaw","properties":{properties}}}"#
+        ))?;
+        resolve_palette_state(corpus(), &state).or_fault(format!("{properties} resolves"))
+    };
+    let default = resolved("null")?;
+    assert!(default.orientation.is_some());
+    for properties in [r#"{"orientation":7}"#, r#"{"orientation":"sideways"}"#] {
+        assert_eq!(resolved(properties)?, default, "{properties}");
+    }
+    assert_ne!(resolved(r#"{"orientation":"up_east"}"#)?, default);
+    Ok(())
+}
+
 fn full_blocks_of(names: &[String]) -> Checked<BTreeSet<String>> {
     let mut full = BTreeSet::new();
     for name in names {

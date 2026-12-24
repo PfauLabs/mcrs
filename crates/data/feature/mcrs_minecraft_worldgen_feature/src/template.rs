@@ -86,6 +86,7 @@ impl std::fmt::Display for PaletteState {
 pub struct ResolvedState {
     pub id: VoxelId,
     pub full_block: bool,
+    pub orientation: Option<(Direction, Direction)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -455,12 +456,12 @@ impl Template {
             }
             let mut palette_jigsaws = Vec::new();
             let mut palette_markers = Vec::new();
-            for &(pos, entry, _, nbt) in &ordered {
+            for &(pos, entry, resolved, nbt) in &ordered {
                 if entry.id.as_str() == Block::StructureBlock.as_static_str() {
                     let marker = nbt.map(|nbt| data_marker(id, pos, nbt)).transpose()?;
                     palette_markers.extend(marker.flatten());
                 } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
-                    palette_jigsaws.push(jigsaw_block(id, pos, entry, nbt, resolve)?);
+                    palette_jigsaws.push(jigsaw_block(id, pos, resolved, nbt, resolve)?);
                 }
             }
             frozen.push(
@@ -598,7 +599,7 @@ fn data_marker(
 fn jigsaw_block(
     id: &ResourceLocationBuf,
     pos: [u16; 3],
-    entry: &PaletteState,
+    state: ResolvedState,
     nbt: Option<&NbtCompound>,
     resolve: impl Fn(&PaletteState) -> Option<ResolvedState>,
 ) -> Result<JigsawBlock, TemplateError> {
@@ -610,14 +611,9 @@ fn jigsaw_block(
     let Some(nbt) = nbt else {
         return Err(jigsaw("missing nbt".into()));
     };
-    let (front, top) = entry
-        .properties
-        .as_ref()
-        .and_then(|p| p.get("orientation"))
-        .ok_or_else(|| jigsaw("missing orientation".into()))
-        .and_then(|name| {
-            orientation(name).ok_or_else(|| jigsaw(format!("unknown orientation `{name}`")))
-        })?;
+    let (front, top) = state
+        .orientation
+        .ok_or_else(|| jigsaw("missing orientation".into()))?;
     let joint = match nbt.get_string("joint") {
         Some("rollable") => Joint::Rollable,
         Some("aligned") => Joint::Aligned,
@@ -770,9 +766,14 @@ pub fn resolve_palette_state(
         .flags
         .contains(BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK)
         && !DYNAMIC_SHAPE_BLOCKS.contains(&state.id.as_str());
+    let orientation = blocks
+        .owner(id)
+        .and_then(|block| block.value_of(id, "orientation"))
+        .and_then(|value| orientation(&value.to_text()));
     Some(ResolvedState {
         id: VoxelId(id.number()),
         full_block,
+        orientation,
     })
 }
 
@@ -841,6 +842,9 @@ mod tests {
         Some(ResolvedState {
             id: VoxelId(id as u16),
             full_block: state.id.path().ends_with("_planks"),
+            orientation: properties
+                .and_then(|p| p.get("orientation"))
+                .and_then(|name| orientation(name)),
         })
     }
 
@@ -1175,13 +1179,6 @@ mod tests {
         assert_eq!(
             what(&jigsaw(Some(jigsaw_nbt(&[])), &[])),
             "missing orientation"
-        );
-        assert_eq!(
-            what(&jigsaw(
-                Some(jigsaw_nbt(&[])),
-                &[("orientation", "sideways")]
-            )),
-            "unknown orientation `sideways`"
         );
         assert_eq!(
             what(&jigsaw(
