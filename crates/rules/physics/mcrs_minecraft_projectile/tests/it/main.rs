@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod recorded_flight;
+
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -95,7 +97,11 @@ fn prj_flt_006_the_rotation_follows_the_velocity_by_a_fifth_of_the_turn() {
         (next.yaw - 174.0).abs() < 1.0E-2,
         "across 180 degrees: {next:?}"
     );
-    assert_eq!(turned(&old, DVec3::ZERO), old);
+    let still = turned(&old, DVec3::ZERO);
+    assert!(
+        (still.yaw - 136.0).abs() < 1.0E-2,
+        "the target of no motion is 0: {still:?}"
+    );
 }
 
 #[test]

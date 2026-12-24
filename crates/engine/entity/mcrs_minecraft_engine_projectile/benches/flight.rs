@@ -1,6 +1,5 @@
 use std::time::{Duration, Instant};
 
-use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
@@ -8,9 +7,7 @@ use bevy_ecs::system::{Query, ResMut};
 use bevy_ecs::world::World;
 use criterion::{Criterion, criterion_group, criterion_main};
 use glam::{DQuat, DVec3};
-use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, DimensionPlugins, ENTITY_ID_RANGE_LEN, EntityIdRange,
-};
+use mcrs_minecraft_engine_dimension::{CellEntityIds, ENTITY_ID_RANGE_LEN, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion::{Body, BodyStart};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_physics_fixtures::{FLOOR, TestScene, use_threads};
@@ -59,15 +56,6 @@ fn launch(world: &mut World, arrow: Entity, index: u32, position: DVec3, along: 
     }
 }
 
-fn add_projectiles(app: &mut App) {
-    let mut host = App::new();
-    host.add_plugins(ProjectilePlugin);
-    let overworld = "minecraft:overworld".parse().expect("a valid name");
-    host.world()
-        .resource::<DimensionPlugins>()
-        .build(&overworld, app.main_mut());
-}
-
 struct Volley {
     scene: TestScene,
     arrows: Vec<Entity>,
@@ -81,7 +69,7 @@ impl Volley {
             .add_plugins(EntityMotionReplicationPlugin)
             .init_resource::<Hits>()
             .add_observer(fly_on);
-        add_projectiles(&mut scene.app);
+        scene.add_host_plugin(ProjectilePlugin);
         let mut ids = CellEntityIds::default();
         for index in 0..4 {
             let first = FIRST_ID + index * ENTITY_ID_RANGE_LEN;

@@ -1,0 +1,135 @@
+difficulty peaceful
+gamerule spawn_mobs false
+gamerule advance_time false
+gamerule advance_weather false
+forceload add -32 -32 47 47
+JOIN
+gamemode creative Bot
+tp Bot 8.5 -60 -20.5 0 0
+WAIT 2
+tick freeze
+WAIT 1
+# air: the order of the move, the drag and the gravity, and the rotation
+say CASE arrow-air
+summon arrow 0.5 100 0.5 {Motion:[1.0d,0.5d,0.0d],Tags:["a"]}
+data get entity @e[tag=a,limit=1]
+READ a 4
+kill @e[type=arrow]
+say CASE snowball-air
+summon snowball 0.5 100 0.5 {Motion:[1.0d,0.5d,0.0d],Tags:["a"]}
+READ a 4
+kill @e[type=snowball]
+say CASE arrow-no-gravity
+summon arrow 0.5 100 0.5 {Motion:[1.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 2
+kill @e[type=arrow]
+say CASE arrow-turn
+summon arrow 0.5 100 0.5 {Motion:[1.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 1
+data modify entity @e[tag=a,limit=1] Motion set value [0.0d,0.0d,1.0d]
+READ a 2
+kill @e[type=arrow]
+# water
+fill -4 90 -4 12 100 12 minecraft:water
+say CASE arrow-water
+summon arrow 0.5 95 0.5 {Motion:[1.0d,0.0d,0.0d],Tags:["a"]}
+READ a 3
+kill @e[type=arrow]
+say CASE snowball-water
+summon snowball 0.5 95 0.5 {Motion:[1.0d,0.0d,0.0d],Tags:["a"]}
+READ a 3
+kill @e[type=snowball]
+fill -4 90 -4 12 100 12 minecraft:air
+# a block: the point, the way back, the counters
+setblock 4 100 0 minecraft:stone
+say CASE arrow-block
+summon arrow 0.5 100.5 0.5 {Motion:[2.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 3
+data get entity @e[tag=a,limit=1]
+say CASE arrow-moved
+tp @e[tag=a,limit=1] 2.5 100.5 0.5
+READ a 2
+data get entity @e[tag=a,limit=1]
+kill @e[type=arrow]
+say CASE arrow-lifetime
+summon arrow 0.5 100.5 0.5 {Motion:[2.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 2
+WAIT 1
+data get entity @e[tag=a,limit=1] life
+data get entity @e[tag=a,limit=1] inGround
+tick step 1
+WAIT 1
+data get entity @e[tag=a,limit=1] life
+tick step 1197
+WAIT 70
+data get entity @e[tag=a,limit=1] life
+READ a 3
+say CASE arrow-release
+summon arrow 0.5 100.5 0.5 {Motion:[2.0d,0.0d,0.0d],Tags:["a"]}
+READ a 3
+setblock 4 100 0 minecraft:air
+READ a 3
+data get entity @e[tag=a,limit=1]
+kill @e[type=arrow]
+# a start on the face of a block, away and into
+setblock 4 100 0 minecraft:stone
+say CASE snowball-from-face-away
+summon snowball 4.0 100.5 0.5 {Motion:[-0.5d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 2
+kill @e[type=snowball]
+say CASE arrow-from-face-away
+summon arrow 4.0 100.5 0.5 {Motion:[-0.5d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 2
+kill @e[type=arrow]
+say CASE arrow-inside
+summon arrow 4.5 100.5 0.5 {Motion:[0.5d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 2
+kill @e[type=arrow]
+setblock 4 100 0 minecraft:air
+# damage, push and bounce
+say CASE arrow-damage
+summon pig 5.5 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"]}
+summon arrow 2.5 100.5 0.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 1
+data get entity @e[tag=p,limit=1] Health
+data get entity @e[tag=p,limit=1] Motion
+READ a 1
+kill @e[type=pig]
+kill @e[type=arrow]
+BOUNCE 12
+say CASE two-rejects
+summon pig 4.5 100 0.5 {NoAI:1b,NoGravity:1b,Invulnerable:1b,Tags:["p"]}
+summon pig 6.5 100 0.5 {NoAI:1b,NoGravity:1b,Invulnerable:1b,Tags:["q"]}
+summon arrow 0.5 100.5 0.5 {Motion:[10.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 3
+kill @e[type=pig]
+kill @e[type=arrow]
+# the margin by age: the arrow flies 0.25 beside the box of the pig
+say CASE margin-young
+summon pig 2.5 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"]}
+summon arrow 0.5 100.5 1.2 {Motion:[4.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+READ a 2
+data get entity @e[tag=p,limit=1] Health
+kill @e[type=pig]
+kill @e[type=arrow]
+say CASE margin-old
+summon pig 12.5 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"]}
+summon arrow 0.5 100.5 1.2 {Motion:[1.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 20
+WAIT 2
+data get entity @e[tag=p,limit=1] Health
+kill @e[type=pig]
+kill @e[type=arrow]
+# which types stop an arrow
+TYPE armor_stand
+TYPE interaction{width:1.0f,height:1.0f}
+TYPE item_display{item:{id:"minecraft:stone"}}
+TYPE oak_boat
+TYPE minecart
+TYPE item
+TYPE experience_orb
+TYPE tnt{fuse:4000}
+TYPE end_crystal
+TYPE marker
+TYPE shulker{NoAI:1b}
+tick unfreeze

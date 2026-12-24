@@ -45,6 +45,16 @@ impl Flight {
     pub const MAX_SPEED: f64 = 100.0;
 
     #[must_use]
+    pub fn after_hit(&self, velocity: DVec3, medium: Medium) -> DVec3 {
+        let fall = DVec3::Y * self.gravity;
+        match (self.family, medium) {
+            (ProjectileFamily::Arrow, Medium::Air) => velocity * f64::from(self.air_drag) - fall,
+            (ProjectileFamily::Arrow, Medium::Water) => velocity - fall,
+            (ProjectileFamily::Thrown, _) => velocity,
+        }
+    }
+
+    #[must_use]
     pub fn step(&self, velocity: DVec3, medium: Medium) -> FlightStep {
         let velocity = velocity.clamp_length_max(Self::MAX_SPEED);
         let fall = DVec3::Y * self.gravity;

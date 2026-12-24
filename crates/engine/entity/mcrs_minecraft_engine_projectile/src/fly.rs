@@ -23,13 +23,11 @@ use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_motion_state::{Age, BodyState};
-use mcrs_minecraft_projectile::{
-    MAX_MARGIN, Medium, ProjectileFamily, body_hit, hit_margin, turned,
-};
+use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_projectile::{MAX_MARGIN, ProjectileFamily, body_hit, hit_margin, turned};
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_volume::BlockVolume;
-use smallvec::SmallVec;
+use smallvec::{SmallVec, smallvec};
 
 use crate::hit::{ProjectileOwner, Struck};
 use crate::launch::LaunchedBy;
@@ -95,80 +93,83 @@ pub(crate) fn fly(
     projectiles
         .par_iter_mut()
         .batching_strategy(BatchingStrategy::new().batches_per_thread(BATCHES_PER_THREAD))
-        .for_each(|flying| {
-            let entity = flying.entity;
-            let mut flying = flying;
-            flying.age.advance();
-            let flights_left = flying.projectile.ticks_left;
-            if flights_left > 0 {
-                flying.projectile.ticks_left = flights_left.saturating_sub(1);
-                if let Flew::Moved(hit) = flying.step(&solid, table, &bodies, in_water) {
-                    flown.moved.scope(|list| list.push(entity));
-                    if let Some(hit) = hit {
-                        flown.found.scope(|list| list.push(hit));
-                    }
-                }
-            }
-            if flights_left <= 1 {
-                flown.spent.scope(|list| list.push(entity));
-            }
-        });
+        .for_each(|flying| flying.fly(&solid, table, &bodies, in_water, flown));
 }
 
-enum Flew {
-    Rested,
-    Moved(Option<FoundHit>),
+struct Course {
+    stops: SmallVec<[Stop; 2]>,
+    at_hit: DVec3,
+    turns: bool,
+    redirected: bool,
 }
 
 impl FlyingItem<'_, '_> {
-    fn step<W: CollisionWorld>(
+    fn fly<W: CollisionWorld>(
         mut self,
         world: &W,
         table: &CollisionTable,
         bodies: &Bodies<'_, '_>,
         in_water: impl Fn(&Aabb) -> bool,
-    ) -> Flew {
-        let projectile = &mut *self.projectile;
-        let before = *self.body.state();
-        let from = before.position;
-        let Some(velocity) = projectile.velocity_to_fly(before.velocity) else {
-            return Flew::Rested;
-        };
+        flown: &Flown,
+    ) {
+        self.age.advance();
+        let flights_left = self.projectile.ticks_left;
+        if flights_left > 0 {
+            self.projectile.ticks_left = flights_left.saturating_sub(1);
+            if let Some(course) = self.course(world, table, bodies, in_water) {
+                self.take(course, flown);
+            }
+        }
+        if flights_left <= 1 {
+            flown.spent.scope(|list| list.push(self.entity));
+        }
+    }
+
+    fn course<W: CollisionWorld>(
+        &self,
+        world: &W,
+        table: &CollisionTable,
+        bodies: &Bodies<'_, '_>,
+        in_water: impl Fn(&Aabb) -> bool,
+    ) -> Option<Course> {
+        let projectile = &*self.projectile;
+        let body = self.body.state();
+        let from = body.position;
+        let velocity = projectile.velocity_to_fly(body.velocity)?;
         let redirected = projectile.progress != Progress::Flying || velocity != projectile.velocity;
-        let launcher = projectile.launcher;
-        let medium = if projectile.in_water {
-            Medium::Water
-        } else {
-            Medium::Air
-        };
+        let step = projectile.flight.step(velocity, projectile.medium());
         let family = projectile.flight.family;
-        let step = projectile.flight.step(velocity, medium);
+        if family == ProjectileFamily::Arrow
+            && let Some(PathStop::Block(hit)) = path_stop(world, table, from, from)
+        {
+            let landing = Landing {
+                position: from,
+                velocity: DVec3::ZERO,
+                in_water: projectile.in_water,
+                left_owner: projectile.left_owner,
+            };
+            let stop = Stop {
+                struck: Some(struck_block(&hit, step.displacement)),
+                point: from,
+                landing,
+            };
+            return Some(Course {
+                stops: smallvec![stop],
+                at_hit: step.at_hit,
+                turns: false,
+                redirected,
+            });
+        }
         let to = from + step.displacement;
         let stop = path_stop(world, table, from, to);
         if stop == Some(PathStop::Unloaded(from)) {
-            return Flew::Rested;
+            return None;
         }
         let bounds = |at| Aabb::of_body(at, self.size.width, self.size.height);
-        if family == ProjectileFamily::Arrow && !projectile.left_owner {
-            projectile.left_owner = bodies.is_clear_of(launcher, bounds(from), step.at_hit);
-        }
-        let end = match stop {
-            None => to,
-            Some(PathStop::Block(hit)) => hit.point,
-            Some(PathStop::Unloaded(point)) => point,
-        };
-        let shot = Shot {
-            family,
-            from,
-            displacement: end - from,
-            margin: hit_margin(self.age.get()),
-            safe_owner: launcher
-                .filter(|_| !projectile.left_owner)
-                .map(|launcher| launcher.key),
-            by_player: launcher.is_some_and(|launcher| launcher.player),
-            struck: &projectile.struck,
-        };
-        let left_owner = projectile.left_owner;
+        let launcher = projectile.launcher;
+        let left_owner = projectile.left_owner
+            || (family == ProjectileFamily::Arrow
+                && bodies.is_clear_of(launcher, bounds(from), step.at_hit));
         let land = |position, velocity| Landing {
             position,
             velocity,
@@ -177,16 +178,7 @@ impl FlyingItem<'_, '_> {
                 || (family == ProjectileFamily::Thrown
                     && bodies.is_clear_of(launcher, bounds(position), velocity)),
         };
-        let candidates = bodies.struck(&shot, |a, b| sight_clear(world, table, a, b));
-        let mut stops: SmallVec<[Stop; 2]> = candidates
-            .into_iter()
-            .map(|Candidate { target, point, .. }| Stop {
-                struck: Some(Struck::Entity(target)),
-                point,
-                landing: land(point, DVec3::ZERO),
-            })
-            .collect();
-        stops.push(match stop {
+        let end = match stop {
             None => Stop {
                 struck: None,
                 point: to,
@@ -199,10 +191,8 @@ impl FlyingItem<'_, '_> {
             },
             Some(PathStop::Block(hit)) => {
                 let back = match family {
-                    ProjectileFamily::Arrow if hit.axis.is_some() => {
-                        signs(step.at_hit) * BACK_FROM_BLOCK
-                    }
-                    ProjectileFamily::Arrow | ProjectileFamily::Thrown => DVec3::ZERO,
+                    ProjectileFamily::Arrow => signs(step.at_hit) * BACK_FROM_BLOCK,
+                    ProjectileFamily::Thrown => DVec3::ZERO,
                 };
                 Stop {
                     struck: Some(struck_block(&hit, step.displacement)),
@@ -210,30 +200,64 @@ impl FlyingItem<'_, '_> {
                     landing: land(hit.point - back, DVec3::ZERO),
                 }
             }
+        };
+        let shot = Shot {
+            family,
+            from,
+            displacement: end.point - from,
+            margin: hit_margin(self.age.get()),
+            safe_owner: launcher
+                .filter(|_| !left_owner)
+                .map(|launcher| launcher.key),
+            by_player: launcher.is_some_and(|launcher| launcher.player),
+            struck: &projectile.struck,
+        };
+        let struck = bodies.struck(&shot, |a, b| sight_clear(world, table, a, b));
+        let stops = struck
+            .into_iter()
+            .map(|Candidate { target, point, .. }| Stop {
+                struck: Some(Struck::Entity(target)),
+                point,
+                landing: land(point, DVec3::ZERO),
+            });
+        Some(Course {
+            stops: stops.chain([end]).collect(),
+            at_hit: step.at_hit,
+            turns: true,
+            redirected,
+        })
+    }
+
+    fn take(&mut self, course: Course, flown: &Flown) {
+        let Some(&first) = course.stops.first() else {
+            return;
+        };
+        self.projectile.land(first.landing, first.progress());
+        if course.turns {
+            let next = turned(self.orientation.state(), course.at_hit);
+            *self.orientation.step() = next;
+        }
+        let body = self.body.step();
+        body.position = first.landing.position;
+        body.velocity = first.landing.velocity;
+        self.outcome.kernel.bounced = first.struck.is_some() || course.redirected;
+        flown.moved.scope(|list| list.push(self.entity));
+        if first.struck.is_none() {
+            return;
+        }
+        let owner = self.projectile.launcher.map(|launcher| ProjectileOwner {
+            entity: self.launched_by.map(|by| by.0),
+            key: launcher.key,
+            player: launcher.player,
         });
-        let Some(first) = stops.first().copied() else {
-            return Flew::Rested;
-        };
-        projectile.land(first.landing, first.progress());
-        let next = turned(self.orientation.state(), step.at_hit);
-        *self.orientation.step() = next;
-        *self.body.step() = BodyState {
-            position: first.landing.position,
-            velocity: first.landing.velocity,
-            ..before
-        };
-        self.outcome.kernel.bounced = first.struck.is_some() || redirected;
-        Flew::Moved(first.struck.is_some().then(|| FoundHit {
+        let hit = FoundHit {
             entity: self.entity,
             key: *self.key,
-            owner: launcher.map(|Launcher { key, player }| ProjectileOwner {
-                entity: self.launched_by.map(|by| by.0),
-                key,
-                player,
-            }),
-            velocity: step.at_hit,
-            stops,
-        }))
+            owner,
+            velocity: course.at_hit,
+            stops: course.stops,
+        };
+        flown.found.scope(|list| list.push(hit));
     }
 }
 

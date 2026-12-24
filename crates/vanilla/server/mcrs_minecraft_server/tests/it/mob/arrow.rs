@@ -254,11 +254,16 @@ fn prj_ent_005_an_arrow_bounces_off_a_target_that_rejects_the_hit() {
     let world = field.server.world();
     let turned = world.get::<Orientation>(arrow).unwrap().state().yaw;
     assert!((170.0..=190.0).contains(&turned), "{turned}");
+    let hit = field.position(arrow);
     let _ = field.server.ticks_all(1);
+    let forces = |velocity: DVec3| {
+        velocity * f64::from(Flight::ARROW.air_drag) - DVec3::Y * Flight::ARROW.gravity
+    };
+    let bounced = forces(FORWARD * -0.1);
+    let moved = field.position(arrow) - hit;
+    assert!(moved.abs_diff_eq(bounced, 1.0E-9), "{moved}");
     let velocity = field.velocity(arrow);
-    let bounced = FORWARD * -0.1 * f64::from(Flight::ARROW.air_drag);
-    let expected = bounced - DVec3::Y * Flight::ARROW.gravity;
-    assert!(velocity.abs_diff_eq(expected, 1.0E-9), "{velocity}");
+    assert!(velocity.abs_diff_eq(forces(bounced), 1.0E-9), "{velocity}");
     let _ = field.server.ticks_all(3);
     let position = field.position(arrow);
     assert!(
@@ -294,7 +299,19 @@ fn prj_blk_001_and_002_an_arrow_sticks_in_a_block_until_the_block_changes() {
         BlockStateId::AIR,
         BlockUpdateFlags::all(),
     );
-    let _ = field.server.ticks_all(6);
+    let mut heights = Vec::new();
+    while ground(&mut field).0 == InGround(true) && heights.len() < 5 {
+        let _ = field.server.ticks_all(1);
+        heights.push(field.velocity(arrow).y);
+    }
+    assert_eq!(
+        heights.last(),
+        Some(&0.0),
+        "no flight in the tick of the release"
+    );
+    let _ = field.server.ticks_all(1);
+    assert_eq!(field.velocity(arrow).y, -Flight::ARROW.gravity);
+    let _ = field.server.ticks_all(4);
     let (in_ground, lower) = ground(&mut field);
     assert_eq!(in_ground, InGround(false));
     assert!(lower < height - 0.2, "the arrow falls from rest: {lower}");

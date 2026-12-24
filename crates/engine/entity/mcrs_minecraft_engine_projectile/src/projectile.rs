@@ -1,7 +1,7 @@
 use bevy_ecs::component::Component;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_projectile::Flight;
+use mcrs_minecraft_projectile::{Flight, Medium};
 use smallvec::SmallVec;
 
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -62,7 +62,15 @@ impl Projectile {
         self.launcher = launcher;
     }
 
-    pub(crate) fn velocity_to_fly(&mut self, body: DVec3) -> Option<DVec3> {
+    pub(crate) const fn medium(&self) -> Medium {
+        if self.in_water {
+            Medium::Water
+        } else {
+            Medium::Air
+        }
+    }
+
+    pub(crate) fn velocity_to_fly(&self, body: DVec3) -> Option<DVec3> {
         let written = body != self.velocity && body.is_finite();
         let velocity = match self.progress {
             Progress::Stopped => return None,
@@ -90,6 +98,10 @@ impl Projectile {
         if self.is_stopped() && velocity.is_finite() {
             self.progress = Progress::Resumed(velocity);
         }
+    }
+
+    pub fn deflect(&mut self, velocity: DVec3) {
+        self.resume(self.flight.after_hit(velocity, self.medium()));
     }
 
     pub const fn live_for(&mut self, ticks: u32) {

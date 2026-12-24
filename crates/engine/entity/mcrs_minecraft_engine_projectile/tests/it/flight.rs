@@ -56,15 +56,6 @@ enum OnHit {
     Keep,
 }
 
-fn add_projectiles(app: &mut App) {
-    let mut host = App::new();
-    host.add_plugins(ProjectilePlugin);
-    let overworld = "minecraft:overworld".parse().expect("a valid name");
-    host.world()
-        .resource::<DimensionPlugins>()
-        .build(&overworld, app.main_mut());
-}
-
 fn deny(
     mut check: On<ProjectileHitCheck>,
     spared: Query<(), With<Spared>>,
@@ -142,7 +133,7 @@ impl Range {
             .add_observer(deny)
             .add_observer(claim)
             .add_observer(record);
-        add_projectiles(&mut scene.app);
+        scene.add_host_plugin(ProjectilePlugin);
         let mut ids = CellEntityIds::default();
         ids.add(EntityIdRange::starting_at(4096).expect("a small range"));
         scene.app.insert_resource(ids);
@@ -678,6 +669,32 @@ fn prj_flt_002_and_blk_001_only_an_arrow_moves_back_from_the_face_of_a_block() {
             projectile.resume(DVec3::NEG_X * 0.5);
             assert_eq!(range.hits_after(3), [], "{flight:?} flies back");
         }
+    }
+}
+
+#[test]
+fn prj_blk_001_an_arrow_in_its_own_block_stops_before_it_turns_or_hits() {
+    let wall = BlockPos::new(4, FLOOR, 0);
+    for (x, along) in [(4.5, 1.0), (4.0, -1.0)] {
+        let mut range = Range::new();
+        range
+            .scene
+            .set_block(wall, TestBlocks::new().stone)
+            .unwrap();
+        range.pig(x);
+        range.scene.step();
+        let start = Launch::new(straight(), HEIGHT.with_x(x), DVec3::Z * 0.1);
+        let arrow = range.launch(start, None);
+        range.turn(arrow, DVec3::X * along);
+        let hits = range.hits_after(1);
+        let struck: Vec<Struck> = hits.iter().map(|hit| hit.struck).collect();
+        let block = Struck::Block {
+            block: wall,
+            face: None,
+        };
+        assert_eq!(struck, [block], "from {x}");
+        assert_eq!(range.body(arrow).position, HEIGHT.with_x(x));
+        assert_eq!(range.scene.orientation(arrow).unwrap().yaw, 0.0);
     }
 }
 

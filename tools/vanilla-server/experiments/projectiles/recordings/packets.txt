@@ -1,0 +1,61 @@
+Packets that Bot gets for the entities of the last four cases of players.txt: seconds, packet, body.
+CASE wire arrow
+   41.543 <- add_entity id 32 type arrow
+   41.593 <- set_entity_motion 20b9ca7fff71e6
+   41.593 <- move_entity_pos_rot 20000666080000000c07
+   42.594 <- set_entity_motion 20c9a57ffe741a
+   42.594 <- move_entity_pos_rot 20007360f26500003fe3
+   43.245 <- set_entity_motion 2000
+   43.245 <- entity_position_sync 2000400677c726790e9dc04df99999980000c02500000000000042b3e8a1c28bdcd70000000000
+   43.245 <- set_entity_data 200a0801ff
+   43.590 <- move_entity_pos_rot 20000000000000003fce
+   44.603 <- move_entity_pos_rot 20000000000000003fce
+   45.591 <- move_entity_pos_rot 20000000000000003fce
+   45.643 <- remove_entities 0120
+CASE wire arrow without gravity
+   46.890 <- add_entity id 33 type arrow
+   46.890 <- set_entity_data 21050801ff
+   46.941 <- set_entity_motion 21a9327ffefffe
+   46.941 <- move_entity_pos_rot 2100019a000000000c00
+   46.941 <- set_entity_data 21050801ff
+   47.941 <- set_entity_motion 2171297ffefffe
+   47.941 <- move_entity_pos_rot 21001cd8000000003f00
+   48.943 <- set_entity_motion 21e1217ffefffe
+   48.943 <- move_entity_pos_rot 21001797000000003f00
+   49.944 <- set_entity_motion 21b11b7ffefffe
+   49.944 <- move_entity_pos_rot 2100134c000000003f00
+   50.941 <- set_entity_motion 21a9167ffefffe
+   50.941 <- move_entity_pos_rot 21000fc8000000003f00
+   50.991 <- remove_entities 0121
+CASE wire snowball
+   52.191 <- add_entity id 34 type snowball
+   52.191 <- set_entity_data 2208070183090000ff
+   52.244 <- set_entity_motion 22b9ca7fff771a
+   52.244 <- move_entity_pos_rot 22000656077200000c07
+   52.244 <- set_entity_data 2208070183090000ff
+   52.744 <- set_entity_motion 2251b77fff2306
+   52.744 <- move_entity_pos_rot 22003bfa2d1b00003a14
+   53.240 <- set_entity_motion 22c9a57ffed6fa
+   53.240 <- move_entity_pos_rot 2200363efb5b00003ff9
+   53.742 <- set_entity_motion 22f1957ffe9232
+   53.742 <- move_entity_pos_rot 2200310fce5d00003fe0
+   54.240 <- set_entity_motion 2299877ffe5402
+   54.240 <- move_entity_pos_rot 22002c5da5ac00003fd2
+   54.543 <- entity_event 0000002203
+   54.543 <- remove_entities 0122
+CASE wire arrow in a block
+   56.541 <- add_entity id 35 type arrow
+   56.541 <- set_entity_data 23050801ff
+   56.593 <- set_entity_motion 23d1fa7ffeffff
+   56.593 <- move_entity_pos_rot 23001000000000000c00
+   56.593 <- set_entity_data 23050801ff
+   56.845 <- set_entity_motion 2300
+   56.845 <- move_entity_pos_rot 23004733000000002f00
+   56.845 <- set_entity_data 230a0801ff
+   57.594 <- move_entity_pos_rot 23000000000000002f00
+   58.591 <- move_entity_pos_rot 23000000000000002f00
+   59.592 <- move_entity_pos_rot 23000000000000002f00
+   60.592 <- move_entity_pos_rot 23000000000000002f00
+   61.593 <- move_entity_pos_rot 23000000000000002f00
+   61.644 <- remove_entities 0123
+CASE end

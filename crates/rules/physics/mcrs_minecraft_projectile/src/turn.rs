@@ -19,9 +19,6 @@ pub fn facing(velocity: DVec3) -> OrientationState {
 
 #[must_use]
 pub fn turned(old: &OrientationState, velocity: DVec3) -> OrientationState {
-    if velocity == DVec3::ZERO {
-        return *old;
-    }
     let target = facing(velocity);
     let turn = |old: f32, target: f32| old + TURN_SHARE * wrap_degrees(target - old);
     OrientationState {

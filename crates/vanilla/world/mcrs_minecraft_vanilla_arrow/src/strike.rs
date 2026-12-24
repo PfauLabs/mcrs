@@ -36,7 +36,7 @@ const MAX_AMOUNT: f64 = 2_147_483_647.0;
 const BOUNCE: f64 = -0.1;
 const BOUNCE_TURN: f32 = 170.0;
 const BOUNCE_TURN_SPREAD: f32 = 20.0;
-const KNOCKBACK: f64 = 0.4;
+const KNOCKBACK: f64 = 0.4_f32 as f64;
 const SMALLEST_SPEED_SQUARED: f64 = 1.0E-7;
 
 #[derive(Clone, Copy, Debug)]
@@ -161,7 +161,7 @@ pub(crate) fn settle_strikes(
         if strike.outcome == HitOutcome::Rejected
             && velocity.length_squared() >= SMALLEST_SPEED_SQUARED
         {
-            projectile.resume(velocity);
+            projectile.deflect(velocity);
             let spread = KeyedStream::new(key, targets.clock.0).unit(0) as f32;
             orientation.step().yaw += BOUNCE_TURN + BOUNCE_TURN_SPREAD * spread;
             continue;
