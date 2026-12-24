@@ -423,7 +423,7 @@ fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
     let turns = [PositionFlag::YRot, PositionFlag::XRot]
         .into_iter()
         .collect();
-    copies.send(&teleport(6, destination, [1.0, 0.0], turns));
+    copies.send(&teleport(6, destination, [1.0, 88.0], turns));
     assert_eq!(
         copies.receive(older::ACCEPT_TELEPORTATION, &var(6)),
         Ok(vec![])
@@ -431,7 +431,7 @@ fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
     assert_eq!(
         copies.receive(older::CLIENT_TICK_END, &[]),
         Ok(vec![
-            accepted(6, destination, [31.0, 5.0]),
+            accepted(6, destination, [31.0, 90.0]),
             (native::CLIENT_TICK_END, vec![]),
         ]),
         "a client that sends no answer in the tick of the accept"

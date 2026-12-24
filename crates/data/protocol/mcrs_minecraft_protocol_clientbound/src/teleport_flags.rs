@@ -70,7 +70,7 @@ impl PositionFlags {
         };
         Look {
             yaw: resolve(PositionFlag::YRot, kept.yaw, sent.yaw),
-            pitch: resolve(PositionFlag::XRot, kept.pitch, sent.pitch),
+            pitch: resolve(PositionFlag::XRot, kept.pitch, sent.pitch).clamp(-90.0, 90.0),
         }
     }
 
