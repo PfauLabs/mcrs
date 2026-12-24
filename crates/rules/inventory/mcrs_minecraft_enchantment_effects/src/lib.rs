@@ -1,7 +1,6 @@
 mod attributes;
 mod bake;
 mod item_damage;
-mod slot_match;
 mod table;
 mod value;
 
