@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_text::IntoText;
 
 /// Shows the health of each mob in its name, and halves the damage of each sweep hit.
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub(crate) struct HealthNamesPlugin;
 
 impl Plugin for HealthNamesPlugin {
