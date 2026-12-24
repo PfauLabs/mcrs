@@ -34,11 +34,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_data_value`: A held JSON or NBT value that keeps its format, and the read and write of a type that must hold its input before it can decode
 - `mcrs_minecraft_data_value_derive`: The data_value attribute of mcrs_minecraft_data_value
 
-### dispatch
-
-- `mcrs_minecraft_dispatch`: The buffer of a decoder and the read of an enum that a tag field selects
-- `mcrs_minecraft_dispatch_derive`: The buffered attribute of mcrs_minecraft_dispatch
-
 ### login
 
 - `mcrs_minecraft_login_rsa`: The key exchange of the RSA login form: the secret and challenge encryption and the session server hash

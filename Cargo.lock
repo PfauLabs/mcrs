@@ -6330,26 +6330,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_dispatch"
-version = "0.6.0"
-dependencies = [
- "mcrs_minecraft_dispatch_derive",
- "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_serde",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mcrs_minecraft_dispatch_derive"
-version = "0.6.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.115",
-]
-
-[[package]]
 name = "mcrs_minecraft_edit_box"
 version = "0.6.0"
 dependencies = [

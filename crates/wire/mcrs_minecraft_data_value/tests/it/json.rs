@@ -37,6 +37,32 @@ enum Choice {
     At { x: Option<i32>, z: i32 },
 }
 
+#[derive(Debug, PartialEq, Deserialize)]
+struct File {
+    required: i32,
+    #[serde(default)]
+    list: Vec<i32>,
+    #[serde(default)]
+    map: BTreeMap<String, i32>,
+    #[serde(default)]
+    nested: Vec<Inner>,
+    variant: Option<Variant>,
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Inner {
+    #[serde(default)]
+    weight: i32,
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+enum Variant {
+    Struct {
+        #[serde(default)]
+        add: bool,
+    },
+}
+
 fn read<T: DeserializeOwned + Debug>(text: &str) -> Result<T, String> {
     let streamed = serde_json::from_str::<DataValue>(text).map_err(|error| error.to_string())?;
     streamed
@@ -113,7 +139,9 @@ fn a_held_json_value_reads_by_one_table() {
     ]);
     check(&[
         ("1.0", Ok(1_i32)),
+        ("-0.0", Ok(0)),
         ("1.5", Err("invalid type: floating point")),
+        ("3e9", Err("invalid value")),
     ]);
     check(&[("1.0", Ok(1_u8)), ("-1", Err("invalid value"))]);
     check(&[
@@ -122,4 +150,32 @@ fn a_held_json_value_reads_by_one_table() {
     ]);
     check(&[("9223372036854775808", Err::<i64, _>("invalid value"))]);
     check(&[("1", Ok(1.0_f64)), ("1.5", Ok(1.5))]);
+}
+
+#[test]
+fn a_null_in_a_field_of_a_struct_reads_as_an_absent_field() {
+    let file = |nested, variant| File {
+        required: 1,
+        list: Vec::new(),
+        map: BTreeMap::new(),
+        nested,
+        variant,
+    };
+    check(&[
+        (r#"{"required":1,"list":null}"#, Ok(file(vec![], None))),
+        (r#"{"required":1,"map":null}"#, Ok(file(vec![], None))),
+        (r#"{"required":1,"zzz":null}"#, Ok(file(vec![], None))),
+        (r#"{"required":1,"zzz":[null]}"#, Ok(file(vec![], None))),
+        (
+            r#"{"required":1,"nested":[{"weight":null}]}"#,
+            Ok(file(vec![Inner { weight: 0 }], None)),
+        ),
+        (
+            r#"{"required":1,"variant":{"Struct":{"add":null}}}"#,
+            Ok(file(vec![], Some(Variant::Struct { add: false }))),
+        ),
+        (r#"{"required":null}"#, Err("missing field `required`")),
+        (r#"{"required":1,"list":[null]}"#, Err("list[0]: ")),
+        (r#"{"required":1,"nested":[null]}"#, Err("nested[0]: ")),
+    ]);
 }
