@@ -2,18 +2,23 @@ use std::iter;
 
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::frame::{FrameTransform, TransformSelector, Translated};
-use mcrs_minecraft_protocol::{EncodedBody, EndpointProfile, Packet, write_record};
-use mcrs_minecraft_protocol_translation::{
-    HopStates, PreparedConfiguration, Selector, Transform, TranslationBuffers,
+use mcrs_minecraft_protocol::frame::{FrameTransform, PreparedPart, TransformSelector, Translated};
+use mcrs_minecraft_protocol::{
+    CompressionThreshold, EncodedBody, EndpointProfile, Packet, PacketDecoder, write_record,
 };
-use mcrs_minecraft_protocol_translation_core::{SessionState, put_raw};
+use mcrs_minecraft_protocol_translation::{
+    HopStates, Installed, PreparedConfiguration, PreparedConfigurationBuilder, Selector, Transform,
+    TranslationBuffers,
+};
+use mcrs_minecraft_protocol_translation_core::{SessionState, put_raw, put_record};
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::test_network;
 use mcrs_minecraft_resource::rl;
 
 use crate::capture::{CAPTURE, records_of, split};
 use crate::copies::{CONFIGURATION, LOGIN};
+
+const THRESHOLD: CompressionThreshold = CompressionThreshold(256);
 
 #[derive(Debug, PartialEq)]
 struct Configured {
@@ -51,18 +56,55 @@ fn send(transform: &mut Transform, packets: &[u8]) -> BytesMut {
     records
 }
 
-fn native_records() -> Bytes {
+fn native() -> (Bytes, PreparedConfiguration) {
     let mut records = BytesMut::new();
+    let mut prepared = PreparedConfigurationBuilder::new(THRESHOLD);
     for (_, body) in test_network().registry_data(ClientPacks::Unknown) {
-        write_record(
-            &mut records,
-            &EncodedBody::<ClientboundRegistryData>::new(body),
-        )
-        .unwrap();
+        let packet = EncodedBody::<ClientboundRegistryData>::new(body);
+        write_record(&mut records, &packet).unwrap();
+        prepared.push(&packet).unwrap();
     }
     let tags = EncodedBody::<ClientboundUpdateTags>::new(test_network().tags());
     write_record(&mut records, &tags).unwrap();
-    records.freeze()
+    prepared.push(&tags).unwrap();
+    (records.freeze(), prepared.build())
+}
+
+fn install(
+    prepared: &mut PreparedConfiguration,
+    transform: &mut Transform,
+    threshold: CompressionThreshold,
+) -> Vec<PreparedPart> {
+    loop {
+        match prepared.install(transform, threshold).unwrap() {
+            Installed::Parts(parts) => return parts,
+            Installed::Start(job) => {
+                assert!(matches!(
+                    prepared.install(transform, threshold).unwrap(),
+                    Installed::Running
+                ));
+                prepared.finish(job.run());
+            }
+            Installed::Running => panic!("a finished version still runs"),
+        }
+    }
+}
+
+fn records_in(parts: &[PreparedPart]) -> BytesMut {
+    let mut records = BytesMut::new();
+    for part in parts {
+        match part {
+            PreparedPart::Records(bytes) => records.extend_from_slice(bytes),
+            PreparedPart::Frame { frame, id } => {
+                let mut decoder = PacketDecoder::new();
+                decoder.queue_bytes(BytesMut::from(&frame[..]));
+                let packet = decoder.try_next_packet(THRESHOLD).unwrap().unwrap();
+                assert_eq!(packet.id, *id);
+                put_record(&mut records, packet.id, &packet.body).unwrap();
+            }
+        }
+    }
+    records
 }
 
 fn custom_registry() -> BytesMut {
@@ -105,8 +147,7 @@ fn joining(profile: &'static EndpointProfile) -> Transform {
 
 #[test]
 fn a_prepared_configuration_is_what_each_packet_translates_to() {
-    let native = native_records();
-    let mut prepared = PreparedConfiguration::new(native.clone());
+    let (native, mut prepared) = native();
 
     for profile in older_profiles() {
         let joining = joining(profile);
@@ -114,17 +155,24 @@ fn a_prepared_configuration_is_what_each_packet_translates_to() {
         send(&mut after_a_registry, &custom_registry());
         let mut configured_before = joining.clone();
         send(&mut configured_before, &native);
-        for (join, start) in [
-            ("first", &joining),
-            ("second", &joining),
-            ("after a registry of a plugin", &after_a_registry),
-            ("repeated", &configured_before),
+        let other = CompressionThreshold(-1);
+        for (join, start, threshold) in [
+            ("first", &joining, THRESHOLD),
+            ("second", &joining, THRESHOLD),
+            ("with another threshold", &joining, other),
+            ("after a registry of a plugin", &after_a_registry, THRESHOLD),
+            ("repeated", &configured_before, THRESHOLD),
         ] {
             let mut by_packet = start.clone();
             let records = send(&mut by_packet, &native);
             let expected = configured(by_packet, &records);
             let mut installed = start.clone();
-            let records = prepared.install(&mut installed).unwrap();
+            let parts = install(&mut prepared, &mut installed, threshold);
+            let framed = parts
+                .iter()
+                .any(|part| matches!(part, PreparedPart::Frame { .. }));
+            assert_eq!(framed, matches!(join, "first" | "second"), "{join} join");
+            let records = records_in(&parts);
             assert!(
                 configured(installed, &records) == expected,
                 "{} join of protocol {}",
@@ -137,11 +185,19 @@ fn a_prepared_configuration_is_what_each_packet_translates_to() {
 
 #[test]
 fn two_joins_of_one_version_share_the_prepared_records() {
-    let mut prepared = PreparedConfiguration::new(native_records());
+    let (_, mut prepared) = native();
     for profile in older_profiles() {
         let joining = joining(profile);
-        let [first, second] =
-            [(); 2].map(|()| prepared.install(&mut joining.clone()).unwrap().as_ptr());
+        let [first, second] = [(); 2].map(|()| {
+            install(&mut prepared, &mut joining.clone(), THRESHOLD)
+                .iter()
+                .map(|part| match part {
+                    PreparedPart::Frame { frame: bytes, .. } | PreparedPart::Records(bytes) => {
+                        bytes.as_ptr()
+                    }
+                })
+                .collect::<Vec<_>>()
+        });
         assert_eq!(first, second, "protocol {}", profile.protocol());
     }
 }

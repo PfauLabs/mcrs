@@ -9,6 +9,5 @@ pub use player_state::{ItemUse, PlayerState, SneakingSpeed, SprintSpeed, Walking
 pub use relative_move::DimensionChange;
 pub use relative_move::RelativeRotation;
 pub use relative_move::relative_move;
-pub use teleport::Relative;
 pub use teleport::Teleport;
 pub use teleport::apply_teleport;

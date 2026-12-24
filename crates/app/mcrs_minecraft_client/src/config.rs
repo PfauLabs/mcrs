@@ -64,7 +64,9 @@ const UPLOAD_MB: usize = 4;
 
 #[cfg(not(target_family = "wasm"))]
 fn async_compute_threads() -> usize {
-    (bevy::tasks::available_parallelism() / 2).max(4)
+    bevy::tasks::available_parallelism()
+        .saturating_sub(1)
+        .max(4)
 }
 
 #[cfg(not(target_family = "wasm"))]

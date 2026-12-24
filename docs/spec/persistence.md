@@ -517,7 +517,9 @@ column is written.
 
 A saved column whose status is below `minecraft:full` reads as a missing column. The server does
 not quarantine the region for it. The world can generate the column. The server does not write over
-the saved bytes of that column until the world produces a full column at that position. A region
+the saved bytes of that column until the world produces a full column at that position. In a
+dimension with no world generator, a changed column of air is such a full column
+(SAVE-COLUMN-002). A region
 write that writes other columns of the region keeps the record of that column unchanged.
 
 The game runs a datafixer for a file of an older version. Thus the server writes the world version of this game version
@@ -1094,8 +1096,17 @@ Provenance: `design`. Kind: semantic. Confidence: high. SAVE-CHUNK-001 states th
 
 A column that the server unloads is written when at least one of these is true:
 
-- at least one section came from a dirty column or a region file, or changed since it landed;
-- a scheduled block or fluid tick changed since the column landed.
+- at least one section changed since it landed;
+- some sections came from a dirty column or a region file, and the other sections did not;
+- a scheduled block or fluid tick changed since the last record of the column.
+
+The scheduled ticks of a column changed when one of these is true:
+
+- a tick of the column is active, thus its delay runs;
+- the number of ticks of the column is not the number of ticks in its last record. A tick that ran
+  after a periodic write is such a change, also when it changed no block.
+
+The last record is the record that the column landed from, or a later write of the loaded column.
 
 A column that came back from the data layer unchanged is not written again. The server writes a
 generated column when the world generator answers (SAVE-COLUMN-005) and when its light is done
@@ -1103,15 +1114,30 @@ generated column when the world generator answers (SAVE-COLUMN-005) and when its
 scheduled ticks leave the simulation queues on every cold path, also when the column is not
 written.
 
-A change to a block entity after its section landed marks the section dirty. A block entity that is
-created in the same tick as the section lands does not mark the section, because the section is
-already new. A save-all request writes every loaded column that this server owns, whether or not it
-is marked.
+A block entity that comes, changes or leaves after its section landed marks the section dirty. The
+block entities that land with the section do not mark it. A plugin that changes the biomes, the
+structures or the record of a loaded column marks a section of that column dirty itself.
+
+A save-all request writes each loaded column that this server owns, except a column that came back
+from the data layer unchanged. Such a column obeys all these conditions:
+
+- each section came from a dirty column or a region file;
+- no section changed since it landed;
+- no scheduled block or fluid tick changed since the last record of the column.
+
+A dimension with no world generator uses a column of air for each column with no record. This column
+counts as a column that came back from the data layer unchanged. Thus only a change writes it.
+Reason: a later start with a world generator can then generate it. A column with a status below
+`minecraft:full` reads as a column with no record (SAVE-VERSION-001), so it is also a column of air.
+A change of that column of air replaces the saved bytes of the partial column with a full column. A
+later start with a world generator then does not generate that column. The biome of the column is
+`minecraft:the_void`. When that biome has no id below 256, the biome is the biome with the id 0, and
+the server writes a warning.
 
 Every `6000` host ticks, the dimension writes the loaded columns that have a changed section or
 changed scheduled ticks. The write copies their scheduled ticks and does not take them out of the
 queues, so the world keeps running. It clears the section marks of the columns that it writes. A
-save-all still writes every loaded column and takes the ticks out. It runs only when the dimension
+save-all also writes each loaded generated column. It runs only when the dimension
 stops, at the shutdown or at the close of SAVE-IO-011. Thus this is safe. The command `save-all`
 uses the periodic write, not this save-all (SAVE-IO-006).
 
@@ -1358,9 +1384,9 @@ before the column on disk (SAVE-IO-001). Thus a column that cooled and loads aga
 same run does not read the older region record.
 
 A save-all request is serviced after the heightmaps are updated, at the end of the tick of the
-dimension. It snapshots every loaded column that this server owns, without light. It takes the
-scheduled ticks out of the simulation, sets `last_update` to the current game time, and puts each
-column into the data layer. At the shutdown, the host then sends a flush request to the data layer
+dimension. It snapshots each loaded column that SAVE-COLUMN-002 selects, without light. It copies
+the scheduled ticks, sets `last_update` to the current game time, and puts each column into the
+data layer. At the shutdown, the host then sends a flush request to the data layer
 of every dimension and waits for the answers (SAVE-IO-005). At the close of one dimension, the host
 sends a flush request to that data layer only and does not wait (SAVE-IO-011).
 
@@ -1734,7 +1760,11 @@ structures as the unlit column. Only the light is new. The dirty column follows 
 The light pass runs for an unlit column only when the world loads it or a read gets it. An unlit
 column that nobody loads and nobody reads stays unlit in the data layer.
 
-Results:
+A dimension with no world generator does the light pass, but it does not write the lit column. The
+light at the edge of the saved map comes from columns of air (SAVE-COLUMN-002). After a later start
+with a world generator, that light is wrong.
+
+Results, for a dimension with a world generator:
 
 - A read after the second write gets the lit column and needs no light pass.
 - A column goes through the light pass one time while the data layer keeps its lit column.

@@ -2,7 +2,7 @@ use std::mem;
 use std::vec;
 
 use bevy_ecs::prelude::Resource;
-use mcrs_engine_store::{ChunkVersion, VersionedChunk};
+use mcrs_engine_store::ChunkVersion;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_engine_block_update::BlockChange;
 use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
@@ -14,14 +14,14 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_light::ColumnLight;
 use crate::column_snapshot::ColumnSnapshots;
-use crate::column_store::ColumnOrigin;
-use crate::column_store::{ColumnStoreLink, Delivery, FetchedAnswer};
+use crate::column_store::{ColumnStoreLink, Delivery, NoColumn};
 use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Resource, Default)]
 pub struct ColumnProduction {
     wanted: FxHashMap<ColumnPos, Wanted>,
-    fetching: FxHashMap<ColumnPos, Source>,
+    due: Vec<ColumnPos>,
+    fetching: FxHashMap<ColumnPos, FetchFrom>,
     lit_world: FxHashSet<ColumnPos>,
     light_edits: Vec<ColdLightEdit>,
     light_awaits: Vec<ColumnPos>,
@@ -64,6 +64,20 @@ impl ColumnProduction {
             && self.lit.is_empty()
     }
 
+    pub(crate) fn has_due_work(&self) -> bool {
+        !self.due.is_empty() || !self.fetching.is_empty() || !self.lit.is_empty()
+    }
+
+    pub(crate) fn recheck_loaded(&mut self, column: ColumnPos) {
+        if self.failed.contains(&column) {
+            self.recheck_ring(column);
+        }
+    }
+
+    pub(crate) fn recheck_ring(&mut self, column: ColumnPos) {
+        self.due.extend(column.square(1));
+    }
+
     #[must_use]
     pub fn pending_columns(&self) -> usize {
         self.wanted.len()
@@ -80,6 +94,7 @@ impl ColumnProduction {
 
     pub fn want(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
         self.failed.remove(&column);
+        self.due.push(column);
         self.wanted
             .entry(column)
             .or_insert_with(|| Wanted::new(Delivery::Version, store.last_written(column)))
@@ -87,6 +102,7 @@ impl ColumnProduction {
     }
 
     fn relight(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
+        self.due.push(column);
         self.wanted
             .entry(column)
             .or_insert_with(|| Wanted::new(Delivery::Light, store.last_written(column)));
@@ -101,26 +117,18 @@ impl ColumnProduction {
         if self.fetching.contains_key(&column) {
             return;
         }
-        if store.is_refused(column) {
+        let loaded = is_loaded(loading, column);
+        if store.is_refused(column) || (self.failed.contains(&column) && !loaded) {
             self.drop_wanted(column, store);
             return;
         }
-        let source = if loading.is_some_and(|loading| loading.is_column_loaded(column)) {
-            Source::Dimension
-        } else if self.failed.contains(&column) {
-            self.drop_wanted(column, store);
-            return;
-        } else if store.origin(column) != ColumnOrigin::Generation {
-            store.fetch(column);
-            Source::DataLayer(ChunkVersion::default())
-        } else if store.generates() {
-            store.fetch(column);
-            Source::Generation
+        let from = if loaded {
+            FetchFrom::Dimension
         } else {
-            self.drop_wanted(column, store);
-            return;
+            store.fetch(column);
+            FetchFrom::Store
         };
-        self.fetching.insert(column, source);
+        self.fetching.insert(column, from);
     }
 
     fn drop_wanted(&mut self, column: ColumnPos, store: &mut ColumnStoreLink) {
@@ -136,6 +144,7 @@ impl ColumnProduction {
 
     fn arrive(&mut self, column: ColumnPos, stored: StoredColumn, source: Source, lights: Lights) {
         self.fetching.remove(&column);
+        self.recheck_ring(column);
         if lights == Lights::Yes && self.views.iter().any(|view| view.reaches(column, 1)) {
             for (y, section) in (stored.min_section_y..).zip(&stored.sections) {
                 self.light_edits.push(ColdLightEdit::Load {
@@ -163,10 +172,7 @@ impl ColumnProduction {
     }
 
     pub(crate) fn reads_store(&self, column: ColumnPos) -> bool {
-        matches!(
-            self.fetching.get(&column),
-            Some(Source::DataLayer(_) | Source::Generation)
-        )
+        self.fetching.get(&column) == Some(&FetchFrom::Store)
     }
 
     pub(crate) fn stop_fetching(&mut self, column: ColumnPos) {
@@ -234,7 +240,7 @@ impl ColumnProduction {
         let Some(content) = &wanted.content else {
             return;
         };
-        let loaded = loading.is_some_and(|loading| loading.is_column_loaded(column));
+        let loaded = is_loaded(loading, column);
         let stale = wanted.changed == Changed::Yes
             || store.last_written(column) != wanted.written
             || (loaded && content.source != Source::Dimension);
@@ -244,6 +250,7 @@ impl ColumnProduction {
             wanted.ring_changed = Changed::No;
             wanted.written = store.last_written(column);
             wanted.light = Ask::NotAsked;
+            self.due.push(column);
             return;
         }
         let Some(wanted) = self.wanted.remove(&column) else {
@@ -269,22 +276,10 @@ impl ColumnProduction {
                 }
             }
         }
-        match source {
-            Source::Generation if relit => store.put_lit(
-                column,
-                VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: stored.clone(),
-                },
-            ),
-            Source::DataLayer(version) if relit => store.put_lit(
-                column,
-                VersionedChunk {
-                    version,
-                    chunk: stored.clone(),
-                },
-            ),
-            Source::Generation | Source::DataLayer(_) | Source::Dimension => {}
+        if let Source::DataLayer(version) = source
+            && relit
+        {
+            store.put_lit(column, version, &stored);
         }
         store.view(column, stored, wanted.delivery);
     }
@@ -332,15 +327,11 @@ impl ColumnProduction {
     pub(crate) fn take_store_answers(&mut self, store: &mut ColumnStoreLink, lights: Lights) {
         while let Some(fetched) = store.next_fetched() {
             let column = fetched.column;
-            if self
-                .fetching
-                .get(&column)
-                .is_none_or(|source| *source == Source::Dimension)
-            {
+            if !self.reads_store(column) {
                 continue;
             }
-            match fetched.answer {
-                FetchedAnswer::Stored(chunk) => {
+            match fetched.found {
+                Ok(chunk) => {
                     self.arrive(
                         column,
                         chunk.chunk,
@@ -348,26 +339,15 @@ impl ColumnProduction {
                         lights,
                     );
                 }
-                FetchedAnswer::Generated(chunk) => {
-                    self.arrive(column, chunk, Source::Generation, lights);
+                Err(NoColumn::AskAgain) => {
+                    self.fetching.remove(&column);
+                    self.recheck_ring(column);
                 }
-                FetchedAnswer::Unheld => {
+                Err(NoColumn::Refused) => {
                     self.fetching.remove(&column);
                     self.drop_wanted(column, store);
                     if self.is_viewed(column) {
                         self.failed.insert(column);
-                    }
-                    if self.lit_world.contains(&column) {
-                        continue;
-                    }
-                    for near in column.square(1) {
-                        if self
-                            .wanted
-                            .get(&near)
-                            .is_some_and(|wanted| waits_for_ring(wanted, lights))
-                        {
-                            self.drop_wanted(near, store);
-                        }
                     }
                 }
             }
@@ -385,7 +365,7 @@ impl ColumnProduction {
         pending.extend(
             self.fetching
                 .iter()
-                .filter(|(_, source)| **source == Source::Dimension)
+                .filter(|(_, from)| **from == FetchFrom::Dimension)
                 .map(|(column, _)| *column),
         );
         pending.sort_unstable();
@@ -423,6 +403,7 @@ impl ColumnProduction {
             if wanted.ring_changed == Changed::Yes {
                 wanted.ring_changed = Changed::No;
                 wanted.light = Ask::NotAsked;
+                self.due.push(column);
                 continue;
             }
             self.finish(column, Some(light), loading, store);
@@ -436,20 +417,22 @@ impl ColumnProduction {
         lights: Lights,
         pending: &mut Vec<ColumnPos>,
     ) {
-        pending.extend(self.wanted.keys().copied());
+        mem::swap(&mut self.due, pending);
         pending.sort_unstable();
+        pending.dedup();
         for column in pending.drain(..) {
             let Some(wanted) = self.wanted.get(&column) else {
                 continue;
             };
-            if wanted.content.is_none() {
+            let Some(content) = &wanted.content else {
                 self.fetch(column, loading, store);
                 continue;
-            }
+            };
             if wanted.light != Ask::NotAsked {
                 continue;
             }
-            if !waits_for_ring(wanted, lights) {
+            let keeps_light = content.stored.is_lit() && wanted.delivery == Delivery::Version;
+            if lights == Lights::No || keeps_light {
                 self.finish(column, None, loading, store);
                 continue;
             }
@@ -468,13 +451,8 @@ impl ColumnProduction {
     }
 }
 
-fn waits_for_ring(wanted: &Wanted, lights: Lights) -> bool {
-    wanted.light == Ask::NotAsked
-        && lights == Lights::Yes
-        && wanted
-            .content
-            .as_ref()
-            .is_some_and(|content| !content.stored.is_lit() || wanted.delivery != Delivery::Version)
+pub(crate) fn is_loaded(loading: Option<&ColumnLoading>, column: ColumnPos) -> bool {
+    loading.is_some_and(|loading| loading.is_column_loaded(column))
 }
 
 fn check_left_columns(
@@ -592,10 +570,15 @@ struct Content {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FetchFrom {
+    Dimension,
+    Store,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
     Dimension,
     DataLayer(ChunkVersion),
-    Generation,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -626,6 +609,7 @@ impl Wanted {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stored_columns_landing::tests::empty_chunk;
 
     fn brute_force(old: &[ChunkTrackingView], new: &[ChunkTrackingView]) -> Vec<ColumnPos> {
         let mut columns = Vec::new();
@@ -652,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dimension_without_generation_drops_a_column_outside_its_loaded_area() {
+    fn a_dimension_without_generation_reads_a_column_outside_its_loaded_area() {
         let column = ColumnPos::new(40, 0);
         let mut store = ColumnStoreLink::default();
         let mut production = ColumnProduction::default();
@@ -663,11 +647,18 @@ mod tests {
         let loading = ColumnLoading::bounded(0..=0);
         production.move_wanted(Some(&loading), &mut store, Lights::No, &mut pending);
 
+        assert!(production.reads_store(column));
+        let mut sent = Vec::new();
+        store.take_sent(&mut sent);
         assert!(
-            production.is_idle(),
-            "a column that nothing can produce leaves no production work"
+            matches!(sent.as_slice(), [crate::column_store::ColumnStoreInput::Get { key }] if *key == column)
         );
-        assert!(store.is_idle(), "the store gets no read for it");
+
+        store.take_read(column);
+        store.push_fetched(column, Err(NoColumn::Refused));
+        production.take_store_answers(&mut store, Lights::No);
+        assert!(production.is_idle(), "a missing column leaves no work");
+        assert_eq!(production.take_dropped().as_slice(), [column]);
     }
 
     #[derive(Clone, Copy, Debug)]
@@ -681,7 +672,6 @@ mod tests {
     fn a_generated_column_that_loads_before_its_light_is_never_put_or_sent_from_the_generated_copy()
     {
         use crate::column_light::ColumnLight;
-        use crate::stored_columns_landing::tests::empty_column;
         use mcrs_engine_store::StoreInput;
 
         let column = ColumnPos::new(0, 0);
@@ -699,11 +689,11 @@ mod tests {
             let mut loading = ColumnLoading::bounded(0..=0);
             let mut pending = Vec::new();
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
-            store.push_fetched(column, FetchedAnswer::Generated(empty_column()));
+            store.push_fetched(column, Ok(empty_chunk()));
             production.take_store_answers(&mut store, Lights::Yes);
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
             for near in column.square(1).filter(|near| *near != column) {
-                store.push_fetched(near, FetchedAnswer::Generated(empty_column()));
+                store.push_fetched(near, Ok(empty_chunk()));
             }
             production.take_store_answers(&mut store, Lights::Yes);
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);

@@ -1,7 +1,7 @@
 [env]
 BEVY_ASSET_ROOT = { value = ".", relative = true }
 MCRS_WORKSPACE_ROOT = { value = ".", relative = true }
-MCRS_LINT_TICK_SCHEDULES = "TickDimensions,OutboundFlush,PreGamePass"
+MCRS_LINT_TICK_SCHEDULES = "TickDimensions,OutboundFlush,PreGamePass,ColumnLanding"
 
 [target.wasm32-unknown-unknown]
 rustflags = ['--cfg', 'getrandom_backend="wasm_js"', '--cfg', 'web_sys_unstable_apis', '-Zcodegen-backend=llvm']
@@ -9,14 +9,14 @@ rustflags = ['--cfg', 'getrandom_backend="wasm_js"', '--cfg', 'web_sys_unstable_
 [target.wasm32v1-none]
 rustflags = ['-Zcodegen-backend=llvm']
 
-[target.aarch64-apple-darwin]
-rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
-
 [target.x86_64-unknown-linux-gnu]
-rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
+rustflags = ["-C", "target-cpu=x86-64-v3", "-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
 
 [target.x86_64-pc-windows-msvc]
-rustflags = ['-Zcodegen-backend=llvm']
+rustflags = ["-C", "target-cpu=x86-64-v3", "-Zcodegen-backend=llvm"]
+
+[target.aarch64-apple-darwin]
+rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
 
 [unstable]
 codegen-backend = true

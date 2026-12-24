@@ -8,14 +8,8 @@ const TEXTURE_SUFFIX: &str = ".png";
 
 #[derive(Clone, Copy)]
 pub enum StitchRequest {
-    Sprite {
-        region: &'static str,
-    },
-    Background {
-        texture: ResourceLocation<'static>,
-        region: &'static str,
-        extent: UVec2,
-    },
+    Sprite { region: &'static str },
+    Background { region: &'static str, extent: UVec2 },
 }
 
 impl StitchRequest {
@@ -27,16 +21,23 @@ impl StitchRequest {
 
     pub fn background(texture: ResourceLocation<'static>, extent: UVec2) -> Option<Self> {
         let region = background_region(texture)?;
-        Some(Self::Background {
-            texture,
-            region,
-            extent,
-        })
+        Some(Self::Background { region, extent })
     }
 
     pub const fn region(self) -> &'static str {
         match self {
             Self::Sprite { region } | Self::Background { region, .. } => region,
+        }
+    }
+
+    pub fn texture_path(self) -> String {
+        match self {
+            Self::Sprite { region } => {
+                format!("{NAMESPACE}/{TEXTURE_FOLDER}sprites/{region}{TEXTURE_SUFFIX}")
+            }
+            Self::Background { region, .. } => {
+                format!("{NAMESPACE}/{TEXTURE_FOLDER}{region}{TEXTURE_SUFFIX}")
+            }
         }
     }
 }
@@ -82,6 +83,14 @@ impl Extend<StitchRequest> for StitchRequests {
     fn extend<T: IntoIterator<Item = StitchRequest>>(&mut self, requests: T) {
         for request in requests {
             self.insert(request);
+        }
+    }
+}
+
+impl Extend<&'static str> for StitchRequests {
+    fn extend<T: IntoIterator<Item = &'static str>>(&mut self, sprites: T) {
+        for region in sprites {
+            self.insert(StitchRequest::Sprite { region });
         }
     }
 }

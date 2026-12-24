@@ -1,7 +1,7 @@
 use std::mem;
 use std::num::NonZeroUsize;
 
-use bevy_app::{App, FixedFirst, FixedPostUpdate, FixedUpdate, Plugin, SubApp};
+use bevy_app::{App, FixedFirst, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Query, With};
@@ -19,7 +19,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{
     BlockBroken, BlockDrops, BlockPlaceRequest, BlockPlaced, BlockSetRequest, BlockWriteOutcome,
-    DroppingBlock, ItemDropped, NoBlockLoot, RequestKind, VoxelUpdateSet, WriteAnswerSet, WriteIds,
+    DroppingBlock, ItemDropped, NoBlockLoot, RequestKind, WriteAnswerSet, WriteIds,
 };
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
@@ -57,7 +57,7 @@ use crate::random_tick_speed::RandomTickSpeed;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
-use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks, StoredColumnLandSet};
+use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks};
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
@@ -180,6 +180,7 @@ where
                 drop_broken_blocks::<D>.run_if(on_message::<BlockBroken>),
                 run_block_simulation::<B, D>
                     .run_if(resource_exists::<Blocks>.and_then(resource_exists::<BlockRules<B>>)),
+                remove_replaced_block_entities.run_if(on_message::<BlockPlaced>),
             )
                 .chain()
                 .in_set(BlockSimulationSet),
@@ -188,15 +189,8 @@ where
             FixedUpdate,
             BlockSimulationSet
                 .in_set(TickSet::WorldWrite)
-                .after(StoredColumnLandSet)
                 .before(DamageSet::Collect)
                 .before(ColumnSaveSet),
-        );
-        app.add_systems(
-            FixedPostUpdate,
-            remove_replaced_block_entities
-                .in_set(VoxelUpdateSet::NetworkSync)
-                .run_if(on_message::<BlockPlaced>),
         );
     }
 }

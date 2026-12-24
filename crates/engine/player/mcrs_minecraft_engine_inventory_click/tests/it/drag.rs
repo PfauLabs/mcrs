@@ -4,6 +4,7 @@ use bevy_ecs::system::RunSystemOnce;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
+use mcrs_minecraft_engine_inventory_click::MenuClick;
 use mcrs_minecraft_engine_inventory_click::MenuClickError;
 use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_inventory_click::MenuClicker;
@@ -66,6 +67,14 @@ struct Fixture {
     app: App,
     viewer: Entity,
     clicker: MenuClicker,
+    id: RequestId,
+}
+
+pub(crate) fn request(planned: MenuClick<'_>, id: RequestId) -> Request {
+    match planned {
+        MenuClick::Operations(operations) => operations.request(id),
+        MenuClick::Press(pressed) => panic!("a menu without buttons: {pressed:?}"),
+    }
 }
 
 fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
@@ -98,12 +107,12 @@ fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
             holder: cursor,
             index: 0,
         },
-        request: RequestId { source, serial: 1 },
     };
     Fixture {
         app,
         viewer,
         clicker,
+        id: RequestId { source, serial: 1 },
     }
 }
 
@@ -113,19 +122,22 @@ fn two_drag_clicks_in_one_system_see_each_other() {
         mut app,
         viewer,
         clicker,
+        id,
     } = open_inventory(8, &[]);
 
     let ends = app
         .world_mut()
         .run_system_once(move |mut clicks: MenuClicks| {
-            let clicks = [
+            [
                 drag(0, Clicked::Outside),
                 drag(1, Clicked::Entry(36)),
                 drag(1, Clicked::Entry(37)),
                 drag(2, Clicked::Outside),
             ]
-            .map(|click| clicks.plan(viewer, click, clicker, None).unwrap());
-            clicks.map(|request| request.ops().count())
+            .map(|click| {
+                let planned = clicks.plan(viewer, click, clicker, None).unwrap();
+                request(planned, id).ops().count()
+            })
         })
         .unwrap();
 
@@ -148,6 +160,7 @@ fn a_click_uses_only_the_shown_entries() {
         mut app,
         viewer,
         clicker,
+        id,
     } = open_inventory(6, &[(9, 63), (0, 5)]);
 
     let hidden = Err(MenuClickError::Click(ClickError::NoSuchEntry));
@@ -157,7 +170,7 @@ fn a_click_uses_only_the_shown_entries() {
             let mut plan = |click, shown| {
                 clicks
                     .plan(viewer, click, clicker, shown)
-                    .map(|request| split_ops(&request))
+                    .map(|planned| split_ops(&request(planned, id)))
             };
             let hotbar = Some(36..45);
             let on = |kind, entry| Click {

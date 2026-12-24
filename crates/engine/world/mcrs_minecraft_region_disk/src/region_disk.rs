@@ -1557,6 +1557,72 @@ mod tests {
         assert!(disk.read(ColumnPos::new(0, 0)).unwrap().chunk().is_none());
         assert!(!dir.join("quarantine").exists());
     }
+
+    #[test]
+    fn a_region_read_as_absent_finds_a_column_written_to_it_later() {
+        let dir = temp_dir("absent_then_written");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut disk = disk_with_quarantine(&dir);
+        let key = ColumnPos::new(3, 4);
+        assert!(disk.read(key).unwrap().chunk().is_none());
+        let others =
+            (1..=i32::try_from(OPEN_REGIONS).unwrap()).map(|region| ColumnPos::new(32 * region, 0));
+        for written in std::iter::once(key).chain(others) {
+            write(
+                &mut disk,
+                written,
+                VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk: column(Block::Stone, biome(), ChunkStatus::Full),
+                },
+            )
+            .unwrap();
+        }
+        assert!(
+            disk.read(key).unwrap().chunk().is_some(),
+            "a region that the disk created is present after its handle closes"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_region_file_that_appears_after_a_missing_read_keeps_its_columns() {
+        let dir = temp_dir("appears_later");
+        let _ = std::fs::remove_dir_all(&dir);
+        let [read_first, saved, written] = [0, 1, 2].map(|x| ColumnPos::new(x, 0));
+        for (name, reads_again) in [("read and write", false), ("two reads", true)] {
+            let mut disk = disk_with_quarantine(&dir);
+            assert!(disk.read(read_first).unwrap().chunk().is_none(), "{name}");
+            write(
+                &mut disk_with_quarantine(&dir),
+                saved,
+                versioned(Block::Dirt, ChunkStatus::Full),
+            )
+            .unwrap();
+            if reads_again {
+                assert!(disk.read(saved).unwrap().chunk().is_some(), "{name}");
+            }
+            write(
+                &mut disk,
+                written,
+                versioned(Block::Stone, ChunkStatus::Full),
+            )
+            .unwrap();
+            for key in [saved, written] {
+                assert!(
+                    disk_with_quarantine(&dir)
+                        .read(key)
+                        .unwrap()
+                        .chunk()
+                        .is_some(),
+                    "{name}: the column {key:?} is lost"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
     fn quarantine_copies_an_external_column_beside_its_region() {
         let dir = temp_dir("quarantine_external");
         let _ = std::fs::remove_dir_all(&dir);

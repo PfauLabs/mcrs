@@ -68,8 +68,9 @@ packet.
 
 ## 2. Identifiers
 
-**TP-CONFIRM-ID-001** (`black_box_confirmed`, semantic). On each connection, the first teleport has
-the `teleport_id` 1.
+**TP-CONFIRM-ID-001** (`black_box_confirmed` for the first `login` packet of a connection,
+`source_suggested` for a later one, semantic). The first teleport after each `login` packet has the
+`teleport_id` 1. Thus the ids start again after a new configuration.
 
 **TP-CONFIRM-ID-002** (`black_box_confirmed`, semantic). Each later teleport has the `teleport_id`
 of the previous teleport plus 1. A resend and a correction obey this rule too.
@@ -96,8 +97,8 @@ server uses that position. TP-CONFIRM-ACC-009 states the two steps of this chang
 
 **TP-CONFIRM-ACC-004** (`black_box_confirmed`, semantic). The movement checks apply to the position
 in an accept. In an experiment, the accept names a position 1000 blocks away. The player stays
-at the position of the teleport, and the server sends a correction. Section 5 gives the limit as
-unresolved.
+at the position of the teleport, and the server sends a correction. MVC-VAN-008 and
+MVC-VAN-010 in `movement-checks.md` give the limits.
 
 **TP-CONFIRM-ACC-007** (`black_box_confirmed`, semantic). A correction is a pending teleport. Until
 an accept confirms it, the server does not apply a move. An accept with its id confirms it.
@@ -114,8 +115,11 @@ teleport has two effects, in this order:
 
 The checks of a move apply to step 2 (TP-CONFIRM-ACC-004). Thus an accept 5 blocks away passes,
 and an accept 1000 blocks away fails. The yaw and the pitch of the accept set the rotation of the
-player, as in a move. A server without the checks of `movement-checks.md` uses this rule. A server
-with these checks uses MVC-LAT-008 in place of step 2 (deviation D8 of that document).
+player, as in a move. The accept is not a position packet for MVC-VAN-003. Thus a position packet
+in the same client tick does not disconnect the client.
+
+A server without the checks of `movement-checks.md` uses this rule. A server with these checks uses
+MVC-LAT-008 in place of step 2 (deviation D8 of that document).
 
 ### 3.2 An accept when no teleport is pending
 
@@ -129,7 +133,7 @@ This rule rests on one observation.
 
 **TP-CONFIRM-ACC-010** (`source_suggested`, semantic). Only an accept with the newest id has an
 effect. An accept with any other id, also the id of an older teleport, changes nothing and does not
-disconnect the client, whether a teleport is pending or not. This closes U6.
+disconnect the client, whether a teleport is pending or not.
 
 **TP-CONFIRM-ACC-011** (`source_suggested`, semantic). When an accept has the newest id while a
 teleport is pending, and its `x`, `y` or `z` is NaN, or its `yaw` or `pitch` is NaN or infinite, the
@@ -150,8 +154,8 @@ server applies the next move.
 ### 3.4 Resend
 
 **TP-CONFIRM-RES-001** (`black_box_confirmed`, semantic). The server does not send a resend on a
-timer. Without a move, the server does not send a resend. Section 5 gives the other move packets as
-unresolved. A correction is not a resend (TP-CONFIRM-ACC-004). In an experiment, a client that sends
+timer. Without a move, the server does not send a resend. TP-CONFIRM-RES-006 lists the move packets.
+A correction is not a resend (TP-CONFIRM-ACC-004). In an experiment, a client that sends
 no move for 25 seconds gets no resend. In an experiment, a confirmed connection with a new pending
 teleport gets no resend for 10 seconds.
 
@@ -161,14 +165,14 @@ In an experiment, the first move after a wait causes a resend at once.
 
 **TP-CONFIRM-RES-003** (`black_box_confirmed`, semantic). While moves continue to arrive, the
 interval between resends is about 20 ticks. A client that sends a move each 50 ms gets one resend
-each 1.05 seconds. Section 5 gives the exact number of ticks as unresolved.
+each 1.05 seconds. TP-CONFIRM-RES-006 gives the exact number of ticks.
 
 **TP-CONFIRM-RES-004** (`black_box_confirmed`, semantic). A resend holds the position of the pending
 teleport, not the position of the move.
 
 **TP-CONFIRM-RES-005** (`black_box_confirmed`, semantic). The server does not disconnect a client
-because it does not confirm a teleport. Experiments show this for 25 and 12 seconds. A
-longer time is unresolved.
+because it does not confirm a teleport. Experiments show this for 25 and 12 seconds. The
+reference has no time limit (`source_suggested`).
 
 **TP-CONFIRM-RES-006** (`source_suggested`, semantic). The server counts the ticks of each
 connection. It keeps the tick at which it sent the last teleport, also a resend or a correction.

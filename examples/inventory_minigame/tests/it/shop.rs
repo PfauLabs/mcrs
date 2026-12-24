@@ -1,5 +1,6 @@
 use bevy_app::App;
 use bevy_ecs::system::RunSystemOnce;
+use mcrs_minecraft_container_click::EntryPress;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_inventory_menu::EntryPressed;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
@@ -42,7 +43,7 @@ fn pressing_the_offer_in_the_shop_gives_the_player_the_offered_stack() {
         viewer: player,
         menu,
         entry: 13,
-        button: 0,
+        press: EntryPress::Primary,
     });
     app.update();
 

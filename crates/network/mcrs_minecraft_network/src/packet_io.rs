@@ -19,11 +19,11 @@ use crate::{Instant, ReceivedPacket, Traffic, TrafficMeter};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_key_exchange::StreamKeyPair;
-use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
+use mcrs_minecraft_move_validate::{MoveGuard, Verdict};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
-    PacketLife, TransformFault, Translated,
+    PacketLife, PreparedPart, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -409,20 +409,14 @@ impl<S> WritePacket for PacketIo<S> {
 pub(crate) fn decode_body<'a, P: Decode<'a> + Packet>(
     body: &'a [u8],
 ) -> mcrs_minecraft_protocol::Result<P> {
-    decode_whole(body, P::NAME)
+    decode_named(body, P::NAME)
 }
 
-pub(crate) fn decode_whole<'a, T: Decode<'a>>(
+pub(crate) fn decode_named<'a, T: Decode<'a>>(
     body: &'a [u8],
     packet: &'static str,
 ) -> mcrs_minecraft_protocol::Result<T> {
-    let mut rest = body;
-    T::decode(&mut rest)
-        .and_then(|value| match rest.len() {
-            0 => Ok(value),
-            left => Err(mcrs_minecraft_protocol::ErrorKind::TrailingBytes(left).into()),
-        })
-        .with_context(|| format!("reading {packet}"))
+    mcrs_minecraft_protocol::wire::decode_whole(body).with_context(|| format!("reading {packet}"))
 }
 
 struct FrameReader<T> {
@@ -595,7 +589,7 @@ struct InboundState {
     compression: CompressionThreshold,
     compression_after: Option<(i32, CompressionThreshold)>,
     client_state: Option<ConnectionState>,
-    checks_moves: bool,
+    move_guard: MoveGuard,
     cipher: Option<StreamDecryptor>,
     cipher_after: Option<(i32, StreamKey)>,
     hold_after: Option<i32>,
@@ -608,7 +602,7 @@ impl InboundState {
             compression,
             compression_after: None,
             client_state,
-            checks_moves: false,
+            move_guard: MoveGuard::default(),
             cipher: None,
             cipher_after: None,
             hold_after: None,
@@ -647,7 +641,6 @@ impl InboundState {
                 packet_id,
                 threshold,
             } => self.compression_after = Some((packet_id, threshold)),
-            InboundSwitch::CheckPlay => self.checks_moves = true,
             InboundSwitch::Cipher(key) => self.start_cipher(&key, raw),
             InboundSwitch::Resume(cipher) => self.cipher = Some(*cipher),
             InboundSwitch::CipherAfter { packet_id, key } => {
@@ -678,11 +671,14 @@ impl InboundState {
     }
 
     fn judge(&mut self, frame_id: i32, body: &[u8]) -> Option<Verdict> {
-        let checked = self.checks_moves && self.client_state == Some(ConnectionState::Game);
-        let verdict = checked.then(|| check_serverbound(frame_id, body));
+        let verdict = (self.client_state == Some(ConnectionState::Game))
+            .then(|| self.move_guard.check(frame_id, body));
         self.client_state = self
             .client_state
             .map(|state| client_state_after(state, frame_id));
+        if self.client_state != Some(ConnectionState::Game) {
+            self.move_guard = MoveGuard::default();
+        }
         verdict
     }
 
@@ -972,7 +968,6 @@ enum InboundSwitch {
         packet_id: i32,
         threshold: CompressionThreshold,
     },
-    CheckPlay,
     Cipher(StreamKey),
     Resume(Box<StreamDecryptor>),
     CipherAfter {
@@ -1190,12 +1185,6 @@ impl<T: FrameTransform> RawConnection<T> {
         }
     }
 
-    pub fn check_play_moves(&mut self) {
-        if let Some(switches) = &self.play_switch {
-            let _ = switches.send(InboundSwitch::CheckPlay);
-        }
-    }
-
     pub fn login_acknowledged(&mut self) {
         if self.client_phase == WirePhase::Acknowledgement {
             self.client_phase = WirePhase::Configuration;
@@ -1330,8 +1319,11 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn append_prepared(
         &mut self,
-        prepare: impl FnOnce(&mut T) -> Result<Bytes, TransformFault>,
-    ) -> Result<(), SendError> {
+        prepare: impl FnOnce(
+            &mut T,
+            CompressionThreshold,
+        ) -> Result<Option<Vec<PreparedPart>>, TransformFault>,
+    ) -> Result<bool, SendError> {
         self.open()?;
         let appended = self.queue.append_prepared(prepare);
         self.forward_inbound_fact();
@@ -2293,7 +2285,6 @@ mod tests {
         runtime.block_on(async {
             let (mut connection, mut peer) = loopback(v26_3()).await;
             connection.finish_login(steve(), Uuid::nil());
-            connection.check_play_moves();
             let wire = [
                 frame(ServerboundLoginAcknowledged::ID, &[]),
                 frame(move_player_pos, &not_finite),
@@ -2313,8 +2304,7 @@ mod tests {
                 mcrs_minecraft_move_validate::Disconnect::InvalidPlayerMovement,
             ));
             assert_eq!(verdicts[..4], [None, None, None, refused]);
-            assert!(matches!(verdicts[4], Some(Verdict::Pass(_))));
-            assert_eq!(verdicts[5], None);
+            assert_eq!(verdicts[4..], [Some(Verdict::Forward), None]);
         });
     }
 }

@@ -39,7 +39,6 @@ use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
-use mcrs_minecraft_engine_section::BlockEntity;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -54,6 +53,7 @@ use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection::drain_queue;
 use crate::support::{chats, player_display_name};
+use crate::world::world_server::place_block_entity;
 use mcrs_minecraft_engine_bridge::{
     BridgeFrames, OutboundFlush, OutboundQueue, PendingConnections, QueuedPacket,
     SessionConnection, bridge_outbound,
@@ -215,25 +215,6 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
         ColumnPos::new(column_x, column_z),
         ColumnSlot { entity: column },
     );
-}
-
-fn place_block_entity(server: &mut PlayServer, entry: GeneratedBlockEntity) {
-    use mcrs_minecraft_engine_section::{BlockEntityPos, ColumnSections, InSection, SectionLookup};
-    let pos = entry.position();
-    let world = server.world();
-    let section = world
-        .query::<&ColumnSections>()
-        .single(world)
-        .map(|column| column.lookup(pos.y >> 4))
-        .unwrap();
-    let SectionLookup::Loaded(section) = section else {
-        panic!("the section of {pos:?} is loaded");
-    };
-    world.spawn((
-        BlockEntityPos(mcrs_voxel::BlockPos::new(pos.x, pos.y, pos.z)),
-        InSection(section),
-        BlockEntity(entry),
-    ));
 }
 
 pub(crate) fn sent_tree(packets: &[PacketPayload]) -> ClientboundCommands<'_> {
@@ -853,7 +834,7 @@ fn predicates_see_the_rain(server: &mut PlayServer, op: Entity) {
 
 fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
     place_block_entity(
-        server,
+        server.world(),
         GeneratedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),
@@ -861,7 +842,7 @@ fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
         ),
     );
     place_block_entity(
-        server,
+        server.world(),
         GeneratedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
             x: 9,
             y: 63,
@@ -1522,7 +1503,7 @@ fn a_forked_chain_keeps_its_fork(server: &mut PlayServer, op: Entity) {
 }
 
 fn execute_in_moves_the_source_player(server: &mut PlayServer, op: Entity) {
-    use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
+    use mcrs_minecraft_core::RelativeFlags;
     let overworld = server.dim;
     let nether = host_app::label_of(&server.app, "minecraft:the_nether");
 
@@ -1544,11 +1525,7 @@ fn execute_in_moves_the_source_player(server: &mut PlayServer, op: Entity) {
             _ => None,
         })
         .collect();
-    assert_eq!(
-        flags,
-        [PositionFlags::from_iter([F::XRot, F::YRot])],
-        "the position is absolute"
-    );
+    assert_eq!(flags, [RelativeFlags::ROTATION], "the position is absolute");
     assert_eq!(
         chats(&packets),
         [moved_to(
@@ -1846,7 +1823,7 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
     let (op, _) = server.join(OPERATOR, "Op");
     load_stone_column(&mut server);
     place_block_entity(
-        &mut server,
+        server.world(),
         GeneratedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),

@@ -155,31 +155,44 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 
 ### The prepared configuration
 
-`PreparedConfiguration` of the top crate holds the native records of the registries and the tags, and
-their translation for each version. It takes the native records as bytes, so the crate does not depend
+`PreparedConfiguration` of the top crate holds the native packets of the registries and the tags, and
+their translation for each version. It holds them as finished frames for the compression threshold of
+the server, so a join compresses none of them. It takes encoded packets, so the crate does not depend
 on the registries.
 
 `ConfigurationStatePlugin` owns the resource `RegistryRecords`. It makes the resource from
 `CurrentRegistries` when the plugin finishes. The plugin that loads the registries must finish before it.
 If the registries are absent at that moment, the server stops before the first tick.
 
-It frames each native packet with the compression threshold of the server, as the writer task does. If a
-packet does not fit in a frame, the server stops before the first tick, so it writes no world. The check
-does not cover the packets of an older version. A connection whose translated packet does not fit is closed.
+It frames each native packet when the plugin finishes. If a packet does not fit in a frame, the server
+stops before the first tick, so it writes no world. The check does not cover the packets of an older
+version. If a translated packet does not fit, the entry keeps it as a record. The writer then closes each
+client of that version with the cause `OverBudget`.
 
 1. The native records have two forms: with all data, and with the entries of the known packs by
    reference. The answer of the client to the known packs selects the form. The first hop empties the
    answer of a translated client. So a translated client gets all data, which the translation reads.
 2. The entry of an older version comes from stage 1 of the transform. A copy of the
-   first session that joins translates each native packet, so the settings of the server apply. This
-   translation runs in the tick of the first join of that version. The entry keeps the records and that
-   copy. All sessions of one server have the same settings.
+   first session that joins translates each native packet, so the settings of the server apply.
+   All sessions of one server have the same settings.
+
+   A background task translates and compresses the packets, because this work takes several milliseconds
+   and must not lengthen a tick. The clients of that version wait in the step
+   `ConfigurationStep::Registries` until the task ends. The task then wakes the pass between two ticks.
+   The entry keeps the parts and the state of that copy. If the task panics, the server logs the version,
+   and the entry is a failed translation.
 3. A join calls `RawConnection::append_prepared`. The queue copy gets a copy of the facts and the hop
-   states. The queue gets the records with no copy of the bytes. The fact records are part of the
-   records, so the writer copy reads them as before. The connection then sends the facts of the reader
-   copy.
+   states. The queue gets an ordered list of `PreparedPart` with no copy of the bytes. A packet with an
+   id that is not negative is one frame, except in the cases of point 5. Each other record stays a
+   record, so the writer copy reads the facts in their order. The connection then sends the facts of the
+   reader copy.
 4. A failed translation is kept as the entry, with its counters. Each client of that version is
    closed with that error, and its session reports those counters.
+5. The translation crate chooses which packet is a frame. The writer copy does not see a frame, so a
+   packet that changes the phase must not become one. A packet that leaves the configuration phase, and
+   each packet after it, stays a record. A packet that does not fit in a frame also stays a record.
+6. The queue gives its compression threshold to `install`. A session with another threshold gets the
+   records, and its writer compresses them.
 
 The entry is correct only for a session that starts as the session of point 2 did. So a session gets the
 entry only when its registry facts and its hop states have the default values. Another session translates
@@ -191,6 +204,7 @@ acknowledgement of a second configuration phase, so only another host reaches th
 
 A hop can thus keep a fact of the registries in its own state (RFD 65, Amendment 8). A test compares the
 records and the session for each case with the translation of each packet, on each compiled route.
+The sessions of these cases and of another threshold are translated in the tick.
 
 A connection that does not use `append_prepared` translates each packet as before. A proxy needs this
 path, because it gets the registries from another server.
@@ -296,6 +310,7 @@ today:
 | id of the session clock | 774 | queue, `registry_data` | writer, `set_time` | the clock with the id 0 sets the day time; the key order of the server hides it |
 | keys of three synchronized registries | 774 | queue, `registry_data` | reader, `set_creative_mode_slot` | a holder by key is malformed, and the session closes |
 | game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | correct: the fact is `SessionState::spectator` |
+| last teleport | 776 | queue, `player_position` | reader, `accept_teleportation` and `move_player_pos_rot` | correct: the fact is `SessionState::teleport`. A newer teleport can replace it between the two packets, so each read compares the id |
 
 The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
 connection does. They show each result of the table.
@@ -350,7 +365,8 @@ The fact record never reaches the socket:
 1. `FrameWriter::append` encodes the records that `FrameTransform::frame` writes. For a fact
    record, `FrameTransform::frame` writes no record. `session_down` returns `Unchanged` only for an id that is not negative, so the
    writer never encodes the input record.
-2. A part with a frame of the shared cache holds one packet with an id that is not negative. A
+2. A part with a frame of the shared cache or of the prepared configuration holds one packet with an id
+   that is not negative. A
    translated output with a fact record has two records, so it gets no frame. The writer task does
    not call `FrameTransform::frame` for such a part, and `session_down` would leave the packet
    unchanged.
@@ -374,10 +390,11 @@ this design accepts the difference.
 - **Path.** The fact moves on the switch channel of the reader, which is the only path from the
   connection to the reader task. The connection holds its sender: `inbound_switch` before
   `finish_login`, then `play_switch`. The queue copy is in the same connection.
-- **Value.** The facts for the reader copy are the registry keys in `RegistryFacts` and the spectator
-  mode in `SessionState`. Each has its own version. When one of the versions changes, the core encodes
-  both as one pair with the same codec as rule 1. The fact moves as owned `Bytes`, so
-  no state is shared.
+- **Value.** The facts for the reader copy are the registry keys in `RegistryFacts`, and the spectator
+  mode and the last teleport in `SessionState`. Each has its own version. When a version changes, the
+  core encodes one message with the codec of rule 1. Each fact is an optional field of that message,
+  and only a changed fact is present. Thus a teleport does not send the registry keys again. The
+  message moves as owned `Bytes`, so no state is shared.
 - **Trait change.** `FrameTransform` gets two methods with default bodies:
   - `take_inbound_fact(&mut self) -> Option<Bytes>`. The queue copy returns the encoded facts
     when their version changed since the last call. The default returns `None`.
@@ -398,6 +415,9 @@ before it receives the packet can get the new fact. Results:
 
 - **Registry keys.** The client sends `set_creative_mode_slot` only in the play phase, after it
   receives `finish_configuration`. The facts come before that packet, so no frame sees old keys.
+- **Teleport.** An accept of an older teleport can see the newer one. The rule compares the id, so
+  it does not use the destination of another teleport. The hop then writes the accept of the older id
+  with the values of the client, and the server ignores it.
 - **Game mode.** An attack that the client sends between the append and the receipt of the new game
   mode is translated with the new game mode. A server of 1.21.11 uses its own game mode when it
   handles the attack, so the result is the same.
@@ -541,6 +561,8 @@ The work landed in this order. Each step kept the native client working.
   version, and the engine would know versions.
 - **Translation in the tick.** It is serial on the tick and needs a mark for a translated frame. The
   section "The prepared configuration" states when a configuration is translated in the tick.
+- **The prepared configuration in the cache of shared frames.** A reused frame does not install the
+  facts and the hop states in the queue copy.
 - **A cache of translated packets by their content.** It hashes each packet of each join to find a
   result that is known from the version. It needs a lock between the connections. It also lists by
   hand what each hop reads and changes, and a new hop makes that list wrong without a compile error.
@@ -618,3 +640,7 @@ is the only gate.
 2026-12-23: The cache of shared frames also serves translated connections. A transform gives the
 client form of a shared packet. RFD 60 gives the life of a frame. This amends point 4 of
 "The path of a frame" and points 2 and 4 of "The fact record never reaches the socket".
+
+2026-12-24: The prepared configuration holds finished frames, and a background task makes the entry
+of an older version. This amends "The prepared configuration" and point 2 of "The fact record never
+reaches the socket".

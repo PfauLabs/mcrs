@@ -125,6 +125,7 @@ fn spawn_dimension(id: &str, dimension_type: &str) -> (App, Entity) {
         .map(|(entity, _)| entity)
         .next()
         .expect("one sub-app handle");
+    host_app::leave_missing_columns_unanswered(&mut app, handle);
     (app, handle)
 }
 
@@ -321,7 +322,6 @@ fn the_column_under_the_player_is_lit_before_the_far_ones() {
     sub_app.insert_resource(LightBudget {
         cells_per_epoch: 1,
         epochs_in_flight: 1,
-        ..LightBudget::default()
     });
     let world = sub_app.world_mut();
     let dimension = world

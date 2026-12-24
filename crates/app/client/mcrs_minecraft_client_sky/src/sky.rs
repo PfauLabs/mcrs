@@ -422,7 +422,7 @@ impl Viewer<'_, '_> {
                     .map(|blend| blend.0.at(partial_tick));
                 inputs.night_vision = duration(MobEffect::NightVision)
                     .map(|duration| night_vision_strength(duration, partial_tick));
-                inputs.fire_resistance = effects.get(MobEffect::FireResistance).is_some();
+                inputs.fire_resistance = effects.contains(MobEffect::FireResistance);
             }
         }
         inputs
