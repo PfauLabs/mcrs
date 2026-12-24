@@ -3,13 +3,14 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
-use mcrs_minecraft_core::Look;
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTeleportEntity;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_clientbound::player_list::PlayerListActions;
@@ -528,16 +529,15 @@ fn move_pose(npcs: &mut Npcs, frame: Frame<'_>) -> Result<(), TranslateError> {
             pose.pitch = angle(f32::decode(&mut input).map_err(|_| MALFORMED)?);
         }
         source::TELEPORT_ENTITY => {
-            let teleport =
-                ClientboundTeleportEntity::decode(&mut &*frame.body).map_err(|_| MALFORMED)?;
+            let ((_, position, _), (look, relatives, _)) =
+                decode_whole::<((VarInt, DVec3, DVec3), (Look, RelativeFlags, bool))>(frame.body)?;
             let kept = Look {
                 yaw: degrees(pose.yaw),
                 pitch: degrees(pose.pitch),
             };
-            let look = teleport.relatives.resolve_look(kept, teleport.look);
-            pose.position = teleport
-                .relatives
-                .resolve_position(pose.position.into(), teleport.position)
+            let look = relatives.resolve_look(kept, look);
+            pose.position = relatives
+                .resolve_position(pose.position.into(), position)
                 .into();
             pose.yaw = angle(look.yaw);
             pose.pitch = angle(look.pitch);

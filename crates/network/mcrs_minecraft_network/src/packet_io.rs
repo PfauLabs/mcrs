@@ -409,20 +409,14 @@ impl<S> WritePacket for PacketIo<S> {
 pub(crate) fn decode_body<'a, P: Decode<'a> + Packet>(
     body: &'a [u8],
 ) -> mcrs_minecraft_protocol::Result<P> {
-    decode_whole(body, P::NAME)
+    decode_named(body, P::NAME)
 }
 
-pub(crate) fn decode_whole<'a, T: Decode<'a>>(
+pub(crate) fn decode_named<'a, T: Decode<'a>>(
     body: &'a [u8],
     packet: &'static str,
 ) -> mcrs_minecraft_protocol::Result<T> {
-    let mut rest = body;
-    T::decode(&mut rest)
-        .and_then(|value| match rest.len() {
-            0 => Ok(value),
-            left => Err(mcrs_minecraft_protocol::ErrorKind::TrailingBytes(left).into()),
-        })
-        .with_context(|| format!("reading {packet}"))
+    mcrs_minecraft_protocol::wire::decode_whole(body).with_context(|| format!("reading {packet}"))
 }
 
 struct FrameReader<T> {

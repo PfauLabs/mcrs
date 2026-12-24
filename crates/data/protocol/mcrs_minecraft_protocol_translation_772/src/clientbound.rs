@@ -1,7 +1,8 @@
+use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_translation_core::{
     EXPLOSION_CENTER_BYTES, EXPLOSION_SIZE_BYTES, KNOCKBACK_BYTES,
@@ -33,9 +34,10 @@ pub(crate) fn player_position_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let teleport = ClientboundPlayerPosition::decode(&mut &*frame.body).map_err(|_| MALFORMED)?;
+    let (_, (look, flags)) =
+        decode_whole::<((VarInt, DVec3, DVec3), (Look, RelativeFlags))>(frame.body)?;
     let rotation = &mut c.state.player_rotation;
-    *rotation = teleport.flags.resolve_look(*rotation, teleport.look);
+    *rotation = flags.resolve_look(*rotation, look);
     Ok(Handled::Pass)
 }
 
@@ -124,14 +126,7 @@ fn player_rotation(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let mut input = body;
-    let yaw = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let yaw_relative = bool::decode(&mut input).map_err(|_| MALFORMED)?;
-    let pitch = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let pitch_relative = bool::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let (yaw, yaw_relative, pitch, pitch_relative) = decode_whole::<(f32, bool, f32, bool)>(body)?;
     let relatives: RelativeFlags = [
         (yaw_relative, RelativeFlags::YAW),
         (pitch_relative, RelativeFlags::PITCH),

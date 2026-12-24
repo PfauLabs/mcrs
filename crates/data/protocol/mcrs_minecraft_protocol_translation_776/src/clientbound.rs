@@ -1,6 +1,7 @@
 use mcrs_minecraft_game_mode::OptGameMode;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_voxel::BlockPos;
 
@@ -56,7 +57,7 @@ pub(crate) fn player_position(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let teleport = ClientboundPlayerPosition::decode(&mut &*frame.body).map_err(|_| MALFORMED)?;
+    let teleport = decode_whole::<ClientboundPlayerPosition>(frame.body)?;
     *c.session.teleport.edit() = Some(teleport);
     Ok(Handled::Pass)
 }
@@ -128,12 +129,7 @@ pub(crate) fn animate(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let action = u8::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let (VarInt(entity), action) = decode_whole::<(VarInt, u8)>(body)?;
     let Some(row) = ANIMATIONS.iter().find(|row| row.source == action) else {
         session.count_drop();
         return Ok(Handled::Done);

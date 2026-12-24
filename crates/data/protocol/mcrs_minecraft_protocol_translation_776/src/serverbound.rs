@@ -3,6 +3,7 @@ use core::mem;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::Position;
 use mcrs_minecraft_protocol_serverbound::action_id::{
@@ -31,7 +32,7 @@ pub(crate) fn accept_teleportation(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let teleport_id = whole::<VarInt>(frame.body)?;
+    let teleport_id = decode_whole::<VarInt>(frame.body)?;
     let inbound = &mut c.state.inbound;
     let accepted = c
         .session
@@ -65,7 +66,7 @@ pub(crate) fn move_player_pos_rot(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let ServerboundMovePlayerPosRot { position, look, .. } = whole(frame.body)?;
+    let ServerboundMovePlayerPosRot { position, look, .. } = decode_whole(frame.body)?;
     let inbound = &mut c.state.inbound;
     inbound.look = look;
     let finite = position.is_finite() && look.yaw.is_finite() && look.pitch.is_finite();
@@ -99,7 +100,7 @@ pub(crate) fn move_player_rot(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    c.state.inbound.look = whole::<ServerboundMovePlayerRot>(frame.body)?.look;
+    c.state.inbound.look = decode_whole::<ServerboundMovePlayerRot>(frame.body)?.look;
     Ok(Handled::Pass)
 }
 
@@ -109,16 +110,6 @@ pub(crate) fn client_tick_end(
 ) -> Result<Handled, TranslateError> {
     c.state.inbound.ticks_since_use = c.state.inbound.ticks_since_use.saturating_add(1);
     Ok(Handled::Pass)
-}
-
-fn whole<'a, T: Decode<'a>>(body: &'a [u8]) -> Result<T, TranslateError> {
-    let mut input = body;
-    let packet = T::decode(&mut input).map_err(|_| MALFORMED)?;
-    if input.is_empty() {
-        Ok(packet)
-    } else {
-        Err(MALFORMED)
-    }
 }
 
 pub(crate) fn used(c: &mut Ctx<'_, State>, _: Frame<'_>) -> Result<Handled, TranslateError> {
@@ -135,11 +126,7 @@ pub(crate) fn sign_update_packet(
 
 pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let out = &mut c.out;
-    let mut input = frame.body;
-    let hand = Hand::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let hand: Hand = decode_whole(frame.body)?;
     if hand == Hand::Main && c.state.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
         out.edit(serverbound_v777::play_serverbound::PUNCH, &[], |_| Ok(()))?;
     }
