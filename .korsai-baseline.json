@@ -1338,11 +1338,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_damage::pending_hits::PendingHits::is_empty",
-      "fingerprint": "04fc18007ad98eec"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_edge::column_views::ColumnViews::acknowledge_batch",
       "fingerprint": "ce56a4607a2fd7db"
     },
