@@ -1862,6 +1862,11 @@ medium.
 - **No confirmation:** the teleport stays pending when the client never sends
   `move_player_pos_rot`, or when the last accept does not have the newest id. The server sends the
   teleport again as TP-CONFIRM-RES-006 states.
+- **Known difference:** a 26.2 server confirms the teleport on the accept with the newest id alone.
+  The 26.3 layout needs a position, so the up hop waits for `move_player_pos_rot`. A client that
+  sends only `move_player_pos` after the accept stays at the destination of the teleport. The up hop
+  does not use the position of `move_player_pos`. That packet has no rotation, and its position does
+  not match after the client moves (MVC-LAT-008).
 - **End of the game state:** the up hop forgets the id when the client acknowledges a new
   configuration. A later `move_player_pos_rot` does not answer a teleport of the old game state.
 - **Respawn:** the up hop keeps the id at a respawn. The server sends a teleport with a new id after
@@ -1872,12 +1877,19 @@ medium.
 - **Experiment:** in the client capture, the 26.2 client sends `move_player_pos_rot` as the next
   packet after each of 12 `accept_teleportation` packets, also in a boat. The 26.3 client sends
   `accept_teleportation` with the position and the rotation, and no move after it.
+- **Experiment, confirmation:** a scripted client joins a 26.2 server and sends a probe move at the
+  end of each case. After an accept with the newest id and no `move_player_pos_rot`, the server
+  applies the probe move. After no accept, or after an accept with an id that the server never sent,
+  the server does not apply it. After two accepts with the newest id, the server disconnects the
+  client with the translation key `multiplayer.disconnect.invalid_player_movement`.
 
 Provenance: `black_box_confirmed` (client capture) for the layouts and the order in the capture,
-`design` for the other statements. Reason: the 26.3 layout needs a position, and the 26.2 client
-sends it only in `move_player_pos_rot`. The protocol lets a client send other packets between the two. A client
+`black_box_confirmed` (confirmation) for the behavior of the 26.2 server, `design` for the other
+statements. Reason: the 26.3 layout needs a position, and the 26.2 client sends it only in
+`move_player_pos_rot`. The protocol lets a client send other packets between the two. A client
 accepts the teleports in the order in which it gets them. Thus the last accept is the one that can
-have the newest id. Kind: wire. Confidence: high.
+have the newest id. One id also joins two equal accepts, and a queue of ids does not. Kind: wire.
+Confidence: high.
 
 ### TR776-SB-003: Sign update
 
