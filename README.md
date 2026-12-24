@@ -125,6 +125,13 @@ and FMA and does not start on an older one. For an older CPU, replace the flags 
 RUSTFLAGS="-C target-cpu=x86-64" cargo run --release
 ```
 
+In PowerShell:
+
+```powershell
+$env:RUSTFLAGS = "-C target-cpu=x86-64"
+cargo run --release
+```
+
 Run the client, which starts its own server for the world you give it:
 
 ```bash

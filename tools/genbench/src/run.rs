@@ -202,6 +202,20 @@ impl Server {
     }
 
     fn stop(&mut self) -> Result<bool, BenchError> {
+        match self.terminate() {
+            Ok(Some(status)) => return Ok(status.success()),
+            Ok(None) => {}
+            Err(problem) => eprintln!("{problem}"),
+        }
+        self.child.kill().map_err(BenchError::Process)?;
+        self.child.wait().map_err(BenchError::Process)?;
+        Ok(false)
+    }
+
+    fn terminate(&mut self) -> Result<Option<ExitStatus>, BenchError> {
+        if let Some(status) = self.exit_status()? {
+            return Ok(Some(status));
+        }
         let signalled = Command::new("kill")
             .args(["-TERM", &self.child.id().to_string()])
             .status()
@@ -213,13 +227,11 @@ impl Server {
         let end = Instant::now() + Duration::from_secs(240);
         while signalled && Instant::now() < end {
             if let Some(status) = self.exit_status()? {
-                return Ok(status.success() || status.code().is_none());
+                return Ok(Some(status));
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        self.child.kill().map_err(BenchError::Process)?;
-        self.child.wait().map_err(BenchError::Process)?;
-        Ok(false)
+        Ok(None)
     }
 }
 
@@ -249,6 +261,7 @@ fn spawn(
         .env("MINECRAFT_EULA", "true")
         .env("MCRS_PORT", port.to_string())
         .env("MCRS_ONLINE_MODE", "false")
+        .env("MCRS_LAN_ANNOUNCE", "false")
         .env("MCRS_WORLD_SEED", SEED)
         .env("RUST_LOG", "column_supply=debug")
         .stdin(Stdio::piped())
@@ -377,6 +390,7 @@ fn measure(
     radius: i32,
     rep: u32,
 ) -> Result<Report, BenchError> {
+    server.send("whitelist on")?;
     wait_ready(server, port)?;
     server.quiesce(Duration::from_secs(120));
     server.send("tick freeze")?;
