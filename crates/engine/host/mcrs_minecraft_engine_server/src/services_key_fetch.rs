@@ -8,7 +8,7 @@ use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_minecraft_session::{ServicesKeysFailure, SessionCall};
 
 const REFRESH_PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
-const FIRST_RETRY: Duration = Duration::from_secs(60);
+const FIRST_RETRY: Duration = Duration::from_secs(1);
 const LONGEST_RETRY: Duration = Duration::from_secs(60 * 60);
 
 struct ServicesKeysStage {

@@ -63,6 +63,10 @@ pub(crate) fn handle_chat_session_update(
         return;
     }
     let Some(services) = services else {
+        tracing::debug!(
+            player = %profile.username,
+            "chat session ignored: the server has no services keys yet"
+        );
         return;
     };
     if !services.verify(

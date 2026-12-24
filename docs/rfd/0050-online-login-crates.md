@@ -196,7 +196,8 @@ The login settings enter through the plugin (LOGIN-CFG-002, LOGIN-CFG-004, LOGIN
 - the login mode: online, offline or forwarded, with the default of LOGIN-CFG-002;
 - the property `prevent-proxy-connections`;
 - the key rotation period (LOGIN-CFG-004);
-- the has-joined URL of the session server; the join URL is a setting of the client join.
+- the has-joined URL of the session server; the join URL is a setting of the client join;
+- the URL of the services keys.
 
 The plugin does not read an environment variable or a file. The server binary maps three
 properties of `server.properties` to these settings. A configuration that turns on both
@@ -340,6 +341,18 @@ points.
    pool, so a stalled call does not starve the pool.
 5. **The caller owns the HTTP agent.** The server stage and the client join input hold the agent
    of the session calls. The library has no global agent.
+6. **The network plugin asks for the services keys, and joins do not wait for them.** The server
+   ignores a chat session that arrives before the keys (CHAT-SES-002, step 3). The first retry
+   comes after one second, so a short fault costs few players their session. A gate on the joins
+   stays ruled out: an outage of the services would then close the server.
+
+   A later change that relays chat sessions must keep such a session and check it when the keys
+   arrive. These conditions then apply:
+   - The state of CHAT-CHK-004 runs from the arrival of the session. The client counts its
+     signatures from that moment, so a state that starts later refuses each later message.
+   - Until the check, the server sends the messages of the player with no signature and does not
+     relay the session (CHAT-SES-006).
+   - The check runs when the keys change and when a player with such a session enters a dimension.
 
 The second-agent pass of RFD 1 did not run before this determination. The maintainer decided
 without it.
