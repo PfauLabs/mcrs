@@ -48,9 +48,9 @@ fn each_column_shows_as_the_author_wrote_it() {
 #[test]
 fn a_fifth_column_is_refused() {
     let mut content = TabContent::default();
-    let mut writer = content.columns(Look::default());
+    let mut writer = content.columns();
     for _ in 0..4 {
-        assert!(writer.column().is_ok());
+        assert!(writer.column(Look::default()).is_ok());
     }
-    assert_eq!(writer.column().err(), Some(TooManyColumns));
+    assert_eq!(writer.column(Look::default()).err(), Some(TooManyColumns));
 }

@@ -7,7 +7,7 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_state::ListedGameMode;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
+use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, RowSight, TileEvents};
 use mcrs_minecraft_engine_tab_list::{
     OutboundTabPlayer, TabLookParts, TabPlayerChanges, ViewsList,
 };
@@ -23,7 +23,7 @@ pub(crate) fn note_changed_reasons(
     mut changes: ResMut<TabPlayerChanges>,
 ) {
     if let Ok((hidden_by, replicated)) = players.get(insert.entity)
-        && replicated.is_none_or(|replicated| replicated.listing != listing(Some(hidden_by)))
+        && replicated.is_none_or(|replicated| replicated.sight != hidden_by.sight())
     {
         changes.note(insert.entity);
     }
@@ -57,33 +57,30 @@ pub(crate) fn report_tab_players(
         else {
             continue;
         };
-        let listing = listing(hidden_by);
+        let sight = sight(hidden_by);
         reports.write(OutboundTabPlayer {
             session,
             game_mode: game_mode.copied().unwrap_or_default().0,
-            listing,
+            sight: sight.clone(),
             look: look.look(),
             views: views.map(|views| views.0),
         });
         if let Some(mut replicated) = replicated
-            && replicated.listing != listing
+            && replicated.sight != sight
         {
-            events.push(
-                replicated.tile,
-                replicated.id,
-                EntityEvent::Data(PlayerData::SpawnProfile(spawn_profile(listing, profile)).into()),
-            );
-            replicated.listing = listing;
+            let listing = sight.listing();
+            if replicated.sight.listing() != listing {
+                let profile = PlayerData::SpawnProfile(spawn_profile(listing, profile));
+                let event = EntityEvent::Data(profile.into());
+                events.push(replicated.tile, replicated.id, event);
+            }
+            replicated.sight = sight;
         }
     }
 }
 
-pub(crate) fn listing(hidden_by: Option<&HiddenBy>) -> Listing {
-    if hidden_by.is_some_and(HiddenBy::hides_row) {
-        Listing::Unlisted
-    } else {
-        Listing::Listed
-    }
+pub(crate) fn sight(hidden_by: Option<&HiddenBy>) -> RowSight {
+    hidden_by.map(HiddenBy::sight).unwrap_or_default()
 }
 
 pub(crate) fn spawn_profile(

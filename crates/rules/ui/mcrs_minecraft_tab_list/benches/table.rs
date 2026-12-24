@@ -2,8 +2,8 @@ use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use mcrs_minecraft_tab_list::{
-    Audience, Look, PlaceId, PlayerRow, TabContent, TabDiff, TabPatch, TabRows, TabScratch,
-    TabTable, TabViewer, TextId, Viewer,
+    Audience, Look, PlaceId, PlayerRow, RowEntry, TabContent, TabDiff, TabPatch, TabRows,
+    TabScratch, TabTable, TabViewer, TextId, Viewer,
 };
 use uuid::Uuid;
 
@@ -25,6 +25,7 @@ fn write(content: &mut TabContent, players: u64, private: Option<u64>) {
     let mut writer = content.run();
     let rows = (0..players).map(|id| PlayerRow {
         player: player(id),
+        entry: RowEntry::Body,
         order: 9 - (id * 10 / (PLAYERS + 1)) as i32,
         hidden: false,
         look: look(id),

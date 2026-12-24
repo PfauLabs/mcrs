@@ -12,7 +12,7 @@ use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication::{AttributeState, MobSignal, PlayerData, PlayerSpawn, Pose};
 
-use crate::player_listing::{listing, spawn_profile};
+use crate::player_listing::{sight, spawn_profile};
 use crate::publish_pose::pose_entries;
 use crate::replicated::{Replicated, Visibility};
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
@@ -87,7 +87,7 @@ pub fn publish_player_tiles(
         let corpse_removed = dying.is_some_and(|dying| dying.state().corpse_removed());
         let hidden = hidden_by.is_some_and(HiddenBy::hides_body);
         let visibility = visibility(hidden || corpse_removed);
-        let listing = listing(hidden_by);
+        let sight = sight(hidden_by);
         let Some(mut replicated) = replicated else {
             let id = player_entity_id(session);
             events.push(
@@ -98,7 +98,7 @@ pub fn publish_player_tiles(
                         viewer: ViewerId(session.0),
                         uuid: profile.map_or(Uuid::nil(), |profile| profile.id),
                         pose: pose(&transform),
-                        spawn_profile: spawn_profile(listing, profile),
+                        spawn_profile: spawn_profile(sight.listing(), profile),
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
                         entries: pose_entries(body_pose, shift, sprinting, health, air, dying),
                     })
@@ -112,7 +112,7 @@ pub fn publish_player_tiles(
                 id,
                 tile,
                 visibility,
-                listing,
+                sight,
             });
             continue;
         };

@@ -5,12 +5,15 @@ use bevy_ecs::message::{Message, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Changed, Populated, Query, Res, ResMut};
 use bevy_ecs::query::{Has, Or, With};
+use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 
 use crate::tab_changes::{TabNodeChanges, TabPlayerChanges};
 use crate::tab_look::{TabLook, TabLookParts};
 use crate::tab_tree::{
-    DefaultTabList, IsTabNode, TabColumn, TabList, TabPlayers, TabText, ViewsList,
+    DefaultTabList, IsTabNode, OnlyFor, TabColumn, TabLimit, TabList, TabPlayer, TabPlayers,
+    TabText, ViewsList,
 };
 
 #[derive(Message, Clone, Debug, PartialEq)]
@@ -24,6 +27,7 @@ pub struct TabNode {
     pub kind: TabNodeKind,
     pub parent: Option<Entity>,
     pub look: TabLook,
+    pub only_for: Option<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -36,7 +40,16 @@ pub enum TabNodeKind {
         children: Vec<Entity>,
     },
     Text(Text),
-    Players(TabPlayers),
+    Players {
+        source: TabSource,
+        limit: Option<usize>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabSource {
+    Set(TabPlayers),
+    One(Uuid),
 }
 
 type HoldsRows = Or<(With<TabList>, With<TabColumn>)>;
@@ -94,18 +107,21 @@ pub(crate) fn report_tab_nodes(
             Has<DefaultTabList>,
             Has<TabColumn>,
             Option<&TabText>,
-            Option<&TabPlayers>,
-            Option<&Children>,
-            Option<&ChildOf>,
+            (Option<&TabPlayers>, Option<&TabPlayer>, Option<&TabLimit>),
+            (Option<&Children>, Option<&ChildOf>),
             TabLookParts,
+            Option<&OnlyFor>,
         ),
         IsTabNode,
     >,
+    profiles: Query<&GameProfile>,
     mut reports: MessageWriter<OutboundTabNode>,
 ) {
     for entity in changes.drain() {
         let node = nodes.get(entity).ok().and_then(
-            |(is_list, is_default, is_column, text, players, children, parent, look)| {
+            |(is_list, is_default, is_column, text, sources, family, look, only_for)| {
+                let (set, one, limit) = sources;
+                let (children, parent) = family;
                 let children = || children.map_or_else(Vec::new, |children| children.to_vec());
                 let kind = if is_list {
                     TabNodeKind::List {
@@ -119,12 +135,20 @@ pub(crate) fn report_tab_nodes(
                 } else if let Some(text) = text {
                     TabNodeKind::Text(text.0.clone())
                 } else {
-                    TabNodeKind::Players(*players?)
+                    let set = set.map(|&set| TabSource::Set(set));
+                    TabNodeKind::Players {
+                        source: set.or(one.map(|one| TabSource::One(one.0)))?,
+                        limit: limit.map(|limit| limit.0),
+                    }
                 };
                 Some(TabNode {
                     kind,
                     parent: parent.map(ChildOf::parent),
                     look: look.look(),
+                    only_for: match only_for {
+                        Some(only) => Some(profiles.get(only.0).ok()?.id),
+                        None => None,
+                    },
                 })
             },
         );

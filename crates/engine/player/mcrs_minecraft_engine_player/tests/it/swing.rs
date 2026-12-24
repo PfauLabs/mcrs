@@ -9,7 +9,9 @@ use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerFlowPlugin, PlayerO
 use mcrs_minecraft_engine_player_state::PlayerFileState;
 use mcrs_minecraft_engine_player_swing::{PlayerSwingPlugin, SwingPlayer, SwingSource};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
-use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn, TileEvents};
+use mcrs_minecraft_engine_shared::{
+    InboundPlayerDespawn, InboundPlayerSpawn, RowSight, TileEvents,
+};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -17,7 +19,7 @@ use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFla
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
-use mcrs_minecraft_replication::{Listing, PlayerData, Recipients, ReplicationData};
+use mcrs_minecraft_replication::{PlayerData, Recipients, ReplicationData};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct EmittedSwing {
@@ -44,7 +46,7 @@ fn test_app() -> (App, Entity) {
                 id: EntityId(99),
                 tile: TileKey::new(0, 0, 0),
                 visibility: Visibility::Shown,
-                listing: Listing::Listed,
+                sight: RowSight::default(),
             },
         ))
         .id();

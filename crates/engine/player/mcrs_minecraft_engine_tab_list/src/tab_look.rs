@@ -2,7 +2,9 @@ use bevy_ecs::component::Component;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::world::{EntityRef, EntityWorldMut};
 
-use crate::tab_components::{TabFooter, TabHeader, TabName, TabOrder, TabPing, TabPrefix};
+use crate::tab_components::{
+    TabFooter, TabGameMode, TabHeader, TabName, TabOrder, TabPing, TabPrefix, TabSkin,
+};
 
 #[derive(QueryData)]
 pub struct TabLookParts {
@@ -10,6 +12,8 @@ pub struct TabLookParts {
     name: Option<&'static TabName>,
     order: Option<&'static TabOrder>,
     ping: Option<&'static TabPing>,
+    skin: Option<&'static TabSkin>,
+    game_mode: Option<&'static TabGameMode>,
     header: Option<&'static TabHeader>,
     footer: Option<&'static TabFooter>,
 }
@@ -22,6 +26,8 @@ impl TabLookPartsItem<'_, '_> {
             name: self.name.cloned(),
             order: self.order.copied(),
             ping: self.ping.copied(),
+            skin: self.skin.cloned(),
+            game_mode: self.game_mode.copied(),
             header: self.header.cloned(),
             footer: self.footer.cloned(),
         }
@@ -34,6 +40,8 @@ pub struct TabLook {
     pub name: Option<TabName>,
     pub order: Option<TabOrder>,
     pub ping: Option<TabPing>,
+    pub skin: Option<TabSkin>,
+    pub game_mode: Option<TabGameMode>,
     pub header: Option<TabHeader>,
     pub footer: Option<TabFooter>,
 }
@@ -46,6 +54,8 @@ impl TabLook {
             name: player.get().cloned(),
             order: player.get().copied(),
             ping: player.get().copied(),
+            skin: player.get().cloned(),
+            game_mode: player.get().copied(),
             header: player.get().cloned(),
             footer: player.get().cloned(),
         }
@@ -56,6 +66,8 @@ impl TabLook {
         set(player, self.name);
         set(player, self.order);
         set(player, self.ping);
+        set(player, self.skin);
+        set(player, self.game_mode);
         set(player, self.header);
         set(player, self.footer);
     }

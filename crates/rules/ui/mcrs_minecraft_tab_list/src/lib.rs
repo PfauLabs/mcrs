@@ -18,7 +18,7 @@ mod viewer;
 pub use changes::{Change, Changes, Packet};
 pub use content::{
     Audience, ColumnWriter, DuplicatePlace, PlaceId, PlaceWriter, PlayerRow, PlayersError,
-    TabContent, TooManyColumns,
+    RowEntry, TabContent, TooManyColumns,
 };
 pub use diff::TabDiff;
 pub use entry::{EntryName, Field, Fields, TabEntry};

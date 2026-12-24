@@ -20,7 +20,7 @@ pub use command_tree_packets::CommandTreePackets;
 pub use default_game_mode::DefaultGameMode;
 pub use dim_inbox_drain::DimInboxDrain;
 pub use game_profile::{GameProfile, OnlineMode, player_display_name};
-pub use hidden_by::{Hidden, HiddenBody, HiddenBy, Unlisted};
+pub use hidden_by::{Hidden, HiddenBody, HiddenBy, RowReasons, RowSight, Sees, Unlisted};
 pub use inbound::{
     InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerLeft,
     OutboundPlayerReleased,

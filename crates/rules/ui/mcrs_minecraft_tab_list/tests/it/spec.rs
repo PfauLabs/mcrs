@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_tab_list::{
-    Audience, Look, PlaceId, PlaceWriter, PlayerRow, TabContent, TextId,
+    Audience, Look, PlaceId, PlaceWriter, PlayerRow, RowEntry, TabContent, TextId,
 };
 use uuid::Uuid;
 
@@ -26,6 +26,7 @@ pub fn look(name: u64) -> Look {
 pub fn row(id: u64, order: i32) -> PlayerRow {
     PlayerRow {
         player: player(id),
+        entry: RowEntry::Body,
         order,
         hidden: false,
         look: look(id),
@@ -136,9 +137,9 @@ impl Spec {
                 spots.iter().for_each(|spot| spot.write(&mut writer));
             }
             Self::Columns(columns) => {
-                let mut writer = content.columns(Look::default());
+                let mut writer = content.columns();
                 for spots in columns {
-                    let mut writer = writer.column().unwrap();
+                    let mut writer = writer.column(Look::default()).unwrap();
                     spots.iter().for_each(|spot| spot.write(&mut writer));
                 }
             }
@@ -155,6 +156,7 @@ impl Spec {
                     let known: HashSet<Uuid> = real.iter().map(|(_, player)| *player).collect();
                     real.extend(
                         rows.iter()
+                            .filter(|row| row.entry == RowEntry::Body)
                             .filter(|row| !known.contains(&row.player))
                             .map(|row| (spot.id, row.player)),
                     );
@@ -171,26 +173,23 @@ impl Spec {
                     }
                     SpotRows::Players(rows) => rows,
                 };
-                for group in rows.chunk_by(|a, b| a.order == b.order) {
-                    let is_real = |row: &&PlayerRow| real.contains(&(spot.id, row.player));
-                    let seen = |row: &&PlayerRow| !row.hidden || watcher.sees.contains(&row.player);
-                    let group = group.iter().filter(seen);
-                    drawn.extend(
-                        group
-                            .clone()
-                            .filter(|row| !is_real(row))
-                            .map(|row| (spot.id, None, row.look.name)),
-                    );
-                    drawn.extend(group.filter(is_real).map(|row| {
-                        let spectates = row.look.game_mode == GameMode::Spectator;
-                        let name = profile_name(row.player);
-                        (spot.id, Some((row.order, spectates, name)), row.look.name)
-                    }));
+                let mut run = 0;
+                for row in rows {
+                    let is_real = real.contains(&(spot.id, row.player));
+                    run += usize::from(!is_real);
+                    if row.hidden && !watcher.sees.contains(&row.player) {
+                        continue;
+                    }
+                    let spectates = row.look.game_mode == GameMode::Spectator;
+                    let key = ((row.order, run), spectates, profile_name(row.player));
+                    drawn.push((spot.id, is_real.then_some(key), row.look.name));
                 }
             }
             drawn.truncate(limit);
-            let same_order = |a: &(u64, Option<(i32, bool, String)>, _), b: &(u64, _, _)| {
-                let order = |key: &Option<(i32, bool, String)>| key.as_ref().map(|key| key.0);
+            let same_order = |a: &(u64, Option<((i32, usize), bool, String)>, _),
+                              b: &(u64, _, _)| {
+                let order =
+                    |key: &Option<((i32, usize), bool, String)>| key.as_ref().map(|key| key.0);
                 a.0 == b.0 && a.1.is_some() && order(&a.1) == order(&b.1)
             };
             for group in drawn.chunk_by_mut(same_order) {

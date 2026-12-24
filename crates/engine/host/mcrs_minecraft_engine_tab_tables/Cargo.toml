@@ -16,6 +16,7 @@ bevy_ecs.workspace = true
 bytes.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_protocol.workspace = true

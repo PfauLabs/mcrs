@@ -1,5 +1,10 @@
-use mcrs_minecraft_engine_tab_list::TabLook;
-use mcrs_minecraft_tab_list::TextId;
+use std::slice;
+
+use mcrs_minecraft_engine_tab_list::{TabLook, TabSkin};
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_replication_codec::ListedProfile;
+use mcrs_minecraft_tab_list::{SkinId, TextId};
 use mcrs_minecraft_text::{IntoText, RawText, Text};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -31,6 +36,7 @@ impl Frame {
 pub(crate) struct HeldLook {
     name: NameId,
     parts: TabLook,
+    skin: Option<SkinId>,
     frame: Frame,
 }
 
@@ -43,6 +49,14 @@ impl HeldLook {
         self.parts.ping.map(|ping| ping.0)
     }
 
+    pub(crate) fn skin(&self) -> Option<SkinId> {
+        self.skin
+    }
+
+    pub(crate) fn game_mode(&self) -> Option<GameMode> {
+        self.parts.game_mode.map(|game_mode| game_mode.0)
+    }
+
     pub(crate) fn frame(&self) -> Frame {
         self.frame
     }
@@ -51,7 +65,7 @@ impl HeldLook {
         self.parts.prefix.as_ref().map(|prefix| &prefix.0)
     }
 
-    fn name(&self) -> Option<&Text> {
+    pub(crate) fn name(&self) -> Option<&Text> {
         self.parts.name.as_ref().map(|name| &name.0)
     }
 }
@@ -59,6 +73,7 @@ impl HeldLook {
 #[derive(Debug, Default)]
 pub(crate) struct TabTexts {
     texts: FxHashMap<TextId, RawText<'static>>,
+    skins: FxHashMap<SkinId, ListedProfile>,
     names: FxHashMap<NameKey, Option<TextId>>,
     ended: FxHashSet<NameId>,
     last: u64,
@@ -69,10 +84,15 @@ impl TabTexts {
         self.texts.get(&id)
     }
 
+    pub(crate) fn skin(&self, id: SkinId) -> Option<&ListedProfile> {
+        self.skins.get(&id)
+    }
+
     pub(crate) fn hold(&mut self, parts: &TabLook) -> HeldLook {
         let mut look = HeldLook {
             name: NameId(self.next()),
             parts: TabLook::default(),
+            skin: None,
             frame: Frame::default(),
         };
         self.replace(&mut look, parts);
@@ -85,7 +105,10 @@ impl TabTexts {
             return false;
         }
         let renamed = held.prefix != parts.prefix || held.name != parts.name;
-        let reordered = held.order != parts.order || held.ping != parts.ping;
+        let reskinned = held.skin != parts.skin;
+        let restyled = held.order != parts.order
+            || held.ping != parts.ping
+            || held.game_mode != parts.game_mode;
         if held.header != parts.header {
             self.remove(look.frame.header);
             look.frame.header = self.add(parts.header.as_ref().map(|header| &header.0));
@@ -94,11 +117,15 @@ impl TabTexts {
             self.remove(look.frame.footer);
             look.frame.footer = self.add(parts.footer.as_ref().map(|footer| &footer.0));
         }
+        if reskinned {
+            self.remove_skin(look.skin);
+            look.skin = parts.skin.as_ref().and_then(|skin| self.add_skin(skin));
+        }
         look.parts = parts.clone();
         if renamed {
             self.rename(look);
         }
-        renamed || reordered
+        renamed || reskinned || restyled
     }
 
     pub(crate) fn rename(&mut self, look: &mut HeldLook) {
@@ -110,6 +137,7 @@ impl TabTexts {
         self.ended.insert(look.name);
         self.remove(look.frame.header);
         self.remove(look.frame.footer);
+        self.remove_skin(look.skin);
     }
 
     pub(crate) fn sweep(&mut self) {
@@ -191,6 +219,21 @@ impl TabTexts {
     fn remove(&mut self, id: Option<TextId>) {
         if let Some(id) = id {
             self.texts.remove(&id);
+        }
+    }
+
+    fn add_skin(&mut self, skin: &TabSkin) -> Option<SkinId> {
+        let skin = ListedProfile::encode(Uuid::nil(), "", slice::from_ref(&skin.0))
+            .inspect_err(|error| tracing::warn!("a tab list skin did not encode: {error:#}"))
+            .ok()?;
+        let id = SkinId(self.next());
+        self.skins.insert(id, skin);
+        Some(id)
+    }
+
+    fn remove_skin(&mut self, id: Option<SkinId>) {
+        if let Some(id) = id {
+            self.skins.remove(&id);
         }
     }
 

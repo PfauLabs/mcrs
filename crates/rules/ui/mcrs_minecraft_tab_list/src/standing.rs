@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use hashbrown::HashMap;
 use uuid::Uuid;
 
-use crate::content::{Audience, PlaceRows, TabContent};
+use crate::content::{Audience, PlaceRows, RowEntry, TabContent};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Standing {
@@ -18,15 +18,21 @@ struct Owned {
     player: Uuid,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct LastPlace {
+    place: usize,
+    has_body: bool,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Standings {
     pub(crate) rows: Vec<Standing>,
-    last_place: HashMap<Owned, usize>,
+    last_places: HashMap<Owned, LastPlace>,
 }
 
 impl Standings {
     pub(crate) fn mark(&mut self, content: &TabContent) {
-        self.last_place.clear();
+        self.last_places.clear();
         self.rows.clear();
         self.rows.resize(content.players.len(), Standing::Real);
         self.mark_where(content, |viewer| viewer.is_none());
@@ -48,19 +54,27 @@ impl Standings {
             let standings = self.rows.get_mut(range.clone()).unwrap_or_default();
             for (row, standing) in content.players_of(range).iter().zip(standings) {
                 let player = row.player;
-                *standing = match self.last_place.insert(Owned { viewer, player }, index) {
-                    Some(last) if last == index => Standing::Repeated,
-                    Some(_) => Standing::Made,
-                    None if viewer.is_some()
-                        && self.last_place.contains_key(&Owned {
-                            viewer: None,
-                            player,
-                        }) =>
-                    {
-                        Standing::Made
-                    }
-                    None => Standing::Real,
+                let owned = Owned { viewer, player };
+                let last = self.last_places.get(&owned).copied();
+                if last.is_some_and(|last| last.place == index) {
+                    *standing = Standing::Repeated;
+                    continue;
+                }
+                let common = self.last_places.get(&Owned {
+                    viewer: None,
+                    ..owned
+                });
+                let taken = last.iter().chain(common).any(|earlier| earlier.has_body);
+                *standing = if taken || row.entry == RowEntry::Made {
+                    Standing::Made
+                } else {
+                    Standing::Real
                 };
+                let last = LastPlace {
+                    place: index,
+                    has_body: taken || *standing == Standing::Real,
+                };
+                self.last_places.insert(owned, last);
             }
         }
     }

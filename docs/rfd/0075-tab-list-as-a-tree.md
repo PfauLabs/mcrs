@@ -45,26 +45,39 @@ The other platforms do not give a model to copy:
    | `TabPlayer(uuid)` | the row of one player in any dimension; with a `TabName`, also when the player is offline |
    | `TabPlayers::{Everyone, Dimension, Viewers}` | one row for each player of the set |
 
+   An offline player without a `TabName` has no row. The engine does not report it as an error.
+   `OnlyFor(viewer)` on a child gives its rows to that viewer only. On a `TabColumn` it does the same for
+   each row of the column. The column itself stays for all viewers, so their columns stay in line. When a
+   child and its column name two viewers, nobody has the row. `OnlyFor` names the player entity of the
+   dimension, or the session entity for a list of the host. The despawn of that entity despawns the child.
+
 4. **The look is a component.** `TabName`, `TabPrefix`, `TabOrder`, `TabSkin`, `TabPing` and
    `TabGameMode` go on a player, for each list, or on a child, for that place only. The child wins
-   over the player, and the player wins over its profile. `TabHeader` and `TabFooter` go on a list, or
+   over the player, and the player wins over its profile. `TabGameMode` changes only the row, never the
+   game mode that the client uses for itself or for a body. A blank row has the `TabPing` of its column,
+   then the `TabPing` of the list, then 0. `TabHeader` and `TabFooter` go on a list, or
    on a viewer. The viewer wins, for each of the two alone.
 5. **A column is an entity.** The children of `TabColumn` fill one column, and a list has at most four
    columns. The client has no columns of its own: it sorts all rows and wraps them
    (CPL-FILL-002). Thus the engine pads all columns with blank rows to one height (CPL-FILL-003), and it
    cuts a column at 20 rows. An author never counts rows. A list has columns or rows, not both.
-   `TabLimit(n)` cuts one source.
+   `TabLimit(n)` keeps the first `n` players of one source, in the order of point 6. A hidden player does
+   not count. A viewer that sees a hidden player above the cut has its row in addition.
 6. **The engine owns the list order.** Each child gets its own range of the field "list order", with
    gaps, so a new child does not move the others. Inside a source, a larger `TabOrder` is higher.
-   Players with an equal `TabOrder` have the order of the client: spectators last, then the team, then the
-   profile name (CPL-ORD-001). Each row without a player gets its own value, because the client
+   Players with an equal `TabOrder` have the order of the client: spectators last, then the
+   profile name without regard to case (CPL-ORD-001). The engine does not know the team, so a team can
+   change this order only between rows with the UUID of a player. Each row without a player gets its
+   own value, because the client
    draws equal rows in any order (CPL-ORD-002). Its profile name is empty, so the client does not suggest it.
 7. **A server without a list has the vanilla list.** `DefaultTabList` marks the list of a world. The
    list of a viewer is the first that exists of: its `ViewsList` in the dimension, the `ViewsList` of
    its session, the default of the dimension, the default of the host, the vanilla list.
 8. **`Hidden<R>` hides a player from each viewer without `Sees<R>`.** `R` is a type of the
    plugin. A player is hidden while it has at least one reason that the viewer does not see through.
-   A plugin removes only its own reason. A player always sees itself. `Unlisted<R>` hides only the
+   A plugin removes only its own reason. `Sees<R>` travels with the player as `Hidden<R>` does. A player
+   always sees itself. A `TabPlayer` of a hidden player has no row for the other viewers, also with a
+   `TabName`. `Unlisted<R>` hides only the
    row, and `HiddenBody<R>` hides only the body.
 9. **A plugin registers nothing.** The engine writes the hooks of these components. The hooks keep
    one private component of the engine on the player: for each reason its `TypeId` and two `fn`
@@ -77,10 +90,13 @@ The other platforms do not give a model to copy:
 11. **The host sends the difference.** It computes the wanted table of a list, applies `OnlyFor`,
     `Hidden` and the header for each viewer, compares the result with what the client holds, and sends
     only the changes. Viewers of one list share the encoded packets.
-12. **One UUID has one row.** The first place of a player in a table uses its UUID. Each other place,
-    and each `TabText`, uses a UUID that the engine makes from the child. An entry with the UUID of a
-    player also carries the skin of its body, so the server keeps it, not listed, while the client
-    can see the body.
+12. **One UUID has one row, and the entry of a player tells the truth.** A client holds the entry of
+    each online player that is not hidden from it, listed or not. That entry carries the skin and the
+    game mode that the client uses for the body and for itself. The first place of a player in a table
+    uses this entry. A row with another skin or another game mode uses an entry with a UUID that the
+    engine makes from the child. Each other place of the player and each `TabText` does the same. The
+    entry of the player then stays unlisted. An unlisted entry has the game mode survival
+    (PLIST-UNL-004). The own entry of a client always has its real game mode (MVC-PKT-012).
 
 Any client table can be written as a list with only `TabText` children. Thus the model has no case
 that needs a raw packet. The sources and the look on a player are the short form for common cases.
@@ -143,6 +159,10 @@ fn hide(joined: On<Add<Player>>, mut commands: Commands) {
 
 - The bodies follow `Hidden` and `Sees` for each viewer only after step 3 of RFD 57. Before it, a
   reason hides the body from everyone, and `Sees` shows only the row.
+- A client can keep the unlisted entry of a player that a reason hides after the join. The entry shows no
+  row, but the client still knows the name.
+- A `TabPlayer` with a `TabName` has a row for an offline player and no row for a hidden player. A viewer
+  can thus see the difference.
 - When two plugins write the same `TabName` or the same `ViewsList`, the last one wins.
 - A list of a dimension ends for a viewer that leaves the dimension. A list for several dimensions
   is an entity of the host.
@@ -152,7 +172,7 @@ fn hide(joined: On<Add<Player>>, mut commands: Commands) {
 ## Open questions
 
 1. The cost for 1000 players with real packets is not measured. Step 3 brings the benchmark.
-2. The latency icon of a blank row: five green bars or a red cross. The client has no empty icon.
+2. A blank row shows a head in online mode. No component gives it a skin.
 
 ## Steps
 

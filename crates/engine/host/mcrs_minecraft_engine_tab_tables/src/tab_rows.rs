@@ -8,12 +8,13 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTabList;
 use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_replication_codec::{
-    ListedRow, RowProfile, UnlistedPlayer, changed_rows, full_rows, remove_packet, unlisted_packet,
+    ListedRow, RowProfile, UnlistedPlayer, changed_rows, full_rows, profile_rows, remove_packet,
+    unlisted_packet,
 };
 use mcrs_minecraft_tab_list::{EntryName, Field, Fields, Packet, RowLatency, TabEntry, TextId};
 use mcrs_minecraft_text::{RawText, Text};
 
-use crate::tab_player::TabPlayer;
+use crate::tab_player::{TabPlayer, player_of};
 use crate::tab_texts::{Frame, TabTexts, encoded};
 
 pub(crate) struct Rows<'a, L> {
@@ -24,23 +25,20 @@ pub(crate) struct Rows<'a, L> {
 
 impl<L: Fn(Entity) -> i32> Rows<'_, L> {
     pub(crate) fn player(&self, uuid: Uuid) -> Option<&TabPlayer> {
-        let at = self
-            .players
-            .binary_search_by(|player| player.uuid.cmp(&uuid))
-            .ok()?;
-        self.players.get(at)
+        player_of(self.players, uuid)
     }
 
     fn row(&self, entry: &TabEntry) -> Option<ListedRow<'_>> {
         let mut name = entry.look.name.and_then(|name| self.texts.get(name));
+        let skin = entry.look.skin.and_then(|skin| self.texts.skin(skin));
         let profile = match entry.profile_name {
             EntryName::Player => RowProfile::Player(&self.player(entry.uuid)?.profile),
-            EntryName::Empty => RowProfile::Made { skin: None },
+            EntryName::Empty => RowProfile::Made { skin },
             EntryName::EmptyOf(player) => {
                 let player = self.player(player)?;
                 name = name.or(Some(&player.plain_name));
                 RowProfile::Made {
-                    skin: Some(&player.profile),
+                    skin: skin.or(Some(&player.profile)),
                 }
             }
         };
@@ -84,6 +82,19 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
         let unlisted = unlisted.map(|player| self.unlisted(player, target));
         let rows = entries.filter_map(|entry| self.row(entry)).chain(unlisted);
         let sent = full_rows(rows, |packet| push(target, Ok(packet), packets));
+        if let Err(error) = sent {
+            push(target, Err(error), packets);
+        }
+    }
+
+    pub(crate) fn profiles<'p>(
+        &self,
+        players: impl Iterator<Item = &'p TabPlayer> + Clone,
+        target: &PacketTarget,
+        packets: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let profiles = players.map(|player| &player.profile);
+        let sent = profile_rows(profiles, |packet| push(target, Ok(packet), packets));
         if let Err(error) = sent {
             push(target, Err(error), packets);
         }

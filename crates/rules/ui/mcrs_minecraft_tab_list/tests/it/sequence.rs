@@ -1,7 +1,7 @@
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_tab_list::{Audience, PlayerRow, RowLatency, SkinId};
+use mcrs_minecraft_tab_list::{Audience, PlayerRow, RowEntry, RowLatency, SkinId};
 
 use crate::session::Session;
 use crate::spec::{Spec, Spot, SpotRows, Watcher, look, player, row};
@@ -34,12 +34,13 @@ impl Author {
     }
 
     fn dress(&mut self, row: &mut PlayerRow) {
-        match self.below(6) {
+        match self.below(7) {
             0 => row.hidden = !row.hidden,
             1 => row.look.game_mode = GameMode::ALL[self.below(4)],
             2 => row.look.latency = RowLatency::Fixed(self.below(500) as i32),
             3 => row.look.name = look(self.fresh()).name,
             4 => row.look.skin = Some(SkinId(self.below(3) as u64)),
+            5 => row.entry = [RowEntry::Body, RowEntry::Made][self.below(2)],
             _ => row.order = self.below(9) as i32 - 4,
         }
     }

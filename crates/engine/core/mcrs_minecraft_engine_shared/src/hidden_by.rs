@@ -1,6 +1,7 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::{DeferredWorld, EntityWorldMut};
+use mcrs_minecraft_replication::Listing;
 use std::any::TypeId;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,6 +34,16 @@ pub struct Unlisted<R: Default + Send + Sync + 'static>(pub R);
 #[require(HiddenBy)]
 pub struct HiddenBody<R: Default + Send + Sync + 'static>(pub R);
 
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[component(
+    immutable,
+    storage = "SparseSet",
+    on_insert = record::<Sees<R>>,
+    on_remove = record::<Sees<R>>
+)]
+#[require(HiddenBy)]
+pub struct Sees<R: Default + Send + Sync + 'static>(pub R);
+
 #[derive(Component, Clone, Debug, Default)]
 #[component(immutable)]
 pub struct HiddenBy(Vec<Entry>);
@@ -40,12 +51,30 @@ pub struct HiddenBy(Vec<Entry>);
 impl HiddenBy {
     #[must_use]
     pub fn hides_row(&self) -> bool {
-        self.0.iter().any(|entry| entry.scope != Scope::Body)
+        self.0.iter().any(|entry| entry.scope.hides_row())
     }
 
     #[must_use]
     pub fn hides_body(&self) -> bool {
-        self.0.iter().any(|entry| entry.scope != Scope::Row)
+        self.0
+            .iter()
+            .any(|entry| matches!(entry.scope, Scope::BodyAndRow | Scope::Body))
+    }
+
+    #[must_use]
+    pub fn sight(&self) -> RowSight {
+        RowSight {
+            reasons: self.reasons(Scope::hides_row),
+            sees: self.reasons(|scope| scope == Scope::Seen),
+        }
+    }
+
+    fn reasons(&self, wanted: impl Fn(Scope) -> bool) -> RowReasons {
+        let entries = self.0.iter().filter(|entry| wanted(entry.scope));
+        let mut reasons: Vec<TypeId> = entries.map(|entry| entry.reason).collect();
+        reasons.sort_unstable();
+        reasons.dedup();
+        RowReasons(reasons)
     }
 
     pub fn restore(&self, player: &mut EntityWorldMut<'_>) {
@@ -60,6 +89,39 @@ impl HiddenBy {
 
     fn contains(&self, entry: &Entry) -> bool {
         self.0.iter().any(|held| held.is_same(entry))
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RowReasons(Vec<TypeId>);
+
+impl RowReasons {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RowSight {
+    pub reasons: RowReasons,
+    pub sees: RowReasons,
+}
+
+impl RowSight {
+    #[must_use]
+    pub fn listing(&self) -> Listing {
+        if self.reasons.is_empty() {
+            Listing::Listed
+        } else {
+            Listing::Unlisted
+        }
+    }
+
+    #[must_use]
+    pub fn sees_row_of(&self, player: &Self) -> bool {
+        let mut reasons = player.reasons.0.iter();
+        reasons.all(|reason| self.sees.0.contains(reason))
     }
 }
 
@@ -95,6 +157,13 @@ enum Scope {
     BodyAndRow,
     Row,
     Body,
+    Seen,
+}
+
+impl Scope {
+    fn hides_row(self) -> bool {
+        matches!(self, Self::BodyAndRow | Self::Row)
+    }
 }
 
 trait Mark: Component + Default {
@@ -115,6 +184,11 @@ impl<R: Default + Send + Sync + 'static> Mark for Unlisted<R> {
 impl<R: Default + Send + Sync + 'static> Mark for HiddenBody<R> {
     type Reason = R;
     const SCOPE: Scope = Scope::Body;
+}
+
+impl<R: Default + Send + Sync + 'static> Mark for Sees<R> {
+    type Reason = R;
+    const SCOPE: Scope = Scope::Seen;
 }
 
 fn record<M: Mark>(mut world: DeferredWorld<'_>, context: HookContext) {

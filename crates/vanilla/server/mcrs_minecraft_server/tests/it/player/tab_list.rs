@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::children;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::hierarchy::Children;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
@@ -10,12 +11,13 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::Hidden;
+use mcrs_minecraft_engine_shared::{Hidden, Sees};
 use mcrs_minecraft_engine_tab_list::{
-    DefaultTabList, TabColumn, TabFooter, TabHeader, TabList, TabPlayers, TabPrefix, TabText,
-    ViewsList,
+    DefaultTabList, OnlyFor, TabColumn, TabFooter, TabGameMode, TabHeader, TabLimit, TabList,
+    TabName, TabOrder, TabPlayer, TabPlayers, TabPrefix, TabSkin, TabText, ViewsList,
 };
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -23,7 +25,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_text::{IntoText, Text};
 
-use super::player_list::{FAR, Lobby, NEAR};
+use super::player_list::{FAR, JOINER, Lobby, NEAR};
 use crate::host_app::{self, sent_to};
 
 const PROFILE: u8 = 0x01;
@@ -70,13 +72,14 @@ impl Known {
 #[derive(Default)]
 struct Crowd;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Entry {
     username: String,
     listed: bool,
     game_mode: GameMode,
     name: Option<Text>,
     order: i32,
+    textures: Option<String>,
 }
 
 struct Client {
@@ -147,8 +150,9 @@ impl Client {
         for new in update.entries.iter() {
             self.touched.push(new.player_uuid);
             if has(PROFILE) {
-                self.entries.entry(new.player_uuid).or_default().username =
-                    new.username.to_string();
+                let entry = self.entries.entry(new.player_uuid).or_default();
+                entry.username = new.username.to_string();
+                entry.textures = new.properties.first().map(|skin| skin.value.clone());
             }
             let entry = self.entries.get_mut(&new.player_uuid).unwrap();
             if has(GAME_MODE) {
@@ -308,8 +312,8 @@ fn a_default_list_gives_the_columns_and_the_header_of_its_author() {
             vec![
                 Text::text("Stars"),
                 starred("Far"),
-                starred("Near"),
                 starred("Joiner"),
+                starred("Near"),
             ],
             texts(&["Rules", "Be kind"]),
         ],
@@ -499,6 +503,146 @@ fn a_player_that_is_not_hidden_any_more_comes_unlisted_to_a_list_without_it() {
             Known::of(in_arena(), &all, &["Near"]),
         ]
     );
+}
+
+#[test]
+fn a_vanished_player_has_a_row_only_for_itself_and_for_a_viewer_that_sees_its_reason() {
+    let mut watched = Watched::start();
+    let near = watched.lobby.server.player(watched.lobby.near);
+    let world = watched.lobby.server.world();
+    world.entity_mut(near).insert(Hidden(Crowd));
+    let others = || Table::of(&["Far", "Joiner"]);
+    assert_eq!(watched.tables(), [others(), vanilla(), others()]);
+
+    let moderator = watched.lobby.server.player(watched.joiner);
+    let world = watched.lobby.server.world();
+    world.entity_mut(moderator).insert(Sees(Crowd));
+    assert_eq!(watched.tables(), [others(), vanilla(), vanilla()]);
+
+    watched.lobby.request_the_end(watched.joiner);
+    for _ in 0..5 {
+        let packets = watched.lobby.server.ticks_all(1);
+        let clients = [&mut watched.far, &mut watched.near, &mut watched.joined];
+        let tables = clients.map(|client| client.read(&packets));
+        assert_eq!(tables, [others(), vanilla(), vanilla()]);
+    }
+
+    let end = host_app::label_of(&watched.lobby.server.app, "minecraft:the_end");
+    let moderator = watched.lobby.server.player_in(end, watched.joiner).unwrap();
+    let world = watched.lobby.server.world_in(end);
+    world.entity_mut(moderator).remove::<Sees<Crowd>>();
+    assert_eq!(watched.tables(), [others(), vanilla(), others()]);
+}
+
+#[test]
+fn a_cell_for_one_viewer_keeps_the_columns_of_all_viewers_in_line() {
+    let mut watched = Watched::start();
+    let near = watched.lobby.server.player(watched.lobby.near);
+    let world = watched.lobby.server.world();
+    let coins = world.spawn((row("100 coins"), OnlyFor(near))).id();
+    let first = (TabColumn, children![row("Lobby"), row("Rules")]);
+    let first = world.spawn(first).insert_children(1, &[coins]).id();
+    let second = (TabColumn, children![row("Players"), TabPlayers::Everyone]);
+    let second = world.spawn(second).id();
+    let mut list = world.spawn((TabList, DefaultTabList));
+    list.add_children(&[first, second]);
+
+    let table = |first: &[&'static str]| Table {
+        columns: [first, &["Players", "Far", "Joiner", "Near"]]
+            .map(|column| column.iter().map(|&row| Text::text(row)).collect())
+            .into(),
+        ..Table::of(&[])
+    };
+    let of_near = table(&["Lobby", "100 coins", "Rules"]);
+    let of_joiner = table(&["Lobby", "Rules"]);
+    assert_eq!(watched.tables(), [vanilla(), of_near, of_joiner.clone()]);
+
+    watched.lobby.request_the_end(watched.lobby.near);
+    watched.tables();
+    let [_, near, joined] = watched.tables();
+    assert_eq!([near, joined], [vanilla(), of_joiner]);
+    let world = watched.lobby.server.world();
+    assert_eq!(world.get::<Children>(first).unwrap().len(), 2);
+}
+
+#[test]
+fn a_skin_and_a_game_mode_of_the_tab_list_leave_the_entry_of_the_body() {
+    let mut watched = Watched::start();
+    let near = watched.lobby.server.player(watched.lobby.near);
+    let near_entries = |watched: &mut Watched| {
+        assert_eq!(watched.tables(), [vanilla(), vanilla(), vanilla()]);
+        [&watched.far, &watched.near, &watched.joined].map(|client| {
+            let made = client.entries.iter();
+            let made = made.filter(|(uuid, _)| ![FAR, NEAR, JOINER].contains(uuid));
+            let made: Vec<Entry> = made
+                .map(|(_, entry)| Entry {
+                    order: 0,
+                    ..entry.clone()
+                })
+                .collect();
+            (client.entries[&NEAR].clone(), made)
+        })
+    };
+    let adventure = GameMode::Adventure;
+    watched.lobby.server.set_game_mode(near, adventure);
+    let before = near_entries(&mut watched);
+    let world = watched.lobby.server.world();
+    let skin = TabSkin(Property {
+        name: "textures".to_owned(),
+        value: "skin".to_owned(),
+        signature: Some("signature".to_owned()),
+    });
+    let look = (skin, TabGameMode(GameMode::Spectator));
+    world.entity_mut(near).insert(look);
+
+    let expected = [GameMode::Survival, adventure, GameMode::Survival].map(|game_mode| {
+        let row = Entry {
+            username: String::new(),
+            listed: true,
+            game_mode: GameMode::Spectator,
+            name: Some(Text::text("Near")),
+            order: 0,
+            textures: Some("skin".to_owned()),
+        };
+        let body = Entry {
+            listed: false,
+            game_mode,
+            ..before[0].0.clone()
+        };
+        (body, vec![row])
+    });
+    assert_eq!(near_entries(&mut watched), expected);
+
+    let world = watched.lobby.server.world();
+    let mut near = world.entity_mut(near);
+    near.remove::<(TabSkin, TabGameMode)>();
+    assert_eq!(near_entries(&mut watched), before);
+}
+
+#[test]
+fn a_limit_keeps_the_first_players_that_each_viewer_can_see() {
+    let mut watched = Watched::start();
+    let near = watched.lobby.server.player(watched.lobby.near);
+    let world = watched.lobby.server.world();
+    world.entity_mut(near).insert(TabOrder(5));
+    let offline = [Uuid::from_u128(8), Uuid::from_u128(9)].map(TabPlayer);
+    watched.lobby.server.app.world_mut().spawn((
+        TabList,
+        DefaultTabList,
+        children![
+            offline[0],
+            (offline[1], TabName(Text::text("Friend"))),
+            (TabPlayers::Everyone, TabLimit(2)),
+        ],
+    ));
+    let table = Table::of(&["Friend", "Near", "Far"]);
+    assert_eq!(watched.tables(), [table.clone(), table.clone(), table]);
+
+    let world = watched.lobby.server.world();
+    world.entity_mut(near).insert(Hidden(Crowd));
+    let others = Table::of(&["Friend", "Far", "Joiner"]);
+    let of_near = Table::of(&["Friend", "Near", "Far", "Joiner"]);
+    assert_eq!(watched.tables(), [others.clone(), of_near, others]);
 }
 
 #[test]

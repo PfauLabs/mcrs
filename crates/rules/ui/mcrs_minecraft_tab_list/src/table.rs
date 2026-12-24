@@ -100,18 +100,18 @@ impl TabTable {
                 self.columns = None;
                 self.push_places(&content.places, content, standings, slots);
             }
-            Shape::Columns { blank } => {
+            Shape::Columns => {
                 let mut columns = self.columns.take().unwrap_or_default();
                 columns.clear();
-                let ends = content.column_starts.iter().skip(1).copied();
+                let ends = content.column_starts.iter().skip(1).map(|next| next.place);
                 let ends = ends.chain([content.places.len()]);
-                for (column, (&start, end)) in content.column_starts.iter().zip(ends).enumerate() {
+                for (column, (start, end)) in content.column_starts.iter().zip(ends).enumerate() {
                     let common_start = self.common.len();
-                    let places = content.places.get(start..end).unwrap_or_default();
+                    let places = content.places.get(start.place..end).unwrap_or_default();
                     self.push_places(places, content, standings, slots);
                     let common = self.common.iter().skip(common_start).copied();
                     columns.push(common, self.rows.len());
-                    self.push_blanks(column, blank, slots);
+                    self.push_blanks(column, start.blank, slots);
                 }
                 self.columns = Some(columns);
             }
@@ -209,47 +209,42 @@ impl TabTable {
         standings: &[Standing],
         slots: &mut Vec<Slot>,
     ) {
-        let mut standings = standings.iter().copied();
+        let mut standings = standings.iter();
         for group in players.chunk_by(|upper, lower| upper.order == lower.order) {
-            let with = |wanted: Standing| {
-                let rows = group.iter().zip(standings.clone());
-                rows.filter_map(move |(row, standing)| (standing == wanted).then_some(row))
-            };
-            for row in with(Standing::Made) {
-                let uuid = made_uuid::of_player(place.id, row.player);
-                self.push_row(
-                    TabEntry::new(uuid, EntryName::EmptyOf(row.player), row.look),
-                    place.audience,
-                    row.hidden.then_some(row.player),
-                    slots.len(),
-                );
-                slots.push(Slot::new(
-                    Key::Made {
-                        place: place.id,
-                        player: row.player,
-                    },
-                    1,
-                ));
+            let mut run = 0_usize;
+            for (row, standing) in group.iter().zip(standings.by_ref()) {
+                let hidden = row.hidden.then_some(row.player);
+                match standing {
+                    Standing::Repeated => {}
+                    Standing::Made => {
+                        let uuid = made_uuid::of_player(place.id, row.player);
+                        let entry = TabEntry::new(uuid, EntryName::EmptyOf(row.player), row.look);
+                        self.push_row(entry, place.audience, hidden, slots.len());
+                        let key = Key::Made {
+                            place: place.id,
+                            player: row.player,
+                        };
+                        slots.push(Slot::new(key, 1));
+                    }
+                    Standing::Real => {
+                        let key = |run| Key::Players {
+                            place: place.id,
+                            order: row.order,
+                            run,
+                        };
+                        let open = run.checked_sub(1).map(key);
+                        match slots.last_mut().filter(|slot| Some(slot.key) == open) {
+                            Some(slot) => slot.rows += 1,
+                            None => {
+                                slots.push(Slot::new(key(run), 1));
+                                run += 1;
+                            }
+                        }
+                        let entry = TabEntry::new(row.player, EntryName::Player, row.look);
+                        self.push_row(entry, place.audience, hidden, slots.len() - 1);
+                    }
+                }
             }
-            let first = self.rows.len();
-            for row in with(Standing::Real) {
-                self.push_row(
-                    TabEntry::new(row.player, EntryName::Player, row.look),
-                    place.audience,
-                    row.hidden.then_some(row.player),
-                    slots.len(),
-                );
-            }
-            if let (Some(row), real @ 1..) = (group.first(), self.rows.len() - first) {
-                slots.push(Slot::new(
-                    Key::Players {
-                        place: place.id,
-                        order: row.order,
-                    },
-                    real,
-                ));
-            }
-            standings.by_ref().take(group.len()).for_each(drop);
         }
     }
 

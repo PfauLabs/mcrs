@@ -19,9 +19,17 @@ pub enum Audience {
     Only(Uuid),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RowEntry {
+    #[default]
+    Body,
+    Made,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerRow {
     pub player: Uuid,
+    pub entry: RowEntry,
     pub order: i32,
     pub hidden: bool,
     pub look: Look,
@@ -44,15 +52,19 @@ pub(crate) struct Place {
 pub(crate) enum Shape {
     #[default]
     Run,
-    Columns {
-        blank: Look,
-    },
+    Columns,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ColumnStart {
+    pub(crate) place: usize,
+    pub(crate) blank: Look,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct TabContent {
     pub(crate) shape: Shape,
-    pub(crate) column_starts: Vec<usize>,
+    pub(crate) column_starts: Vec<ColumnStart>,
     pub(crate) places: Vec<Place>,
     pub(crate) players: Vec<PlayerRow>,
     ids: HashSet<PlaceId>,
@@ -64,8 +76,8 @@ impl TabContent {
         PlaceWriter { content: self }
     }
 
-    pub fn columns(&mut self, blank: Look) -> ColumnWriter<'_> {
-        self.restart(Shape::Columns { blank });
+    pub fn columns(&mut self) -> ColumnWriter<'_> {
+        self.restart(Shape::Columns);
         ColumnWriter { content: self }
     }
 
@@ -88,11 +100,14 @@ pub struct ColumnWriter<'a> {
 }
 
 impl ColumnWriter<'_> {
-    pub fn column(&mut self) -> Result<PlaceWriter<'_>, TooManyColumns> {
+    pub fn column(&mut self, blank: Look) -> Result<PlaceWriter<'_>, TooManyColumns> {
         if self.content.column_starts.len() == MAX_COLUMNS {
             return Err(TooManyColumns);
         }
-        self.content.column_starts.push(self.content.places.len());
+        self.content.column_starts.push(ColumnStart {
+            place: self.content.places.len(),
+            blank,
+        });
         Ok(PlaceWriter {
             content: self.content,
         })

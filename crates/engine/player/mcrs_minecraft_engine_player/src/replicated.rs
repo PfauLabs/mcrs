@@ -1,13 +1,13 @@
 use bevy_ecs::component::Component;
+use mcrs_minecraft_engine_shared::RowSight;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
-use mcrs_minecraft_replication::Listing;
 
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct Replicated {
     pub id: EntityId,
     pub tile: TileKey,
     pub visibility: Visibility,
-    pub listing: Listing,
+    pub sight: RowSight,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors};
-use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_engine_shared::{GameProfile, RowSight};
 use mcrs_minecraft_engine_tab_list::{
     OutboundTabNode, OutboundTabPlayer, TabLook, TabPlayerChanges, TabTreePlugin, ViewsList,
 };
@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_tab_tables::{NewTabPlayer, TabLists, TabWorld};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::configuration::ServerboundClientInformation as ConfigurationInformation;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation as GameInformation;
-use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_replication_codec::ListedProfile;
 use smallvec::SmallVec;
 
@@ -129,7 +128,7 @@ fn new_player(
         report: report.unwrap_or(OutboundTabPlayer {
             session: joined.session,
             game_mode: joined.game_mode,
-            listing: Listing::Listed,
+            sight: RowSight::default(),
             look: TabLook::default(),
             views: None,
         }),

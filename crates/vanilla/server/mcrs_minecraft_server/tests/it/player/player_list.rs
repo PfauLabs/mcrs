@@ -40,7 +40,7 @@ use crate::mock_connection;
 
 pub(super) const FAR: Uuid = Uuid::from_u128(1);
 pub(super) const NEAR: Uuid = Uuid::from_u128(2);
-const JOINER: Uuid = Uuid::from_u128(3);
+pub(super) const JOINER: Uuid = Uuid::from_u128(3);
 
 #[derive(Default)]
 struct Crowd;

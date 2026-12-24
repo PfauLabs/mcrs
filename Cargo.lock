@@ -7771,8 +7771,10 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_game_mode",
- "mcrs_minecraft_replication",
+ "mcrs_minecraft_profile",
+ "mcrs_minecraft_protocol",
  "mcrs_minecraft_text",
 ]
 
@@ -7784,6 +7786,7 @@ dependencies = [
  "bytes",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_protocol",

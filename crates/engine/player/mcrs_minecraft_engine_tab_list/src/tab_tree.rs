@@ -3,6 +3,7 @@ use bevy_ecs::entity::{Entity, EntityHashSet};
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::query::{Or, With};
 use bevy_ecs::world::DeferredWorld;
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 
 use crate::tab_changes::TabNodeChanges;
@@ -32,6 +33,23 @@ pub enum TabPlayers {
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[component(immutable, on_insert = note_node, on_remove = note_node)]
+pub struct TabPlayer(pub Uuid);
+
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[component(immutable, on_insert = note_node, on_remove = note_node)]
+pub struct TabLimit(pub usize);
+
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[component(on_insert = note_private_node, on_remove = note_node)]
+#[relationship(relationship_target = OwnTabNodes)]
+pub struct OnlyFor(pub Entity);
+
+#[derive(Component, Debug, Default, PartialEq, Eq)]
+#[relationship_target(relationship = OnlyFor, linked_spawn)]
+pub struct OwnTabNodes(EntityHashSet);
+
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 #[relationship(relationship_target = ListViewers)]
 pub struct ViewsList(pub Entity);
 
@@ -44,6 +62,7 @@ pub(crate) type IsTabNode = Or<(
     With<TabColumn>,
     With<TabText>,
     With<TabPlayers>,
+    With<TabPlayer>,
 )>;
 
 pub(crate) fn is_node(world: &DeferredWorld<'_>, entity: Entity) -> bool {
@@ -52,6 +71,7 @@ pub(crate) fn is_node(world: &DeferredWorld<'_>, entity: Entity) -> bool {
             || entity.contains::<TabColumn>()
             || entity.contains::<TabText>()
             || entity.contains::<TabPlayers>()
+            || entity.contains::<TabPlayer>()
     })
 }
 
@@ -59,4 +79,12 @@ pub(crate) fn note_node(mut world: DeferredWorld<'_>, context: HookContext) {
     if let Some(mut changes) = world.get_resource_mut::<TabNodeChanges>() {
         changes.note(context.entity);
     }
+}
+
+fn note_private_node(mut world: DeferredWorld<'_>, context: HookContext) {
+    let viewer = world.get::<OnlyFor>(context.entity).map(|only| only.0);
+    if viewer.is_some_and(|viewer| world.get_entity(viewer).is_err()) {
+        world.commands().entity(context.entity).despawn();
+    }
+    note_node(world, context);
 }

@@ -14,9 +14,19 @@ const BELOW_ALL: i64 = i32::MIN as i64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Key {
     Text(PlaceId),
-    Players { place: PlaceId, order: i32 },
-    Made { place: PlaceId, player: Uuid },
-    Blank { column: usize, row: usize },
+    Players {
+        place: PlaceId,
+        order: i32,
+        run: usize,
+    },
+    Made {
+        place: PlaceId,
+        player: Uuid,
+    },
+    Blank {
+        column: usize,
+        row: usize,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]

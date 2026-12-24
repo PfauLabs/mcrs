@@ -336,7 +336,8 @@ dimensions. The Muxer and the codec send no profile entry of a listed player and
 A player with at least one `Unlisted<R>` or `Hidden<R>` is an unlisted player (PLIST-UNL-001 to
 PLIST-UNL-007). `R` is a type of the plugin, the reason. `HiddenBody<R>` does not change the list.
 The component `HiddenBy` holds the set of reasons of a player. The set goes to the next dimension
-as a whole, and the save does not hold it.
+as a whole, and the save does not hold it. A viewer with `Sees<R>` keeps the row of a player when it
+sees each of its reasons. `docs/rfd/0075-tab-list-as-a-tree.md` states the rows.
 
 - A dimension reports a change between listed and unlisted at the end of the tick, one time for each
   player that changed. The report of a login goes with the login. Thus the host sends no entry of

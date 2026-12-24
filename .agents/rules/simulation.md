@@ -45,8 +45,8 @@ detection set to error.
 - **`ChangeGameMode` changes the game mode of a player.** A direct write of `PlayerGameMode` sets a
   state, as a load does: the client gets the packets, but no observer of
   `GameModeChanged` runs.
-- **A reason that a plugin writes has no engine writer.** The hooks of `Hidden<R>`, `Unlisted<R>` and
-  `HiddenBody<R>` keep the set `HiddenBy`, and no other code writes it. The engine derives its own
+- **A reason that a plugin writes has no engine writer.** The hooks of `Hidden<R>`, `Unlisted<R>`,
+  `HiddenBody<R>` and `Sees<R>` keep the set `HiddenBy`, and no other code writes it. The engine derives its own
   reason from its own state, and the publisher joins the two. `publish_player_tiles` hides a player
   for `HiddenBy` or for a removed corpse of `Dying`.
 - **A fact that a packet states has no second message.** The code that routes the packet updates

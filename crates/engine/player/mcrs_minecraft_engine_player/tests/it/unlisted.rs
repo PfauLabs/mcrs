@@ -85,7 +85,7 @@ fn listings(app: &mut App) -> Vec<Listing> {
         .drain()
         .map(|change| {
             assert_eq!(change.session, PlayerSession(1));
-            change.listing
+            change.sight.listing()
         })
         .collect()
 }

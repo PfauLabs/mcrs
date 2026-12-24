@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_tab_list::{OutboundTabNode, TabNode, TabNodeKind};
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_tab_list::{PlaceId, TooManyColumns};
 use rustc_hash::FxHashMap;
 
@@ -64,6 +65,7 @@ pub(crate) struct Node {
     pub(crate) place: PlaceId,
     pub(crate) kind: TabNodeKind,
     pub(crate) look: HeldLook,
+    pub(crate) only_for: Option<Uuid>,
     parent: Option<Entity>,
     faults: Faults,
 }
@@ -118,7 +120,13 @@ impl TabNodes {
         let id = world.node(report.entity);
         let was_list = self.is_list(id);
         let above = self.list_above(id);
-        let Some(TabNode { kind, parent, look }) = report.node else {
+        let Some(TabNode {
+            kind,
+            parent,
+            look,
+            only_for,
+        }) = report.node
+        else {
             if let Some(node) = self.nodes.remove(&id) {
                 texts.release(&node.look);
             }
@@ -131,7 +139,7 @@ impl TabNodes {
         };
         let mut change = NodeChange::default();
         match self.nodes.get_mut(&id) {
-            Some(node) if node.kind == kind && node.parent == parent => {
+            Some(node) if (&node.kind, node.parent, node.only_for) == (&kind, parent, only_for) => {
                 if texts.replace(&mut node.look, &look) {
                     change.lists = [above, None];
                 }
@@ -143,8 +151,20 @@ impl TabNodes {
                 texts.rename(&mut node.look);
                 node.kind = kind;
                 node.parent = parent;
+                node.only_for = only_for;
             }
-            None => self.insert(id, kind, parent, texts.hold(&look)),
+            None => {
+                self.places = self.places.wrapping_add(1);
+                let node = Node {
+                    place: PlaceId(self.places),
+                    kind,
+                    look: texts.hold(&look),
+                    only_for,
+                    parent,
+                    faults: Faults::default(),
+                };
+                self.nodes.insert(id, node);
+            }
         }
         change.lists = [above, self.list_above(id)];
         let default_moved = if self.is_default(id) {
@@ -185,18 +205,6 @@ impl TabNodes {
             faults.warn_of_new(node.faults, list);
             node.faults = faults;
         }
-    }
-
-    fn insert(&mut self, id: NodeId, kind: TabNodeKind, parent: Option<Entity>, look: HeldLook) {
-        self.places = self.places.wrapping_add(1);
-        let node = Node {
-            place: PlaceId(self.places),
-            kind,
-            look,
-            parent,
-            faults: Faults::default(),
-        };
-        self.nodes.insert(id, node);
     }
 
     fn is_list(&self, id: NodeId) -> bool {

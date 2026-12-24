@@ -71,6 +71,11 @@ pub struct TabViewer {
 
 impl TabViewer {
     #[must_use]
+    pub fn has_own_rows(&self) -> bool {
+        !self.overrides.is_empty()
+    }
+
+    #[must_use]
     pub fn row<'a>(&'a self, table: &'a TabTable, uuid: &Uuid) -> Option<&'a TabEntry> {
         match find(&self.overrides, uuid) {
             Some(own) => own.entry.as_ref(),
