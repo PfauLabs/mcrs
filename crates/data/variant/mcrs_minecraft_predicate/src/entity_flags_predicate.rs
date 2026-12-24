@@ -1,18 +1,27 @@
 use mcrs_minecraft_pose::Pose;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::entity_view::EntityView;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub(crate) struct EntityFlagsPredicate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_on_ground: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_on_fire: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_sneaking: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_sprinting: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_swimming: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_flying: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_baby: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_in_water: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_fall_flying: Option<bool>,
 }
 

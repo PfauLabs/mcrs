@@ -667,7 +667,7 @@ impl<'a> ConditionBaker<'a> {
                 fallback,
             } => IntProvider::Storage {
                 storage: storage.clone(),
-                path: path.clone(),
+                path: path.parsed().clone(),
                 fallback: self.int_or_zero("fallback", fallback.as_ref()),
             },
             TypedInt::Binomial { n, p } => {
@@ -751,7 +751,7 @@ impl<'a> ConditionBaker<'a> {
                 fallback,
             } => FloatProvider::Storage {
                 storage: storage.clone(),
-                path: path.clone(),
+                path: path.parsed().clone(),
                 fallback: self.float_or_zero("fallback", fallback.as_ref()),
             },
             TypedFloat::EnchantmentLevel { amount } => {

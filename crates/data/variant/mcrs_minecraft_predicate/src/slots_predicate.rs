@@ -1,12 +1,13 @@
 use core::str::FromStr;
 
 use mcrs_minecraft_codec::unique_entries;
-use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::Registries;
 use serde::de::Error as _;
-use serde::{Deserialize, Deserializer};
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::entity_view::EntityView;
 use crate::predicate_issue::PredicateIssue;
@@ -17,8 +18,9 @@ pub(crate) struct SlotsPredicate(Vec<SlotPredicate>);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotPredicate {
+    name: String,
     range: SlotRange,
-    item: DataValue,
+    item: ItemPredicateFile,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,15 +31,25 @@ pub(crate) struct BakedSlotTest {
 
 impl<'de> Deserialize<'de> for SlotsPredicate {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let entries: Vec<(String, DataValue)> = unique_entries(d)?;
+        let entries: Vec<(String, ItemPredicateFile)> = unique_entries(d)?;
         let mut slots = Vec::with_capacity(entries.len());
         for (name, item) in entries {
             let range = name.parse().map_err(|UnknownSlotRange| {
                 D::Error::custom(format_args!("unknown slot range {name}"))
             })?;
-            slots.push(SlotPredicate { range, item });
+            slots.push(SlotPredicate { name, range, item });
         }
         Ok(SlotsPredicate(slots))
+    }
+}
+
+impl Serialize for SlotsPredicate {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for slot in &self.0 {
+            map.serialize_entry(&slot.name, &slot.item)?;
+        }
+        map.end()
     }
 }
 

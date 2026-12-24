@@ -9556,6 +9556,7 @@ dependencies = [
 name = "mcrs_minecraft_item_shape_codec"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
@@ -9898,6 +9899,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
+ "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_key",
@@ -10023,14 +10025,18 @@ dependencies = [
 name = "mcrs_minecraft_loot_condition_file"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_client_jar",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",
+ "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_location_predicate",
  "mcrs_minecraft_loot",
+ "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
+ "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_predicate",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",

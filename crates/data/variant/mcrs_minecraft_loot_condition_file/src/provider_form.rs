@@ -5,9 +5,9 @@ use alloc::boxed::Box;
 use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{self, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ProviderForm<C, T> {
     Constant(C),
     Key(ResourceLocationBuf),
@@ -66,7 +66,7 @@ impl Number for f32 {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct NumberValue<C>(pub C);
 
 impl<'de, C: Number> Deserialize<'de> for NumberValue<C> {
