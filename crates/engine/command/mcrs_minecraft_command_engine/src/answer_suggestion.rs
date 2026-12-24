@@ -180,14 +180,14 @@ fn send_suggestions<S: CommandSet>(
         &source,
         text_matches,
         &mut native,
-        |node, context, builder| {
+        |node, _, builder| {
             let of_type = match node.suggests() {
                 Suggests::Type => true,
                 Suggests::Source(handler) => run.of_type.contains(handler),
                 Suggests::Strings(_) => false,
             };
             if let (Some(argument), true) = (node.argument(), of_type) {
-                argument.suggest(&source, context, builder);
+                argument.suggest(&source, builder);
             }
         },
     );

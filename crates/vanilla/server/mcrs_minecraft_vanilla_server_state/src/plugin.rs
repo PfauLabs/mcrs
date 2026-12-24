@@ -51,7 +51,7 @@ impl Plugin for ServerStateCommandsPlugin {
             .add_command_effect(|worlds: &mut Worlds<'_>, request: ShutdownRequest| {
                 worlds.world_mut().write_message(request);
             });
-        report_registration("time", app.add_command(time::build, time::run));
+        time::add(app);
         report_registration("gamerule", app.add_command(gamerule::build, gamerule::run));
         report_registration("weather", app.add_command(weather::build, weather::run));
         report_registration("tick", app.add_command(tick::build, tick::run));

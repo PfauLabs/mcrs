@@ -400,7 +400,7 @@ impl CommandInput {
         let SuggestionParent {
             node: parent,
             start,
-            context,
+            ..
         } = parse.suggestion_parent_at(self.caret);
         self.parent = Some(parent);
         let truncated = input.get(..self.caret).unwrap_or_default();
@@ -422,7 +422,7 @@ impl CommandInput {
                     if argument.needs_server(cx.source.lookup) {
                         needs_server = true;
                     } else {
-                        argument.suggest(cx.source, &context, &mut builder);
+                        argument.suggest(cx.source, &mut builder);
                     }
                 }
             }

@@ -7,7 +7,7 @@ use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
 use crate::suggested_argument::SuggestedArgument;
 use core::fmt;
-use mcrs_command::{ArgumentSet, ContextView};
+use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{Contains, Graph};
 use mcrs_command_reader::{
     Argument, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument, LongArgument, Reader,
@@ -21,7 +21,7 @@ use mcrs_minecraft_command::{
 use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, GameModeArgument, HeightmapArgument,
     PlayerNameArgument, ResourceArgument, ResourceLocationArgument, ResourceOrTagArgument,
-    TimeArgument, TimeLookup, TimeMarkerArgument, TimelineArgument,
+    TimeArgument,
 };
 use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec2Argument,
@@ -103,8 +103,6 @@ vanilla_arguments! {
     BlockPredicate(BlockPredicateArgument)
     Time(TimeArgument)
     Resource(ResourceArgument)
-    TimeMarker(TimeMarkerArgument)
-    Timeline(TimelineArgument)
     PlayerName(PlayerNameArgument)
     NbtCompound(NbtCompoundArgument)
     NbtPath(NbtPathArgument)
@@ -145,7 +143,6 @@ impl<L: VanillaLookup> SuggestType<L> for VanillaArgument {
     fn suggest<'t>(
         &'t self,
         source: &'t Source<'_, L>,
-        context: &ContextView<'_>,
         builder: &mut SuggestionBuilder<'t, '_, &'static str>,
     ) {
         match self {
@@ -163,8 +160,6 @@ impl<L: VanillaLookup> SuggestType<L> for VanillaArgument {
             VanillaArgument::BlockState(_) => BlockStateArgument::suggest(source, builder),
             VanillaArgument::Time(_) => TimeArgument::suggest(builder),
             VanillaArgument::Resource(argument) => argument.suggest(source, builder),
-            VanillaArgument::TimeMarker(argument) => argument.suggest(source, context, builder),
-            VanillaArgument::Timeline(argument) => argument.suggest(source, context, builder),
             VanillaArgument::PlayerName(argument) => argument.suggest(source, builder),
             VanillaArgument::Loot(argument) => argument.suggest(source, builder),
             VanillaArgument::Swizzle(_)
@@ -242,7 +237,6 @@ impl VanillaArgument {
         match self {
             VanillaArgument::ResourceOrTag(argument) => Some(argument.registry),
             VanillaArgument::Resource(argument) => Some(argument.registry),
-            VanillaArgument::Timeline(_) => Some(TimelineArgument::RESOURCE.registry),
             VanillaArgument::Loot(argument) => Some(argument.kind.registry()),
             VanillaArgument::BlockPredicate(_) | VanillaArgument::BlockState(_) => {
                 Some(BLOCK.location())
@@ -340,9 +334,7 @@ impl WireArgument for VanillaArgument {
 
     fn suggestion_type(&self) -> Option<SuggestionType<'static>> {
         match self {
-            VanillaArgument::TimeMarker(_)
-            | VanillaArgument::Timeline(_)
-            | VanillaArgument::PlayerName(_) => Some(SuggestionType::Key(ASK_SERVER)),
+            VanillaArgument::PlayerName(_) => Some(SuggestionType::Key(ASK_SERVER)),
             VanillaArgument::SuggestedFloat(SuggestedArgument { strings, .. })
             | VanillaArgument::SuggestedTime(SuggestedArgument { strings, .. }) => Some(
                 SuggestionType::Literal(strings.iter().map(|&text| Cow::Borrowed(text)).collect()),
@@ -433,11 +425,6 @@ impl WireArgument for VanillaArgument {
                 }),
             ),
             VanillaArgument::Resource(argument) => (parser::RESOURCE, registry(argument.registry)),
-            VanillaArgument::TimeMarker(_) => (parser::RESOURCE_LOCATION, ParserProperties::None),
-            VanillaArgument::Timeline(_) => (
-                parser::RESOURCE,
-                registry(TimelineArgument::RESOURCE.registry),
-            ),
             VanillaArgument::PlayerName(_) => (parser::WORD, ParserProperties::None),
             VanillaArgument::NbtCompound(_) => (parser::NBT_COMPOUND_TAG, ParserProperties::None),
             VanillaArgument::NbtPath(_) => (parser::NBT_PATH, ParserProperties::None),
@@ -459,9 +446,9 @@ impl WireArgument for VanillaArgument {
     }
 }
 
-pub trait VanillaLookup: Lookup + BlockLookup + TimeLookup {}
+pub trait VanillaLookup: Lookup + BlockLookup {}
 
-impl<T: Lookup + BlockLookup + TimeLookup> VanillaLookup for T {}
+impl<T: Lookup + BlockLookup> VanillaLookup for T {}
 
 #[cfg(test)]
 mod tests {

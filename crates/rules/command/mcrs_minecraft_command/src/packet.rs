@@ -1,6 +1,5 @@
 use crate::permission::PermissionCheck;
 use crate::source::Source;
-use mcrs_command::ContextView;
 use mcrs_command_graph::{Graph, NodeId, NodeKind, Suggests};
 use mcrs_command_syntax::{SuggestionBuilder, SuggestionList};
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind, SuggestionType};
@@ -29,7 +28,6 @@ pub trait SuggestType<L> {
     fn suggest<'t>(
         &'t self,
         source: &'t Source<'_, L>,
-        context: &ContextView<'_>,
         builder: &mut SuggestionBuilder<'t, '_, &'static str>,
     );
 }

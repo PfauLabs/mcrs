@@ -1,7 +1,7 @@
 use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::vanilla_argument::{VanillaArgument, VanillaLookup, parser_key};
 use core::fmt;
-use mcrs_command::{ArgumentSet, ContextView};
+use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
 use mcrs_command_syntax::SuggestionBuilder;
 use mcrs_minecraft_command::{Lookup, Source, SuggestType, identifier_matches, text_matches};
@@ -80,11 +80,10 @@ impl<L: VanillaLookup> SuggestType<L> for ClientArgument {
     fn suggest<'t>(
         &'t self,
         source: &'t Source<'_, L>,
-        context: &ContextView<'_>,
         builder: &mut SuggestionBuilder<'t, '_, &'static str>,
     ) {
         match (&self.grammar, &self.suggestions) {
-            (Some(grammar), ClientSuggestions::OfType) => grammar.suggest(source, context, builder),
+            (Some(grammar), ClientSuggestions::OfType) => grammar.suggest(source, builder),
             (Some(_), ClientSuggestions::AvailableSounds) => {
                 builder.suggest_matching(source.lookup.entries(SOUND_EVENT), identifier_matches);
             }

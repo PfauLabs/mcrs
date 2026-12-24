@@ -1,12 +1,7 @@
-use crate::resource::{ResourceArgument, ResourceLocationArgument};
 use crate::time_error::TimeError;
-use crate::time_lookup::TimeLookup;
-use mcrs_command::ContextView;
-use mcrs_command_graph::NodeId;
 use mcrs_command_reader::{Argument, ArgumentType, NumberArgument, Reader, StringArgument};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
-use mcrs_minecraft_command::{Lookup, ResourceError, Source, identifier_matches, text_matches};
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_command::text_matches;
 
 const TICKS_PER_DAY: f64 = 24_000.0;
 const TICKS_PER_SECOND: f64 = 20.0;
@@ -68,102 +63,5 @@ impl<S> Argument<S> for TimeArgument {
             return Ok(i32::try_from(ticks).unwrap_or(self.max));
         };
         Err(SyntaxError::argument(error, reader.cursor()))
-    }
-}
-
-enum SelectedClock<'i> {
-    Default,
-    Named(ResourceLocation<'i>),
-    Unread,
-}
-
-impl<'i> SelectedClock<'i> {
-    fn read(input: &'i str, context: &ContextView<'_>, clock: Option<NodeId>) -> Self {
-        let Some(clock) = clock else {
-            return SelectedClock::Default;
-        };
-        context
-            .nodes()
-            .find(|&(node, _)| node == clock)
-            .and_then(|(_, span)| ResourceLocation::read(span.text(input)).ok())
-            .map_or(SelectedClock::Unread, SelectedClock::Named)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TimeMarkerArgument {
-    pub clock: Option<NodeId>,
-}
-
-impl TimeMarkerArgument {
-    pub fn suggest<'t, L: TimeLookup, T>(
-        &self,
-        source: &'t Source<'_, L>,
-        context: &ContextView<'_>,
-        builder: &mut SuggestionBuilder<'t, '_, T>,
-    ) {
-        let clock = match SelectedClock::read(builder.input(), context, self.clock) {
-            SelectedClock::Default => None,
-            SelectedClock::Named(clock) => Some(clock),
-            SelectedClock::Unread => return,
-        };
-        let markers = source.lookup.suggested_time_markers(clock);
-        builder.suggest_matching(markers, identifier_matches);
-    }
-}
-
-impl ArgumentType for TimeMarkerArgument {
-    type Value<'a> = ResourceLocation<'a>;
-    type Error = ResourceError;
-}
-
-impl<S> Argument<S> for TimeMarkerArgument {
-    fn parse<'a>(
-        &self,
-        reader: &mut Reader<'a>,
-        source: &S,
-    ) -> Result<ResourceLocation<'a>, SyntaxError<ResourceError>> {
-        ResourceLocationArgument.parse(reader, source)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TimelineArgument {
-    pub clock: Option<NodeId>,
-}
-
-impl TimelineArgument {
-    pub const RESOURCE: ResourceArgument = ResourceArgument {
-        registry: mcrs_minecraft_resource::rl!("minecraft:timeline"),
-    };
-
-    pub fn suggest<'t, L: TimeLookup, T>(
-        &self,
-        source: &'t Source<'_, L>,
-        context: &ContextView<'_>,
-        builder: &mut SuggestionBuilder<'t, '_, T>,
-    ) {
-        let clock = match SelectedClock::read(builder.input(), context, self.clock) {
-            SelectedClock::Default => None,
-            SelectedClock::Named(clock) => Some(clock),
-            SelectedClock::Unread => return,
-        };
-        let timelines = source.lookup.timelines_of_clock(clock);
-        builder.suggest_matching(timelines, identifier_matches);
-    }
-}
-
-impl ArgumentType for TimelineArgument {
-    type Value<'a> = ResourceLocation<'a>;
-    type Error = ResourceError;
-}
-
-impl<L: Lookup> Argument<Source<'_, L>> for TimelineArgument {
-    fn parse<'a>(
-        &self,
-        reader: &mut Reader<'a>,
-        source: &Source<'_, L>,
-    ) -> Result<ResourceLocation<'a>, SyntaxError<ResourceError>> {
-        Self::RESOURCE.parse(reader, source)
     }
 }
