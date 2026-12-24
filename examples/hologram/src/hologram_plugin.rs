@@ -23,6 +23,8 @@ use mcrs_minecraft_engine_entity_data::{
     ShownItem, TextShadow, Translation,
 };
 use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_item_use::ItemUseSet;
+use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_kind::kind::{
@@ -41,7 +43,9 @@ use mcrs_minecraft_protocol_field::entity_data_index;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
 
-use crate::clicks::{answer_click, cancel_bow, draw_bow, log_use, pet_statue, release_bow, tire};
+use crate::clicks::{
+    answer_click, cancel_bow, draw_bow, log_use, pet_statue, protect_the_stage, release_bow, tire,
+};
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
@@ -73,6 +77,7 @@ impl Plugin for DimensionHologramPlugin {
             .entry::<FrozenTicks>(entity_data_index::TICKS_FROZEN);
         app.insert_resource(Origin(self.origin))
             .add_observer(report_removal)
+            .add_observer(protect_the_stage)
             .add_observer(answer_click)
             .add_observer(draw_bow)
             .add_observer(release_bow)
@@ -83,12 +88,16 @@ impl Plugin for DimensionHologramPlugin {
                 FixedUpdate,
                 (
                     spawn_holograms.run_if(run_once),
-                    tire,
                     (age, count_seconds, pulse_block)
                         .chain()
                         .run_if(a_second_passed),
                 )
                     .in_set(TickSet::Simulate),
+            )
+            // The viewers see the end of a use in the tick of `finish`.
+            .add_systems(
+                FixedUpdate,
+                tire.after(ItemUseSet).before(PoseSystems::Publish),
             );
     }
 }

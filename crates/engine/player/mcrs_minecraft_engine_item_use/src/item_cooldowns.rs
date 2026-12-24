@@ -1,8 +1,10 @@
+use alloc::vec::Vec;
+
 use bevy_ecs::component::Component;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::{Holds, Leaf, Typed, ValueRef, ValueView};
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 
@@ -13,52 +15,40 @@ pub struct ItemCooldowns(Vec<Cooldown>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Cooldown {
-    group: Group,
+    group: ResourceLocationBuf,
     end: u64,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Group {
-    Item(Kind),
-    Named(ResourceLocationBuf),
-}
-
-impl Group {
-    fn holds(&self, kind: Kind, named: Option<ResourceLocation<'_>>) -> bool {
-        match (self, named) {
-            (Self::Item(item), None) => *item == kind,
-            (Self::Named(group), Some(named)) => *group == named,
-            (Self::Item(_), Some(_)) | (Self::Named(_), None) => false,
-        }
-    }
 }
 
 impl ItemCooldowns {
     #[must_use]
-    pub(crate) fn is_active(&self, stack: &StackWithTable<'_, ItemTable>, now: u64) -> bool {
+    pub fn is_active(&self, stack: &StackWithTable<'_, ItemTable>, now: u64) -> bool {
         if self.0.is_empty() {
             return false;
         }
-        let (kind, named) = (stack.kind(), named_group(stack));
-        self.0
-            .iter()
-            .any(|cooldown| cooldown.end > now && cooldown.group.holds(kind, named))
+        group(stack).is_some_and(|group| {
+            self.0
+                .iter()
+                .any(|cooldown| cooldown.end > now && cooldown.group == group)
+        })
     }
 
     pub fn start(&mut self, stack: &StackWithTable<'_, ItemTable>, now: u64, ticks: u32) {
-        let (kind, named) = (stack.kind(), named_group(stack));
+        let Some(group) = group(stack) else {
+            return;
+        };
         self.0
-            .retain(|cooldown| cooldown.end > now && !cooldown.group.holds(kind, named));
+            .retain(|cooldown| cooldown.end > now && cooldown.group != group);
         self.0.push(Cooldown {
-            group: named.map_or(Group::Item(kind), |named| Group::Named(named.into())),
+            group: group.into(),
             end: now.saturating_add(u64::from(ticks)),
         });
     }
 }
 
-fn named_group<'a>(stack: &'a StackWithTable<'_, ItemTable>) -> Option<ResourceLocation<'a>> {
-    let cooldown: UseCooldown<'a> = stack.get()?;
-    cooldown.group
+fn group<'a>(stack: &'a StackWithTable<'_, ItemTable>) -> Option<ResourceLocation<'a>> {
+    let cooldown: Option<UseCooldown<'a>> = stack.get();
+    let named = cooldown.and_then(|cooldown| cooldown.group);
+    named.or_else(|| Some(Item::from_protocol_id(stack.kind().0)?.location()))
 }
 
 struct UseCooldown<'a> {

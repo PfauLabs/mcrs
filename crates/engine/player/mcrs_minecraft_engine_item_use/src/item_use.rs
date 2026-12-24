@@ -1,5 +1,5 @@
-use bevy_ecs::entity::Entity;
-use bevy_ecs::event::{EntityEvent, Event};
+use bevy_ecs::entity::{ContainsEntity, Entity};
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::Message;
 use glam::{DVec3, Vec3};
 use mcrs_minecraft_core::Direction;
@@ -13,15 +13,22 @@ pub struct ItemUse {
     pub entity: Entity,
     pub hand: Hand,
     pub stack: Option<Entity>,
-    pub target: Option<UseTarget>,
+    pub step: UseStep,
     pub rotation: Rotation,
     pub held: bool,
 }
 
+impl ContainsEntity for ItemUse {
+    fn entity(&self) -> Entity {
+        self.entity
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UseTarget {
+pub enum UseStep {
     Entity(UsedEntity),
     Block(UsedBlock),
+    Item,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -47,33 +54,60 @@ pub enum UseItemState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum UseItemRefusal {
-    Rate,
     Sequence,
     Look,
     Target,
     Reach,
+    Height,
+    Teleport,
+    Rate,
     EmptyHand,
     Spectator,
     Cooldown,
+    Denied,
 }
 
-#[derive(Event, Debug)]
+#[derive(EntityEvent, Debug)]
 pub struct UseItemCheck {
+    #[event_target]
     request: ItemUse,
-    claim: Option<Claim>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Claim {
-    Done,
-    Lasting(Entity),
+    denied: bool,
 }
 
 impl UseItemCheck {
     pub(crate) const fn new(request: ItemUse) -> Self {
         Self {
             request,
-            claim: None,
+            denied: false,
+        }
+    }
+
+    #[must_use]
+    pub const fn request(&self) -> &ItemUse {
+        &self.request
+    }
+
+    pub const fn deny(&mut self) {
+        self.denied = true;
+    }
+
+    pub(crate) const fn is_denied(&self) -> bool {
+        self.denied
+    }
+}
+
+#[derive(EntityEvent, Debug)]
+pub struct UseItemClaim {
+    #[event_target]
+    request: ItemUse,
+    claimed: bool,
+}
+
+impl UseItemClaim {
+    pub(crate) const fn new(request: ItemUse) -> Self {
+        Self {
+            request,
+            claimed: false,
         }
     }
 
@@ -84,27 +118,13 @@ impl UseItemCheck {
 
     #[must_use]
     pub const fn claim(&mut self) -> bool {
-        self.answer(Claim::Done)
+        let first = !self.claimed;
+        self.claimed = true;
+        first
     }
 
-    #[must_use]
-    pub const fn start(&mut self) -> bool {
-        match self.request.stack {
-            Some(stack) => self.answer(Claim::Lasting(stack)),
-            None => false,
-        }
-    }
-
-    const fn answer(&mut self, claim: Claim) -> bool {
-        let open = self.claim.is_none();
-        if open {
-            self.claim = Some(claim);
-        }
-        open
-    }
-
-    pub(crate) const fn claimed(&self) -> Option<Claim> {
-        self.claim
+    pub(crate) const fn is_claimed(&self) -> bool {
+        self.claimed
     }
 }
 

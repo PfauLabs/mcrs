@@ -16,10 +16,11 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_item::{HolderCommandsExt, Stacks};
 use mcrs_minecraft_engine_item_use::{
-    ActiveUse, ItemCooldowns, ItemUseCancelled, ItemUseReleased, UseEntityRequest, UseItemCheck,
-    UseItemOnRequest, UseItemRefusal, UseItemRequest, UseItemState, UseTarget, UsedEntity,
+    ActiveUse, ItemCooldowns, ItemUseCancelled, ItemUseCommandsExt, ItemUseReleased,
+    UseEntityRequest, UseItemCheck, UseItemClaim, UseItemOnRequest, UseItemRefusal, UseItemRequest,
+    UseItemState, UseStep, UsedEntity,
 };
-use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{UnloadedClient, player_network_id};
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
@@ -38,8 +39,9 @@ use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundClientTickEnd, ServerboundInteract, ServerboundPlayerAction,
-    ServerboundPlayerLoaded, ServerboundSetCarriedItem, ServerboundUseItem, ServerboundUseItemOn,
+    ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundInteract,
+    ServerboundPlayerAction, ServerboundPlayerLoaded, ServerboundSetCarriedItem,
+    ServerboundUseItem, ServerboundUseItemOn,
 };
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_replication::wire_id;
@@ -58,18 +60,19 @@ const BLOCK: BlockPos = BlockPos::new(8, 63, 8);
 const EMPTY: UseItemState = UseItemState::Refused(UseItemRefusal::EmptyHand);
 const ALICE: Uuid = Uuid::from_u128(111);
 const BOB: Uuid = Uuid::from_u128(222);
-const MAIN: Hand = Hand::Main;
+pub(super) const MAIN: Hand = Hand::Main;
 const OFF: Hand = Hand::Off;
 const OPEN: UseItemState = UseItemState::Open;
 const CLAIMED: UseItemState = UseItemState::Claimed;
-const STICK: &str = r#"{id:"minecraft:stick"}"#;
+pub(super) const STICK: &str = r#"{id:"minecraft:stick"}"#;
 const FIVE_STICKS: &str = r#"{id:"minecraft:stick",count:5}"#;
 const STONE: &str = r#"{id:"minecraft:stone"}"#;
 const GROUPED_STICK: &str = r#"{id:"minecraft:stick",components:{"minecraft:use_cooldown":{seconds:1.0f,cooldown_group:"test:wand"}}}"#;
+const STICK_OF_STONE: &str = r#"{id:"minecraft:stick",components:{"minecraft:use_cooldown":{seconds:1.0f,cooldown_group:"minecraft:stone"}}}"#;
 const GROUPED_STONE: &str = r#"{id:"minecraft:stone",components:{"minecraft:use_cooldown":{seconds:1.0f,cooldown_group:"test:wand"}}}"#;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Seen {
+pub(super) enum Seen {
     Check {
         hand: Hand,
         target: Option<Clicked>,
@@ -83,7 +86,7 @@ enum Seen {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Clicked {
+pub(super) enum Clicked {
     Entity(Entity),
     Block(BlockPos),
 }
@@ -101,35 +104,49 @@ enum Plan {
     Watch,
     Claim(Hand),
     Start(Hand),
+    ClaimAndCool,
+    SpendAndStart,
 }
 
-fn see_check(mut check: On<UseItemCheck>, plan: Res<Plan>, mut log: ResMut<Log>) {
+fn see_check(check: On<UseItemCheck>, mut log: ResMut<Log>) {
     let request = *check.request();
-    let target = request.target.map(|target| match target {
-        UseTarget::Entity(target) => {
+    let target = match request.step {
+        UseStep::Entity(target) => {
             log.points.push(target);
-            Clicked::Entity(target.entity)
+            Some(Clicked::Entity(target.entity))
         }
-        UseTarget::Block(target) => Clicked::Block(target.pos),
-    });
+        UseStep::Block(target) => Some(Clicked::Block(target.pos)),
+        UseStep::Item => None,
+    };
     log.seen.push(Seen::Check {
         hand: request.hand,
         target,
         held: request.held,
     });
     log.looks.push(request.rotation);
-    let answered = match *plan {
-        Plan::Claim(hand) if hand == request.hand => check.event_mut().claim(),
+}
+
+fn answer_claim(mut claim: On<UseItemClaim>, plan: Res<Plan>, mut commands: Commands) {
+    let request = *claim.request();
+    let user = request.entity;
+    match *plan {
+        Plan::Claim(hand) if hand == request.hand => {}
         Plan::Start(hand) if hand == request.hand => {
-            check.event_mut().start() == request.stack.is_some()
+            commands.entity(user).start_item_use(hand);
+        }
+        Plan::ClaimAndCool => {
+            commands.queue(move |world: &mut World| start_cooldown(world, user, 100));
+        }
+        Plan::SpendAndStart => {
+            if let Some(stack) = request.stack {
+                commands.entity(stack).despawn();
+            }
+            commands.entity(user).start_item_use(request.hand);
         }
         _ => return,
-    };
-    assert!(answered, "the first answer succeeds");
-    if request.stack.is_some() {
-        assert!(!check.event_mut().claim(), "the second claim fails");
-        assert!(!check.event_mut().start(), "a start after a claim fails");
     }
+    assert!(claim.event_mut().claim(), "the first claim succeeds");
+    assert!(!claim.event_mut().claim(), "the second claim fails");
 }
 
 fn see_block(request: On<UseItemOnRequest>, mut log: ResMut<Log>) {
@@ -157,6 +174,7 @@ fn recorder(app: &mut App) {
         .init_resource::<Plan>()
         .init_resource::<Captured>()
         .add_observer(see_check)
+        .add_observer(answer_claim)
         .add_observer(see_entity)
         .add_observer(see_block)
         .add_observer(see_item)
@@ -166,7 +184,7 @@ fn recorder(app: &mut App) {
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Sent {
+pub(super) enum Sent {
     Interact(Hand),
     UseItem(Hand),
     UseItemOn(Hand),
@@ -176,10 +194,10 @@ enum Sent {
 }
 use Sent::{Action, Interact as I, Select, TickEnd, UseItem as U, UseItemOn as B};
 
-struct Scene {
-    server: PlayServer,
+pub(super) struct Scene {
+    pub(super) server: PlayServer,
     alice: Entity,
-    player: Entity,
+    pub(super) player: Entity,
     bob: Entity,
     bob_player: Entity,
     target: Entity,
@@ -187,6 +205,10 @@ struct Scene {
 
 impl Scene {
     fn start() -> Self {
+        Self::start_with(|_| {})
+    }
+
+    pub(super) fn start_with(plugins: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         install_item_table(app.world_mut(), test_item_table()).unwrap();
         app.add_plugins((
@@ -197,6 +219,7 @@ impl Scene {
             InventoryPersistencePlugin,
         ));
         app.add_dimension_plugin(recorder);
+        app.add_dimension_plugin(plugins);
         let dimensions = [
             ("minecraft:overworld", "minecraft:overworld"),
             ("minecraft:the_end", "minecraft:the_end"),
@@ -218,6 +241,7 @@ impl Scene {
             bob_player,
             target: Entity::PLACEHOLDER,
         };
+        scene.accept_teleport();
         scene.target = scene.place_interaction(1, DVec3::new(0.0, 0.0, 2.0), 1.0);
         scene
     }
@@ -244,7 +268,7 @@ impl Scene {
         entity
     }
 
-    fn hold(&mut self, main: Option<&str>, off: Option<&str>) {
+    pub(super) fn hold(&mut self, main: Option<&str>, off: Option<&str>) {
         let table = test_item_table();
         let world = self.server.world();
         let mut slots = vec![None; world.get::<Slots>(self.player).unwrap().len()];
@@ -280,6 +304,37 @@ impl Scene {
         *self.server.world().resource_mut::<Plan>() = plan;
     }
 
+    fn use_item_on(&mut self, hand: Hand, block_pos: BlockPos) {
+        self.server.queue(
+            self.alice,
+            &ServerboundUseItemOn {
+                hand,
+                block_pos,
+                face: Direction::Up,
+                cursor_x: 0.5,
+                cursor_y: 1.0,
+                cursor_z: 0.5,
+                inside_block: false,
+                world_border_hit: false,
+                sequence: VarInt(1),
+            },
+        );
+    }
+
+    fn accept_teleport(&mut self) {
+        let player = self.server.player(self.alice);
+        let (id, position) = host_app::pending_teleport(self.server.world(), player).unwrap();
+        self.server.queue(
+            self.alice,
+            &ServerboundAcceptTeleportation {
+                teleport_id: VarInt(id),
+                position: position.into(),
+                look: Look::default(),
+            },
+        );
+        let _ = self.server.ticks_all(1);
+    }
+
     fn use_item(&mut self, hand: Hand, sequence: i32, look: Look) {
         self.server.queue(
             self.alice,
@@ -291,27 +346,14 @@ impl Scene {
         );
     }
 
-    fn send(&mut self, packets: &[Sent]) {
+    pub(super) fn send(&mut self, packets: &[Sent]) {
         for &packet in packets {
             match packet {
                 Sent::Interact(hand) => {
                     self.interact(self.target, hand, DVec3::new(0.0, 1.0, -0.5));
                 }
                 Sent::UseItem(hand) => self.use_item(hand, 1, Look::default()),
-                Sent::UseItemOn(hand) => self.server.queue(
-                    self.alice,
-                    &ServerboundUseItemOn {
-                        hand,
-                        block_pos: BLOCK,
-                        face: Direction::Up,
-                        cursor_x: 0.5,
-                        cursor_y: 1.0,
-                        cursor_z: 0.5,
-                        inside_block: false,
-                        world_border_hit: false,
-                        sequence: VarInt(1),
-                    },
-                ),
+                Sent::UseItemOn(hand) => self.use_item_on(hand, BLOCK),
                 Sent::TickEnd => self.server.queue(self.alice, &ServerboundClientTickEnd),
                 Sent::Action(action) => self.server.queue(
                     self.alice,
@@ -340,6 +382,14 @@ impl Scene {
         self.take_seen()
     }
 
+    fn check_block(&self, hand: Hand) -> Seen {
+        Seen::Check {
+            hand,
+            target: Some(Clicked::Block(BLOCK)),
+            held: false,
+        }
+    }
+
     fn check(&self, hand: Hand, on_target: bool) -> Seen {
         Seen::Check {
             hand,
@@ -348,7 +398,7 @@ impl Scene {
         }
     }
 
-    fn take_seen(&mut self) -> Vec<Seen> {
+    pub(super) fn take_seen(&mut self) -> Vec<Seen> {
         std::mem::take(&mut self.server.world().resource_mut::<Log>().seen)
     }
 
@@ -367,6 +417,7 @@ impl Scene {
                 let mut active = self.server.world().get_mut::<ActiveUse>(player).unwrap();
                 assert!(active.finish().is_some());
             }
+            End::Watch => self.server.set_game_mode(player, GameMode::Spectator),
             End::Die => host_app::set_health(self.server.world(), player, 0.0),
             End::Leave => {
                 let session = self.server.session_of(self.alice).unwrap();
@@ -399,7 +450,7 @@ struct Hands {
 }
 
 #[test]
-fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() {
+fn itu_evt_001_each_step_that_is_not_refused_gives_one_check_event() {
     let mut scene = Scene::start();
     let main_only = || Hands {
         main: Some(STICK),
@@ -424,6 +475,7 @@ fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() 
             vec![
                 on(MAIN),
                 Seen::Entity(MAIN, OPEN),
+                off(MAIN),
                 Seen::Item(MAIN, OPEN),
                 Seen::Entity(OFF, EMPTY),
             ],
@@ -450,6 +502,7 @@ fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() 
             vec![
                 on_block(MAIN),
                 Seen::Block(MAIN, OPEN),
+                off(MAIN),
                 Seen::Item(MAIN, OPEN),
                 Seen::Block(OFF, EMPTY),
             ],
@@ -475,21 +528,12 @@ fn itu_evt_001_a_click_gives_one_check_event_for_each_hand_that_holds_an_item() 
             vec![
                 on(MAIN),
                 Seen::Entity(MAIN, OPEN),
+                off(MAIN),
                 Seen::Item(MAIN, OPEN),
                 on(OFF),
                 Seen::Entity(OFF, OPEN),
+                off(OFF),
                 Seen::Item(OFF, OPEN),
-            ],
-        ),
-        (
-            "two clicks on the air",
-            main_only(),
-            vec![U(MAIN), TickEnd, U(MAIN)],
-            vec![
-                off(MAIN),
-                Seen::Item(MAIN, OPEN),
-                off(MAIN),
-                Seen::Item(MAIN, OPEN),
             ],
         ),
     ];
@@ -649,6 +693,7 @@ enum End {
     Replace,
     Spend,
     Finish,
+    Watch,
     Die,
     Leave,
     ChangeDimension,
@@ -681,6 +726,7 @@ fn itu_lst_002_each_end_of_a_lasting_use_gives_one_release_or_one_cancel() {
         (End::Replace, cancelled(5)),
         (End::Spend, None),
         (End::Finish, None),
+        (End::Watch, cancelled(5)),
         (End::Die, cancelled(5)),
         (End::Leave, cancelled(5)),
         (End::ChangeDimension, cancelled(5)),
@@ -688,6 +734,7 @@ fn itu_lst_002_each_end_of_a_lasting_use_gives_one_release_or_one_cancel() {
         if matches!(end, End::Die | End::Leave | End::ChangeDimension) {
             scene = Scene::start();
         }
+        scene.server.set_game_mode(scene.player, GameMode::Survival);
         scene.hold(Some(FIVE_STICKS), None);
         scene.plan(Plan::Start(MAIN));
         scene.send(&[Select(0), TickEnd, U(MAIN)]);
@@ -735,7 +782,122 @@ fn itu_lst_001_a_new_lasting_use_cancels_the_last_one_and_an_empty_hand_starts_n
     let _ = scene.server.ticks_all(1);
     assert_eq!(
         scene.take_seen(),
-        [scene.check(MAIN, true), Seen::Entity(MAIN, OPEN)]
+        [scene.check(MAIN, true), Seen::Entity(MAIN, CLAIMED)]
+    );
+}
+
+#[test]
+fn itu_lst_001_a_player_that_cannot_use_an_item_starts_no_lasting_use() {
+    for (name, prepare) in [
+        (
+            "an empty hand",
+            (|scene| scene.hold(None, None)) as fn(&mut Scene),
+        ),
+        ("a spectator", |scene| {
+            scene
+                .server
+                .set_game_mode(scene.player, GameMode::Spectator);
+        }),
+        ("a client that loads the level", |scene| {
+            let world = scene.server.world();
+            world
+                .entity_mut(scene.player)
+                .insert(UnloadedClient::default());
+        }),
+        ("a dead player", |scene| {
+            host_app::set_health(scene.server.world(), scene.player, 0.0);
+            let _ = scene.server.ticks_all(1);
+        }),
+    ] {
+        let mut scene = Scene::start();
+        scene.hold(Some(STICK), None);
+        prepare(&mut scene);
+        let world = scene.server.world();
+        world.commands().entity(scene.player).start_item_use(MAIN);
+        world.flush();
+        let active = world.get::<ActiveUse>(scene.player).unwrap();
+        assert_eq!(active.get(), None, "{name}");
+    }
+}
+
+#[test]
+fn itu_evt_005_a_claim_that_spends_the_stack_corrects_the_client() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    let session = scene.server.session_of(scene.alice).unwrap();
+    let _ = scene.outputs();
+    scene.plan(Plan::SpendAndStart);
+    scene.send(&[U(MAIN)]);
+    assert_eq!(
+        corrections(&scene.outputs(), session),
+        ["flags 0", "slot 36"]
+    );
+}
+
+#[test]
+fn itu_ref_002_only_the_block_step_is_open_to_a_spectator_and_with_a_cooldown() {
+    use UseItemRefusal::{Cooldown, Spectator};
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    for (mode, reason) in [
+        (GameMode::Spectator, Spectator),
+        (GameMode::Survival, Cooldown),
+    ] {
+        scene.server.set_game_mode(scene.player, mode);
+        if reason == Cooldown {
+            start_cooldown(scene.server.world(), scene.player, 100);
+        }
+        let _ = scene.server.ticks_all(1);
+        scene.send(&[I(MAIN), TickEnd, B(MAIN), U(MAIN)]);
+        let refused = UseItemState::Refused(reason);
+        assert_eq!(
+            scene.seen(),
+            [
+                Seen::Entity(MAIN, refused),
+                scene.check_block(MAIN),
+                Seen::Block(MAIN, OPEN),
+                Seen::Item(MAIN, refused),
+            ],
+            "{reason:?}"
+        );
+    }
+}
+
+#[test]
+fn itu_ref_007_and_008_an_open_teleport_and_the_height_limits_give_no_check_event() {
+    let refused = |reason| UseItemState::Refused(reason);
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    let top = DVec3::new(8.5, 319.0, 8.5);
+    let world = scene.server.world();
+    world
+        .get_mut::<Transform>(scene.player)
+        .unwrap()
+        .translation = top;
+    let _ = scene.server.ticks_all(2);
+    let highest = BlockPos::new(8, 319, 9);
+    let open = refused(UseItemRefusal::Teleport);
+    scene.use_item_on(MAIN, highest);
+    scene.send(&[U(MAIN)]);
+    assert_eq!(
+        scene.seen(),
+        [Seen::Block(MAIN, open), Seen::Item(MAIN, open)]
+    );
+    scene.accept_teleport();
+    scene.use_item_on(MAIN, highest.offset(0, 1, 0));
+    scene.send(&[TickEnd]);
+    scene.use_item_on(MAIN, highest);
+    assert_eq!(
+        scene.seen(),
+        [
+            Seen::Block(MAIN, refused(UseItemRefusal::Height)),
+            Seen::Check {
+                hand: MAIN,
+                target: Some(Clicked::Block(highest)),
+                held: false,
+            },
+            Seen::Block(MAIN, OPEN),
+        ]
     );
 }
 
@@ -757,6 +919,34 @@ fn itu_clk_005_a_click_above_the_limit_of_a_server_tick_gives_no_check_event() {
         let over = seen.iter().filter(|&&seen| seen == refused).count();
         assert_eq!((checks, over), (20, 180));
     }
+}
+
+#[test]
+fn itu_evt_005_the_refused_steps_of_a_tick_share_one_correction() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    let session = scene.server.session_of(scene.alice).unwrap();
+    let _ = scene.outputs();
+    scene.send(&[U(MAIN); 60]);
+    let out = scene.outputs();
+    assert_eq!(corrections(&out, session), ["flags 0", "slot 36"]);
+}
+
+#[test]
+fn itu_evt_002_a_cooldown_that_the_claim_starts_does_not_refuse_the_rest_of_the_click() {
+    let mut scene = Scene::start();
+    scene.hold(Some(STICK), None);
+    scene.plan(Plan::ClaimAndCool);
+    scene.send(&[I(MAIN), U(MAIN), TickEnd, U(MAIN)]);
+    assert_eq!(
+        scene.seen(),
+        [
+            scene.check(MAIN, true),
+            Seen::Entity(MAIN, CLAIMED),
+            Seen::Item(MAIN, CLAIMED),
+            Seen::Item(MAIN, UseItemState::Refused(UseItemRefusal::Cooldown)),
+        ]
+    );
 }
 
 #[test]
@@ -872,6 +1062,13 @@ fn itu_cdn_001_a_cooldown_refuses_the_items_of_its_group_until_its_end_tick() {
             refused,
         ),
         ("an item of no group", GROUPED_STICK, STICK, 0, OPEN),
+        (
+            "an item that names the group of the other item",
+            STICK_OF_STONE,
+            STONE,
+            0,
+            refused,
+        ),
     ] {
         let mut scene = Scene::start();
         scene.hold(Some(started), None);
@@ -904,6 +1101,7 @@ fn itu_ref_001_a_dead_player_or_a_client_that_has_not_loaded_the_level_uses_noth
     let world = scene.server.world();
     assert!(world.get::<Dying>(carol_player).is_none(), "Carol is alive");
     scene.server.queue(carol, &ServerboundPlayerLoaded);
+    scene.accept_teleport();
     scene.send(&[I(MAIN)]);
     assert_eq!(
         scene.seen(),

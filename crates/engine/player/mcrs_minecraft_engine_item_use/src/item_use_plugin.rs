@@ -6,9 +6,9 @@ use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 
 use crate::active_use::ActiveUse;
 use crate::click::Click;
-use crate::correction::correct_prediction;
+use crate::correction::{MispredictedSlots, correct_predictions};
 use crate::end_use::{
-    cancel_lost_stacks, cancel_on_death, cancel_on_leave, on_player_action, open_the_next_tick,
+    cancel_lost_holds, cancel_on_death, cancel_on_leave, on_player_action, open_the_next_tick,
 };
 use crate::item_cooldowns::ItemCooldowns;
 use crate::use_packets::{on_client_tick_end, on_interact, on_use_item, on_use_item_on};
@@ -23,6 +23,7 @@ impl Plugin for ItemUsePlugin {
         require::<Click>(app);
         require::<ItemCooldowns>(app);
         require::<ActiveUse>(app);
+        require::<MispredictedSlots>(app);
         app.init_resource::<BirthClock>()
             .add_observer(on_interact)
             .add_observer(on_use_item)
@@ -31,10 +32,12 @@ impl Plugin for ItemUsePlugin {
             .add_observer(on_player_action)
             .add_observer(cancel_on_death)
             .add_observer(cancel_on_leave)
-            .add_observer(correct_prediction)
             .add_systems(
                 FixedUpdate,
-                (cancel_lost_stacks, open_the_next_tick)
+                (
+                    (cancel_lost_holds, correct_predictions).chain(),
+                    open_the_next_tick,
+                )
                     .in_set(ItemUseSet)
                     .in_set(TickSet::Project),
             );

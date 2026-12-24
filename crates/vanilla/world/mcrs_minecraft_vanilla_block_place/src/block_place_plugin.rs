@@ -23,15 +23,16 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::{
     HolderCommandsExt, StackCommandsExt, Stacks, capacity, spawn_stack,
 };
-use mcrs_minecraft_engine_item_use::{UseItemOnRequest, UseItemRefusal, UseItemState, UsedBlock};
-use mcrs_minecraft_engine_player_state::TeleportSync;
+use mcrs_minecraft_engine_item_use::{
+    ItemCooldowns, UseItemOnRequest, UseItemRefusal, UseItemState, UsedBlock,
+};
 use mcrs_minecraft_engine_player_state::{PlayerBody, ShiftKey};
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
-use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
@@ -100,7 +101,7 @@ type PlacerItem<'a> = (
     &'a Transform,
     Option<&'a ShiftKey>,
     Option<&'a PlayerOpLevel>,
-    Option<&'a TeleportSync>,
+    Option<&'a ItemCooldowns>,
     Option<&'a Slots>,
     Option<&'a Selected>,
 );
@@ -149,6 +150,7 @@ fn request_placement(
     definitions: Option<Res<Blocks>>,
     items: Option<Res<Items>>,
     adventure: AdventureRules,
+    clock: Res<BirthClock>,
     writes: PendingBlocks,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut places: MessageWriter<BlockPlaceRequest>,
@@ -161,7 +163,7 @@ fn request_placement(
     };
     let request = requested.event();
     let state = request.state();
-    if request.sequence.0 < 0 || state == UseItemState::Refused(UseItemRefusal::Reach) {
+    if let UseItemState::Refused(UseItemRefusal::Reach | UseItemRefusal::Sequence) = state {
         return;
     }
     let Ok((
@@ -173,7 +175,7 @@ fn request_placement(
         transform,
         shift,
         op_level,
-        teleport,
+        cooldowns,
         slots,
         selected,
     )) = placers.get(request.entity)
@@ -192,7 +194,7 @@ fn request_placement(
     };
     let bounds = view.bounds();
     let heights = (bounds.min.y, bounds.max.y);
-    if !(heights.0..=heights.1).contains(&clicked.y) {
+    if state == UseItemState::Refused(UseItemRefusal::Height) {
         let side = if clicked.y > heights.1 {
             Direction::Up
         } else {
@@ -218,7 +220,10 @@ fn request_placement(
         Some((stack, item))
     });
     let holds_block = held.is_some();
-    let teleporting = teleport.is_some_and(|teleport| teleport.pending().is_some());
+    let cooling = held_stack
+        .and_then(|stack| stacks.view(stack))
+        .zip(cooldowns)
+        .is_some_and(|(stack, cooldowns)| cooldowns.is_active(&stack, clock.0));
     let placer = Placer {
         mode: mode.0,
         op_level: op_level.map_or(0, |level| level.clamped()),
@@ -242,7 +247,7 @@ fn request_placement(
     };
     let accepted = held
         .filter(|&(stack, ref item)| {
-            state == UseItemState::Open && !teleporting && passes(stack, item.block)
+            state == UseItemState::Open && !cooling && passes(stack, item.block)
         })
         .zip(slot);
     let taken = accepted.map(|((stack, item), slot)| {
@@ -287,12 +292,20 @@ fn request_placement(
         adjacent,
         heights,
         void_air,
-        limit_message: state != UseItemState::Claimed
+        limit_message: is_vanilla_answer(state)
+            && !cooling
             && (holds_block || ignites)
             && at_limit(face, clicked.y, heights),
         taken,
         result: None,
     });
+}
+
+const fn is_vanilla_answer(state: UseItemState) -> bool {
+    matches!(
+        state,
+        UseItemState::Open | UseItemState::Refused(UseItemRefusal::Teleport)
+    )
 }
 
 fn one_of(stacks: &mut Stacks, stack: Entity) -> Option<ItemStack> {

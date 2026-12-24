@@ -1,7 +1,7 @@
 use bevy_ecs::component::Component;
 use mcrs_minecraft_protocol_field::Hand;
 
-use crate::item_use::UseItemState;
+use crate::item_use::UseStep;
 
 const HELD_KEY_TICKS: u8 = 4;
 const MAX_CLICKS: u8 = 20;
@@ -15,24 +15,12 @@ pub(crate) enum Step {
 }
 
 impl Step {
-    pub(crate) const fn target(hand: Hand) -> Self {
-        match hand {
-            Hand::Main => Self::MainTarget,
-            Hand::Off => Self::OffTarget,
-        }
-    }
-
-    pub(crate) const fn item(hand: Hand) -> Self {
-        match hand {
-            Hand::Main => Self::MainItem,
-            Hand::Off => Self::OffItem,
-        }
-    }
-
-    pub(crate) const fn hand(self) -> Hand {
-        match self {
-            Self::MainTarget | Self::MainItem => Hand::Main,
-            Self::OffTarget | Self::OffItem => Hand::Off,
+    pub(crate) const fn of(hand: Hand, step: UseStep) -> Self {
+        match (hand, step) {
+            (Hand::Main, UseStep::Entity(_) | UseStep::Block(_)) => Self::MainTarget,
+            (Hand::Main, UseStep::Item) => Self::MainItem,
+            (Hand::Off, UseStep::Entity(_) | UseStep::Block(_)) => Self::OffTarget,
+            (Hand::Off, UseStep::Item) => Self::OffItem,
         }
     }
 }
@@ -42,7 +30,6 @@ pub(crate) struct Click {
     last: Option<Step>,
     ticks_since_start: Option<u8>,
     held: bool,
-    checked: Option<Hand>,
     claimed: bool,
     started_this_tick: u8,
 }
@@ -60,17 +47,15 @@ impl Click {
             last: Some(step),
             ticks_since_start: Some(0),
             held: self.ticks_since_start == Some(HELD_KEY_TICKS),
-            checked: None,
             claimed: false,
             started_this_tick: self.started_this_tick.saturating_add(1),
         }
     }
 
     #[must_use]
-    pub(crate) const fn with_check(self, hand: Hand, claimed: bool) -> Self {
+    pub(crate) const fn with_claim(self) -> Self {
         Self {
-            checked: Some(hand),
-            claimed,
+            claimed: true,
             ..self
         }
     }
@@ -91,12 +76,8 @@ impl Click {
         self.held
     }
 
-    pub(crate) fn answer(self, hand: Hand) -> Option<UseItemState> {
-        if self.claimed {
-            Some(UseItemState::Claimed)
-        } else {
-            (self.checked == Some(hand)).then_some(UseItemState::Open)
-        }
+    pub(crate) const fn is_claimed(self) -> bool {
+        self.claimed
     }
 
     #[must_use]
@@ -127,9 +108,7 @@ mod tests {
             (MainItem, MainTarget, false),
             (OffItem, MainItem, false),
         ] {
-            let claimed = Click::default()
-                .with_step(first)
-                .with_check(Hand::Main, true);
+            let claimed = Click::default().with_step(first).with_claim();
             assert_eq!(
                 claimed.with_step(second).claimed,
                 continues,

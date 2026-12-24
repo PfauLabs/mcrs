@@ -460,7 +460,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_item`: Item stacks as entities: their components, their placement in slots or in the world, inventory requests and the equipped marker
 - `mcrs_minecraft_engine_item_commit`: The commit of an inventory request: the check, the plan over the slot gates and the policy, the raw slot writes and the result
 - `mcrs_minecraft_engine_item_request`: The values of an inventory request: its operations, its id, its kind, its purpose and the source that made it
-- `mcrs_minecraft_engine_item_use`: The use of an item, an entity or a block by a player: the check event of each click, the requests, the use that lasts with its release and its cancel, and the item cooldowns
+- `mcrs_minecraft_engine_item_use`: The use of an item, an entity or a block by a player: the check, the claim and the request of each step of a click, the use that lasts with its release and its cancel, and the item cooldowns
 - `mcrs_minecraft_engine_login`: The phases of a server session before play and at its end: status, login, configuration, the loopback operators and the shutdown
 - `mcrs_minecraft_engine_metrics`: The metrics of a running server: the endpoint that Prometheus reads, the system set that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions
 - `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the spawn request and the physics tables

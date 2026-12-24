@@ -11,12 +11,13 @@ use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_item_use::UseItemCheck;
+use mcrs_minecraft_engine_item::{HolderCommandsExt, Stacks};
+use mcrs_minecraft_engine_item_use::{ItemCooldowns, UseItemCheck, UseItemClaim};
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -450,9 +451,9 @@ fn itu_evt_004_a_claim_of_the_main_hand_keeps_the_block_of_the_off_hand() {
     for (claims, left) in [(false, 4), (true, 5)] {
         let mut app = placing_app_with(test_item_table());
         app.add_dimension_plugin(move |app: &mut App| {
-            app.add_observer(move |mut check: On<UseItemCheck>| {
-                if claims && check.request().hand == Hand::Main {
-                    assert!(check.event_mut().claim());
+            app.add_observer(move |mut claim: On<UseItemClaim>| {
+                if claims && claim.request().hand == Hand::Main {
+                    assert!(claim.event_mut().claim());
                 }
             });
         });
@@ -500,6 +501,102 @@ fn itu_evt_004_a_claim_of_the_main_hand_keeps_the_block_of_the_off_hand() {
         let world = server.world();
         let held = world.get::<Slots>(placer.player).unwrap().get(off).unwrap();
         assert_eq!(world.get::<Count>(held).copied(), Count::new(left));
+    }
+}
+
+fn itu_ref_002_a_click_above_the_limit_tells_nothing_about_a_block_out_of_reach() {
+    let (mut server, placer, ground) = placer_beside(on_the_ground);
+    for _ in 0..20 {
+        server.queue(placer.anchor, &use_on(ground, Direction::North, 1));
+    }
+    let far = ground + IVec3::Y * 14;
+    server.queue(placer.anchor, &use_on(far, Direction::Up, 2));
+
+    let answer = send(
+        &mut server,
+        &placer,
+        &ServerboundUseItemOn {
+            cursor_x: f32::NAN,
+            ..use_on(far, Direction::Up, 3)
+        },
+    );
+
+    let told: Vec<&String> = answer
+        .placer
+        .iter()
+        .filter(|line| line.starts_with(&format!("block_update {}", far.y)))
+        .collect();
+    assert_eq!(told, [] as [&String; 0]);
+}
+
+fn hold_dirt(server: &mut PlayServer, placer: &Placer) {
+    let world = server.world();
+    let mut slots = vec![None; world.get::<Slots>(placer.player).unwrap().len()];
+    let dirt = Kind(Item::Dirt.id().number());
+    slots[0] = Some(ItemStack::new(dirt, Count::new(5).unwrap()));
+    world.commands().entity(placer.player).load_inventory(slots);
+    world.flush();
+}
+
+fn cool_the_hand(server: &mut PlayServer, placer: &Placer) {
+    let world = server.world();
+    let now = world.resource::<BirthClock>().0;
+    let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
+    let mut cooldowns = ItemCooldowns::default();
+    cooldowns.start(&Stacks::view_in(world, stack).unwrap(), now, 100);
+    world.entity_mut(placer.player).insert(cooldowns);
+}
+
+fn plc_ref_001_a_spectator_and_an_item_with_a_cooldown_place_nothing() {
+    let app = placing_app_with(test_item_table());
+    let (mut server, placer, ground) = placer_in(app, on_the_ground);
+    let stone = stone(&mut server).number();
+    hold_dirt(&mut server, &placer);
+
+    server.set_game_mode(placer.player, GameMode::Spectator);
+    let answer = send(&mut server, &placer, &use_on(ground, Direction::Up, 1));
+    assert_refused_with_a_refresh(&answer, stone, 1);
+
+    server.set_game_mode(placer.player, GameMode::Creative);
+    cool_the_hand(&mut server, &placer);
+    let answer = send(&mut server, &placer, &use_on(ground, Direction::Up, 2));
+    assert_refused_with_a_refresh(&answer, stone, 2);
+}
+
+fn plc_hgt_004_a_cooldown_or_a_plugin_keeps_the_message_of_the_height_limit_away() {
+    let plugins: [(&str, fn(&mut App), bool); 3] = [
+        ("no plugin", |_| {}, true),
+        (
+            "a denial",
+            |app| {
+                app.add_observer(|mut check: On<UseItemCheck>| check.event_mut().deny());
+            },
+            false,
+        ),
+        (
+            "a claim",
+            |app| {
+                app.add_observer(|mut claim: On<UseItemClaim>| {
+                    let _ = claim.event_mut().claim();
+                });
+            },
+            false,
+        ),
+    ];
+    let limit = String::from("system_chat build.tooHigh overlay true");
+    for (name, plugin, told) in plugins {
+        let mut app = placing_app_with(test_item_table());
+        app.add_dimension_plugin(plugin);
+        let (mut server, placer, ground) = placer_in(app, at_the_top);
+        hold_dirt(&mut server, &placer);
+
+        let warm = send(&mut server, &placer, &use_on(ground, Direction::Up, 1));
+        assert_eq!(warm.placer.contains(&limit), told, "{name}");
+
+        cool_the_hand(&mut server, &placer);
+        let cold = send(&mut server, &placer, &use_on(ground, Direction::Up, 2));
+        assert!(!cold.placer.contains(&limit), "{name}: {:?}", cold.placer);
+        assert_eq!(cold.placer.len(), 3, "{name}: {:?}", cold.placer);
     }
 }
 
@@ -564,6 +661,18 @@ fn placement_answers() {
     run_case(
         &mut failed,
         itu_evt_004_a_claim_of_the_main_hand_keeps_the_block_of_the_off_hand,
+    );
+    run_case(
+        &mut failed,
+        itu_ref_002_a_click_above_the_limit_tells_nothing_about_a_block_out_of_reach,
+    );
+    run_case(
+        &mut failed,
+        plc_hgt_004_a_cooldown_or_a_plugin_keeps_the_message_of_the_height_limit_away,
+    );
+    run_case(
+        &mut failed,
+        plc_ref_001_a_spectator_and_an_item_with_a_cooldown_place_nothing,
     );
     run_case(
         &mut failed,
