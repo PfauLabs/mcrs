@@ -1,21 +1,20 @@
 use std::iter::Enumerate;
-use std::vec;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::ArrayAccess;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt_serde::{ArrayAccess, NumberTag};
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
 
 use crate::chosen::Chosen;
 use crate::fields::{Fields, HELD, Unread};
 use crate::json::{Json, whole};
-use crate::node::{Format, Node};
+use crate::node::{Format, Node, NodeEntries, NodeItems};
 use crate::read_error::ReadError;
 
 pub(crate) struct Reader(pub(crate) Node);
 
-struct Items(Enumerate<vec::IntoIter<Node>>);
+struct Items(Enumerate<NodeItems>);
 
 impl<'de> SeqAccess<'de> for Items {
     type Error = ReadError;
@@ -37,9 +36,9 @@ impl<'de> SeqAccess<'de> for Items {
     }
 }
 
-fn visit_items<'de, V: Visitor<'de>>(items: Vec<Node>, visitor: V) -> Result<V::Value, ReadError> {
+fn visit_items<'de, V: Visitor<'de>>(items: NodeItems, visitor: V) -> Result<V::Value, ReadError> {
     let length = items.len();
-    let mut access = Items(items.into_iter().enumerate());
+    let mut access = Items(items.enumerate());
     let value = visitor.visit_seq(&mut access)?;
     match access.0.len() {
         0 => Ok(value),
@@ -51,7 +50,7 @@ fn visit_items<'de, V: Visitor<'de>>(items: Vec<Node>, visitor: V) -> Result<V::
 }
 
 struct Entries {
-    iter: vec::IntoIter<(String, Node)>,
+    iter: NodeEntries,
     current: Option<(String, Node)>,
 }
 
@@ -87,12 +86,12 @@ pub(crate) fn read_entry<'de, V: DeserializeSeed<'de>>(
 }
 
 pub(crate) fn visit_entries<'de, V: Visitor<'de>>(
-    entries: Vec<(String, Node)>,
+    entries: NodeEntries,
     visitor: V,
 ) -> Result<V::Value, ReadError> {
     let length = entries.len();
     let mut access = Entries {
-        iter: entries.into_iter(),
+        iter: entries,
         current: None,
     };
     let value = visitor.visit_map(&mut access)?;
@@ -174,18 +173,31 @@ impl<'de> Deserializer<'de> for Reader {
             Node::Json(Json::Float(value)) => visitor.visit_f64(value),
             Node::Json(Json::String(value)) => visitor.visit_string(value),
             Node::Nbt(NbtTag::String(value)) => visitor.visit_string(value),
-            node => {
-                if let Some(number) = node.number() {
-                    return Ok(number.deserialize_any(visitor)?);
-                }
-                match node.into_entries() {
-                    Ok(entries) => visit_entries(entries, visitor),
-                    Err(node) => match node.into_items() {
-                        Ok(items) => visit_items(items, visitor),
-                        Err(_) => Err(ReadError::custom("null is not a value")),
-                    },
-                }
+            Node::Json(Json::List(items)) => {
+                visit_items(NodeItems::Json(items.into_iter()), visitor)
             }
+            Node::Nbt(NbtTag::List(items)) => {
+                visit_items(NodeItems::Tags(items.into_iter()), visitor)
+            }
+            Node::Nbt(NbtTag::ByteArray(bytes)) => {
+                visit_items(NodeItems::Bytes(bytes.into_vec().into_iter()), visitor)
+            }
+            Node::Nbt(NbtTag::IntArray(values)) => {
+                visit_items(NodeItems::Ints(values.into_iter()), visitor)
+            }
+            Node::Nbt(NbtTag::LongArray(values)) => {
+                visit_items(NodeItems::Longs(values.into_iter()), visitor)
+            }
+            Node::Json(Json::Map(entries)) => {
+                visit_entries(NodeEntries::Json(entries.into_iter()), visitor)
+            }
+            Node::Nbt(NbtTag::Compound(compound)) => {
+                visit_entries(NodeEntries::Tags(compound.child_tags.into_iter()), visitor)
+            }
+            Node::Nbt(tag) => match NumberTag::of(&tag) {
+                Some(number) => Ok(number.deserialize_any(visitor)?),
+                None => Err(ReadError::custom("null is not a value")),
+            },
         }
     }
 

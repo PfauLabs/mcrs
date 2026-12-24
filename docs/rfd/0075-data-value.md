@@ -60,11 +60,12 @@ The owner of the repository accepted these rules.
    hover event in this way. A hostile depth then costs no copy at each level.
 10. **A data pack file is held one time and decoded one time.** `pack.mcmeta` looks at the null
     sections before the decode, because there a null section is malformed.
-11. **The read of a type compiles one time, in the crate of the type.** The attribute puts the read
-    in a function that does not depend on the deserializer. The held value reads a number through
-    `NumberTag` and never through `TagDeserializer`, which compiles each nested type again. Without
-    these two rules, `mcrs_minecraft_worldgen_builtin` compiled 69,678 items in place of 8,763, and
-    `rustc` used 1.3 GB in place of 0.5 GB.
+11. **The read of an enum compiles one time, in the crate of the enum.** The attribute puts the read
+    in a function that does not depend on the deserializer. A generic enum compiles one time for
+    each set of its types. A struct streams, so its read depends on the deserializer.
+12. **A held value reads an NBT number through `NumberTag`.** `TagDeserializer` there compiles each
+    nested type again. Without rules 11 and 12, `mcrs_minecraft_worldgen_builtin` compiled 69,678
+    items in place of 8,771, and `rustc` used 1.3 GB in place of 0.5 GB.
 
 `DataValue::read` gives a value of a type. `DataValue::into_deserializer` returns
 `impl Deserializer`, so its type is not public.

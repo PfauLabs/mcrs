@@ -92,8 +92,20 @@ impl<'de> Deserializer<'de> for NumberTag {
     unsigned_read!(deserialize_u32, Int, visit_u32, u32);
     unsigned_read!(deserialize_u64, Long, visit_u64, u64);
 
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
+        visitor.visit_some(self)
+    }
+
+    fn deserialize_newtype_struct<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value, Error> {
+        visitor.visit_newtype_struct(self)
+    }
+
     forward_to_deserialize_any! {
-        i128 u128 char str string bytes byte_buf option unit unit_struct newtype_struct seq tuple
+        i128 u128 char str string bytes byte_buf unit unit_struct seq tuple
         tuple_struct map struct enum identifier ignored_any
     }
 

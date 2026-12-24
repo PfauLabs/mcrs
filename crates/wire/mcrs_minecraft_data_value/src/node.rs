@@ -1,3 +1,5 @@
+use std::vec;
+
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::NumberTag;
 use serde::de::value::MapAccessDeserializer;
@@ -84,23 +86,6 @@ impl Node {
         }
     }
 
-    pub(crate) fn into_items(self) -> Result<Vec<Self>, Self> {
-        match self {
-            Self::Json(Json::List(items)) => Ok(items.into_iter().map(Self::Json).collect()),
-            Self::Nbt(NbtTag::List(items)) => Ok(items.into_iter().map(Self::Nbt).collect()),
-            Self::Nbt(NbtTag::ByteArray(bytes)) => Ok((bytes.iter())
-                .map(|byte| Self::Nbt(NbtTag::Byte(byte.cast_signed())))
-                .collect()),
-            Self::Nbt(NbtTag::IntArray(values)) => Ok((values.into_iter())
-                .map(|value| Self::Nbt(NbtTag::Int(value)))
-                .collect()),
-            Self::Nbt(NbtTag::LongArray(values)) => Ok((values.into_iter())
-                .map(|value| Self::Nbt(NbtTag::Long(value)))
-                .collect()),
-            other => Err(other),
-        }
-    }
-
     pub(crate) fn take(&mut self, key: &str) -> Option<Self> {
         match self {
             Self::Json(Json::Map(entries)) => take_entry(entries, key).map(Self::Json),
@@ -123,6 +108,70 @@ impl Node {
         }
     }
 }
+
+pub(crate) enum NodeItems {
+    Json(vec::IntoIter<Json>),
+    Tags(vec::IntoIter<NbtTag>),
+    Bytes(vec::IntoIter<u8>),
+    Ints(vec::IntoIter<i32>),
+    Longs(vec::IntoIter<i64>),
+}
+
+impl Iterator for NodeItems {
+    type Item = Node;
+
+    fn next(&mut self) -> Option<Node> {
+        match self {
+            Self::Json(items) => items.next().map(Node::Json),
+            Self::Tags(items) => items.next().map(Node::Nbt),
+            Self::Bytes(items) => {
+                (items.next()).map(|byte| Node::Nbt(NbtTag::Byte(byte.cast_signed())))
+            }
+            Self::Ints(items) => items.next().map(|value| Node::Nbt(NbtTag::Int(value))),
+            Self::Longs(items) => items.next().map(|value| Node::Nbt(NbtTag::Long(value))),
+        }
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match self {
+            Self::Json(items) => items.size_hint(),
+            Self::Tags(items) => items.size_hint(),
+            Self::Bytes(items) => items.size_hint(),
+            Self::Ints(items) => items.size_hint(),
+            Self::Longs(items) => items.size_hint(),
+        }
+    }
+}
+
+impl ExactSizeIterator for NodeItems {}
+
+pub(crate) enum NodeEntries {
+    Json(vec::IntoIter<(String, Json)>),
+    Tags(vec::IntoIter<(String, NbtTag)>),
+    Nodes(vec::IntoIter<(String, Node)>),
+}
+
+impl Iterator for NodeEntries {
+    type Item = (String, Node);
+
+    fn next(&mut self) -> Option<(String, Node)> {
+        match self {
+            Self::Json(entries) => entries.next().map(|(key, value)| (key, Node::Json(value))),
+            Self::Tags(entries) => entries.next().map(|(key, tag)| (key, Node::Nbt(tag))),
+            Self::Nodes(entries) => entries.next(),
+        }
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match self {
+            Self::Json(entries) => entries.size_hint(),
+            Self::Tags(entries) => entries.size_hint(),
+            Self::Nodes(entries) => entries.size_hint(),
+        }
+    }
+}
+
+impl ExactSizeIterator for NodeEntries {}
 
 fn take_entry<V>(entries: &mut Vec<(String, V)>, key: &str) -> Option<V> {
     let mut taken = entries.extract_if(.., |(name, _)| name == key);

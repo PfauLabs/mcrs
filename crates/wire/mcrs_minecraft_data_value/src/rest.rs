@@ -5,7 +5,7 @@ use serde::{Deserializer, forward_to_deserialize_any};
 
 use crate::chosen::Chosen;
 use crate::fields::{Fields, HELD, Unread};
-use crate::node::Format;
+use crate::node::{Format, NodeEntries};
 use crate::read_error::ReadError;
 use crate::reader::visit_entries;
 
@@ -15,7 +15,10 @@ impl<'de> Deserializer<'de> for Rest<'_> {
     type Error = ReadError;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
-        visit_entries(mem::take(&mut self.0.entries), visitor)
+        visit_entries(
+            NodeEntries::Nodes(mem::take(&mut self.0.entries).into_iter()),
+            visitor,
+        )
     }
 
     fn deserialize_struct<V: Visitor<'de>>(
