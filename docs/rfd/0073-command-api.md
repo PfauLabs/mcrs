@@ -63,7 +63,7 @@ and sources follow this rule.
 
 ```rust
 app.add_command("home", |mut home| {
-    home.arg("player", PlayerNameArgument)
+    home.arg("player", PlayerNameArgument::Online)
         .arg("home", StringArgument::Phrase)
         .suggests_with(homes, |(owner,), _| owner)
         .runs_with(go_home, |(owner, home), _| Home { owner, home });
@@ -75,6 +75,13 @@ app.add_command("home", |mut home| {
 type only at the registration, so no function signature contains it.
 
 A second `add_command` with the same name extends the tree, in any order of the plugins.
+
+Each registration makes its own instance of the system. Two nodes that run the same function have two
+instances, so a `Local` is not shared between the branches of a command. A `Local` can hold a scratch
+buffer. State that the branches share is a resource. This rule comes from a fault: a counter in a
+`Local` of `/summon` gave two entities one UUID in one tick.
+
+A handler gets `Call<T>`: the input, the invocation and the full command line.
 
 ### Which value counts
 
@@ -112,11 +119,21 @@ Equal keys share one load in a dimension.
   sources have, and the load continues for the next request.
 - A handler gets only a value whose load started after its line. So a load costs a handler at least
   one tick. The part before the `?` runs again: a handler loads first and writes second.
-- The later lines of a player wait for the earlier one. A load ends after 30 s.
+- The later lines of a player wait for the earlier one, at most 64. A load ends after 30 s.
+- A run that waits leaves nothing behind: its messages and its typed effects are dropped with one
+  warning, and the next run writes them again. A write through `Commands` stays.
+- A value is kept for at least 2 s, so that the request that waited can read it. A failed load also
+  counts for 2 s, and after that the next request starts a new load.
+- When a player changes the dimension, the open request gets an empty reply and each held line fails
+  with a message. A line that `/execute in` sends to another dimension waits there and holds no other
+  line. The lines of the console hold no other line. CMDP-EXEC-006 states these rules.
 - The limits count real time and not ticks, so `/tick rate` does not change them.
 - `CommandAnswer` stays for a handler that waits for the result of its own write.
 
-The table is one for each dimension. This RFD adds no channel between dimensions (RFD 6).
+The table is one for each dimension. This RFD adds no channel between dimensions (RFD 6). Two values
+cross the existing boundary. A dimension with an open wait is not idle, so its loads end also without
+a player there. When a load ends, the dimension asks for the list of the players of the other
+dimensions (`DimOutput`), and the command continues in the next tick with that list.
 
 ### Errors
 
@@ -127,6 +144,9 @@ at most 12 values.
 `finish` reports the other errors of the tree in one list, with file and line, and the server does
 not start. Examples are two handlers on one node, a child below a greedy argument, and a `Param` that
 can write.
+
+The error replaces the rollback of the registrar: a command with a node that clashes no longer leaves
+the rest of the server running.
 
 Not found: two values of one type that change places in a closure, a typing error in a literal, and
 a handler that writes before it loads.
@@ -176,8 +196,9 @@ A critique by a second agent found these points. The strongest ones that stay ar
 
 - The design is much larger than issue #1509 needs. It stands. The maintainer chose the full version,
   because a small first version would publish an API that the next one deletes.
-- A handler that waits runs its first part twice. In a run, a message went out two times. It stands as
-  a rule for authors. The engine finds only a message that was written before the load, and logs it.
+- A handler that waits runs its first part twice. In a run of the prototype, a message went out two
+  times. The engine now drops the messages and the typed effects of the run that waits. A write
+  through `Commands` stands as a rule for authors: load first, write second.
 - Two traits have no user among the vanilla commands. The maintainer accepts the example plugin.
 - The limits of 2 s and 30 s rest on no measurement. They are private to the engine, so a change of
   them breaks nobody.
