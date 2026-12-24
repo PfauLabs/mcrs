@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_dispatch::BufferedView;
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Deserializer, Serialize, Serializer};
@@ -243,40 +243,42 @@ impl Track {
     }
 }
 
-fn read_track(attribute: EnvironmentAttribute, tag: &NbtTag) -> Result<Track, String> {
-    let NbtTag::Compound(fields) = tag else {
+fn read_track(attribute: EnvironmentAttribute, source: &BufferedView) -> Result<Track, String> {
+    if !source.is_map() {
         return Err("a track is an object".to_owned());
-    };
-    let modifier: Operation = match fields.get("modifier") {
-        Some(NbtTag::String(name)) => Operation::from_name(name)
-            .ok_or_else(|| AttributeReadError::UnknownModifier(name.clone()).to_string())?,
-        Some(_) => return Err("`modifier` is not a string".to_owned()),
+    }
+    let modifier: Operation = match source.get("modifier") {
+        Some(modifier) => {
+            let name = modifier.as_str().ok_or("`modifier` is not a string")?;
+            Operation::from_name(name)
+                .ok_or_else(|| AttributeReadError::UnknownModifier(name.to_owned()).to_string())?
+        }
         None => Operation::Override,
     };
-    let ease = match fields.get("ease") {
-        Some(ease) => Easing::read(ease)?,
+    let ease = match source.get("ease") {
+        Some(ease) => Easing::read(&ease)?,
         None => Easing::default(),
     };
-    let Some(NbtTag::List(items)) = fields.get("keyframes") else {
+    let keyframe_list = source.get("keyframes");
+    let Some(items) = keyframe_list.as_ref().and_then(BufferedView::items) else {
         return Err("missing `keyframes`".to_owned());
     };
     let mut keyframes = Vec::with_capacity(items.len());
-    for (at, item) in items.iter().enumerate() {
+    for (at, keyframe) in items.enumerate() {
         let read = || {
-            let NbtTag::Compound(keyframe) = item else {
+            if !keyframe.is_map() {
                 return Err("a keyframe is an object".to_owned());
-            };
-            let ticks = match keyframe.get("ticks") {
-                Some(NbtTag::Byte(ticks)) => i64::from(*ticks),
-                Some(NbtTag::Short(ticks)) => i64::from(*ticks),
-                Some(NbtTag::Int(ticks)) => i64::from(*ticks),
-                _ => return Err("`ticks` is not an int".to_owned()),
-            };
+            }
+            let ticks = keyframe
+                .get("ticks")
+                .and_then(|ticks| ticks.integer())
+                .and_then(|ticks| i32::try_from(ticks).ok())
+                .ok_or("`ticks` is not an int")?;
             let ticks = u32::try_from(ticks).map_err(|_| format!("`ticks` {ticks} is negative"))?;
             let value = keyframe.get("value").ok_or("missing `value`")?;
             Ok(Keyframe {
                 ticks,
-                argument: read_argument(attribute, modifier, value)
+                argument: read_argument(attribute, modifier, &value)
                     .map_err(|error| error.to_string())?,
             })
         };
@@ -340,8 +342,8 @@ pub(crate) fn deserialize_tracks<'de, D: Deserializer<'de>>(
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
             let mut tracks = BTreeMap::new();
             while let Some(attribute) = map.next_key::<EnvironmentAttribute>()? {
-                let tag: NbtTag = map.next_value()?;
-                let track = read_track(attribute, &tag).map_err(|message| {
+                let source: BufferedView = map.next_value()?;
+                let track = read_track(attribute, &source).map_err(|message| {
                     de::Error::custom(format!("{}: {message}", attribute.as_static_str()))
                 })?;
                 tracks.insert(attribute, track);

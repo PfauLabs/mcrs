@@ -1,14 +1,12 @@
 use core::fmt;
 
 use glam::DVec3;
+use mcrs_minecraft_dispatch::{Buffered, BufferedView};
 use mcrs_minecraft_environment_attribute::{
     AttributeReadError, AttributeType, AttributeValue, PlainValue, default_value, info,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
-use serde::de::{self, IntoDeserializer, MapAccess, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 use crate::loot_world::EnvironmentView;
 
@@ -23,22 +21,7 @@ pub struct AttributeCheck {
 #[derive(Deserialize)]
 struct AttributeCheckFile {
     attribute: EnvironmentAttribute,
-    value: ValueFile,
-}
-
-struct ValueFile {
-    shape: Shape,
-    tag: NbtTag,
-    number: Option<f64>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Shape {
-    Boolean,
-    Number,
-    String,
-    Object,
-    List,
+    value: BufferedView,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -71,15 +54,10 @@ impl TryFrom<AttributeCheckFile> for AttributeCheck {
 
     fn try_from(file: AttributeCheckFile) -> Result<Self, AttributeCheckError> {
         let kind = info(file.attribute).kind;
-        if !accepts(kind, file.value.shape) {
+        if !accepts(kind, file.value.value()) {
             return Err(AttributeCheckError::ValueType(kind));
         }
-        let value = match (kind, file.value.number) {
-            (AttributeType::Float | AttributeType::AngleDegrees, Some(number)) => {
-                AttributeValue::read(kind, &NbtTag::Double(number))?
-            }
-            _ => AttributeValue::read(kind, &file.value.tag)?,
-        };
+        let value = AttributeValue::read(kind, &file.value)?;
         Ok(AttributeCheck {
             attribute: file.attribute,
             matches_default: same_value(&default_value(file.attribute), &value),
@@ -133,75 +111,34 @@ fn same_bits(first: &[f32], second: &[f32]) -> bool {
         .eq(second.iter().map(|value| value.to_bits()))
 }
 
-fn accepts(kind: AttributeType, shape: Shape) -> bool {
+fn accepts(kind: AttributeType, value: &Buffered) -> bool {
     use AttributeType as T;
+    let boolean = matches!(value, Buffered::Bool(_));
+    let number = matches!(
+        value,
+        Buffered::I8(_)
+            | Buffered::I16(_)
+            | Buffered::I32(_)
+            | Buffered::I64(_)
+            | Buffered::U8(_)
+            | Buffered::U16(_)
+            | Buffered::U32(_)
+            | Buffered::U64(_)
+            | Buffered::F32(_)
+            | Buffered::F64(_)
+    );
+    let string = matches!(value, Buffered::Str(_));
+    let object = matches!(value, Buffered::Map(_));
+    let list = matches!(value, Buffered::Seq(_) | Buffered::Array(..));
     match kind {
-        T::Boolean => shape == Shape::Boolean,
-        T::TriState => matches!(shape, Shape::Boolean | Shape::String),
-        T::Float | T::AngleDegrees | T::Integer => shape == Shape::Number,
-        T::RgbColor | T::ArgbColor => matches!(shape, Shape::String | Shape::Number | Shape::List),
-        T::MoonPhase | T::Activity => shape == Shape::String,
+        T::Boolean => boolean,
+        T::TriState => boolean || string,
+        T::Float | T::AngleDegrees | T::Integer => number,
+        T::RgbColor | T::ArgbColor => string || number || list,
+        T::MoonPhase | T::Activity => string,
         T::BedRule | T::Particle | T::BackgroundMusic | T::AmbientSounds | T::MobSpawnSettings => {
-            shape == Shape::Object
+            object
         }
-        T::AmbientParticles => shape == Shape::List,
-    }
-}
-
-impl<'de> Deserialize<'de> for ValueFile {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(ValueVisitor)
-    }
-}
-
-struct ValueVisitor;
-
-impl ValueVisitor {
-    fn value<'de, D: Deserializer<'de>>(shape: Shape, tag: D) -> Result<ValueFile, D::Error> {
-        Ok(ValueFile {
-            shape,
-            tag: <NbtTag as Deserialize>::deserialize(tag)?,
-            number: None,
-        })
-    }
-}
-
-impl<'de> Visitor<'de> for ValueVisitor {
-    type Value = ValueFile;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("an environment attribute value")
-    }
-
-    fn visit_bool<E: de::Error>(self, value: bool) -> Result<ValueFile, E> {
-        Self::value(Shape::Boolean, value.into_deserializer())
-    }
-
-    fn visit_i64<E: de::Error>(self, value: i64) -> Result<ValueFile, E> {
-        Self::value(Shape::Number, value.into_deserializer())
-    }
-
-    fn visit_u64<E: de::Error>(self, value: u64) -> Result<ValueFile, E> {
-        Self::value(Shape::Number, value.into_deserializer())
-    }
-
-    fn visit_f64<E: de::Error>(self, value: f64) -> Result<ValueFile, E> {
-        let file = Self::value(Shape::Number, value.into_deserializer())?;
-        Ok(ValueFile {
-            number: Some(value),
-            ..file
-        })
-    }
-
-    fn visit_str<E: de::Error>(self, value: &str) -> Result<ValueFile, E> {
-        Self::value(Shape::String, value.into_deserializer())
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<ValueFile, A::Error> {
-        Self::value(Shape::Object, MapAccessDeserializer::new(map))
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<ValueFile, A::Error> {
-        Self::value(Shape::List, SeqAccessDeserializer::new(seq))
+        T::AmbientParticles => list,
     }
 }

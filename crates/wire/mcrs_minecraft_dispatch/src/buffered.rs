@@ -5,7 +5,7 @@ use mcrs_minecraft_nbt_serde::ArrayKind;
 use serde::de::{DeserializeSeed, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Buffered {
     Unit,
     Absent,

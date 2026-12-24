@@ -1,12 +1,15 @@
 use alloc::string::{String, ToString};
 
 use mcrs_minecraft_dimension::Skybox;
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, BedRule774, fold_bed_rule_774, fold_layers,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use serde::Deserialize;
 
 pub(crate) const ATTRIBUTES: &str = "attributes";
 pub(crate) const SKYBOX: &str = "skybox";
@@ -73,7 +76,8 @@ impl<'a> Layers<'a> {
 }
 
 pub(crate) fn rgb_value(tag: &NbtTag) -> Option<[f32; 3]> {
-    AttributeValue::read_network(AttributeType::RgbColor, tag)
+    let source = BufferedView::deserialize(TagDeserializer(tag)).ok()?;
+    AttributeValue::read_network(AttributeType::RgbColor, &source)
         .ok()?
         .as_rgb()
 }

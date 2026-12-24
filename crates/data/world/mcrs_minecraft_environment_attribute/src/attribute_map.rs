@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use mcrs_minecraft_dispatch::{Buffered, BufferedView};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::de::{self, IgnoredAny, MapAccess, Visitor};
 use serde::ser::SerializeMap;
@@ -72,21 +74,21 @@ pub(crate) fn check_range(
 pub fn read_argument(
     attribute: EnvironmentAttribute,
     modifier: Operation,
-    tag: &NbtTag,
+    source: &BufferedView,
 ) -> Result<Argument, AttributeReadError> {
-    read_argument_in(attribute, modifier, tag, Form::File)
+    read_argument_in(attribute, modifier, source, Form::File)
 }
 
 fn read_argument_in(
     attribute: EnvironmentAttribute,
     modifier: Operation,
-    tag: &NbtTag,
+    source: &BufferedView,
     form: Form,
 ) -> Result<Argument, AttributeReadError> {
     let kind: AttributeType = info(attribute).kind;
     let argument_kind = ArgumentKind::of(modifier, kind)
         .ok_or(AttributeReadError::ModifierMismatch(modifier.name()))?;
-    let argument = Argument::read_in(argument_kind, tag, form)?;
+    let argument = Argument::read_in(argument_kind, source, form)?;
     if let (Operation::Override, Argument::Value(value)) = (modifier, &argument) {
         check_range(attribute, value)?;
     }
@@ -95,29 +97,29 @@ fn read_argument_in(
 
 fn read_entry(
     attribute: EnvironmentAttribute,
-    tag: &NbtTag,
+    source: &BufferedView,
     form: Form,
 ) -> Result<ModifierEntry, AttributeReadError> {
     let kind = info(attribute).kind;
-    if let Ok(value) = AttributeValue::read_in(kind, tag, form) {
+    if let Ok(value) = AttributeValue::read_in(kind, source, form) {
         check_range(attribute, &value)?;
         return Ok(ModifierEntry {
             modifier: Operation::Override,
             argument: Argument::Value(value),
         });
     }
-    let NbtTag::Compound(fields) = tag else {
+    if !source.is_map() {
         return Err(AttributeReadError::ExpectedValueOrModifier(format!(
             "{kind:?}"
         )));
-    };
-    let modifier = read_operation(fields.get("modifier"))?;
-    let argument = fields
+    }
+    let modifier = read_operation(source.get("modifier").as_ref())?;
+    let argument = source
         .get("argument")
         .ok_or(AttributeReadError::Missing("argument"))?;
     Ok(ModifierEntry {
         modifier,
-        argument: read_argument_in(attribute, modifier, argument, form)?,
+        argument: read_argument_in(attribute, modifier, &argument, form)?,
     })
 }
 
@@ -128,18 +130,22 @@ pub fn fold_layers<'a>(
     let key = attribute.as_static_str();
     let mut value = default_value(attribute);
     for tag in layers.into_iter().filter_map(|layer| layer.get(key)) {
-        value = read_entry(attribute, tag, Form::Network)?.apply(value);
+        value = read_entry(attribute, &view(tag)?, Form::Network)?.apply(value);
     }
     Ok(value.sanitized(attribute))
 }
 
-fn read_operation(tag: Option<&NbtTag>) -> Result<Operation, AttributeReadError> {
-    match tag {
-        Some(NbtTag::String(name)) => Operation::from_name(name)
-            .ok_or_else(|| AttributeReadError::UnknownModifier(name.clone())),
-        Some(_) => Err(AttributeReadError::ModifierNotString),
-        None => Err(AttributeReadError::Missing("modifier")),
-    }
+fn view(tag: &NbtTag) -> Result<BufferedView, AttributeReadError> {
+    BufferedView::deserialize(TagDeserializer(tag))
+        .map_err(|error| AttributeReadError::Decode(error.to_string()))
+}
+
+fn read_operation(source: Option<&BufferedView>) -> Result<Operation, AttributeReadError> {
+    let source = source.ok_or(AttributeReadError::Missing("modifier"))?;
+    let name = source
+        .as_str()
+        .ok_or(AttributeReadError::ModifierNotString)?;
+    Operation::from_name(name).ok_or_else(|| AttributeReadError::UnknownModifier(name.to_owned()))
 }
 
 #[derive(Deserialize)]
@@ -147,7 +153,7 @@ fn read_operation(tag: Option<&NbtTag>) -> Result<Operation, AttributeReadError>
 enum FileBoolean {
     Value(bool),
     Modifier {
-        modifier: Option<NbtTag>,
+        modifier: Option<BufferedView>,
         argument: bool,
     },
     Other(IgnoredAny),
@@ -156,21 +162,21 @@ enum FileBoolean {
 impl FileBoolean {
     fn read(self, attribute: EnvironmentAttribute) -> Result<ModifierEntry, AttributeReadError> {
         match self {
-            Self::Value(value) => read_entry(attribute, &NbtTag::Byte(i8::from(value)), Form::File),
+            Self::Value(value) => read_entry(attribute, &boolean_view(value), Form::File),
             Self::Modifier { modifier, argument } => {
                 let modifier = read_operation(modifier.as_ref())?;
                 Ok(ModifierEntry {
                     modifier,
-                    argument: read_argument(
-                        attribute,
-                        modifier,
-                        &NbtTag::Byte(i8::from(argument)),
-                    )?,
+                    argument: read_argument(attribute, modifier, &boolean_view(argument))?,
                 })
             }
             Self::Other(_) => Err(AttributeReadError::Expected("a boolean")),
         }
     }
+}
+
+fn boolean_view(value: bool) -> BufferedView {
+    BufferedView::text(Buffered::Bool(value))
 }
 
 impl Serialize for ModifierEntry {
@@ -235,7 +241,9 @@ impl ModifierMap {
         };
         let tag = mcrs_minecraft_nbt_serde::to_nbt_tag(&argument)
             .map_err(|error| refused(AttributeReadError::Decode(error.to_string())))?;
-        let argument = read_argument(attribute, modifier, &tag).map_err(refused)?;
+        let argument = view(&tag)
+            .and_then(|source| read_argument(attribute, modifier, &source))
+            .map_err(refused)?;
         self.0
             .insert(attribute, ModifierEntry { modifier, argument });
         Ok(())
@@ -268,7 +276,7 @@ impl<'de> Deserialize<'de> for ModifierMap {
                         (Form::File, AttributeType::Boolean) => {
                             map.next_value::<FileBoolean>()?.read(attribute)
                         }
-                        _ => read_entry(attribute, &map.next_value::<NbtTag>()?, self.0),
+                        _ => read_entry(attribute, &map.next_value::<BufferedView>()?, self.0),
                     };
                     let entry = entry.map_err(|message| {
                         de::Error::custom(format!("{}: {message}", attribute.as_static_str()))

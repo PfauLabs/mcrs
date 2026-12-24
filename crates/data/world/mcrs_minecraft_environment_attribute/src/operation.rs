@@ -1,8 +1,8 @@
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_environment_modifier::{
     Bounds, Operation, argb_alpha_blend, argb_blend_to_gray, argb_multiply, float_alpha_blend,
     rgb_alpha_blend, rgb_blend_to_gray,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_numeric::lerp;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
@@ -78,8 +78,8 @@ impl From<PlainArgument> for Argument {
     }
 }
 
-fn unit(name: &'static str, tag: Option<&NbtTag>) -> Result<f32, AttributeReadError> {
-    let value = read_float(tag.ok_or(AttributeReadError::Missing(name))?)?;
+fn unit(name: &'static str, source: Option<BufferedView>) -> Result<f32, AttributeReadError> {
+    let value = read_float(&source.ok_or(AttributeReadError::Missing(name))?)?;
     if Bounds::UNIT.contains(value) {
         Ok(value)
     } else {
@@ -228,36 +228,34 @@ impl Argument {
 
     pub(crate) fn read_in(
         kind: ArgumentKind,
-        tag: &NbtTag,
+        source: &BufferedView,
         form: Form,
     ) -> Result<Argument, AttributeReadError> {
-        match (kind, tag) {
-            (ArgumentKind::Value(kind), tag) => {
-                AttributeValue::read_in(kind, tag, form).map(Argument::Value)
+        match kind {
+            ArgumentKind::Value(kind) => {
+                AttributeValue::read_in(kind, source, form).map(Argument::Value)
             }
-            (ArgumentKind::FloatBlend, NbtTag::Compound(fields)) => {
+            ArgumentKind::FloatBlend if source.is_map() => {
                 let value = read_float(
-                    fields
+                    &source
                         .get("value")
                         .ok_or(AttributeReadError::Missing("value"))?,
                 )?;
-                let alpha = match fields.get("alpha") {
+                let alpha = match source.get("alpha") {
                     Some(alpha) => unit("alpha", Some(alpha))?,
                     None => 1.0,
                 };
                 Ok(Argument::FloatBlend { value, alpha })
             }
-            (ArgumentKind::FloatBlend, tag) => Ok(Argument::FloatBlend {
-                value: read_float(tag)?,
+            ArgumentKind::FloatBlend => Ok(Argument::FloatBlend {
+                value: read_float(source)?,
                 alpha: 1.0,
             }),
-            (ArgumentKind::Gray, NbtTag::Compound(fields)) => Ok(Argument::Gray {
-                brightness: unit("brightness", fields.get("brightness"))?,
-                factor: unit("factor", fields.get("factor"))?,
+            ArgumentKind::Gray if source.is_map() => Ok(Argument::Gray {
+                brightness: unit("brightness", source.get("brightness"))?,
+                factor: unit("factor", source.get("factor"))?,
             }),
-            (ArgumentKind::Gray, _) => {
-                Err(AttributeReadError::Expected("`brightness` and `factor`"))
-            }
+            ArgumentKind::Gray => Err(AttributeReadError::Expected("`brightness` and `factor`")),
         }
     }
 }

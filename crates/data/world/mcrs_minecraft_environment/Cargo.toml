@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_dispatch.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_registries.workspace = true
@@ -32,6 +33,7 @@ bevy = [
 
 [dev-dependencies]
 serde_json.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_fixtures.workspace = true

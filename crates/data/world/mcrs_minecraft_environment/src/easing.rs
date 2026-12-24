@@ -1,8 +1,8 @@
 use std::f32::consts::PI;
 use std::fmt;
 
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_environment_attribute::read_float;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
@@ -262,29 +262,36 @@ impl Easing {
         }
     }
 
-    pub(crate) fn read(tag: &NbtTag) -> Result<Easing, String> {
-        match tag {
-            NbtTag::String(name) => NamedEasing::ALL
+    pub(crate) fn read(source: &BufferedView) -> Result<Easing, String> {
+        if let Some(name) = source.as_str() {
+            return NamedEasing::ALL
                 .into_iter()
                 .find(|easing| easing.name() == name)
                 .map(Easing::Named)
-                .ok_or_else(|| format!("unknown easing `{name}`")),
-            NbtTag::Compound(fields) => {
-                let Some(NbtTag::List(points)) = fields.get("cubic_bezier") else {
-                    return Err("expected an easing name or `cubic_bezier`".to_owned());
-                };
-                let [x1, y1, x2, y2] = points.as_slice() else {
-                    return Err("`cubic_bezier` holds four numbers".to_owned());
-                };
-                let number = |tag: &NbtTag| read_float(tag).map_err(|error| error.to_string());
-                let curve = [number(x1)?, number(y1)?, number(x2)?, number(y2)?];
-                if !(0.0..=1.0).contains(&curve[0]) || !(0.0..=1.0).contains(&curve[2]) {
-                    return Err("the x of a cubic Bézier control point is not in [0; 1]".to_owned());
-                }
-                Ok(Easing::CubicBezier(curve))
-            }
-            _ => Err("expected an easing name or `cubic_bezier`".to_owned()),
+                .ok_or_else(|| format!("unknown easing `{name}`"));
         }
+        if !source.is_map() {
+            return Err("expected an easing name or `cubic_bezier`".to_owned());
+        }
+        let curve = source.get("cubic_bezier");
+        let Some(mut points) = curve.as_ref().and_then(BufferedView::items) else {
+            return Err("expected an easing name or `cubic_bezier`".to_owned());
+        };
+        let (Some(x1), Some(y1), Some(x2), Some(y2), None) = (
+            points.next(),
+            points.next(),
+            points.next(),
+            points.next(),
+            points.next(),
+        ) else {
+            return Err("`cubic_bezier` holds four numbers".to_owned());
+        };
+        let number = |point: BufferedView| read_float(&point).map_err(|error| error.to_string());
+        let curve = [number(x1)?, number(y1)?, number(x2)?, number(y2)?];
+        if !(0.0..=1.0).contains(&curve[0]) || !(0.0..=1.0).contains(&curve[2]) {
+            return Err("the x of a cubic Bézier control point is not in [0; 1]".to_owned());
+        }
+        Ok(Easing::CubicBezier(curve))
     }
 }
 
