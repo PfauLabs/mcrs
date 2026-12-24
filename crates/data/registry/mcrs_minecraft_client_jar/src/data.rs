@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::native::{Download, FIRST_BACKOFF, candidates, download_dir, locate, read_counting};
 use crate::schedule::WORKERS;
 use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, lock, verify};
-use mcrs_minecraft_lang::{EN_US, Language};
+use mcrs_minecraft_lang::{DEPRECATED_LANGUAGE, DeprecatedKeys, EN_US, Language};
 
 const DATA: &str = "data/minecraft/";
 const VERSION: &str = "version.json";
@@ -63,14 +63,32 @@ fn cache_dir() -> Option<PathBuf> {
 
 pub fn english(jar: &ClientJar, progress: &Progress) -> Result<Language, VanillaDataError> {
     let bytes = jar_bytes(jar, progress)?;
-    let name = format!("assets/{EN_US}");
-    let files = Directory::of(&bytes)
-        .and_then(|directory| directory.read(&bytes, |entry| entry == name))
+    let directory = Directory::of(&bytes).map_err(VanillaDataError::MalformedJar)?;
+    let mut language = json_entry(&directory, &bytes, EN_US, Language::from_json)?;
+    let deprecated = json_entry(
+        &directory,
+        &bytes,
+        DEPRECATED_LANGUAGE,
+        DeprecatedKeys::from_json,
+    )?;
+    language.retire(&deprecated);
+    Ok(language)
+}
+
+fn json_entry<T>(
+    directory: &Directory,
+    jar: &[u8],
+    asset: &str,
+    parse: impl FnOnce(&[u8]) -> Result<T, serde_json::Error>,
+) -> Result<T, VanillaDataError> {
+    let name = format!("assets/{asset}");
+    let files = directory
+        .read(jar, |entry| entry == name)
         .map_err(VanillaDataError::MalformedJar)?;
     let Some((_, json)) = files.into_iter().next() else {
         return Err(VanillaDataError::NoEntry { name });
     };
-    Language::from_json(&json).map_err(|source| VanillaDataError::MalformedEntry { name, source })
+    parse(&json).map_err(|source| VanillaDataError::MalformedEntry { name, source })
 }
 
 fn jar_bytes(jar: &ClientJar, progress: &Progress) -> Result<Vec<u8>, VanillaDataError> {

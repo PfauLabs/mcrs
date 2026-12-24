@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+pub const DEPRECATED_LANGUAGE: &str = "minecraft/lang/deprecated.json";
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct DeprecatedKeys {
     pub(crate) removed: Vec<String>,
