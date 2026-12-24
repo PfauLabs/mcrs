@@ -141,7 +141,7 @@ A plugin type is a native type that accepts less. Implement `CustomArgument`: na
 
 <Example file="examples/homes/src/homes_plugin.rs" from="impl Load for Homes {" title="Example: the homes of one player load from a file" />
 
-`loads.get(key)?` ends the run when the value is not there. The engine waits for the load and runs the same system again.
+`loads.get(key)?` ends the run when the value is not there. The engine waits for the load and runs the same system again. For several keys, call `get_all`: it starts all loads at once.
 
 <Example file="examples/homes/src/homes_plugin.rs" from="fn go_home(" title="Example: the handler loads with ? and then moves the player" />
 

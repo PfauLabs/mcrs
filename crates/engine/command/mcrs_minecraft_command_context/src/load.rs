@@ -55,20 +55,36 @@ pub struct NotLoaded(());
 #[derive(Clone, Copy, Debug)]
 pub struct LoadWait {
     table: ComponentId,
-    load: u64,
+    awaited: Awaited,
     ended: fn(&mut World, u64) -> bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Awaited {
+    load: u64,
+    until: Duration,
+}
+
+impl Awaited {
+    fn end_of(load: u64) -> Self {
+        Self {
+            load,
+            until: Duration::MAX,
+        }
+    }
 }
 
 impl PartialEq for LoadWait {
     fn eq(&self, other: &Self) -> bool {
-        self.table == other.table && self.load == other.load
+        self.table == other.table && self.awaited == other.awaited
     }
 }
 
 impl LoadWait {
     #[must_use]
     pub fn is_over(self, world: &mut World) -> bool {
-        (self.ended)(world, self.load)
+        let now = world.get_resource::<WallClock>().map(real_time);
+        now.is_none_or(|now| now >= self.awaited.until) || (self.ended)(world, self.awaited.load)
     }
 }
 
@@ -233,9 +249,15 @@ impl<L: Load> LoadTable<L> {
         self.kept.retain(|_, kept| kept.drop_at >= now);
     }
 
-    fn serves(&self, key: &L::Key, caller: LoadCaller, now: Duration) -> bool {
-        let kept = self.kept.get(key);
-        kept.is_some_and(|kept| kept.serves(caller, now))
+    fn serves(&mut self, key: &L::Key, caller: LoadCaller, now: Duration) -> bool {
+        let kept = self.kept.get_mut(key);
+        let Some(kept) = kept.filter(|kept| kept.serves(caller, now)) else {
+            return false;
+        };
+        if matches!(caller, LoadCaller::Line { .. }) {
+            kept.drop_at = kept.drop_at.max(now.saturating_add(LONGEST_LOAD));
+        }
+        true
     }
 
     fn running(&self, key: &L::Key, caller: LoadCaller) -> Option<u64> {
@@ -249,7 +271,7 @@ impl<L: Load> LoadTable<L> {
         self.started.iter().rfind(joins).map(|load| load.id)
     }
 
-    fn running_of_older_request(&self, caller: LoadCaller, now: Duration) -> Option<u64> {
+    fn running_of_older_request(&self, caller: LoadCaller, now: Duration) -> Option<Awaited> {
         let LoadCaller::Request { player, number } = caller else {
             return None;
         };
@@ -260,7 +282,11 @@ impl<L: Load> LoadTable<L> {
             );
             is_older && now.saturating_sub(load.since) < SUGGESTION_WAIT
         };
-        self.started.iter().find(blocks).map(|load| load.id)
+        let older = self.started.iter().find(blocks)?;
+        Some(Awaited {
+            load: older.id,
+            until: older.since.saturating_add(SUGGESTION_WAIT),
+        })
     }
 }
 
@@ -302,31 +328,32 @@ pub struct Loads<'w, 's, L: Load> {
 
 impl<L: Load> Loads<'_, '_, L> {
     pub fn get(&mut self, key: impl Into<L::Key>) -> Result<&L, NotLoaded> {
-        self.get_all([key]).map(|[value]| value)
+        let values = self.get_all([key])?;
+        values.into_iter().next().ok_or(NotLoaded(()))
     }
 
-    pub fn get_all<const N: usize>(
+    pub fn get_all(
         &mut self,
-        keys: [impl Into<L::Key>; N],
-    ) -> Result<[&L; N], NotLoaded> {
-        let keys = keys.map(Into::into);
+        keys: impl IntoIterator<Item = impl Into<L::Key>>,
+    ) -> Result<Vec<&L>, NotLoaded> {
+        let keys: Vec<L::Key> = keys.into_iter().map(Into::into).collect();
         let now = real_time(&self.clock);
-        let waits = keys.each_ref().map(|key| self.start(key, now));
-        if let Some(load) = waits.into_iter().flatten().next() {
+        let mut first = None;
+        for key in &keys {
+            first = first.or(self.start(key, now));
+        }
+        if let Some(awaited) = first {
             self.missed.0 = Some(LoadWait {
                 table: self.registered.table,
-                load,
+                awaited,
                 ended: ended::<L>,
             });
             return Err(NotLoaded(()));
         }
         let kept = &self.table.kept;
-        let values: Option<Vec<&L>> = keys
-            .iter()
-            .map(|key| kept.get(key).and_then(|kept| kept.value.as_ref()))
-            .collect();
-        values
-            .and_then(|values| values.try_into().ok())
+        keys.iter()
+            .map(|key| kept.get(key)?.value.as_ref())
+            .collect::<Option<Vec<&L>>>()
             .ok_or(NotLoaded(()))
     }
 
@@ -337,7 +364,7 @@ impl<L: Load> Loads<'_, '_, L> {
         }
     }
 
-    fn start(&mut self, key: &L::Key, now: Duration) -> Option<u64> {
+    fn start(&mut self, key: &L::Key, now: Duration) -> Option<Awaited> {
         let CurrentLoads {
             caller,
             last_caller,
@@ -349,7 +376,7 @@ impl<L: Load> Loads<'_, '_, L> {
         }
         if let Some(running) = table.running(key, caller) {
             if !table.settle(running, now) {
-                return Some(running);
+                return Some(Awaited::end_of(running));
             }
             if table.serves(key, caller, now) {
                 return None;
@@ -370,6 +397,51 @@ impl<L: Load> Loads<'_, '_, L> {
             since: now,
             task: L::load(&self.store, key.clone()),
         });
-        Some(id)
+        Some(Awaited::end_of(id))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Resource)]
+    struct Shelf;
+
+    struct Book;
+
+    impl Load for Book {
+        type Key = u8;
+        type Store = Shelf;
+
+        fn keep(_: &Shelf) -> Duration {
+            Duration::ZERO
+        }
+
+        fn load(_: &Shelf, _: u8) -> Loading<Self> {
+            Loading::new(std::future::ready(Ok::<_, String>(Self)))
+        }
+    }
+
+    #[test]
+    fn a_value_stays_while_a_line_reads_it_and_goes_when_no_line_does() {
+        let line = LoadCaller::Line { number: 1 };
+        let second = Duration::from_secs(1);
+        let mut table = LoadTable::<Book>::default();
+        for key in [0, 1] {
+            let kept = Kept {
+                last_caller: 1,
+                value: Some(Book),
+                until: second * 2,
+                drop_at: LONGEST_LOAD,
+            };
+            table.kept.insert(key, kept);
+        }
+        for run in 1..=4 {
+            let now = second * 20 * run;
+            assert!(table.serves(&0, line, now), "run {run}");
+            table.sweep(now);
+        }
+        assert!(!table.serves(&1, line, second * 80));
     }
 }

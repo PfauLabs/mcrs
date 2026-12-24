@@ -14,7 +14,7 @@ mod worlds;
 
 pub use app_commands::AppCommandsExt;
 pub use ask::{Ask, Call, Candidate, SourceRequest, Suggested, TextForm};
-pub use command_outbox::{CommandOutbox, Discarded, deliver_outbox, discard_outbox};
+pub use command_outbox::{CommandOutbox, deliver_outbox, discard_outbox};
 pub use command_output::{CommandAnswer, CommandOutput, Feedback};
 pub use command_tree_builder::{CommandTreeBuilder, CommandTreeError, TreeFault};
 pub use custom_argument::{

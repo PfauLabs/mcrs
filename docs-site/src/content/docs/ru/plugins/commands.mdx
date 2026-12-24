@@ -96,7 +96,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 <Example file="examples/homes/src/homes_plugin.rs" from="impl Load for Homes {" title="Пример: дома игрока загружаются из файла" />
 
-`loads.get(key)?` прерывает запуск, если значения еще нет. Движок дожидается загрузки и запускает ту же систему заново.
+`loads.get(key)?` прерывает запуск, если значения еще нет. Движок дожидается загрузки и запускает ту же систему заново. Для нескольких ключей вызовите `get_all`: он начнет все загрузки сразу.
 
 <Example file="examples/homes/src/homes_plugin.rs" from="fn go_home(" title="Пример: обработчик загружает через ? и перемещает игрока" />
 

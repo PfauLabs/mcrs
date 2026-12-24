@@ -254,11 +254,12 @@ impl Run<'_> {
                     .for_each(|source| source.level = level);
                 let source = ParseSource::Given(open.origin.clone());
                 let (line, parsed) = self.parse::<S>(open.output, open.line, source);
+                open.line = line;
                 if parsed.is_none() {
-                    self.recycle(line);
+                    open.stages.clear();
+                    self.keep(open);
                     return;
                 }
-                open.line = line;
                 std::mem::swap(&mut open.chain, self.parsed);
             }
         }
@@ -364,7 +365,9 @@ impl Run<'_> {
     fn keep(&mut self, open: OpenLine) {
         if open.stages.is_empty() {
             *self.parsed = open.chain;
-            self.recycle(open.line);
+            if open.later_lines == LaterLines::Wait {
+                self.recycle(open.line);
+            }
         } else if let Some(mut waiting) = self.world.get_resource_mut::<Waiting>() {
             waiting.lines.push(open);
         }

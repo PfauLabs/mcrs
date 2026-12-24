@@ -12,7 +12,7 @@ use mcrs_minecraft_command_context::{
     CommandSet, CurrentLoads, Handler, Invocation, LoadCaller, LoadWait, Parser, SUGGESTION_WAIT,
 };
 use mcrs_minecraft_command_effects::{
-    Candidate, Installed, SourceHandlers, SourceRequest, Suggested, TextForm,
+    Candidate, Installed, SourceHandlers, SourceRequest, Suggested, TextForm, discard_outbox,
 };
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -144,15 +144,17 @@ fn ask_sources(
         CurrentLoads::begin(world, caller);
         let suggested = call(world, system, asked);
         let missed = CurrentLoads::end(world);
-        settle(world);
-        match (suggested, missed) {
-            (Some(Suggested::OfType), _) => *slot = None,
-            (Some(Suggested::NotLoaded), Some(wait)) => {
-                request.candidates.truncate(known);
-                return Answer::Waits(wait);
-            }
-            _ => return Answer::Done,
+        if let (Some(Suggested::NotLoaded), Some(wait)) = (suggested, missed) {
+            discard_outbox(world, request.line);
+            settle(world);
+            request.candidates.truncate(known);
+            return Answer::Waits(wait);
         }
+        settle(world);
+        if suggested != Some(Suggested::OfType) {
+            return Answer::Done;
+        }
+        *slot = None;
     }
     Answer::OfType
 }

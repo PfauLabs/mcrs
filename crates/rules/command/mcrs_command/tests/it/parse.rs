@@ -1,4 +1,4 @@
-use crate::{Builder, OP, OPEN, TestArgument, TestGraph, executable_literal};
+use crate::{Builder, OP, OPEN, TestArgument, TestGraph, argument_of, executable_literal};
 use mcrs_command::{Chain, ParseScratch};
 use mcrs_command_graph::{BuildError, NodeId};
 use mcrs_command_reader::{Argument, IntegerArgument, Reader, StringArgument};
@@ -94,7 +94,9 @@ fn a_parse_to_the_end_beats_the_earlier_sibling_that_leaves_text() {
         .find(|&(node, _)| node == location.node())
         .unwrap();
     let mut reader = Reader::at("tp Steve 3", span.start);
-    let value = graph.argument(location).unwrap().parse(&mut reader, &0u8);
+    let value = argument_of(&graph, location)
+        .unwrap()
+        .parse(&mut reader, &0u8);
     assert_eq!(value, Ok(3));
 }
 
@@ -229,9 +231,9 @@ fn each_context_of_a_chain_keeps_its_own_value_of_a_name() {
     chain.copy_from(&graph, &parse);
     assert_eq!(chain.stages().len(), 2);
     let value = |stage| {
-        let span = chain.span(stage, n.node()).unwrap();
+        let span = chain.last_in_pass(stage, n.node()).unwrap();
         let mut reader = Reader::at(input, span.start);
-        graph.argument(n).unwrap().parse(&mut reader, &0u8)
+        argument_of(&graph, n).unwrap().parse(&mut reader, &0u8)
     };
     assert_eq!((value(0), value(1)), (Ok(1), Ok(2)));
 }

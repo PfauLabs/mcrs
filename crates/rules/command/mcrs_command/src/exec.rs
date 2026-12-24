@@ -68,14 +68,6 @@ impl<H> Chain<H> {
         }
         found
     }
-
-    pub fn span(&self, stage: usize, node: NodeId) -> Option<Span> {
-        contexts(&self.entries)
-            .nth(stage)?
-            .nodes()
-            .find(|&(parsed, _)| parsed == node)
-            .map(|(_, span)| span)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

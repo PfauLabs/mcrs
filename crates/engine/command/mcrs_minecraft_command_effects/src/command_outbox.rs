@@ -19,15 +19,9 @@ pub struct CommandOutbox {
     pub forked: Vec<SourceState>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Discarded {
-    Nothing,
-    Output,
-}
-
-pub fn discard_outbox(world: &mut World) -> Discarded {
+pub fn discard_outbox(world: &mut World, line: &str) {
     let Some(mut outbox) = world.get_resource_mut::<CommandOutbox>() else {
-        return Discarded::Nothing;
+        return;
     };
     outbox.forked.clear();
     let messages = outbox.packets.len() + outbox.feedback.len() + outbox.broadcasts.len();
@@ -38,10 +32,11 @@ pub fn discard_outbox(world: &mut World) -> Discarded {
     for effect in &effects {
         (effect.discard)(world);
     }
-    if messages == 0 && effects.is_empty() {
-        Discarded::Nothing
-    } else {
-        Discarded::Output
+    if messages > 0 || !effects.is_empty() {
+        tracing::warn!(
+            "a system of `{line}` wrote before it loaded its data: this output is dropped, and \
+             the system runs again"
+        );
     }
 }
 

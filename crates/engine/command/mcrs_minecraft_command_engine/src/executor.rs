@@ -8,8 +8,8 @@ use mcrs_minecraft_command_context::{
     LoadWait, Modified, PlayerMessage,
 };
 use mcrs_minecraft_command_effects::{
-    CommandHandlers, CommandOutbox, Discarded, Installed, ModifierHandlers, RunFn, Worlds,
-    deliver_outbox, discard_outbox,
+    CommandHandlers, CommandOutbox, Installed, ModifierHandlers, RunFn, Worlds, deliver_outbox,
+    discard_outbox,
 };
 use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
@@ -112,13 +112,7 @@ impl DimExecutor<'_> {
         let result = call(self.world, system, self.line, self.chain, invocation);
         let result = match (result, CurrentLoads::end(self.world)) {
             (Err(_), Some(wait)) => {
-                if discard_outbox(self.world) == Discarded::Output {
-                    tracing::warn!(
-                        "a system of `/{}` wrote before it loaded its data: this output is \
-                         dropped, and the system runs again",
-                        self.line
-                    );
-                }
+                discard_outbox(self.world, self.line);
                 Ok(Called::Waits(wait))
             }
             (result, _) => result.map(Called::Ended),

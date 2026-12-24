@@ -6,7 +6,9 @@ mod parse;
 mod suggest;
 
 use mcrs_command::ArgumentSet;
-use mcrs_command_graph::{Contains, Graph, GraphBuilder, Node, NodeId, Requirement};
+use mcrs_command_graph::{
+    ArgumentHandle, Contains, Graph, GraphBuilder, Node, NodeId, Requirement,
+};
 use mcrs_command_reader::{Argument, BoolArgument, IntegerArgument, Reader, StringArgument};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use std::convert::Infallible;
@@ -80,6 +82,13 @@ impl ArgumentSet<u8> for TestArgument {
         }?;
         Ok(reader.cursor())
     }
+}
+
+pub fn argument_of<T>(graph: &TestGraph, handle: ArgumentHandle<T>) -> Option<&T>
+where
+    TestArgument: Contains<T>,
+{
+    graph.node(handle.node())?.argument()?.get()
 }
 
 pub fn suggest_type(_: NodeId, node: &TestNode, builder: &mut SuggestionBuilder<'_, '_, ()>) {

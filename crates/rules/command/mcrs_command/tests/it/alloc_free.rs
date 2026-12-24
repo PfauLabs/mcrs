@@ -1,4 +1,4 @@
-use crate::{Builder, OPEN, executable_literal, suggest_type};
+use crate::{Builder, OPEN, argument_of, executable_literal, suggest_type};
 use mcrs_command::{Chain, Executor, Failure, Limits, ParseScratch, SourceLists, execute};
 use mcrs_command_graph::{ForkMode, NodeId};
 use mcrs_command_reader::{Argument, BoolArgument, IntegerArgument, Reader, StringArgument};
@@ -78,10 +78,10 @@ fn a_warm_parse_run_and_suggestion_pass_allocate_nothing() {
                 chain.copy_from(&graph, &parse);
                 let stages = chain.stages();
                 std::hint::black_box(execute(stages, 1, Limits::default(), &mut count, lists));
-                if let Some(span) = chain.span(stages.len() - 1, n.node()) {
+                if let Some(span) = chain.last_in_pass(stages.len() - 1, n.node()) {
                     values += 1;
                     let mut reader = Reader::at(input, span.start);
-                    let argument = graph.argument(n);
+                    let argument = argument_of(&graph, n);
                     std::hint::black_box(
                         argument.map(|argument| argument.parse(&mut reader, &0u8)),
                     );
