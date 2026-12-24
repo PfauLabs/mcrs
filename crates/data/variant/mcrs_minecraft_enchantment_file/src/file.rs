@@ -7,10 +7,10 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use crate::effects::EnchantmentEffects;
 
 #[registry_value]
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct EnchantmentFile<M: Refs = Resolved> {
     pub description: Text<M>,
     pub min_cost: EnchantmentCost,
@@ -24,15 +24,15 @@ pub struct EnchantmentFile<M: Refs = Resolved> {
     pub max_level: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclusive_set: Option<M::Set<Enchantment>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub effects: Option<NbtTag>,
+    #[serde(skip_serializing_if = "EnchantmentEffects::is_empty")]
+    pub effects: EnchantmentEffects<M>,
 }
 
 impl mcrs_minecraft_resource::RegistryValue for EnchantmentFile {
     type Registry = Enchantment;
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EnchantmentCost {
     pub base: u32,
     pub per_level_above_first: u32,

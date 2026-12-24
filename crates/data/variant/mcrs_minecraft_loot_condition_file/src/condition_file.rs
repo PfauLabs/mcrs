@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_codec::NonEmpty;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
+use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, PlainValue, default_value, info,
 };
@@ -59,7 +59,6 @@ pub enum ConditionShape {
         enchantment: ResourceLocationBuf,
         #[serde(deserialize_with = "unit_interval")]
         unenchanted_chance: f32,
-        #[serde(deserialize_with = "checked_level_based")]
         enchanted_chance: LevelBasedValue,
     },
     #[serde(rename = "minecraft:entity_properties", alias = "entity_properties")]
@@ -375,10 +374,7 @@ pub enum TypedFloat {
         fallback: Option<Float>,
     },
     #[serde(rename = "minecraft:enchantment_level", alias = "enchantment_level")]
-    EnchantmentLevel {
-        #[serde(deserialize_with = "checked_level_based")]
-        amount: LevelBasedValue,
-    },
+    EnchantmentLevel { amount: LevelBasedValue },
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -393,37 +389,6 @@ fn unit_interval<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::E
         Ok(chance)
     } else {
         Err(D::Error::custom("a chance outside 0 to 1"))
-    }
-}
-
-fn checked_level_based<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<LevelBasedValue, D::Error> {
-    let value = LevelBasedValue::deserialize(deserializer)?;
-    if well_formed(&value) {
-        Ok(value)
-    } else {
-        Err(D::Error::custom("a clamped value with max <= min"))
-    }
-}
-
-fn well_formed(value: &LevelBasedValue) -> bool {
-    use DispatchedLevelBasedValue as V;
-    match value {
-        LevelBasedValue::Constant(_) => true,
-        LevelBasedValue::Dispatched(dispatched) => match dispatched {
-            V::Clamped { value, min, max } => max > min && well_formed(value),
-            V::Fraction {
-                numerator: first,
-                denominator: second,
-            }
-            | V::Exponent {
-                base: first,
-                power: second,
-            } => well_formed(first) && well_formed(second),
-            V::Lookup { fallback, .. } => well_formed(fallback),
-            V::LevelsSquared { .. } | V::Linear { .. } => true,
-        },
     }
 }
 

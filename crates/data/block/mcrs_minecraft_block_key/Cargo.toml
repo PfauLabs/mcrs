@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_block_key"
-description = "The keys of the block, fluid and block entity registries and of their tags"
+description = "The keys of the block, fluid, block entity and game event registries and of their tags"
 version.workspace = true
 edition.workspace = true
 

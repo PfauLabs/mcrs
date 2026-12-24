@@ -97,7 +97,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_block`: Block and fluid definitions, block tags, map colours and the side height of a wall side
 - `mcrs_minecraft_block_entity`: Block entities in the typed shape the save, the chunk packet and the anvil reader share
-- `mcrs_minecraft_block_key`: The keys of the block, fluid and block entity registries and of their tags
+- `mcrs_minecraft_block_key`: The keys of the block, fluid, block entity and game event registries and of their tags
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
 
 ### chunk

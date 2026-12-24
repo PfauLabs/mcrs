@@ -412,6 +412,12 @@ pub const OWNERS: &[Owner] = &[
         constants: Constants::Keys,
     },
     Owner {
+        registry: "minecraft:game_event",
+        krate: "mcrs_minecraft_block_key",
+        value: ValueType::Enum("GameEvent"),
+        constants: Constants::Keys,
+    },
+    Owner {
         registry: "minecraft:block_predicate_type",
         krate: "mcrs_minecraft_block_key",
         value: ValueType::Enum("BlockPredicateType"),
