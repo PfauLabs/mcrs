@@ -210,24 +210,20 @@ fn attach_and_resolve(
             let Ok((mut placement, connection)) = sessions.get_mut(anchor) else {
                 return;
             };
-            let delivers = match (&msg.data, msg.epoch) {
-                (PacketPayload::Disconnect { .. }, _) => true,
-                (_, Some(epoch)) => epoch == placement.epoch(),
-                (_, None) => takes_broadcasts(&placement, connection),
-            };
-            if delivers {
-                if let (PacketPayload::PlayerLogin(_), Place::Joining(dim)) =
-                    (&msg.data, placement.place())
-                {
-                    placement.set(Place::InDim(dim));
-                }
+            if let (PacketPayload::PlayerLogin(_), Place::Joining(dim)) =
+                (&msg.data, placement.place())
+            {
+                placement.set(Place::InDim(dim));
+            }
+            if matches!(msg.data, PacketPayload::Disconnect { .. })
+                || takes_broadcasts(&placement, connection)
+            {
                 add(connection);
             } else {
                 telemetry.outbound_undelivered_total += 1;
                 debug!(
                     session = ?target,
                     place = ?placement.place(),
-                    epoch = ?msg.epoch,
                     "a packet for one player was dropped"
                 );
             }
@@ -969,7 +965,7 @@ mod tests {
                 let anchor = world
                     .spawn(SessionBundle::placed(
                         PlayerSession(session),
-                        SessionPlacement::new(Place::InDim(dim), 0),
+                        SessionPlacement::new(Place::InDim(dim)),
                     ))
                     .id();
                 world

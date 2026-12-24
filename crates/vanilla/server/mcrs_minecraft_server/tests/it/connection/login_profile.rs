@@ -438,7 +438,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
     enter_play(&mut app, &mut first);
     app.world_mut()
         .entity_mut(first_anchor)
-        .insert(SessionPlacement::new(Place::InDim(dim), 0));
+        .insert(SessionPlacement::new(Place::InDim(dim)));
 
     let mut second = connect(&mut app);
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());
@@ -609,7 +609,7 @@ fn a_login_held_for_a_save_that_never_comes_ends_after_six_hundred_ticks() {
     enter_play(&mut app, &mut first);
     app.world_mut()
         .entity_mut(first_anchor)
-        .insert(SessionPlacement::new(Place::InDim(dim), 0));
+        .insert(SessionPlacement::new(Place::InDim(dim)));
 
     let mut second = connect(&mut app);
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());

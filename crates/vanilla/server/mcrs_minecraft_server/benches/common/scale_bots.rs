@@ -184,7 +184,7 @@ fn spawn_bots(
             let session = world.resource_mut::<PlayerSessionCounter>().next();
             world.entity_mut(player).insert(SessionBundle::placed(
                 session,
-                SessionPlacement::new(Place::InDim(dim), 0),
+                SessionPlacement::new(Place::InDim(dim)),
             ));
             world.entity_mut(socket).insert(HostAnchorRef(player));
             (player, socket, session)
@@ -223,7 +223,6 @@ fn inject_packets(
                         head_yaw: 0.0,
                         on_ground: true,
                     }),
-                    epoch: None,
                 });
             injected += 1;
         }
@@ -237,7 +236,6 @@ fn inject_packets(
                         block_pos: mcrs_voxel::BlockPos::new(0, 64, 0),
                         block_state_id: BlockStateNumber(1),
                     }),
-                    epoch: Some(0),
                 });
             injected += 1;
         }
@@ -260,7 +258,7 @@ fn transfer_bots(
             let Some(&new_dim) = dim_entities.get((idx + 1) % dim_entities.len()) else {
                 continue;
             };
-            *placement = SessionPlacement::new(Place::InDim(new_dim), placement.epoch());
+            *placement = SessionPlacement::new(Place::InDim(new_dim));
             transfers += 1;
         }
     }

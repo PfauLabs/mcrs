@@ -13,8 +13,8 @@ use smallvec::SmallVec;
 
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
 use mock_connection::{
-    build_bridge_world, drain_queue, marker_seq, register_player, register_player_at,
-    register_session, run_system, spawn_connection, write_packet, write_packet_broadcast,
+    build_bridge_world, drain_queue, marker_seq, register_player, register_player_at, run_system,
+    spawn_connection, write_packet,
 };
 
 #[test]
@@ -54,7 +54,7 @@ fn a_packet_target_reaches_exactly_its_players() {
                 PacketTarget::PlayerSet(set)
             }
         };
-        write_packet_broadcast(&mut world, packet_target, 1);
+        write_packet(&mut world, packet_target, 1);
         run_system(&mut world, bridge_outbound);
 
         let delivered: Vec<usize> = sockets
@@ -78,7 +78,7 @@ fn packet_target_missing_queue_counted() {
         .resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>()
         .outbound_undelivered_total;
 
-    write_packet(&mut world, PacketTarget::SinglePlayer(session), Some(0), 0);
+    write_packet(&mut world, PacketTarget::SinglePlayer(session), 0);
 
     run_system(&mut world, bridge_outbound);
 
@@ -102,12 +102,7 @@ fn the_queue_drains_in_the_order_of_the_writes() {
     let (_, session) = register_player(&mut world, socket, dim);
 
     for seq in [3, 2, 1] {
-        write_packet(
-            &mut world,
-            PacketTarget::SinglePlayer(session),
-            Some(0),
-            seq,
-        );
+        write_packet(&mut world, PacketTarget::SinglePlayer(session), seq);
     }
 
     run_system(&mut world, bridge_outbound);
@@ -159,14 +154,13 @@ fn a_shared_packet_changes_the_prediction_as_for_one_player() {
             register_player(&mut world, socket, dim);
         }
         let (_, lone_session) = register_player(&mut world, lone, lone_dim);
-        for (target, epoch) in [
-            (PacketTarget::AllInDim(dim), None),
-            (PacketTarget::SinglePlayer(lone_session), Some(0)),
+        for target in [
+            PacketTarget::AllInDim(dim),
+            PacketTarget::SinglePlayer(lone_session),
         ] {
             world.write_message(OutboundPlayerPacket {
                 target,
                 data: data.clone(),
-                epoch,
             });
         }
 
@@ -182,25 +176,6 @@ fn a_shared_packet_changes_the_prediction_as_for_one_player() {
 }
 
 #[test]
-fn broadcast_delivered_to_post_transfer_session() {
-    let mut world = build_bridge_world();
-
-    let dim = Entity::from_raw_u32(9998).expect("nonzero");
-    let session = PlayerSession(1);
-    let socket = spawn_connection(&mut world);
-    register_session(&mut world, session, socket, 2);
-
-    write_packet_broadcast(&mut world, PacketTarget::AllInDim(dim), 1);
-    write_packet_broadcast(&mut world, PacketTarget::AllPlayers, 2);
-    run_system(&mut world, bridge_outbound);
-    assert_eq!(
-        world.get::<OutboundQueue>(socket).unwrap().total_len(),
-        2,
-        "AllInDim + AllPlayers broadcasts must both reach a session at epoch 2 (broadcasts are not epoch-filtered)"
-    );
-}
-
-#[test]
 fn a_broadcast_skips_a_connection_outside_play() {
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(9997).expect("nonzero");
@@ -212,7 +187,7 @@ fn a_broadcast_skips_a_connection_outside_play() {
     register_player(&mut world, playing, dim);
     register_player(&mut world, configuring, dim);
 
-    write_packet_broadcast(&mut world, PacketTarget::AllPlayers, 1);
+    write_packet(&mut world, PacketTarget::AllPlayers, 1);
     run_system(&mut world, bridge_outbound);
 
     let delivered = [playing, configuring]
@@ -235,7 +210,7 @@ fn a_broadcast_reaches_only_attached_sessions() {
         PacketTarget::AllInDim(dim),
         PacketTarget::PlayerSet(players.iter().map(|&(_, session)| session).collect()),
     ] {
-        write_packet_broadcast(&mut world, target, 1);
+        write_packet(&mut world, target, 1);
     }
     run_system(&mut world, bridge_outbound);
 
@@ -275,18 +250,17 @@ fn a_joining_session_takes_broadcasts_from_its_login_on() {
         enforces_secure_chat: false,
     };
 
-    write_packet_broadcast(&mut world, PacketTarget::AllPlayers, 1);
+    write_packet(&mut world, PacketTarget::AllPlayers, 1);
     world.write_message(OutboundPlayerPacket {
         target: PacketTarget::SinglePlayer(session),
         data: PacketPayload::PlayerLogin(login.clone()),
-        epoch: Some(0),
     });
     for (target, seq) in [
         (PacketTarget::AllPlayers, 2),
         (PacketTarget::AllInDim(dim), 3),
         (PacketTarget::PlayerSet(SmallVec::from_slice(&[session])), 4),
     ] {
-        write_packet_broadcast(&mut world, target, seq);
+        write_packet(&mut world, target, seq);
     }
     run_system(&mut world, bridge_outbound);
 

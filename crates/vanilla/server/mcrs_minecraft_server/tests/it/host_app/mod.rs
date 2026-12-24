@@ -222,7 +222,7 @@ pub fn join(
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::Joining(label), 0),
+            SessionPlacement::new(Place::Joining(label)),
         ));
     let sent = app.world_mut().resource_mut::<DimInputs>().send_control(
         label,
@@ -586,7 +586,7 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
                 username: arrival.name.into(),
                 properties: Vec::new(),
             },
-            SessionBundle::placed(session, SessionPlacement::new(place, 0)),
+            SessionBundle::placed(session, SessionPlacement::new(place)),
         ))
         .id();
     app.world_mut().spawn(HostAnchorRef(anchor));

@@ -53,7 +53,6 @@ fn push(world: &mut World, entity: Entity, payload: PacketPayload) {
         .push(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: payload,
-            epoch: None,
         });
 }
 
@@ -123,7 +122,6 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
         .write(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: chat_of(&line),
-            epoch: None,
         });
     mock_connection::run_system(&mut world, bridge_outbound);
     mock_connection::run_system(&mut world, dispatch_encode);
@@ -226,7 +224,6 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
         .write(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: chat_of(&content),
-            epoch: None,
         });
     mock_connection::run_system(&mut world, bridge_outbound);
     mock_connection::run_system(&mut world, dispatch_encode);

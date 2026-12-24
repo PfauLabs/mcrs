@@ -470,7 +470,6 @@ impl ColumnViews {
             out.push(OutboundPlayerPacket {
                 target: PacketTarget::PlayerSet(recipients),
                 data: change.payload,
-                epoch: None,
             });
         }
     }

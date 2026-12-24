@@ -4,7 +4,6 @@ use std::sync::LazyLock;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
-use bevy_ecs::message::Messages;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bytes::BytesMut;
@@ -93,39 +92,25 @@ pub fn register_player_at(
     }
     let session = world.resource_mut::<PlayerSessionCounter>().next();
     let anchor = world
-        .spawn(SessionBundle::placed(
-            session,
-            SessionPlacement::new(place, 0),
-        ))
+        .spawn(SessionBundle::placed(session, SessionPlacement::new(place)))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
     (anchor, session)
 }
 
-pub fn write_packet(world: &mut World, target: PacketTarget, epoch: Option<u32>, seq: u32) {
-    world
-        .resource_mut::<Messages<OutboundPlayerPacket>>()
-        .write(OutboundPlayerPacket {
-            target,
-            data: marker(seq),
-            epoch,
-        });
+pub fn write_packet(world: &mut World, target: PacketTarget, seq: u32) {
+    world.write_message(OutboundPlayerPacket {
+        target,
+        data: marker(seq),
+    });
 }
 
-pub fn write_packet_broadcast(world: &mut World, target: PacketTarget, seq: u32) {
-    write_packet(world, target, None, seq);
-}
-
-pub fn write_packet_stamped(world: &mut World, session: PlayerSession, epoch: u32, seq: u32) {
-    write_packet(world, PacketTarget::SinglePlayer(session), Some(epoch), seq);
-}
-
-pub fn register_session(world: &mut World, session: PlayerSession, socket: Entity, epoch: u32) {
+pub fn register_session(world: &mut World, session: PlayerSession, socket: Entity) {
     let dim = Entity::from_raw_u32(9998).expect("nonzero");
     let anchor = world
         .spawn(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::InDim(dim), epoch),
+            SessionPlacement::new(Place::InDim(dim)),
         ))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
