@@ -575,8 +575,8 @@ if the projectile has one, the owner. The constants of section 2 are the default
 constants differ from the constants of the client shows a jump at each tracker update (PRJ-NET-005).
 The gravity 0 is an exception: the viewers get the flag "no gravity" (PRJ-FLT-005, the entity data
 entry 5 of `entity-tracking.md`) with the spawn, so the client does not lower the projectile. The type
-can be each type that the server sends as an entity without a motion of its own, for example an item
-display. A client moves a display only from the packets, so it shows no gravity and no drag of its own.
+can be each type that is not living and that the server sends as an entity without a motion of its own, for
+example an item display. A client moves a display only from the packets, so it shows no gravity and no drag of its own.
 
 **PRJ-LIB-002** (`design`, semantic, confidence: high). A hit gives one check event and then one hit
 event. Both have the projectile, the owner, the struck entity or the struck block with its face, the
@@ -598,7 +598,8 @@ projectiles of an owner, at each moment.
 
 **PRJ-LIB-005** (`design`, deviation, confidence: medium). A projectile moves at most 100 blocks in one
 tick. The server refuses a launch when the velocity or the position is not a finite number, and when a
-coordinate of the position is more than 30000000 from 0.
+coordinate of the position is more than 30000000 from 0. A velocity that is not a finite number does not
+start a stopped projectile. In flight, the projectile ignores it and keeps its last velocity.
 
 **PRJ-LIB-006** (`design`, semantic, confidence: medium). A projectile that reaches a chunk that is not
 loaded stops at the border of that chunk and gives no hit. It continues when the chunk is loaded, with
@@ -615,7 +616,8 @@ Its projectile flies on in the next tick with the velocity that it had at the hi
 
 **PRJ-LIB-009** (`design`, wire, confidence: medium). When a user of the library changes the velocity of a
 projectile, or starts its flight again, the next tick sends the position and the velocity at once. It does
-not wait for the next update of PRJ-NET-005.
+not wait for the next update of PRJ-NET-005. When both happen in one tick, the changed velocity wins over
+the velocity of the new start. A change while the projectile is stopped has no effect.
 
 **PRJ-LIB-010** (`design`, deviation, confidence: medium). A projectile hits only a mob that lives and a
 player. An entity without a motion of its own, such as a mob that a user of the library spawns as a still
@@ -698,7 +700,8 @@ An unknown value of `pickup` is read as 0. The save also keeps the fields `Motio
 - **Rule**: PRJ-LIB-007.
   - **Reference**: `source_suggested`: the test of PRJ-TST-003 reads the owner when it is present.
   - **Reason**: a player that logs out must not make its projectiles hit players while PvP is off, and a
-    kill needs its author.
+    user of the library needs the author of a hit. The vanilla damage still follows PRJ-ENT-001: without the
+    entity of the owner, the arrow is the cause.
   - **Visible to the client**: yes. An arrow of a player who has left passes the other players.
   - **Bug reference**: none.
   - **Test**: a differential test does not remove the owner during the flight.
