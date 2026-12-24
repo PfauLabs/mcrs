@@ -1,10 +1,10 @@
-use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer, BufferedView};
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_trig::wrap_degrees;
-use serde::de::{DeserializeOwned, value};
+use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 
 use crate::attribute_table::{HeapAttribute, PlainAttribute, info};
@@ -155,31 +155,8 @@ fn default_heap(attribute: HeapAttribute) -> AttributeValue {
 }
 
 fn decode<T: DeserializeOwned>(source: BufferedView<'_>) -> Result<T, AttributeReadError> {
-    let buffered = source.value().clone();
-    let buffered = if source.is_human_readable() {
-        narrow_numbers(buffered)
-    } else {
-        buffered
-    };
-    T::deserialize(BufferedDeserializer::<value::Error>::new(buffered, false))
+    T::deserialize(source.deserializer())
         .map_err(|error| AttributeReadError::Decode(error.to_string()))
-}
-
-fn narrow_numbers(buffered: Buffered) -> Buffered {
-    match buffered {
-        Buffered::U64(number) => i64::try_from(number).map_or(buffered, Buffered::I64),
-        Buffered::F64(number) => BufferedView::text(&Buffered::F64(number))
-            .integer()
-            .map_or(Buffered::F64(number), Buffered::I64),
-        Buffered::Seq(items) => Buffered::Seq(items.into_iter().map(narrow_numbers).collect()),
-        Buffered::Map(entries) => Buffered::Map(
-            entries
-                .into_iter()
-                .map(|(key, entry)| (key, narrow_numbers(entry)))
-                .collect(),
-        ),
-        other => other,
-    }
 }
 
 fn boolean(source: BufferedView<'_>, form: Form) -> Result<bool, AttributeReadError> {
