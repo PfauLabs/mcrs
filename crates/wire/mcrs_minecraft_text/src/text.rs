@@ -268,11 +268,19 @@ fn unexpected_number(tag: &NbtTag) -> Unexpected<'static> {
     }
 }
 
+fn text_flag<'de, D: Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
+    if d.is_human_readable() {
+        Option::deserialize(d)
+    } else {
+        optional_flag(d)
+    }
+}
+
 struct Flag(Option<bool>);
 
 impl<'de> Deserialize<'de> for Flag {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        optional_flag(d).map(Flag)
+        text_flag(d).map(Flag)
     }
 }
 
@@ -485,35 +493,35 @@ pub struct Style<I: TextTypes> {
 
     #[serde(
         default,
-        deserialize_with = "optional_flag",
+        deserialize_with = "text_flag",
         skip_serializing_if = "Option::is_none"
     )]
     pub bold: Option<bool>,
 
     #[serde(
         default,
-        deserialize_with = "optional_flag",
+        deserialize_with = "text_flag",
         skip_serializing_if = "Option::is_none"
     )]
     pub italic: Option<bool>,
 
     #[serde(
         default,
-        deserialize_with = "optional_flag",
+        deserialize_with = "text_flag",
         skip_serializing_if = "Option::is_none"
     )]
     pub underlined: Option<bool>,
 
     #[serde(
         default,
-        deserialize_with = "optional_flag",
+        deserialize_with = "text_flag",
         skip_serializing_if = "Option::is_none"
     )]
     pub strikethrough: Option<bool>,
 
     #[serde(
         default,
-        deserialize_with = "optional_flag",
+        deserialize_with = "text_flag",
         skip_serializing_if = "Option::is_none"
     )]
     pub obfuscated: Option<bool>,
@@ -719,6 +727,12 @@ impl<I: TextSerde> TextContent<I> {
                     separator,
                     source,
                 }
+            }
+            "object"
+                if fields.get(field_name::PLAYER).is_some()
+                    && is_json_non_boolean(fields, field_name::HAT) =>
+            {
+                return Err(E::custom("'hat' is not a boolean"));
             }
             "object" => TextContent::Object {
                 object: ObjectInfo::deserialize(
@@ -977,13 +991,22 @@ fn lenient<T: DeserializeOwned>(fields: &BufferedFields, key: &str) -> Option<T>
 }
 
 fn flag(fields: &BufferedFields, key: &str) -> bool {
-    match fields.get(key).map(BufferedView::value) {
-        Some(&Buffered::F32(number)) => number != 0.0,
-        Some(&Buffered::F64(number)) => number != 0.0,
+    match fields
+        .get(key)
+        .map(|value| (value.value(), value.is_human_readable()))
+    {
+        Some((&Buffered::F32(number), false)) => number != 0.0,
+        Some((&Buffered::F64(number), false)) => number != 0.0,
         _ => lenient::<Flag>(fields, key)
             .and_then(|flag| flag.0)
             .unwrap_or(false),
     }
+}
+
+fn is_json_non_boolean(fields: &BufferedFields, key: &str) -> bool {
+    fields.get(key).is_some_and(|value| {
+        value.is_human_readable() && !matches!(value.value(), Buffered::Bool(_))
+    })
 }
 
 fn serialize_uuid<S: serde::Serializer>(uuid: &Uuid, s: S) -> Result<S::Ok, S::Error> {
