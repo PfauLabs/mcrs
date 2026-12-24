@@ -170,6 +170,9 @@ plays no sound and does not reset the attack counter. The types `falling_block`,
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high. Experiment:
 ATK-E4; `tools/mcrs_minecraft_probe/traces/player_attack.json`.
 
+Design: an entity whose box has no size, such as a display or a marker, is not attackable either. No player
+can aim at it, so only a modified client sends this packet.
+
 **ATK-TGT-003** Some entity types handle an attack with their own procedure. Examples are
 `armor_stand`, `item_frame`, `painting`, `interaction`, `end_crystal`, a boat, a minecart and the
 parts of `ender_dragon`. Their procedures are out of scope (section 11). This document states the

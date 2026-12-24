@@ -23,7 +23,8 @@ client sends the action 7. `item-stack.md` states the component `use_cooldown`.
 - **Click**: one use of the use key by the player of a vanilla client. A key that stays down gives more
   than one click (ITU-CLK-003).
 - **Step**: one packet of a click. ITU-CLK-001 gives the four steps and their order.
-- **Claim**: the answer of a user of the library that the use is done. Nothing else then acts on it.
+- **Denial**: the answer of a user of the library that a step must have no effect.
+- **Claim**: the answer of a user of the library that it does the use itself. Nothing else then acts on it.
 - **Lasting use**: a use that a user of the library started, and that lasts until section 6 ends it.
 - **Hand slot**: the selected hotbar slot for the main hand, and the off-hand slot for the off hand.
 - **Point**: the place on the target that the player clicked, in world coordinates.
@@ -126,21 +127,35 @@ make 20 uses in each tick. A user of the library that gives a use an effect need
 `use_item_on` while the client has not loaded the level, and in the whole dead state of the player
 (`player-death.md`, PLD-DTH-003 and PLD-DTH-005). There is no event and no acknowledgement.
 
-**ITU-REF-002** (`design`, semantic, confidence: high). The server checks each step when its packet
-arrives. The first condition that is true refuses the step:
+**ITU-REF-002** (`design`, semantic, confidence: medium). The server checks each step when its packet
+arrives. The first row whose condition is true decides the step:
 
 | Order | Reason | Steps | Condition |
 |-------|--------|-------|-----------|
-| 1 | rate | each | the click is above the limit of ITU-CLK-005 |
-| 2 | sequence | `use_item`, `use_item_on` | the sequence of the packet is negative |
-| 3 | look | `use_item` | the yaw or the pitch of the packet is not a finite number |
-| 4 | target | `interact` | the target is dead, is a player in spectator mode, or is the player itself |
-| 5 | reach | `interact`, `use_item_on` | the target is out of reach (ITU-REF-003, ITU-REF-006) |
-| 6 | empty hand | each | the hand is empty (ITU-REF-005) |
-| 7 | spectator | each | the player is in spectator mode |
-| 8 | cooldown | each | the item in the hand of the step is on cooldown |
+| 1 | sequence | `use_item`, `use_item_on` | the sequence of the packet is negative |
+| 2 | look | `use_item` | the yaw or the pitch of the packet is not a finite number |
+| 3 | target | `interact` | the target is dead, is a player in spectator mode, or is the player itself |
+| 4 | reach | `interact`, `use_item_on` | the target is out of reach (ITU-REF-003, ITU-REF-006) |
+| 5 | height | `use_item_on` | the block is outside the height limits (ITU-REF-008) |
+| 6 | teleport | each | the player has an open teleport (ITU-REF-007) |
+| 7 | rate | each | the click is above the limit of ITU-CLK-005 |
+| 8 | none: the step is claimed | each | an earlier step of the click is claimed (ITU-EVT-002) |
+| 9 | empty hand | each | the hand is empty (ITU-REF-005) |
+| 10 | spectator | `interact`, `use_item` | the player is in spectator mode |
+| 11 | cooldown | `interact`, `use_item` | the item in the hand of the step is on cooldown |
+| 12 | denied | each | a user of the library denies the step (ITU-EVT-002) |
 
-A refused step gives no check event. A negative sequence closes the connection too, whatever the reason of
+The rows 1 to 6 come before the rate, so a click above the limit gives a client no answer that the same
+click below the limit does not give. The rows 10 and 11 come after the claim, so a cooldown that starts
+with the claim does not refuse the rest of the click.
+
+A spectator and a cooldown do not refuse a `use_item_on`. In spectator mode, a block with a screen opens
+(`block-placing.md`, PLC-INT-005), and the clicked block acts before the server looks at the cooldown of the
+item (PLC-ORD-001, steps 7 and 8). The behaviour that acts on the block must test both itself. The vanilla
+placement does this. For a plugin this choice is a design, and no recording of a click on a block with an item on
+cooldown confirms it (U7).
+
+A step that the rows 1 to 11 decide gives no check event. A negative sequence closes the connection too, whatever the reason of
 the refusal is (`block-placing.md`, PLC-SEQ-006). An `interact` with the id of no entity in the dimension of the player
 gives no event at all.
 
@@ -160,29 +175,42 @@ use of a target with an empty main hand is a normal use: the hand opens a door.
 PLC-CUR-001 of `block-placing.md` accept it. A click that one of those rules refuses gets the answer of
 that rule, and the state of the click is refused with the reason reach.
 
+**ITU-REF-007** (`design`, semantic, confidence: medium). An open teleport is a teleport that the client has
+not accepted (`teleport-confirmation.md`). Until then, the server does not know that the client uses the
+position that the server has. For a `use_item_on`, PLC-TEL-001 of `block-placing.md` gives the rule. For the
+other two packets it is a design, and U8 names what is open.
+
+**ITU-REF-008** (`design`, semantic, confidence: high). A clicked block outside the height limits of the
+dimension is refused with the answer of PLC-HGT-001 of `block-placing.md`.
+
 ## 5. The events of a use
 
-**ITU-EVT-001** (`design`, semantic, confidence: high). The server gives one check event for each hand of
-a click: at the first step of that hand that is not refused. The event has the player, the hand, the
-stack in the hand slot, the look of the player, the held mark, and the target of the step. The target is
-an entity with its point for `interact`, a block with its face and its cursor for `use_item_on`, and
-nothing for `use_item`. The look is the look of the packet for `use_item`, and the last look of the player
-for the other two.
+The events follow the rule of `docs/rfd/0076-actions-that-a-plugin-can-stop.md`: first the check, then the
+claim, then the request.
 
-**ITU-EVT-002** (`design`, semantic, confidence: high). A user of the library can claim the use in the
-check event. Only the first claim succeeds. A claim covers all the later steps of the click, for both
-hands. Those steps give no check event.
+**ITU-EVT-001** (`design`, semantic, confidence: high). Each step that no row 1 to 11 of ITU-REF-002 decides
+gives one check event. The event has the player, the hand, the stack in the hand slot, the look of the player,
+the held mark and the step. The step is an entity with its point for `interact`, a block with its face and its
+cursor for `use_item_on`, or the item for `use_item`. The look is the look of the packet for `use_item`, and the
+last look of the player for the other two.
 
-**ITU-EVT-003** (`design`, semantic, confidence: high). After the check, each step gives one request event
+**ITU-EVT-002** (`design`, semantic, confidence: high). A user of the library can deny the step in the check
+event. One denial is enough, and nothing lifts it. A denial refuses its own step only: the later steps of the
+click give their own check events. When nobody denies the step, the server gives one claim event with the same
+data. A user of the library can claim the step there. Only the first claim succeeds. A claim covers all the later
+steps of the click, for both hands. Those steps give no check event and no claim event.
+
+**ITU-EVT-003** (`design`, semantic, confidence: high). After these events, each step gives one request event
 with its state: open, refused with its reason, or claimed. An `interact` gives the request for the entity,
 a `use_item` gives the request for the item, and a `use_item_on` gives the request for the block. Vanilla
-behaviour and the plugins act on an open request. Thus an item acts at its own step, also when the click
-was on an entity (ITU-ENT-001).
+behaviour and the plugins that add behaviour act on an open request. Thus an item acts at its own step, also when
+the click was on a block or on an entity (ITU-ENT-001).
 
 **ITU-EVT-004** (`design`, semantic, confidence: high). A `use_item_on` that is not open places no block and
 takes no item. Its refresh and its acknowledgement still go out (`block-placing.md`, PLC-SEQ-002 and
-PLC-SEQ-001). There are two exceptions: a request that is refused with the reason reach gets no refresh
-(PLC-RCH-001), and a negative sequence gets neither (PLC-SEQ-006).
+PLC-SEQ-001). There are two exceptions: a request that is refused with the reason reach or height gets no
+refresh (PLC-RCH-001, PLC-HGT-001), and a negative sequence gets neither (PLC-SEQ-006). A request that a plugin
+denied or claimed, or that is above the rate, gets no message of PLC-HGT-004.
 
 **ITU-EVT-005** (`design`, semantic, confidence: medium). The client predicts the result of a step before
 the server answers: it can lower the count of the stack, and it can start the animation of a use. Thus a
@@ -192,14 +220,16 @@ step that is refused, or claimed while its hand has no lasting use, gets this co
 2. The server sends the entity data entry 8 (`entity-tracking.md`) of the player to that player, with the
    value that the server has. Without a lasting use, the value is 0.
 
-A step that an empty hand refuses gets no correction, because the client had nothing to predict. That the
-client ends the animation at step 2 is unverified (U5).
+The correction goes out at the end of the tick, one time for all the steps of the tick. A step that an empty
+hand refuses gets no correction, because the client had nothing to predict. A negative sequence gets none,
+because the connection closes. That the client ends the animation at step 2 is unverified (U5).
 
 ## 6. A lasting use
 
-**ITU-LST-001** (`design`, semantic, confidence: high). A user of the library can start a lasting use in the
-check event. That is also a claim, so it fails when the use is claimed already. It fails for an empty hand
-too. The server keeps the hand, the stack and the start tick with the player. A player has at most one
+**ITU-LST-001** (`design`, semantic, confidence: high). A user of the library can start a lasting use of a hand
+of a player at each moment: a plugin after its claim, and a vanilla behaviour on an open request. Nothing starts
+for an empty hand, for a spectator, for a player in the dead state, and before the client has loaded the level.
+The server keeps the hand, the stack and the start tick with the player. A player has at most one
 lasting use: a new one cancels the last one. The server gives no lasting use an effect of its own, and it
 has no duration that ends one. A user of the library that finishes a use early, as a food that is eaten,
 ends it without an event.
@@ -216,6 +246,7 @@ event:
 | The action 8 `swap_item_with_offhand` | cancel |
 | At the end of a tick, the hand slot holds another stack or none | cancel |
 | The dead state of the player starts | cancel |
+| At the end of a tick, the player is in spectator mode | cancel |
 | A new lasting use starts | cancel |
 | The player leaves the dimension, for another one or for good | cancel |
 
@@ -232,7 +263,8 @@ entry with the spawn.
 
 **ITU-CDN-001** (`design`, semantic, confidence: medium). The cooldown group of a stack is the field
 `cooldown_group` of its component `use_cooldown`. Without that field, the group is the item of the
-stack. A cooldown has an end tick, and the group is active in each tick before the end tick.
+stack. The item gives its name to the group, so a stack with the `cooldown_group` `minecraft:ender_pearl` shares
+the cooldown of an ender pearl. A cooldown has an end tick, and the group is active in each tick before the end tick.
 
 **ITU-ACK-001** (`documentation`, semantic, confidence: medium). The server acknowledges the sequence of
 each `use_item`, refused or not, as it acknowledges a `use_item_on` (`block-placing.md`, PLC-SEQ-001 and
@@ -255,7 +287,7 @@ drops its prediction of the blocks with that packet.
 - **U1**: ITU-ENT-001, step 1. The set of entities that provide a menu to a spectator has no specification.
   ITU-CAN-001 and ITU-ENT-001 have no recording. Experiments E1 to E3 decide them.
 - **U2**: ITU-CLK-001 and ITU-CLK-003 have no recording. Experiment E4 decides them. When the client sends
-  its steps in another order, one click gives more check events than ITU-EVT-001 states, and the held mark
+  its steps in another order, a claim does not cover the later steps of the click, and the held mark
   of ITU-CLK-004 is wrong when the period of the key is not 4 client ticks.
 - **U3**: ITU-ACK-001 has no recording for `use_item`. Experiment E5 decides it.
 - **U4**: the clientbound packet that shows a cooldown on the item has no specification here. Without it,
@@ -264,3 +296,8 @@ drops its prediction of the blocks with that packet.
   it, the animation of a claimed use continues until the player releases the key. The uses of the server
   stay correct. Experiment E6 decides it.
 - **U6**: ITU-CAN-001 names an idle time and a game event. mcrs implements neither of them.
+- **U7**: ITU-REF-002 leaves a `use_item_on` open for a spectator and for an item on cooldown. The rules of
+  `block-placing.md` say so for the clicked block. No recording shows a plugin what a vanilla client expects when
+  a chest opens for an item on cooldown.
+- **U8**: ITU-REF-007 refuses `interact` and `use_item` during an open teleport. No recording shows what the
+  reference does with these two packets.
