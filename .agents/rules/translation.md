@@ -31,8 +31,13 @@ all hops share, live once.
 - **A hop does not rebuild a value of the client.** The serverbound packets do not report each change
   of the client: a client that rides sends no position. When a rule needs such a value, take it from
   the packet of the client that has it, and hold the accept or the request until that packet.
-- **A fact that allows one answer is consumed.** The rule that uses the fact takes it. Do not keep a
-  second copy of its id to find a repeated answer: a server can use an id again.
+- **A hop does not judge an accept or a request.** The server decides about an old or a repeated id. A hop
+  that drops such a packet hides a check of the server.
+- **An exchange of a legit client gives output.** The connection closes after
+  `MAX_SOURCES_WITHOUT_OUTPUT` packets with no output. When a rule merges two packets of the client into
+  one, no case of the rule drops both.
+- **A hop reads a packet by the layout of its own version.** It does not decode a native packet type:
+  that type changes with the next release, and the compiler does not find the difference.
 - **A held packet has a stated end.** Do not hold a packet when a fact and the kept state already give
   the values that it needs: write it at once. When a hop holds a packet until a later packet comes, the
   specification states four cases: the later packet never comes, it comes after other packets,

@@ -7,14 +7,13 @@ use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide};
 
-use crate::facts::{RegistryFacts, Tracked, finish};
+use crate::facts::{RegistryFacts, Teleport, Tracked, finish};
 use crate::head::{EntityHead, removed_entities};
 use crate::plan::Plan;
 use crate::remap::{Remap, Remaps};
 use crate::schema::{Domain, Registry, Schema};
 use crate::spawn_info::{SpawnInfo, split_login};
 use crate::translate_error::{MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::{
     configuration_clientbound, login_clientbound, play_clientbound,
 };
@@ -306,7 +305,7 @@ pub struct SessionState {
     pub level_height: Option<i32>,
     pub registries: RegistryFacts,
     pub spectator: Tracked<bool>,
-    pub teleport: Tracked<Option<ClientboundPlayerPosition>>,
+    pub teleport: Tracked<Option<Teleport>>,
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,

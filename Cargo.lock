@@ -10897,6 +10897,7 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_776"
 version = "0.6.0"
 dependencies = [
+ "glam",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_command_tree",
  "mcrs_minecraft_core",
@@ -10964,6 +10965,7 @@ name = "mcrs_minecraft_protocol_translation_core"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",

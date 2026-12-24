@@ -5,9 +5,11 @@ use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_voxel::BlockPos;
 
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
+use mcrs_minecraft_protocol_translation_core::Teleport;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, LoginParts, MALFORMED, Records, SessionState, TranslateError, split_login,
 };
@@ -57,8 +59,14 @@ pub(crate) fn player_position(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let teleport = decode_whole::<ClientboundPlayerPosition>(frame.body)?;
-    *c.session.teleport.edit() = Some(teleport);
+    let ((id, position, _), (look, flags)) =
+        decode_whole::<((VarInt, DVec3, DVec3), (Look, RelativeFlags))>(frame.body)?;
+    *c.session.teleport.edit() = Some(Teleport {
+        id,
+        position,
+        look,
+        flags,
+    });
     Ok(Handled::Pass)
 }
 

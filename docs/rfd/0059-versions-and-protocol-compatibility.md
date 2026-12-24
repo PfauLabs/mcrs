@@ -401,7 +401,8 @@ before it receives the packet can get the new fact. Results:
 - **Registry keys.** The client sends `set_creative_mode_slot` only in the play phase, after it
   receives `finish_configuration`. The facts come before that packet, so no frame sees old keys.
 - **Teleport.** An accept of an older teleport can see the newer one. The rule compares the id, so
-  it does not use the destination of another teleport. The server ignores an accept of an older id.
+  it does not use the destination of another teleport. The hop then writes the accept of the older id
+  with the values of the client, and the server ignores it.
 - **Game mode.** An attack that the client sends between the append and the receipt of the new game
   mode is translated with the new game mode. A server of 1.21.11 uses its own game mode when it
   handles the attack, so the result is the same.

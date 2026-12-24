@@ -106,7 +106,6 @@ const UP: &[HookRow<State>] = &[
         upward::MOVE_PLAYER_POS_ROT,
         serverbound::move_player_pos_rot,
     ),
-    HookRow::play(upward::MOVE_PLAYER_ROT, serverbound::move_player_rot),
     HookRow::play(upward::SWING, serverbound::swing),
     HookRow::play(upward::CLIENT_TICK_END, serverbound::client_tick_end),
     HookRow::play(upward::USE_ITEM_ON, serverbound::used),

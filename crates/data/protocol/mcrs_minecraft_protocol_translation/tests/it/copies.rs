@@ -410,20 +410,25 @@ fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
 
     copies.send(&teleport(6, first, [90.0, 0.0], turns));
     copies.send(&teleport(7, next, [90.0, 88.0], turns));
-    assert_eq!(
-        copies.receive(older::ACCEPT_TELEPORTATION, &var(6)),
-        Ok(vec![]),
-        "the server ignores the id of a replaced teleport"
-    );
-    assert_eq!(
-        copies.receive(older::MOVE_PLAYER_POS_ROT, &answer(first, [130.0, 5.0])),
-        Ok(vec![])
-    );
-    assert_eq!(
-        copies.receive(older::ACCEPT_TELEPORTATION, &var(7)),
-        accepted(7, next, [220.0, 90.0]),
-        "the second turn adds to the answer of the first teleport"
-    );
+    for (id, answered, look, reason) in [
+        (
+            6,
+            first,
+            [130.0, 5.0],
+            "the server ignores a replaced teleport",
+        ),
+        (7, next, [220.0, 90.0], "the client knows its rotation"),
+    ] {
+        assert_eq!(
+            copies.receive(older::ACCEPT_TELEPORTATION, &var(id)),
+            Ok(vec![])
+        );
+        assert_eq!(
+            copies.receive(older::MOVE_PLAYER_POS_ROT, &answer(answered, look)),
+            accepted(id, answered, look),
+            "{reason}"
+        );
+    }
 }
 
 fn reversed_world_clocks(record: &[u8]) -> Vec<u8> {

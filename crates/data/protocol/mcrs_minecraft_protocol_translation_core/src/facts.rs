@@ -4,6 +4,8 @@ use std::io::Write;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
@@ -63,6 +65,14 @@ impl<T: for<'a> Decode<'a>> Tracked<T> {
         }
         Ok(())
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Teleport {
+    pub id: VarInt,
+    pub position: DVec3,
+    pub look: Look,
+    pub flags: RelativeFlags,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,6 +160,24 @@ fn id(value: u32) -> mcrs_minecraft_protocol::Result<VarInt> {
     i32::try_from(value)
         .map(VarInt)
         .map_err(|_| Error::invalid(HOLDER_ID_RANGE))
+}
+
+impl Encode for Teleport {
+    fn encode(&self, w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
+        (self.id, self.position, self.look, self.flags).encode(w)
+    }
+}
+
+impl Decode<'_> for Teleport {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
+        let (id, position, look, flags) = Decode::decode(r)?;
+        Ok(Self {
+            id,
+            position,
+            look,
+            flags,
+        })
+    }
 }
 
 impl Encode for HolderId {

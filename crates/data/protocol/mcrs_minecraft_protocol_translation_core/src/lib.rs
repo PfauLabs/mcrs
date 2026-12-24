@@ -25,6 +25,7 @@ pub use facts::FACT_RECORD;
 pub use facts::HolderId;
 pub use facts::RegistryFacts;
 pub use facts::RegistryKeys;
+pub use facts::Teleport;
 pub use facts::Tracked;
 pub use facts::WriterFacts;
 pub use frame::Frame;

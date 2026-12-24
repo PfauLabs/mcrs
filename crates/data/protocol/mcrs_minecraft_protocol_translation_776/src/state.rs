@@ -1,6 +1,5 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::VarInt;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -9,17 +8,16 @@ pub struct State {
     pub(crate) inbound: InboundState,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum TeleportAnswer {
     #[default]
     NotDue,
     Repeats,
-    Confirms(VarInt),
+    Completes(VarInt),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct InboundState {
-    pub(crate) look: Look,
     pub(crate) answer: TeleportAnswer,
     pub(crate) ticks_since_use: u8,
 }
@@ -27,7 +25,6 @@ pub(crate) struct InboundState {
 impl Default for InboundState {
     fn default() -> Self {
         Self {
-            look: Look::default(),
             answer: TeleportAnswer::default(),
             ticks_since_use: u8::MAX,
         }
