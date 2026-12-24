@@ -34,7 +34,7 @@ impl Plugin for VanillaCommandsPlugin {
             "environmentattribute",
             app.add_command(environment_attribute::build, environment_attribute::run),
         );
-        report_registration("effect", app.add_command(effect::build, effect::run));
+        effect::add(app);
         report_registration("data", app.add_command(data::build, data::run));
         report_registration("fill", app.add_command(fill::build, fill::run));
         report_registration(

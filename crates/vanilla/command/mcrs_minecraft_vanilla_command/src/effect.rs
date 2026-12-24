@@ -1,12 +1,13 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
+use bevy_ecs::system::SystemParam;
 use mcrs_command_reader::{BoolArgument, IntegerArgument};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
-use mcrs_minecraft_command_argument_vanilla::EntityArgument;
-use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector};
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    CommandOutput, EffectQueue, Feedback, Input, NodeCall as Call, Optional, Worlds,
 };
 use mcrs_minecraft_engine_mob_effect::{EffectAction, EffectEdit};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -18,21 +19,21 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{TagKey, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, EntityView, SelectionBuffers, SelfSource, targets_or_self,
+    DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
+    VanillaNodesExt, parsed_targets_or_self,
 };
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const DEFAULT_TICKS: u32 = 600;
 const TICKS_PER_SECOND: u32 = 20;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Clear,
-    ClearSpecific,
-    Give,
-    GiveSeconds,
-    GiveInfinite,
-}
+const TARGETS: EntityArgument = EntityArgument::ENTITIES;
+const MOB_EFFECT: ResourceOrTagArgument = ResourceOrTagArgument {
+    registry: rl!("minecraft:mob_effect"),
+};
+const SECONDS: IntegerArgument = IntegerArgument {
+    min: 1,
+    max: 1_000_000,
+};
+const AMPLIFIER: IntegerArgument = IntegerArgument { min: 0, max: 255 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Length {
@@ -41,91 +42,101 @@ enum Length {
     Infinite,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct EffectCommand {
-    clear_targets: ArgumentHandle<EntityArgument>,
-    clear_effect: ArgumentHandle<ResourceOrTagArgument>,
-    give_targets: ArgumentHandle<EntityArgument>,
-    give_effect: ArgumentHandle<ResourceOrTagArgument>,
-    seconds: ArgumentHandle<IntegerArgument>,
-    seconds_amplifier: ArgumentHandle<IntegerArgument>,
-    seconds_hide: ArgumentHandle<BoolArgument>,
-    infinite_amplifier: ArgumentHandle<IntegerArgument>,
-    infinite_hide: ArgumentHandle<BoolArgument>,
+impl Length {
+    fn of(seconds: Option<i32>) -> Self {
+        seconds.map_or(Self::Infinite, |seconds| {
+            Self::Seconds(u32::try_from(seconds).unwrap_or(0))
+        })
+    }
 }
 
-const MOB_EFFECT: ResourceOrTagArgument = ResourceOrTagArgument {
-    registry: rl!("minecraft:mob_effect"),
-};
+#[derive(Default)]
+struct Clear<'a> {
+    targets: Option<Selector<'a>>,
+    effect: Option<ResourceOrTag<'a>>,
+}
 
-const AMPLIFIER: IntegerArgument = IntegerArgument { min: 0, max: 255 };
+impl Input for Clear<'_> {
+    type At<'a> = Clear<'a>;
+}
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<EffectCommand, BuildError> {
-    let root = registrar
-        .literal(NodeId::ROOT, "effect")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let clear = registrar.literal(root, "clear").runs(Branch::Clear).id()?;
-    let clear_targets = registrar
-        .arg(clear, "targets", EntityArgument::ENTITIES)
-        .runs(Branch::Clear)
-        .id()?;
-    let clear_effect = registrar
-        .arg(clear_targets.node(), "effect", MOB_EFFECT)
-        .runs(Branch::ClearSpecific)
-        .id()?;
-    let give = registrar.literal(root, "give").id()?;
-    let give_targets = registrar
-        .arg(give, "targets", EntityArgument::ENTITIES)
-        .id()?;
-    let give_effect = registrar
-        .arg(give_targets.node(), "effect", MOB_EFFECT)
-        .runs(Branch::Give)
-        .id()?;
-    let seconds = registrar
-        .arg(
-            give_effect.node(),
-            "seconds",
-            IntegerArgument {
-                min: 1,
-                max: 1_000_000,
-            },
-        )
-        .runs(Branch::GiveSeconds)
-        .id()?;
-    let seconds_amplifier = registrar
-        .arg(seconds.node(), "amplifier", AMPLIFIER)
-        .runs(Branch::GiveSeconds)
-        .id()?;
-    let seconds_hide = registrar
-        .arg(seconds_amplifier.node(), "hideParticles", BoolArgument)
-        .runs(Branch::GiveSeconds)
-        .id()?;
-    let infinite = registrar
-        .literal(give_effect.node(), "infinite")
-        .runs(Branch::GiveInfinite)
-        .id()?;
-    let infinite_amplifier = registrar
-        .arg(infinite, "amplifier", AMPLIFIER)
-        .runs(Branch::GiveInfinite)
-        .id()?;
-    let infinite_hide = registrar
-        .arg(infinite_amplifier.node(), "hideParticles", BoolArgument)
-        .runs(Branch::GiveInfinite)
-        .id()?;
-    Ok(EffectCommand {
-        clear_targets,
-        clear_effect,
-        give_targets,
-        give_effect,
-        seconds,
-        seconds_amplifier,
-        seconds_hide,
-        infinite_amplifier,
-        infinite_hide,
+struct Give<'a> {
+    targets: Selector<'a>,
+    effect: ResourceOrTag<'a>,
+    length: Length,
+    amplifier: i32,
+    hide: bool,
+}
+
+impl Input for Give<'_> {
+    type At<'a> = Give<'a>;
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("effect", |effect| {
+        let mut effect = effect.requires(CommandLevel::Gamemasters);
+        effect
+            .literal("clear")
+            .runs_with(clear, |(), _| Clear::default())
+            .arg("targets", TARGETS)
+            .runs_with(clear, |(targets,), _| Clear {
+                targets: Some(targets),
+                effect: None,
+            })
+            .arg("effect", MOB_EFFECT)
+            .runs_with(clear, |(targets, effect), _| Clear {
+                targets: Some(targets),
+                effect: Some(effect),
+            });
+        let mut give_node = effect.literal("give");
+        let mut targets = give_node.arg("targets", TARGETS);
+        let mut effect =
+            targets
+                .arg("effect", MOB_EFFECT)
+                .runs_with(give, |(targets, effect), _| Give {
+                    targets,
+                    effect,
+                    length: Length::Default,
+                    amplifier: 0,
+                    hide: false,
+                });
+        give_tree(effect.arg("seconds", SECONDS).optional());
+        give_tree(effect.literal("infinite").absent::<IntegerArgument>());
+    });
+}
+
+type GivePath = (
+    EntityArgument,
+    ResourceOrTagArgument,
+    Optional<IntegerArgument>,
+);
+
+fn give_tree(node: VanillaNode<GivePath>) {
+    node.runs_with(give, |(targets, effect, seconds), _| Give {
+        targets,
+        effect,
+        length: Length::of(seconds),
+        amplifier: 0,
+        hide: false,
     })
+    .arg("amplifier", AMPLIFIER)
+    .runs_with(give, |(targets, effect, seconds, amplifier), _| Give {
+        targets,
+        effect,
+        length: Length::of(seconds),
+        amplifier,
+        hide: false,
+    })
+    .arg("hideParticles", BoolArgument)
+    .runs_with(give, |(targets, effect, seconds, amplifier, hide), _| {
+        Give {
+            targets,
+            effect,
+            length: Length::of(seconds),
+            amplifier,
+            hide,
+        }
+    });
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, edit: EffectEdit) {
@@ -219,61 +230,6 @@ fn add_count(
         .count()
 }
 
-fn give_effects(
-    context: &VanillaContext,
-    call: &Call<Branch, EffectCommand>,
-    kinds: &[MobEffect],
-) -> Result<Vec<Effect>, CommandFailure> {
-    let command = call.command;
-    let invocation = &call.invocation;
-    let (length, amplifier, hide) = match call.branch {
-        Branch::GiveSeconds => (
-            Length::Seconds(
-                context
-                    .arg(invocation, command.seconds)
-                    .map(|seconds| u32::try_from(seconds).unwrap_or(0))?,
-            ),
-            context.opt(invocation, command.seconds_amplifier)?,
-            context.opt(invocation, command.seconds_hide)?,
-        ),
-        Branch::GiveInfinite => (
-            Length::Infinite,
-            context.opt(invocation, command.infinite_amplifier)?,
-            context.opt(invocation, command.infinite_hide)?,
-        ),
-        _ => (Length::Default, None, None),
-    };
-    let amplifier = u8::try_from(amplifier.unwrap_or(0)).unwrap_or(u8::MAX);
-    let hide = hide.unwrap_or(false);
-    Ok(kinds
-        .iter()
-        .map(|&kind| new_effect(kind, length, amplifier, hide))
-        .collect())
-}
-
-fn effect_kinds(
-    context: &VanillaContext,
-    call: &Call<Branch, EffectCommand>,
-    handle: ArgumentHandle<ResourceOrTagArgument>,
-    registries: Option<&CurrentRegistries>,
-) -> Result<Vec<MobEffect>, CommandFailure> {
-    let argument = context.arg(&call.invocation, handle)?;
-    let kinds = kinds(registries, argument);
-    if kinds.is_empty() {
-        return Err(CommandFailure::translate(
-            "commands.effect.no_effects",
-            vec![],
-        ));
-    }
-    Ok(kinds)
-}
-
-enum Op {
-    ClearAll,
-    ClearSome(Vec<MobEffect>),
-    Give(Vec<Effect>),
-}
-
 fn remove(
     output: &mut CommandOutput,
     edits: &mut EffectQueue<EffectEdit>,
@@ -311,82 +267,128 @@ fn remove(
     removed
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, EffectCommand>>,
-    context: VanillaContext,
-    mut output: CommandOutput,
-    registries: Option<Res<CurrentRegistries>>,
-    held: Query<&ActiveEffects>,
-    mut edits: ResMut<EffectQueue<EffectEdit>>,
-    mut found: Local<SelectionBuffers>,
-) -> CommandResult {
-    let command = call.command;
-    let registries = registries.as_deref();
-    let (targets_handle, op) = match call.branch {
-        Branch::Clear => (command.clear_targets, Op::ClearAll),
-        Branch::ClearSpecific => {
-            let kinds = effect_kinds(&context, &call, command.clear_effect, registries)?;
-            (command.clear_targets, Op::ClearSome(kinds))
+#[derive(SystemParam)]
+struct EffectView<'w, 's> {
+    context: VanillaContext<'w, 's>,
+    registries: Option<Res<'w, CurrentRegistries>>,
+    held: Query<'w, 's, &'static ActiveEffects>,
+    found: Local<'s, SelectionBuffers>,
+}
+
+impl EffectView<'_, '_> {
+    fn kinds(&self, effect: ResourceOrTag<'_>) -> Result<Vec<MobEffect>, CommandFailure> {
+        let kinds = kinds(self.registries.as_deref(), effect);
+        if kinds.is_empty() {
+            return Err(CommandFailure::translate(
+                "commands.effect.no_effects",
+                vec![],
+            ));
         }
-        Branch::Give | Branch::GiveSeconds | Branch::GiveInfinite => {
-            let kinds = effect_kinds(&context, &call, command.give_effect, registries)?;
-            let effects = give_effects(&context, &call, &kinds)?;
-            (command.give_targets, Op::Give(effects))
-        }
-    };
-    found.with(|targets| {
-        targets_or_self(
-            &context,
-            &call.invocation,
-            targets_handle,
-            "argument.entity.notfound.entity",
-            SelfSource::Entity,
-            DeadPlayers::Select,
-            targets,
-        )?;
-        if targets.iter().any(|view| view.entity().is_none()) {
-            return Err(CommandFailure::failed());
-        }
-        let mut tally = Tally::default();
-        for view in targets.iter() {
-            tally.visit(view);
-            let Some(living) = living(view) else {
-                continue;
-            };
-            let active = held.get(living.entity).ok();
-            let count = match &op {
-                Op::ClearAll => remove(&mut output, &mut edits, living.entity, active, None),
-                Op::ClearSome(kinds) => {
-                    remove(&mut output, &mut edits, living.entity, active, Some(kinds))
-                }
-                Op::Give(effects) => {
-                    for effect in effects {
-                        output.effect(
-                            &mut edits,
-                            EffectEdit {
-                                target: living.entity,
-                                action: EffectAction::Add(effect.clone()),
-                            },
-                        );
-                    }
-                    add_count(active, effects, registries, living.entity_type)
-                }
-            };
-            if count > 0 {
-                tally.total += count;
-                tally.changed += 1;
-                tally.last = Some(view.display_name());
+        Ok(kinds)
+    }
+
+    fn count(
+        &mut self,
+        invocation: &Invocation,
+        selector: Option<&Selector>,
+        mut change: impl FnMut(Living, Option<&ActiveEffects>, Option<&CurrentRegistries>) -> usize,
+    ) -> Result<Tally, CommandFailure> {
+        self.found.with(|targets| {
+            parsed_targets_or_self(
+                &self.context,
+                &invocation.source,
+                selector,
+                "argument.entity.notfound.entity",
+                SelfSource::Entity,
+                DeadPlayers::Select,
+                targets,
+            )?;
+            if targets.iter().any(|view| view.entity().is_none()) {
+                return Err(CommandFailure::failed());
             }
-        }
-        let outcome = match &op {
-            Op::ClearAll => tally.clear_all(),
-            Op::ClearSome(_) => tally.counted(&CLEAR_SPECIFIC, None),
-            Op::Give(effects) => tally.counted(&GIVE, Some(effects.len())),
-        };
-        let (message, result) = outcome?;
-        output.success(&call.invocation, message, Feedback::SourceAndOperators);
-        Ok(result)
-    })
+            let mut tally = Tally::default();
+            for view in targets.iter() {
+                tally.visit(view);
+                let Some(living) = living(view) else {
+                    continue;
+                };
+                let active = self.held.get(living.entity).ok();
+                let count = change(living, active, self.registries.as_deref());
+                if count > 0 {
+                    tally.total += count;
+                    tally.changed += 1;
+                    tally.last = Some(view.display_name());
+                }
+            }
+            Ok(tally)
+        })
+    }
+}
+
+fn clear(
+    call: Call<Clear>,
+    mut view: EffectView,
+    mut output: CommandOutput,
+    mut edits: ResMut<EffectQueue<EffectEdit>>,
+) -> CommandResult {
+    let Clear { targets, effect } = call.input;
+    let kinds = effect.map(|effect| view.kinds(effect)).transpose()?;
+    let tally = view.count(call.invocation, targets.as_ref(), |living, active, _| {
+        remove(
+            &mut output,
+            &mut edits,
+            living.entity,
+            active,
+            kinds.as_deref(),
+        )
+    })?;
+    let (message, result) = if kinds.is_some() {
+        tally.counted(&CLEAR_SPECIFIC, None)?
+    } else {
+        tally.clear_all()?
+    };
+    output.success(call.invocation, message, Feedback::SourceAndOperators);
+    Ok(result)
+}
+
+fn give(
+    call: Call<Give>,
+    mut view: EffectView,
+    mut output: CommandOutput,
+    mut edits: ResMut<EffectQueue<EffectEdit>>,
+) -> CommandResult {
+    let Give {
+        targets,
+        effect,
+        length,
+        amplifier,
+        hide,
+    } = call.input;
+    let amplifier = u8::try_from(amplifier).unwrap_or(u8::MAX);
+    let effects: Vec<Effect> = view
+        .kinds(effect)?
+        .into_iter()
+        .map(|kind| new_effect(kind, length, amplifier, hide))
+        .collect();
+    let tally = view.count(
+        call.invocation,
+        Some(&targets),
+        |living, active, registries| {
+            for effect in &effects {
+                output.effect(
+                    &mut edits,
+                    EffectEdit {
+                        target: living.entity,
+                        action: EffectAction::Add(effect.clone()),
+                    },
+                );
+            }
+            add_count(active, &effects, registries, living.entity_type)
+        },
+    )?;
+    let (message, result) = tally.counted(&GIVE, Some(effects.len()))?;
+    output.success(call.invocation, message, Feedback::SourceAndOperators);
+    Ok(result)
 }
 
 #[derive(Default)]

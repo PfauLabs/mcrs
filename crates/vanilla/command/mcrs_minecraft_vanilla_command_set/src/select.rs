@@ -92,25 +92,8 @@ pub fn select<'c>(
     dead: DeadPlayers,
     out: &mut Selection<'c>,
 ) -> Result<(), CommandFailure> {
-    if select_if_present(context, call, arg, dead, out)? {
-        Ok(())
-    } else {
-        Err(CommandFailure::failed())
-    }
-}
-
-fn select_if_present<'c>(
-    context: &'c VanillaContext,
-    call: &Invocation,
-    arg: ArgumentHandle<EntityArgument>,
-    dead: DeadPlayers,
-    out: &mut Selection<'c>,
-) -> Result<bool, CommandFailure> {
-    let Some(selector) = context.opt(call, arg)? else {
-        return Ok(false);
-    };
-    select_parsed(context, &call.source, &selector, dead, out)?;
-    Ok(true)
+    let selector = context.arg(call, arg)?;
+    select_parsed(context, &call.source, &selector, dead, out)
 }
 
 pub fn select_parsed<'c>(
@@ -232,16 +215,40 @@ pub fn targets_or_self<'c>(
     dead: DeadPlayers,
     out: &mut Selection<'c>,
 ) -> Result<(), CommandFailure> {
-    if !select_if_present(context, call, arg, dead, out)? {
+    let selector = context.opt(call, arg)?;
+    let selector = selector.as_ref();
+    parsed_targets_or_self(
+        context,
+        &call.source,
+        selector,
+        none_found,
+        needs,
+        dead,
+        out,
+    )
+}
+
+pub fn parsed_targets_or_self<'c>(
+    context: &'c VanillaContext,
+    state: &SourceState,
+    selector: Option<&Selector<'_>>,
+    none_found: &'static str,
+    needs: SelfSource,
+    dead: DeadPlayers,
+    out: &mut Selection<'c>,
+) -> Result<(), CommandFailure> {
+    if let Some(selector) = selector {
+        select_parsed(context, state, selector, dead, out)?;
+    } else {
         out.found.clear();
-        let session = call.source.player;
+        let session = state.player;
         let player = session.and_then(|session| context.targets().players.get(session));
         out.found.extend(player.map(EntityView::Player));
-        if let Some(view) = call.source.mob.and_then(|mob| context.lookup().body(mob)) {
+        if let Some(view) = state.mob.and_then(|mob| context.lookup().body(mob)) {
             let dimension = context
                 .targets()
                 .dimensions
-                .index_of(call.source.dimension)
+                .index_of(state.dimension)
                 .unwrap_or_default();
             out.found.push(EntityView::Body { view, dimension });
             return Ok(());
