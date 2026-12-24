@@ -7,7 +7,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Local, Populated, Query, Res, ResMut};
+use bevy_ecs::system::{EntityCommands, Local, Populated, Query, Res, ResMut};
 use bevy_ecs::world::World;
 
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
@@ -72,6 +72,7 @@ use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
 use std::mem;
+use std::slice;
 use tracing::{debug, trace, warn};
 
 use crate::bridge_queue::{
@@ -82,7 +83,9 @@ use crate::player_chat_index::encode_body;
 use crate::probes::Probes;
 use crate::session::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_session::{Place, Session, SessionAnchors, SessionPlacement};
+use mcrs_minecraft_engine_session::{
+    Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
+};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_move_validate::{Action, PingLimits, PlayPings, Report, Verdict};
 
@@ -127,8 +130,6 @@ pub fn bridge_outbound(
     mut sessions: PlacedSessions,
     states: Query<&ConnectionState>,
     mut queues: Query<&mut OutboundQueue>,
-    mut connections: Query<&mut ServerSideConnection>,
-    mut commands: Commands,
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
     mut scratch: Local<OutboundScratch>,
@@ -137,7 +138,7 @@ pub fn bridge_outbound(
     for msg in messages.drain() {
         telemetry.outbound_messages_consumed_total += 1;
         recipients.clear();
-        attach_and_resolve(
+        resolve_recipients(
             &msg,
             &anchors,
             sessions.reborrow(),
@@ -145,14 +146,6 @@ pub fn bridge_outbound(
             recipients,
             &mut telemetry,
         );
-        if let PacketPayload::Disconnect { cause, reason } = msg.data {
-            for &recipient in recipients.iter() {
-                if let Ok(mut connection) = connections.get_mut(recipient) {
-                    connection.kick(commands.entity(recipient), cause, reason.clone());
-                }
-            }
-            continue;
-        }
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
@@ -186,7 +179,7 @@ pub fn bridge_outbound(
     }
 }
 
-fn attach_and_resolve(
+fn resolve_recipients(
     msg: &OutboundPlayerPacket,
     anchors: &SessionAnchors,
     mut sessions: PlacedSessions,
@@ -194,66 +187,56 @@ fn attach_and_resolve(
     recipients: &mut Vec<Entity>,
     telemetry: &mut BridgeTelemetry,
 ) {
-    let takes_broadcasts = |placement: &SessionPlacement,
-                            connection: Option<&SessionConnection>| {
-        connection.is_none_or(|connection| in_play(placement, states.get(connection.entity()).ok()))
+    let disconnects = matches!(msg.data, PacketPayload::Disconnect { .. });
+    let reached = |placement: &SessionPlacement, connection: Option<&SessionConnection>| {
+        let connection = connection?.entity();
+        (disconnects || in_play(placement, states.get(connection).ok())).then_some(connection)
     };
-    let mut add = |connection: Option<&SessionConnection>| match connection {
-        Some(connection) => recipients.push(connection.entity()),
-        None => telemetry.outbound_undelivered_total += 1,
+    let named = match &msg.target {
+        PacketTarget::SinglePlayer(session) => slice::from_ref(session),
+        PacketTarget::PlayerSet(set) => set.as_slice(),
+        PacketTarget::AllInDim(dim) => {
+            recipients.extend(
+                sessions
+                    .iter()
+                    .filter(|(placement, _)| {
+                        let place = placement.place();
+                        place.in_world() && place.dim() == Some(*dim)
+                    })
+                    .filter_map(|(placement, connection)| reached(placement, connection)),
+            );
+            return;
+        }
+        PacketTarget::AllPlayers => {
+            recipients.extend(
+                sessions
+                    .iter()
+                    .filter_map(|(placement, connection)| reached(placement, connection)),
+            );
+            return;
+        }
     };
-    match &msg.target {
-        PacketTarget::SinglePlayer(target) => {
-            let Some(anchor) = anchors.get(*target) else {
-                return;
-            };
-            let Ok((mut placement, connection)) = sessions.get_mut(anchor) else {
-                return;
-            };
+    for &session in named {
+        if session == PlayerSession::SERVER {
+            continue;
+        }
+        let mut place = None;
+        if let Some(anchor) = anchors.get(session)
+            && let Ok((mut placement, connection)) = sessions.get_mut(anchor)
+        {
             if let (PacketPayload::PlayerLogin(_), Place::Joining(dim)) =
                 (&msg.data, placement.place())
             {
                 placement.set(Place::InDim(dim));
             }
-            if matches!(msg.data, PacketPayload::Disconnect { .. })
-                || takes_broadcasts(&placement, connection)
-            {
-                add(connection);
-            } else {
-                telemetry.outbound_undelivered_total += 1;
-                debug!(
-                    session = ?target,
-                    place = ?placement.place(),
-                    "a packet for one player was dropped"
-                );
+            if let Some(connection) = reached(&placement, connection) {
+                recipients.push(connection);
+                continue;
             }
+            place = Some(placement.place());
         }
-        PacketTarget::AllInDim(dim_entity) => {
-            for (placement, connection) in &sessions {
-                if placement.place().attached() == Some(*dim_entity)
-                    && takes_broadcasts(placement, connection)
-                {
-                    add(connection);
-                }
-            }
-        }
-        PacketTarget::AllPlayers => {
-            for (placement, connection) in &sessions {
-                if takes_broadcasts(placement, connection) {
-                    add(connection);
-                }
-            }
-        }
-        PacketTarget::PlayerSet(set) => {
-            for &target in set {
-                if let Some(anchor) = anchors.get(target)
-                    && let Ok((placement, connection)) = sessions.get(anchor)
-                    && takes_broadcasts(placement, connection)
-                {
-                    add(connection);
-                }
-            }
-        }
+        telemetry.outbound_undelivered_total += 1;
+        debug!(?session, ?place, "a packet for a player was dropped");
     }
 }
 
@@ -475,9 +458,9 @@ fn dispatch_listed(
             continue;
         }
         write_queue(
-            entity,
+            commands.entity(entity),
             &mut queue,
-            &mut conn.raw,
+            &mut conn,
             telemetry,
             frames,
             buffers,
@@ -511,6 +494,7 @@ fn count_recipients(
                     frames,
                 );
             }
+            QueuedPacket::Disconnect { .. } => return,
             QueuedPacket::Payload(_) | QueuedPacket::Records(_) => {}
         }
     }
@@ -551,14 +535,16 @@ struct LayerOne<'a> {
 const PACKETS_KEPT_WHILE_IDLE: usize = 32;
 
 fn write_queue(
-    entity: Entity,
+    connection: EntityCommands,
     queue: &mut OutboundQueue,
-    raw: &mut RawConnection<Transform>,
+    conn: &mut ServerSideConnection,
     telemetry: &mut BridgeTelemetry,
     frames: &mut BridgeFrames,
     buffers: &mut ConnectionBuffers,
     mut layer_one: Option<LayerOne<'_>>,
 ) {
+    let entity = connection.id();
+    let raw = &mut conn.raw;
     if let Some(LayerOne { probes, at, .. }) = layer_one.as_mut()
         && queue.total_len() > 0
     {
@@ -580,6 +566,10 @@ fn write_queue(
         }
         {
             match queued {
+                QueuedPacket::Disconnect { cause, reason } => {
+                    conn.kick(connection, cause, reason);
+                    return;
+                }
                 QueuedPacket::PlayerChat(body) => {
                     telemetry.packets.count(PacketKind::Other);
                     let head = chat_index.head();
@@ -942,7 +932,6 @@ mod tests {
 
     use crate::session::SessionBundle;
     use mcrs_minecraft_engine_bus::to_target;
-    use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
 
     #[test]
