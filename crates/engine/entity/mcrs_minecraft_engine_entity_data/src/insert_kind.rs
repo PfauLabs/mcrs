@@ -25,6 +25,8 @@ pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
         EntityType::ItemFrame => entity.insert(kind::ItemFrame),
         EntityType::GlowItemFrame => entity.insert(kind::GlowItemFrame),
         EntityType::ArmorStand => entity.insert(kind::ArmorStand),
+        EntityType::Arrow => entity.insert(kind::Arrow),
+        EntityType::Snowball => entity.insert(kind::Snowball),
         _ => return,
     };
 }

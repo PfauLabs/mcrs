@@ -13,8 +13,10 @@ mod spawn_order;
 mod subject;
 
 pub use appearance::Appearance;
+pub use appearance::ReportsEntries;
 pub use entity_motion_replication_plugin::EntityMotionReplicationPlugin;
 pub use entity_motion_replication_plugin::MotionPublish;
 pub use network_ids::NetworkIds;
+pub use network_ids::network_id;
 pub use published_tile::PublishedTile;
 pub use spawn_order::SpawnOrder;

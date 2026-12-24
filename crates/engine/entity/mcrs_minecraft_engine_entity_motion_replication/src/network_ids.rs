@@ -24,12 +24,18 @@ impl NetworkIds {
 
 type Named<'w, 's> = Query<'w, 's, (Option<&'static Owner>, Option<&'static MotionId>)>;
 
-fn network_id(named: &Named, entity: Entity) -> Option<i32> {
-    match named.get(entity) {
-        Ok((Some(owner), _)) => Some(player_network_id(owner.0)),
-        Ok((None, Some(motion))) => Some(wire_id(motion.0).0),
-        Ok((None, None)) | Err(_) => None,
+#[must_use]
+pub fn network_id(owner: Option<&Owner>, motion: Option<&MotionId>) -> Option<i32> {
+    match (owner, motion) {
+        (Some(owner), _) => Some(player_network_id(owner.0)),
+        (None, Some(motion)) => Some(wire_id(motion.0).0),
+        (None, None) => None,
     }
+}
+
+fn id_of(named: &Named, entity: Entity) -> Option<i32> {
+    let (owner, motion) = named.get(entity).ok()?;
+    network_id(owner, motion)
 }
 
 pub(crate) fn remember_network_id(
@@ -38,7 +44,7 @@ pub(crate) fn remember_network_id(
     mut ids: ResMut<NetworkIds>,
 ) {
     let entity = insert.event().entity;
-    if let Some(id) = network_id(&named, entity) {
+    if let Some(id) = id_of(&named, entity) {
         ids.0.insert(id, entity);
     }
 }
@@ -49,7 +55,7 @@ pub(crate) fn forget_network_id(
     mut ids: ResMut<NetworkIds>,
 ) {
     let entity = discard.event().entity;
-    if let Some(id) = network_id(&named, entity)
+    if let Some(id) = id_of(&named, entity)
         && ids.get(id) == Some(entity)
     {
         ids.0.remove(&id);

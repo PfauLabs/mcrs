@@ -21,7 +21,8 @@ pub struct Body {
 }
 
 impl Body {
-    pub(crate) const fn new(state: BodyState) -> Self {
+    #[must_use]
+    pub const fn new(state: BodyState) -> Self {
         Self { state }
     }
 
@@ -30,7 +31,7 @@ impl Body {
         &self.state
     }
 
-    pub(crate) fn step(&mut self) -> &mut BodyState {
+    pub fn step(&mut self) -> &mut BodyState {
         &mut self.state
     }
 }
@@ -41,7 +42,8 @@ pub struct Orientation {
 }
 
 impl Orientation {
-    pub(crate) const fn new(state: OrientationState) -> Self {
+    #[must_use]
+    pub const fn new(state: OrientationState) -> Self {
         Self { state }
     }
 
@@ -50,7 +52,7 @@ impl Orientation {
         &self.state
     }
 
-    pub(crate) fn step(&mut self) -> &mut OrientationState {
+    pub fn step(&mut self) -> &mut OrientationState {
         &mut self.state
     }
 }

@@ -17,5 +17,7 @@ pub const fn has_kind(entity_type: EntityType) -> bool {
                 | EntityType::Interaction
                 | EntityType::ItemFrame
                 | EntityType::GlowItemFrame
+                | EntityType::Arrow
+                | EntityType::Snowball
         )
 }

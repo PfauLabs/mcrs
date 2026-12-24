@@ -1,0 +1,62 @@
+use bevy_ecs::entity::Entity;
+use bevy_ecs::event::{EntityEvent, Event};
+use glam::DVec3;
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_damage::HitTarget;
+use mcrs_voxel::BlockPos;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Struck {
+    Entity(HitTarget),
+    Block {
+        block: BlockPos,
+        face: Option<Direction>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HitState {
+    Open,
+    Claimed,
+}
+
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq)]
+pub struct ProjectileHit {
+    #[event_target]
+    pub entity: Entity,
+    pub owner: Option<Entity>,
+    pub struck: Struck,
+    pub point: DVec3,
+    pub velocity: DVec3,
+    pub(crate) state: HitState,
+}
+
+impl ProjectileHit {
+    #[must_use]
+    pub const fn state(&self) -> HitState {
+        self.state
+    }
+}
+
+#[derive(Event, Debug)]
+pub struct ProjectileHitCheck {
+    hit: ProjectileHit,
+}
+
+impl ProjectileHitCheck {
+    pub(crate) const fn new(hit: ProjectileHit) -> Self {
+        Self { hit }
+    }
+
+    #[must_use]
+    pub const fn hit(&self) -> &ProjectileHit {
+        &self.hit
+    }
+
+    #[must_use]
+    pub const fn claim(&mut self) -> bool {
+        let open = matches!(self.hit.state, HitState::Open);
+        self.hit.state = HitState::Claimed;
+        open
+    }
+}

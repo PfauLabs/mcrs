@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_replication::SpawnLook;
 
 use crate::Appearance;
+use crate::ReportsEntries;
 use crate::assign_ids::Assigned;
 use crate::assign_ids::assign_ids;
 use crate::departures::Departures;
@@ -54,6 +55,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.register_required_components_with::<Still, Appearance>(|| Appearance {
             look: SpawnLook::Custom { data: 0 },
         });
+        app.register_required_components::<Still, ReportsEntries>();
         app.init_resource::<Assigned>();
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();

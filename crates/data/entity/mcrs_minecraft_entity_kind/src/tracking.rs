@@ -10,6 +10,7 @@ impl TrackingRange {
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Self {
         match entity_type {
+            EntityType::Arrow | EntityType::Snowball => Self(4),
             EntityType::Item | EntityType::ExperienceOrb => Self(6),
             EntityType::Cat | EntityType::ZombifiedPiglin => Self(8),
             EntityType::Warden => Self(16),
@@ -46,10 +47,11 @@ impl UpdateInterval {
             }
             EntityType::ItemFrame | EntityType::GlowItemFrame => Self::Never,
             EntityType::Player => Self::ticks(2),
-            EntityType::Tnt => Self::ticks(10),
-            EntityType::Item | EntityType::FallingBlock | EntityType::ExperienceOrb => {
-                Self::ticks(20)
-            }
+            EntityType::Tnt | EntityType::Snowball => Self::ticks(10),
+            EntityType::Item
+            | EntityType::FallingBlock
+            | EntityType::ExperienceOrb
+            | EntityType::Arrow => Self::ticks(20),
             _ => Self::ticks(3),
         }
     }

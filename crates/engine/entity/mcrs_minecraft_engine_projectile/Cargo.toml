@@ -1,0 +1,59 @@
+[package]
+name = "mcrs_minecraft_engine_projectile"
+description = "The projectiles of a dimension world: the launch, one parallel flight pass over blocks and bodies, the hit event that a plugin can claim, and the lifetime"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+bevy_utils.workspace = true
+glam.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_body_grid = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_collision_table.workspace = true
+mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_motion_replication.workspace = true
+mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_tick.workspace = true
+mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_projectile.workspace = true
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+
+[dev-dependencies]
+bevy_ecs = { workspace = true, features = ["multi_threaded"] }
+bevy_tasks = { workspace = true, features = ["multi_threaded"] }
+criterion.workspace = true
+mcrs_engine_tile_delta.workspace = true
+mcrs_minecraft_engine_physics_fixtures.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
+
+[[bench]]
+name = "flight"
+harness = false
