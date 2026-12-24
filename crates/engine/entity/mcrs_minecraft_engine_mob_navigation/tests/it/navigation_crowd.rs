@@ -3,7 +3,7 @@ use std::hash::Hash;
 use std::hash::Hasher;
 
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_mob_ai::PathBudget;
+use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -13,7 +13,7 @@ use mcrs_minecraft_volume::Denied;
 
 const PIGS: u32 = 200;
 const PIG_NODES: usize = 256;
-const GOLDEN: u64 = 9_483_393_417_640_828_114;
+const GOLDEN: u64 = 12_549_669_204_814_247_801;
 
 fn pig_place(index: u32) -> [i32; 3] {
     let index = index as i32;
@@ -94,7 +94,7 @@ fn crowd_hash() -> Result<u64, Denied> {
     for &pig in &pigs {
         let position = errands.position(pig).unwrap_or_default();
         position.to_array().map(f64::to_bits).hash(&mut hasher);
-        errands.heard(pig).hash(&mut hasher);
+        errands.progress(pig).hash(&mut hasher);
     }
     Ok(hasher.finish())
 }

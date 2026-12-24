@@ -2,16 +2,15 @@ use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::entity::EntityHashMap;
 use bevy_ecs::prelude::With;
-use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_utils::Parallel;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_core::Baked;
@@ -19,8 +18,6 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_mob_ai::GoalWorld;
-use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_pathfind::GroundEvaluator;
 use mcrs_minecraft_pathfind::MobInputs;
@@ -30,22 +27,15 @@ use mcrs_minecraft_pathfind::SearchRegion;
 use mcrs_minecraft_pathfind::SearchScratch;
 use mcrs_minecraft_pathfind::find_path;
 
-use crate::BlockGoalWorld;
+use crate::MobBlocks;
 use crate::PathBudget;
-use crate::ai_memory::AiMemory;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
-use crate::sensed::Sensed;
-use crate::sensed::Senses;
-
-#[derive(QueryData)]
-#[query_data(mutable)]
-pub(crate) struct Seeker {
-    mob: Entity,
-    senses: Senses,
-    memory: &'static mut AiMemory,
-    steering: &'static mut Steering,
-}
+use crate::steer::control_input;
+use crate::steer::steer;
+use crate::walker::Walker;
+use crate::walker::WalkerBody;
+use crate::walker::WalkerItem;
 
 #[derive(Default)]
 pub(crate) struct SearchBuffers {
@@ -55,8 +45,8 @@ pub(crate) struct SearchBuffers {
 
 struct SearchPass<'a> {
     tick: u64,
-    world: BlockGoalWorld<'a>,
-    blocks: BlockWorld<'a, DimensionView<'a>>,
+    blocks: MobBlocks<'a>,
+    masked: BlockWorld<'a, DimensionView<'a>>,
     tables: &'a Tables,
     types: &'a PathTypeTable,
 }
@@ -69,7 +59,7 @@ pub(crate) fn search_paths(
     types: Res<PathTypeTable>,
     budget: Res<PathBudget>,
     mut queue: ResMut<SearchQueue>,
-    mut seekers: Query<Seeker>,
+    mut walkers: Query<Walker>,
     mut turns: Local<EntityHashMap<Option<QueuedSearch>>>,
     buffers: Local<Parallel<SearchBuffers>>,
 ) {
@@ -87,8 +77,11 @@ pub(crate) fn search_paths(
     };
     let pass = SearchPass {
         tick,
-        world: BlockGoalWorld::new(&blocks, &tables.collision),
-        blocks: BlockWorld {
+        blocks: MobBlocks {
+            blocks: &blocks,
+            table: &tables.collision,
+        },
+        masked: BlockWorld {
             blocks: &blocks,
             table: &tables.collision,
         },
@@ -96,14 +89,14 @@ pub(crate) fn search_paths(
         types: &types,
     };
     let turns = &*turns;
-    seekers
+    walkers
         .par_iter_many_unique_mut(turns.keys())
         .batching_strategy(BatchingStrategy::new().batches_per_thread(4))
         .for_each_init(
             || buffers.borrow_local_mut(),
-            |buffers, seeker| {
-                if let Ok(seeker) = seeker {
-                    pass.seek(seeker, turns, buffers);
+            |buffers, walker| {
+                if let Ok(walker) = walker {
+                    pass.seek(walker, turns, buffers);
                 }
             },
         );
@@ -112,39 +105,46 @@ pub(crate) fn search_paths(
 impl SearchPass<'_> {
     fn seek(
         &self,
-        seeker: SeekerItem<'_, '_>,
+        walker: WalkerItem<'_, '_>,
         turns: &EntityHashMap<Option<QueuedSearch>>,
         buffers: &mut SearchBuffers,
     ) {
-        let SeekerItem {
-            mob,
-            senses,
-            memory,
-            steering,
-        } = seeker;
-        let Some(sensed) = senses.sensed() else {
+        let Some(body) = walker.senses.body() else {
             return;
         };
-        let memory = memory.into_inner();
-        if let Some(Some(search)) = turns.get(&mob) {
-            let found = self.find(sensed, search, buffers);
-            memory.accept_path(
+        let navigation = walker.navigation.into_inner();
+        if let Some(Some(search)) = turns.get(&walker.mob) {
+            let found = self.find(&body, search, buffers);
+            navigation.accept(
                 found.then_some(&mut buffers.path),
-                &self.world,
-                self.tick,
-                sensed,
-                &steering,
+                &control_input(&self.blocks, self.tick, &body, &walker.steering),
+                |at| self.blocks.holds(at, BlockFlags::CAULDRON),
+                |at| self.blocks.holds(at, BlockFlags::WATER),
             );
         }
-        memory.steer(&self.world, self.tick, sensed, steering);
+        let control = walker.control.into_inner();
+        let steering = walker.steering;
+        steer(
+            &self.blocks,
+            self.tick,
+            &body,
+            navigation,
+            control,
+            steering,
+        );
     }
 
-    fn find(&self, sensed: Sensed<'_>, search: &QueuedSearch, buffers: &mut SearchBuffers) -> bool {
-        let body = sensed.body;
-        let size = sensed.size;
+    fn find(
+        &self,
+        walker: &WalkerBody<'_>,
+        search: &QueuedSearch,
+        buffers: &mut SearchBuffers,
+    ) -> bool {
+        let body = walker.body;
+        let size = walker.size;
         let mut mob = MobInputs::new(
             QueryEntity {
-                key: sensed.key,
+                key: walker.key,
                 position: body.position,
                 fall_distance: body.fall_distance,
                 shift: false,
@@ -156,16 +156,17 @@ impl SearchPass<'_> {
             size.height,
         );
         mob.on_ground = body.flags.on_ground;
-        mob.step_height = sensed.attributes.value_or_default(Attribute::StepHeight) as f32;
-        mob.path.malus = search.malus.clone();
-        let height = self.world.build_height();
+        mob.step_height = walker.step_height;
+        if let Some(malus) = walker.malus {
+            mob.path.malus = malus.clone();
+        }
         let region = SearchRegion::new(
             mob.path.block_position,
             search.length,
-            height.min..=height.max,
+            self.blocks.build_height(),
         );
         let Some(mut evaluator) = GroundEvaluator::new(
-            &self.blocks,
+            &self.masked,
             self.tables,
             self.types,
             &mob,
@@ -177,7 +178,7 @@ impl SearchPass<'_> {
         find_path(
             &mut evaluator,
             &[search.request.target],
-            search.request.reach,
+            search.reach,
             SearchLimits {
                 length: search.length,
                 budget: search.nodes,

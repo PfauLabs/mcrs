@@ -1,13 +1,18 @@
 use crate::follower::{STUCK_TICKS, stuck_reach};
 use crate::{ControlInput, Follower, FollowerStep, PathAcceptance, PathEnd, PathResult, mob_speed};
 use glam::DVec3;
-use mcrs_minecraft_mob_view::{PathFailure, PathIntent, PathOrder, PathTarget, Progress};
+use mcrs_minecraft_mob_view::{PathFailure, PathOrder, PathTarget, Progress};
 use mcrs_minecraft_path::{Path, PathStatus};
 use mcrs_voxel::BlockPos;
 
 const RECOMPUTE_PAUSE: u64 = 20;
 const COMPARE_PAUSE: u64 = 10;
 
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    require(crate::MobControl)
+)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Navigation {
     follower: Follower,
@@ -41,7 +46,7 @@ struct Window {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Request {
-    since: u64,
+    since: Option<u64>,
     cause: Cause,
 }
 
@@ -54,12 +59,45 @@ enum Cause {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SearchRequest {
     pub target: BlockPos,
-    pub reach: u32,
-    pub length: Option<u32>,
     pub since: u64,
 }
 
 impl Navigation {
+    pub fn go(&mut self, order: PathOrder) {
+        let mut since = None;
+        if let Some(held) = &mut self.held {
+            let mut repeated = order;
+            repeated.speed_modifier = held.order.speed_modifier;
+            if repeated == held.order {
+                held.order.speed_modifier = order.speed_modifier;
+                self.follower.set_speed_modifier(order.speed_modifier);
+                return;
+            }
+            since = held.request.and_then(|waiting| waiting.since);
+        }
+        self.held = Some(HeldOrder {
+            order,
+            searched: 0,
+            request: Some(Request {
+                since,
+                cause: Cause::Order,
+            }),
+            window: None,
+        });
+    }
+
+    pub fn stop(&mut self) {
+        self.end(Progress::Idle);
+    }
+
+    #[must_use]
+    pub const fn order(&self) -> Option<&PathOrder> {
+        match &self.held {
+            Some(held) => Some(&held.order),
+            None => None,
+        }
+    }
+
     #[must_use]
     pub const fn progress(&self) -> Progress {
         if self.held.is_some() {
@@ -74,42 +112,6 @@ impl Navigation {
         self.follower.path()
     }
 
-    pub fn apply(&mut self, intent: &PathIntent, tick: u64) {
-        let order = match *intent {
-            PathIntent::Navigate(order) => order,
-            PathIntent::Clear => {
-                self.end(Progress::Idle);
-                return;
-            }
-        };
-        let mut since = tick;
-        if let Some(held) = &mut self.held {
-            let speed_modifier = held.order.speed_modifier;
-            if held.order
-                == (PathOrder {
-                    speed_modifier,
-                    ..order
-                })
-            {
-                held.order.speed_modifier = order.speed_modifier;
-                self.follower.set_speed_modifier(order.speed_modifier);
-                return;
-            }
-            if let Some(waiting) = held.request {
-                since = waiting.since;
-            }
-        }
-        self.held = Some(HeldOrder {
-            order,
-            searched: tick,
-            request: Some(Request {
-                since,
-                cause: Cause::Order,
-            }),
-            window: None,
-        });
-    }
-
     pub fn notice_position(&mut self, position: DVec3, width: f32, tick: u64) {
         let Some(held) = &mut self.held else {
             return;
@@ -117,16 +119,23 @@ impl Navigation {
         if self.follower.is_off_path(position, width) {
             self.follower.drop_path();
             held.request = Some(Request {
-                since: held.request.map_or(tick, |request| request.since),
+                since: held
+                    .request
+                    .and_then(|request| request.since)
+                    .or(Some(tick)),
                 cause: Cause::Order,
             });
         }
     }
 
     pub fn notice_changes(&mut self, position: DVec3, changed: &[BlockPos], tick: u64) {
-        let Some(held) = self.held.as_mut().filter(|held| held.request.is_none()) else {
+        let Some(held) = &mut self.held else {
             return;
         };
+        if let Some(waiting) = &mut held.request {
+            waiting.since.get_or_insert(tick);
+            return;
+        }
         let Some(path) = self.follower.path() else {
             return;
         };
@@ -141,7 +150,7 @@ impl Navigation {
         };
         if changed.iter().any(near) {
             held.request = Some(Request {
-                since: tick,
+                since: Some(tick),
                 cause: Cause::BlockChange,
             });
         }
@@ -179,10 +188,11 @@ impl Navigation {
                 if request.cause == Cause::Order && self.follower.path().is_some_and(reuses) =>
             {
                 held.request = None;
+                held.searched = tick;
                 self.follower.set_speed_modifier(held.order.speed_modifier);
                 return None;
             }
-            Some(request) => request.since,
+            Some(request) => request.since.unwrap_or(tick),
             None if self.follower.leads_to(target, reach) => {
                 if !self.follower.is_running() {
                     self.end_at_goal();
@@ -195,20 +205,16 @@ impl Navigation {
                 return None;
             }
             None => {
-                let since = held.request.map_or(tick, |request| request.since);
+                let waiting = held.request.and_then(|request| request.since);
+                let since = waiting.unwrap_or(tick);
                 held.request = Some(Request {
-                    since,
+                    since: Some(since),
                     cause: Cause::Order,
                 });
                 since
             }
         };
-        Some(SearchRequest {
-            target,
-            reach,
-            length: held.order.length,
-            since,
-        })
+        Some(SearchRequest { target, since })
     }
 
     pub fn accept(

@@ -1,6 +1,9 @@
-use std::borrow::Cow;
-
+use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::Query;
+use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::PathType;
@@ -10,7 +13,8 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_ai::PathBudget;
+use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_tick::PaceEdit;
@@ -18,31 +22,27 @@ use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_mob_ai::PathCost;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
 const PLAYER: PathTarget = PathTarget::Entity(Errands::PLAYER);
 
-fn heard_end(errands: &mut Errands, pig: Entity) -> Progress {
+fn end_of(errands: &mut Errands, pig: Entity) -> Progress {
     errands.run_until_the_order_ends(pig, 1000);
-    errands.heard(pig).last().copied().unwrap_or_default()
+    errands.progress(pig).unwrap_or_default()
 }
 
 fn order_with_length(errands: &mut Errands, pig: Entity, target: PathTarget, length: u32) {
-    if let Some(brain) = errands.brain(pig) {
-        brain.order = Some(PathOrder {
-            target,
-            reach: 1,
-            length: Some(length),
-            speed_modifier: 1.0,
-        });
-    }
+    let mut order = PathOrder::to(target);
+    order.length = Some(length);
+    errands.go(pig, order);
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn src_001_the_follow_range_is_the_search_length_of_an_order_without_one() {
         let pig = errands.pig(1, [0, 0, 0]);
         errands.set_attribute(pig, Attribute::FollowRange, range);
         errands.order(pig, Errands::to([24, 0, 0]), 1);
-        assert_eq!(heard_end(&mut errands, pig), end, "follow range {range}");
+        assert_eq!(end_of(&mut errands, pig), end, "follow range {range}");
     }
 }
 
@@ -70,7 +70,7 @@ fn ord_001_the_length_of_an_order_replaces_the_follow_range_and_finds_the_way_ar
         errands.fill([3, 0, -5], [13, 2, 5], stone).unwrap();
         let pig = errands.pig(1, [0, 0, 0]);
         order_with_length(&mut errands, pig, Errands::to([16, 0, 0]), length);
-        assert_eq!(heard_end(&mut errands, pig), end, "length {length}");
+        assert_eq!(end_of(&mut errands, pig), end, "length {length}");
     }
 }
 
@@ -85,7 +85,7 @@ fn src_006_a_mob_in_a_closed_pen_has_no_way() {
     let pig = errands.pig(1, [0, 0, 0]);
     errands.order(pig, Errands::to([8, 0, 0]), 0);
     assert_eq!(
-        heard_end(&mut errands, pig),
+        end_of(&mut errands, pig),
         Progress::Unreachable(PathFailure::NoWay)
     );
 }
@@ -99,7 +99,7 @@ fn ord_002_a_player_that_leaves_during_the_chase_is_gone() {
     errands.steps(20);
     errands.scene.app.world_mut().despawn(player);
     assert_eq!(
-        heard_end(&mut errands, pig),
+        end_of(&mut errands, pig),
         Progress::Unreachable(PathFailure::TargetGone)
     );
 }
@@ -110,7 +110,7 @@ fn ord_002_a_mob_arrives_on_the_ground_below_a_player_that_flies() {
     errands.player([8, 10, 0]);
     let pig = errands.pig(1, [0, 0, 0]);
     errands.order(pig, PLAYER, 1);
-    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+    assert_eq!(end_of(&mut errands, pig), Progress::Arrived);
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn ord_003_an_order_with_a_smaller_reach_walks_on_to_that_reach() {
     errands.order(pig, PLAYER, 8);
     errands.steps(16);
     errands.order(pig, PLAYER, 1);
-    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+    assert_eq!(end_of(&mut errands, pig), Progress::Arrived);
     assert!(errands.position(pig).unwrap().x > 11.5);
 }
 
@@ -139,7 +139,7 @@ fn ord_007_a_mob_on_honey_below_a_step_hears_stuck_while_the_player_moves() {
         let z = f64::from((tick / 5) % 12) - 5.5;
         errands.move_player(player, DVec3::new(10.5, f64::from(FLOOR) + 1.0, z));
         errands.step();
-        errands.heard(pig).last() == Some(&Progress::Stuck)
+        errands.progress(pig) == Some(Progress::Stuck)
     });
     assert!(stuck.is_some_and(|tick| tick < 400), "{stuck:?}");
 }
@@ -166,7 +166,7 @@ fn ord_008_a_hit_that_knocks_a_mob_off_a_platform_makes_it_take_the_stairs() {
         visited.iter().any(|at| at.x == -2),
         "the pig walks back to the stairs: {visited:?}"
     );
-    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+    assert_eq!(errands.progress(pig), Some(Progress::Arrived));
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn ord_008_a_mob_moved_behind_a_wall_walks_around_it() {
     let before = errands.position(pig).unwrap();
     errands.write_body(pig, BodyWrite::Position(before.with_z(8.5)));
     let visited = errands.run_until_the_order_ends(pig, 1000);
-    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+    assert_eq!(errands.progress(pig), Some(Progress::Arrived));
     assert!(
         visited.iter().any(|at| at.z == 5),
         "the pig passes the end of the wall: {visited:?}"
@@ -207,23 +207,24 @@ fn ord_008_a_mob_moved_to_another_tower_does_not_walk_off_the_edge() {
         "the pig stays on the tower: {visited:?}"
     );
     assert_eq!(
-        errands.heard(pig).last(),
-        Some(&Progress::Unreachable(PathFailure::NoWay))
+        errands.progress(pig),
+        Some(Progress::Unreachable(PathFailure::NoWay))
     );
 }
 
 #[test]
-fn mal_001_the_path_costs_of_an_ai_let_its_mob_take_the_water() {
-    let costs = [PathType::Water, PathType::WaterBorder].map(|kind| PathCost { kind, malus: 0.0 });
+fn mal_002_the_path_costs_of_a_mob_let_it_take_the_water() {
+    let costs = [(PathType::Water, 0.0), (PathType::WaterBorder, 0.0)];
     let mut errands = Errands::new(1);
     let water = errands.blocks.water;
     errands.fill([3, -1, -14], [4, -1, 1], water).unwrap();
     errands.fill([3, -1, 5], [4, -1, 14], water).unwrap();
     let pig = errands.pig(1, [0, 0, 0]);
-    errands.brain(pig).unwrap().rules.path_costs = Cow::Owned(costs.to_vec());
+    let world = errands.scene.app.world_mut();
+    world.entity_mut(pig).insert(MalusTable::new(costs));
     errands.order(pig, Errands::to([7, 0, 0]), 0);
     let visited = errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+    assert_eq!(errands.progress(pig), Some(Progress::Arrived));
     assert!(visited.iter().any(|at| at.y < FLOOR), "{visited:?}");
 }
 
@@ -242,7 +243,7 @@ fn req_004_a_node_in_a_cauldron_moves_up_and_a_mob_on_the_floor_never_reaches_it
         errands.fill([3, 0, 0], [3, 0, 0], state).unwrap();
         let pig = errands.pig(1, [0, 0, 0]);
         errands.order(pig, Errands::to([7, 0, 0]), 0);
-        assert_eq!(heard_end(&mut errands, pig), end);
+        assert_eq!(end_of(&mut errands, pig), end);
     }
 }
 
@@ -317,7 +318,7 @@ fn nod_003_a_mob_with_the_step_height_2_climbs_two_blocks() {
         let pig = errands.pig(1, [0, 0, 0]);
         errands.set_attribute(pig, Attribute::StepHeight, height);
         errands.order(pig, Errands::to([6, 2, 0]), 0);
-        assert_eq!(heard_end(&mut errands, pig), end, "step height {height}");
+        assert_eq!(end_of(&mut errands, pig), end, "step height {height}");
     }
 }
 
@@ -356,7 +357,7 @@ fn rcp_001_only_a_new_change_of_a_shape_makes_the_mob_search_again() {
         errands.steps(4);
         errands.fill([9, 0, 0], [9, 0, 0], water).unwrap();
         let visited = errands.run_until_the_order_ends(pig, 400);
-        assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+        assert_eq!(errands.progress(pig), Some(Progress::Arrived));
         assert!(
             visited.contains(&BlockPos::new(9, FLOOR, 0)),
             "water has no collision shape: {visited:?}"
@@ -383,7 +384,7 @@ fn typ_004_a_mob_of_twice_the_size_does_not_plan_a_way_through_a_gap_of_one_bloc
         errands.set_attribute(pig, Attribute::Scale, scale);
         errands.steps(4);
         errands.order(pig, Errands::to([8, 0, 0]), 1);
-        assert_eq!(heard_end(&mut errands, pig), end, "scale {scale}");
+        assert_eq!(end_of(&mut errands, pig), end, "scale {scale}");
     }
 }
 
@@ -407,7 +408,7 @@ fn ord_002_a_mob_walks_to_a_dropped_item() {
         .remove::<Mob>();
     let pig = errands.pig(1, [0, 0, 0]);
     errands.order(pig, PathTarget::Entity(EntityUuid::from_u128(2)), 1);
-    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+    assert_eq!(end_of(&mut errands, pig), Progress::Arrived);
 }
 
 #[test]
@@ -428,7 +429,7 @@ fn ord_006_a_mob_that_cannot_turn_takes_no_place_in_the_budget() {
         .remove::<Orientation>();
     errands.order(rigid, Errands::to([6, 0, 6]), 0);
     errands.order(pig, Errands::to([6, 0, 0]), 0);
-    assert_eq!(heard_end(&mut errands, pig), Progress::Arrived);
+    assert_eq!(end_of(&mut errands, pig), Progress::Arrived);
 }
 
 fn set_pace(errands: &mut Errands, edit: PaceEdit) {
@@ -452,9 +453,36 @@ fn rcp_003_a_block_placed_while_the_ticks_are_frozen_changes_the_path_after_the_
     errands.steps(3);
     set_pace(&mut errands, PaceEdit::Unfreeze);
     let visited = errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig).last(), Some(&Progress::Arrived));
+    assert_eq!(errands.progress(pig), Some(Progress::Arrived));
     assert!(
         visited.iter().all(|at| at.x != 6 || at.z != 0),
         "the pig turns before it comes to the wall: {visited:?}"
     );
+}
+
+#[test]
+fn ord_009_the_last_of_two_plugins_that_order_one_mob_in_a_tick_moves_it_in_that_tick() {
+    #[derive(Resource, Default, Debug, PartialEq)]
+    struct Heard(Vec<Progress>);
+    fn go_to<const X: i32>(mut mobs: Query<&mut Navigation>, mut heard: ResMut<Heard>) {
+        for mut navigation in &mut mobs {
+            navigation.go(PathOrder::to(Errands::to([X, 0, 0])));
+            heard.0.push(navigation.progress());
+        }
+    }
+    let mut errands = Errands::new(1);
+    errands.scene.app.init_resource::<Heard>().add_systems(
+        FixedUpdate,
+        (go_to::<9>, go_to::<-9>).chain().in_set(MobSet::Order),
+    );
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(10);
+    let world = errands.scene.app.world();
+    assert_eq!(world.resource::<Heard>().0, [Progress::Running; 20]);
+    let order = world.get::<Navigation>(pig).and_then(Navigation::order);
+    assert_eq!(
+        order.map(|order| order.target),
+        Some(Errands::to([-9, 0, 0]))
+    );
+    assert!(errands.position(pig).unwrap().x < 0.5);
 }

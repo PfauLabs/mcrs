@@ -32,6 +32,7 @@ use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
@@ -68,7 +69,7 @@ fn steer(scene: &mut TestScene, entity: Entity, steering: Steering) {
 
 #[derive(Clone, Copy, Debug)]
 enum DecayCase {
-    NoAi,
+    NoNavigation,
     Frozen,
     Held,
     StillAi,
@@ -84,7 +85,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
     };
     let cases = [
         (
-            DecayCase::NoAi,
+            DecayCase::NoNavigation,
             full,
             MoveInput {
                 sideways: 0.5 * DECAY,
@@ -118,8 +119,8 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
             ..Steering::default()
         });
         match case {
-            DecayCase::NoAi => {
-                world.entity_mut(mob).remove::<MobAiState<StillAi>>();
+            DecayCase::NoNavigation => {
+                world.entity_mut(mob).remove::<Navigation>();
             }
             DecayCase::Frozen => {
                 let mut pace = TickPace::new(20);

@@ -1,0 +1,93 @@
+use bevy_ecs::component::Component;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::EntityCommands;
+use bevy_ecs::world::EntityWorldMut;
+use core::any::type_name;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_control::Navigation;
+
+use crate::MobAiState;
+use crate::ai_memory::AiMemory;
+
+pub trait MindCommandsExt {
+    fn set_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self;
+
+    fn clear_mind(&mut self) -> &mut Self;
+}
+
+impl MindCommandsExt for EntityCommands<'_> {
+    fn set_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self {
+        self.queue(move |mut mob: EntityWorldMut| {
+            if mob.world().contains_resource::<AiSlot<A>>() {
+                give_mind(&mut mob, Claim::Mob, mind);
+            } else {
+                tracing::error!(
+                    mind = type_name::<A>(),
+                    "the mob keeps its mind: no MobAiPlugin runs the new one"
+                );
+            }
+        })
+    }
+
+    fn clear_mind(&mut self) -> &mut Self {
+        self.queue(|mut mob: EntityWorldMut| {
+            release_mind(&mut mob);
+            mob.insert(MindClaim {
+                claim: Claim::Mob,
+                release: |_| {},
+            })
+            .insert_if_new(Navigation::default());
+        })
+    }
+}
+
+#[derive(Resource)]
+pub(crate) struct AiSlot<A: 'static> {
+    pub(crate) slot: u32,
+    pub(crate) ai_for: fn(EntityType) -> Option<A>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Claim {
+    Mob,
+    Type { slot: u32 },
+}
+
+#[derive(Component)]
+struct MindClaim {
+    claim: Claim,
+    release: fn(&mut EntityWorldMut),
+}
+
+pub(crate) fn give_type_mind<A: Send + Sync + 'static>(
+    mob: &mut EntityWorldMut,
+    slot: u32,
+    mind: A,
+) {
+    let claim = Claim::Type { slot };
+    if mob.get::<MindClaim>().is_none_or(|held| claim < held.claim) {
+        give_mind(mob, claim, mind);
+    }
+}
+
+fn give_mind<A: Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: Claim, mind: A) {
+    release_mind(mob);
+    mob.insert((
+        AiMemory::default(),
+        MobAiState(mind),
+        MindClaim {
+            claim,
+            release: |mob| {
+                mob.remove::<(AiMemory, MobAiState<A>)>();
+            },
+        },
+    ))
+    .insert_if_new(Navigation::default());
+}
+
+fn release_mind(mob: &mut EntityWorldMut) {
+    if let Some(release) = mob.get::<MindClaim>().map(|held| held.release) {
+        release(mob);
+    }
+}

@@ -8,12 +8,8 @@ use mcrs_minecraft_mob_view::Progress;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
-const ARRIVED: [Progress; 3] = [Progress::Idle, Progress::Running, Progress::Arrived];
-const NO_WAY: [Progress; 3] = [
-    Progress::Idle,
-    Progress::Running,
-    Progress::Unreachable(PathFailure::NoWay),
-];
+const ARRIVED: Option<Progress> = Some(Progress::Arrived);
+const NO_WAY: Option<Progress> = Some(Progress::Unreachable(PathFailure::NoWay));
 
 #[test]
 fn ord_002_a_pig_walks_around_a_wall_and_arrives() {
@@ -23,7 +19,7 @@ fn ord_002_a_pig_walks_around_a_wall_and_arrives() {
     let pig = errands.pig(1, [0, 0, 0]);
     errands.order(pig, Errands::to([7, 0, 0]), 0);
     let visited = errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig), ARRIVED);
+    assert_eq!(errands.progress(pig), ARRIVED);
     assert_eq!(visited.last(), Some(&Errands::block([7, 0, 0])));
     assert!(
         visited.iter().any(|at| at.x == 4 && at.z.abs() == 3),
@@ -40,13 +36,13 @@ fn nod_006_a_pig_climbs_steps_of_one_block() {
     let pig = errands.pig(1, [0, 0, 0]);
     errands.order(pig, Errands::to([7, 2, 0]), 0);
     let visited = errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig), ARRIVED);
+    assert_eq!(errands.progress(pig), ARRIVED);
     assert_eq!(visited.last(), Some(&Errands::block([7, 2, 0])));
 }
 
 #[test]
 fn nod_008_a_pig_drops_three_blocks_and_not_four() {
-    for (height, heard) in [(3, ARRIVED), (4, NO_WAY)] {
+    for (height, end) in [(3, ARRIVED), (4, NO_WAY)] {
         let mut errands = Errands::new(1);
         let stone = errands.blocks.stone;
         errands
@@ -55,7 +51,7 @@ fn nod_008_a_pig_drops_three_blocks_and_not_four() {
         let pig = errands.pig(1, [0, height, 0]);
         errands.order(pig, Errands::to([6, 0, 0]), 0);
         errands.run_until_the_order_ends(pig, 400);
-        assert_eq!(errands.heard(pig), heard, "a pillar of {height} blocks");
+        assert_eq!(errands.progress(pig), end, "a pillar of {height} blocks");
     }
 }
 
@@ -68,7 +64,7 @@ fn nod_005_a_pig_crosses_a_ditch_of_water_on_the_dry_bridge() {
     let pig = errands.pig(1, [0, 0, 0]);
     errands.order(pig, Errands::to([7, 0, 0]), 0);
     let visited = errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig), ARRIVED);
+    assert_eq!(errands.progress(pig), ARRIVED);
     assert!(
         visited.iter().all(|at| at.y == FLOOR),
         "no water: {visited:?}"
@@ -88,8 +84,8 @@ fn ord_002_a_pig_walks_up_to_an_enclosed_target_and_hears_that_it_is_unreachable
     errands.order(pig, Errands::to([8, 0, 0]), 0);
     let visited = errands.run_until_the_order_ends(pig, 400);
     assert_eq!(
-        errands.heard(pig).last(),
-        Some(&Progress::Unreachable(PathFailure::SearchLimit))
+        errands.progress(pig),
+        Some(Progress::Unreachable(PathFailure::SearchLimit))
     );
     let end = visited.last().copied().unwrap_or(Errands::block([0, 0, 0]));
     assert!(
@@ -113,8 +109,8 @@ fn ord_005_a_missing_entity_and_an_unloaded_column_are_unreachable() {
         errands.order(pig, target, 0);
         errands.steps(8);
         assert_eq!(
-            errands.heard(pig),
-            [Progress::Idle, Progress::Unreachable(failure)],
+            errands.progress(pig),
+            Some(Progress::Unreachable(failure)),
             "{target:?}"
         );
     }
@@ -126,7 +122,7 @@ fn ord_003_an_order_in_the_air_waits_for_the_landing() {
     let pig = errands.pig(1, [0, 6, 0]);
     errands.order(pig, Errands::to([5, 0, 0]), 0);
     errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig), ARRIVED);
+    assert_eq!(errands.progress(pig), ARRIVED);
 }
 
 #[test]
@@ -153,7 +149,7 @@ fn ord_004_a_pig_follows_a_player_that_walks_behind_a_wall() {
         }
     }
     errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig), ARRIVED);
+    assert_eq!(errands.progress(pig), ARRIVED);
     let end = BlockPos::from(errands.position(pig).unwrap());
     assert!(
         end.manhattan_distance(*Errands::block([6, 0, -1])) <= 2,
@@ -169,7 +165,7 @@ fn ord_004_a_pig_catches_a_pig_that_walks_away() {
     errands.order(quarry, Errands::to([3, 0, 12]), 0);
     errands.order(hunter, PathTarget::Entity(EntityUuid::from_u128(2)), 2);
     errands.run_until_the_order_ends(hunter, 400);
-    assert_eq!(errands.heard(hunter), ARRIVED);
+    assert_eq!(errands.progress(hunter), ARRIVED);
     assert!(
         errands
             .position(hunter)
@@ -196,6 +192,6 @@ fn rcp_001_a_block_in_the_path_makes_the_pig_take_the_other_gap() {
     errands.steps(12);
     errands.fill([4, 0, 0], [4, 1, 0], stone).unwrap();
     let visited = errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.heard(pig), ARRIVED);
+    assert_eq!(errands.progress(pig), ARRIVED);
     assert!(visited.contains(&Errands::block([4, 0, 2])), "{visited:?}");
 }

@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::AiRules;
@@ -11,13 +9,12 @@ use mcrs_minecraft_mob_view::Intents;
 
 static STILL_RULES: AiRules = AiRules {
     idle_reset_range: 0.0,
-    path_costs: Cow::Borrowed(&[]),
 };
 
 pub struct StillAi;
 
 impl MobAi for StillAi {
-    fn rules(&self) -> &AiRules {
+    fn rules(&self) -> &'static AiRules {
         &STILL_RULES
     }
 
@@ -29,6 +26,7 @@ impl MobAi for StillAi {
     }
 }
 
-pub(crate) fn still_ai(entity_type: EntityType) -> Option<StillAi> {
+#[must_use]
+pub fn still_ai(entity_type: EntityType) -> Option<StillAi> {
     HeadLimits::of(entity_type).map(|_| StillAi)
 }

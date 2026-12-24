@@ -17,9 +17,7 @@ use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
-use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_motion_state::GaitState;
@@ -51,36 +49,16 @@ fn mobs() -> Vec<Mob> {
             );
             let target = BlockPos::from(position + DVec3::new(8.0, 0.0, 3.0));
             let mut control = MobControl::default();
-            let intents = match index % 3 {
-                0 => Intents {
-                    path: Some(PathIntent::Navigate(PathOrder {
-                        target: PathTarget::Block(target),
-                        reach: 0,
-                        length: None,
-                        speed_modifier: 1.0,
-                    })),
-                    ..Intents::default()
-                },
-                1 => Intents {
-                    look: Some(LookIntent::Around { cos: 0.6, sin: 0.8 }),
-                    ..Intents::default()
-                },
-                _ => Intents {
-                    look: Some(LookIntent::At {
-                        point: DVec3::new(position.x - 3.0, 1.6, position.z + 2.0),
-                        turn_speed: Some(10.0),
-                        pitch_limit: Some(40.0),
-                        hold: u8::MAX,
-                    }),
-                    ..Intents::default()
-                },
-            };
-            if let Some(look) = &intents.look {
-                control.look(look);
-            }
             let mut navigation = Navigation::default();
-            if let Some(path) = &intents.path {
-                navigation.apply(path, 0);
+            match index % 3 {
+                0 => navigation.go(PathOrder::to(PathTarget::Block(target))),
+                1 => control.look(&LookIntent::Around { cos: 0.6, sin: 0.8 }),
+                _ => control.look(&LookIntent::At {
+                    point: DVec3::new(position.x - 3.0, 1.6, position.z + 2.0),
+                    turn_speed: Some(10.0),
+                    pitch_limit: Some(40.0),
+                    hold: u8::MAX,
+                }),
             }
             let input = ControlInput {
                 tick: 0,

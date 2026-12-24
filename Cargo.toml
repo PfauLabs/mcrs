@@ -201,6 +201,7 @@ mcrs_minecraft_goals = { path = "crates/rules/mob/mcrs_minecraft_goals" }
 mcrs_minecraft_mob_control = { path = "crates/rules/mob/mcrs_minecraft_mob_control" }
 mcrs_minecraft_mob_view = { path = "crates/rules/mob/mcrs_minecraft_mob_view" }
 mcrs_minecraft_engine_mob_ai = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_ai" }
+mcrs_minecraft_engine_mob_navigation = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_navigation" }
 mcrs_minecraft_move_report = { path = "crates/wire/mcrs_minecraft_move_report" }
 mcrs_minecraft_move_validate = { path = "crates/network/mcrs_minecraft_move_validate" }
 mcrs_minecraft_move_predict = { path = "crates/rules/entity/mcrs_minecraft_move_predict" }

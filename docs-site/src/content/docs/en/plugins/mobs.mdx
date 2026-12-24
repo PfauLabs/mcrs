@@ -1,0 +1,90 @@
+---
+title: Drive a mob
+description: Send a mob to a block or to an entity, read how the walk ends, stop it, and choose the mind of one mob.
+sidebar:
+  order: 16
+kind: how-to
+audience: [jvm, rust]
+stability: changing
+tracking: [228, 231, 1203]
+sources:
+  - crates/rules/mob/mcrs_minecraft_mob_control/src/navigation.rs
+  - crates/rules/mob/mcrs_minecraft_mob_view/src/intent.rs
+  - crates/rules/mob/mcrs_minecraft_mob_view/src/mob_view.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/mob_navigation_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/mob_set.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/search_queue.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mind_commands.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_plugin.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs
+  - docs/spec/pathfinding.md
+verified:
+  snapshot: 26.4-snapshot-7
+  commit: b29170d61
+  date: 2026-12-24
+---
+
+import Example from '~/components/Example.astro';
+import Status from '~/components/Status.astro';
+
+This page is for a plugin that sends a mob to a place, follows a player with it, stops it, or gives one mob its own behaviour.
+
+A mob that walks to a target has the component `Navigation`. The component belongs to the mob and not to its AI, so each system of the dimension world can use it.[^1203] The minds of the vanilla animals use the same component.
+
+## Send a mob and read the result
+
+| Method | What it does |
+|---|---|
+| `go(order)` | Gives the mob an order. It replaces the order that the mob has |
+| `stop()` | Ends the order and the path |
+| `progress()` | `Idle`, `Running`, `Arrived`, `Unreachable(reason)` or `Stuck`. It is `Running` from the call of `go` on |
+| `order()` | The order that the mob follows now |
+| `path()` | The nodes that the mob walks along now |
+
+`PathOrder::to(target)` makes an order with the reach 1, the speed 1.0 and the search length of the attribute `follow_range`. The target is `PathTarget::Block` or `PathTarget::Entity`. Set the fields `reach`, `speed_modifier` and `length` when you need other values. A larger `length` finds longer ways around an obstacle and costs more.
+
+This plugin makes a pet of each mob that gets the component `Pet`. The other mobs of the same type keep their mind:
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs" from="impl Plugin for PetPlugin" to="fn follow_owner(" title="The plugin and the observer" />
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs" from="fn follow_owner(" title="The system that leads the pet" />
+
+Three rules help here:
+
+- **Do not order in each tick after a failure.** Each search takes a part of the node budget of the tick, `PathBudget`, and the other mobs wait. The pet above rests for 20 ticks.
+- **"Arrived" is about the ground below the target.** Measure the distance yourself before an attack.
+- **`Unreachable(SearchLimit)` does not prove that there is no way.** The mob walked as near as it could, and the same order can continue from there. `Unreachable(NoWay)` is the proof.
+
+## Choose the phase of your system
+
+The tick of the mobs has three sets, in this order:
+
+| Set | What runs there |
+|---|---|
+| `MobSet::Think` | The minds. They give their orders |
+| `MobSet::Order` | Your systems that send or stop mobs. An order here replaces the order of a mind of the same tick |
+| `MobSet::Walk` | The engine follows the paths and searches new ones |
+
+An order moves the mob in the same tick. When two plugins order one mob in one tick, the last order holds. A plugin that must have the last word over all others, for example to stop a mob, runs its system between the last two sets:
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs" from="impl Plugin for HaltPlugin" to="fn halt(" title="A plugin that stops the mobs of other plugins" />
+
+## Choose the mind of one mob
+
+`MobAiPlugin::new(ai_for, panic_causes)` names a mind for each mob of a type. The first registered plugin that names one wins. Two commands of `MindCommandsExt` choose for one mob:
+
+| Command | Result |
+|---|---|
+| `commands.entity(mob).set_mind(mind)` | The mob gets this mind. Its `MobAiPlugin` must be in the dimension world; its `ai_for` can return `None` for each type |
+| `commands.entity(mob).clear_mind()` | The mob has no mind, but it has a `Navigation` for your systems |
+
+An explicit choice wins over the choice by type, whichever comes first, and the last explicit choice holds. The order of the mob stays when its mind changes. Call `stop()` when you do not want it.
+
+A mob whose type has no mind has no `Navigation`. Call `clear_mind()`, or insert the component, to make it walk.
+
+The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
+
+The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
+
+[^1203]: <Status issue={1203} /> Asks where the navigation of a mob lives.
+[^231]: <Status issue={231} /> Tracks the path search of the mobs.

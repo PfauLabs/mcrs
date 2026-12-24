@@ -61,7 +61,7 @@ cargo tree -e normal --prefix none | grep -i -E "bevy|tokio" || echo "no bevy, n
 
 Для текста `mcrs_minecraft_text_flatten::flatten` принимает `Projection::Drawn` или `Projection::Plain` и `TextHost`; пустой хост задает `NoHost`. `mcrs_minecraft_lang::template_pieces` возвращает `Result` при разборе шаблонов перевода.
 
-`GameRulePreset` и `McrsGameRule` задают значения игровых правил, и ими можно пользоваться еще до их подключения к движку: сервер пока не использует их для пресетов правил. `mcrs_minecraft_pathfind` дает таблицы и запросы типов пути и поиск пути по земле в любом `CollisionWorld`; на нем работает ИИ мобов в движке.
+`GameRulePreset` и `McrsGameRule` задают значения игровых правил, и ими можно пользоваться еще до их подключения к движку: сервер пока не использует их для пресетов правил. `mcrs_minecraft_pathfind` дает таблицы и запросы типов пути и поиск пути по земле в любом `CollisionWorld`; на нем работает навигация мобов в движке.
 
 ## Что пока не работает
 

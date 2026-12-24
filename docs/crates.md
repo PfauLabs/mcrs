@@ -473,9 +473,10 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_login`: The phases of a server session before play and at its end: status, login, configuration, the loopback operators and the shutdown
 - `mcrs_minecraft_engine_metrics`: The metrics of a running server: the endpoint that Prometheus reads, the system set that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions
 - `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes and the spawn request
-- `mcrs_minecraft_engine_mob_ai`: The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, evaluates the goals, applies the intents and steers each mob in the same tick
+- `mcrs_minecraft_engine_mob_ai`: The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the players and the mobs: the component and the apply system of their edits
 - `mcrs_minecraft_engine_mob_effect`: The status effects of the living entities of a dimension world: the edit messages, the effect tick, the effect packets to the owner and the clear of a removed player
+- `mcrs_minecraft_engine_mob_navigation`: The navigation of the mobs of a dimension world: the systems that search and follow the paths of each mob with a Navigation, the node budget of a tick and the phases of the mob tick
 - `mcrs_minecraft_engine_packet_events`: The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame
 - `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
 - `mcrs_minecraft_engine_player`: The player plugin of a dimension world: movement, pose and the replication of a player

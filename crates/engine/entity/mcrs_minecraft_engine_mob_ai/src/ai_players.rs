@@ -37,13 +37,6 @@ impl AiPlayers<'_, '_, '_> {
                 && transform.translation.distance_squared(position) < reach * reach
         })
     }
-
-    pub(crate) fn position(&self, key: EntityUuid) -> Option<DVec3> {
-        self.0
-            .iter()
-            .find(|(_, uuid, ..)| **uuid == key)
-            .map(|(_, _, transform, ..)| transform.translation)
-    }
 }
 
 impl PlayerRows for AiPlayers<'_, '_, '_> {

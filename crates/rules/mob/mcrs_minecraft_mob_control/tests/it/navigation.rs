@@ -4,7 +4,6 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::SearchRequest;
 use mcrs_minecraft_mob_view::PathFailure;
-use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
@@ -31,19 +30,15 @@ impl Rig {
     }
 
     fn order(&mut self, target: PathTarget, reach: u32) {
-        self.navigation.apply(
-            &PathIntent::Navigate(PathOrder {
-                target,
-                reach,
-                length: None,
-                speed_modifier: 1.0,
-            }),
-            self.input.tick,
-        );
+        let mut order = PathOrder::to(target);
+        order.reach = reach;
+        self.navigation.go(order);
     }
 
     fn compare(&mut self, target: BlockPos) -> Option<SearchRequest> {
         let tick = self.input.tick;
+        self.navigation
+            .notice_changes(self.input.position, &[], tick);
         self.navigation.target_to_compare(tick)?;
         self.navigation.compare(Ok(target), tick)
     }
@@ -124,12 +119,10 @@ fn ord_001_an_order_is_replaced_repeated_or_cleared() {
         rig.compare(BlockPos::new(0, 0, 5)),
         Some(SearchRequest {
             target: BlockPos::new(0, 0, 5),
-            reach: 0,
-            length: None,
             since: 7
         })
     );
-    rig.navigation.apply(&PathIntent::Clear, rig.input.tick);
+    rig.navigation.stop();
     assert_eq!(rig.navigation.progress(), Progress::Idle);
     assert_eq!(rig.navigation.path(), None);
 }
@@ -321,15 +314,10 @@ fn ord_003_a_new_order_reuses_only_a_reached_path_of_no_larger_reach() {
             let mut found = with_reach(line(20), 3);
             found.status = status;
             rig.accept(Some(&mut found));
-            rig.navigation.apply(
-                &PathIntent::Navigate(PathOrder {
-                    target: order,
-                    reach,
-                    length: Some(32),
-                    speed_modifier: 1.0,
-                }),
-                1,
-            );
+            let mut order = PathOrder::to(order);
+            order.reach = reach;
+            order.length = Some(32);
+            rig.navigation.go(order);
             assert_eq!(
                 rig.compare(target).is_some(),
                 searches,

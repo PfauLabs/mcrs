@@ -5,9 +5,12 @@ use bevy_ecs::entity::Entity;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
-use mcrs_minecraft_engine_mob_ai::PathBudget;
+use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
+use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
+use mcrs_minecraft_engine_physics_fixtures::still_ai;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_mob_view::PathOrder;
 
 const PIGS: u32 = 2_000;
@@ -31,9 +34,13 @@ fn place(index: u32) -> [i32; 3] {
 
 fn crowd(searches: usize) -> (Errands, Vec<Entity>) {
     let mut errands = Errands::new(2);
-    errands.scene.app.insert_resource(PathBudget {
-        nodes_per_tick: searches * PIG_NODES,
-    });
+    errands
+        .scene
+        .app
+        .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
+        .insert_resource(PathBudget {
+            nodes_per_tick: searches * PIG_NODES,
+        });
     let pigs = (0..PIGS)
         .map(|index| errands.pig(index, place(index)))
         .collect();
@@ -51,14 +58,10 @@ fn order_all(errands: &mut Errands, pigs: &[Entity], target: Target, round: u64)
     for (index, &pig) in pigs.iter().enumerate() {
         let [x, y, z] = place(index as u32);
         let ahead = if z < 0 { distance } else { -distance };
-        if let Some(brain) = errands.brain(pig) {
-            brain.order = Some(PathOrder {
-                target: Errands::to([x + aside, y, z + ahead]),
-                reach: 0,
-                length: None,
-                speed_modifier: 0.0,
-            });
-        }
+        let mut order = PathOrder::to(Errands::to([x + aside, y, z + ahead]));
+        order.reach = 0;
+        order.speed_modifier = 0.0;
+        errands.go(pig, order);
     }
 }
 

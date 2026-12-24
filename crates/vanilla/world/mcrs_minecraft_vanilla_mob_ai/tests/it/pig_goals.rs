@@ -70,12 +70,14 @@ fn decide<A: MobAi + Default>(
 
 fn walk(intents: &Intents) -> Option<(BlockPos, f32)> {
     match intents.path {
-        Some(PathIntent::Navigate(PathOrder {
-            target: PathTarget::Block(target),
-            reach: 1,
-            length: None,
-            speed_modifier,
-        })) => Some((target, speed_modifier)),
+        Some(PathIntent::Go(
+            order @ PathOrder {
+                target: PathTarget::Block(target),
+                reach: 1,
+                length: None,
+                ..
+            },
+        )) => Some((target, order.speed_modifier)),
         _ => None,
     }
 }

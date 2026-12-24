@@ -19,7 +19,7 @@ pub enum VanillaAi {
 }
 
 impl MobAi for VanillaAi {
-    fn rules(&self) -> &AiRules {
+    fn rules(&self) -> &'static AiRules {
         match self {
             Self::Pig(goals) => goals.rules(),
             Self::Cow(goals) => goals.rules(),

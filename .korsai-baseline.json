@@ -1388,11 +1388,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_mob_ai::block_goal_world::BlockGoalWorld",
-      "fingerprint": "83e0116fb118332f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_player_flow::departure::CarriedPlayer::transform",
       "fingerprint": "1be37e3532ee135d"
     },

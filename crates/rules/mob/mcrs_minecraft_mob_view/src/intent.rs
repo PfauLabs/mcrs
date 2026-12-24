@@ -11,16 +11,29 @@ pub struct Intents {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PathIntent {
-    Navigate(PathOrder),
-    Clear,
+    Go(PathOrder),
+    Stop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PathOrder {
     pub target: PathTarget,
     pub reach: u32,
     pub length: Option<u32>,
     pub speed_modifier: f32,
+}
+
+impl PathOrder {
+    #[must_use]
+    pub const fn to(target: PathTarget) -> Self {
+        Self {
+            target,
+            reach: 1,
+            length: None,
+            speed_modifier: 1.0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

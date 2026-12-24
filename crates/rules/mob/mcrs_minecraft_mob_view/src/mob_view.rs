@@ -68,6 +68,7 @@ pub enum Progress {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PathFailure {
     NoWay,
     SearchLimit,

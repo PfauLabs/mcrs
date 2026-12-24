@@ -1,7 +1,5 @@
 #![no_std]
 
-extern crate alloc;
-
 mod cadence;
 mod goal_world;
 mod ground_cell;

@@ -21,12 +21,11 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
-use mcrs_minecraft_engine_mob_ai::PathBudget;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -86,7 +85,7 @@ struct Watched {
 }
 
 impl MobAi for Watched {
-    fn rules(&self) -> &AiRules {
+    fn rules(&self) -> &'static AiRules {
         self.goals.rules()
     }
 
@@ -102,7 +101,7 @@ impl MobAi for Watched {
             in_panic: turn.view.flags.contains(MobFlags::IN_PANIC),
             path: turn.view.path,
             damage_tick: turn.view.damage.map(|damage| damage.tick),
-            walk: matches!(intents.path, Some(PathIntent::Navigate(_))),
+            walk: matches!(intents.path, Some(PathIntent::Go(_))),
             panic: intents.panic,
         });
     }
@@ -159,7 +158,6 @@ impl Run {
             .add_plugins(MobAiPlugin::new(ai_for, PANIC_CAUSES));
         let world = scene.app.world_mut();
         world.insert_resource(AiPanicCauses::<A>::new([CACTUS]));
-        world.insert_resource(AiDriver::new(ai_for));
         world.insert_resource(WorldSeed(42));
         world.insert_resource(GameTime(game_time));
         world.spawn((
@@ -324,7 +322,7 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
 struct SecondAi(PigGoals);
 
 impl MobAi for SecondAi {
-    fn rules(&self) -> &AiRules {
+    fn rules(&self) -> &'static AiRules {
         self.0.rules()
     }
 
@@ -372,8 +370,6 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
         .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
-        .insert_resource(AiDriver::new(second_ai))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
@@ -403,7 +399,6 @@ fn a_host_without_a_world_seed_still_thinks() {
     scene
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
     for tick in 1..=3 {
@@ -421,7 +416,6 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
     scene
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, true);

@@ -9,6 +9,7 @@ use crate::LookDefaults;
 use crate::MoveControl;
 use crate::Navigation;
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MobControl {
     movement: MoveControl,

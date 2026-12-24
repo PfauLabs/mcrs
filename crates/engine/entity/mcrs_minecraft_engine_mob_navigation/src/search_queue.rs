@@ -1,13 +1,11 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_control::SearchRequest;
-use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_mob_view::PathOrder;
 
-use crate::sensed::Sensed;
+use crate::walker::WalkerBody;
 
 const SHORTEST_LENGTH: f32 = 16.0;
 const NODES_PER_BLOCK: f32 = 16.0;
@@ -25,38 +23,34 @@ impl Default for PathBudget {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct QueuedSearch {
     pub(crate) mob: Entity,
     pub(crate) key: EntityUuid,
     pub(crate) request: SearchRequest,
+    pub(crate) reach: u32,
     pub(crate) length: f32,
     pub(crate) nodes: usize,
-    pub(crate) malus: MalusTable,
 }
 
 impl QueuedSearch {
     pub(crate) fn new(
         mob: Entity,
-        sensed: Sensed<'_>,
+        walker: &WalkerBody<'_>,
         request: SearchRequest,
-        rules: &AiRules,
+        order: &PathOrder,
     ) -> Self {
-        let length = request.length.map_or_else(
-            || {
-                let range = sensed.attributes.value_or_default(Attribute::FollowRange);
-                (range as f32).max(SHORTEST_LENGTH)
-            },
+        let length = order.length.map_or_else(
+            || (walker.follow_range as f32).max(SHORTEST_LENGTH),
             |length| length as f32,
         );
-        let costs = rules.path_costs.iter();
         Self {
             mob,
-            key: sensed.key,
+            key: walker.key,
             request,
+            reach: order.reach,
             length,
             nodes: (length * NODES_PER_BLOCK) as usize,
-            malus: MalusTable::new(costs.map(|cost| (cost.kind, cost.malus))),
         }
     }
 }

@@ -9,9 +9,7 @@ use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathEnd;
-use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
-use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
@@ -38,25 +36,19 @@ impl Walker {
         }
     }
 
-    fn apply(&mut self, intents: Intents) {
-        let tick = self.input.tick;
-        if let Some(look) = &intents.look {
-            self.control.look(look);
-        }
-        let navigation = &mut self.navigation;
-        if let Some(path) = &intents.path {
-            navigation.apply(path, tick);
-        }
-        let Some(PathTarget::Block(target)) = navigation.target_to_compare(tick) else {
-            return;
-        };
-        if navigation.compare(Ok(target), tick).is_some() {
-            navigation.accept(Some(&mut path([target])), &self.input, |_| false, |_| false);
-        }
+    fn walk_to(&mut self, target: BlockPos) {
+        self.walk_at(target, 1.0);
     }
 
-    fn walk_to(&mut self, target: BlockPos) {
-        self.apply(walk_to(target));
+    fn walk_at(&mut self, target: BlockPos, speed_modifier: f32) {
+        let tick = self.input.tick;
+        let mut order = PathOrder::to(PathTarget::Block(target));
+        order.speed_modifier = speed_modifier;
+        self.navigation.go(order);
+        if self.navigation.compare(Ok(target), tick).is_some() {
+            self.navigation
+                .accept(Some(&mut path([target])), &self.input, |_| false, |_| false);
+        }
     }
 
     fn tick(&mut self) -> ControlOutput {
@@ -97,32 +89,13 @@ impl Walker {
     }
 }
 
-fn walk_at(target: BlockPos, speed_modifier: f32) -> Intents {
-    Intents {
-        path: Some(PathIntent::Navigate(PathOrder {
-            target: PathTarget::Block(target),
-            reach: 0,
-            length: None,
-            speed_modifier,
-        })),
-        ..Intents::default()
-    }
-}
-
-fn walk_to(target: BlockPos) -> Intents {
-    walk_at(target, 1.0)
-}
-
 #[test]
 fn fol_006_repeated_walks_keep_the_stuck_window_when_speed_changes() {
     let mut walker = Walker::new(DVec3::ZERO);
     walker.moves = false;
     walker.input.speed = 0.25;
     for tick in 1..=101 {
-        walker.apply(walk_at(
-            BlockPos::new(10, 0, 0),
-            if tick < 50 { 1.0 } else { 2.0 },
-        ));
+        walker.walk_at(BlockPos::new(10, 0, 0), if tick < 50 { 1.0 } else { 2.0 });
         let output = walker.tick();
         let expected = (tick == 101).then_some(PathEnd::Stuck);
         assert_eq!(output.path_ended, expected, "follower tick {tick}");
@@ -249,14 +222,11 @@ fn the_move_control_turns_the_yaw_by_at_most_ninety_degrees_in_a_tick() {
 fn the_head_follows_a_look_target_within_its_speed_and_limits() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.moves = false;
-    walker.apply(Intents {
-        look: Some(LookIntent::At {
-            point: DVec3::new(-20.5, 30.0, 0.5),
-            turn_speed: Some(10.0),
-            pitch_limit: Some(40.0),
-            hold: 12,
-        }),
-        ..Intents::default()
+    walker.control.look(&LookIntent::At {
+        point: DVec3::new(-20.5, 30.0, 0.5),
+        turn_speed: Some(10.0),
+        pitch_limit: Some(40.0),
+        hold: 12,
     });
     let mut previous = 0.0;
     for tick in 0..12 {
@@ -294,18 +264,15 @@ fn a_standing_body_follows_a_still_head_after_ten_ticks() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.moves = false;
     walker.input.rotations.head_yaw = 60.0;
-    walker.apply(Intents {
-        look: Some(LookIntent::At {
-            point: DVec3::new(
-                -9.5,
-                0.765,
-                0.5 + 10.0 * (-30.0_f64).to_radians().tan().abs(),
-            ),
-            turn_speed: Some(10.0),
-            pitch_limit: Some(40.0),
-            hold: 200,
-        }),
-        ..Intents::default()
+    walker.control.look(&LookIntent::At {
+        point: DVec3::new(
+            -9.5,
+            0.765,
+            0.5 + 10.0 * (-30.0_f64).to_radians().tan().abs(),
+        ),
+        turn_speed: Some(10.0),
+        pitch_limit: Some(40.0),
+        hold: 200,
     });
     let mut bodies = Vec::new();
     for _ in 0..40 {
@@ -337,14 +304,13 @@ fn a_walker_that_does_not_move_drops_its_path_after_the_stuck_check() {
 #[test]
 fn a_walking_head_stays_within_the_head_yaw_limit_of_the_body() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
-    let mut intents = walk_to(BlockPos::new(0, 0, 20));
-    intents.look = Some(LookIntent::At {
+    walker.walk_to(BlockPos::new(0, 0, 20));
+    walker.control.look(&LookIntent::At {
         point: DVec3::new(0.5, 0.765, -30.5),
         turn_speed: Some(10.0),
         pitch_limit: Some(40.0),
         hold: 100,
     });
-    walker.apply(intents);
     let mut widest: f32 = 0.0;
     for _ in 0..60 {
         let output = walker.tick();

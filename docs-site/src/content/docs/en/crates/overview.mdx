@@ -89,6 +89,7 @@ sources:
   - crates/data/item/mcrs_minecraft_enchantment/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/think_mobs.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_damage/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/Cargo.toml
@@ -529,7 +530,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_dimension_environment` | Dimension types and the environment attribute layers of a dimension |
 | `mcrs_minecraft_engine_block` | The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels |
 | `mcrs_minecraft_engine_block_update` | The block set request, the voxel update and the block drops |
-| `mcrs_minecraft_engine_mob_ai` | The AI of the mobs of a dimension world: one system that observes each mob, evaluates its goals, applies the intents and steers it in the same tick |
+| `mcrs_minecraft_engine_mob_ai` | The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob |
+| `mcrs_minecraft_engine_mob_navigation` | The navigation of the mobs of a dimension world: the systems that search and follow the paths of each mob with a `Navigation`, the node budget of a tick and the phases of the mob tick |
 | `mcrs_minecraft_engine_cells` | The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the chunk write settings and the autosave cadence |
 | `mcrs_minecraft_engine_channel` | The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the held joins and the player roster rows |
 | `mcrs_minecraft_engine_column_lifecycle` | The loading, the tickets, the simulation area, the light gate and the trace of a column |

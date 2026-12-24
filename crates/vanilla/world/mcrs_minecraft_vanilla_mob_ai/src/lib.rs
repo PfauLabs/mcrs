@@ -4,6 +4,7 @@ mod look_around;
 mod look_at_player;
 mod panic;
 mod parts;
+mod path_costs;
 mod random_position;
 mod stroll;
 mod vanilla_ai;

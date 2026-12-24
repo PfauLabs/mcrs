@@ -10,11 +10,13 @@ use crate::CowGoals;
 use crate::PigGoals;
 use crate::SheepGoals;
 use crate::VanillaAi;
+use crate::path_costs::PathCostsPlugin;
 
 pub struct VanillaMobAiPlugin;
 
 impl Plugin for VanillaMobAiPlugin {
     fn build(&self, app: &mut App) {
+        app.add_dimension_plugin(PathCostsPlugin);
         app.add_dimension_plugin(MobAiPlugin::new(vanilla_ai, PANIC_CAUSES));
     }
 }
