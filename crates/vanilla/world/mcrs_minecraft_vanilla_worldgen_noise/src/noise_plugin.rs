@@ -26,6 +26,7 @@ pub enum WorldGenerationSet {
     Request,
 }
 
+#[derive(Clone, Copy, Debug)]
 pub struct NoiseWorldgenPlugin {
     pub releasable_columns: usize,
 }

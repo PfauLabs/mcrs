@@ -27,7 +27,7 @@ use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_staging::{ColumnBlocks, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{ColumnPos, SectionPos};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -1071,6 +1071,46 @@ fn a_bound_on_releasable_columns_evicts_the_oldest_first() {
         staged_newer,
         "the newer columns were evicted"
     );
+}
+
+#[test]
+fn the_staged_columns_near_a_view_outlive_the_bound_until_the_view_leaves() {
+    let dim = fill_context(Consumer::ModernOre);
+    let mut stage = stage_covering_elsewhere(&dim.ctx, pool(1));
+    let mut end = InlineEnd::new();
+    let near = dim.centre;
+    let far = ColumnPos::new(near.x + 1_000, near.z);
+    let view = ChunkTrackingView::new(SectionPos::new(near.x, 0, near.z), 1, 1);
+    let see = |views| GenerationInput::Views {
+        views,
+        coverage: Vec::new(),
+    };
+    stage.bound_releasable(0);
+    stage.receive(see(vec![view]));
+    generate_one(&mut stage, &mut end, near);
+    settle(&mut stage, &mut end);
+    let staged = stage.store.len();
+    assert!(staged > 0, "a step of the player reads the staged columns");
+
+    stage.want(far, GenerationPin::Ticket);
+    settle(&mut stage, &mut end);
+    assert_eq!(stage.store.len(), staged, "only the far columns go");
+
+    stage.receive(see(Vec::new()));
+    settle(&mut stage, &mut end);
+    assert_eq!(stage.store.len(), 0);
+}
+
+#[test]
+fn a_covered_column_that_is_delivered_holds_no_staged_columns_without_a_view() {
+    let dim = fill_context(Consumer::ModernOre);
+    let mut stage = GenerationStage::new(pool(1), dim.ctx.terrain.layout.section_ys());
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    stage.receive(covered(dim.centre));
+    generate_one(&mut stage, &mut end, dim.centre);
+    settle(&mut stage, &mut end);
+    assert_eq!(stage.store.len(), 0);
 }
 
 #[test]

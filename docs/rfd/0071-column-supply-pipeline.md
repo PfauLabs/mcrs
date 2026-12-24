@@ -43,7 +43,8 @@ This RFD uses each term with one meaning only.
 - **Landing**: the action of a cell that turns an arrived column into section entities.
 - **Tick crossing**: a point where a column waits for the next tick of a cell or of the host.
 - **Busy cores**: the CPU time of all threads of the process, divided by the wall time.
-- **Track**: one line of work toward the throughput goal. Track 1 is this RFD. Track 2 is RFD 59.
+- **Track**: one line of work toward the throughput goal. Track 1 is this RFD. Track 2 has no
+  RFD yet.
 
 ## Problem
 
@@ -207,7 +208,7 @@ all cases.
 The maintainer decided these points on 2026-12-16.
 
 1. **The goal has two tracks.** Track 1 is this RFD: the throughput, with no starvation of the
-   workers. Track 2 is RFD 59: the CPU cost of a column. RFD 59 covers dense 16-bit generation
+   workers. Track 2 is the CPU cost of a column and needs an RFD of its own. It covers dense 16-bit generation
    buffers, packed to palettes once after light, and inlined hot accessors. The combined target
    of the two tracks is at least 2500 columns each second on 16 CPUs, with at least 15 of 16
    busy cores. The gate of this RFD is its own prediction of 1800 to 1950 columns each second.
@@ -268,8 +269,8 @@ limits the work that it holds by pins and by a bound in columns.
 4. The generator, the light stage and the store encoder use one compute pool.
 5. The staging store releases an entry when no pinned column lies within the reach of a fill. A
    bound in columns limits the released entries that stay.
-6. A cell lands arrived columns within a budget for each tick. The nearest view goes first, then
-   the position of the column.
+6. A cell lands arrived columns within a budget for each tick. The column nearest to a player or
+   to a join goes first, then the position of the column.
 
 ### Classification of the state
 
@@ -388,8 +389,9 @@ dispatch thread uses it.
   progress comes before the position so that the columns that started finish before a new fill
   starts. At equal distance, a fill of a low column otherwise goes before the run of a high
   column, and the staged bytes climb. The generator receives the positions of the tickets as
-  `Centres`, and the views and the coverage of the columns that are loaded as `Views`. A column
-  of a forceload with no player has the distance to its ticket, not 0.
+  `Centres`, and the views and the coverage of the columns that are loaded as `Views`. The centres
+  are the hot tickets of the players and of the joins. With no hot ticket, for example a forceload
+  on an empty server, each distance is 0, and the progress and the position give the order.
 
 **The look-ahead.** The pool runs its tasks in the order of submission. If the dispatch
 thread submits all ready tasks, a near task waits behind thousands of far tasks. The dispatch
@@ -438,6 +440,12 @@ returns takes the entry out of the release list.
 drops the oldest entry. The bound is `NoiseWorldgenPlugin::releasable_columns`. The default is
 4096 columns. The generator reports each drop as `evicted` on its supply line.
 
+An entry near a view stays, also above the bound. Near means within the fill reach of a column
+that a view can want next. A bound for all players would drop the border of one player while
+other players walk, and each step of that player would then fill about 500 columns in place of
+about 40. The generator puts such an entry back at the new end of the list. It puts back at most
+64 entries in each step, so many views do not slow the dispatch thread.
+
 **The delivered column.** When a column is delivered and its 3×3 is delivered, it drops its data
 (`tombstone`). Its level stays `Delivered`, and its snapshots, its staged snapshots and its deltas
 go. The columns that read that data have delivered.
@@ -451,8 +459,10 @@ its data goes back to the ready queue and is made again too (`reopen_around`).
 A wanted column can lose its staged data: it was delivered, its data went, and a new want arrives.
 The stage then forgets the column and queues its reach again. Thus this rule holds: each column in
 the reach of a wanted column that owes a step for it has an entry in the ready queue, waits as
-parked, or is in a task. When no column is covered, wanted or in work, the stage releases all its
-entries, so an idle server gives this memory back. A player who leaves and joins again after that
+parked, or is in a task. The stage releases all its entries when it has no work and no column is
+covered. It also releases them when it has no work and no view, and each covered column is
+delivered. So a server without players gives this memory back, also when a forceload or the spawn
+keeps columns loaded. A player who leaves and joins again after that
 moment pays for the border columns once more.
 
 `evict_outside_halo` and `outside_halo` are gone. An abandoned column, which a view or a ticket
@@ -512,8 +522,8 @@ other details are proposed. The tick takes only work that is ready, and its cost
 the throughput.
 
 - The cell takes the arrived columns at the start of its tick. It lands a prefix of them within a
-  budget. The order is the squared distance to the nearest view, then the position of the column,
-  then the order of arrival. The rest wait for the next tick. The writes and their order do not
+  budget. The order is the squared distance to the nearest hot ticket of a player or of a join,
+  then the position of the column, then the order of arrival. The rest wait for the next tick. The writes and their order do not
   depend on the threads; only the tick of a column does. This is choice 3 of
   `docs/minecraft-bevy-sharding-architecture.md`, section 18, which generation uses now.
 - The landing is a schedule of its own, `ColumnLanding`. The driver of the cell runs it at the start
@@ -522,7 +532,8 @@ the throughput.
   arrived, the driver does not run the schedule and does not read the clock.
 - An app that runs the main schedules of Bevy without the driver has `ColumnLanding` before
   `FixedFirst`. Nothing measures the landing there, so the budget keeps its first value.
-- The budget is in units of cost: the sections of a column plus its block entities. It is the
+- The budget is in units of cost: the sections of a column plus its block entities. A column that
+  lands in no section has no units, because its data only moves to the view. It is the
   target time divided by the moving average of the nanoseconds for each unit, and it stays between
   64 and 2^20 units. The target is 7 ms. The average has the weight 1/4 for each tick that landed
   a unit, and it starts at 5 µs for each unit. The first column of a tick always lands, so that a
@@ -635,7 +646,7 @@ all work of the process for each column: generation, light, the pack and the lan
 The prediction is **1800 to 1950 columns each second** with at least 15 busy cores. It holds if
 the cost of all work for each column stays at or below 8.3 ms. The removal of the copies lowers
 that cost, but this text does not claim a number for it. The combined target of 2500 columns each
-second needs about 6 ms for each column at 15 busy cores. RFD 59 aims at that cost.
+second needs about 6 ms for each column at 15 busy cores. Track 2 aims at that cost.
 
 What would falsify the prediction:
 
@@ -643,7 +654,7 @@ What would falsify the prediction:
   name remains, and the trace of the measure commit must find it.
 - The cost of all work for each column is above 8.3 ms at 15 busy cores. Then the throughput
   stays below 1800, and the next lever is the cost of a column, not the schedule. That lever is
-  Track 2, RFD 59.
+  Track 2.
 - The tick gap p99 rises. At 1900 columns each second, a cell receives 95 columns in each tick.
   The rise from 65 ms to 94 ms at 171 columns is about 0.17 ms for each column, for the spawn and
   the landing together. That is a division of two measurements, not a measurement of landing.
@@ -958,7 +969,6 @@ runs before this RFD moves to the state published.
 - RFD 1, `docs/rfd/0001-requests-for-discussion.md`.
 - RFD 2, `docs/rfd/0002-mission-principles-values.md`, section "Architecture before metrics".
 - RFD 51, `docs/rfd/0051-crate-boundaries.md`.
-- RFD 59, the CPU cost of a column. It does not exist yet.
 - `docs/cells.md`, sections 4, 7 and 8.
 - `docs/scattering.md`, section 3.
 - `docs/minecraft-bevy-sharding-architecture.md`, section 18.

@@ -9,11 +9,13 @@ use crate::saved_monuments::build_monument_world;
 use crate::write_templates::write_templates;
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct WorldGenPlugin;
+pub struct WorldGenPlugin {
+    pub noise: NoiseWorldgenPlugin,
+}
 
 impl Plugin for WorldGenPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(NoiseWorldgenPlugin::default());
+        app.add_plugins(self.noise);
         app.add_systems(
             OnEnter(AppState::Playing),
             write_templates.before(DimensionPlanSet),

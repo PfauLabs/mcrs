@@ -132,7 +132,7 @@ fn serve() -> AppExit {
             spawn: settings.world.spawn,
             ..Default::default()
         },
-        world_gen: WorldGenPlugin,
+        world_gen: WorldGenPlugin::default(),
         lighting: LightingPlugin,
         respawn: respawn(&settings),
         network,

@@ -392,10 +392,10 @@ fn measure(
 ) -> Result<Report, BenchError> {
     server.send("whitelist on")?;
     wait_ready(server, port)?;
-    server.quiesce(Duration::from_secs(120));
+    let ready_quiet = server.quiesce(Duration::from_secs(120));
     server.send("tick freeze")?;
     std::thread::sleep(Duration::from_millis(500));
-    server.quiesce(Duration::from_secs(120));
+    let frozen_quiet = server.quiesce(Duration::from_secs(120));
     let startup_cpu_s = server.cpu();
     let pid = server.child.id();
     let faults_before = probe::faults(pid);
@@ -440,7 +440,11 @@ fn measure(
         startup_cpu_s,
         timed_out: generation.timed_out,
         clean_stop,
-        valid: verification.passed() && clean_stop && !generation.timed_out,
+        valid: ready_quiet
+            && frozen_quiet
+            && verification.passed()
+            && clean_stop
+            && !generation.timed_out,
         verification,
         supply,
     })

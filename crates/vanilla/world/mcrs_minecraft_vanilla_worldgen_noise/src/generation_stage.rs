@@ -153,6 +153,8 @@ pub(crate) const GENERATION_ATTEMPTS: u8 = 3;
 
 pub(crate) const RELEASABLE_COLUMNS: usize = 4096;
 
+const KEPT_PER_STEP: usize = 64;
+
 struct PackInputs {
     col: ColumnPos,
     merged: Arc<FilledSnapshot>,
@@ -457,7 +459,10 @@ impl GenerationStage {
     }
 
     fn is_at_rest(&self) -> bool {
-        self.covered.is_empty() && self.ready.is_empty() && mcrs_engine_link::Stage::is_idle(self)
+        (self.views.is_empty() || self.covered.is_empty())
+            && self.cover_pins.is_empty()
+            && self.ready.is_empty()
+            && mcrs_engine_link::Stage::is_idle(self)
     }
 
     fn evict_releasable(&mut self) {
@@ -466,10 +471,17 @@ impl GenerationStage {
         } else {
             self.releasable_bound
         };
-        while self.releasable.len() > bound {
+        let near_view = self.fill_reach().saturating_add(LOADING_RINGS);
+        let mut kept = 0;
+        while self.releasable.len() > bound && kept < KEPT_PER_STEP {
             let Some(col) = self.releasable.pop_oldest() else {
                 break;
             };
+            if self.within_views(col, near_view) {
+                self.releasable.insert(col);
+                kept += 1;
+                continue;
+            }
             self.forget(col);
             self.supply.evicted();
         }
