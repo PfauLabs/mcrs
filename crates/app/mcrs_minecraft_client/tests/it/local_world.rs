@@ -62,7 +62,8 @@ pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut 
             },
         ))
         .init_resource::<Time<Real>>()
-        .insert_resource(RequestedViewDistance(2));
+        .insert_resource(RequestedViewDistance(2))
+        .insert_resource(test_support::OfflineServer);
         extra(app);
     })
 }

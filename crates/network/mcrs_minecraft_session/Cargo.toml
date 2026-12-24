@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+base64.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_profile.workspace = true
 serde.workspace = true

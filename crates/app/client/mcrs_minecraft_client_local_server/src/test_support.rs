@@ -13,6 +13,7 @@ use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -120,13 +121,21 @@ pub fn received_creative_slots(world: &mut World) -> Option<Vec<ReceivedCreative
         .collect()
 }
 
+#[derive(Resource)]
+pub struct OfflineServer;
+
 pub(crate) fn tap_server(
     build: impl FnOnce() -> Result<App, LocalServerError> + Send + 'static,
     tap: Option<&CreativeSlotTap>,
+    offline: Option<&OfflineServer>,
 ) -> impl FnOnce() -> Result<App, LocalServerError> + Send + 'static {
     let sender = tap.map(|tap| tap.0.clone());
+    let offline = offline.is_some();
     move || {
         let mut app = build()?;
+        if offline {
+            app.insert_resource(OnlineMode(false));
+        }
         if let Some(sender) = sender {
             app.add_observer(
                 move |received: On<Received<ServerboundSetCreativeModeSlot>>| {

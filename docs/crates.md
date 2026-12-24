@@ -40,6 +40,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_nbt_path`: An NBT path read from text, and its selection, get-or-create and set on NBT tags
 - `mcrs_minecraft_nbt_serde`: The serde format of NBT over the binary form and the tag tree, the gzip files and serde values on the wire
 
+### profile
+
+- `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
+- `mcrs_minecraft_profile_key`: The public key of a player profile key and the check of its key signature with the keys of the Minecraft services
+
 ### text
 
 - `mcrs_minecraft_text`: Text components: content, style, click and hover events, JSON and NBT codecs
@@ -59,7 +64,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_move_report`: The movement that a client reports: the values of the serverbound movement packets
-- `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
 - `mcrs_minecraft_protocol`: Protocol library for Minecraft: Java Edition without game data: framing, compression, the packets of the handshake, status, login and configuration states, the play-state control packets and the names of every packet table
 - `mcrs_minecraft_skin_textures`: The skin URL and the arm model that the textures property of a game profile names
 - `mcrs_minecraft_snbt`: The read and the write of stringified NBT as the game reads and writes it

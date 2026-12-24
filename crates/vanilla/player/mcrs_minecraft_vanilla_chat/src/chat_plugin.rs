@@ -1,89 +1,52 @@
-use bevy_app::{App, Plugin};
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bus::{
-    OutboundPlayerPacket, PacketTarget, WallClock, illegal_characters, system_message,
-    unexpected_last_seen,
+use bevy_app::{App, Plugin, Update};
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_shared::{OnlineMode, PersistScope, PersistedAppExt};
+use mcrs_minecraft_session::DEFAULT_PUBLIC_KEYS_URL;
+
+use crate::chat_dimension_plugin::ChatDimensionPlugin;
+use crate::chat_session::{ChatSession, SavedChatSession};
+use crate::services_keys_stage::{
+    ServicesKeysFetch, fetch_answered, fetch_due, receive_services_keys, request_services_keys,
 };
-use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
-use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{GameProfile, player_display_name};
-use mcrs_minecraft_protocol::client_information::ChatMode;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
-use mcrs_minecraft_text::{Color, IntoText, Text, is_allowed_chat_character};
-use tracing::warn;
 
-use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::rl;
+const CHAT_SESSION_KEYS: &[&str] = &["mcrs:chat_session"];
 
-use crate::chat_event::{ChatEvent, ChatSender, Delivery, PlayerBody, send};
-use crate::sender::chat_type_id;
+#[derive(Debug)]
+pub struct ChatPlugin {
+    pub public_keys_url: String,
+}
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct ChatPlugin;
-
-impl Plugin for ChatPlugin {
-    fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<ClientInfoPlugin>() {
-            app.add_plugins(ClientInfoPlugin);
+impl Default for ChatPlugin {
+    fn default() -> Self {
+        Self {
+            public_keys_url: DEFAULT_PUBLIC_KEYS_URL.to_owned(),
         }
-        app.add_observer(handle_chat);
     }
 }
 
-fn handle_chat(
-    event: On<Received<ServerboundChat<'static>>>,
-    sender_query: Query<(&GameProfile, Option<&ClientInfo>, &Owner)>,
-    clock: Res<WallClock>,
-    registries: Option<Res<CurrentRegistries>>,
-    mut packet_writer: MessageWriter<OutboundPlayerPacket>,
-    mut commands: Commands,
-) {
-    let Some(pkt) = event.packet() else {
-        return;
-    };
-    let Ok((profile, info, owner)) = sender_query.get(event.entity) else {
-        return;
-    };
-    let msg = pkt.message.0;
-    if !pkt.last_seen_messages.has_no_signed_message() {
-        packet_writer.write(unexpected_last_seen(owner.0));
-        return;
-    }
-    if !msg.chars().all(is_allowed_chat_character) {
-        packet_writer.write(illegal_characters(owner.0));
-        return;
+impl Plugin for ChatPlugin {
+    fn build(&self, app: &mut App) {
+        if let Err(error) = app.register_persisted_as::<ChatSession, SavedChatSession>(
+            CHAT_SESSION_KEYS,
+            PersistScope::TravelOnly,
+        ) {
+            tracing::error!("chat session codec not registered: {error}");
+        }
+        app.add_dimension_plugin(ChatDimensionPlugin);
     }
 
-    if info.is_some_and(|info| info.chat_mode == ChatMode::Hidden) {
-        let disabled: Text = Text::translate("chat.disabled.options", vec![]).color(Color::RED);
-        packet_writer.write_batch(system_message(owner.0, &disabled));
-        return;
+    fn finish(&self, app: &mut App) {
+        let online = app.world().get_resource::<OnlineMode>();
+        if online.is_some_and(|online| online.0) {
+            app.insert_resource(ServicesKeysFetch::new(self.public_keys_url.clone()));
+            app.add_systems(
+                Update,
+                (
+                    request_services_keys.run_if(fetch_due),
+                    receive_services_keys.run_if(fetch_answered),
+                ),
+            );
+        }
     }
-
-    let registries = registries.as_deref().map(|registries| &**registries);
-    let Some(chat_type) = chat_type_id(registries, rl!("minecraft:chat")) else {
-        warn!(player = %profile.username, "dropping a chat line: the registries hold no chat type minecraft:chat");
-        return;
-    };
-    let chat = ChatEvent {
-        player: Some(event.entity),
-        sender: ChatSender {
-            uuid: Some(profile.id),
-            name: player_display_name(&profile.username, profile.id),
-        },
-        content: msg.to_owned().into_text(),
-        body: Some(PlayerBody {
-            text: msg.to_owned(),
-            timestamp: clock.unix_millis,
-        }),
-        deliveries: vec![Delivery {
-            recipient: PacketTarget::AllPlayers,
-            chat_type,
-            target_name: None,
-        }],
-        cancelled: false,
-    };
-    commands.queue(move |world: &mut World| send(world, chat));
 }

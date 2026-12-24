@@ -43,6 +43,7 @@ mcrs_minecraft_engine_mob_effect.workspace = true
 mcrs_minecraft_engine_player_death.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_generation.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -237,7 +238,6 @@ mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
 mcrs_minecraft_engine_access.workspace = true
-mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true
 
 [features]

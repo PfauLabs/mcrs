@@ -1,3 +1,4 @@
+use crate::services_keys_call::{ServicesKeysFailure, read_player_certificate_keys};
 use crate::session::{
     CLIENT_VERSION_HEADER, HasJoinedClass, HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure,
     JoinRequest, NotCompleted, SessionAnswer, classify_has_joined, classify_join,
@@ -81,6 +82,17 @@ impl SessionCall {
                 })
                 .map_err(|e| *e),
         )
+    }
+
+    pub fn player_certificate_keys(&self, url: &str) -> Result<Vec<Vec<u8>>, ServicesKeysFailure> {
+        let (status, body) = self
+            .agent
+            .get(url)
+            .call()
+            .ok()
+            .and_then(|response| read_answer(response).ok())
+            .ok_or(ServicesKeysFailure::NotCompleted)?;
+        read_player_certificate_keys(status, &body)
     }
 }
 

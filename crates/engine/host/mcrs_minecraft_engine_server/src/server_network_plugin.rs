@@ -5,6 +5,7 @@ use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
+use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::Selector;
@@ -95,6 +96,7 @@ impl Plugin for ServerNetworkPlugin {
             disconnect: self.disconnect.clone(),
             selector: self.selector,
         });
+        app.insert_resource(OnlineMode(matches!(self.login_mode, LoginMode::Online)));
         app.insert_resource(self.compression_threshold);
         app.add_plugins(LoginPlugin {
             settings: self.login.clone(),

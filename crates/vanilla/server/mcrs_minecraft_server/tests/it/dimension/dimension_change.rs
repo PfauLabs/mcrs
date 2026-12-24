@@ -6,7 +6,6 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, DifficultyEdit, Look};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to};
 use mcrs_minecraft_engine_channel::{edit_ops, edit_server};
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_edge::{Answers, MuxerPlacement, deliver_answers};
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Rotation, Transform,
@@ -712,7 +711,7 @@ fn a_change_a_player_cannot_complete_leaves_it_where_it_is(
 #[test]
 fn a_player_keeps_its_state_across_a_dimension_change() {
     let mut app = host_app::make_host_app();
-    app.add_dimension_plugin(ChatPlugin);
+    app.add_plugins(ChatPlugin::default());
     let mut server = PlayServer::start_in(
         app,
         &[

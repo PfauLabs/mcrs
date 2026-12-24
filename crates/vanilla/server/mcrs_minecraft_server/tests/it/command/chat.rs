@@ -16,7 +16,6 @@ use crate::host_app::{self, PlayServer};
 use crate::mock_connection;
 use crate::support::client_information;
 use bevy_ecs::prelude::{Commands, Entity, On, Resource};
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_vanilla_chat::{ChatEvent, ChatPlugin};
 
 pub fn line(message: &str) -> ServerboundChat<'_> {
@@ -37,7 +36,7 @@ const START: u64 = 1_000_000_000_000;
 
 fn chat_app() -> bevy_app::App {
     let mut app = host_app::make_host_app();
-    app.add_dimension_plugin(ChatPlugin);
+    app.add_plugins(ChatPlugin::default());
     app.insert_resource(WallClockStart::new(START));
     app
 }

@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
+use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::dimension_stats::{DimensionSample, Measure, take_sample};
@@ -72,6 +73,7 @@ pub struct DimInput {
     pub(crate) tick_timing: Option<TickTiming>,
     pub(crate) registries: Option<Versioned<RegistrySnapshot>>,
     pub(crate) dimensions: Option<RunningDimensions>,
+    pub(crate) services_keys: Option<ServicesKeys>,
     pub(crate) players: Option<Vec<RosterRow>>,
     pub(crate) control: Vec<ToDim>,
     pub(crate) serverbound: Vec<InboundPlayerPacket>,
@@ -250,6 +252,9 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     }
     if let Some(dimensions) = input.dimensions {
         world.insert_resource(dimensions);
+    }
+    if let Some(services_keys) = input.services_keys {
+        world.insert_resource(services_keys);
     }
     if let Some(foreign) = world.get_resource_mut::<ForeignPlayers>() {
         foreign
@@ -457,6 +462,7 @@ pub(crate) mod tests {
             tick_timing: None,
             registries: None,
             dimensions: None,
+            services_keys: None,
             players: None,
             control: Vec::new(),
             serverbound: Vec::new(),

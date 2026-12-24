@@ -124,6 +124,7 @@ mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
 mcrs_minecraft_cipher = { path = "crates/wire/login/mcrs_minecraft_cipher" }
 mcrs_minecraft_key_exchange = { path = "crates/wire/login/mcrs_minecraft_key_exchange" }
 mcrs_minecraft_login_rsa = { path = "crates/wire/login/mcrs_minecraft_login_rsa" }
+mcrs_minecraft_profile_key = { path = "crates/wire/login/mcrs_minecraft_profile_key" }
 mcrs_minecraft_login_x25519 = { path = "crates/wire/login/mcrs_minecraft_login_x25519" }
 mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
 mcrs_minecraft_session = { path = "crates/network/mcrs_minecraft_session" }
