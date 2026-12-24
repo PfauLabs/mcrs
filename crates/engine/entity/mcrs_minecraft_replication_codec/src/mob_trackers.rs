@@ -11,12 +11,11 @@ use uuid::Uuid;
 
 use crate::delivery::Delivery;
 use crate::hold_set::HoldSet;
-use crate::mob_bundle::{Entries, LivingEntries};
+use crate::mob_bundle::{Entries, KindEntries, LivingEntries};
 use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{
     AttributeState, MobSpawn, MobState, ReportedEntry, SpawnLook, record, wire_id,
 };
@@ -37,7 +36,6 @@ pub(crate) struct MobTrackers {
 struct Mob {
     tracking_range: TrackingRange,
     uuid: Uuid,
-    looks: MobLooks,
     spawn_data: VarInt,
     tracker: MobTracker,
     attributes: SubjectAttributes,
@@ -49,25 +47,20 @@ impl MobTrackers {
     }
 
     pub(crate) fn spawn(&mut self, subject: EntityId, spawn: &MobSpawn, tick: u64) {
-        let (looks, entries, spawn_data) = match &spawn.look {
+        let (entries, spawn_data) = match &spawn.look {
             SpawnLook::Mob(looks) => (
-                looks.clone(),
-                Entries::Living(LivingEntries::of(&spawn.state)),
+                Entries::of_mob(LivingEntries::of(&spawn.state), looks),
                 VarInt(0),
             ),
-            SpawnLook::Item(stack) => {
-                (MobLooks::default(), Entries::Item(stack.clone()), VarInt(0))
-            }
+            SpawnLook::Item(stack) => (
+                Entries::of_kind(KindEntries::Item(stack.clone())),
+                VarInt(0),
+            ),
             SpawnLook::FallingBlock { state, start } => (
-                MobLooks::default(),
-                Entries::FallingBlock(*start),
+                Entries::of_kind(KindEntries::FallingBlock(*start)),
                 VarInt(i32::from(state.0)),
             ),
-            SpawnLook::Custom { data } => (
-                MobLooks::default(),
-                Entries::custom(&spawn.entries),
-                VarInt(*data),
-            ),
+            SpawnLook::Custom { data } => (Entries::of_kind(KindEntries::Custom), VarInt(*data)),
             _ => {
                 tracing::warn!("a mob spawn has a look that the codec does not know");
                 return;
@@ -78,7 +71,6 @@ impl MobTrackers {
             Mob {
                 tracking_range: spawn.tracking_range,
                 uuid: spawn.uuid,
-                looks,
                 spawn_data,
                 tracker: MobTracker::new(spawn, entries, tick),
                 attributes: SubjectAttributes::with_stored(
@@ -155,7 +147,7 @@ impl MobTrackers {
         }
         let id = wire_id(subject);
         let add = record(&mob.tracker.add_entity(id, mob.uuid, mob.spawn_data))?;
-        let extras = mob.tracker.spawn_extras(id, &mob.looks, &mob.attributes)?;
+        let extras = mob.tracker.spawn_extras(id, &mob.attributes)?;
         chunks.extend([delimiter.clone(), add, extras, delimiter.clone()]);
         holds.insert(viewer, subject);
         if let Some(missed) = self.missed.get_mut(&viewer) {
@@ -264,13 +256,16 @@ mod tests {
         ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
         ClientboundSetEntityData, ClientboundUpdateAttributes, PositionPath, VecDelta,
     };
-    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry, MobLooks};
     use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
     use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_wire::Decode;
     use mcrs_voxel::BlockPos;
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
+    use mcrs_minecraft_pose::Pose;
+    use mcrs_minecraft_replication::EntryState;
 
     const MOB: EntityId = EntityId(8);
     const KEEPS_UP: ViewerId = ViewerId(1);
@@ -440,7 +435,281 @@ mod tests {
     }
 
     fn reported(entry: MetadataEntry<'static>, restart: bool) -> ReportedEntry {
-        ReportedEntry { entry, restart }
+        ReportedEntry {
+            entry,
+            state: EntryState::Set,
+            restart,
+        }
+    }
+
+    fn component(entry: MetadataEntry<'static>, state: EntryState) -> ReportedEntry {
+        ReportedEntry {
+            entry,
+            state,
+            restart: false,
+        }
+    }
+
+    fn data(entries: Vec<MetadataEntry<'static>>) -> Bytes {
+        record(&ClientboundSetEntityData {
+            entity_id: wire_id(MOB),
+            metadata: Metadata(entries),
+        })
+        .unwrap()
+    }
+
+    fn health(health: f32) -> MetadataEntry<'static> {
+        MetadataEntry {
+            index: 9,
+            value: MetaDataValue::Float(health),
+        }
+    }
+
+    #[test]
+    fn trk_spn_001_the_bundle_of_a_mob_orders_its_components_its_health_and_its_looks() {
+        let mut world = World::default();
+        let spawn = MobSpawn {
+            look: SpawnLook::Mob(MobLooks {
+                no_ai: true,
+                left_handed: false,
+                type_entries: vec![entry(19, 1), entry(18, 2)],
+            }),
+            entries: vec![reported(entry(2, 3), false), reported(entry(19, 4), false)],
+            ..mob_spawn(EntityType::Pig, at(0.5))
+        };
+        world.mobs.spawn(MOB, &spawn, 0);
+
+        assert_eq!(
+            world.gain(KEEPS_UP, 0)[2],
+            data(vec![
+                entry(2, 3),
+                health(10.0),
+                MetadataEntry {
+                    index: 15,
+                    value: MetaDataValue::Byte(1),
+                },
+                entry(18, 2),
+                entry(19, 4),
+            ]),
+            "one entry for each index, and a component wins over the look"
+        );
+    }
+
+    #[test]
+    fn trk_data_005_a_mob_sends_only_the_changed_entries_and_a_late_viewer_gets_all() {
+        let mut world = World::default();
+        let spawn = MobSpawn {
+            entries: vec![reported(entry(0, 64), false)],
+            ..mob_spawn(EntityType::Pig, at(0.5))
+        };
+        world.mobs.spawn(MOB, &spawn, 0);
+        world.gain(KEEPS_UP, 0);
+        world.tick(0);
+        world.tick(1);
+
+        world
+            .mobs
+            .record_entries(MOB, &[reported(entry(2, 1), false)]);
+        let sent = world.tick(2).remove(&KEEPS_UP).unwrap();
+        assert!(
+            sent[0].ends_with(&data(vec![entry(2, 1)])),
+            "the change does not wait for the interval of three ticks"
+        );
+
+        world.mobs.record(
+            MOB,
+            MobState {
+                health: 4.0,
+                ..at(0.5)
+            },
+        );
+        world
+            .mobs
+            .record_entries(MOB, &[reported(entry(2, 1), false)]);
+        let sent = world.tick(4).remove(&KEEPS_UP).unwrap();
+        assert!(
+            sent[0].ends_with(&data(vec![health(4.0)])),
+            "an equal entry does not go again"
+        );
+        assert!(world.tick(5).is_empty(), "nothing is left to send");
+
+        assert_eq!(
+            world.gain(BEHIND, 5)[2],
+            data(vec![entry(0, 64), entry(2, 1), health(4.0)]),
+            "the bundle of a late viewer"
+        );
+    }
+
+    #[test]
+    fn a_component_wins_over_the_value_of_the_engine_until_it_is_removed() {
+        let cases = [
+            (EntryState::Set, health(3.0), health(1.0)),
+            (EntryState::Default, health(1.0), health(1.0)),
+            (EntryState::Set, entry(19, 4), entry(19, 0)),
+            (EntryState::Default, entry(19, 0), entry(19, 0)),
+        ];
+        for (state, shown, default) in cases {
+            let case = format!("{state:?} {shown:?}");
+            let covered = |own_health| {
+                let own = [health(own_health), entry(19, 7)];
+                data(
+                    own.map(|own| {
+                        if own.index == shown.index {
+                            shown.clone()
+                        } else {
+                            own
+                        }
+                    })
+                    .to_vec(),
+                )
+            };
+            let mut world = World::default();
+            let spawn = MobSpawn {
+                look: SpawnLook::Mob(MobLooks {
+                    type_entries: vec![entry(19, 7)],
+                    ..MobLooks::default()
+                }),
+                entries: vec![component(shown.clone(), state)],
+                ..mob_spawn(EntityType::Pig, at(0.5))
+            };
+            world.mobs.spawn(MOB, &spawn, 0);
+            assert_eq!(world.gain(KEEPS_UP, 0)[2], covered(10.0), "{case}: spawn");
+            world.tick(0);
+
+            world.mobs.record(
+                MOB,
+                MobState {
+                    health: 4.0,
+                    ..at(0.5)
+                },
+            );
+            assert_eq!(
+                world.tick(1).is_empty(),
+                shown.index == 9,
+                "{case}: only a hidden health stays on the server"
+            );
+            assert_eq!(world.gain(BEHIND, 1)[2], covered(4.0), "{case}: later");
+            world.holds.remove(BEHIND, MOB);
+
+            world
+                .mobs
+                .record_entries(MOB, &[component(default, EntryState::Removed)]);
+            let sent = world.tick(2).remove(&KEEPS_UP).unwrap();
+            let own = [health(4.0), entry(19, 7)];
+            let returned = own.iter().filter(|own| own.index == shown.index);
+            assert!(
+                sent[0].ends_with(&data(returned.cloned().collect())),
+                "{case}: the value of the engine is back"
+            );
+            assert_eq!(
+                world.gain(BEHIND, 2)[2],
+                data(own.to_vec()),
+                "{case}: later, after the removal"
+            );
+        }
+    }
+
+    #[test]
+    fn a_removed_component_sends_its_default_also_to_a_viewer_that_was_behind() {
+        let mut world = World::default();
+        let spawn = MobSpawn {
+            entries: vec![reported(entry(0, 64), false)],
+            ..mob_spawn(EntityType::Pig, at(0.5))
+        };
+        world.mobs.spawn(MOB, &spawn, 0);
+        world.gain(KEEPS_UP, 0);
+        world.gain(BEHIND, 0);
+        world.tick(0);
+        world.mobs.set_backlog(BEHIND, Backlog::Behind);
+
+        world
+            .mobs
+            .record_entries(MOB, &[component(entry(0, 0), EntryState::Removed)]);
+        let sent = world.tick(1).remove(&KEEPS_UP).unwrap();
+        assert!(sent[0].ends_with(&data(vec![entry(0, 0)])));
+
+        world.mobs.set_backlog(BEHIND, Backlog::Clear);
+        let resent = world.tick(2).remove(&BEHIND).unwrap();
+        let standing = MetadataEntry {
+            index: 6,
+            value: MetaDataValue::Pose(Pose::Standing),
+        };
+        assert!(
+            resent[0].ends_with(&data(vec![entry(0, 0), standing, health(10.0)])),
+            "the state of a viewer that missed the removal"
+        );
+        let late = ViewerId(3);
+        assert_eq!(
+            world.gain(late, 2)[2],
+            data(vec![health(10.0)]),
+            "TRK-SPN-001: the bundle has no entry at its default"
+        );
+    }
+
+    #[test]
+    fn trk_data_005_a_component_at_the_default_changes_nothing_without_a_value_of_the_engine() {
+        let mut world = World::spawned(at(0.5));
+        world.gain(KEEPS_UP, 0);
+        world.tick(0);
+
+        for state in [EntryState::Default, EntryState::Removed] {
+            world
+                .mobs
+                .record_entries(MOB, &[component(entry(0, 0), state)]);
+            assert!(world.tick(1).is_empty(), "{state:?}");
+        }
+    }
+
+    #[test]
+    fn trk_data_005_a_mob_that_stops_dying_stands_again() {
+        let dying = MobState {
+            health: 0.0,
+            dying: true,
+            ..at(0.5)
+        };
+        let mut world = World::spawned(dying);
+        world.gain(KEEPS_UP, 0);
+        world.tick(0);
+
+        world.mobs.record(MOB, at(0.5));
+
+        let sent = world.tick(1).remove(&KEEPS_UP).unwrap();
+        let standing = MetadataEntry {
+            index: 6,
+            value: MetaDataValue::Pose(Pose::Standing),
+        };
+        assert!(sent[0].ends_with(&data(vec![standing, health(10.0)])));
+    }
+
+    #[test]
+    fn a_changed_entry_of_an_item_goes_beside_its_stack() {
+        let mut world = World::default();
+        let stack = WireStack::decode(&mut &[3, 1, 0, 0][..]).unwrap();
+        let spawn = MobSpawn {
+            look: SpawnLook::Item(stack.clone()),
+            ..mob_spawn(EntityType::Item, at(0.5))
+        };
+        world.mobs.spawn(MOB, &spawn, 0);
+        world.gain(KEEPS_UP, 0);
+        world.tick(0);
+
+        world
+            .mobs
+            .record_entries(MOB, &[reported(entry(2, 1), false)]);
+        assert_eq!(
+            world.tick(1),
+            BTreeMap::from([(KEEPS_UP, vec![data(vec![entry(2, 1)])])])
+        );
+        assert_eq!(
+            world.gain(BEHIND, 1)[2],
+            data(vec![
+                entry(2, 1),
+                MetadataEntry {
+                    index: 8,
+                    value: MetaDataValue::Slot(stack),
+                },
+            ])
+        );
     }
 
     #[test]

@@ -5,15 +5,14 @@ use mcrs_minecraft_entity_kind::{ClientMotion, PreciseSync, TracksVelocity, Upda
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundRotateHead,
-    ClientboundSetEntityData, ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep,
-    VecDelta,
+    ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep, VecDelta,
 };
-use mcrs_minecraft_protocol_field::entity::{Metadata, MobLooks};
+use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, position_delta};
 use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;
-use crate::mob_bundle::{self, Entries, EntryIndices, LivingEntries};
+use crate::mob_bundle::{Entries, SyncedEntries, write_entries};
 use crate::move_choice::{
     Contact, Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC,
 };
@@ -34,10 +33,7 @@ pub(crate) struct MobTracker {
     start: u64,
     last: u64,
     latest: MobState,
-    entries: Entries,
-    sent_entries: Entries,
-    restart_indices: EntryIndices,
-    pending_restarts: EntryIndices,
+    entries: SyncedEntries,
     sent: Sent,
     since_sync: u32,
     open: u32,
@@ -69,12 +65,6 @@ impl Sent {
 impl MobTracker {
     pub(crate) fn new(spawn: &MobSpawn, entries: Entries, tick: u64) -> Self {
         let state = spawn.state;
-        let mut restart_indices = EntryIndices::default();
-        for reported in &spawn.entries {
-            if reported.restart {
-                restart_indices.insert(reported.entry.index);
-            }
-        }
         Self {
             entity_type: spawn.entity_type,
             update_interval: spawn.update_interval,
@@ -85,10 +75,7 @@ impl MobTracker {
             last: tick.wrapping_sub(1),
             latest: state,
             sent: Sent::of(&state),
-            sent_entries: entries.clone(),
-            entries,
-            restart_indices,
-            pending_restarts: EntryIndices::default(),
+            entries: SyncedEntries::new(entries, &spawn.entries),
             since_sync: 0,
             open: 0,
         }
@@ -98,42 +85,24 @@ impl MobTracker {
         self.latest.position.to_array()
     }
 
-    pub(crate) fn spawn_extras(
-        &self,
-        id: VarInt,
-        looks: &MobLooks,
-        attributes: &SubjectAttributes,
-    ) -> Result<Bytes> {
-        mob_bundle::spawn_extras(id, looks, &self.sent_entries, attributes)
+    pub(crate) fn spawn_extras(&self, id: VarInt, attributes: &SubjectAttributes) -> Result<Bytes> {
+        let mut bytes = BytesMut::new();
+        write_entries(id, self.entries.at_spawn(), &mut bytes)?;
+        attributes.write_spawn(id, &mut bytes)?;
+        Ok(bytes.freeze())
     }
 
     pub(crate) fn record(&mut self, state: MobState) {
         self.latest = state;
-        if let Entries::Living(living) = &mut self.entries {
-            *living = LivingEntries::of(&state);
-        }
+        self.entries.record_state(&state);
     }
 
     pub(crate) fn record_stack(&mut self, stack: WireStack) {
-        if let Entries::Item(item) = &mut self.entries {
-            *item = stack;
-        }
+        self.entries.record_stack(stack);
     }
 
     pub(crate) fn record_entries(&mut self, entries: &[ReportedEntry]) {
-        if !matches!(self.entries, Entries::Custom(_)) {
-            return;
-        }
-        self.entries.merge(entries);
-        for reported in entries {
-            let index = reported.entry.index;
-            if reported.restart {
-                self.restart_indices.insert(index);
-                self.pending_restarts.insert(index);
-            } else {
-                self.restart_indices.remove(index);
-            }
-        }
+        self.entries.record_components(entries);
     }
 
     pub(crate) fn is_stale(&self, tick: u64) -> bool {
@@ -142,18 +111,13 @@ impl MobTracker {
 
     pub(crate) fn restart(&mut self) {
         self.sent = Sent::of(&self.latest);
-        self.sent_entries = self.entries.clone();
-        self.drop_pending_restarts();
+        self.entries.mark_sent();
         self.since_sync = 0;
         self.open = 0;
     }
 
     pub(crate) fn drop_pending_restarts(&mut self) {
-        self.pending_restarts = EntryIndices::default();
-    }
-
-    fn dirty(&self) -> bool {
-        !self.pending_restarts.is_empty() || self.entries != self.sent_entries
+        self.entries.drop_pending_restarts();
     }
 
     fn displaced(&self) -> bool {
@@ -200,23 +164,20 @@ impl MobTracker {
             interval_ends = tick.wrapping_sub(start).is_multiple_of(interval);
         }
         let count = tick.wrapping_sub(start);
-        let dirty = self.dirty();
+        let changed = self.entries.unsent();
         let moved = self.update_interval == UpdateInterval::Never && self.displaced();
-        if interval_ends || dirty || moved {
+        if interval_ends || !changed.is_empty() || moved {
             let (sent, since_sync) = (self.sent, self.since_sync);
             if let Err(error) = all_or_nothing(bytes, |bytes| {
-                self.update(id, count, dirty, attributes, bytes)
+                self.update(id, count, changed, attributes, bytes)
             }) {
                 self.sent = sent;
                 self.since_sync = since_sync;
                 return Err(error);
             }
-            if dirty {
-                self.sent_entries = self.entries.clone();
-                self.drop_pending_restarts();
-            }
             attributes.mark_sent();
         }
+        self.entries.mark_sent();
         self.start = start;
         self.latest.bounced = false;
         self.open = self.open.saturating_add(1);
@@ -228,7 +189,7 @@ impl MobTracker {
         &mut self,
         id: VarInt,
         count: u64,
-        dirty: bool,
+        changed: Vec<MetadataEntry<'static>>,
         attributes: &SubjectAttributes,
         bytes: &mut BytesMut,
     ) -> Result<()> {
@@ -258,18 +219,7 @@ impl MobTracker {
         if !at_rest {
             self.write_move(id, count, yaw, pitch, bytes)?;
         }
-        if dirty {
-            write_record(
-                bytes,
-                &ClientboundSetEntityData {
-                    entity_id: id,
-                    metadata: Metadata(
-                        self.entries
-                            .changed_from(&self.sent_entries, self.pending_restarts),
-                    ),
-                },
-            )?;
-        }
+        write_entries(id, changed, bytes)?;
         attributes.write_unsent(id, bytes)?;
         let head_yaw = ByteAngle::from_degrees(state.head_yaw);
         if head_yaw != self.sent.head_yaw {
@@ -354,8 +304,7 @@ impl MobTracker {
         bytes: &mut BytesMut,
     ) -> Result<()> {
         let sent = &self.sent;
-        let mut entries = self.sent_entries.all();
-        entries.retain(|entry| !self.restart_indices.contains(entry.index));
+        let entries = self.entries.resent();
         all_or_nothing(bytes, |bytes| {
             write_record(
                 bytes,
@@ -377,13 +326,7 @@ impl MobTracker {
                     velocity: LpVec3(sent.velocity),
                 },
             )?;
-            write_record(
-                bytes,
-                &ClientboundSetEntityData {
-                    entity_id: id,
-                    metadata: Metadata(entries),
-                },
-            )?;
+            write_entries(id, entries, bytes)?;
             attributes.write_all(id, bytes)
         })
     }
@@ -462,11 +405,14 @@ mod tests {
     use bytes::Bytes;
 
     use super::*;
+    use crate::mob_bundle::{KindEntries, LivingEntries};
     use crate::mob_spawn_fixture::mob_spawn;
     use mcrs_minecraft_entity_kind::LivingKind;
-    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
-    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
-    use mcrs_minecraft_replication::record;
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
+        ClientboundMoveEntityPos, ClientboundSetEntityData,
+    };
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MobLooks};
+    use mcrs_minecraft_replication::{EntryState, record};
     use mcrs_minecraft_wire::Decode;
     use mcrs_voxel::BlockPos;
 
@@ -528,7 +474,7 @@ mod tests {
         let states = fall(70);
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::Living(LivingEntries::of(&states[0])),
+            Entries::of_mob(LivingEntries::of(&states[0]), &MobLooks::default()),
             0,
         );
         let mut updates: Vec<(u64, Bytes)> = Vec::new();
@@ -613,7 +559,7 @@ mod tests {
         }
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::Living(LivingEntries::of(&states[0])),
+            Entries::of_mob(LivingEntries::of(&states[0]), &MobLooks::default()),
             0,
         );
         let mut found = false;
@@ -673,7 +619,7 @@ mod tests {
     fn simulated(entity_type: EntityType, spawn: MobState) -> MobTracker {
         MobTracker::new(
             &mob_spawn(entity_type, spawn),
-            Entries::FallingBlock(BlockPos::new(0, 0, 0)),
+            Entries::of_kind(KindEntries::FallingBlock(BlockPos::new(0, 0, 0))),
             0,
         )
     }
@@ -957,8 +903,11 @@ mod tests {
             position: DVec3::new(0.5, -40.0, 4.5),
             ..MobState::default()
         };
-        let mut tracker =
-            MobTracker::new(&mob_spawn(EntityType::Item, spawn), Entries::custom(&[]), 0);
+        let mut tracker = MobTracker::new(
+            &mob_spawn(EntityType::Item, spawn),
+            Entries::of_kind(KindEntries::Custom),
+            0,
+        );
         tracker
             .tick(
                 ID,
@@ -977,6 +926,7 @@ mod tests {
                 index: 0xFF,
                 value: MetaDataValue::Byte(0),
             },
+            state: EntryState::Set,
             restart: false,
         }]);
         let before = tracker.clone();
@@ -1008,7 +958,7 @@ mod tests {
         };
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::Item, state),
-            Entries::Item(stack(3)),
+            Entries::of_kind(KindEntries::Item(stack(3))),
             0,
         );
         let mut out = BytesMut::new();

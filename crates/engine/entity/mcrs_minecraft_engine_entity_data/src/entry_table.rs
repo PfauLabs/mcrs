@@ -4,7 +4,7 @@ use bevy_ecs::world::{FilteredEntityRef, World};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric::{Inserted, OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
-use mcrs_minecraft_replication::ReportedEntry;
+use mcrs_minecraft_replication::{EntryState, ReportedEntry};
 
 use crate::entry_changes::{EntryChange, queue_changes};
 use crate::entry_value::{BitsValues, EntryValue, byte};
@@ -56,28 +56,32 @@ impl EntryRow {
         }
     }
 
-    fn report(&self, value: MetaDataValue<'static>) -> ReportedEntry {
+    fn report(&self, value: MetaDataValue<'static>, state: EntryState) -> ReportedEntry {
         ReportedEntry {
             entry: MetadataEntry {
                 index: self.index,
                 value,
             },
+            state,
             restart: self.arrival == Arrival::Restart,
         }
     }
 
-    fn at_spawn(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<ReportedEntry> {
-        (self.read)(entity)
-            .filter(|value| *value != (self.default)())
-            .map(|value| self.report(value))
+    fn present(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<ReportedEntry> {
+        let value = (self.read)(entity)?;
+        let state = if value == (self.default)() {
+            EntryState::Default
+        } else {
+            EntryState::Set
+        };
+        Some(self.report(value, state))
     }
 
     fn after_change(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<ReportedEntry> {
-        match ((self.read)(entity), self.arrival) {
-            (Some(value), _) => Some(self.report(value)),
-            (None, Arrival::Value) => Some(self.report((self.default)())),
-            (None, Arrival::Restart) => None,
-        }
+        self.present(entity).or_else(|| {
+            (self.arrival == Arrival::Value)
+                .then(|| self.report((self.default)(), EntryState::Removed))
+        })
     }
 }
 
@@ -160,7 +164,7 @@ impl EntryTable {
     ) -> Vec<ReportedEntry> {
         self.rows_of(entity_type)
             .iter()
-            .filter_map(|row| row.at_spawn(entity))
+            .filter_map(|row| row.present(entity))
             .collect()
     }
 

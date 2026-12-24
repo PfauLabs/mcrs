@@ -119,7 +119,10 @@ pub(crate) fn spawn_mob_entities(
         }
         spawned.insert(MotionId(id));
         spawn_server_body(spawned.reborrow(), key, entity_type, start);
-        spawned.insert((mob, CustomName(request.extras.custom_name.map(Text::text))));
+        if let Some(name) = request.extras.custom_name.map(Text::text) {
+            spawned.insert(CustomName(Some(name)));
+        }
+        spawned.insert(mob);
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),
         });

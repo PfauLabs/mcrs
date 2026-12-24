@@ -188,8 +188,16 @@ app.entity_data(&[EntityType::TextDisplay])
 - `restart` is an `entry` that goes out on each insert, also with an equal value. Entry 8 of a
   display needs this, because each arrival starts a transition (SED-NET-002).
 
-The system reads only entities with `Still`. A mob, an item and a falling block keep their present
-path, and the table does not change what they send. The custom name moves from `Mob` to the new
+**Open: the entities that move.** This paragraph waits for the decision of the maintainer (section
+"Status"). The system reads each entity that has a network id and a published tile: a still body, a
+mob, an item and a falling block. Without this, the name of a mob is a component that reaches no
+viewer. A moving entity also has values that the engine sends: the health, the pose and the looks of
+a mob, the stack of an item, the start of a falling block. The codec keeps them apart from the
+components of the table, and one index goes out once. A component wins over the value of the engine,
+also when it holds its default. After a `remove`, the value of the engine goes out again. Players do
+not use the table (#1421), and the looks of mobs stay in `MobLooks`.
+
+The custom name moves from `Mob` to the new
 component, so that the selectors of commands find a named entity of each kind. The component holds a
 styled text, and the selectors compare its plain text.
 
@@ -204,9 +212,9 @@ holds a copy of the entries.
 - **The spawn reads the current components.** The system drops a change of an entity that has no
   published tile yet, or that is gone.
 - **Absent means default.** The spawn bundle holds only the values that the entity has and that
-  differ from the default (SED-SPN-003). A viewer that arrives after a `remove` can also get the
-  default value (deviation D3 of the specification).
-- **`remove` restores the default.** The table sends the default value of the component. The
+  differ from the default (SED-SPN-003). The report marks a component that holds its default and a
+  component that is gone, so the codec can leave the entry out.
+- **`remove` restores the default.** The report holds the default value of the component. The
   `remove` of a `restart` component sends nothing, because its arrival would start a transition
   (SED-NET-002).
 - **A component on the wrong kind sends nothing**, because the table has no row for the pair.
@@ -405,3 +413,9 @@ the text. These objections remain:
 - Visibility for each viewer: #156.
 - Equipment, and player entities: #1421.
 - The drawing of these kinds in the mcrs client: #135.
+
+## Status
+
+2026-12-24: the paragraph "Open: the entities that move" of section 2 is a proposal. The maintainer
+accepted this RFD without it: the table served still bodies only. The decision is open. If the answer
+is no, the queries of the table take `With<Still>` again, and a mob keeps an empty list of entries.

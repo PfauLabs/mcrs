@@ -34,6 +34,7 @@ use crate::assign_ids::Assigned;
 use crate::departures::DepartureKind;
 use crate::departures::Departures;
 use crate::mob_news::MobNews;
+use crate::mob_news::Newborn;
 use crate::mob_news::Strike;
 use crate::subject::Subject;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -255,7 +256,7 @@ fn publish_mob_spawns(
     mut entities: Entities<'_, '_>,
     events: &mut TileEvents,
 ) {
-    for entity in news.spawned.drain(..) {
+    for Newborn { entity, entries } in news.spawned.drain(..) {
         let Ok((mob, kind, id)) = mobs.get(entity) else {
             continue;
         };
@@ -276,7 +277,7 @@ fn publish_mob_spawns(
                 &TickOutcome::default(),
             ),
             SpawnLook::Mob(mob.looks.clone()),
-            Vec::new(),
+            entries,
         );
         events.push(
             tile,

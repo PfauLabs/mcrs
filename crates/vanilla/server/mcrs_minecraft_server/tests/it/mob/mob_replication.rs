@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity_data::{CustomName, Glowing};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -278,6 +279,7 @@ fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
 fn a_summoned_pig_is_shown_edited_hurt_and_killed() {
     trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls();
     atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once();
+    trk_data_005_the_entries_of_a_falling_mob_reach_its_viewer_and_a_later_one();
     cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_time();
     a_hit_in_the_cooldown_sends_the_lower_health_of_a_resting_pig();
 }
@@ -424,6 +426,54 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
         [],
         "follow_range is not syncable"
     );
+}
+
+fn trk_data_005_the_entries_of_a_falling_mob_reach_its_viewer_and_a_later_one() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    let _ = server.ticks(operator, 2);
+    let mut spawned = server.send(
+        operator,
+        &ServerboundChatCommand {
+            command: Bounded("summon minecraft:pig 4 78 4 {CustomName:\"Bob\"}"),
+        },
+    );
+    spawned.extend(server.ticks(operator, 1));
+    let pig = mob_entities(&mut server).remove(0);
+    let id = pig.id.0 as i32;
+    assert_eq!(entry_indices(spawned, id), [[2, 9]], "the spawn bundle");
+
+    server
+        .world()
+        .entity_mut(pig.entity)
+        .insert((CustomName(Some(Text::text("Ann"))), Glowing(true)));
+    let changed = server.ticks(operator, 3);
+    assert_eq!(entry_indices(changed, id), [[0, 2]], "the change, once");
+
+    let (watcher, mut later) = server.join(WATCHER, "watcher");
+    later.extend(server.ticks(watcher, 5));
+    assert_eq!(
+        entry_indices(later, id),
+        [[0, 2, 9]],
+        "the spawn bundle of the later viewer"
+    );
+    assert!(
+        mob_entities(&mut server)[0].body.velocity.y < -0.1,
+        "the pig still falls"
+    );
+}
+
+fn entry_indices(payloads: Vec<PacketPayload>, id: i32) -> Vec<Vec<u8>> {
+    let mut indices = Vec::new();
+    PacketViewer::new().receive(payloads, |packet| {
+        if let ClientboundGamePacket::ClientboundSetEntityData(data) = packet
+            && data.entity_id.0 == id
+        {
+            indices.push(data.metadata.0.iter().map(|entry| entry.index).collect());
+        }
+    });
+    indices
 }
 
 fn translated(message: &Text<Named>) -> (String, Vec<String>) {

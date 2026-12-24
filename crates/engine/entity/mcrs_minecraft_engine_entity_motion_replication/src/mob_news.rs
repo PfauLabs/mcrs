@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_mob_effect::ActiveEffects;
-use mcrs_minecraft_replication::MobSignal;
+use mcrs_minecraft_replication::{MobSignal, ReportedEntry};
 use mcrs_minecraft_swing::SwingModifiers;
 
 use crate::subject::Subject;
@@ -23,9 +23,15 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct MobNews {
-    pub(crate) spawned: Vec<Entity>,
+    pub(crate) spawned: Vec<Newborn>,
     pub(crate) strikes: Vec<Strike>,
     pub(crate) swings: Vec<Swing>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Newborn {
+    pub(crate) entity: Entity,
+    pub(crate) entries: Vec<ReportedEntry>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -72,8 +78,10 @@ pub(crate) fn take_mob_news(
     mut news: ResMut<MobNews>,
 ) {
     let news = &mut *news;
-    news.spawned
-        .extend(spawned.read().map(|spawned| spawned.entity));
+    news.spawned.extend(spawned.read().map(|spawned| Newborn {
+        entity: spawned.entity,
+        entries: Vec::new(),
+    }));
     for struck in damaged.read() {
         let Ok((id, state)) = targets.get(struck.target) else {
             continue;
