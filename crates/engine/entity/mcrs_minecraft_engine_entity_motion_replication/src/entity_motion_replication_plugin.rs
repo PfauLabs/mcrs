@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedPostUpdate;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -17,6 +18,7 @@ use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
+use mcrs_minecraft_engine_shared::PlayerTiles;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_replication::SpawnLook;
@@ -35,6 +37,10 @@ use crate::network_ids::forget_network_id;
 use crate::network_ids::remember_network_id;
 use crate::publish_entity_data::{
     ids_assigned, publish_entity_data, read_entry_components, read_spawn_entries,
+};
+use crate::publish_equipment::{
+    EquipmentChanges, equipment_changed, note_arrival, note_equipment, note_removal,
+    publish_equipment,
 };
 use crate::publish_mob_attributes::publish_mob_attributes;
 use crate::publish_motion::has_motion_work;
@@ -57,6 +63,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<Assigned>();
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
+        app.init_resource::<EquipmentChanges>();
         app.init_resource::<MobNews>();
         app.init_resource::<NetworkIds>();
         app.add_message::<MobSpawned>();
@@ -69,6 +76,15 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.add_observer(depart);
         app.add_observer(remember_network_id);
         app.add_observer(forget_network_id);
+        app.add_observer(note_equipment);
+        app.add_observer(note_removal);
+        app.add_observer(note_arrival);
+        app.add_systems(
+            FixedPostUpdate,
+            publish_equipment
+                .run_if(equipment_changed)
+                .after(PlayerTiles),
+        );
         app.configure_sets(
             FixedUpdate,
             MotionPublish.in_set(TickSet::Project).after(MobPublish),

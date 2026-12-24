@@ -1,6 +1,7 @@
 mod delivery;
 mod delta_base;
 mod entity_codec;
+mod equipment_ledger;
 mod hold_set;
 mod list_packets;
 mod mob_bundle;

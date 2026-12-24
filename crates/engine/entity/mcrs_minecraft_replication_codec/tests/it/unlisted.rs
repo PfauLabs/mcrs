@@ -24,7 +24,7 @@ struct InfoEvent {
     listed: Option<bool>,
 }
 
-fn spawn_event(raw: u64, username: &str, x: f64) -> SubjectEvent<ReplicationData> {
+pub(crate) fn spawn_event(raw: u64, username: &str, x: f64) -> SubjectEvent<ReplicationData> {
     spawn_listed_as(raw, username, x, Listing::Listed)
 }
 
@@ -63,7 +63,11 @@ fn data_event(raw: u64, data: PlayerData) -> SubjectEvent<ReplicationData> {
     }
 }
 
-fn apply_events(codec: &mut EntityCodec, tick: u64, events: Vec<SubjectEvent<ReplicationData>>) {
+pub(crate) fn apply_events(
+    codec: &mut EntityCodec,
+    tick: u64,
+    events: Vec<SubjectEvent<ReplicationData>>,
+) {
     codec.apply(
         tick,
         &TileDelta {

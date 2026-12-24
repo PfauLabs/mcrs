@@ -35,5 +35,5 @@ pub use server_edit::{
     weather_packets,
 };
 pub use spawn_position::{SavedSpawn, SpawnOverride};
-pub use tile_events::TileEvents;
+pub use tile_events::{PlayerTiles, TileEvents};
 pub use wall_clock_start::WallClockStart;

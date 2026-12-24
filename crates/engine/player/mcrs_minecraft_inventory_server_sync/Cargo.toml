@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_inventory_server_sync"
-description = "The sync of the open menus of a player into the inventory packets of the server"
+description = "The sync of the open menus of a player into the inventory packets of the server, and of its worn and held stacks into its equipment"
 version.workspace = true
 edition.workspace = true
 
@@ -21,6 +21,8 @@ mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_item_commit.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_inventory_client_view.workspace = true
 mcrs_minecraft_inventory_menu = { workspace = true, features = ["bevy"] }

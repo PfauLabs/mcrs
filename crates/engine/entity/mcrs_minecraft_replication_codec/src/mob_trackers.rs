@@ -139,12 +139,10 @@ impl MobTrackers {
         viewer: ViewerId,
         subject: EntityId,
         tick: u64,
-        delimiter: &Bytes,
         holds: &mut HoldSet,
-        chunks: &mut Vec<Bytes>,
-    ) -> Result<()> {
+    ) -> Result<Option<[Bytes; 2]>> {
         let Some(mob) = self.mobs.get_mut(&subject) else {
-            return Ok(());
+            return Ok(None);
         };
         if holds.holders(subject).is_empty() {
             if mob.tracker.is_stale(tick) {
@@ -156,12 +154,11 @@ impl MobTrackers {
         let id = wire_id(subject);
         let add = record(&mob.tracker.add_entity(id, mob.uuid, mob.spawn_data))?;
         let extras = mob.tracker.spawn_extras(id, &mob.looks, &mob.attributes)?;
-        chunks.extend([delimiter.clone(), add, extras, delimiter.clone()]);
         holds.insert(viewer, subject);
         if let Some(missed) = self.missed.get_mut(&viewer) {
             missed.remove(&subject);
         }
-        Ok(())
+        Ok(Some([add, extras]))
     }
 
     pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) -> bool {
@@ -313,12 +310,10 @@ mod tests {
         }
 
         fn gain(&mut self, viewer: ViewerId, tick: u64) -> Vec<Bytes> {
-            let mut chunks = Vec::new();
             let delimiter = Bytes::new();
-            self.mobs
-                .gain(viewer, MOB, tick, &delimiter, &mut self.holds, &mut chunks)
-                .unwrap();
-            chunks
+            let gained = self.mobs.gain(viewer, MOB, tick, &mut self.holds);
+            let [add, extras] = gained.unwrap().unwrap();
+            vec![delimiter.clone(), add, extras, delimiter]
         }
 
         fn tick(&mut self, tick: u64) -> BTreeMap<ViewerId, Vec<Bytes>> {

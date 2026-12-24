@@ -5,6 +5,9 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_entity_visual::Equipment;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -16,9 +19,11 @@ use mcrs_voxel::BlockPos;
 
 use crate::server::click::joined;
 use crate::server::click::sent;
+use crate::server::fixture::DIRT;
 use crate::server::fixture::STONE;
 use crate::server::fixture::app;
 use crate::server::fixture::dropped;
+use crate::server::fixture::put;
 use crate::server::fixture::stacks;
 
 fn act(world: &mut World, player: Entity, action: PlayerAction) {
@@ -126,4 +131,48 @@ fn pld_dth_003_a_client_that_is_not_loaded_drops_and_swaps_nothing() {
         assert_eq!(dropped(world), [], "{action:?}");
         assert_eq!(sent(world), Vec::<String>::new(), "{action:?}");
     }
+}
+
+#[test]
+fn pld_eqp_002_a_player_wears_its_selected_slot_its_off_hand_and_its_armour() {
+    let mut app = app();
+    let world = app.world_mut();
+    let player = joined(world);
+    let worn = |world: &World| -> Vec<(EquipmentSlot, Kind, u8)> {
+        let equipment = world.get::<Equipment>(player);
+        EquipmentSlot::ALL
+            .into_iter()
+            .filter_map(|slot| {
+                let stack = equipment?.get(slot)?;
+                Some((slot, stack.kind, stack.count.get()))
+            })
+            .collect()
+    };
+    world.run_schedule(FixedUpdate);
+    assert_eq!(worn(world), [(EquipmentSlot::MainHand, STONE, 5)]);
+
+    for (index, count) in [(1, 2), (36, 3), (37, 4), (38, 5), (39, 6), (40, 7)] {
+        put(world, player, index, DIRT, count);
+    }
+    world.entity_mut(player).insert(Selected(1));
+    world.run_schedule(FixedUpdate);
+    let expected = [
+        (EquipmentSlot::MainHand, DIRT, 2),
+        (EquipmentSlot::OffHand, DIRT, 7),
+        (EquipmentSlot::Feet, DIRT, 3),
+        (EquipmentSlot::Legs, DIRT, 4),
+        (EquipmentSlot::Chest, DIRT, 5),
+        (EquipmentSlot::Head, DIRT, 6),
+    ];
+    assert_eq!(worn(world), expected);
+
+    let before = world.entity(player).get_change_ticks::<Equipment>();
+    put(world, player, 0, DIRT, 1);
+    world.run_schedule(FixedUpdate);
+    let after = world.entity(player).get_change_ticks::<Equipment>();
+    assert_eq!(
+        after.map(|ticks| ticks.changed),
+        before.map(|ticks| ticks.changed),
+        "a hotbar slot that is not selected changes nothing"
+    );
 }

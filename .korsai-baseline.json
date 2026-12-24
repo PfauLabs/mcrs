@@ -1628,11 +1628,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity_visual::equipment::Equipment::get",
-      "fingerprint": "091e36d422f5c7c3"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_entity_visual::head_turn::HEAD_TURN_TICKS",
       "fingerprint": "a1911907c70013d4"
     },

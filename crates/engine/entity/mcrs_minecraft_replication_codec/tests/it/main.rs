@@ -1,1 +1,2 @@
+mod equipment;
 mod unlisted;

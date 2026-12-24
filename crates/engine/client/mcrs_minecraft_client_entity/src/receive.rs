@@ -259,13 +259,15 @@ fn on_set_equipment(
     entities: Res<NetworkEntities>,
     table: Option<Res<ItemTable>>,
     registries: Option<Res<CurrentRegistries>>,
-    mut equipment: Query<&mut Equipment>,
+    equipment: Query<&Equipment>,
+    mut commands: Commands,
 ) {
     if let Some(packet) = event.packet()
         && let (Some(table), Some(registries)) = (table, registries)
         && let Some(entity) = entities.get(packet.entity_id.0)
-        && let Ok(mut equipment) = equipment.get_mut(entity)
+        && let Ok(equipment) = equipment.get(entity)
     {
+        let mut equipment = equipment.clone();
         let names = RegistryNames::new(&registries, &table);
         for (slot, stack) in packet.slots {
             let held = stack.read(&names).unwrap_or_else(|error| {
@@ -274,6 +276,7 @@ fn on_set_equipment(
             });
             equipment.set(slot, held);
         }
+        commands.entity(entity).try_insert(equipment);
     }
 }
 

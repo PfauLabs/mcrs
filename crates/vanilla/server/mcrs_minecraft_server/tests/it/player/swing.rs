@@ -64,7 +64,7 @@ struct ObservedSwing {
     duration: i32,
 }
 
-fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
+pub(crate) fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
     install_item_table(app.world_mut(), test_item_table()).unwrap();
     app.insert_resource(CommandLimits(Limits::default()));
@@ -88,7 +88,7 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     server
 }
 
-fn step_and_collect(
+pub(crate) fn step_and_collect(
     server: &mut PlayServer,
     anchors: &[Entity],
     ticks: usize,
@@ -170,14 +170,14 @@ fn confirm_move(server: &mut PlayServer, anchor: Entity, dim: Entity, to: DVec3)
     }
 }
 
-struct JoinedPair {
-    alice: Entity,
-    bob: Entity,
-    alice_entity: Entity,
+pub(crate) struct JoinedPair {
+    pub(crate) alice: Entity,
+    pub(crate) bob: Entity,
+    pub(crate) alice_entity: Entity,
     bob_entity: Entity,
 }
 
-fn join_pair(server: &mut PlayServer) -> JoinedPair {
+pub(crate) fn join_pair(server: &mut PlayServer) -> JoinedPair {
     let (alice, _) = server.join(ALICE, "Alice");
     let (bob, _) = server.join(BOB, "Bob");
     let _ = server.ticks_all(5);
@@ -250,7 +250,7 @@ fn swg_loaded_client_punch_fallback_and_main_arm_invariance() {
     );
 }
 
-fn saved_stack(table: &ItemTable, saved: &str) -> ItemStack {
+pub(crate) fn saved_stack(table: &ItemTable, saved: &str) -> ItemStack {
     let saved = parse_compound(saved).unwrap();
     let names = RegistryNames::new(test_registries(), table);
     ItemStack::normalize(read_saved(&saved, &names).unwrap(), table)

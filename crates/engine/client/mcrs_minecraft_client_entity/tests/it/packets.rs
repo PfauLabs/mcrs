@@ -7,17 +7,24 @@ use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
     ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRotateHead,
-    ClientboundSetPassengers, ClientboundSwingAnimation, ClientboundTeleportEntity,
-    ClientboundTickingState, ClientboundTickingStep, PositionPath, VecDelta,
+    ClientboundSetEquipment, ClientboundSetPassengers, ClientboundSwingAnimation,
+    ClientboundTeleportEntity, ClientboundTickingState, ClientboundTickingStep, PositionPath,
+    VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
 
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData, TickRun};
+use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, SyncedData, TickRun};
 use mcrs_minecraft_entity_visual_frame::FrameValues;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_server_ticking::ServerTicking;
+use mcrs_minecraft_wire::Decode;
 
 use crate::{Client, add_entity};
 
@@ -389,4 +396,35 @@ fn each_mob_type_of_the_server_turns_its_body_after_its_head() {
         );
         assert!(frame.eye_position.y > 64.0, "{kind:?} has an eye height");
     }
+}
+
+#[test]
+fn cents_equip_001_a_slot_that_a_packet_does_not_hold_keeps_its_stack() {
+    let mut client = pig_at(0.0);
+    client
+        .app
+        .insert_resource(CurrentRegistries::new(test_registries().clone()))
+        .insert_resource(test_item_table());
+    let slots = |slots| ClientboundSetEquipment {
+        entity_id: VarInt(PIG),
+        slots,
+    };
+    let stack = |item: u8| WireStack::decode(&mut &[1, item, 0, 0][..]).unwrap();
+    client.raise(slots(vec![
+        (EquipmentSlot::Head, stack(5)),
+        (EquipmentSlot::Saddle, stack(6)),
+    ]));
+    client.raise(slots(vec![
+        (EquipmentSlot::Head, WireStack::EMPTY),
+        (EquipmentSlot::Chest, stack(7)),
+    ]));
+    client.deliver();
+
+    let world = client.app.world();
+    let pig = world.resource::<NetworkEntities>().get(PIG).unwrap();
+    let mut expected = Equipment::default();
+    for (slot, item) in [(EquipmentSlot::Saddle, 6), (EquipmentSlot::Chest, 7)] {
+        expected.set(slot, Some(ItemTemplate::new(Kind(item), Count::ONE)));
+    }
+    assert_eq!(world.get::<Equipment>(pig), Some(&expected));
 }

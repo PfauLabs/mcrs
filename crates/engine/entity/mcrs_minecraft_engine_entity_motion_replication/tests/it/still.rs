@@ -22,11 +22,15 @@ use mcrs_minecraft_text::IntoText;
 
 use crate::motion::app;
 
-fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
+pub(crate) fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
     let world = app.world_mut();
     world.run_schedule(FixedFirst);
     world.run_schedule(FixedUpdate);
-    let deltas = world.resource_mut::<TileEvents>().take();
+    taken(app)
+}
+
+pub(crate) fn taken(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
+    let deltas = app.world_mut().resource_mut::<TileEvents>().take();
     deltas
         .tiles
         .into_iter()
