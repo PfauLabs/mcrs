@@ -215,7 +215,7 @@
 1027: { state: works }
 1031: { state: wip }
 1032: { state: wip }
-1033: { state: wip, title: "Client: the Operator Items Tab option in the controls screen" }
+1033: { state: works }
 1034: { state: works }
 1035: { state: works }
 1036: { state: partial }
@@ -271,3 +271,4 @@
 1200: { state: works }
 1202: { state: wip, title: "Client terrain arenas grow to about 2 GB while the player stands still" }
 1461: { state: works, title: "Accept players forwarded by BungeeCord, next to Velocity" }
+1509: { state: works, title: "Command engine: plugin-supplied dynamic argument suggestions for ask_server nodes" }

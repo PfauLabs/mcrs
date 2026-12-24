@@ -2,7 +2,7 @@
 BEVY_ASSET_ROOT = { value = ".", relative = true }
 MCRS_WORKSPACE_ROOT = { value = ".", relative = true }
 MCRS_LINT_TICK_SCHEDULES = "TickDimensions,OutboundFlush,PreGamePass,ColumnLanding"
-JEMALLOC_SYS_WITH_MALLOC_CONF = "background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0"
+JEMALLOC_SYS_WITH_MALLOC_CONF = "background_thread:true,dirty_decay_ms:2000,muzzy_decay_ms:0"
 
 [target.wasm32-unknown-unknown]
 rustflags = ['--cfg', 'getrandom_backend="wasm_js"', '--cfg', 'web_sys_unstable_apis', '-Zcodegen-backend=llvm']

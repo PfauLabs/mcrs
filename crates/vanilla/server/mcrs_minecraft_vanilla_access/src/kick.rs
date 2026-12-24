@@ -1,57 +1,66 @@
-use bevy_ecs::prelude::{In, Local};
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument_vanilla::{EntityArgument, MessageArgument};
+use bevy_app::App;
+use bevy_ecs::prelude::Local;
+use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command_argument_vanilla::{
+    EntityArgument, MessageArgument, MessageText, Selector,
+};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_bus::{DisconnectCause, disconnect};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select_players,
+    DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, message_content, select_players,
 };
 
-#[derive(Clone, Copy)]
-pub(crate) struct KickCommand {
-    targets: ArgumentHandle<EntityArgument>,
-    reason: ArgumentHandle<MessageArgument>,
+struct Removal<'a> {
+    targets: Selector<'a>,
+    reason: Option<MessageText<'a>>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, ()>,
-) -> Result<KickCommand, BuildError> {
-    let kick = registrar
-        .literal(NodeId::ROOT, "kick")
-        .requires(PermissionCheck::Require(CommandLevel::Admins))
-        .id()?;
-    let targets = registrar
-        .arg(kick, "targets", EntityArgument::PLAYERS)
-        .runs(())
-        .in_any_world()
-        .id()?;
-    let reason = registrar
-        .arg(targets.node(), "reason", MessageArgument)
-        .runs(())
-        .in_any_world()
-        .id()?;
-    Ok(KickCommand { targets, reason })
+impl Input for Removal<'_> {
+    type At<'a> = Removal<'a>;
 }
 
-pub(crate) fn run(
-    In(call): In<Call<(), KickCommand>>,
+pub(crate) fn add(app: &mut App) {
+    app.add_command("kick", |kick| {
+        let mut kick = kick.requires(CommandLevel::Admins);
+        let mut targets = kick
+            .arg("targets", EntityArgument::PLAYERS)
+            .in_any_world()
+            .runs_with(run, |(targets,), _| Removal {
+                targets,
+                reason: None,
+            });
+        targets
+            .arg("reason", MessageArgument)
+            .in_any_world()
+            .runs_with(run, |(targets, reason), _| Removal {
+                targets,
+                reason: Some(reason),
+            });
+    });
+}
+
+fn run(
+    call: Call<Removal>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
-    let command = call.command;
-    let reason = match context.opt(&call.invocation, command.reason)? {
-        Some(message) => message_content(&context, &call.invocation, message, &mut found)?,
+    let Removal {
+        targets: selector,
+        reason,
+    } = call.input;
+    let invocation = call.invocation;
+    let reason = match reason {
+        Some(message) => message_content(&context, invocation, message, &mut found)?,
         None => Text::translate("multiplayer.disconnect.kicked", vec![]),
     };
     found.with(|targets| {
         select_players(
             &context,
-            &call.invocation,
-            command.targets,
+            &invocation.source,
+            &selector,
             DeadPlayers::Select,
             targets,
         )?;
@@ -63,7 +72,7 @@ pub(crate) fn run(
                 reason.clone(),
             ));
             output.success(
-                &call.invocation,
+                invocation,
                 Text::translate(
                     "commands.kick.success",
                     vec![target.display_name(), reason.clone()],

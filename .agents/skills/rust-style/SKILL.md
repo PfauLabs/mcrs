@@ -27,6 +27,8 @@ except where this file or `AGENTS.md` says otherwise. `AGENTS.md` wins on a conf
   `[workspace.dependencies]`, and `#![no_std]` with `alloc`, or a commit message that names the
   dependency that needs `std`. A crate under `crates/{base,wire,network,data,rules}` does not
   require Bevy. No automatic check confirms the Bevy rule or the `no_std` rule.
+- A hand-written source file does not end in `_keys.rs`. `mcrs_minecraft_keys_generator` owns these
+  files and deletes the ones that it does not write.
 - A system function is never `pub` only so that another crate can order against it. Export a
   `SystemSet` and put the system in it. A public system is a promise that a caller can add it
   without the plugin, with every resource and message it reads.

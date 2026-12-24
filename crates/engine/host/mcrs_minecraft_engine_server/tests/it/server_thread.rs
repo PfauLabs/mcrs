@@ -33,7 +33,7 @@ fn server_app(world: PathBuf) -> Result<App, &'static str> {
         },
         ServerNetworkPlugin {
             announce_on_lan: false,
-            ..Default::default()
+            ..ServerNetworkPlugin::embedded()
         },
     ));
     app.insert_resource(Weather {

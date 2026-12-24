@@ -3,6 +3,7 @@ mod controls_screen;
 mod mouse_settings_screen;
 mod option_screen;
 mod option_sub_screen;
+mod option_toggle;
 mod options_plugin;
 mod options_screen;
 mod video_settings_screen;

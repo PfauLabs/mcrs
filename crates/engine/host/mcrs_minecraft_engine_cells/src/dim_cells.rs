@@ -49,6 +49,7 @@ use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
+use mcrs_minecraft_profile_key::ServicesKeys;
 
 pub struct DimCellsPlugin;
 
@@ -902,6 +903,7 @@ struct Globals {
     tick_state: Option<TickState>,
     registries: Option<Versioned<RegistrySnapshot>>,
     dimensions: Option<RunningDimensions>,
+    services_keys: Option<ServicesKeys>,
     measure: Measure,
 }
 
@@ -936,6 +938,7 @@ impl Globals {
             tick_state: changed(host),
             registries: changed(host),
             dimensions: changed(host),
+            services_keys: changed(host),
             measure: host
                 .get_resource::<DimensionStats>()
                 .map_or(Measure::Nothing, DimensionStats::measure),
@@ -977,6 +980,7 @@ impl Globals {
             tick_timing,
             registries: self.registries.clone(),
             dimensions: self.dimensions.clone(),
+            services_keys: self.services_keys.clone(),
             players,
             control,
             serverbound,
@@ -1049,10 +1053,14 @@ pub fn tick_dimensions(world: &mut World) {
     let mut players: FxHashMap<CellId, Vec<RosterRow>> = world
         .get_resource::<PlayerRoster>()
         .map(|roster| {
+            let has_commands = |cell: &CellId| split.get(cell).is_some_and(|input| input.commands);
+            let waits = |cell: &CellId| !has_commands(cell);
             split
-                .iter()
-                .filter(|(_, input)| input.commands)
-                .map(|(&cell, _)| (cell, roster.others(cell)))
+                .keys()
+                .copied()
+                .filter(has_commands)
+                .chain(roster.wanted_by().filter(waits))
+                .map(|cell| (cell, roster.others(cell)))
                 .collect()
         })
         .unwrap_or_default();

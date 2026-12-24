@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
+use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::dimension_stats::{DimensionSample, Measure, take_sample};
@@ -24,8 +25,8 @@ use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
-    ClientOutput, CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin, RosterRow,
-    ShutdownRequest, ToDim,
+    ClientOutput, CommandHandoff, CommandWaits, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin,
+    RosterRow, ShutdownRequest, ToDim,
 };
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
@@ -72,6 +73,7 @@ pub struct DimInput {
     pub(crate) tick_timing: Option<TickTiming>,
     pub(crate) registries: Option<Versioned<RegistrySnapshot>>,
     pub(crate) dimensions: Option<RunningDimensions>,
+    pub(crate) services_keys: Option<ServicesKeys>,
     pub(crate) players: Option<Vec<RosterRow>>,
     pub(crate) control: Vec<ToDim>,
     pub(crate) serverbound: Vec<InboundPlayerPacket>,
@@ -89,6 +91,7 @@ pub struct DimOutput {
     pub(crate) departures: Vec<Departure>,
     pub(crate) prepared: Vec<JoinPrepared>,
     pub(crate) wants_entity_ids: bool,
+    pub(crate) wants_players: bool,
     pub(crate) roster: Vec<RosterRow>,
     pub(crate) clock_edits: Vec<EditClock>,
     pub(crate) whitelist_edits: Vec<EditWhitelist>,
@@ -170,6 +173,9 @@ fn is_idle(world: &mut World) -> bool {
         && world
             .get_resource::<PlayerSaveQueue>()
             .is_none_or(PlayerSaveQueue::is_idle)
+        && world
+            .get_resource::<CommandWaits>()
+            .is_none_or(CommandWaits::is_idle)
         && !holds_busy_entity(world)
 }
 
@@ -247,6 +253,9 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(dimensions) = input.dimensions {
         world.insert_resource(dimensions);
     }
+    if let Some(services_keys) = input.services_keys {
+        world.insert_resource(services_keys);
+    }
     if let Some(foreign) = world.get_resource_mut::<ForeignPlayers>() {
         foreign
             .map_unchanged(|foreign| &mut foreign.0)
@@ -302,6 +311,9 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     output.wants_entity_ids = world
         .get_resource::<CellEntityIds>()
         .is_some_and(CellEntityIds::wants_range);
+    output.wants_players = world
+        .get_resource::<CommandWaits>()
+        .is_some_and(CommandWaits::is_ready);
     if let Some(mut own) = world.get_resource_mut::<OwnPlayers>() {
         output.roster = std::mem::take(&mut own.0);
         let departures = &output.departures;
@@ -450,6 +462,7 @@ pub(crate) mod tests {
             tick_timing: None,
             registries: None,
             dimensions: None,
+            services_keys: None,
             players: None,
             control: Vec::new(),
             serverbound: Vec::new(),

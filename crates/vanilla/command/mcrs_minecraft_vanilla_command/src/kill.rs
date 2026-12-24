@@ -1,21 +1,18 @@
 use crate::damage::HitMob;
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector};
 use mcrs_minecraft_command_context::CommandResult;
-use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_damage::{DamageSource, Hit};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_vanilla_command_set::EntityView;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, SelfSource, targets_or_self,
+    DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNodesExt,
+    targets_or_self,
 };
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use crate::damage::damage_type_id;
 
@@ -40,28 +37,29 @@ pub(crate) fn apply(worlds: &mut Worlds, RemoveEntity { target }: RemoveEntity) 
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct KillCommand {
-    targets: ArgumentHandle<EntityArgument>,
+#[derive(Default)]
+struct Victims<'a> {
+    targets: Option<Selector<'a>>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, ()>,
-) -> Result<KillCommand, BuildError> {
-    let kill = registrar
-        .literal(NodeId::ROOT, "kill")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .runs(())
-        .id()?;
-    let targets = registrar
-        .arg(kill, "targets", EntityArgument::ENTITIES)
-        .runs(())
-        .id()?;
-    Ok(KillCommand { targets })
+impl Input for Victims<'_> {
+    type At<'a> = Victims<'a>;
 }
 
-pub(crate) fn run(
-    In(call): In<Call<(), KillCommand>>,
+pub(crate) fn add(app: &mut App) {
+    app.add_command("kill", |kill| {
+        let mut kill = kill
+            .requires(CommandLevel::Gamemasters)
+            .runs_with(kill_victims, |(), _| Victims::default());
+        kill.arg("targets", EntityArgument::ENTITIES)
+            .runs_with(kill_victims, |(targets,), _| Victims {
+                targets: Some(targets),
+            });
+    });
+}
+
+fn kill_victims(
+    call: Call<Victims>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut hits: ResMut<EffectQueue<HitMob>>,
@@ -69,13 +67,14 @@ pub(crate) fn run(
     mut removals: ResMut<EffectQueue<RemoveEntity>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
+    let Victims { targets: selector } = call.input;
     let damage_type = damage_type_id(&context, rl!("minecraft:generic_kill"))?;
     let hit = Hit::new(f32::MAX, DamageSource::of(damage_type));
     found.with(|targets| {
         targets_or_self(
             &context,
-            &call.invocation,
-            call.command.targets,
+            &call.invocation.source,
+            selector.as_ref(),
             "argument.entity.notfound.entity",
             SelfSource::Entity,
             DeadPlayers::Select,
@@ -114,7 +113,7 @@ pub(crate) fn run(
             }
             _ => Text::translate_args("commands.kill.success.multiple", vec![count.into()]),
         };
-        output.success(&call.invocation, message, Feedback::SourceAndOperators);
+        output.success(call.invocation, message, Feedback::SourceAndOperators);
         Ok(count)
     })
 }

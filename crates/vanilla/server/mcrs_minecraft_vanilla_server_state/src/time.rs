@@ -1,200 +1,156 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument::ResourceArgument;
-use mcrs_minecraft_command_argument::{TimeArgument, TimeMarkerArgument, TimelineArgument};
+use mcrs_minecraft_command::{CommandLevel, identifier_matches};
+use mcrs_minecraft_command_argument::{ResourceArgument, ResourceLocationArgument, TimeArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
+    Ask, Call, CommandOutput, EffectQueue, Feedback, Input, Optional,
 };
 use mcrs_minecraft_command_registry::DimensionClock;
 use mcrs_minecraft_engine_bus::{EditClock, GameTime};
 use mcrs_minecraft_environment::{ClockEdit, ClockTime, ClockTimeMarker, WorldClocks};
-use mcrs_minecraft_environment_key::registry_keys::{WORLD_CLOCK, WorldClock};
+use mcrs_minecraft_environment_key::registry_keys::{TIMELINE, WORLD_CLOCK, WorldClock};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Text, TranslateArg};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNode, VanillaNodesExt};
 
-const MIN_RATE: f32 = 1.0e-5;
-const MAX_RATE: f32 = 1000.0;
+const SET_TIME: TimeArgument = TimeArgument {
+    min: 0,
+    max: i32::MAX,
+};
+const ADD_TIME: TimeArgument = TimeArgument {
+    min: i32::MIN,
+    max: i32::MAX,
+};
+const RATE: FloatArgument = FloatArgument {
+    min: 1.0e-5,
+    max: 1000.0,
+};
+const CLOCK: ResourceArgument = ResourceArgument {
+    registry: WORLD_CLOCK.location(),
+};
+const TIMELINE_NAME: ResourceArgument = ResourceArgument {
+    registry: TIMELINE.location(),
+};
 const WRAP: i64 = i32::MAX as i64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Clock {
-    Default,
-    Of,
+struct ClockChange<'a> {
+    clock: Option<ResourceLocation<'a>>,
+    change: Change<'a>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Action {
-    Set,
-    SetMarker,
-    Add,
+enum Change<'a> {
+    Set(i32),
+    SetMarker(ResourceLocation<'a>),
+    Add(i32),
     Pause,
     Resume,
-    Rate,
-    QueryTime,
-    QueryTimeline,
-    QueryRepetition,
+    Rate(f32),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Clock(Clock, Action),
-    GameTime,
+impl Input for ClockChange<'_> {
+    type At<'a> = ClockChange<'a>;
 }
 
-#[derive(Clone, Copy)]
-struct Subtree {
-    set: ArgumentHandle<TimeArgument>,
-    marker: ArgumentHandle<TimeMarkerArgument>,
-    add: ArgumentHandle<TimeArgument>,
-    rate: ArgumentHandle<FloatArgument>,
-    timeline: ArgumentHandle<TimelineArgument>,
+struct ClockQuery<'a> {
+    clock: Option<ResourceLocation<'a>>,
+    query: Queried<'a>,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct TimeCommand {
-    clock: ArgumentHandle<ResourceArgument>,
-    default: Subtree,
-    of: Subtree,
+enum Queried<'a> {
+    Time,
+    Timeline(ResourceLocation<'a>),
+    Repetition(ResourceLocation<'a>),
 }
 
-fn subtree(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-    parent: NodeId,
-    which: Clock,
-    clock: Option<NodeId>,
-) -> Result<Subtree, BuildError> {
-    let runs = |action| Branch::Clock(which, action);
-    let set = registrar.literal(parent, "set").id()?;
-    let set_time = registrar
-        .arg(
-            set,
-            "time",
-            TimeArgument {
-                min: 0,
-                max: i32::MAX,
-            },
-        )
-        .runs(runs(Action::Set))
-        .id()?;
-    let marker = registrar
-        .arg(set, "timemarker", TimeMarkerArgument { clock })
-        .runs(runs(Action::SetMarker))
-        .id()?;
-    let add = registrar.literal(parent, "add").id()?;
-    let add = registrar
-        .arg(
-            add,
-            "time",
-            TimeArgument {
-                min: i32::MIN,
-                max: i32::MAX,
-            },
-        )
-        .runs(runs(Action::Add))
-        .id()?;
-    let _ = registrar
-        .literal(parent, "pause")
-        .runs(runs(Action::Pause))
-        .id()?;
-    let _ = registrar
-        .literal(parent, "resume")
-        .runs(runs(Action::Resume))
-        .id()?;
-    let rate = registrar.literal(parent, "rate").id()?;
-    let rate = registrar
-        .arg(
-            rate,
-            "rate",
-            FloatArgument {
-                min: MIN_RATE,
-                max: MAX_RATE,
-            },
-        )
-        .runs(runs(Action::Rate))
-        .id()?;
-    let query = registrar.literal(parent, "query").id()?;
-    let _ = registrar
-        .literal(query, "time")
-        .runs(runs(Action::QueryTime))
-        .id()?;
-    let timeline = registrar
-        .arg(query, "timeline", TimelineArgument { clock })
-        .runs(runs(Action::QueryTimeline))
-        .id()?;
-    let _ = registrar
-        .literal(timeline.node(), "repetition")
-        .runs(runs(Action::QueryRepetition))
-        .id()?;
-    Ok(Subtree {
-        set: set_time,
-        marker,
-        add,
-        rate,
-        timeline,
-    })
+impl Input for ClockQuery<'_> {
+    type At<'a> = ClockQuery<'a>;
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<TimeCommand, BuildError> {
-    let time = registrar
-        .literal(NodeId::ROOT, "time")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let default = subtree(registrar, time, Clock::Default, None)?;
-    let of = registrar.literal(time, "of").id()?;
-    let clock = registrar
-        .arg(
-            of,
-            "clock",
-            ResourceArgument {
-                registry: WORLD_CLOCK.location(),
-            },
-        )
-        .id()?;
-    let of = subtree(registrar, clock.node(), Clock::Of, Some(clock.node()))?;
-    let query = registrar.literal(time, "query").id()?;
-    let _ = registrar
-        .literal(query, "gametime")
-        .runs(Branch::GameTime)
-        .in_any_world()
-        .id()?;
-    Ok(TimeCommand { clock, default, of })
+pub(crate) fn add(app: &mut App) {
+    app.add_command("time", |time| {
+        let mut time = time.requires(CommandLevel::Gamemasters);
+        clock_tree(time.here().absent::<ResourceArgument>());
+        clock_tree(time.literal("of").arg("clock", CLOCK).optional());
+        time.literal("query")
+            .literal("gametime")
+            .in_any_world()
+            .runs(game_time);
+    });
+}
+
+fn clock_tree(mut root: VanillaNode<(Optional<ResourceArgument>,)>) {
+    let mut set = root.literal("set");
+    set.arg("time", SET_TIME)
+        .runs_with(change_clock, |(clock, ticks), _| ClockChange {
+            clock,
+            change: Change::Set(ticks),
+        });
+    set.arg("timemarker", ResourceLocationArgument)
+        .suggests_with(markers, |(clock,), _| clock)
+        .runs_with(change_clock, |(clock, marker), _| ClockChange {
+            clock,
+            change: Change::SetMarker(marker),
+        });
+    root.literal("add")
+        .arg("time", ADD_TIME)
+        .runs_with(change_clock, |(clock, ticks), _| ClockChange {
+            clock,
+            change: Change::Add(ticks),
+        });
+    root.literal("pause")
+        .runs_with(change_clock, |(clock,), _| ClockChange {
+            clock,
+            change: Change::Pause,
+        });
+    root.literal("resume")
+        .runs_with(change_clock, |(clock,), _| ClockChange {
+            clock,
+            change: Change::Resume,
+        });
+    root.literal("rate")
+        .arg("rate", RATE)
+        .runs_with(change_clock, |(clock, rate), _| ClockChange {
+            clock,
+            change: Change::Rate(rate),
+        });
+    let mut query = root.literal("query");
+    query
+        .literal("time")
+        .runs_with(query_clock, |(clock,), _| ClockQuery {
+            clock,
+            query: Queried::Time,
+        });
+    query
+        .arg("timeline", TIMELINE_NAME)
+        .suggests_with(timelines, |(clock,), _| clock)
+        .runs_with(query_clock, |(clock, timeline), _| ClockQuery {
+            clock,
+            query: Queried::Timeline(timeline),
+        })
+        .literal("repetition")
+        .runs_with(query_clock, |(clock, timeline), _| ClockQuery {
+            clock,
+            query: Queried::Repetition(timeline),
+        });
+}
+
+fn markers(mut ask: Ask<Option<ResourceLocation>>, context: VanillaContext) {
+    let registries = context.lookup().registry_lookup();
+    let markers = registries.suggested_time_markers(ask.input);
+    ask.matching(identifier_matches).suggest_all(markers);
+}
+
+fn timelines(mut ask: Ask<Option<ResourceLocation>>, context: VanillaContext) {
+    let registries = context.lookup().registry_lookup();
+    let timelines = registries.timelines_of_clock(ask.input);
+    ask.matching(identifier_matches).suggest_all(timelines);
 }
 
 fn wrapped(value: i64) -> i32 {
     i32::try_from(value % WRAP).unwrap_or_default()
-}
-
-type MessageArg = TranslateArg;
-
-struct Outcome {
-    edit: Option<ClockEdit>,
-    message: Text,
-    result: i32,
-}
-
-impl Outcome {
-    fn change(edit: ClockEdit, message: Text, result: i32) -> Self {
-        Self {
-            edit: Some(edit),
-            message,
-            result,
-        }
-    }
-
-    fn query(message: Text, result: i32) -> Self {
-        Self {
-            edit: None,
-            message,
-            result,
-        }
-    }
 }
 
 fn time_marker(
@@ -219,251 +175,212 @@ fn time_marker(
         })
 }
 
-struct ClockCall<'c, 'w, 's> {
-    call: &'c Call<Branch, TimeCommand>,
+struct Clock<'c, 'w, 's> {
     context: &'c VanillaContext<'w, 's>,
-    subtree: &'c Subtree,
-    clock: Id<WorldClock>,
+    id: Id<WorldClock>,
+    state: ClockTime,
 }
 
-impl ClockCall<'_, '_, '_> {
-    fn name(&self) -> MessageArg {
+struct Changed {
+    edit: ClockEdit,
+    message: Text,
+    result: i32,
+}
+
+impl Clock<'_, '_, '_> {
+    fn name(&self) -> TranslateArg {
         self.context
             .lookup()
             .registry_lookup()
-            .clock_name(self.clock)
+            .clock_name(self.id)
             .map(ToString::to_string)
             .unwrap_or_default()
             .into()
     }
 
-    fn act(&self, action: Action, state: ClockTime) -> Result<Outcome, CommandFailure> {
-        match action {
-            Action::Set => self.set(state.total_ticks),
-            Action::SetMarker => self.set_marker(state.total_ticks),
-            Action::Add => self.add(state),
-            Action::Pause | Action::Resume => self.pause_or_resume(action, state),
-            Action::Rate => self.rate(state),
-            Action::QueryTime => Ok(Outcome::query(
-                Text::translate_args(
-                    "commands.time.query.absolute",
-                    vec![self.name(), state.total_ticks.into()],
-                ),
-                wrapped(state.total_ticks),
-            )),
-            Action::QueryTimeline | Action::QueryRepetition => {
-                self.query_timeline(action, state.total_ticks)
+    fn args(&self, value: Option<TranslateArg>) -> Vec<TranslateArg> {
+        [self.name()].into_iter().chain(value).collect()
+    }
+
+    fn change(&self, change: Change) -> Result<Changed, CommandFailure> {
+        let changed = |edit, key, value: Option<TranslateArg>, result| Changed {
+            edit,
+            message: Text::translate_args(key, self.args(value)),
+            result,
+        };
+        let refused = |key, value: Option<TranslateArg>| {
+            Err(CommandFailure::translate(key, self.args(value)))
+        };
+        let total = self.state.total_ticks;
+        Ok(match change {
+            Change::Set(ticks) if total == i64::from(ticks) => {
+                return refused("commands.time.set.already_at_time", Some(ticks.into()));
             }
-        }
-    }
-
-    fn set(&self, total: i64) -> Result<Outcome, CommandFailure> {
-        let ticks = self.context.arg(&self.call.invocation, self.subtree.set)?;
-        if total == i64::from(ticks) {
-            return Err(CommandFailure::translate(
-                "commands.time.set.already_at_time",
-                vec![self.name(), ticks.into()],
-            ));
-        }
-        Ok(Outcome::change(
-            ClockEdit::SetTotalTicks(i64::from(ticks)),
-            Text::translate_args(
+            Change::Set(ticks) => changed(
+                ClockEdit::SetTotalTicks(i64::from(ticks)),
                 "commands.time.set.absolute",
-                vec![self.name(), ticks.into()],
+                Some(ticks.into()),
+                ticks,
             ),
-            ticks,
-        ))
-    }
-
-    fn add(&self, state: ClockTime) -> Result<Outcome, CommandFailure> {
-        let ticks = self.context.arg(&self.call.invocation, self.subtree.add)?;
-        let mut next = state;
-        next.apply(ClockEdit::AddTicks(ticks));
-        Ok(Outcome::change(
-            ClockEdit::AddTicks(ticks),
-            Text::translate_args(
-                "commands.time.set.absolute",
-                vec![self.name(), next.total_ticks.into()],
+            Change::SetMarker(id) => {
+                let Some(marker) = time_marker(self.context, self.id, id) else {
+                    return Err(CommandFailure::translate(
+                        "commands.time.no_time_marker_found",
+                        vec![id.to_string().into(), self.name()],
+                    ));
+                };
+                let id = Some(id.to_string().into());
+                if marker.occurs_at(total) {
+                    return refused("commands.time.set.already_at_time_marker", id);
+                }
+                let next = marker.next_after(total);
+                changed(
+                    ClockEdit::SetTotalTicks(next),
+                    "commands.time.set.time_marker",
+                    id,
+                    wrapped(next),
+                )
+            }
+            Change::Add(ticks) => {
+                let edit = ClockEdit::AddTicks(ticks);
+                let mut next = self.state;
+                next.apply(edit);
+                let next = next.total_ticks;
+                changed(
+                    edit,
+                    "commands.time.set.absolute",
+                    Some(next.into()),
+                    wrapped(next),
+                )
+            }
+            Change::Pause if self.state.paused => {
+                return refused("commands.time.pause.already_paused", None);
+            }
+            Change::Pause => changed(ClockEdit::SetPaused(true), "commands.time.pause", None, 1),
+            Change::Resume if !self.state.paused => {
+                return refused("commands.time.pause.already_running", None);
+            }
+            Change::Resume => changed(ClockEdit::SetPaused(false), "commands.time.resume", None, 1),
+            Change::Rate(rate) if self.state.rate == rate => {
+                return refused("commands.time.rate.already_same", Some(rate.into()));
+            }
+            Change::Rate(rate) => changed(
+                ClockEdit::SetRate(rate),
+                "commands.time.rate",
+                Some(rate.into()),
+                1,
             ),
-            wrapped(next.total_ticks),
-        ))
+        })
     }
 
-    fn pause_or_resume(&self, action: Action, state: ClockTime) -> Result<Outcome, CommandFailure> {
-        let pause = action == Action::Pause;
-        if state.paused == pause {
-            let key = if pause {
-                "commands.time.pause.already_paused"
-            } else {
-                "commands.time.pause.already_running"
-            };
-            return Err(CommandFailure::translate(key, vec![self.name()]));
-        }
-        let key = if pause {
-            "commands.time.pause"
-        } else {
-            "commands.time.resume"
-        };
-        Ok(Outcome::change(
-            ClockEdit::SetPaused(pause),
-            Text::translate_args(key, vec![self.name()]),
-            1,
-        ))
-    }
-
-    fn rate(&self, state: ClockTime) -> Result<Outcome, CommandFailure> {
-        let rate = self.context.arg(&self.call.invocation, self.subtree.rate)?;
-        if state.rate == rate {
-            return Err(CommandFailure::translate(
-                "commands.time.rate.already_same",
-                vec![self.name(), rate.into()],
-            ));
-        }
-        Ok(Outcome::change(
-            ClockEdit::SetRate(rate),
-            Text::translate_args("commands.time.rate", vec![self.name(), rate.into()]),
-            1,
-        ))
-    }
-
-    fn set_marker(&self, total: i64) -> Result<Outcome, CommandFailure> {
-        let id = self
-            .context
-            .arg(&self.call.invocation, self.subtree.marker)?;
-        let Some(marker) = time_marker(self.context, self.clock, id) else {
-            return Err(CommandFailure::translate(
-                "commands.time.no_time_marker_found",
-                vec![id.to_string().into(), self.name()],
-            ));
-        };
-        if marker.occurs_at(total) {
-            return Err(CommandFailure::translate(
-                "commands.time.set.already_at_time_marker",
-                vec![self.name(), id.to_string().into()],
-            ));
-        }
-        let next = marker.next_after(total);
-        Ok(Outcome::change(
-            ClockEdit::SetTotalTicks(next),
-            Text::translate_args(
-                "commands.time.set.time_marker",
-                vec![self.name(), id.to_string().into()],
-            ),
-            wrapped(next),
-        ))
-    }
-
-    fn query_timeline(&self, action: Action, total: i64) -> Result<Outcome, CommandFailure> {
-        let id = self
-            .context
-            .arg(&self.call.invocation, self.subtree.timeline)?;
-        let Some((timeline_name, timeline)) = self.context.lookup().registry_lookup().timeline(id)
-        else {
-            return Err(CommandFailure::failed());
-        };
-        let timeline_name: MessageArg = timeline_name.to_string().into();
-        if timeline.clock != self.clock {
+    fn timeline(
+        &self,
+        name: ResourceLocation<'_>,
+        key: &'static str,
+        value: impl Fn(i64, Option<i64>) -> i64,
+    ) -> Result<(Text, i64), CommandFailure> {
+        let registries = self.context.lookup().registry_lookup();
+        let (name, timeline) = registries
+            .timeline(name)
+            .ok_or_else(CommandFailure::failed)?;
+        let name = name.to_string().into();
+        if timeline.clock != self.id {
             return Err(CommandFailure::translate(
                 "commands.time.wrong_timeline_for_clock",
-                vec![timeline_name, self.name()],
+                vec![name, self.name()],
             ));
         }
         let period = timeline.period_ticks.map(i64::from);
-        let (key, value) = if action == Action::QueryTimeline {
-            let value = period.and_then(|p| total.checked_rem(p)).unwrap_or(total);
-            ("commands.time.query.timeline", value)
-        } else {
-            let value = period.and_then(|p| total.checked_div(p)).unwrap_or(0);
-            ("commands.time.query.timeline.repetitions", value)
-        };
-        Ok(Outcome::query(
-            Text::translate_args(key, vec![timeline_name, value.into()]),
-            wrapped(value),
-        ))
+        let value = value(self.state.total_ticks, period);
+        Ok((Text::translate_args(key, vec![name, value.into()]), value))
     }
 }
 
-fn selected_clock(
-    call: &Call<Branch, TimeCommand>,
-    command: &TimeCommand,
-    context: &VanillaContext,
-    which: Clock,
-) -> Result<Id<WorldClock>, CommandFailure> {
-    match which {
-        Clock::Of => {
-            let name = context.arg(&call.invocation, command.clock)?;
-            context
-                .lookup()
-                .registry_lookup()
-                .clock(Some(name))
-                .ok_or_else(CommandFailure::failed)
-        }
-        Clock::Default => {
-            let Some(DimensionClock {
-                dimension_type,
-                clock,
-            }) = context.lookup().registry_lookup().dimension_clock()
-            else {
-                return Err(CommandFailure::failed());
-            };
-            clock.ok_or_else(|| {
-                CommandFailure::translate(
-                    "commands.time.no_default_clock",
-                    vec![
-                        dimension_type
-                            .map(ToString::to_string)
-                            .unwrap_or_default()
-                            .into(),
-                    ],
-                )
-            })
-        }
-    }
+fn select_clock<'c, 'w, 's>(
+    context: &'c VanillaContext<'w, 's>,
+    clocks: &WorldClocks,
+    name: Option<ResourceLocation<'_>>,
+) -> Result<Clock<'c, 'w, 's>, CommandFailure> {
+    let registries = context.lookup().registry_lookup();
+    let id = if name.is_some() {
+        registries.clock(name).ok_or_else(CommandFailure::failed)?
+    } else {
+        let DimensionClock {
+            dimension_type,
+            clock,
+        } = registries
+            .dimension_clock()
+            .ok_or_else(CommandFailure::failed)?;
+        clock.ok_or_else(|| {
+            let dimension_type = dimension_type.map(ToString::to_string);
+            CommandFailure::translate(
+                "commands.time.no_default_clock",
+                vec![dimension_type.unwrap_or_default().into()],
+            )
+        })?
+    };
+    let state = *clocks.get(id).ok_or_else(CommandFailure::failed)?;
+    Ok(Clock { context, id, state })
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, TimeCommand>>,
+fn change_clock(
+    call: Call<ClockChange>,
     context: VanillaContext,
     clocks: Res<WorldClocks>,
-    game_time: Res<GameTime>,
-    mut feedback: CommandOutput,
+    mut output: CommandOutput,
     mut edits: ResMut<EffectQueue<EditClock>>,
 ) -> CommandResult {
-    let command = call.command;
-    let (which, action) = match call.branch {
-        Branch::GameTime => {
-            let time = game_time.0;
-            feedback.success(
-                &call.invocation,
-                Text::translate_args("commands.time.query.gametime", vec![time.into()]),
-                Feedback::Source,
-            );
-            return Ok(wrapped(time));
+    let ClockChange { clock, change } = call.input;
+    let clock = select_clock(&context, &clocks, clock)?;
+    let Changed {
+        edit,
+        message,
+        result,
+    } = clock.change(change)?;
+    let clock = clock.id;
+    output.effect(&mut edits, EditClock { clock, edit });
+    output.success(call.invocation, message, Feedback::SourceAndOperators);
+    Ok(result)
+}
+
+fn query_clock(
+    call: Call<ClockQuery>,
+    context: VanillaContext,
+    clocks: Res<WorldClocks>,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let ClockQuery { clock, query } = call.input;
+    let clock = select_clock(&context, &clocks, clock)?;
+    let (message, value) = match query {
+        Queried::Time => {
+            let total = clock.state.total_ticks;
+            let args = vec![clock.name(), total.into()];
+            let message = Text::translate_args("commands.time.query.absolute", args);
+            (message, total)
         }
-        Branch::Clock(which, action) => (which, action),
-    };
-    let clock = selected_clock(&call, &command, &context, which)?;
-    let state = *clocks.get(clock).ok_or_else(CommandFailure::failed)?;
-    let subtree = match which {
-        Clock::Default => &command.default,
-        Clock::Of => &command.of,
-    };
-    let clock_call = ClockCall {
-        call: &call,
-        context: &context,
-        subtree,
-        clock,
-    };
-    let outcome = clock_call.act(action, state)?;
-    let audience = match outcome.edit {
-        Some(edit) => {
-            feedback.effect(&mut edits, EditClock { clock, edit });
-            Feedback::SourceAndOperators
+        Queried::Timeline(name) => {
+            clock.timeline(name, "commands.time.query.timeline", |total, period| {
+                period.and_then(|p| total.checked_rem(p)).unwrap_or(total)
+            })?
         }
-        None => Feedback::Source,
+        Queried::Repetition(name) => clock.timeline(
+            name,
+            "commands.time.query.timeline.repetitions",
+            |total, period| period.and_then(|p| total.checked_div(p)).unwrap_or(0),
+        )?,
     };
-    feedback.success(&call.invocation, outcome.message, audience);
-    Ok(outcome.result)
+    output.success(call.invocation, message, Feedback::Source);
+    Ok(wrapped(value))
+}
+
+fn game_time(call: Call, time: Res<GameTime>, mut output: CommandOutput) -> CommandResult {
+    let time = time.0;
+    output.success(
+        call.invocation,
+        Text::translate_args("commands.time.query.gametime", vec![time.into()]),
+        Feedback::Source,
+    );
+    Ok(wrapped(time))
 }
 
 #[cfg(test)]

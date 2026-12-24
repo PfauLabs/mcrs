@@ -60,7 +60,7 @@ impl<'s> ContextView<'s> {
         )
     }
 
-    pub(crate) fn suggestion_parent(mut self, cursor: usize) -> SuggestionParent<'s> {
+    pub(crate) fn suggestion_parent(self, cursor: usize) -> SuggestionParent {
         let span = self.span();
         let parent = if span.end < cursor {
             match self.last() {
@@ -79,38 +79,24 @@ impl<'s> ContextView<'s> {
             }
             parent
         };
-        let start = parent.1.min(cursor);
-        let before = self
-            .nodes
-            .iter()
-            .position(|entry| matches!(*entry, Entry::Node { span, .. } if span.end >= start))
-            .unwrap_or(self.nodes.len());
-        self.nodes = self.nodes.get(..before).unwrap_or_default();
         SuggestionParent {
             node: parent.0,
-            start,
-            context: self,
+            start: parent.1.min(cursor),
         }
     }
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct SuggestionParent<'s> {
+pub struct SuggestionParent {
     pub node: NodeId,
     pub start: usize,
-    pub context: ContextView<'s>,
 }
 
-impl SuggestionParent<'_> {
+impl SuggestionParent {
     pub(crate) const fn root(cursor: usize) -> Self {
         Self {
             node: NodeId::ROOT,
             start: cursor,
-            context: ContextView {
-                root: NodeId::ROOT,
-                start: 0,
-                nodes: &[],
-            },
         }
     }
 }

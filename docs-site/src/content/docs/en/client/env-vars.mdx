@@ -5,8 +5,7 @@ sidebar:
   order: 3
 kind: reference
 audience: [player, contributor, rust]
-stability: changing
-tracking: [1033]
+stability: stable
 sources:
   - crates/app/mcrs_minecraft_client/src/config.rs
   - crates/app/client/mcrs_minecraft_client_dev/src/dev_knobs.rs
@@ -29,7 +28,8 @@ sources:
   - pr:1057
   - crates/app/client/mcrs_minecraft_client_dev/src/dev_join_menu.rs
   - crates/app/gui/mcrs_minecraft_gui_creative/src/creative_tab_content.rs
-  - issue:1033
+  - crates/app/gui/mcrs_minecraft_gui_creative/src/creative_screen_plugin.rs
+  - crates/app/gui/mcrs_minecraft_gui_options/src/controls_screen.rs
   - crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
 verified:
@@ -74,7 +74,7 @@ A native client built with `singleplayer` has an integrated server. It applies `
 | `MCRS_OFFSCREEN` | none | Native: draw the world and GUI into an image of `<width>x<height>` pixels without an OS window. Both dimensions must be positive. Takes precedence over `MCRS_RESOLUTION`; scene capture with `MCRS_SCENE_DIR` takes precedence over it. | `offscreen.rs`, `native.rs` |
 | `MCRS_OFFSCREEN_FPS` | `60` (`1/60` s) | Native: off-screen frame rate as a positive number of frames per second. Values that are not positive and finite, or cannot convert to a non-zero `Duration`, log a message and fall back to `1/60` s. | `config.rs`, `offscreen.rs` |
 
-`operator_items_tab` defaults to `false`. Set it to `true` in the options file to allow the Operator Items tab when the player has operator permission. Controls has no button for this option yet.[^1033]
+`operator_items_tab` defaults to `false`. When it is `true`, the creative inventory shows the Operator Utilities tab to a player in Creative mode whose operator level is 2 or higher. Change it with the Operator Items Tab button in Controls or in the options file.
 
 ## Measurement knobs
 
@@ -115,5 +115,3 @@ An application that hosts the client configures plugins through their public fie
 [The client today](/docs/en/client/overview/) lists the current features and limits.
 
 [^1057]: <Status pr={1057} state="works" /> Adds deferred loading of block definitions for the native client.
-
-[^1033]: <Status issue={1033} /> Tracks the Operator Items Tab button in Controls.

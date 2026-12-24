@@ -193,7 +193,7 @@ pub struct VanillaChatPlugin;
 
 impl Plugin for VanillaChatPlugin {
     fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(ChatPlugin);
+        app.add_plugins(ChatPlugin);
         app.add_dimension_plugin(crate::operator_broadcast::OperatorBroadcastPlugin);
     }
 }

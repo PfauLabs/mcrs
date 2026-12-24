@@ -6,7 +6,9 @@ mod parse;
 mod suggest;
 
 use mcrs_command::ArgumentSet;
-use mcrs_command_graph::{Contains, Graph, GraphBuilder, NodeId, Requirement};
+use mcrs_command_graph::{
+    ArgumentHandle, Contains, Graph, GraphBuilder, Node, NodeId, Requirement,
+};
 use mcrs_command_reader::{Argument, BoolArgument, IntegerArgument, Reader, StringArgument};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use std::convert::Infallible;
@@ -65,13 +67,12 @@ impl Contains<StringArgument> for TestArgument {
 
 impl ArgumentSet<u8> for TestArgument {
     type Error = Infallible;
-    type Tooltip = ();
 
     fn check(
         &self,
         input: &str,
         start: usize,
-        source: &u8,
+        source: &mut u8,
     ) -> Result<usize, SyntaxError<Infallible>> {
         let mut reader = Reader::at(input, start);
         match self {
@@ -81,19 +82,22 @@ impl ArgumentSet<u8> for TestArgument {
         }?;
         Ok(reader.cursor())
     }
+}
 
-    fn suggest<'t>(
-        &'t self,
-        _: &'t u8,
-        _: &mcrs_command::ContextView<'_>,
-        builder: &mut SuggestionBuilder<'t, '_, ()>,
-    ) {
-        if let TestArgument::Bool(_) = self {
-            BoolArgument::suggest(builder);
-        }
+pub fn argument_of<T>(graph: &TestGraph, handle: ArgumentHandle<T>) -> Option<&T>
+where
+    TestArgument: Contains<T>,
+{
+    graph.node(handle.node())?.argument()?.get()
+}
+
+pub fn suggest_type(_: NodeId, node: &TestNode, builder: &mut SuggestionBuilder<'_, '_, ()>) {
+    if let Some(TestArgument::Bool(_)) = node.argument() {
+        BoolArgument::suggest(builder);
     }
 }
 
+pub type TestNode = Node<TestArgument, Level, u32>;
 pub type TestGraph = Graph<TestArgument, Level, u32>;
 pub type Builder = GraphBuilder<TestArgument, Level, u32>;
 
