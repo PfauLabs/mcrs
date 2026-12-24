@@ -49,7 +49,7 @@ impl<'de> Deserialize<'de> for Buffered {
 
 struct Capture;
 
-struct ArrayPayload;
+struct ArrayPayload(ArrayKind);
 
 impl<'de> DeserializeSeed<'de> for ArrayPayload {
     type Value = Vec<u8>;
@@ -59,7 +59,7 @@ impl<'de> DeserializeSeed<'de> for ArrayPayload {
     }
 }
 
-impl Visitor<'_> for ArrayPayload {
+impl<'de> Visitor<'de> for ArrayPayload {
     type Value = Vec<u8>;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -72,6 +72,28 @@ impl Visitor<'_> for ArrayPayload {
 
     fn visit_byte_buf<E>(self, value: Vec<u8>) -> Result<Vec<u8>, E> {
         Ok(value)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<u8>, A::Error> {
+        let mut payload = Vec::new();
+        match self.0 {
+            ArrayKind::Byte => {
+                while let Some(value) = seq.next_element::<u8>()? {
+                    payload.push(value);
+                }
+            }
+            ArrayKind::Int => {
+                while let Some(value) = seq.next_element::<i32>()? {
+                    payload.extend(value.to_be_bytes());
+                }
+            }
+            ArrayKind::Long => {
+                while let Some(value) = seq.next_element::<i64>()? {
+                    payload.extend(value.to_be_bytes());
+                }
+            }
+        }
+        Ok(payload)
     }
 }
 
@@ -146,7 +168,7 @@ impl<'de> Visitor<'de> for Capture {
         let (kind, payload): (ArrayKind, _) = data.variant()?;
         Ok(Buffered::Array(
             kind,
-            payload.newtype_variant_seed(ArrayPayload)?,
+            payload.newtype_variant_seed(ArrayPayload(kind))?,
         ))
     }
 
