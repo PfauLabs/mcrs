@@ -1888,8 +1888,11 @@ medium.
 - **Other id:** when the id is not the id of the last `player_position`, the up hop also holds the accept
   until the answer. It then writes the accept with the position and the rotation of the answer. The
   server ignores such an accept (TP-CONFIRM-ACC-010).
-- **Repeated accept:** the up hop writes a second accept as it writes the first one. A second accept with
-  the newest id disconnects the client (TP-CONFIRM-ACC-005), as on a 26.2 server.
+- **Repeated accept before the answer:** the up hop drops an accept with the id of the accept whose answer
+  is due, and adds 1 to `dropped`. A 26.2 server disconnects the client for it (TP-CONFIRM-ACC-005).
+  Some clients of players send it, and the teleport is already confirmed, so the hop keeps the session.
+- **Repeated accept after the answer:** the up hop writes it as it writes the first one. When its id is
+  the newest id, the server disconnects the client (TP-CONFIRM-ACC-005).
 - **Answer:** the answer is the next `move_player_pos_rot` after an accept, also when other packets
   or a `client_tick_end` come between them. The up hop does not write a move for it. A late answer can
   come in the same client tick as a move. The two positions then disconnect the client (MVC-VAN-003).
@@ -1899,7 +1902,7 @@ medium.
 - **End of a held accept:**
   - The answer never comes: the accept stays held. The next `move_player_*` packet that is not an answer
     causes a resend (TP-CONFIRM-RES-006). The resend has no relative flag, so its accept does not wait.
-  - Another accept comes first: it replaces the held one, and the up hop adds 1 to `dropped`.
+  - An accept with another id comes first: it replaces the held one, and the up hop adds 1 to `dropped`.
   - The game state ends first: the up hop forgets the held accept and adds nothing.
 - **Answer that is not finite:** the up hop passes the packet as a move when it does not hold the accept.
   For a held accept, a relative value of the answer goes into the accept. The server then does one of

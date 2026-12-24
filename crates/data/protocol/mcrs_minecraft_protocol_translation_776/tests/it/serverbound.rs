@@ -213,10 +213,14 @@ fn an_absolute_teleport_is_accepted_at_once_and_its_answer_is_not_a_move() {
         [var_int(300), landed.clone()].concat(),
     )]);
     inbound.teleport(300, [1.5, 74.0, 0.5], look, RelativeFlags::VELOCITY_X);
-    for reason in ["the accept", "a repeated accept, which the server refuses"] {
+    for (reason, output) in [
+        ("the accept", accepted.clone()),
+        ("a repeated accept before the answer", Ok(vec![])),
+    ] {
         let accept = inbound.send(older::ACCEPT_TELEPORTATION, &var_int(300));
-        assert_eq!(accept, accepted, "{reason}");
+        assert_eq!(accept, output, "{reason}");
     }
+    assert_eq!(inbound.dropped(), 1);
 
     let between = [
         (older::PONG, newer::PONG, vec![0, 0, 0, 7]),
@@ -243,16 +247,18 @@ fn an_absolute_teleport_is_accepted_at_once_and_its_answer_is_not_a_move() {
         "the move after the answer"
     );
 
-    inbound
-        .send(older::ACCEPT_TELEPORTATION, &var_int(300))
-        .unwrap();
+    assert_eq!(
+        inbound.send(older::ACCEPT_TELEPORTATION, &var_int(300)),
+        accepted,
+        "the server refuses a repeated accept after the answer"
+    );
     let invalid = on_ground(placement([f64::NAN, 0.0, 0.0], 0.0, 0.0));
     assert_eq!(
         inbound.send(older::MOVE_PLAYER_POS_ROT, &invalid),
         Ok(vec![(newer::MOVE_PLAYER_POS_ROT, invalid.clone())]),
         "the server refuses an answer that is not finite"
     );
-    assert_eq!(inbound.dropped(), 0);
+    assert_eq!(inbound.dropped(), 1);
 }
 
 #[test]

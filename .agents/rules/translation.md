@@ -32,7 +32,8 @@ all hops share, live once.
   of the client: a client that rides sends no position. When a rule needs such a value, take it from
   the packet of the client that has it, and hold the accept or the request until that packet.
 - **A hop does not judge an accept or a request.** The server decides about an old or a repeated id. A hop
-  that drops such a packet hides a check of the server.
+  that drops such a packet hides a check of the server. An exception needs a client that players use,
+  and the specification states it.
 - **An exchange of a legit client gives output.** The connection closes after
   `MAX_SOURCES_WITHOUT_OUTPUT` packets with no output. When a rule merges two packets of the client into
   one, no case of the rule drops both.

@@ -12,7 +12,7 @@ pub struct State {
 pub(crate) enum TeleportAnswer {
     #[default]
     NotDue,
-    Repeats,
+    Repeats(VarInt),
     Completes(VarInt),
 }
 

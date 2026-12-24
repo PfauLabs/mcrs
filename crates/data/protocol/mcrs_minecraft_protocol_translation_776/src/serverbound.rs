@@ -35,11 +35,17 @@ pub(crate) fn accept_teleportation(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let id = decode_whole::<VarInt>(frame.body)?;
+    if let TeleportAnswer::Repeats(due) | TeleportAnswer::Completes(due) = c.state.inbound.answer
+        && due == id
+    {
+        c.session.count_drop();
+        return Ok(Handled::Done);
+    }
     let sent = c.session.teleport.get().filter(|sent| sent.id == id);
     let answer = match sent {
         Some(sent) if !sent.flags.intersects(OF_CLIENT) => {
             confirm(id, sent.position.into(), sent.look, &mut c.out)?;
-            TeleportAnswer::Repeats
+            TeleportAnswer::Repeats(id)
         }
         _ => TeleportAnswer::Completes(id),
     };
@@ -65,8 +71,8 @@ pub(crate) fn move_player_pos_rot(
             confirm(id, position, look, &mut c.out)?;
             Ok(Handled::Done)
         }
-        TeleportAnswer::Repeats if finite => Ok(Handled::Done),
-        TeleportAnswer::Repeats | TeleportAnswer::NotDue => Ok(Handled::Pass),
+        TeleportAnswer::Repeats(_) if finite => Ok(Handled::Done),
+        TeleportAnswer::Repeats(_) | TeleportAnswer::NotDue => Ok(Handled::Pass),
     }
 }
 
