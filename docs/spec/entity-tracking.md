@@ -268,7 +268,8 @@ gives the wire ids. The base attributes are those of ATR-BASE-003 of `attributes
 `default_attributes` of the fixture `attributes.json` has a row for each type.
 
 The head turn speed, the pitch limit and the head yaw limit are the defaults of `mob-goals.md`,
-section 0.1. U6 records that no observation confirms them for these types.
+section 0.1: 10, 40 and 75. TRK-E8 confirms them for each of these types, within one packed angle. The
+turn speed there is the turn of three ticks.
 
 A baby zombie, husk, drowned, mooshroom, polar bear or villager has the box of CENTS-RIDE-010 of
 `client-entities.md`, and its eye height is the adult value times `0.5F` (PHY-BOX-003). Its base scale
@@ -709,10 +710,13 @@ the other entries:
 | `polar_bear` | 16 and 17 of TRK-DATA-006, 18 (8) |
 | `villager` | 16 and 17 of TRK-DATA-006, 18 (1), 19 (18), 20 (8) |
 
-**TRK-DATA-015** (`design`, wire, confidence: medium). A new mob of TRK-TYPE-006 without the first
+**TRK-DATA-015** (`black_box_confirmed`, wire, confidence: high). A new mob of TRK-TYPE-006 without the first
 spawn setup has its `max_health` in the entry 9 and the default value in each other entry. Thus its
-spawn bundle carries only the entry 9, as TRK-DATA-003 states for a zombified piglin. The client
-draws the default form of the type: an adult with empty hands. U7 records what no artefact confirms.
+`set_entity_data` carries only the entry 9, as TRK-DATA-003 states for a zombified piglin, and it has no
+`set_equipment`. The client draws the default form of the type: an adult with empty hands. TRK-E8 confirms
+the bundle of each type. The bundle of the zombie, the husk and the drowned there also has an
+`update_attributes` with `movement_speed` at the base of the type and no modifier. TRK-DATA-004 states why
+a server can leave it out.
 
 ## 7. Updates
 
@@ -1160,10 +1164,6 @@ an entity that its own player controls.
 - **U4**: the player codec writes the on-ground flag `true` in each move of a player subject. The
   accepted state of a player has the flag, but no rule
   states yet whether a change of the flag of a player forces `entity_position_sync`.
-- **U6**: no observation confirms the head turn speed 10, the pitch limit 40 and the head yaw
-  limit 75 for the types of TRK-TYPE-006. The type artefact does not hold these values.
-- **U7**: the type artefact holds no default value of an entry. No capture shows that the spawn
-  bundle of a type of TRK-TYPE-006 from `summon` with `{}` carries only the entry 9.
 
 ## 13. Experiments
 
@@ -1177,3 +1177,4 @@ entity packets. The rules cite them as provenance.
 - TRK-E5: delay the column and summon in it. It gives the pairing delay of a waiting column.
 - TRK-E6: summon a piglin that falls in a farm chamber. It gives the fall path of a piglin.
 - TRK-E7: log items, falling blocks, TNT, orbs and projectiles. It gives the tracker of the types that the client simulates.
+- TRK-E8: summon each type of TRK-TYPE-006 with `{}`, then let the mobs look at a player that moves above and below them. It gives the spawn bundle and the head limits of these types. The input and the record are in `tools/vanilla-server/experiments/land-mobs/`.

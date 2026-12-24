@@ -7,12 +7,14 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
 use mcrs_minecraft_mob_view::{Intents, PathIntent};
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
-use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 
 use crate::command::commands::load_stone_column_at;
 use crate::mob::mob_ai::{run, start_with};
@@ -103,14 +105,7 @@ fn show(viewer: &mut PacketViewer, payloads: Vec<PacketPayload>) -> Vec<Shown> {
             }
             ClientboundGamePacket::ClientboundAddEntity(add) => Some(Shown::Add(add.kind)),
             ClientboundGamePacket::ClientboundSetEntityData(data) => {
-                let entries = data.metadata.0.iter().map(|entry| MetadataEntry {
-                    index: entry.index,
-                    value: match entry.value {
-                        MetaDataValue::Float(value) => MetaDataValue::Float(value),
-                        MetaDataValue::Pose(pose) => MetaDataValue::Pose(pose),
-                        _ => panic!("only the health and the pose change: {entry:?}"),
-                    },
-                });
+                let entries = data.metadata.0.iter().map(shown_entry);
                 Some(Shown::Data(entries.collect()))
             }
             ClientboundGamePacket::ClientboundUpdateAttributes(_) => Some(Shown::Attributes),
@@ -123,6 +118,31 @@ fn show(viewer: &mut PacketViewer, payloads: Vec<PacketPayload>) -> Vec<Shown> {
         });
     });
     shown
+}
+
+fn recorded_data(kind: EntityType) -> Vec<MetadataEntry<'static>> {
+    let recorded: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../../../tools/vanilla-server/experiments/land-mobs/record/land_mobs.json"
+    ))
+    .expect("the recording is JSON");
+    let data = &recorded[kind.as_static_str()]["bundle"]["entity_data"];
+    let [data] = data.as_array().expect("a list").as_slice() else {
+        panic!("one set_entity_data in the bundle of {kind:?}: {data}");
+    };
+    let bytes = unhex(data.as_str().expect("hex text"));
+    let metadata = Metadata::decode(&mut bytes.as_slice()).expect("the entity data decode");
+    metadata.0.iter().map(shown_entry).collect()
+}
+
+fn shown_entry(entry: &MetadataEntry<'_>) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: entry.index,
+        value: match entry.value {
+            MetaDataValue::Float(value) => MetaDataValue::Float(value),
+            MetaDataValue::Pose(pose) => MetaDataValue::Pose(pose),
+            _ => panic!("only the health and the pose change: {entry:?}"),
+        },
+    }
 }
 
 fn health_entry(health: f32) -> MetadataEntry<'static> {
@@ -144,7 +164,7 @@ fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
             .into_iter()
             .flat_map(|z| [2, 6, 10, 14].map(|x| (x, z))),
     );
-    for (&(kind, max_health), (x, z)) in rows.clone() {
+    for (&(kind, _), (x, z)) in rows.clone() {
         let line = format!("summon {} {x} 66 {z} {{}}", kind.as_static_str());
         let mut packets = run(&mut server, operator, &line);
         packets.extend(server.ticks(operator, 1));
@@ -153,7 +173,7 @@ fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
             [
                 Shown::Delimiter,
                 Shown::Add(kind),
-                Shown::Data(vec![health_entry(max_health)]),
+                Shown::Data(recorded_data(kind)),
                 Shown::Delimiter,
             ],
             "TRK-DATA-015: {kind:?}"

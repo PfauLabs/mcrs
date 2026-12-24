@@ -1,0 +1,344 @@
+{
+ "minecraft:cave_spider": {
+  "bundle": {
+   "entity_data": [
+    "090341400000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   93,
+   0
+  ],
+  "head_yaw": [
+   54,
+   30,
+   0
+  ],
+  "pitch_down": [
+   28,
+   28,
+   0
+  ],
+  "pitch_up": [
+   29,
+   32,
+   0
+  ]
+ },
+ "minecraft:creeper": {
+  "bundle": {
+   "entity_data": [
+    "090341a00000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   196,
+   0
+  ],
+  "head_yaw": [
+   54,
+   83,
+   0
+  ],
+  "pitch_down": [
+   28,
+   443,
+   0
+  ],
+  "pitch_up": [
+   29,
+   304,
+   0
+  ]
+ },
+ "minecraft:drowned": {
+  "bundle": {
+   "entity_data": [
+    "090341a00000ff"
+   ],
+   "other_packets": [
+    "update_attributes"
+   ]
+  },
+  "head_turn": [
+   22,
+   219,
+   0
+  ],
+  "head_yaw": [
+   54,
+   34,
+   0
+  ],
+  "pitch_down": [
+   28,
+   357,
+   0
+  ],
+  "pitch_up": [
+   29,
+   267,
+   0
+  ]
+ },
+ "minecraft:husk": {
+  "bundle": {
+   "entity_data": [
+    "090341a00000ff"
+   ],
+   "other_packets": [
+    "update_attributes"
+   ]
+  },
+  "head_turn": [
+   22,
+   161,
+   0
+  ],
+  "head_yaw": [
+   54,
+   96,
+   0
+  ],
+  "pitch_down": [
+   28,
+   578,
+   0
+  ],
+  "pitch_up": [
+   29,
+   402,
+   0
+  ]
+ },
+ "minecraft:iron_golem": {
+  "bundle": {
+   "entity_data": [
+    "090342c80000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   60,
+   0
+  ],
+  "head_yaw": [
+   54,
+   34,
+   0
+  ],
+  "pitch_down": [
+   28,
+   315,
+   0
+  ],
+  "pitch_up": [
+   29,
+   191,
+   0
+  ]
+ },
+ "minecraft:mooshroom": {
+  "bundle": {
+   "entity_data": [
+    "090341200000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   110,
+   0
+  ],
+  "head_yaw": [
+   54,
+   61,
+   0
+  ],
+  "pitch_down": [
+   28,
+   367,
+   0
+  ],
+  "pitch_up": [
+   29,
+   463,
+   0
+  ]
+ },
+ "minecraft:polar_bear": {
+  "bundle": {
+   "entity_data": [
+    "090341f00000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   183,
+   1
+  ],
+  "head_yaw": [
+   54,
+   20,
+   0
+  ],
+  "pitch_down": [
+   28,
+   206,
+   0
+  ],
+  "pitch_up": [
+   29,
+   215,
+   0
+  ]
+ },
+ "minecraft:skeleton": {
+  "bundle": {
+   "entity_data": [
+    "090341a00000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   161,
+   0
+  ],
+  "head_yaw": [
+   54,
+   85,
+   0
+  ],
+  "pitch_down": [
+   28,
+   592,
+   0
+  ],
+  "pitch_up": [
+   29,
+   373,
+   0
+  ]
+ },
+ "minecraft:spider": {
+  "bundle": {
+   "entity_data": [
+    "090341800000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   90,
+   0
+  ],
+  "head_yaw": [
+   54,
+   34,
+   0
+  ],
+  "pitch_down": [
+   28,
+   137,
+   0
+  ],
+  "pitch_up": [
+   29,
+   177,
+   0
+  ]
+ },
+ "minecraft:stray": {
+  "bundle": {
+   "entity_data": [
+    "090341a00000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   175,
+   0
+  ],
+  "head_yaw": [
+   54,
+   101,
+   0
+  ],
+  "pitch_down": [
+   28,
+   547,
+   0
+  ],
+  "pitch_up": [
+   29,
+   429,
+   0
+  ]
+ },
+ "minecraft:villager": {
+  "bundle": {
+   "entity_data": [
+    "090341a00000ff"
+   ],
+   "other_packets": []
+  },
+  "head_turn": [
+   22,
+   34,
+   0
+  ],
+  "head_yaw": [
+   54,
+   86,
+   2
+  ],
+  "pitch_down": [
+   28,
+   214,
+   0
+  ],
+  "pitch_up": [
+   29,
+   1650,
+   0
+  ]
+ },
+ "minecraft:zombie": {
+  "bundle": {
+   "entity_data": [
+    "090341a00000ff"
+   ],
+   "other_packets": [
+    "update_attributes"
+   ]
+  },
+  "head_turn": [
+   22,
+   187,
+   0
+  ],
+  "head_yaw": [
+   54,
+   116,
+   0
+  ],
+  "pitch_down": [
+   28,
+   659,
+   0
+  ],
+  "pitch_up": [
+   29,
+   458,
+   0
+  ]
+ }
+}
