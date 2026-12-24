@@ -11,7 +11,7 @@ workspace = true
 doctest = false
 
 [dependencies]
-mcrs_minecraft_dispatch.workspace = true
+mcrs_minecraft_data_value.workspace = true
 serde.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true

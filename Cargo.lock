@@ -5854,7 +5854,7 @@ dependencies = [
 name = "mcrs_minecraft_codec"
 version = "0.6.0"
 dependencies = [
- "mcrs_minecraft_dispatch",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_resource_id",
@@ -10579,7 +10579,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_codec",
- "mcrs_minecraft_dispatch",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_wire",
  "md-5",

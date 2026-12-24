@@ -1,11 +1,10 @@
-use mcrs_minecraft_dispatch::MapFormDeserializer;
+use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_wire::{Bounded, Decode, Encode, ErrorKind};
-use std::fmt;
 use std::io::Write;
 use uuid::Uuid;
 
-use serde::de::{Error as _, MapAccess, Visitor};
+use serde::de::Error as _;
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -156,28 +155,17 @@ impl TryFrom<ProfileRepr> for Profile {
 
 impl<'de> Deserialize<'de> for Profile {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ProfileVisitor(bool);
-
-        impl<'de> Visitor<'de> for ProfileVisitor {
-            type Value = Profile;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a profile or a player name")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Profile, E> {
-                Profile::named(text).map_err(E::custom)
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Profile, A::Error> {
-                ProfileRepr::deserialize(MapFormDeserializer::new(map, self.0))?
-                    .try_into()
-                    .map_err(A::Error::custom)
-            }
+        let value = DataValue::deserialize(d)?;
+        if let Some(name) = value.as_ref().as_str() {
+            return Profile::named(name).map_err(D::Error::custom);
         }
-
-        let human_readable = d.is_human_readable();
-        d.deserialize_any(ProfileVisitor(human_readable))
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom("expected a profile or a player name"));
+        }
+        value
+            .read::<ProfileRepr, D::Error>()?
+            .try_into()
+            .map_err(D::Error::custom)
     }
 }
 

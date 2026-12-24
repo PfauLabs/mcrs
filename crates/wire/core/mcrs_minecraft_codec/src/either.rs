@@ -1,8 +1,8 @@
-use mcrs_minecraft_dispatch::buffered;
-use serde::Serialize;
+use mcrs_minecraft_data_value::data_value;
+use serde::{Deserialize, Serialize};
 
-#[buffered(untagged)]
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[data_value]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Either<L, R> {
     Left(L),
