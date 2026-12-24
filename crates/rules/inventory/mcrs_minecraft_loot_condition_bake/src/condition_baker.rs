@@ -3,6 +3,7 @@ use core::num::NonZeroI64;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
@@ -21,7 +22,6 @@ use mcrs_minecraft_loot_condition::{
     FloatBinary, FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary,
     NamedEntries, NumberRange, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::{
     BakedEntityPredicate, DamageSourcePredicate, EntityPredicate, PredicateIssue,
 };
@@ -267,7 +267,7 @@ impl<'a> ConditionBaker<'a> {
         .unwrap_or(Condition::Never)
     }
 
-    fn match_block(&mut self, saved: &NbtTag) -> Condition {
+    fn match_block(&mut self, saved: &BufferedView) -> Condition {
         let baked = BakedBlockPredicate::read(saved, self.names, self.registries, self.definitions);
         let Some(predicate) = self.baked(baked) else {
             return Condition::Never;
@@ -283,12 +283,12 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    pub fn item_predicate(&mut self, saved: &NbtTag) -> Reported<Option<BakedItemPredicate>> {
+    pub fn item_predicate(&mut self, saved: &BufferedView) -> Reported<Option<BakedItemPredicate>> {
         let predicate = self.tool_predicate(saved);
         self.finish(predicate)
     }
 
-    fn tool_predicate(&mut self, saved: &NbtTag) -> Option<BakedItemPredicate> {
+    fn tool_predicate(&mut self, saved: &BufferedView) -> Option<BakedItemPredicate> {
         let baked = BakedItemPredicate::read(saved, self.names, self.registries);
         self.baked(baked)
     }

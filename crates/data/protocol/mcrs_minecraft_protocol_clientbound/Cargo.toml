@@ -51,6 +51,7 @@ mcrs_minecraft_team = { workspace = true, features = ["wire"] }
 thiserror.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_dispatch.workspace = true
 mcrs_minecraft_item_stack_hash.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_item_predicate.workspace = true

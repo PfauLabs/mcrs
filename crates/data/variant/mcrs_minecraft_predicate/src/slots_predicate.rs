@@ -1,9 +1,9 @@
 use core::str::FromStr;
 
 use mcrs_minecraft_codec::unique_entries;
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -18,7 +18,7 @@ pub(crate) struct SlotsPredicate(Vec<SlotPredicate>);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotPredicate {
     range: SlotRange,
-    item: NbtTag,
+    item: BufferedView,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,7 +29,7 @@ pub(crate) struct BakedSlotTest {
 
 impl<'de> Deserialize<'de> for SlotsPredicate {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let entries: Vec<(String, NbtTag)> = unique_entries(d)?;
+        let entries: Vec<(String, BufferedView)> = unique_entries(d)?;
         let mut slots = Vec::with_capacity(entries.len());
         for (name, item) in entries {
             let range = name.parse().map_err(|UnknownSlotRange| {

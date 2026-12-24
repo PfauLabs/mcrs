@@ -1,7 +1,7 @@
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use serde::Deserialize;
 
@@ -11,14 +11,14 @@ use mcrs_minecraft_item_predicate::BakedItemPredicate;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub(crate) struct EquipmentPredicate {
-    head: Option<NbtTag>,
-    chest: Option<NbtTag>,
-    legs: Option<NbtTag>,
-    feet: Option<NbtTag>,
-    body: Option<NbtTag>,
-    saddle: Option<NbtTag>,
-    mainhand: Option<NbtTag>,
-    offhand: Option<NbtTag>,
+    head: Option<BufferedView>,
+    chest: Option<BufferedView>,
+    legs: Option<BufferedView>,
+    feet: Option<BufferedView>,
+    body: Option<BufferedView>,
+    saddle: Option<BufferedView>,
+    mainhand: Option<BufferedView>,
+    offhand: Option<BufferedView>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

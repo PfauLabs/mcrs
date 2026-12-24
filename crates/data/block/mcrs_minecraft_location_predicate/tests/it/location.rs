@@ -1,12 +1,13 @@
 use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
 };
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
 };
@@ -383,7 +384,7 @@ fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
         ),
     ];
     for (json, at, block_entity, expected) in cases {
-        let saved: NbtTag =
+        let saved: BufferedView =
             serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
         let baked =
             BakedBlockPredicate::read(&saved, lookup(), test_registries(), corpus()).unwrap();

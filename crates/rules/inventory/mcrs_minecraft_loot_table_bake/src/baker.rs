@@ -3,6 +3,7 @@ use core::mem;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -1010,7 +1011,7 @@ impl Baker<'_, '_> {
 
     fn filtered(
         &mut self,
-        filter: &NbtTag,
+        filter: &BufferedView,
         on_pass: Option<&ModifierFile>,
         on_fail: Option<&ModifierFile>,
         path: &str,

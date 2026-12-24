@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 
@@ -17,8 +18,6 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -56,7 +55,7 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     movement_affected_by: Option<LocationPredicate<M>>,
     distance: Option<DistancePredicate>,
     movement: Option<MovementPredicate>,
-    effects: Option<NbtTag>,
+    effects: Option<BufferedView>,
     nbt: Option<NbtPredicate>,
     flags: Option<EntityFlagsPredicate>,
     equipment: Option<EquipmentPredicate>,
@@ -66,8 +65,8 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     targeted_entity: Option<Box<EntityPredicate<M>>>,
     team: Option<String>,
     slots: Option<SlotsPredicate>,
-    components: Option<NbtTag>,
-    predicates: Option<NbtTag>,
+    components: Option<BufferedView>,
+    predicates: Option<BufferedView>,
     entity_tags: Option<EntityTagsPredicate>,
     type_specific: Vec<TypeSpecificPredicate<M>>,
 }
@@ -304,14 +303,14 @@ impl EntityPredicate {
 }
 
 fn saved_bytes<L: NameLookup>(
-    saved: &NbtTag,
+    saved: &BufferedView,
     root: RootId,
     names: &L,
 ) -> Result<Vec<u8>, PredicateIssue> {
     let mut bytes = Vec::new();
     SavedSeed::at_root(SHAPES, root, names, &mut bytes)
         .ok_or(UNREADABLE)?
-        .deserialize(TagDeserializer(saved))
+        .deserialize(saved.deserializer())
         .map_err(|error| PredicateIssue::UnreadableEntityPredicate(Some(error.to_string())))?;
     Ok(bytes)
 }
@@ -321,7 +320,7 @@ fn unreadable(error: ShapeError) -> PredicateIssue {
 }
 
 fn holds_entries<L: NameLookup>(
-    saved: Option<&NbtTag>,
+    saved: Option<&BufferedView>,
     root: RootId,
     names: &L,
 ) -> Result<bool, PredicateIssue> {
@@ -337,7 +336,7 @@ fn holds_entries<L: NameLookup>(
 }
 
 fn read_effects<L: NameLookup>(
-    saved: &NbtTag,
+    saved: &BufferedView,
     names: &L,
 ) -> Result<Box<[EffectTest]>, PredicateIssue> {
     let bytes = saved_bytes(saved, MOB_EFFECTS_PREDICATE_ROOT, names)?;

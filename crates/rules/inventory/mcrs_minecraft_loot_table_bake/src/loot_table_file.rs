@@ -1,3 +1,4 @@
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -238,7 +239,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:filtered", alias = "filtered")]
     Filtered {
-        item_filter: NbtTag,
+        item_filter: BufferedView,
         on_pass: Option<Box<ModifierFile>>,
         on_fail: Option<Box<ModifierFile>>,
     },

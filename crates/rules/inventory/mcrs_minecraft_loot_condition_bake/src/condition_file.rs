@@ -3,6 +3,7 @@ use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
+use mcrs_minecraft_dispatch::BufferedView;
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, PlainValue, default_value, info,
@@ -10,7 +11,6 @@ use mcrs_minecraft_environment_attribute::{
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_location_predicate::LocationPredicate;
 use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_nbt_serde::{nbt_flag, optional_flag};
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
@@ -69,9 +69,9 @@ pub(crate) enum ConditionShape {
         scores: KeyedFile<String, RangeFile<IntProviderFile>>,
     },
     #[serde(rename = "minecraft:match_block", alias = "match_block")]
-    MatchBlock(NbtTag),
+    MatchBlock(BufferedView),
     #[serde(rename = "minecraft:match_tool", alias = "match_tool")]
-    MatchTool { predicate: Option<NbtTag> },
+    MatchTool { predicate: Option<BufferedView> },
     #[serde(rename = "minecraft:table_bonus", alias = "table_bonus")]
     TableBonus {
         enchantment: ResourceLocationBuf,
