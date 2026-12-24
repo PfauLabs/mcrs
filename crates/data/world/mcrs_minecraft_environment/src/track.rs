@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_dispatch::{BufferedValue, BufferedView};
+use mcrs_minecraft_dispatch::{Buffered, BufferedValue, BufferedView};
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Deserializer, Serialize, Serializer};
@@ -271,7 +271,10 @@ fn read_track(attribute: EnvironmentAttribute, source: BufferedView<'_>) -> Resu
             }
             let ticks = keyframe
                 .get("ticks")
-                .and_then(|ticks| ticks.integer())
+                .and_then(|ticks| match ticks.value() {
+                    Buffered::I64(_) if !ticks.is_human_readable() => None,
+                    _ => ticks.integer(),
+                })
                 .and_then(|ticks| i32::try_from(ticks).ok())
                 .ok_or("`ticks` is not an int")?;
             let ticks = u32::try_from(ticks).map_err(|_| format!("`ticks` {ticks} is negative"))?;
