@@ -5,7 +5,9 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_nbt_serde::nbt_byte_array;
 use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatSessionUpdate;
+use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 use mcrs_minecraft_text::Text;
 use serde::{Deserialize, Serialize};
 
@@ -41,11 +43,10 @@ pub(crate) fn handle_chat_session_update(
     let public_key = match ProfilePublicKey::try_from(update.public_key.0) {
         Ok(public_key) => public_key,
         Err(error) => {
-            let reason = Malformed {
-                cause: error.to_string(),
-                log: None,
-            }
-            .reason();
+            tracing::warn!(player = %profile.username, %error, "chat session refused");
+            let reason =
+                Malformed::undecodable(&game_serverbound::TABLE, ServerboundChatSessionUpdate::ID)
+                    .reason();
             packet_writer.write(disconnect(
                 owner.0,
                 DisconnectCause::MalformedPacket,

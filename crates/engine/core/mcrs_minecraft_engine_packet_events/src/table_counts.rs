@@ -9,7 +9,7 @@ pub(crate) type Check =
 
 #[derive(Debug)]
 pub struct TableCounts {
-    table: &'static Table,
+    pub(crate) table: &'static Table,
     check: Check,
     login_profile: Option<&'static EndpointProfile>,
     failures: Box<[u64]>,
@@ -71,7 +71,7 @@ impl TableCounts {
                 format!("unknown id {id}"),
             ),
             Ok(Decoded::Packet(_)) => {
-                let packet = self.packet_type(id);
+                let packet = packet_type(self.table, id);
                 let protocol = protocol_id(self.table.state);
                 let extra = r.len();
                 (
@@ -84,7 +84,7 @@ impl TableCounts {
             }
             Err(error) => (
                 Some(id),
-                self.decode_failure(id),
+                decode_failure(self.table, id),
                 format!("{}: {error:#}", self.name(id)),
             ),
         };
@@ -108,28 +108,32 @@ impl TableCounts {
         }
     }
 
-    pub(crate) fn decode_failure(&self, id: i32) -> String {
-        format!(
-            "{DECODER_EXCEPTION}: Failed to decode packet '{}'",
-            self.packet_type(id)
-        )
-    }
-
     pub(crate) fn name(&self, id: i32) -> &'static str {
-        usize::try_from(id)
-            .ok()
-            .and_then(|row| self.table.names.get(row))
-            .copied()
-            .unwrap_or_default()
+        packet_name(self.table, id)
     }
+}
 
-    fn packet_type(&self, id: i32) -> String {
-        let side = match self.table.side {
-            PacketSide::Clientbound => "clientbound",
-            PacketSide::Serverbound => "serverbound",
-        };
-        format!("{side}/minecraft:{}", self.name(id))
-    }
+fn packet_name(table: &Table, id: i32) -> &'static str {
+    usize::try_from(id)
+        .ok()
+        .and_then(|row| table.names.get(row))
+        .copied()
+        .unwrap_or_default()
+}
+
+fn packet_type(table: &Table, id: i32) -> String {
+    let side = match table.side {
+        PacketSide::Clientbound => "clientbound",
+        PacketSide::Serverbound => "serverbound",
+    };
+    format!("{side}/minecraft:{}", packet_name(table, id))
+}
+
+pub(crate) fn decode_failure(table: &Table, id: i32) -> String {
+    format!(
+        "{DECODER_EXCEPTION}: Failed to decode packet '{}'",
+        packet_type(table, id)
+    )
 }
 
 pub(crate) const DECODER_EXCEPTION: &str = "io.netty.handler.codec.DecoderException";
@@ -151,6 +155,14 @@ pub struct Malformed {
 }
 
 impl Malformed {
+    #[must_use]
+    pub fn undecodable(table: &Table, id: i32) -> Self {
+        Self {
+            cause: decode_failure(table, id),
+            log: None,
+        }
+    }
+
     pub fn reason(&self) -> Text {
         Text::translate(
             "disconnect.genericReason",

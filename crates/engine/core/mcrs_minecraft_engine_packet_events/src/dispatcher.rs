@@ -1,5 +1,5 @@
 use crate::received::{Trigger, Triggers};
-use crate::table_counts::{Check, DECODER_EXCEPTION, Malformed, TableCounts};
+use crate::table_counts::{Check, DECODER_EXCEPTION, Malformed, TableCounts, decode_failure};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -166,7 +166,7 @@ impl PacketDispatcher {
                 .is_ok();
                 match recorded {
                     Ok(_) if !fits => {
-                        let cause = counts.decode_failure(id);
+                        let cause = decode_failure(counts.table, id);
                         let detail = format!("{}: {NbtQuotaExceeded}", counts.name(id));
                         Err(counts.fail(Some(id), cause, detail))
                     }
