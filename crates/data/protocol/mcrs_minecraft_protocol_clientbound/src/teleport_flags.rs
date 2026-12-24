@@ -1,3 +1,4 @@
+use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use std::io::Write;
@@ -57,6 +58,22 @@ impl PositionFlags {
 
     pub fn contains(self, flag: PositionFlag) -> bool {
         self.0 & flag.mask() != 0
+    }
+
+    #[must_use]
+    pub fn resolve_position(self, kept: DVec3, sent: DVec3) -> DVec3 {
+        let resolve = |flag, kept: f64, sent: f64| {
+            if self.contains(flag) {
+                kept + sent
+            } else {
+                sent
+            }
+        };
+        DVec3::new(
+            resolve(PositionFlag::X, kept.x, sent.x),
+            resolve(PositionFlag::Y, kept.y, sent.y),
+            resolve(PositionFlag::Z, kept.z, sent.z),
+        )
     }
 
     #[must_use]

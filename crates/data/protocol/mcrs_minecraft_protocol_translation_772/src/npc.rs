@@ -3,15 +3,16 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTeleportEntity;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_clientbound::player_list::PlayerListActions;
-use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_field::position_delta::STEPS_PER_BLOCK;
 use mcrs_minecraft_protocol_translation_core::{
@@ -527,33 +528,23 @@ fn move_pose(npcs: &mut Npcs, frame: Frame<'_>) -> Result<(), TranslateError> {
             pose.pitch = angle(f32::decode(&mut input).map_err(|_| MALFORMED)?);
         }
         source::TELEPORT_ENTITY => {
-            let position = <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
-            <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
-            let yaw = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-            let pitch = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-            let relatives = PositionFlags::decode(&mut input).map_err(|_| MALFORMED)?;
-            let axes = [PositionFlag::X, PositionFlag::Y, PositionFlag::Z];
-            for ((axis, value), flag) in pose.position.iter_mut().zip(position).zip(axes) {
-                *axis = if relatives.contains(flag) {
-                    *axis + value
-                } else {
-                    value
-                };
-            }
-            pose.yaw = turned(pose.yaw, yaw, relatives, PositionFlag::YRot);
-            pose.pitch = turned(pose.pitch, pitch, relatives, PositionFlag::XRot);
+            let teleport =
+                ClientboundTeleportEntity::decode(&mut &*frame.body).map_err(|_| MALFORMED)?;
+            let kept = Look {
+                yaw: degrees(pose.yaw),
+                pitch: degrees(pose.pitch),
+            };
+            let look = teleport.relatives.resolve_look(kept, teleport.look);
+            pose.position = teleport
+                .relatives
+                .resolve_position(pose.position.into(), teleport.position)
+                .into();
+            pose.yaw = angle(look.yaw);
+            pose.pitch = angle(look.pitch);
         }
         _ => {}
     }
     Ok(())
-}
-
-fn turned(kept: u8, value: f32, relatives: PositionFlags, flag: PositionFlag) -> u8 {
-    if relatives.contains(flag) {
-        angle(degrees(kept) + value)
-    } else {
-        angle(value)
-    }
 }
 
 fn entity_down(

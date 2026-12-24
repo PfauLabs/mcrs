@@ -1275,7 +1275,8 @@ rule. Kind: wire. Confidence: high.
   time. The hop takes them from the `add_entity` and from each later packet of the server that
   moves or turns the entity: `move_entity_pos`, `move_entity_pos_rot`, `move_entity_rot`,
   `entity_position_sync`, `teleport_entity` and `rotate_head`. A relative move adds its delta to
-  the position that the hop keeps. The velocity of the new `add_entity` is zero. The other
+  the position that the hop keeps. For `teleport_entity`, the hop resolves the relative flags and
+  limits the pitch as `client-entities.md`, CENTS-MOVE-004 states. The velocity of the new `add_entity` is zero. The other
   fields are those of the source packet.
 - **Removal:** after `remove_entities` for the mannequin, the hop sends `player_info_remove` for
   the NPC. The entry of the player list stays until the entity is removed, because the client of
