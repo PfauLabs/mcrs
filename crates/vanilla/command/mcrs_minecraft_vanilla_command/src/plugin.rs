@@ -20,10 +20,7 @@ impl Plugin for VanillaCommandsPlugin {
             .add_command_effect(kill::apply)
             .add_command_effect(attribute::apply)
             .add_command_effect(effect::apply);
-        report_registration(
-            "execute",
-            app.add_modifying_command(execute::build, execute::run, execute::modify),
-        );
+        execute::add(app);
         report_registration("gamemode", app.add_command(gamemode::build, gamemode::run));
         report_registration("teleport", app.add_command(teleport::build, teleport::run));
         report_registration("summon", app.add_command(summon::build, summon::run));
