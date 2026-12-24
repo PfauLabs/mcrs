@@ -2,9 +2,14 @@ use std::fs;
 use std::io;
 use std::io::Read;
 use std::io::Write;
-use std::os::unix::fs::FileTypeExt;
+#[cfg(unix)]
 use std::os::unix::net::UnixListener;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
+#[cfg(windows)]
+use std::os::windows::net::UnixListener;
+#[cfg(windows)]
+use std::os::windows::net::UnixStream;
 
 use bevy_ecs::prelude::*;
 use bevy_log::error;
@@ -350,9 +355,21 @@ fn queue<'a>(request: Request<'a>, script: &mut InputScript) -> Option<Request<'
     None
 }
 
+#[cfg(unix)]
+fn is_socket(metadata: &fs::Metadata) -> bool {
+    std::os::unix::fs::FileTypeExt::is_socket(&metadata.file_type())
+}
+
+#[cfg(windows)]
+fn is_socket(metadata: &fs::Metadata) -> bool {
+    const REPARSE_POINT: u32 = 0x400;
+    let attributes = std::os::windows::fs::MetadataExt::file_attributes(metadata);
+    attributes & REPARSE_POINT != 0 && !metadata.file_type().is_symlink()
+}
+
 fn bind_listener(address: &str) -> io::Result<UnixListener> {
     match fs::symlink_metadata(address) {
-        Ok(metadata) if metadata.file_type().is_socket() => {
+        Ok(metadata) if is_socket(&metadata) => {
             if UnixStream::connect(address).is_ok() {
                 return Err(io::Error::new(
                     io::ErrorKind::AddrInUse,

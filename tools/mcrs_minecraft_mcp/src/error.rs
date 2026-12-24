@@ -49,8 +49,13 @@ pub enum McpError {
     InputWrite(io::Error),
     #[error("the watchdog did not start: {0}")]
     WatchdogStart(io::Error),
+    #[cfg(windows)]
+    #[error("the input pipe: {0}")]
+    InputPipe(io::Error),
+    #[cfg(unix)]
     #[error("mkfifo {} failed", .0.display())]
     Mkfifo(PathBuf),
+    #[cfg(unix)]
     #[error("{}: {source}", path.display())]
     OpenFifo { path: PathBuf, source: io::Error },
     #[error("{0}")]

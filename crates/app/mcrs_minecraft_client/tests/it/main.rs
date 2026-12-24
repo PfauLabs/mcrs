@@ -1,6 +1,7 @@
 #![cfg(test)]
+#![cfg_attr(windows, feature(windows_unix_domain_sockets))]
 mod boot;
-#[cfg(all(feature = "singleplayer", unix))]
+#[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
 mod control;
 mod input;
 #[cfg(feature = "singleplayer")]

@@ -1,6 +1,9 @@
 use std::io::Read;
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
+#[cfg(windows)]
+use std::os::windows::net::UnixStream;
 use std::time::Duration;
 
 use bevy::math::DVec3;

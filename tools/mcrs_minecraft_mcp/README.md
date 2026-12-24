@@ -96,10 +96,14 @@ plugin only for `--control`.
 ## Behaviour
 
 - The MCP server stops all its children when it exits, also on `SIGKILL`: a watchdog
-  shell holds a pipe to it and stops each process group when the pipe closes.
+  shell holds a pipe to it and stops each process group when the pipe closes. On Windows the
+  watchdog is a second process of this binary.
 - Handles that the command line starts outlive the call.
-- `command` writes to the console of the server through a FIFO in the run directory. It
+- `command` writes to the console of the server through a FIFO in the run directory, on
+  Windows through a pipe that the server process holds. It
   returns the console answers that appear within `window_ms` (2000) after each command.
+- `stop` sends `SIGTERM`, then `SIGKILL` after 10 s. On Windows it sends the console command
+  `stop` to a server and ends the process after 10 s; it ends a client at once.
 - `client_start` starts the client off screen by default: it sets `MCRS_OFFSCREEN=1280x720`,
   opens no window and takes no keyboard or mouse. `offscreen` sets another size,
   `window: true` opens a window, and `headless: true` starts the client without a renderer.
@@ -109,6 +113,8 @@ plugin only for `--control`.
 ## Limits
 
 - No item use, no web client.
+- `kind=vanilla` does not work on Windows: `tools/vanilla-server/run.sh` is a shell script.
+- On Windows `build` cannot replace the binary of a running server or client. Stop it first.
 - A regex `wait` matches only the lines that the log gets after the call. `server_ready` and
   `client_joined` match any line of the log. Use `logs` with `grep` for an older line.
 - `server_ready` and `client_joined` are log lines. A change of those lines breaks them.
