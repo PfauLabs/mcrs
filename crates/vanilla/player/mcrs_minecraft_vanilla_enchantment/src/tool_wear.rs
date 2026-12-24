@@ -1,67 +1,100 @@
-use bevy_ecs::message::MessageReader;
-use bevy_ecs::query::With;
-use bevy_ecs::system::{Commands, Local, Query, Res};
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::system::{Commands, Local, Res, ResMut};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::{EnchantmentEffects, damage_amount};
 use mcrs_minecraft_engine_block_update::BlockBroken;
-use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_dimension::LevelRandom;
 use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
-use mcrs_minecraft_engine_slots::{Selected, Slots};
+use mcrs_minecraft_engine_player::PlayerSignal;
+use mcrs_minecraft_item_equipment::Tool;
 use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_item_stack::{Damage, ItemStack};
-use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
+use mcrs_minecraft_item_stack::{Damage, Durability};
 use mcrs_minecraft_loot_table::BakedLoot;
-use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+use mcrs_minecraft_replication::MobSignal;
+
+pub(crate) struct Worn {
+    stack: Entity,
+    durability: Durability,
+    breaks: u8,
+}
 
 pub(crate) fn wear_tools(
     mut broken: MessageReader<BlockBroken>,
-    players: Query<(&Slots, &Selected), With<Player>>,
     mut stacks: Stacks,
     blocks: Option<Res<Blocks>>,
     loot: Option<Res<BakedLoot>>,
     effects: Res<EnchantmentEffects>,
-    seed: Option<Res<WorldSeed>>,
-    mut random: Local<Option<XoroshiroRandom>>,
+    mut random: Option<ResMut<LevelRandom>>,
+    mut worn: Local<Vec<Worn>>,
+    mut signals: MessageWriter<PlayerSignal>,
     mut commands: Commands,
 ) {
-    let (Some(blocks), Some(loot)) = (blocks, loot) else {
+    let Some(blocks) = blocks else {
         broken.clear();
         return;
     };
-    let random = random
-        .get_or_insert_with(|| XoroshiroRandom::new(seed.as_deref().map_or(0, |seed| seed.0)));
     for harvest in broken.read() {
-        let Ok((slots, selected)) = players.get(harvest.breaker) else {
+        if blocks.state(harvest.state).hardness == 0.0 {
             continue;
-        };
-        let Some(stack) = slots.get(usize::from(selected.0)) else {
-            continue;
-        };
-        let Some(value): Option<ItemStack> = stacks.to_value(stack) else {
+        }
+        let Some(stack) = harvest.main_hand else {
             continue;
         };
         let Some(view) = stacks.view(stack) else {
             continue;
         };
-        let amount = block_damage(blocks.state(harvest.state).hardness, &view);
+        let (Some(tool), Some(durability)): (Option<Tool>, _) = (view.get(), Durability::of(&view))
+        else {
+            continue;
+        };
+        let pending = worn.iter().position(|worn| worn.stack == stack);
+        let mut next = pending.and_then(|index| worn.get(index)).map_or(
+            Worn {
+                stack,
+                durability,
+                breaks: 0,
+            },
+            |worn| Worn { ..*worn },
+        );
+        if stacks
+            .count(stack)
+            .is_none_or(|count| next.breaks >= count.get())
+        {
+            continue;
+        }
+        let mut amount = tool.damage_per_block();
         let held: Option<Enchantments<'_>> = view.get();
-        let amount = held.map_or(amount, |held| {
-            damage_amount(&effects, &loot.named, &value, &held, amount, random)
-        });
+        if held.is_some_and(|held| !held.is_empty())
+            && let (Some(loot), Some(random)) = (loot.as_deref(), random.as_deref_mut())
+            && let Some(value) = stacks.to_value(stack)
+            && let Some(view) = stacks.view(stack)
+            && let Some(held) = view.get()
+        {
+            amount = damage_amount(&effects, &loot.named, &value, &held, amount, &mut random.0);
+        }
         if amount == 0 {
             continue;
         }
-        let damage: Option<Damage> = view.get();
-        if let Some(Damage(damage)) = damage {
-            commands
-                .entity(stack)
-                .set(Damage(damage.saturating_add(amount)));
+        next.durability = next.durability.damaged_by(amount);
+        if next.durability.is_broken() {
+            next.breaks = next.breaks.saturating_add(1);
+            signals.write(PlayerSignal::new(
+                harvest.breaker,
+                MobSignal::MainHandBroken,
+            ));
+        }
+        match pending.and_then(|index| worn.get_mut(index)) {
+            Some(worn) => *worn = next,
+            None => worn.push(next),
         }
     }
-}
-
-fn block_damage(_hardness: f32, _tool: &StackWithTable<'_, ItemTable>) -> i32 {
-    0
+    for worn in worn.drain(..) {
+        let mut stack = commands.entity(worn.stack);
+        stack.set(Damage(worn.durability.damage()));
+        if worn.breaks > 0 {
+            stack.consume(worn.breaks);
+        }
+    }
 }

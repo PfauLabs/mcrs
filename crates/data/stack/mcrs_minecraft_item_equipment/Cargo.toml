@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_item_equipment"
-description = "The slot of a worn item and the views of its equippable and piercing weapon components"
+description = "The slot of a worn item and the views of its equippable and piercing weapon and tool components"
 version.workspace = true
 edition.workspace = true
 

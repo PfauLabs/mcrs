@@ -8,10 +8,10 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::Durability;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 
@@ -74,11 +74,11 @@ impl ModelStackExt for TableView<'_> {
     }
 
     fn is_damaged(&self) -> bool {
-        is_damageable(self) && self.damage_value() > 0
+        Durability::of(self).is_some_and(|durability| durability.damage() > 0)
     }
 
     fn next_damage_will_break(&self) -> bool {
-        is_damageable(self) && self.damage_value() >= self.max_damage().saturating_sub(1)
+        Durability::of(self).is_some_and(|durability| durability.damaged_by(1).is_broken())
     }
 
     fn has_foil(&self) -> bool {
@@ -151,13 +151,6 @@ fn has_bees(view: &TableView<'_>) -> bool {
 
 fn is_item(view: &TableView<'_>, item: Item) -> bool {
     view.table().name(NameTable::Item, view.kind().0) == Some(item.location())
-}
-
-fn is_damageable(view: &TableView<'_>) -> bool {
-    let max: Option<MaxDamage> = mcrs_minecraft_item_shape::Holds::get(view);
-    let damage: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(view);
-    let unbreakable: Option<Unbreakable> = mcrs_minecraft_item_shape::Holds::get(view);
-    max.is_some() && damage.is_some() && unbreakable.is_none()
 }
 
 fn patch_entry<'a>(view: &TableView<'a>, kind: DataComponentType) -> Option<&'a PatchEntry> {

@@ -23,6 +23,7 @@ pub enum MobSignal {
     Died,
     Removed,
     Drown,
+    MainHandBroken,
     Taken {
         collector: EntityId,
         amount: i32,
@@ -41,7 +42,7 @@ impl MobSignal {
     #[must_use]
     pub const fn recipients(self) -> Recipients {
         match self {
-            Self::Hurt { .. } | Self::Drown => Recipients::SelfAndObservers,
+            Self::Hurt { .. } | Self::Drown | Self::MainHandBroken => Recipients::SelfAndObservers,
             Self::Died
             | Self::Removed
             | Self::Taken { .. }
@@ -80,6 +81,7 @@ impl MobSignal {
             Self::Died => event(ClientboundEntityEvent::DIED)?,
             Self::Removed => event(ClientboundEntityEvent::REMOVED)?,
             Self::Drown => event(ClientboundEntityEvent::DROWN)?,
+            Self::MainHandBroken => event(ClientboundEntityEvent::MAIN_HAND_BROKEN)?,
             Self::Taken { collector, amount } => record(&ClientboundTakeItemEntity {
                 item_id: entity_id,
                 player_id: wire_id(collector),

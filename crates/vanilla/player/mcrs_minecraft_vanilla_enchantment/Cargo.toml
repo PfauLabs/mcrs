@@ -24,6 +24,7 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
@@ -33,8 +34,7 @@ mcrs_minecraft_inventory_player = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_loot_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
-mcrs_minecraft_random = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_resource.workspace = true
