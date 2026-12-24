@@ -293,7 +293,7 @@ GEN-E7 confirms that the value of the save applies. Kind: semantic. Confidence: 
      crosses the border of the saved columns stops at that border.
 
 Provenance: `source_suggested_black_box_confirmed` by GEN-E7 (section "Experiments"). Kind:
-semantic. Confidence: high.
+semantic. Confidence: high. GEN-DEV-006 records the difference of mcrs for items 1 and 2.
 
 ## 2. Release of stage data
 
@@ -509,3 +509,17 @@ None.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not compare the blocks that the step `minecraft:features` of
   another column writes into a full column.
+
+### GEN-DEV-006: No reference to a saved structure start yet
+
+- **Rule:** GEN-STG-012, items 1 and 2.
+- **Reference:** a new column within 8 of a saved start gets a reference to that start, and the
+  step `minecraft:terrain` changes the terrain of the column around the structure. GEN-E7 shows
+  the references and the terrain.
+- **Reason:** the world generator of mcrs does not read a saved structure start yet. Issue #81
+  tracks the structure state of a loaded column. GEN-STG-012 states the expected behaviour.
+- **Visible to the client:** yes, only in a world whose `generate_structures` changed from `true`
+  to `false`. The terrain of a new column beside a saved structure does not follow the structure.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not compare new columns within 8 of a saved start in a world
+  whose `generate_structures` is `false`.
