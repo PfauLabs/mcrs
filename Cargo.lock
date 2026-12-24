@@ -12205,6 +12205,7 @@ dependencies = [
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_attribute",

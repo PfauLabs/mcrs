@@ -72,6 +72,7 @@ mod mob {
     mod entity_replication;
     mod item_summon;
     mod mob_ai;
+    mod mob_kinds;
     pub(crate) mod mob_replication;
     pub(crate) mod pig_watch;
 }

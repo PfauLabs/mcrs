@@ -19,6 +19,7 @@ use mcrs_minecraft_physics_fixtures::experience_orb_row;
 use mcrs_minecraft_physics_fixtures::falling_block_row;
 use mcrs_minecraft_physics_fixtures::item_row;
 use mcrs_minecraft_physics_fixtures::primed_tnt_row;
+use mcrs_minecraft_physics_fixtures::zombie_row;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use serde::Deserialize;
@@ -150,7 +151,7 @@ fn row_of(kind: &str) -> Option<MotionRow> {
         "falling_block" => falling_block_row(),
         "tnt" => primed_tnt_row(),
         "experience_orb" => experience_orb_row(),
-        "zombie" => MotionRow::zombie(),
+        "zombie" => zombie_row(),
         _ => return None,
     })
 }

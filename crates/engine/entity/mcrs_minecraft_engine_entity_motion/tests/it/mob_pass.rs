@@ -60,11 +60,11 @@ use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_physics_fixtures::zombie_row;
 
 #[derive(Resource)]
 struct Ground(TestFixture);
@@ -243,7 +243,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
             *key,
             body.state(),
             outcome.path,
-            &MotionRow::zombie(),
+            &zombie_row(),
             scale,
             id.0,
             flags,
@@ -499,6 +499,7 @@ fn a_body_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
 
 #[test]
 fn a_body_at_rest_for_a_step_shows_no_change() {
+    const TICKS_UNTIL_A_MOB_RESTS: u32 = 21;
     let mut app = app(Crowding::default());
     let still = DVec3::new(0.5, 64.0, 0.5);
     let zombie = mob(&mut app, 1, still);
@@ -517,7 +518,7 @@ fn a_body_at_rest_for_a_step_shows_no_change() {
         },
     );
     app.world_mut().flush();
-    for _ in 0..10 {
+    for _ in 0..TICKS_UNTIL_A_MOB_RESTS {
         tick(&mut app);
     }
     let changes = |app: &App, entity: Entity| {

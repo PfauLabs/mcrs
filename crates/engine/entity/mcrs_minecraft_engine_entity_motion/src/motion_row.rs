@@ -8,7 +8,6 @@ use mcrs_minecraft_pose::Dimensions;
 pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
     match entity_type {
         EntityType::Player => None,
-        EntityType::Zombie => Some(MotionRow::zombie()),
         _ => type_row(entity_type),
     }
 }

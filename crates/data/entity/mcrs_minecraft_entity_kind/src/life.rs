@@ -62,7 +62,19 @@ impl HeadLimits {
             | EntityType::Cat
             | EntityType::Wolf
             | EntityType::ZombifiedPiglin
-            | EntityType::Warden => Some(Self::DEFAULT),
+            | EntityType::Warden
+            | EntityType::Zombie
+            | EntityType::Husk
+            | EntityType::Drowned
+            | EntityType::Skeleton
+            | EntityType::Stray
+            | EntityType::Spider
+            | EntityType::CaveSpider
+            | EntityType::Creeper
+            | EntityType::Mooshroom
+            | EntityType::PolarBear
+            | EntityType::Villager
+            | EntityType::IronGolem => Some(Self::DEFAULT),
             EntityType::Frog => Some(Self::FROG),
             _ => None,
         }

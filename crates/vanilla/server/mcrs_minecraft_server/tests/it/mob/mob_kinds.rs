@@ -1,0 +1,205 @@
+use std::collections::BTreeMap;
+
+use bevy_app::App;
+use bevy_math::DVec3;
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
+use mcrs_minecraft_mob_view::{Intents, PathIntent};
+use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+
+use crate::command::commands::load_stone_column_at;
+use crate::mob::mob_ai::{run, start_with};
+use crate::mob::mob_replication::mob_entities;
+use crate::packet_viewer::PacketViewer;
+
+const HEALTH: u8 = 9;
+const FLOOR: f64 = 64.0;
+const WALK: f64 = 2.0;
+
+struct Kind {
+    name: &'static str,
+    entity_type: EntityType,
+    max_health: f32,
+}
+
+const fn kind(name: &'static str, entity_type: EntityType, max_health: f32) -> Kind {
+    Kind {
+        name,
+        entity_type,
+        max_health,
+    }
+}
+
+const LAND_MOBS: [Kind; 12] = [
+    kind("zombie", EntityType::Zombie, 20.0),
+    kind("husk", EntityType::Husk, 20.0),
+    kind("drowned", EntityType::Drowned, 20.0),
+    kind("skeleton", EntityType::Skeleton, 20.0),
+    kind("stray", EntityType::Stray, 20.0),
+    kind("spider", EntityType::Spider, 16.0),
+    kind("cave_spider", EntityType::CaveSpider, 12.0),
+    kind("creeper", EntityType::Creeper, 20.0),
+    kind("mooshroom", EntityType::Mooshroom, 10.0),
+    kind("polar_bear", EntityType::PolarBear, 30.0),
+    kind("villager", EntityType::Villager, 20.0),
+    kind("iron_golem", EntityType::IronGolem, 100.0),
+];
+
+#[derive(Clone, Default)]
+struct Walker {
+    target: Option<DVec3>,
+}
+
+impl MobAi for Walker {
+    fn rules(&self) -> &'static AiRules {
+        &AiRules {
+            idle_reset_range: 0.0,
+        }
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        let start = turn.view.position;
+        let target = *self
+            .target
+            .get_or_insert(DVec3::new(start.x, FLOOR, start.z + WALK));
+        intents.path = Some(PathIntent::Walk {
+            target,
+            speed_modifier: 1.0,
+        });
+    }
+}
+
+fn walker(entity_type: EntityType) -> Option<Walker> {
+    LAND_MOBS
+        .iter()
+        .any(|kind| kind.entity_type == entity_type)
+        .then(Walker::default)
+}
+
+fn add_walkers(app: &mut App) {
+    app.add_dimension_plugin(MobAiPlugin::new(walker, PANIC_CAUSES));
+}
+
+#[derive(Debug, PartialEq)]
+enum Shown {
+    Delimiter,
+    Add(EntityType),
+    Data(Vec<MetadataEntry<'static>>),
+    Attributes,
+    Equipment,
+    Remove,
+}
+
+fn show(viewer: &mut PacketViewer, payloads: Vec<PacketPayload>) -> Vec<Shown> {
+    let mut shown = Vec::new();
+    let replicated = payloads
+        .into_iter()
+        .filter(|data| matches!(data, PacketPayload::Replication(_)));
+    viewer.receive(replicated, |packet| {
+        shown.extend(match packet {
+            ClientboundGamePacket::Base(BasePacket::ClientboundBundleDelimiter(_)) => {
+                Some(Shown::Delimiter)
+            }
+            ClientboundGamePacket::ClientboundAddEntity(add) => Some(Shown::Add(add.kind)),
+            ClientboundGamePacket::ClientboundSetEntityData(data) => {
+                let floats = data.metadata.0.iter().map(|entry| match entry.value {
+                    MetaDataValue::Float(value) => health_entry(entry.index, value),
+                    _ => panic!("only the health changes: {entry:?}"),
+                });
+                Some(Shown::Data(floats.collect()))
+            }
+            ClientboundGamePacket::ClientboundUpdateAttributes(_) => Some(Shown::Attributes),
+            ClientboundGamePacket::ClientboundSetEquipment(_) => Some(Shown::Equipment),
+            ClientboundGamePacket::ClientboundRemoveEntities(_) => Some(Shown::Remove),
+            _ => None,
+        });
+    });
+    shown
+}
+
+fn health_entry(index: u8, health: f32) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index,
+        value: MetaDataValue::Float(health),
+    }
+}
+
+#[test]
+fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
+    let (mut server, operator) = start_with(add_walkers);
+    load_stone_column_at(&mut server, 0, 1);
+    let mut viewer = PacketViewer::new();
+    show(&mut viewer, server.ticks(operator, 2));
+
+    let rows = LAND_MOBS.iter().zip(
+        [2, 7, 12]
+            .into_iter()
+            .flat_map(|z| [2, 6, 10, 14].map(|x| (x, z))),
+    );
+    for (kind, (x, z)) in rows.clone() {
+        let line = format!("summon minecraft:{} {x} 66 {z} {{}}", kind.name);
+        let mut packets = run(&mut server, operator, &line);
+        packets.extend(server.ticks(operator, 1));
+        assert_eq!(
+            show(&mut viewer, packets),
+            [
+                Shown::Delimiter,
+                Shown::Add(kind.entity_type),
+                Shown::Data(vec![health_entry(HEALTH, kind.max_health)]),
+                Shown::Delimiter,
+            ],
+            "TRK-DATA-009: {}",
+            kind.name
+        );
+    }
+
+    show(&mut viewer, server.ticks(operator, 100));
+    let walked = positions(&mut server);
+    assert_eq!(walked.len(), LAND_MOBS.len());
+    for (kind, (x, z)) in rows {
+        let target = DVec3::new(f64::from(x) + 0.5, FLOOR, f64::from(z) + 0.5 + WALK);
+        let end = walked[&kind.entity_type];
+        assert_eq!(end.y, FLOOR, "{} lands on the stone", kind.name);
+        assert!(
+            end.distance(target) < WALK / 2.0,
+            "{} walks to the target of its AI: {end} is not {target}",
+            kind.name
+        );
+    }
+
+    for kind in &LAND_MOBS {
+        let victim = format!("@e[type=minecraft:{},limit=1]", kind.name);
+        let hit = format!("damage {victim} 1 minecraft:generic");
+        let mut packets = run(&mut server, operator, &hit);
+        packets.extend(server.ticks(operator, 5));
+        assert_eq!(
+            show(&mut viewer, packets),
+            [Shown::Data(vec![health_entry(
+                HEALTH,
+                kind.max_health - 1.0
+            )])],
+            "{}",
+            kind.name
+        );
+    }
+    run(&mut server, operator, "kill @e[type=!minecraft:player]");
+    server.ticks(operator, 25);
+    assert_eq!(positions(&mut server), BTreeMap::new());
+}
+
+fn positions(server: &mut crate::host_app::PlayServer) -> BTreeMap<EntityType, DVec3> {
+    mob_entities(server)
+        .iter()
+        .map(|mob| (mob.entity_type, mob.body.position))
+        .collect()
+}

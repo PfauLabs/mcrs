@@ -1,6 +1,7 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
@@ -29,7 +30,7 @@ fn start() -> (PlayServer, Entity) {
     start_with(|_| {})
 }
 
-fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
+pub(crate) fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
@@ -45,13 +46,13 @@ fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     (server, operator)
 }
 
-fn run(server: &mut PlayServer, operator: Entity, line: &str) {
+pub(crate) fn run(server: &mut PlayServer, operator: Entity, line: &str) -> Vec<PacketPayload> {
     server.send(
         operator,
         &ServerboundChatCommand {
             command: Bounded(line),
         },
-    );
+    )
 }
 
 fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {

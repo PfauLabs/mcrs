@@ -366,7 +366,7 @@ fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
         .world_mut()
         .resource_mut::<CellEntityIds>()
         .add(ids);
-    for (entity_type, uuid) in [(EntityType::Zombie, 4), (EntityType::Pig, 5)] {
+    for (entity_type, uuid) in [(EntityType::Ghast, 4), (EntityType::Pig, 5)] {
         scene.app.world_mut().write_message(MobSpawnRequest {
             entity_type,
             position: DVec3::new(5.5, f64::from(FLOOR), 5.5),
