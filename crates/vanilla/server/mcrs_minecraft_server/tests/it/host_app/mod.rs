@@ -1,5 +1,6 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
@@ -162,6 +163,12 @@ pub fn world(app: &mut App, label: Entity) -> &mut World {
     sub_app(app, label).world_mut()
 }
 
+pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
+    world(app, label)
+        .resource_mut::<ColumnStoreLink>()
+        .generate_through_world();
+}
+
 pub fn sub_apps(app: &mut App) -> Vec<&mut SubApp> {
     app.world_mut()
         .resource_mut::<DimCells>()
@@ -267,6 +274,10 @@ impl PlayServer {
         materialise_sub_apps(&mut app, dimensions);
         let dim = label_of(&app, dimensions[0].0);
         Self { app, dim }
+    }
+
+    pub fn leave_missing_columns_unanswered(&mut self, dim: Entity) {
+        leave_missing_columns_unanswered(&mut self.app, dim);
     }
 
     pub fn connect(&mut self, anchor: Entity) -> (Entity, OutboundReceiver) {

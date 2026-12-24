@@ -213,9 +213,13 @@ pack that changes the type of a dimension changes the plugin that claims it, wit
 change.
 
 - A dimension that no plugin claims generates no column. Its saved columns load from the disk.
-  A column that the disk does not have stays empty, and no player waits for it. `engine_host` calls
-  `generate_through_world` only for a claimed dimension, after the host builders. The engine
-  writes one error line with the dimension and the type id.
+  A column that the disk does not have is a column of air with the biome `minecraft:the_void`. The
+  engine writes such a column to the disk only after a change (`persistence.md`, SAVE-COLUMN-002).
+  Thus a later start with a generator generates it. An absent column is not a state that a
+  consumer handles: a column waits for its eight neighbours before it goes to a client.
+  `engine_cells` calls `generate_through_world` for a claimed dimension and `fill_missing_with_air`
+  for each other dimension, after the host builders. The engine writes one error line with the
+  dimension.
 - A second claim of one dimension is an invalid configuration. `claim_generation` returns
   `GeneratorClaimed`, and the builder writes `AppExit::error()`.
 - A server swaps a generator when it adds its own plugin for a variant and does not add the

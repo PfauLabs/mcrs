@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_edge::{ColumnViews, MuxerLink};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_section::{ColumnIndex, SectionStage};
 use mcrs_minecraft_engine_session::{PlayerSession, SentChunkView};
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
@@ -22,7 +23,7 @@ use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, ColumnPos};
 use rustc_hash::FxHashMap;
 
-use crate::host_app::{self, label_of, world as dimension_world};
+use crate::host_app::{self, PlayServer, label_of, world as dimension_world};
 use crate::world::persistence::block_at;
 use crate::world::world_server::{
     OVERWORLD, WorldServer, block_state, dimension_of, spawn_viewer, tick_until,
@@ -162,6 +163,34 @@ fn capture_published(
             }
             _ => {}
         }
+    }
+}
+
+#[test]
+fn a_dimension_without_a_generator_streams_every_column_of_a_view() {
+    let mut server = PlayServer::start(host_app::make_host_app(), &[], 0);
+    let dim = server.dim;
+    let sub_app = host_app::sub_app(&mut server.app, dim);
+    sub_app.init_resource::<Published>();
+    sub_app.add_systems(Last, capture_published);
+    server.join(Uuid::from_u128(1), "player");
+
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let published = &server.world().resource::<Published>().0;
+        let streams = |column| {
+            published.iter().any(
+                |entry| matches!(entry, PublishedColumn::Version(version) if version.column == column),
+            )
+        };
+        if ColumnPos::new(0, 0).square(2).all(streams) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "a column that the disk does not have never streamed"
+        );
+        server.ticks_all(1);
     }
 }
 

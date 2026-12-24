@@ -40,7 +40,7 @@ impl BlockEntities<'_, '_> {
 pub fn spawn_block_entities(
     mut commands: Commands,
     dim: InDimension,
-    entries: Vec<GeneratedBlockEntity>,
+    entries: impl IntoIterator<Item = GeneratedBlockEntity>,
 ) {
     for entry in entries {
         let pos = entry.position();

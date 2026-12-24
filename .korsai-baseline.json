@@ -5773,11 +5773,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_section::palette::air_section",
-      "fingerprint": "421ce0867852ab4a"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_section::palette::non_air_block_count",
       "fingerprint": "6a8613f07675e528"
     },

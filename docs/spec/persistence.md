@@ -1091,7 +1091,8 @@ Provenance: `design`. Kind: semantic. Confidence: high. SAVE-CHUNK-001 states th
 
 A column that the server unloads is written when at least one of these is true:
 
-- at least one section came from a dirty column or a region file, or changed since it landed;
+- at least one section changed since it landed;
+- some sections came from a dirty column or a region file, and the other sections did not;
 - a scheduled block or fluid tick changed since the column landed.
 
 A column that came back from the data layer unchanged is not written again. The server writes a
@@ -1102,13 +1103,18 @@ written.
 
 A change to a block entity after its section landed marks the section dirty. A block entity that is
 created in the same tick as the section lands does not mark the section, because the section is
-already new. A save-all request writes every loaded column that this server owns, whether or not it
-is marked.
+already new. A save-all request writes each loaded column that this server owns, except a column
+that came back from the data layer unchanged. The two conditions at the start of this rule state
+what a change is.
+
+A dimension with no world generator uses a column of air for each column with no record. This column
+counts as a column that came back from the data layer unchanged, and its light is not written.
+Thus only a change writes it. Reason: a later start with a world generator can then generate it.
 
 Every `6000` host ticks, the dimension writes the loaded columns that have a changed section or
 changed scheduled ticks. The write copies their scheduled ticks and does not take them out of the
 queues, so the world keeps running. It clears the section marks of the columns that it writes. A
-save-all still writes every loaded column and takes the ticks out. It runs only when the dimension
+save-all also writes each loaded generated column. It runs only when the dimension
 stops, at the shutdown or at the close of SAVE-IO-011. Thus this is safe. The command `save-all`
 uses the periodic write, not this save-all (SAVE-IO-006).
 
@@ -1355,9 +1361,9 @@ before the column on disk (SAVE-IO-001). Thus a column that cooled and loads aga
 same run does not read the older region record.
 
 A save-all request is serviced after the heightmaps are updated, at the end of the tick of the
-dimension. It snapshots every loaded column that this server owns, without light. It takes the
-scheduled ticks out of the simulation, sets `last_update` to the current game time, and puts each
-column into the data layer. At the shutdown, the host then sends a flush request to the data layer
+dimension. It snapshots each loaded column that SAVE-COLUMN-002 selects, without light. It copies
+the scheduled ticks, sets `last_update` to the current game time, and puts each column into the
+data layer. At the shutdown, the host then sends a flush request to the data layer
 of every dimension and waits for the answers (SAVE-IO-005). At the close of one dimension, the host
 sends a flush request to that data layer only and does not wait (SAVE-IO-011).
 

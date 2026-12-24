@@ -14,7 +14,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_light::ColumnLight;
 use crate::column_snapshot::ColumnSnapshots;
-use crate::column_store::{ColumnStoreLink, Delivery};
+use crate::column_store::{ColumnStoreLink, Delivery, ReadFrom};
 use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Resource, Default)]
@@ -263,7 +263,7 @@ impl ColumnProduction {
                     chunk: stored.clone(),
                 },
             ),
-            Source::DataLayer(_) | Source::Dimension => {}
+            Source::DataLayer(_) | Source::Dimension | Source::Empty => {}
         }
         store.view(column, stored, wanted.delivery);
     }
@@ -315,7 +315,10 @@ impl ColumnProduction {
                 continue;
             }
             if let Some(chunk) = fetched.found {
-                let source = Source::DataLayer(chunk.version);
+                let source = match fetched.from {
+                    ReadFrom::Store | ReadFrom::Generation => Source::DataLayer(chunk.version),
+                    ReadFrom::Empty => Source::Empty,
+                };
                 self.arrive(column, chunk.chunk, source, lights);
                 continue;
             }
@@ -567,6 +570,7 @@ enum FetchFrom {
 enum Source {
     Dimension,
     DataLayer(ChunkVersion),
+    Empty,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -642,7 +646,7 @@ mod tests {
         );
 
         store.take_read(column);
-        store.push_fetched(column, None);
+        store.push_fetched(column, ReadFrom::Store, None);
         production.take_store_answers(&mut store, Lights::No);
         assert!(production.is_idle(), "a missing column leaves no work");
         assert_eq!(production.take_dropped().as_slice(), [column]);
@@ -683,11 +687,11 @@ mod tests {
             let mut loading = ColumnLoading::bounded(0..=0);
             let mut pending = Vec::new();
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
-            store.push_fetched(column, Some(generated()));
+            store.push_fetched(column, ReadFrom::Generation, Some(generated()));
             production.take_store_answers(&mut store, Lights::Yes);
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
             for near in column.square(1).filter(|near| *near != column) {
-                store.push_fetched(near, Some(generated()));
+                store.push_fetched(near, ReadFrom::Generation, Some(generated()));
             }
             production.take_store_answers(&mut store, Lights::Yes);
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);

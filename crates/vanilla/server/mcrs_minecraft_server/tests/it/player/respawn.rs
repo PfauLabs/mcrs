@@ -10,7 +10,6 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
-use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
@@ -305,10 +304,7 @@ fn a_spawn_search_that_ends_at_the_arrival_position_starts_a_teleport_and_tells_
 fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
     let mut server = overworld_and_end();
     let overworld = server.dim;
-    server
-        .world_in(overworld)
-        .resource_mut::<ColumnStoreLink>()
-        .generate_through_world();
+    server.leave_missing_columns_unanswered(overworld);
     let (anchor, _) = respawn_from_the_end(&mut server);
     let session = server.session_of(anchor).unwrap();
     let player = server
@@ -485,10 +481,7 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
             pos: [case.spawn_x, 0, 0],
             ..RespawnData::default()
         }));
-        server
-            .world()
-            .resource_mut::<ColumnStoreLink>()
-            .generate_through_world();
+        server.leave_missing_columns_unanswered(dim);
         let arrival = Arrival {
             uuid: PLAYER,
             name: "player",

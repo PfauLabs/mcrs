@@ -9,7 +9,12 @@ use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationPin, GenerationWant};
-use mcrs_minecraft_anvil::StoredColumn;
+use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+use mcrs_minecraft_engine_section::air_section;
+use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 
@@ -41,6 +46,10 @@ enum Generation {
     #[default]
     Off,
     World,
+    Air {
+        layout: ColumnLayout,
+        biome: u8,
+    },
 }
 
 pub(crate) struct ColumnRead {
@@ -81,6 +90,7 @@ impl ColumnRead {
 pub(crate) enum ReadFrom {
     Store,
     Generation,
+    Empty,
 }
 
 pub struct ViewedColumn {
@@ -97,12 +107,30 @@ pub enum Delivery {
 
 pub(crate) struct FetchedColumn {
     pub(crate) column: ColumnPos,
+    pub(crate) from: ReadFrom,
     pub(crate) found: Option<VersionedChunk<StoredColumn>>,
+}
+
+fn air_column(layout: ColumnLayout, biome: u8) -> StoredColumn {
+    let mut column = StoredColumn::new(
+        ChunkStatus::Full,
+        layout.min_section_y(),
+        ColumnHeightmapSet::new(layout),
+    );
+    let section = StoredSection::new(air_section(), BiomePalette::homogeneous(biome), None, None);
+    column
+        .sections
+        .extend(layout.section_ys().map(|_| section.clone()));
+    column
 }
 
 impl ColumnStoreLink {
     pub fn generate_through_world(&mut self) {
         self.generation = Generation::World;
+    }
+
+    pub fn fill_missing_with_air(&mut self, layout: ColumnLayout, biome: u8) {
+        self.generation = Generation::Air { layout, biome };
     }
 
     fn generates(&self) -> bool {
@@ -129,6 +157,17 @@ impl ColumnStoreLink {
         };
         self.generation_asks.push(GenerationWant { column, pin });
         true
+    }
+
+    fn read_empty(&mut self, column: ColumnPos) -> Option<VersionedChunk<StoredColumn>> {
+        let Generation::Air { layout, biome } = self.generation else {
+            return None;
+        };
+        self.reads.get_mut(&column)?.from = ReadFrom::Empty;
+        Some(VersionedChunk {
+            version: ChunkVersion::default(),
+            chunk: air_column(layout, biome),
+        })
     }
 
     pub fn is_idle(&self) -> bool {
@@ -177,8 +216,11 @@ impl ColumnStoreLink {
                 StoreOutput::Missing { .. } => None,
             };
             self.read_recovered_region(column);
-            if found.is_some() || !self.read_generated(column) {
+            if found.is_some() {
                 return Some((column, found));
+            }
+            if !self.read_generated(column) {
+                return Some((column, self.read_empty(column)));
             }
         }
         None
@@ -442,9 +484,14 @@ impl ColumnStoreLink {
     pub(crate) fn push_fetched(
         &mut self,
         column: ColumnPos,
+        from: ReadFrom,
         found: Option<VersionedChunk<StoredColumn>>,
     ) {
-        self.fetched.push_back(FetchedColumn { column, found });
+        self.fetched.push_back(FetchedColumn {
+            column,
+            from,
+            found,
+        });
     }
 }
 

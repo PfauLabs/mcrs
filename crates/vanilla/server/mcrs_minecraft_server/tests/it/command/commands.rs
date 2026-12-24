@@ -240,17 +240,16 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
 }
 
 fn place_block_entity(server: &mut PlayServer, entry: GeneratedBlockEntity) {
-    use mcrs_minecraft_engine_section::{BlockEntityPos, ColumnSections, InSection, SectionLookup};
+    use mcrs_minecraft_engine_section::{BlockEntityPos, InSection, SectionIndex};
+    use mcrs_voxel::SectionPos;
     let pos = entry.position();
     let world = server.world();
     let section = world
-        .query::<&ColumnSections>()
+        .query::<&SectionIndex>()
         .single(world)
-        .map(|column| column.lookup(pos.y >> 4))
-        .unwrap();
-    let SectionLookup::Loaded(section) = section else {
-        panic!("the section of {pos:?} is loaded");
-    };
+        .unwrap()
+        .get(SectionPos::from(pos))
+        .unwrap_or_else(|| panic!("the section of {pos:?} is loaded"));
     world.spawn((
         BlockEntityPos(mcrs_voxel::BlockPos::new(pos.x, pos.y, pos.z)),
         InSection(section),

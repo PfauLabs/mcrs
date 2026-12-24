@@ -1,7 +1,7 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Local, Query, Res, ResMut, Single};
+use bevy_ecs::prelude::{Commands, Component, Has, Local, ParamSet, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
@@ -247,7 +247,7 @@ pub(crate) fn save_all_loaded_columns(
     time: Res<GameTime>,
     mut commands: Commands,
     request: Option<Res<SaveRequest>>,
-    mut edits: Query<&mut SectionEdits>,
+    mut marks: ParamSet<(Query<SectionMarks>, Query<&mut SectionEdits>)>,
 ) {
     if request.as_deref() != Some(&SaveRequest::All) {
         return;
@@ -258,18 +258,25 @@ pub(crate) fn save_all_loaded_columns(
             let Some(slot) = index.get(&column) else {
                 continue;
             };
-            let Some(rows) = columns.get(slot.entity).ok().and_then(section_rows) else {
+            let Ok(column_sections) = columns.get(slot.entity) else {
+                continue;
+            };
+            let Some(rows) = section_rows(column_sections) else {
                 continue;
             };
             let copied = scheduled
                 .as_deref()
                 .map(|scheduled| scheduled.copy_column(column, rows, now));
+            let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
+            if !ticks_changed && origin(column_sections, &marks.p0()) == Some(Origin::Unchanged) {
+                continue;
+            }
             if let Some(stored) = snapshots.take_unlit(slot.entity) {
                 store.put(column, restamp(stored, copied, now));
             }
         }
     }
-    for mut edits in &mut edits {
+    for mut edits in &mut marks.p1() {
         edits.set_if_neq(SectionEdits::Saved);
     }
     commands.remove_resource::<SaveRequest>();
@@ -436,6 +443,19 @@ mod tests {
                     "the {save} {request:?} save removes the tick from the queue"
                 );
             }
+
+            app.world_mut().entity_mut(section).insert(TakenFromStore);
+            app.insert_resource(ScheduledTicks::default());
+            app.insert_resource(request);
+            app.update();
+            let mut sent = Vec::new();
+            app.world_mut()
+                .resource_mut::<ColumnStoreLink>()
+                .take_sent(&mut sent);
+            assert!(
+                sent.is_empty(),
+                "a {request:?} save writes no column that the store gave and nothing changed"
+            );
         }
     }
 }

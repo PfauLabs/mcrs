@@ -82,6 +82,7 @@ impl World {
             &[]
         };
         let mut server = PlayServer::start(app, ops, 0);
+        server.leave_missing_columns_unanswered(server.dim);
         let (anchor, _) = server.join(Uuid::from_u128(1), "Watcher");
         let player = server.player(anchor);
         if commands {

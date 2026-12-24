@@ -141,7 +141,7 @@ pub(crate) fn land_stored_columns(
             None
         };
         if reads_store {
-            store.push_fetched(column, kept);
+            store.push_fetched(column, from, kept);
         }
     }
 }
@@ -233,7 +233,7 @@ fn refuse_column(
     store.check_written(column);
     store.refuse(column, read.sections);
     if production.reads_store(column) {
-        store.push_fetched(column, None);
+        store.push_fetched(column, read.from, None);
     }
 }
 
@@ -319,7 +319,7 @@ fn land_column(
         }
         let mut entity = commands.entity(section);
         entity.try_insert(content.biomes);
-        if landing.from == ReadFrom::Store {
+        if landing.from != ReadFrom::Generation {
             entity.try_insert(TakenFromStore);
         }
         stages.set(section, SectionStage::Loaded);
@@ -327,8 +327,7 @@ fn land_column(
     }
     let block_entities = block_entities
         .into_iter()
-        .filter(|entry| landed_rows.contains(&(entry.position().y >> SectionPos::BITS)))
-        .collect();
+        .filter(|entry| landed_rows.contains(&(entry.position().y >> SectionPos::BITS)));
     let dim = InDimension(landing.dim);
     spawn_block_entities(commands.reborrow(), dim, block_entities);
     let mut raw_by_row: std::collections::BTreeMap<i32, Vec<_>> = std::collections::BTreeMap::new();

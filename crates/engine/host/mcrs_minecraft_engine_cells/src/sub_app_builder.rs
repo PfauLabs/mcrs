@@ -52,6 +52,7 @@ use mcrs_minecraft_engine_world::{
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource::rl;
 
 fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, DimSpawnError> {
     let unknown = || UnknownDimensionType {
@@ -248,7 +249,13 @@ fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellConte
     for host in hosts {
         host(app.world_mut(), label_entity, &build, sub_app.world());
     }
-    switch_generation(app.world(), request, label_entity, &mut sub_app);
+    switch_generation(
+        app.world(),
+        request,
+        type_config,
+        label_entity,
+        &mut sub_app,
+    );
     if let Some(plugins) = app.world().get_resource::<DimensionPlugins>() {
         plugins.build(&request.dimension, &mut sub_app);
     }
@@ -259,16 +266,38 @@ fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellConte
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GenerationClaim;
 
-fn switch_generation(host: &World, request: &DimSpawnRequest, label: Entity, sub_app: &mut SubApp) {
-    if host.get::<GenerationClaim>(label).is_none() {
-        error!(
-            dimension = request.dimension.as_str(),
-            "no generator claims this dimension; only its saved columns load"
-        );
+fn switch_generation(
+    host: &World,
+    request: &DimSpawnRequest,
+    type_config: DimensionTypeConfig,
+    label: Entity,
+    sub_app: &mut SubApp,
+) {
+    let Some(mut store) = sub_app.world_mut().get_resource_mut::<ColumnStoreLink>() else {
+        return;
+    };
+    if host.get::<GenerationClaim>(label).is_some() {
+        store.generate_through_world();
         return;
     }
-    if let Some(mut store) = sub_app.world_mut().get_resource_mut::<ColumnStoreLink>() {
-        store.generate_through_world();
+    let dimension = request.dimension.as_str();
+    error!(
+        dimension,
+        "no generator claims this dimension; a column that is not saved is air"
+    );
+    let biome = host
+        .get_resource::<CurrentRegistries>()
+        .and_then(|registries| {
+            registries.id_of(rl!("minecraft:worldgen/biome"), rl!("minecraft:the_void"))
+        })
+        .and_then(|biome| u8::try_from(biome).ok());
+    if let Some((layout, biome)) = type_config.layout().zip(biome) {
+        store.fill_missing_with_air(layout, biome);
+    } else {
+        error!(
+            dimension,
+            "the dimension has no extent or no biome minecraft:the_void; its missing columns do not load"
+        );
     }
 }
 
