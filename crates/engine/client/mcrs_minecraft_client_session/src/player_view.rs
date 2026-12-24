@@ -3,17 +3,14 @@ use bevy::ecs::prelude::{
     Commands, Component, DetectChanges, IntoScheduleConfigs, Local, On, Query, Res, Resource,
     SystemCondition, resource_exists, resource_exists_and_changed,
 };
-use bevy::math::DVec3;
 use bevy::time::{Real, Time};
 use mcrs_minecraft_client_connection::{ClientConnection, ClientNetworkSystems, SentViewDistance};
-use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::join;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundChunkCacheRadius, ClientboundLogin, ClientboundPlayerPosition,
-    ClientboundSetChunkCacheCenter,
+    ClientboundChunkCacheRadius, ClientboundLogin, ClientboundSetChunkCacheCenter,
 };
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
 use mcrs_voxel::ColumnPos;
@@ -26,8 +23,7 @@ pub struct PlayerViewPlugin;
 
 impl Plugin for PlayerViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(on_player_position)
-            .add_observer(on_set_chunk_cache_center)
+        app.add_observer(on_set_chunk_cache_center)
             .add_observer(on_chunk_cache_radius)
             .add_observer(on_login)
             .add_systems(
@@ -44,18 +40,6 @@ impl Plugin for PlayerViewPlugin {
             );
     }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ServerTeleport {
-    pub teleport_id: i32,
-    pub position: DVec3,
-    pub velocity: DVec3,
-    pub look: Look,
-    pub flags: RelativeFlags,
-}
-
-#[derive(Component, Default, Debug)]
-pub struct PendingTeleports(pub Vec<ServerTeleport>);
 
 #[derive(Component, Clone, Copy, Debug)]
 pub struct ChunkCacheCenter(pub ColumnPos);
@@ -105,24 +89,6 @@ fn send_view_distance(
     if sent.0 != requested.0 {
         sent.0 = requested.0;
     }
-}
-
-fn on_player_position(event: On<Received<ClientboundPlayerPosition>>, mut commands: Commands) {
-    let Some(position) = event.packet() else {
-        return;
-    };
-    let teleport = ServerTeleport {
-        teleport_id: position.teleport_id.0,
-        position: position.position,
-        velocity: position.velocity,
-        look: position.look,
-        flags: position.flags,
-    };
-    commands
-        .entity(event.entity)
-        .entry::<PendingTeleports>()
-        .or_default()
-        .and_modify(move |mut pending| pending.0.push(teleport));
 }
 
 fn on_set_chunk_cache_center(

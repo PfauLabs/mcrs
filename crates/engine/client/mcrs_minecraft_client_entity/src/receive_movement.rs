@@ -4,7 +4,7 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::system::SystemParam;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::ColumnStore;
-use mcrs_minecraft_client_player::LocalMotion;
+use mcrs_minecraft_client_player::{LocalMotion, teleport_local_player};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::position_delta;
 
 use crate::network_entities::NetworkEntities;
-use crate::passengers::{teleport_local_player, teleport_of};
+use crate::passengers::teleport_of;
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::tracked_velocity::TrackedVelocity;
 
@@ -197,8 +197,10 @@ fn on_teleport_entity(
         return;
     };
     let Some(entity) = entities.get(packet.entity_id.0) else {
-        if remembered.is(packet.entity_id.0) {
-            teleport_local_player(&packet, local_player.reborrow());
+        if remembered.is(packet.entity_id.0)
+            && let Ok((transform, velocity, motion)) = local_player.single_mut()
+        {
+            teleport_local_player(&teleport_of(&packet), motion, transform, velocity);
         }
         return;
     };

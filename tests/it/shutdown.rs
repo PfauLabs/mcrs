@@ -5,7 +5,7 @@ use bevy_ecs::prelude::{Local, Res};
 use mcrs_minecraft_client_column::Columns;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::{
-    ChunkCacheCenter, ChunkCacheRadius, CurrentDimension, JoinedGame, PendingTeleports,
+    ChunkCacheCenter, ChunkCacheRadius, CurrentDimension, JoinedGame,
 };
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin};
@@ -25,7 +25,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use crate::support::{
-    JOIN_TIMEOUT, assert_session_registries, drive_client_until_joined, joining_client,
+    JOIN_TIMEOUT, Teleported, assert_session_registries, drive_client_until_joined, joining_client,
 };
 
 fn scratch_world() -> PathBuf {
@@ -145,9 +145,7 @@ fn assert_the_client_holds_the_session(
     assert!(current.key.as_str().starts_with("minecraft:"));
 
     assert!(
-        world
-            .get::<PendingTeleports>(connection)
-            .is_some_and(|teleports| !teleports.0.is_empty()),
+        world.get::<Teleported>(connection).is_some(),
         "no teleport arrived for the client to confirm"
     );
     assert!(world.get::<ChunkCacheCenter>(connection).is_some());
