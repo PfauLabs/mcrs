@@ -758,13 +758,16 @@ results:
 | a key that this document does not list | the reader ignores the key (TXT-SAV-006) |
 
 The reader ignores an unlisted key also when its value is a list or an object that contains `null`.
-A `null` as the text itself, or as an element of `extra` or of `with`, is an error (TXT-SAV-001). A
-`null` inside the value of `payload` is an error of the text, because NBT has no `null`. For example:
+The same applies to a field that the content kind or the click action does not read (TXT-SAV-004).
+A `null` as the text itself is an error (TXT-SAV-001). A `null` as an element of `extra`, or of a
+`with` that the reader reads, is an error. A `null` inside a `payload` that the reader reads is an
+error of the text, because NBT has no `null`. For example:
 
 | JSON | Text |
 |------|------|
 | `{"text":"a","bold":null,"extra":null}` | the plain text `a` |
 | `{"text":"a","junk":[null,{"b":null}]}` | the plain text `a` |
+| `{"type":"text","text":"a","with":[null]}` | the plain text `a` |
 | `{"text":null,"translate":"t"}` | the translation `t` |
 | `{"text":null}`, `{"type":"text","text":null}` | an error |
 | `{"text":"a","extra":[null]}`, `null` | an error |

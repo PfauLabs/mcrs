@@ -523,7 +523,7 @@ it means.
 The schema of each registry, meaning its fields, types, defaults and numeric
 ranges, is out of scope (§0.6). The following holds for every registry:
 
-- A missing required field, a value of the wrong type, a value out of range, or a string that is not a valid identifier where one is required is an entry error (REG-ERR-001).
+- A missing required field, a value of the wrong type, a value out of range, or a string that is not a valid identifier where one is required is an entry error (REG-ERR-001). A lenient field is different: a value that is not valid there reads as the default. `registry-fields.md` marks each lenient field, for example the `properties` of a block state (REG-FLD-303).
 - Fields that the schema does not name are ignored, at any depth of the entry, in every data-pack registry, except in the places of the list below. They are not an error, not a warning, and they do not reach the network form or any other output. This is the game's behaviour and the rule this specification adopts.
 - The value of an ignored field has no effect. It can be `null`, or a list or an object that contains `null` (REG-FLD-011).
 - This rule applies to each entry type of a data pack, for example a dimension type, a world preset, a dialog, a recipe and the `display` of an advancement. It applies also to each registry of `worldgen/`, with the exceptions below.

@@ -236,10 +236,10 @@ removes the first two. The known field
 set of each file is in SAVE-LEVEL-001, SAVE-DATA-001, SAVE-CHUNK-001 and SAVE-PLAYER-001.
 
 The part `dimensions` of `world_gen_settings.dat` has another rule. It has the format of a data pack
-file, and the reader ignores an unknown field in it, as the game does. The save writes only the
-fields of SAVE-DATA-001. Thus the next save removes the unknown field. Such a field comes only from a
-tool or an edit by hand, because the `DataVersion` of the save is exact. The other fields of
-`world_gen_settings.dat` keep the strict rule.
+file, and the reader ignores an unknown field in it, as the game does. The server writes this file
+only when it creates a world. Thus an unknown field stays in the file, and it has no effect. Such a
+field comes only from a tool or an edit by hand, because the `DataVersion` of the save is exact. The
+other fields of `world_gen_settings.dat` keep the strict rule.
 
 A file that exists and does not read back is not replaced with defaults. In the list `attributes` of
 a player file, only an unknown key is such a failure; the other rows of ATR-SAV-002 of `attributes.md`
