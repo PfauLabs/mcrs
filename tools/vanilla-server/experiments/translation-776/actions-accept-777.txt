@@ -1,0 +1,7 @@
+# Bot actions for protocol 777, with commands-confirmation.txt and --confirm=none. The bot confirms the
+# teleport of the console with the yaw 190 and the pitch 120. In the same client tick, it sends one
+# move. Pos has x 1.5 when the accept does not count as a position packet.
+6 client_tick_end
+6 accept_teleportation 023fe000000000000040594000000000003fe0000000000000433e000042f00000  # id 2, 0.5 101 0.5
+6 move_player_pos 3ff800000000000040594000000000003fe000000000000001  # x 1.5, y 101, z 0.5, on the ground
+6.2 client_tick_end

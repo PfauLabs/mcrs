@@ -98,7 +98,7 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `inventory_file` | 3, data | the inventory of a player file |
 | `engine_item` | 4 | stacks as entities, slots, the commit of a request |
 | `engine_inventory_menu` | 4 | the menu as an entity |
-| `engine_inventory_click` | 4 | the driver of the click kernel: `MenuClicks`, `MenuClicker`, `MenuClickError`, `MenuDrag`, `MenuClickPlugin` |
+| `engine_inventory_click` | 4 | the driver of the click kernel: `MenuClicks`, `MenuClicker`, `MenuClick`, `MenuClickError`, `MenuDrag`, `MenuClickPlugin` |
 | `player_holders` | 5 | `PlayerHolders`, the vanilla slot policy, `PlayerHoldersPlugin` |
 | `vanilla_inventory` | 5 | the gameplay and the persistence of the server |
 | `inventory_server` | 5, edge | the server side of the Java exchange: the input messages applied as requests |
@@ -191,7 +191,7 @@ the client.
 |-|-|-|
 | `Click`, `ClickKind`, `Clicked` | `container_click` | One gesture on one menu entry, as data. |
 | `Click::from_input` | `container_click` | Makes a click from a gesture of a pointer or a key. |
-| `MenuClicks`, `MenuClicker`, `MenuClickError`, `MenuDrag`, `MenuClickPlugin` | `engine_inventory_click` | Turns a click of a viewer into one request on the open menu. |
+| `MenuClicks`, `MenuClicker`, `MenuClick`, `MenuClickError`, `MenuDrag`, `MenuClickPlugin` | `engine_inventory_click` | Turns a click of a viewer into the operations of one request, or into the press of a button entry. |
 | `MenuInput { viewer, action }`, `MenuAction::{Click, Close}` | `inventory_input` | The one way to click in and to close the open menu on the client. |
 | `MenuAction::Creative(CreativeClick)`, `CreativeClick { area, click }`, `CreativeArea::{Grid, Hotbar, Inventory, Destroy}` | `inventory_input` | One click in the creative screen: the area of the screen and the click of the gesture. The client edge applies it to the holders and sends a `set_creative_mode_slot` packet for each changed entry. |
 | `CreativeContent`, `SessionInputs`, `OperatorCondition`, `SearchQuery` | `creative_content` | The tab lists and the search list from the creative report and the session, and the search match, with no Bevy. |

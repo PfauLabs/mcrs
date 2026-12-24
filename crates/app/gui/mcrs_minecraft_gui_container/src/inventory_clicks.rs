@@ -24,6 +24,7 @@ use crate::hover::NoGrid;
 use crate::item_tooltip_plugin::ItemTooltipPlugin;
 use crate::menu_background::container_backgrounds;
 use crate::menu_item_tooltip::tooltip_sources_changed;
+use crate::menu_screen::{RECIPE_BOOK_SPRITES, slot_sprites};
 use crate::menu_screen_kind::ContainerScreen;
 use crate::menu_screen_kind::{self, MenuScreenKind, MenuScreenMarkers, MenuScreens};
 use mcrs_minecraft_gui_atlas::StitchRequests;
@@ -45,9 +46,9 @@ pub struct InventoryClicksPlugin;
 impl Plugin for InventoryClicksPlugin {
     fn build(&self, app: &mut App) {
         MenuScreenKind::require_screen_entries(app);
-        app.world_mut()
-            .get_resource_or_init::<StitchRequests>()
-            .extend(container_backgrounds());
+        let mut requests = app.world_mut().get_resource_or_init::<StitchRequests>();
+        requests.extend(container_backgrounds());
+        requests.extend(slot_sprites().chain(RECIPE_BOOK_SPRITES));
         if !app.is_plugin_added::<ItemTooltipPlugin>() {
             app.add_plugins(ItemTooltipPlugin);
         }

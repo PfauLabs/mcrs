@@ -618,8 +618,8 @@ points complete them.
    step. A hook that only reads the packet returns `Pass`. Examples are the dimension facts of the login and the
    entity removals.
 8. **A phase hook.** Some rules apply to each packet of a phase. Hop 777 releases its held
-   registry data before each configuration packet. Hop 776 holds a teleport answer until the
-   next play packet. Each set of hooks holds at most one phase hook for each phase. The engine
+   registry data before each configuration packet. Hop 774 forgets the last interaction
+   before each play packet that is not `interact`. Each set of hooks holds at most one phase hook for each phase. The engine
    runs it before the packet hook. When the phase hook wrote records and no later step writes
    the packet, the engine copies the renumbered packet after the records.
 9. **The order for each packet.** The engine runs these steps in this order, and stops at the

@@ -30,6 +30,8 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 
+use crate::drag::request;
+
 const BLOCK: Kind = Kind(0);
 const HELMET: Kind = Kind(1);
 const SHIELD: Kind = Kind(2);
@@ -93,7 +95,6 @@ fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
             holder: cursor,
             index: 0,
         },
-        request: RequestId { source, serial: 1 },
     };
     let click = Click {
         kind: ClickKind::QuickMove,
@@ -101,8 +102,10 @@ fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
         clicked: Clicked::Entry(from),
     };
     let request = world
-        .run_system_once(move |mut clicks: MenuClicks| clicks.plan(viewer, click, clicker, None))
-        .unwrap()
+        .run_system_once(move |mut clicks: MenuClicks| {
+            let planned = clicks.plan(viewer, click, clicker, None).unwrap();
+            request(planned, RequestId { source, serial: 1 })
+        })
         .unwrap();
     let entry_of = |slot: SlotRef| {
         assert_eq!(slot.holder, viewer, "a quick move stays in the inventory");

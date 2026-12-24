@@ -21,6 +21,7 @@ use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitel
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_login::configuration::ServerBrand;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
@@ -74,6 +75,7 @@ fn serve() -> AppExit {
     let mut app = App::new();
     app.insert_resource(FallbackErrorHandler(log_instead_of_panic));
     app.add_dimension_plugin(LogInsteadOfPanicPlugin);
+    app.insert_resource(ServerBrand(env!("MCRS_SERVER_BRAND")));
     app.add_plugins(LogPlugin {
         filter: log_filter(std::env::var("RUST_LOG").ok().as_deref()),
         level: Level::INFO,
@@ -342,6 +344,24 @@ async fn shutdown_signal() {
                 return;
             }
             Err(error) => bevy_log::error!("SIGTERM is not handled: {error}"),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_shutdown};
+        match (ctrl_break(), ctrl_close(), ctrl_shutdown()) {
+            (Ok(mut ctrl_break), Ok(mut close), Ok(mut system_shutdown)) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = ctrl_break.recv() => {}
+                    _ = close.recv() => {}
+                    _ = system_shutdown.recv() => {}
+                }
+                return;
+            }
+            (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                bevy_log::error!("the console events are not handled: {error}");
+            }
         }
     }
     if let Err(error) = tokio::signal::ctrl_c().await {

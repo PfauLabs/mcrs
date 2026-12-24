@@ -6,14 +6,14 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{OutboundQueue, bridge_outbound};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::despawn_inbound_player;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession, Session};
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 
 use mock_connection::{
-    build_bridge_world, drain_queue, register_session, run_system, spawn_connection,
-    write_packet_stamped,
+    build_bridge_world, drain_queue, register_session, run_system, spawn_connection, write_packet,
 };
 
 #[test]
@@ -22,7 +22,7 @@ fn cross_player_isolation() {
 
     let session_a = PlayerSession(1);
     let socket_a = spawn_connection(&mut world);
-    register_session(&mut world, session_a, socket_a, 0);
+    register_session(&mut world, session_a, socket_a);
 
     let anchor_a = world
         .query::<(Entity, &Session)>()
@@ -37,9 +37,9 @@ fn cross_player_isolation() {
 
     let session_b = PlayerSession(2);
     let socket_b = spawn_connection(&mut world);
-    register_session(&mut world, session_b, socket_b, 0);
+    register_session(&mut world, session_b, socket_b);
 
-    write_packet_stamped(&mut world, session_a, 0, 1);
+    write_packet(&mut world, PacketTarget::SinglePlayer(session_a), 1);
     run_system(&mut world, bridge_outbound);
 
     let queue_b = world
@@ -51,7 +51,7 @@ fn cross_player_isolation() {
         "packet stamped with removed session_a must not reach session_b's queue"
     );
 
-    write_packet_stamped(&mut world, session_b, 0, 2);
+    write_packet(&mut world, PacketTarget::SinglePlayer(session_b), 2);
     run_system(&mut world, bridge_outbound);
 
     let packets_b = drain_queue(&mut world, socket_b);

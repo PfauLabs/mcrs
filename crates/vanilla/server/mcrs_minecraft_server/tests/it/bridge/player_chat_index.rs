@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_bus::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, UnsignedPlayerChat,
 };
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
-use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -54,8 +53,6 @@ fn push(world: &mut World, entity: Entity, payload: PacketPayload) {
         .push(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: payload,
-            session: PlayerSession(0),
-            epoch: 0,
         });
 }
 
@@ -125,8 +122,6 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
         .write(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: chat_of(&line),
-            session: PlayerSession(0),
-            epoch: 0,
         });
     mock_connection::run_system(&mut world, bridge_outbound);
     mock_connection::run_system(&mut world, dispatch_encode);
@@ -229,8 +224,6 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
         .write(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: chat_of(&content),
-            session: PlayerSession(0),
-            epoch: 0,
         });
     mock_connection::run_system(&mut world, bridge_outbound);
     mock_connection::run_system(&mut world, dispatch_encode);

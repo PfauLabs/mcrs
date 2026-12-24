@@ -11,7 +11,6 @@ mod entity_replication;
 mod muxer_link;
 mod muxer_plugin;
 mod muxer_stage;
-mod packet_delivery;
 
 pub use column_views::ColumnViews;
 pub use dim_lifecycle::{disconnect_players, receive_dim_lifecycle};

@@ -140,28 +140,18 @@ impl Place {
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SessionPlacement {
     place: Place,
-    epoch: u32,
 }
 
 impl SessionPlacement {
-    pub fn new(place: Place, epoch: u32) -> Self {
-        Self { place, epoch }
+    pub fn new(place: Place) -> Self {
+        Self { place }
     }
 
     pub fn place(&self) -> Place {
         self.place
     }
 
-    pub fn epoch(&self) -> u32 {
-        self.epoch
-    }
-
     pub fn set(&mut self, next: Place) {
-        if let Some(current) = self.place.dim()
-            && next.dim() != Some(current)
-        {
-            self.epoch = self.epoch.wrapping_add(1);
-        }
         self.place = next;
     }
 }
@@ -182,29 +172,3 @@ impl PlayerSessionCounter {
 
 #[derive(Resource, Default)]
 pub struct DimPlayerIndex(pub FxHashMap<PlayerSession, Entity>);
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn dim(index: u32) -> Entity {
-        Entity::from_raw_u32(index).unwrap()
-    }
-
-    #[test]
-    fn the_epoch_advances_only_when_a_session_leaves_a_dimension() {
-        let mut placement = SessionPlacement::default();
-        placement.set(Place::Joining(dim(1)));
-        placement.set(Place::InDim(dim(1)));
-        assert_eq!(placement.place(), Place::InDim(dim(1)));
-        assert_eq!(placement.epoch(), 0, "joining a first dimension");
-
-        let mut placement = SessionPlacement::new(Place::InDim(dim(1)), 3);
-        placement.set(Place::InDim(dim(1)));
-        assert_eq!(placement.epoch(), 3, "staying in one dimension");
-        placement.set(Place::InDim(dim(2)));
-        assert_eq!(placement.epoch(), 4, "moving to another dimension");
-        placement.set(Place::Unplaced);
-        assert_eq!(placement.epoch(), 5, "leaving for reconfiguration");
-    }
-}

@@ -8,9 +8,7 @@ mod sprite;
 mod stitch_request;
 
 pub use gui_atlas_layout::GuiAtlasLayout;
-pub use gui_atlas_load::{
-    BLANK, GUI_TEXTURES, GuiAtlasParts, GuiImageHandles, build_gui_atlas, load_gui_atlas,
-};
+pub use gui_atlas_load::{BLANK, GuiAtlasParts, GuiImageHandles, build_gui_atlas, load_gui_atlas};
 pub use gui_images::GuiImages;
 pub use gui_sprite_id::GuiSpriteId;
 pub use gui_texture_id::GuiTextureId;

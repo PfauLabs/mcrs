@@ -3,7 +3,6 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
 
 use bevy_ecs::entity::Entity;
-use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
@@ -11,9 +10,8 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol::frame::PacketLife;
+use mcrs_minecraft_protocol::frame::{PacketFrame, PacketLife};
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
@@ -51,17 +49,12 @@ fn enqueue(world: &mut World, entity: Entity, count: usize) {
         q.push(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: mock_connection::marker(i as u32),
-            session: PlayerSession(0),
-            epoch: 0,
         });
     }
 }
 
 fn run_dispatch(world: &mut World) {
-    let mut sys = IntoSystem::into_system(dispatch_encode);
-    sys.initialize(world);
-    let _ = sys.run((), world);
-    sys.apply_deferred(world);
+    mock_connection::run_system(world, dispatch_encode);
 }
 
 #[test]
@@ -112,8 +105,6 @@ fn coalesce_single_write_per_tick() {
                     block_pos: BlockPos::new(i as i32, 64, 0),
                     block_state_id: BlockStateNumber(i as u16),
                 }),
-                session: PlayerSession(0),
-                epoch: 0,
             });
         }
     }
@@ -154,8 +145,6 @@ fn section_blocks_update_encodes() {
         .push(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
             data: PacketPayload::SectionBlocksUpdate(packet),
-            session: PlayerSession(0),
-            epoch: 0,
         });
 
     run_dispatch(&mut world);
@@ -209,8 +198,6 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
             .push(OutboundPlayerPacket {
                 target: PacketTarget::AllPlayers,
                 data: column.clone(),
-                session: PlayerSession(0),
-                epoch: 0,
             });
     }
 
@@ -248,7 +235,6 @@ enum Wire {
     Event(i32),
     Own(i32),
     Position,
-    Probe(i32),
 }
 
 fn payload_of(wire: &Wire) -> PacketPayload {
@@ -284,25 +270,18 @@ fn payload_of(wire: &Wire) -> PacketPayload {
             position: bevy_math::DVec3::ZERO,
             velocity: bevy_math::DVec3::ZERO,
             look: mcrs_minecraft_core::Look::default(),
-            flags: mcrs_minecraft_protocol_clientbound::PositionFlags::default(),
+            flags: mcrs_minecraft_core::RelativeFlags::default(),
         }),
-        Wire::Probe(_) => unreachable!("the test writes no probe"),
     }
 }
 
-fn wire_of(blob: &[u8]) -> Vec<Wire> {
+fn wire_of(frames: &[PacketFrame]) -> Vec<Wire> {
     use mcrs_minecraft_protocol_clientbound::clientbound::{
-        ClientboundBlockEvent, ClientboundPing, ClientboundPlayerPosition,
-        ClientboundUpdateAttributes,
+        ClientboundBlockEvent, ClientboundPlayerPosition, ClientboundUpdateAttributes,
     };
 
-    let mut decoder = PacketDecoder::new();
-    decoder.queue_bytes(BytesMut::from(blob));
     let mut wire = Vec::new();
-    while let Some(frame) = decoder
-        .try_next_packet(CompressionThreshold::default())
-        .unwrap()
-    {
+    for frame in frames {
         let mut body = &frame.body[..];
         wire.push(match frame.id {
             ClientboundBlockUpdate::ID => Wire::Update(
@@ -321,7 +300,6 @@ fn wire_of(blob: &[u8]) -> Vec<Wire> {
                     .0,
             ),
             ClientboundPlayerPosition::ID => Wire::Position,
-            ClientboundPing::ID => Wire::Probe(ClientboundPing::decode(&mut body).unwrap().id),
             id => panic!("an unexpected packet {id}"),
         });
     }
@@ -329,25 +307,9 @@ fn wire_of(blob: &[u8]) -> Vec<Wire> {
 }
 
 #[test]
-fn a_ping_starts_each_tick_with_packets_after_the_first_and_closes_the_last_one() {
-    use mcrs_minecraft_engine_bridge::Probes;
-
+fn the_packets_of_a_tick_go_out_in_the_order_written() {
     let mut world = build_bridge_world();
-    let dim = Entity::from_raw_u32(100).expect("nonzero");
     let (socket, mut rx) = spawn_mock_connection(&mut world);
-    world.entity_mut(socket).insert((
-        Probes::default(),
-        mcrs_minecraft_protocol::ConnectionState::Game,
-    ));
-    let (anchor, _) = mock_connection::register_player_at(&mut world, socket, Place::Joining(dim));
-    for _ in 0..3 {
-        run_dispatch(&mut world);
-    }
-    assert!(rx.try_recv().is_err(), "no ping goes out before the login");
-    world
-        .get_mut::<SessionPlacement>(anchor)
-        .unwrap()
-        .set(Place::InDim(dim));
     let written: Vec<Wire> = (0..300)
         .map(|x| match x {
             0 => Wire::Own(x),
@@ -356,32 +318,17 @@ fn a_ping_starts_each_tick_with_packets_after_the_first_and_closes_the_last_one(
             x => Wire::Event(x),
         })
         .collect();
-    let write = |world: &mut World, wires: &[Wire]| {
-        let mut queue = world.get_mut::<OutboundQueue>(socket).unwrap();
-        for wire in wires {
-            queue.push(OutboundPlayerPacket {
-                target: PacketTarget::AllPlayers,
-                data: payload_of(wire),
-                session: PlayerSession(0),
-                epoch: 0,
-            });
-        }
-    };
-
-    write(&mut world, &written);
-    run_dispatch(&mut world);
-    assert_eq!(wire_of(&rx.try_recv().unwrap()), written);
+    let mut queue = world.get_mut::<OutboundQueue>(socket).unwrap();
+    for wire in &written {
+        queue.push(OutboundPlayerPacket {
+            target: PacketTarget::AllPlayers,
+            data: payload_of(wire),
+        });
+    }
 
     run_dispatch(&mut world);
-    assert_eq!(wire_of(&rx.try_recv().unwrap()), [Wire::Probe(1)]);
+    assert_eq!(wire_of(&mock_connection::received_frames(&mut rx)), written);
 
     run_dispatch(&mut world);
-    assert!(rx.try_recv().is_err(), "a second empty tick sends nothing");
-
-    write(&mut world, &[Wire::Update(5)]);
-    run_dispatch(&mut world);
-    assert_eq!(
-        wire_of(&rx.try_recv().unwrap()),
-        [Wire::Probe(3), Wire::Update(5)]
-    );
+    assert!(rx.try_recv().is_err(), "an empty tick sends nothing");
 }

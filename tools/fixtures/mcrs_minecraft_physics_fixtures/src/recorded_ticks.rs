@@ -2,6 +2,7 @@ use mcrs_minecraft_attribute_key::AttributeModifier;
 use mcrs_minecraft_attribute_key::Modifier;
 use mcrs_minecraft_attribute_key::ValueRange;
 use mcrs_minecraft_attribute_key::fold;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_voxel::BlockStateId;
 
 use crate::TestBlocks;
@@ -10,12 +11,24 @@ use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::SneakingSpeed;
 use mcrs_minecraft_player_motion_state::SprintSpeed;
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::WalkingSpeed;
 
 const MOVEMENT_SPEED_RANGE: ValueRange = ValueRange {
     min: 0.0,
     max: 1024.0,
 };
+
+pub fn teleport_of(teleport: &mcrs_minecraft_client_ticks::Teleport) -> Result<Teleport, String> {
+    let relative = i32::try_from(teleport.relative).map_err(|error| error.to_string())?;
+    Ok(Teleport {
+        position: teleport.position.into(),
+        velocity: teleport.velocity.into(),
+        yaw: teleport.rotation.yaw,
+        pitch: teleport.rotation.pitch,
+        relative: RelativeFlags::from_bits_truncate(relative),
+    })
+}
 
 pub fn set_attribute<'a, I>(state: &mut PlayerState, name: &str, base: f64, modifiers: I)
 where

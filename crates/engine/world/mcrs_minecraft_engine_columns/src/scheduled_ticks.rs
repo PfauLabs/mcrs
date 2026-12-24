@@ -9,14 +9,14 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickKind;
 use mcrs_minecraft_simulation_queue::{SavedTick, SectionTicksRef, TickQueue};
 use mcrs_voxel::{ColumnPos, SectionPos};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 #[derive(Resource, Default)]
 pub struct ScheduledTicks {
     pub block_ticks: TickQueue<Id<Block>>,
     pub fluid_ticks: TickQueue<Id<Fluid>>,
     held: FxHashSet<SectionPos>,
-    activated: FxHashSet<ColumnPos>,
+    recorded: FxHashMap<ColumnPos, usize>,
 }
 
 pub(crate) struct HandedTicks {
@@ -24,10 +24,36 @@ pub(crate) struct HandedTicks {
     pub(crate) changed: bool,
 }
 
+impl HandedTicks {
+    fn new(block: Taken<Id<Block>>, fluid: Taken<Id<Fluid>>, recorded: Option<usize>) -> Self {
+        let active = block.has_active() || fluid.has_active();
+        let ticks = ColumnTicks::new(block.into_list(), fluid.into_list());
+        let changed = active || recorded_len(&ticks) != recorded.unwrap_or(0);
+        Self { ticks, changed }
+    }
+}
+
+fn recorded_len(ticks: &ColumnTicks) -> usize {
+    ticks.block.len().saturating_add(ticks.fluid.len())
+}
+
 impl ScheduledTicks {
     pub(crate) fn hold(&mut self, ticks: &ColumnTicks) {
-        hold_list(&mut self.block_ticks, &mut self.held, &ticks.block);
-        hold_list(&mut self.fluid_ticks, &mut self.held, &ticks.fluid);
+        let Self {
+            block_ticks,
+            fluid_ticks,
+            held,
+            recorded,
+        } = self;
+        hold_list(block_ticks, held, recorded, &ticks.block);
+        hold_list(fluid_ticks, held, recorded, &ticks.fluid);
+    }
+
+    pub(crate) fn note_recorded(&mut self, column: ColumnPos, ticks: &ColumnTicks) {
+        match recorded_len(ticks) {
+            0 => self.recorded.remove(&column),
+            len => self.recorded.insert(column, len),
+        };
     }
 
     pub fn activate(&mut self, now: GameTick, runs: impl Fn(SectionPos) -> bool) {
@@ -35,14 +61,13 @@ impl ScheduledTicks {
             block_ticks,
             fluid_ticks,
             held,
-            activated,
+            ..
         } = self;
         held.retain(|section| {
             let section_runs = runs(*section);
             if section_runs {
                 block_ticks.activate(*section, now);
                 fluid_ticks.activate(*section, now);
-                activated.insert(ColumnPos::from(*section));
             }
             !section_runs
         });
@@ -65,11 +90,8 @@ impl ScheduledTicks {
                 fluid.add(ticks, now);
             }
         }
-        let changed = self.activated.contains(&column) || block.has_active() || fluid.has_active();
-        HandedTicks {
-            ticks: ColumnTicks::new(block.into_list(), fluid.into_list()),
-            changed,
-        }
+        let recorded = self.recorded.get(&column).copied();
+        HandedTicks::new(block, fluid, recorded)
     }
 
     pub(crate) fn take_column(
@@ -90,18 +112,15 @@ impl ScheduledTicks {
                 fluid.add(ticks.as_ref(), now);
             }
         }
-        let activated = self.activated.remove(&column);
-        let changed = activated || block.has_active() || fluid.has_active();
-        HandedTicks {
-            ticks: ColumnTicks::new(block.into_list(), fluid.into_list()),
-            changed,
-        }
+        let recorded = self.recorded.remove(&column);
+        HandedTicks::new(block, fluid, recorded)
     }
 }
 
 fn hold_list<T: TickKind>(
     queue: &mut TickQueue<T>,
     held: &mut FxHashSet<SectionPos>,
+    recorded: &mut FxHashMap<ColumnPos, usize>,
     list: &[StoredTick<T>],
 ) {
     let Ok(count) = u32::try_from(list.len()) else {
@@ -122,6 +141,8 @@ fn hold_list<T: TickKind>(
             sequence,
         });
         held.insert(SectionPos::from(tick.pos));
+        let count = recorded.entry(ColumnPos::from(tick.pos)).or_default();
+        *count = count.saturating_add(1);
     }
 }
 
@@ -206,5 +227,27 @@ mod tests {
             !scheduled.copy_column(column, 0..1, GameTick(1)).changed,
             "a tick in another section marks the column changed"
         );
+
+        scheduled.note_recorded(column, &copied.ticks);
+        scheduled
+            .block_ticks
+            .collect_head(SectionPos::from(pos))
+            .expect("the tick runs");
+        assert!(
+            scheduled.copy_column(column, 4..5, GameTick(20)).changed,
+            "the record keeps a tick that ran"
+        );
+    }
+
+    #[test]
+    fn a_held_tick_changes_the_column_only_when_it_leaves_the_queue() {
+        let pos = BlockPos::new(35, 70, 50);
+        let column = ColumnPos::from(pos);
+        let tick = StoredTick::new(pos, Block::Stone.id(), 5, TickUrgency::Normal);
+        let mut scheduled = ScheduledTicks::default();
+        scheduled.hold(&ColumnTicks::new(vec![tick], Vec::new()));
+        assert!(!scheduled.copy_column(column, 4..5, GameTick(1)).changed);
+        scheduled.block_ticks.take_section(SectionPos::from(pos));
+        assert!(scheduled.copy_column(column, 4..5, GameTick(1)).changed);
     }
 }

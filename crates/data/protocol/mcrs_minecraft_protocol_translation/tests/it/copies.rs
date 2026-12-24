@@ -2,6 +2,7 @@ use std::borrow::Cow;
 
 use glam::DVec3;
 use mcrs_minecraft_boss_bar::{BossBarColor, BossBarFlags, BossBarLook, BossBarStyle};
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_item_stack_wire::add_lengths;
@@ -20,8 +21,9 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundMapItemData,
-    ClientboundSetPlayerTeam, ClientboundSetSubtitleText, ClientboundSetTitleText,
-    ClientboundSetTitlesAnimation, ClientboundSound, ClientboundSoundEntity, ClientboundStopSound,
+    ClientboundPlayerPosition, ClientboundSetPlayerTeam, ClientboundSetSubtitleText,
+    ClientboundSetTitleText, ClientboundSetTitlesAnimation, ClientboundSound,
+    ClientboundSoundEntity, ClientboundStopSound,
 };
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771 as clientbound_v771;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
@@ -349,6 +351,90 @@ fn an_attack_after_the_change_to_spectator_mode_spectates_the_entity() {
             var(6)
         )])
     );
+}
+
+fn teleport(id: i32, position: DVec3, look: Look, flags: RelativeFlags) -> Vec<u8> {
+    let mut body = var(clientbound_v778::play_clientbound::PLAYER_POSITION);
+    ClientboundPlayerPosition {
+        teleport_id: VarInt(id),
+        position,
+        velocity: DVec3::ZERO,
+        look,
+        flags,
+    }
+    .encode(&mut body)
+    .unwrap();
+    body
+}
+
+#[test]
+fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
+    use serverbound_v774::play_serverbound as older;
+    use serverbound_v778::play_serverbound as native;
+    let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
+    let answer = |position, look| encoded(&(position, look, true));
+    let accepted = |id, position, look| {
+        Ok(vec![(
+            native::ACCEPT_TELEPORTATION,
+            encoded(&(VarInt(id), position, look)),
+        )])
+    };
+    let turned = |yaw, pitch| Look { yaw, pitch };
+    let turns = RelativeFlags::ROTATION;
+    let first = DVec3::new(0.5, 100.0, 0.5);
+    let next = DVec3::new(8.5, 100.0, 0.5);
+
+    copies.send(&teleport(
+        5,
+        first,
+        turned(30.0, 5.0),
+        RelativeFlags::default(),
+    ));
+    assert_eq!(
+        copies.receive(older::ACCEPT_TELEPORTATION, &var(5)),
+        accepted(5, first, turned(30.0, 5.0))
+    );
+    let fallen = answer(DVec3::new(0.5, 99.0, 0.5), turned(40.0, 5.0));
+    assert_eq!(
+        copies.receive(older::MOVE_PLAYER_POS_ROT, &fallen),
+        Ok(vec![(native::MOVE_PLAYER_POS_ROT, fallen.clone())]),
+        "a client that fell moved"
+    );
+    assert_eq!(
+        copies.receive(
+            older::MOVE_PLAYER_POS_ROT,
+            &answer(first, turned(30.0, 5.0))
+        ),
+        Ok(vec![]),
+        "the answer of the client"
+    );
+
+    copies.send(&teleport(6, first, turned(90.0, 0.0), turns));
+    copies.send(&teleport(7, next, turned(90.0, 88.0), turns));
+    for (id, answered, look, reason) in [
+        (
+            6,
+            first,
+            turned(130.0, 5.0),
+            "the server ignores a replaced teleport",
+        ),
+        (
+            7,
+            next,
+            turned(220.0, 90.0),
+            "the client knows its rotation",
+        ),
+    ] {
+        assert_eq!(
+            copies.receive(older::ACCEPT_TELEPORTATION, &var(id)),
+            Ok(vec![])
+        );
+        assert_eq!(
+            copies.receive(older::MOVE_PLAYER_POS_ROT, &answer(answered, look)),
+            accepted(id, answered, look),
+            "{reason}"
+        );
+    }
 }
 
 fn reversed_world_clocks(record: &[u8]) -> Vec<u8> {

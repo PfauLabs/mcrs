@@ -32,7 +32,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::command::commands::load_stone_column;
-use crate::host_app::{self, PlayServer, own_bodies, sent_to};
+use crate::host_app::{self, PlayServer, own_decoded, sent_to};
 use crate::mob::mob_replication::mob_entities;
 use crate::support::write_block;
 
@@ -195,7 +195,7 @@ fn prj_ent_004_a_hit_on_a_player_pushes_it_and_tells_the_owner() {
     assert!(field.hears_the_hit(packets.clone()));
     let session = field.server.session_of(field.bob).unwrap();
     let own = sent_to(session, packets);
-    let pushes = own_bodies::<ClientboundSetEntityMotion>(&own).count();
+    let pushes = own_decoded::<ClientboundSetEntityMotion>(&own).count();
     assert_eq!(pushes, 1);
 }
 

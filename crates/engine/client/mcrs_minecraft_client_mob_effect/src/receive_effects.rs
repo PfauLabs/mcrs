@@ -78,7 +78,7 @@ pub(crate) fn on_update_mob_effect(
         },
     );
     let started = if let Some(mut effects) = effects {
-        let started = effects.get(packet.effect).is_none();
+        let started = !effects.contains(packet.effect);
         effects.replace(effect);
         started
     } else {

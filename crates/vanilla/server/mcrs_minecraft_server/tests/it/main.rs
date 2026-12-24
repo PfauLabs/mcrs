@@ -51,7 +51,6 @@ mod connection {
     mod configuration_tags;
     mod cross_player_isolation;
     mod disconnect;
-    mod epoch_round_trip;
     mod login_handshake_e2e;
     mod login_profile;
     mod own_list_entry;

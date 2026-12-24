@@ -30,8 +30,9 @@ use crate::player_state::PlayerFileState;
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_player_motion_state::{Relative, Teleport};
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -303,7 +304,7 @@ fn resend(
         velocity: DVec3::ZERO,
         yaw: rotation.yaw(),
         pitch: rotation.pitch(),
-        relative: Relative::empty(),
+        relative: RelativeFlags::empty(),
     };
     position(owner, teleport_id, &teleport)
 }
@@ -370,9 +371,7 @@ fn handle_accept_teleportation(
     let newest_pending = state
         .pending()
         .is_some_and(|pending| pending.id == accept.teleport_id.0);
-    if newest_pending
-        && (position.is_nan() || !accept.look.yaw.is_finite() || !accept.look.pitch.is_finite())
-    {
+    if newest_pending && (position.is_nan() || !accept.look.is_finite()) {
         packets.write(invalid_movement(owner));
         return;
     }
