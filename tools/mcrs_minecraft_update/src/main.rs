@@ -24,7 +24,7 @@ mod blocks;
 mod corpus;
 mod creative_tabs;
 mod definitions;
-mod entity_sizes;
+mod entity_types;
 mod error;
 mod fixtures;
 mod generator;
@@ -39,7 +39,7 @@ usage: mcrs_minecraft_update <version id> [--allow-dirty] [--diff-out <directory
        mcrs_minecraft_update names
        mcrs_minecraft_update creative-tabs
        mcrs_minecraft_update block-entities [--check]
-       mcrs_minecraft_update entity-sizes
+       mcrs_minecraft_update entity-types
        mcrs_minecraft_update bedrock <tag>
        mcrs_minecraft_update reports <version id> --out <directory>
        mcrs_minecraft_update translation <version id>...
@@ -75,8 +75,8 @@ report.
 block-entities writes the geometry files and the data files of the static block entities under
 assets/mcrs from the oracle artefacts and the shape table; --check fails when they differ.
 
-entity-sizes writes the width, height and eye height table of every entity type into
-crates/data/entity/mcrs_minecraft_entity_kind/src/entity_size_table.rs from the fixture entity_types.
+entity-types writes the size, the tracking range and the fire immunity of every entity type into
+crates/data/entity/mcrs_minecraft_entity_kind/src/entity_type_table.rs from the fixture entity_types.
 Run it after recapture entity_types.
 
 bedrock checks out the tag of Mojang/bedrock-samples and writes
@@ -111,7 +111,7 @@ enum Invocation {
     Names,
     CreativeTabs,
     BlockEntities { check: bool },
-    EntitySizes,
+    EntityTypes,
     Bedrock(String),
     Reports { id: String, out: PathBuf },
     Translation(Vec<String>),
@@ -130,7 +130,7 @@ fn main() {
         Invocation::BlockEntities { check: true } => {
             workspace().and_then(|root| block_entity_assets::check(&root))
         }
-        Invocation::EntitySizes => workspace().and_then(|root| entity_sizes::write(&root)),
+        Invocation::EntityTypes => workspace().and_then(|root| entity_types::write(&root)),
         Invocation::Bedrock(tag) => workspace().and_then(|root| bedrock::write(&root, &tag)),
         Invocation::Reports { id, out } => reports(&id, &out),
         Invocation::Translation(ids) => translation_tables(&ids),
@@ -158,7 +158,7 @@ fn command(args: Vec<String>) -> Option<Invocation> {
             [flag] if flag == "--check" => Some(Invocation::BlockEntities { check: true }),
             _ => None,
         },
-        Some("entity-sizes") => (args.len() == 1).then_some(Invocation::EntitySizes),
+        Some("entity-types") => (args.len() == 1).then_some(Invocation::EntityTypes),
         Some("bedrock") => match &args[1..] {
             [tag] if !tag.starts_with('-') => Some(Invocation::Bedrock(tag.clone())),
             _ => None,

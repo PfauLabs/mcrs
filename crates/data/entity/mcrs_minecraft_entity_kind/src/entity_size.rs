@@ -1,6 +1,7 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-use crate::entity_size_table::ENTITY_SIZES;
+use crate::by_type::by_type;
+use crate::entity_type_table::SIZES;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -22,9 +23,9 @@ impl EntitySize {
 
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Self {
-        match ENTITY_SIZES.split_at_checked(entity_type.id().number() as usize) {
-            Some((_, [[width, height, eye_height], ..])) => Self::new(*width, *height, *eye_height),
-            _ => Self::new(0.0, 0.0, 0.0),
+        match by_type(&SIZES, entity_type) {
+            Some([width, height, eye_height]) => Self::new(width, height, eye_height),
+            None => Self::new(0.0, 0.0, 0.0),
         }
     }
 }

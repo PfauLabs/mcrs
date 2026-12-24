@@ -1,5 +1,8 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
+use crate::by_type::by_type;
+use crate::entity_type_table::FIRE_IMMUNE;
+
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FireImmune(pub bool);
@@ -7,9 +10,6 @@ pub struct FireImmune(pub bool);
 impl FireImmune {
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Self {
-        Self(matches!(
-            entity_type,
-            EntityType::ZombifiedPiglin | EntityType::Warden | EntityType::Tnt
-        ))
+        Self(matches!(by_type(&FIRE_IMMUNE, entity_type), Some(true)))
     }
 }

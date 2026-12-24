@@ -1,9 +1,10 @@
 #![no_std]
 
 mod baby_scale;
+mod by_type;
 mod client_motion;
 mod entity_size;
-mod entity_size_table;
+mod entity_type_table;
 mod fire_immune;
 mod has_kind;
 #[cfg(feature = "bevy")]

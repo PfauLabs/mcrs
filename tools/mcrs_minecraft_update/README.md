@@ -211,15 +211,15 @@ frog, the pig, the player and the warden. It takes the newest file of each entit
 The command prints each name that the pack does not define. The player entity of the pack names some
 such animations and controllers.
 
-## The entity size table
+## The entity type table
 
 ```sh
-cargo run -p mcrs_minecraft_update -- entity-sizes
+cargo run -p mcrs_minecraft_update -- entity-types
 ```
 
-`crates/data/entity/mcrs_minecraft_entity_kind/src/entity_size_table.rs` holds the width, the height
-and the eye height of each entity type, in the order of the protocol ids of `EntityType`. The
-command reads them from the fixture `entity_types`, which the task `dumpEntityTypes` of
+`crates/data/entity/mcrs_minecraft_entity_kind/src/entity_type_table.rs` holds the width, the height,
+the eye height, the tracking range in columns and the fire immunity of each entity type, in the
+order of the protocol ids of `EntityType`. The command reads them from the fixture `entity_types`, which the task `dumpEntityTypes` of
 `tools/vanilla-oracle` captures from the game. It stops when the fixture lacks a type of the
 registry, or has a type that the registry lacks. Run it after `recapture entity_types`.
 
