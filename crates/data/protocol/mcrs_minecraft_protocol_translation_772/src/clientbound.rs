@@ -1,7 +1,7 @@
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
-use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_translation_core::{
     EXPLOSION_CENTER_BYTES, EXPLOSION_SIZE_BYTES, KNOCKBACK_BYTES,
@@ -132,9 +132,9 @@ fn player_rotation(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    let relatives: PositionFlags = [
-        (yaw_relative, PositionFlag::YRot),
-        (pitch_relative, PositionFlag::XRot),
+    let relatives: RelativeFlags = [
+        (yaw_relative, RelativeFlags::YAW),
+        (pitch_relative, RelativeFlags::PITCH),
     ]
     .into_iter()
     .filter_map(|(relative, flag)| relative.then_some(flag))

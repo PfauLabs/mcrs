@@ -2848,11 +2848,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol_clientbound::teleport_flags::PositionFlags::insert",
-      "fingerprint": "9c843b2c7612a511"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_protocol_field::swing_animation_kind::SwingAnimationKind::ALL",
       "fingerprint": "df6c49038231fbcb"
     },
@@ -6460,11 +6455,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_protocol_clientbound::recipe::RecipeBookEntry<Resolved>::FLAG_NOTIFICATION",
       "fingerprint": "7f199b79c1705a40"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_protocol_clientbound::teleport_flags::PositionFlags::iter",
-      "fingerprint": "49a2f04d7d0c4cf4"
     },
     {
       "rule": "unwired-code",

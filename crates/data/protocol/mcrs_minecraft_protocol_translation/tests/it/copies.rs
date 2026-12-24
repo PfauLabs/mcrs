@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use glam::DVec3;
 use mcrs_minecraft_boss_bar::{BossBarColor, BossBarFlags, BossBarLook, BossBarStyle};
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_item_stack_wire::add_lengths;
@@ -31,9 +32,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
-use mcrs_minecraft_protocol_clientbound::{
-    MapArea, MapDecoration, MapRegion, PositionFlag, PositionFlags,
-};
+use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
@@ -362,7 +361,7 @@ fn placement(position: [f64; 3], look: [f32; 2]) -> Vec<u8> {
         .collect()
 }
 
-fn teleport(id: i32, position: [f64; 3], look: [f32; 2], flags: PositionFlags) -> Vec<u8> {
+fn teleport(id: i32, position: [f64; 3], look: [f32; 2], flags: RelativeFlags) -> Vec<u8> {
     let mut body = var(clientbound_v778::play_clientbound::PLAYER_POSITION);
     ClientboundPlayerPosition {
         teleport_id: VarInt(id),
@@ -391,13 +390,13 @@ fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
             [var(id), placement(position, look)].concat(),
         )])
     };
-    let turns: PositionFlags = [PositionFlag::YRot, PositionFlag::XRot]
+    let turns: RelativeFlags = [RelativeFlags::YAW, RelativeFlags::PITCH]
         .into_iter()
         .collect();
     let first = [0.5, 100.0, 0.5];
     let next = [8.5, 100.0, 0.5];
 
-    copies.send(&teleport(5, first, [30.0, 5.0], PositionFlags::default()));
+    copies.send(&teleport(5, first, [30.0, 5.0], RelativeFlags::default()));
     assert_eq!(
         copies.receive(older::ACCEPT_TELEPORTATION, &var(5)),
         accepted(5, first, [30.0, 5.0])

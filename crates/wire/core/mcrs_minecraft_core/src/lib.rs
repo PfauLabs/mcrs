@@ -13,6 +13,7 @@ mod difficulty;
 mod light_level;
 mod look;
 mod look_anchor;
+mod relative_flags;
 mod slice;
 
 pub use block_state_number::BlockStateNumber;
@@ -25,6 +26,7 @@ pub use light_level::LightLevel;
 pub use look::Look;
 pub use look_anchor::LookAnchor;
 pub use mirror::Mirror;
+pub use relative_flags::RelativeFlags;
 pub use rotation::Rotation;
 pub use slice::put;
 pub use version::{CorpusVersionError, PackVersion, VERSION, Version, check_corpus_version};

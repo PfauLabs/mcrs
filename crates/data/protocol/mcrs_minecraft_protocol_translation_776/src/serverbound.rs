@@ -1,14 +1,16 @@
 use core::mem;
 
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_serverbound::Position;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     DROP_ITEM_776, DROP_STACK_776, LAST_ACTION_776, SIGN_BACK_776, SIGN_FRONT_776,
 };
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundMovePlayerPos, ServerboundMovePlayerPosRot, ServerboundMovePlayerRot,
+    ServerboundMovePlayerPosRot, ServerboundMovePlayerRot,
 };
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
@@ -16,7 +18,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
 
 use crate::renames;
-use crate::state::{Pose, State};
+use crate::state::{State, TeleportAnswer};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776,
 };
@@ -31,41 +33,32 @@ pub(crate) fn accept_teleportation(
 ) -> Result<Handled, TranslateError> {
     let teleport_id = whole::<VarInt>(frame.body)?;
     let inbound = &mut c.state.inbound;
-    inbound.answer_due = true;
-    let pending = c.session.teleport.get().as_ref().filter(|teleport| {
-        teleport.teleport_id == teleport_id && inbound.accepted_teleport != Some(teleport_id.0)
-    });
-    let Some(teleport) = pending else {
+    let accepted = c
+        .session
+        .teleport
+        .edit()
+        .take_if(|teleport| teleport.teleport_id == teleport_id);
+    let Some(teleport) = accepted else {
         c.session.count_drop();
+        if inbound.answer == TeleportAnswer::NotDue {
+            inbound.answer = TeleportAnswer::Repeats;
+        }
         return Ok(Handled::Done);
     };
-    let reported = inbound.reported;
-    let landed = Pose {
-        position: teleport
-            .flags
-            .resolve_position(reported.position.into(), teleport.position)
-            .into(),
-        look: teleport.flags.resolve_look(reported.look, teleport.look),
+    let answer = if teleport.flags.intersects(RelativeFlags::POSITION) {
+        TeleportAnswer::Confirms(teleport_id)
+    } else {
+        TeleportAnswer::Repeats
     };
-    inbound.accepted_teleport = Some(teleport_id.0);
-    inbound.reported = landed;
-    c.out.edit(
-        serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
-        &[],
-        |e| {
-            let here = e.here();
-            e.insert(&here, &(teleport_id, landed.position, landed.look))
-        },
-    )?;
+    if let TeleportAnswer::Confirms(_) = mem::replace(&mut inbound.answer, answer) {
+        c.session.count_drop();
+    }
+    if answer == TeleportAnswer::Repeats {
+        inbound.look = teleport.flags.resolve_look(inbound.look, teleport.look);
+        let position = teleport.position.into();
+        confirm(teleport_id, position, inbound.look, &mut c.out)?;
+    }
     Ok(Handled::Done)
-}
-
-pub(crate) fn move_player_pos(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    c.state.inbound.reported.position = whole::<ServerboundMovePlayerPos>(frame.body)?.position;
-    Ok(Handled::Pass)
 }
 
 pub(crate) fn move_player_pos_rot(
@@ -74,21 +67,39 @@ pub(crate) fn move_player_pos_rot(
 ) -> Result<Handled, TranslateError> {
     let ServerboundMovePlayerPosRot { position, look, .. } = whole(frame.body)?;
     let inbound = &mut c.state.inbound;
-    inbound.reported = Pose { position, look };
-    let answers_teleport = mem::take(&mut inbound.answer_due);
+    inbound.look = look;
     let finite = position.is_finite() && look.yaw.is_finite() && look.pitch.is_finite();
-    if answers_teleport && finite {
-        Ok(Handled::Done)
-    } else {
-        Ok(Handled::Pass)
+    match mem::take(&mut inbound.answer) {
+        TeleportAnswer::Confirms(teleport_id) => {
+            confirm(teleport_id, position, look, &mut c.out)?;
+            Ok(Handled::Done)
+        }
+        TeleportAnswer::Repeats if finite => Ok(Handled::Done),
+        TeleportAnswer::Repeats | TeleportAnswer::NotDue => Ok(Handled::Pass),
     }
+}
+
+fn confirm(
+    teleport_id: VarInt,
+    position: Position,
+    look: Look,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    out.edit(
+        serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
+        &[],
+        |e| {
+            let here = e.here();
+            e.insert(&here, &(teleport_id, position, look))
+        },
+    )
 }
 
 pub(crate) fn move_player_rot(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    c.state.inbound.reported.look = whole::<ServerboundMovePlayerRot>(frame.body)?.look;
+    c.state.inbound.look = whole::<ServerboundMovePlayerRot>(frame.body)?.look;
     Ok(Handled::Pass)
 }
 

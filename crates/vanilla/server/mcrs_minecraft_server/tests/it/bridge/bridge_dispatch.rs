@@ -276,7 +276,7 @@ fn payload_of(wire: &Wire) -> PacketPayload {
             position: bevy_math::DVec3::ZERO,
             velocity: bevy_math::DVec3::ZERO,
             look: mcrs_minecraft_core::Look::default(),
-            flags: mcrs_minecraft_protocol_clientbound::PositionFlags::default(),
+            flags: mcrs_minecraft_core::RelativeFlags::default(),
         }),
         Wire::Probe(_) => unreachable!("the test writes no probe"),
     }

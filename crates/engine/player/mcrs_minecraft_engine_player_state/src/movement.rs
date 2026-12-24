@@ -30,8 +30,9 @@ use crate::player_state::PlayerFileState;
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_player_motion_state::{Relative, Teleport};
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -303,7 +304,7 @@ fn resend(
         velocity: DVec3::ZERO,
         yaw: rotation.yaw(),
         pitch: rotation.pitch(),
-        relative: Relative::empty(),
+        relative: RelativeFlags::empty(),
     };
     position(owner, teleport_id, &teleport)
 }

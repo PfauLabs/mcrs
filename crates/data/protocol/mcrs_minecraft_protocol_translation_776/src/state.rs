@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_protocol_serverbound::Position;
+use mcrs_minecraft_protocol::VarInt;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
@@ -10,25 +10,25 @@ pub struct State {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Pose {
-    pub(crate) position: Position,
-    pub(crate) look: Look,
+pub(crate) enum TeleportAnswer {
+    #[default]
+    NotDue,
+    Repeats,
+    Confirms(VarInt),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct InboundState {
-    pub(crate) reported: Pose,
-    pub(crate) accepted_teleport: Option<i32>,
-    pub(crate) answer_due: bool,
+    pub(crate) look: Look,
+    pub(crate) answer: TeleportAnswer,
     pub(crate) ticks_since_use: u8,
 }
 
 impl Default for InboundState {
     fn default() -> Self {
         Self {
-            reported: Pose::default(),
-            accepted_teleport: None,
-            answer_due: false,
+            look: Look::default(),
+            answer: TeleportAnswer::default(),
             ticks_since_use: u8::MAX,
         }
     }

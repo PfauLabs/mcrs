@@ -2,6 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_core::LookAnchor;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::VarInt;
@@ -82,7 +83,6 @@ fn accept_teleports(server: &mut PlayServer, dim: Entity, anchor: Entity, ids: &
 }
 
 fn the_relative_axes_are_sent_and_the_position_reported(server: &mut PlayServer) {
-    use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
     let (op, _) = server.join(RELATIVE, "Relative");
     let packets = command(server, op, "tp ~1 ~ 3");
     let position = packets
@@ -95,7 +95,14 @@ fn the_relative_axes_are_sent_and_the_position_reported(server: &mut PlayServer)
     assert_eq!(position.position, DVec3::new(1.0, 0.0, 3.5));
     assert_eq!(
         position.flags,
-        PositionFlags::from_iter([F::DeltaX, F::DeltaY, F::X, F::XRot, F::Y, F::YRot])
+        RelativeFlags::from_iter([
+            RelativeFlags::VELOCITY_X,
+            RelativeFlags::VELOCITY_Y,
+            RelativeFlags::X,
+            RelativeFlags::PITCH,
+            RelativeFlags::Y,
+            RelativeFlags::YAW
+        ])
     );
     assert_eq!(
         chats(&packets),
@@ -108,7 +115,6 @@ fn the_relative_axes_are_sent_and_the_position_reported(server: &mut PlayServer)
 
 fn facing_keeps_the_rotation_then_looks_at_the_target(server: &mut PlayServer) {
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerLookAt;
-    use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
     let (op, _) = server.join(FACING, "Facing");
     let packets = command(server, op, "tp @s 0.5 64 0.5 facing 0.5 64 10.5");
     let moves: Vec<_> = packets
@@ -122,7 +128,10 @@ fn facing_keeps_the_rotation_then_looks_at_the_target(server: &mut PlayServer) {
         panic!("{packets:?}");
     };
     assert_eq!((position.look.yaw, position.look.pitch), (0.0, 0.0));
-    assert_eq!(position.flags, PositionFlags::from_iter([F::XRot, F::YRot]));
+    assert_eq!(
+        position.flags,
+        RelativeFlags::from_iter([RelativeFlags::PITCH, RelativeFlags::YAW])
+    );
     let looks: Vec<_> = packets
         .iter()
         .skip_while(|packet| !matches!(packet, PacketPayload::PlayerPosition(_)))

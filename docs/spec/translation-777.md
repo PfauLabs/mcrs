@@ -329,6 +329,7 @@ not help the user. Kind: semantic. Confidence: high.
 | 776 | TR776-SB-001 | a `swing` of the main hand after a use or a drop, and a `swing` of the off hand | none | the 26.3 server swings the arm itself |
 | 776 | TR776-SB-002 | an `accept_teleportation` with an id that is not the id of the last `player_position` | `dropped` | each packet |
 | 776 | TR776-SB-002 | an `accept_teleportation` that repeats an id | `dropped` | each repeated packet |
+| 776 | TR776-SB-002 | a held `accept_teleportation` that another accept replaces | `dropped` | each replaced packet |
 | 776 | TR776-SB-002 | a `move_player_pos_rot` that answers an `accept_teleportation` | none | the server makes the same result from the accept |
 | 776 | TR776-SB-005 | `minecraft:map_color` in a stack from the client | `pruned` | each value and each removed type |
 | 777 | TR777-CFG-002 | the registry data of `minecraft:block_sound_set` and `minecraft:dispense_behavior` | `pruned` | each registry |

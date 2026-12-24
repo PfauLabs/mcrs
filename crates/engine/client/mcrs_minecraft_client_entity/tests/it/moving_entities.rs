@@ -1,10 +1,10 @@
 use glam::DVec3;
 use mcrs_minecraft_client_entity::TrackedVelocity;
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
     ClientboundMoveEntityRot, ClientboundSetEntityMotion, ClientboundTeleportEntity, PositionPath,
@@ -251,9 +251,9 @@ fn a_teleport_that_turns_the_entity_rotates_its_velocity() {
             pitch: 0.0,
         },
         relatives: [
-            PositionFlag::YRot,
-            PositionFlag::DeltaZ,
-            PositionFlag::RotateDelta,
+            RelativeFlags::YAW,
+            RelativeFlags::VELOCITY_Z,
+            RelativeFlags::ROTATE_VELOCITY,
         ]
         .into_iter()
         .collect(),
@@ -304,7 +304,7 @@ fn a_relative_teleport_during_an_interpolation_starts_from_its_target() {
             position: DVec3::new(0.0, 0.0, dz),
             velocity: DVec3::ZERO,
             look: Look::default(),
-            relatives: [PositionFlag::X, PositionFlag::Y, PositionFlag::Z]
+            relatives: [RelativeFlags::X, RelativeFlags::Y, RelativeFlags::Z]
                 .into_iter()
                 .collect(),
             on_ground: false,
@@ -437,7 +437,7 @@ fn receive_second(client: &mut Client, second: Second) {
             on_ground: false,
         }),
         Second::TeleportTo { z } => client.raise(teleport_z(z, [])),
-        Second::TeleportBy { z } => client.raise(teleport_z(z, [PositionFlag::Z])),
+        Second::TeleportBy { z } => client.raise(teleport_z(z, [RelativeFlags::Z])),
         Second::Sync { z } => client.raise(ClientboundEntityPositionSync {
             entity_id: VarInt(ID),
             position: PositionPath::Linear(DVec3::new(0.5, 80.0, z)),
@@ -452,7 +452,7 @@ fn receive_second(client: &mut Client, second: Second) {
     }
 }
 
-fn teleport_z<const N: usize>(z: f64, relatives: [PositionFlag; N]) -> ClientboundTeleportEntity {
+fn teleport_z<const N: usize>(z: f64, relatives: [RelativeFlags; N]) -> ClientboundTeleportEntity {
     ClientboundTeleportEntity {
         entity_id: VarInt(ID),
         position: DVec3::new(0.5, 80.0, z),

@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, AttributeEditPlugin, A
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
+use mcrs_minecraft_player_motion_state::{PlayerState, Teleport, apply_teleport};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
@@ -93,7 +93,7 @@ fn apply_server_teleport(
         velocity: teleport.velocity,
         yaw: teleport.look.yaw,
         pitch: teleport.look.pitch,
-        relative: Relative::from_bits_truncate(teleport.flags.bits()),
+        relative: teleport.flags,
     };
     apply_teleport(&mut state.body, &mut rotation, &packet);
     transform.translation = state.body.position;
@@ -241,12 +241,12 @@ mod tests {
     use super::*;
     use bevy::math::DVec3;
     use mcrs_minecraft_core::Look;
+    use mcrs_minecraft_core::RelativeFlags;
     use mcrs_minecraft_engine_mob_attributes::{AttributeEditKind, spawn_attributes};
     use mcrs_minecraft_entity_attribute::{
         AttributeInstances, AttributeSnapshot, ReceivedInstance,
     };
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_protocol_clientbound::PositionFlag;
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {
@@ -325,7 +325,7 @@ mod tests {
         assert_eq!(speed(&app), Some(base.to_bits()));
     }
 
-    fn teleport(flags: &[PositionFlag], look: Look, velocity: DVec3) -> ServerTeleport {
+    fn teleport(flags: &[RelativeFlags], look: Look, velocity: DVec3) -> ServerTeleport {
         ServerTeleport {
             teleport_id: 1,
             position: DVec3::new(1.0, 2.0, 3.0),
@@ -363,28 +363,28 @@ mod tests {
         assert_eq!(velocity.0, change);
 
         let cases = [
-            (PositionFlag::X, DVec3::new(11.0, 2.0, 3.0)),
-            (PositionFlag::Y, DVec3::new(1.0, 66.0, 3.0)),
-            (PositionFlag::Z, DVec3::new(1.0, 2.0, -2.0)),
+            (RelativeFlags::X, DVec3::new(11.0, 2.0, 3.0)),
+            (RelativeFlags::Y, DVec3::new(1.0, 66.0, 3.0)),
+            (RelativeFlags::Z, DVec3::new(1.0, 2.0, -2.0)),
         ];
         for (flag, expected) in cases {
             let (transform, _) = landing(&teleport(&[flag], look, change));
             assert_eq!(transform.translation, expected, "{flag:?}");
         }
-        let (transform, _) = landing(&teleport(&[PositionFlag::YRot], look, change));
+        let (transform, _) = landing(&teleport(&[RelativeFlags::YAW], look, change));
         assert_eq!(
             (transform.rotation.yaw(), transform.rotation.pitch()),
             (135.0, -5.0)
         );
-        let (transform, _) = landing(&teleport(&[PositionFlag::XRot], look, change));
+        let (transform, _) = landing(&teleport(&[RelativeFlags::PITCH], look, change));
         assert_eq!(
             (transform.rotation.yaw(), transform.rotation.pitch()),
             (90.0, 5.0)
         );
         let cases = [
-            (PositionFlag::DeltaX, DVec3::new(1.5, 1.0, -0.5)),
-            (PositionFlag::DeltaY, DVec3::new(0.5, 1.0, -0.5)),
-            (PositionFlag::DeltaZ, DVec3::new(0.5, 1.0, -1.5)),
+            (RelativeFlags::VELOCITY_X, DVec3::new(1.5, 1.0, -0.5)),
+            (RelativeFlags::VELOCITY_Y, DVec3::new(0.5, 1.0, -0.5)),
+            (RelativeFlags::VELOCITY_Z, DVec3::new(0.5, 1.0, -1.5)),
         ];
         for (flag, expected) in cases {
             let (_, velocity) = landing(&teleport(&[flag], look, change));
@@ -395,12 +395,12 @@ mod tests {
     #[test]
     fn rotate_delta_turns_the_velocity_with_the_yaw_change() {
         let flags = [
-            PositionFlag::YRot,
-            PositionFlag::XRot,
-            PositionFlag::RotateDelta,
-            PositionFlag::DeltaX,
-            PositionFlag::DeltaY,
-            PositionFlag::DeltaZ,
+            RelativeFlags::YAW,
+            RelativeFlags::PITCH,
+            RelativeFlags::ROTATE_VELOCITY,
+            RelativeFlags::VELOCITY_X,
+            RelativeFlags::VELOCITY_Y,
+            RelativeFlags::VELOCITY_Z,
         ];
         let look = Look {
             yaw: 90.0,

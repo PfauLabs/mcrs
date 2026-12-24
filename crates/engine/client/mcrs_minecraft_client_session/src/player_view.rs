@@ -7,11 +7,11 @@ use bevy::math::DVec3;
 use bevy::time::{Real, Time};
 use mcrs_minecraft_client_connection::{ClientConnection, ClientNetworkSystems, SentViewDistance};
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::join;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundChunkCacheRadius, ClientboundLogin, ClientboundPlayerPosition,
     ClientboundSetChunkCacheCenter,
@@ -52,7 +52,7 @@ pub struct ServerTeleport {
     pub position: DVec3,
     pub velocity: DVec3,
     pub look: Look,
-    pub flags: PositionFlags,
+    pub flags: RelativeFlags,
 }
 
 #[derive(Component, Default, Debug)]

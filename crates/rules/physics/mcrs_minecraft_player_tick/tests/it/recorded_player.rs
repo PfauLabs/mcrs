@@ -7,6 +7,7 @@ use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -16,7 +17,6 @@ use mcrs_minecraft_physics_fixtures::set_attribute;
 use mcrs_minecraft_physics_fixtures::set_effect;
 use mcrs_minecraft_physics_fixtures::test_state;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -89,8 +89,8 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
                         velocity: DVec3::from_array(teleport.velocity),
                         yaw: teleport.rotation.yaw,
                         pitch: teleport.rotation.pitch,
-                        relative: Relative::from_bits_truncate(
-                            u16::try_from(teleport.relative).map_err(|error| error.to_string())?,
+                        relative: RelativeFlags::from_bits_truncate(
+                            i32::try_from(teleport.relative).map_err(|error| error.to_string())?,
                         ),
                     },
                 ),

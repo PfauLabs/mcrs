@@ -10,7 +10,7 @@ use mcrs_minecraft_entity_visual::{
     BodyTicks, ClientEntity, Living, Motion, Seat, SeatBody, SeatSlot, SyncedData,
 };
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{Relative, Teleport, apply_teleport};
+use mcrs_minecraft_player_motion_state::{Teleport, apply_teleport};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundSetPassengers, ClientboundTeleportEntity,
@@ -121,7 +121,7 @@ pub(crate) fn teleport_of(packet: &ClientboundTeleportEntity) -> Teleport {
         velocity: packet.velocity,
         yaw: packet.look.yaw,
         pitch: packet.look.pitch,
-        relative: Relative::from_bits_truncate(packet.relatives.bits()),
+        relative: packet.relatives,
     }
 }
 
