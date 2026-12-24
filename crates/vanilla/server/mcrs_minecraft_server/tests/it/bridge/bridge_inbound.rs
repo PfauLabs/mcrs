@@ -244,20 +244,6 @@ fn peer_leaves_before_entry(before_entry: fn(Entity) -> Place) {
     assert!(world.get_entity(socket).is_err());
 }
 
-#[test]
-fn a_new_connection_has_an_outbound_queue_at_once() {
-    use mcrs_minecraft_engine_bridge::attach_outbound_queue;
-
-    let mut world = World::new();
-    world.add_observer(attach_outbound_queue);
-    let (raw, _rx) = mock_connection::make_mock_raw_connection();
-    let socket = world
-        .spawn(ServerSideConnection { raw: Box::new(raw) })
-        .id();
-
-    assert!(world.get::<OutboundQueue>(socket).is_some());
-}
-
 fn frame(id: i32, payload: &[u8]) -> ReceivedPacket {
     ReceivedPacket {
         timestamp: Instant::now(),

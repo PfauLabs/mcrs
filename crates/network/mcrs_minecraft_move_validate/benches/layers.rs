@@ -3,7 +3,7 @@ use std::hint::black_box;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
-use mcrs_minecraft_move_validate::check_serverbound;
+use mcrs_minecraft_move_validate::MoveGuard;
 use mcrs_minecraft_protocol::table::game_serverbound::NAMES;
 use mcrs_minecraft_protocol::table::row_of;
 
@@ -25,16 +25,17 @@ fn tick_packets() -> [(i32, Vec<u8>); 3] {
     ]
 }
 
-fn layer_0(c: &mut Criterion) {
+fn walking_tick(c: &mut Criterion) {
     let packets = tick_packets();
-    c.bench_function("layer 0, the three packets of a walking tick", |b| {
+    let mut guard = MoveGuard::default();
+    c.bench_function("the three packets of a walking tick", |b| {
         b.iter(|| {
             for (id, body) in &packets {
-                black_box(check_serverbound(black_box(*id), black_box(body)));
+                black_box(guard.check(black_box(*id), black_box(body)));
             }
         });
     });
 }
 
-criterion_group!(layers, layer_0);
+criterion_group!(layers, walking_tick);
 criterion_main!(layers);

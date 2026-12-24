@@ -10,12 +10,7 @@ doctest = false
 [lints]
 workspace = true
 
-[features]
-default = []
-bevy = ["dep:bevy_ecs"]
-
 [dependencies]
-bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_move_report.workspace = true

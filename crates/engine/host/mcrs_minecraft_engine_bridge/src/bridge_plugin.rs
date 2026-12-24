@@ -28,7 +28,7 @@ impl Plugin for BridgePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BridgeTelemetry>();
         app.add_message::<OutboundPlayerPacket>();
-        app.add_observer(bridge::attach_outbound_queue);
+        app.register_required_components::<ServerSideConnection, OutboundQueue>();
         app.add_observer(measure_latency::<configuration::ServerboundKeepAlive>);
         app.add_observer(measure_latency::<game::ServerboundKeepAlive>);
 

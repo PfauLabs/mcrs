@@ -54,8 +54,9 @@ The vanilla server sends no `ping`, and it ignores each `pong`.
    knowledge. An operator cannot turn on such a check without its data. A server without such a
    check has no record and no ping.
 4. **`MoveGuard` is mandatory for each connection.** It holds the rules for the packets of one client
-   tick (`docs/lag-compensation.md`). `ServerSideConnection` requires it, so no plugin can remove
-   these rules.
+   tick (`docs/lag-compensation.md`). The reader of the connection owns it, because it needs only the
+   packets of that connection. The login of the server starts it, so no plugin can remove these
+   rules.
 5. **A `pong` is an ordinary packet.** The bridge raises it as each other packet.
 
 ## Rules for the client knowledge

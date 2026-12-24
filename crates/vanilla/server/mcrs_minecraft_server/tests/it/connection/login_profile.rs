@@ -9,8 +9,8 @@ use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
 };
 use mcrs_minecraft_engine_bridge::{
-    BridgeFrames, DimInputs, DisconnectProtocolPlugin, HostAnchorRef, PendingConnections,
-    attach_outbound_queue, run_pending_flush,
+    BridgeFrames, DimInputs, DisconnectProtocolPlugin, HostAnchorRef, OutboundQueue,
+    PendingConnections, run_pending_flush,
 };
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
@@ -89,7 +89,7 @@ fn server(host: Option<WorldHost>) -> App {
     app.init_resource::<DimInputs>();
     app.init_resource::<BridgeFrames>();
     app.init_resource::<PendingConnections>();
-    app.add_observer(attach_outbound_queue);
+    app.register_required_components::<ServerSideConnection, OutboundQueue>();
     app.add_plugins(DisconnectProtocolPlugin);
     if let Some(host) = host {
         app.insert_resource(host);

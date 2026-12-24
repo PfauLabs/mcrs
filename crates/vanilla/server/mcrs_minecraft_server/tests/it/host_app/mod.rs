@@ -28,8 +28,8 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
-    BridgeFrames, DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, PendingConnections,
-    SessionBundle, SessionConnection, attach_outbound_queue, run_pending_flush,
+    BridgeFrames, DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, OutboundQueue,
+    PendingConnections, SessionBundle, SessionConnection, run_pending_flush,
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
@@ -110,7 +110,7 @@ pub fn make_host_app() -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.init_resource::<SessionAnchors>();
     app.add_schedule(Schedule::new(OutboundFlush));
-    app.add_observer(attach_outbound_queue);
+    app.register_required_components::<ServerSideConnection, OutboundQueue>();
     app.init_resource::<BridgeTelemetry>();
     app.init_resource::<BridgeFrames>();
     app.init_resource::<PendingConnections>();

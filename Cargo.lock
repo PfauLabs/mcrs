@@ -6656,7 +6656,6 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_shared",
- "mcrs_minecraft_move_validate",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_network",
  "mcrs_minecraft_network_server",
@@ -10088,7 +10087,6 @@ dependencies = [
 name = "mcrs_minecraft_move_validate"
 version = "0.6.0"
 dependencies = [
- "bevy_ecs",
  "criterion",
  "glam",
  "mcrs_minecraft_core",

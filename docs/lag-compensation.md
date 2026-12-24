@@ -9,13 +9,14 @@ follows now.
 ## 1. The packets of one client tick
 
 `MoveGuard` keeps two facts of the client tick of one connection: a move packet came, and a position
-came. A `client_tick_end` clears both. The bridge asks the guard about each play packet that passed
-`check_serverbound`:
+came. A `client_tick_end` clears both. The reader of the connection owns the guard. It gives each play
+packet to the guard in stream order, after the frame decode:
 
 - A second position disconnects the client (MVC-VAN-003).
-- The guard drops another second move packet.
+- The guard refuses another second move packet, and the bridge drops it.
 
-`ServerSideConnection` requires the guard, so no connection exists without it.
+The verdict travels in `ReceivedPacket`, and the bridge applies it. The login starts the guard with
+`check_play_moves` when it finishes the configuration.
 
 ## 2. The order of packets
 

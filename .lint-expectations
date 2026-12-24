@@ -14,7 +14,7 @@ clippy::should_implement_trait 1
 clippy::too_many_lines 65
 clippy::unreachable 1
 clippy::unwrap_used 18
-mcrs::alloc_in_tick 52
+mcrs::alloc_in_tick 51
 mcrs::blocking_in_system 15
 mcrs::exclusive_system 9
 mcrs::missed_set_if_neq 10

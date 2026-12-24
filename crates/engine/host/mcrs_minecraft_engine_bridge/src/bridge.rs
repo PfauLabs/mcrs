@@ -1,9 +1,7 @@
 use bevy_ecs::schedule::ScheduleLabel;
 
 use bevy_ecs::entity::Entity;
-use bevy_ecs::lifecycle::Add;
 use bevy_ecs::message::Messages;
-use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
@@ -85,15 +83,9 @@ use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
-use mcrs_minecraft_move_validate::{Action, MoveGuard, Verdict};
+use mcrs_minecraft_move_validate::Verdict;
 
 const PACKETS_PER_PASS: usize = 256;
-
-pub fn attach_outbound_queue(add: On<Add<ServerSideConnection>>, mut commands: Commands) {
-    commands
-        .entity(add.entity)
-        .try_insert(OutboundQueue::default());
-}
 
 #[derive(Default)]
 pub struct OutboundScratch {
@@ -743,7 +735,6 @@ pub fn bridge_inbound(
         &mut InboundPacketRate,
         Option<&HostAnchorRef>,
         &ConnectionState,
-        &mut MoveGuard,
     )>,
     rate_limit: Option<Res<InboundRateLimit>>,
     mut commands: Commands,
@@ -752,7 +743,7 @@ pub fn bridge_inbound(
     mut dispatcher: ResMut<PacketDispatcher>,
 ) {
     let rate_limit = rate_limit.as_deref().copied().unwrap_or_default();
-    for (entity, mut conn, mut rate, anchor_ref, state, mut guard) in conns.iter_mut() {
+    for (entity, mut conn, mut rate, anchor_ref, state) in conns.iter_mut() {
         if *state != ConnectionState::Game {
             continue;
         }
@@ -778,11 +769,10 @@ pub fn bridge_inbound(
                     break;
                 }
             };
-            let action = check_play(pkt.verdict, &mut guard);
-            if action == Action::Drop {
+            if pkt.verdict == Some(Verdict::Drop) {
                 continue;
             }
-            if let Action::Disconnect(refused) = action {
+            if let Some(Verdict::Disconnect(refused)) = pkt.verdict {
                 match refused.translation_key() {
                     Some(key) => {
                         conn.kick(
@@ -820,14 +810,6 @@ pub fn bridge_inbound(
                 break;
             }
         }
-    }
-}
-
-fn check_play(verdict: Option<Verdict>, guard: &mut MoveGuard) -> Action {
-    match verdict {
-        Some(Verdict::Disconnect(refused)) => Action::Disconnect(refused),
-        Some(Verdict::Pass(packet)) => guard.serverbound(&packet),
-        None => Action::Forward,
     }
 }
 

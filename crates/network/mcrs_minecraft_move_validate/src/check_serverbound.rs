@@ -6,7 +6,7 @@ use mcrs_minecraft_wire::{Decode, VarInt};
 
 use mcrs_minecraft_move_report::{Move, Serverbound};
 
-use crate::{Disconnect, Verdict};
+use crate::Disconnect;
 
 const fn id(name: &str) -> i32 {
     let row = row_of(NAMES, name);
@@ -32,14 +32,6 @@ const PONG: i32 = id("pong");
 
 const LAST_PLAYER_ACTION: i32 = 6;
 
-#[must_use]
-pub fn check_serverbound(id: i32, body: &[u8]) -> Verdict {
-    match decode(id, Fields(body)) {
-        Ok(packet) => Verdict::Pass(packet),
-        Err(refused) => Verdict::Disconnect(refused),
-    }
-}
-
 fn check_pose(position: Option<DVec3>, look: Option<Look>) -> Result<(), Disconnect> {
     if position.is_some_and(|position| !position.is_finite())
         || look.is_some_and(|look| !look.is_finite())
@@ -49,7 +41,8 @@ fn check_pose(position: Option<DVec3>, look: Option<Look>) -> Result<(), Disconn
     Ok(())
 }
 
-fn decode(id: i32, mut fields: Fields<'_>) -> Result<Serverbound, Disconnect> {
+pub(crate) fn check_serverbound(id: i32, body: &[u8]) -> Result<Serverbound, Disconnect> {
+    let mut fields = Fields(body);
     let packet = match id {
         MOVE_PLAYER_POS => {
             let position = fields.position()?;
@@ -108,9 +101,6 @@ fn decode(id: i32, mut fields: Fields<'_>) -> Result<Serverbound, Disconnect> {
         }
     };
     fields.end()?;
-    if let Serverbound::Move(Move { position, look, .. }) = packet {
-        check_pose(position, look)?;
-    }
     Ok(packet)
 }
 
@@ -158,6 +148,8 @@ impl Fields<'_> {
         look: Option<Look>,
     ) -> Result<Serverbound, Disconnect> {
         let flags = self.byte()?;
+        self.end()?;
+        check_pose(position, look)?;
         Ok(Serverbound::Move(Move {
             position,
             look,
@@ -186,10 +178,7 @@ mod tests {
     }
 
     fn disconnect_of(id: i32, body: &[u8]) -> Option<Disconnect> {
-        match check_serverbound(id, body) {
-            Verdict::Pass(_) => None,
-            Verdict::Disconnect(disconnect) => Some(disconnect),
-        }
+        check_serverbound(id, body).err()
     }
 
     #[test]

@@ -19,7 +19,7 @@ use crate::{Instant, ReceivedPacket, Traffic, TrafficMeter};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_key_exchange::StreamKeyPair;
-use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
+use mcrs_minecraft_move_validate::{MoveGuard, Verdict};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
@@ -589,7 +589,7 @@ struct InboundState {
     compression: CompressionThreshold,
     compression_after: Option<(i32, CompressionThreshold)>,
     client_state: Option<ConnectionState>,
-    checks_moves: bool,
+    move_guard: Option<MoveGuard>,
     cipher: Option<StreamDecryptor>,
     cipher_after: Option<(i32, StreamKey)>,
     hold_after: Option<i32>,
@@ -602,7 +602,7 @@ impl InboundState {
             compression,
             compression_after: None,
             client_state,
-            checks_moves: false,
+            move_guard: None,
             cipher: None,
             cipher_after: None,
             hold_after: None,
@@ -641,7 +641,9 @@ impl InboundState {
                 packet_id,
                 threshold,
             } => self.compression_after = Some((packet_id, threshold)),
-            InboundSwitch::CheckPlay => self.checks_moves = true,
+            InboundSwitch::CheckPlay => {
+                self.move_guard.get_or_insert_default();
+            }
             InboundSwitch::Cipher(key) => self.start_cipher(&key, raw),
             InboundSwitch::Resume(cipher) => self.cipher = Some(*cipher),
             InboundSwitch::CipherAfter { packet_id, key } => {
@@ -672,8 +674,12 @@ impl InboundState {
     }
 
     fn judge(&mut self, frame_id: i32, body: &[u8]) -> Option<Verdict> {
-        let checked = self.checks_moves && self.client_state == Some(ConnectionState::Game);
-        let verdict = checked.then(|| check_serverbound(frame_id, body));
+        let in_play = self.client_state == Some(ConnectionState::Game);
+        let verdict = self
+            .move_guard
+            .as_mut()
+            .filter(|_| in_play)
+            .map(|guard| guard.check(frame_id, body));
         self.client_state = self
             .client_state
             .map(|state| client_state_after(state, frame_id));
@@ -2307,8 +2313,7 @@ mod tests {
                 mcrs_minecraft_move_validate::Disconnect::InvalidPlayerMovement,
             ));
             assert_eq!(verdicts[..4], [None, None, None, refused]);
-            assert!(matches!(verdicts[4], Some(Verdict::Pass(_))));
-            assert_eq!(verdicts[5], None);
+            assert_eq!(verdicts[4..], [Some(Verdict::Forward), None]);
         });
     }
 }

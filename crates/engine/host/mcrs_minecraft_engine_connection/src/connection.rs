@@ -4,7 +4,6 @@ use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
-use mcrs_minecraft_move_validate::MoveGuard;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -17,7 +16,7 @@ use tracing::warn;
 pub type ConnectionBuffers = FrameBuffers<Transform>;
 
 #[derive(Component)]
-#[require(InboundPacketRate, MoveGuard, PreGame)]
+#[require(InboundPacketRate, PreGame)]
 #[component(on_remove = count_end)]
 pub struct ServerSideConnection {
     pub raw: Box<RawConnection<Transform>>,
