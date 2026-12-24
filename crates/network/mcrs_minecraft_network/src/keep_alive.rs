@@ -147,9 +147,8 @@ impl AnswerCheck {
         match awaited {
             Some(challenge) if challenge.payload == payload => {
                 let round_trip = at.saturating_duration_since(challenge.sent);
-                let latency = last.map_or(round_trip, |last| {
-                    last.latency.saturating_mul(3).saturating_add(round_trip) / 4
-                });
+                let previous = last.map_or(Duration::ZERO, |last| last.latency);
+                let latency = previous.saturating_mul(3).saturating_add(round_trip) / 4;
                 self.answer.send_replace(Some(Answer { payload, latency }));
                 Ok(())
             }

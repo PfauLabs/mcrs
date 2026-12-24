@@ -4,7 +4,9 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_flow::queue_player_save;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
-use mcrs_minecraft_engine_shared::{CaptureCause, InboundPlayerDespawn, OutboundPlayerReleased};
+use mcrs_minecraft_engine_shared::{
+    CaptureCause, InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased,
+};
 
 pub fn despawn_inbound_player(
     mut reader: MessageReader<InboundPlayerDespawn>,
@@ -20,6 +22,7 @@ pub fn despawn_inbound_player(
             commands.queue(move |world: &mut World| {
                 queue_player_save(world, entity, Some(session), CaptureCause::Leave);
                 world.despawn(entity);
+                world.write_message(OutboundPlayerLeft { session });
             });
         } else {
             let session = msg.session;

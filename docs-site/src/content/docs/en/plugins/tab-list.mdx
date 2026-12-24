@@ -1,0 +1,155 @@
+---
+title: Control the tab list
+description: Build the tab list from entities, give a rank, show another list to some players, hide a player and write a row for one viewer.
+sidebar:
+  order: 11
+kind: how-to
+audience: [jvm, rust]
+stability: changing
+tracking: [156]
+sources:
+  - examples/tab_menu/src/tab_menu_plugin.rs
+  - examples/tab_menu/src/main.rs
+  - crates/engine/player/mcrs_minecraft_engine_tab_list/src/tab_components.rs
+  - crates/engine/player/mcrs_minecraft_engine_tab_list/src/tab_tree.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/hidden_by.rs
+  - crates/engine/host/mcrs_minecraft_engine_tab_tables/src/tab_nodes.rs
+  - crates/engine/host/mcrs_minecraft_engine_tab_tables/src/tab_fill.rs
+  - crates/engine/host/mcrs_minecraft_engine_tab_tables/src/tab_lists.rs
+  - crates/rules/ui/mcrs_minecraft_tab_list/src/columns.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/tab_list.rs
+  - docs/rfd/0075-tab-list-as-a-tree.md
+  - docs/spec/player-list.md
+  - issue:156
+verified:
+  snapshot: "26.4"
+  commit: 946af50d1
+  date: 2026-12-25
+---
+
+import Status from '~/components/Status.astro';
+import Example from '~/components/Example.astro';
+
+A plugin builds the tab list as a tree of entities and changes it by changing components. It writes no packet, and it needs no loop over pairs of players. The design is in [RFD 75](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0075-tab-list-as-a-tree.md).
+
+The code on this page comes from the example server [`examples/tab_menu`](https://github.com/PfauLabs/mcrs/tree/main/examples/tab_menu). It runs in offline mode, so do not open its port to the internet.
+
+```sh
+cargo run -p mcrs_minecraft_tab_menu -- 25565
+```
+
+## A list is an entity
+
+Three questions have separate answers:
+
+| Question | Answer |
+|---|---|
+| What does a list hold? | An entity with `TabList`. Its children, in order, are its rows from top to bottom. |
+| Who looks at it? | `ViewsList` on a player. |
+| Who can know of a player? | `Hidden` on the player and `Sees` on the viewer. |
+
+A child is a text (`TabText`), one player (`TabPlayer`), a set of players (`TabPlayers`) or a column (`TabColumn`). The list with `DefaultTabList` is the one that players see when nothing else says otherwise. The server spawns no list of its own, so without a plugin players see the vanilla list.
+
+<Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn spawn_lists(" title="Two lists: the default one with three columns, and the arena" />
+
+An `Entity` is valid only in its dimension world, so the example adds its systems with `add_dimension_plugin` and spawns both lists in each dimension. A despawn of a list or of a child removes its rows.
+
+## Give a rank
+
+The look of a row is a set of components. `TabPrefix` puts a text in front of the name, and `TabOrder` moves the player up: a larger number is higher among the rows of one set. On a player, the look applies in each list. On a child, it applies only there and wins over the player.
+
+<Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn toggle_staff(" title="/staff gives a rank and the sight of vanished players" />
+
+## Show another list to some players
+
+`ViewsList` on a player names the list that the player sees. The arena list has `TabPlayers::Viewers`, so it shows exactly the players who look at it. When you remove `ViewsList`, the player sees the default list again, and a despawn of the arena list does the same for all its viewers.
+
+<Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn toggle_arena(" title="/arena shows the arena list and goes back" />
+
+## Hide a player
+
+`Hidden(reason)` hides a player from each viewer that has no `Sees` with the same reason. The reason is a type of your plugin, so two plugins cannot undo each other by accident. A player is hidden while it has at least one reason that the viewer does not see through, and a player always sees itself.
+
+<Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn toggle_vanish(" title="/vanish" />
+
+`Unlisted(reason)` hides only the row, and `HiddenBody(reason)` hides only the body. You register nothing for a reason: the insert of the component is all. The reasons stay with the player at a change of dimension and are not saved.
+
+## Write a row for one viewer
+
+`OnlyFor(viewer)` on a child gives its rows to that viewer only. The example spawns one row for each player that joins and changes its text once per second. `TabText` is immutable, so a change is a new `insert`, and the server sends only the row that changed.
+
+<Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn add_clock(" title="One row for each viewer" />
+
+<Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn count_seconds(" title="The text changes once per second" />
+
+The despawn of the player despawns its row.
+
+## How the list of a viewer is chosen
+
+The viewer sees the first of these lists that exists:
+
+1. the `ViewsList` of the player in its dimension;
+2. the `ViewsList` of the session of the player, in the host app;
+3. the `DefaultTabList` of the dimension;
+4. the `DefaultTabList` of the host app;
+5. the vanilla list.
+
+A list of a dimension ends for a player who leaves the dimension. A list for several dimensions is an entity of the host app, and `TabPlayers::Dimension` gives no row there.
+
+`TabHeader` and `TabFooter` go on a list or on a viewer. The value of the viewer wins, for the header and the footer separately.
+
+## Components
+
+The `Tab*` components, `OnlyFor` and `ViewsList` are in `mcrs_minecraft_engine_tab_list`. `Hidden`, `Unlisted`, `HiddenBody` and `Sees` are in `mcrs_minecraft_engine_shared`.
+
+| Component | Goes on | What it does |
+|---|---|---|
+| `TabList` | a new entity | Makes a list. |
+| `DefaultTabList` | a list | Makes it the default of its world. |
+| `TabColumn` | a child of a list | One column. Its children are its rows. |
+| `TabText` | a child | One row without a player. |
+| `TabPlayers` | a child | One row for each player of `Everyone`, `Dimension` or `Viewers`. |
+| `TabPlayer` | a child | The row of the player with this UUID. With a `TabName`, the row stays when the player is offline. |
+| `TabLimit` | a set of players | Keeps the first rows of the set. A hidden player does not count. |
+| `OnlyFor` | a child or a column | Gives the rows to one viewer. |
+| `ViewsList` | a player | Names the list of this viewer. |
+| `TabName` | a player or a child | Replaces the name in the row. |
+| `TabPrefix` | a player or a child | Text in front of the name. |
+| `TabOrder` | a player or a child | A larger value is higher in its set. |
+| `TabSkin` | a player or a child | Another head, from a signed skin property. |
+| `TabPing` | a player, a child, a column or a list | The value of the latency icon. |
+| `TabGameMode` | a player or a child | The game mode of the row only, such as the spectator style. |
+| `TabHeader`, `TabFooter` | a list or a player | The text above and below the list. |
+| `Hidden`, `Unlisted`, `HiddenBody` | a player | Hides the row and the body, the row, or the body. |
+| `Sees` | a player | Lets this viewer see through one reason. |
+
+## Limits
+
+- The client draws 80 rows and gives no sign for the others.
+- A list has at most four columns, and the server cuts a column at 20 rows. It fills the columns with blank rows to one height, so you never count rows.
+- A list has columns or rows. A list with a column does not show its other children.
+- Bodies do not follow `Sees` yet. A reason that hides a body hides it from everyone, and `Sees` brings back only the row.[^156]
+- The join message and the leave message of a hidden player still go to everyone.
+- A client that got the entry of a player before the player was hidden keeps it without a row, so it still knows the name.
+- When two plugins write the same `TabName` or the same `ViewsList`, the last one wins.
+
+The exact behavior is in the [player list specification](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/player-list.md).
+
+## Names you know from Paper, Velocity and Sponge
+
+The names on the left are the nearest ones, and their behavior is not the same. On those platforms most calls name one pair of a viewer and a player. Here a list is shared by its viewers.
+
+| You know | In mcrs |
+|---|---|
+| Paper `playerListName` | `TabName` |
+| Paper `setPlayerListOrder` | `TabOrder` |
+| Paper `sendPlayerListHeaderAndFooter`, Velocity `sendPlayerListHeaderAndFooter` | `TabHeader` and `TabFooter` |
+| Paper `hidePlayer` and `showPlayer` | `Hidden` on the player, `Sees` on the viewers that still see it |
+| Paper `unlistPlayer` | `Unlisted` |
+| Velocity and Sponge `TabList` | a `TabList` entity and its children |
+| Velocity and Sponge `TabListEntry` | one child of a list, with its look components |
+| Velocity `TabListEntry.setLatency`, `setGameMode` | `TabPing`, `TabGameMode` |
+
+Next: [Work with players](/docs/en/plugins/players/).
+
+[^156]: <Status issue={156} /> Choosing who receives which player, and the tab list policy, outside the simulation.

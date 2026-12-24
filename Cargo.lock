@@ -6474,8 +6474,6 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_key",
- "mcrs_minecraft_game_mode",
- "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_resource",
@@ -6526,6 +6524,7 @@ dependencies = [
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity_type_key",
@@ -6562,6 +6561,7 @@ dependencies = [
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_game_mode",
@@ -6778,9 +6778,13 @@ dependencies = [
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
+ "mcrs_minecraft_engine_tab_tables",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_network",
@@ -7400,6 +7404,7 @@ dependencies = [
  "mcrs_minecraft_engine_player_swing",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
@@ -7453,7 +7458,6 @@ dependencies = [
  "bevy_ecs",
  "bevy_math",
  "bevy_tasks",
- "mcrs_engine_tile_delta",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
@@ -7470,6 +7474,7 @@ dependencies = [
  "mcrs_minecraft_engine_player_swing",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
@@ -7485,7 +7490,6 @@ dependencies = [
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_serverbound",
- "mcrs_minecraft_replication",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_save",
@@ -7517,6 +7521,7 @@ dependencies = [
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_environment",
@@ -7764,6 +7769,42 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_numeric",
+]
+
+[[package]]
+name = "mcrs_minecraft_engine_tab_list"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_profile",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_text",
+]
+
+[[package]]
+name = "mcrs_minecraft_engine_tab_tables"
+version = "0.6.0"
+dependencies = [
+ "bevy_ecs",
+ "bytes",
+ "mcrs_minecraft_engine_bus",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_replication",
+ "mcrs_minecraft_replication_codec",
+ "mcrs_minecraft_tab_list",
+ "mcrs_minecraft_text",
+ "rustc-hash 2.1.1",
+ "smallvec",
+ "tracing",
 ]
 
 [[package]]
@@ -11488,7 +11529,6 @@ dependencies = [
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_profile",
@@ -11525,6 +11565,8 @@ dependencies = [
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_tab_list",
+ "mcrs_minecraft_text",
  "mcrs_minecraft_wire",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -11726,6 +11768,7 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_slots",
+ "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity",
@@ -11996,6 +12039,41 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_mob_effect_key",
+]
+
+[[package]]
+name = "mcrs_minecraft_tab_list"
+version = "0.6.0"
+dependencies = [
+ "criterion",
+ "hashbrown 0.16.1",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_random",
+ "mcrs_test_alloc",
+ "uuid",
+]
+
+[[package]]
+name = "mcrs_minecraft_tab_menu"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_log",
+ "mcrs_minecraft_command_context",
+ "mcrs_minecraft_command_effects",
+ "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tab_list",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_server",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_vanilla_command_set",
+ "tokio",
 ]
 
 [[package]]
