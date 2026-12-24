@@ -180,8 +180,8 @@ So the players, their slot policies, `RequestCheck` and `EntryPressed` live in t
 
 ```rust
 use bevy_ecs::prelude::*;
+use mcrs_minecraft_engine_entity::EquipmentCommandsExt;
 use mcrs_minecraft_entity_kind::kind::ArmorStand;
-use mcrs_minecraft_entity_visual::Equipment;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
@@ -189,16 +189,42 @@ use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 fn dress(stands: Query<Entity, Added<ArmorStand>>, mut commands: Commands) {
     for stand in &stands {
         let helmet = ItemTemplate::new(Kind(Item::IronHelmet.id().number()), Count::ONE);
-        let mut equipment = Equipment::default();
-        equipment.set(EquipmentSlot::Head, Some(helmet));
-        commands.entity(stand).insert(equipment);
+        commands
+            .entity(stand)
+            .set_equipment_slot(EquipmentSlot::Head, Some(helmet));
     }
 }
 ```
 
-The component is immutable. To change a slot, clone the value, call `set` and insert the result again. The server sends the change once to each viewer, with the changed slots only. A player who comes later gets the equipment with the spawn. To clear all slots, remove the component.
+The component is immutable. To change one slot, call `set_equipment_slot` of `EquipmentCommandsExt`. It reads the other slots when the command applies, so two plugins that change different slots in one tick do not undo each other. An `insert` replaces all slots. The server sends a change once to each viewer, with the changed slots only. A player who comes later gets the equipment with the spawn. To clear all slots, remove the component.
 
-A player with an inventory has the engine as the writer of the hands and the armour: each change of the inventory or of the selected slot replaces them. Your plugin can set only `Body` and `Saddle` there. The component changes no attributes and no damage. A dimension change creates a new player entity, so insert your value again there.
+On a player with an inventory, `InventoryEquipmentPlugin` sets the hands and the armour, and it sets them again after a write of your plugin. Your plugin can set only `Body` and `Saddle` there. For disguises or hidden armour, turn it off with `disable::<InventoryEquipmentPlugin>()` on the plugin group and set all the slots yourself. The component changes no attributes and no damage. A dimension change creates a new player entity, so insert your value again there.
+
+### Hide data of a stack from the viewers
+
+The viewers get the whole stack, with its count and all its components, as in the vanilla game. A modified client can read them, `custom_data` included. To change what the viewers see, give `EquipmentReplicationPlugin` a function. It gets a copy of each worn stack, and the entity keeps its own:
+
+```rust
+use mcrs_minecraft_engine_entity_motion_replication::EquipmentReplicationPlugin;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_stack::PatchEntry;
+
+const CUSTOM_DATA: ComponentType = ComponentType(DataComponentType::CustomData.id().number());
+
+fn equipment() -> EquipmentReplicationPlugin {
+    EquipmentReplicationPlugin {
+        seen_stack: |_, mut stack| {
+            stack.retain(|entry| {
+                !matches!(entry, PatchEntry::Value(value) if value.component() == CUSTOM_DATA)
+            });
+            Some(stack)
+        },
+    }
+}
+```
+
+`None` shows an empty slot. Set the plugin on the plugin group: `MinecraftServerPlugins::default().build().set(equipment())`. A stack over 131071 bytes goes to the viewers without its components, and the server logs a warning. To send no equipment at all, use `disable::<EquipmentReplicationPlugin>()`.
 
 ## Inventory on death
 

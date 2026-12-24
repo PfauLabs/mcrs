@@ -87,8 +87,8 @@ import Example from '~/components/Example.astro';
 
 ```rust
 use bevy_ecs::prelude::*;
+use mcrs_minecraft_engine_entity::EquipmentCommandsExt;
 use mcrs_minecraft_entity_kind::kind::ArmorStand;
-use mcrs_minecraft_entity_visual::Equipment;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
@@ -96,16 +96,42 @@ use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 fn dress(stands: Query<Entity, Added<ArmorStand>>, mut commands: Commands) {
     for stand in &stands {
         let helmet = ItemTemplate::new(Kind(Item::IronHelmet.id().number()), Count::ONE);
-        let mut equipment = Equipment::default();
-        equipment.set(EquipmentSlot::Head, Some(helmet));
-        commands.entity(stand).insert(equipment);
+        commands
+            .entity(stand)
+            .set_equipment_slot(EquipmentSlot::Head, Some(helmet));
     }
 }
 ```
 
-Компонент неизменяемый. Чтобы поменять слот, склонируйте значение, вызовите `set` и вставьте результат заново. Изменение уйдет каждому зрителю один раз, и только измененные слоты. Игрок, который подойдет позже, получит экипировку вместе с появлением сущности. Чтобы очистить все слоты, удалите компонент.
+Компонент неизменяемый. Чтобы поменять один слот, вызовите `set_equipment_slot` из `EquipmentCommandsExt`. Остальные слоты он читает в момент применения команды, поэтому два плагина, которые в одном тике меняют разные слоты, не затрут друг друга. `insert` заменяет все слоты сразу. Изменение уйдет каждому зрителю один раз, и только измененные слоты. Игрок, который подойдет позже, получит экипировку вместе с появлением сущности. Чтобы очистить все слоты, удалите компонент.
 
-У игрока с инвентарем руки и броню записывает движок: любое изменение инвентаря или выбранного слота их заменит. Плагину там остаются только `Body` и `Saddle`. На атрибуты и урон компонент не влияет. При смене измерения создается новая сущность игрока, поэтому свое значение нужно вставить еще раз.
+У игрока с инвентарем руки и броню записывает `InventoryEquipmentPlugin`, и после записи вашего плагина он вернет их обратно. Плагину там остаются только `Body` и `Saddle`. Для маскировки или скрытой брони отключите его через `disable::<InventoryEquipmentPlugin>()` на группе плагинов и задавайте все слоты сами. На атрибуты и урон компонент не влияет. При смене измерения создается новая сущность игрока, поэтому свое значение нужно вставить еще раз.
+
+### Как скрыть данные стека от зрителей
+
+Зрители получают стек целиком, с количеством и всеми компонентами, как и в ванильной игре. Измененный клиент может их прочитать, включая `custom_data`. Чтобы поменять то, что видят зрители, передайте функцию в `EquipmentReplicationPlugin`. Она получает копию каждого надетого стека, у самой сущности стек не меняется:
+
+```rust
+use mcrs_minecraft_engine_entity_motion_replication::EquipmentReplicationPlugin;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_stack::PatchEntry;
+
+const CUSTOM_DATA: ComponentType = ComponentType(DataComponentType::CustomData.id().number());
+
+fn equipment() -> EquipmentReplicationPlugin {
+    EquipmentReplicationPlugin {
+        seen_stack: |_, mut stack| {
+            stack.retain(|entry| {
+                !matches!(entry, PatchEntry::Value(value) if value.component() == CUSTOM_DATA)
+            });
+            Some(stack)
+        },
+    }
+}
+```
+
+`None` покажет пустой слот. Плагин задается на группе: `MinecraftServerPlugins::default().build().set(equipment())`. Стек больше 131071 байта уйдет зрителям без компонентов, а сервер запишет предупреждение в лог. Чтобы совсем не отправлять экипировку, используйте `disable::<EquipmentReplicationPlugin>()`.
 
 ## Инвентарь при смерти
 
