@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 serde.workspace = true
+mcrs_minecraft_dispatch.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_resource_id.workspace = true

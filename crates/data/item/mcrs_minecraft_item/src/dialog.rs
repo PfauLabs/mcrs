@@ -6,10 +6,10 @@ use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_dispatch::{Buffered, BufferedFields, dispatch};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
+use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_registries::{
     Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, registry_value,
 };
@@ -434,26 +434,22 @@ impl Serialize for Action<Named> {
 
 impl<'de> Deserialize<'de> for Action<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let mut compound = NbtCompound::deserialize(d)?;
-        let (_, kind) = compound
-            .child_tags
-            .extract_if(.., |(key, _)| key == field_name::TYPE)
-            .next()
+        let mut fields = BufferedFields::deserialize(d)?;
+        let kind = fields
+            .take(field_name::TYPE)
             .ok_or_else(|| D::Error::missing_field(field_name::TYPE))?;
-        let NbtTag::String(kind) = kind else {
+        let Buffered::Str(kind) = kind else {
             return Err(D::Error::custom("'type' is not a string"));
         };
         let entry = DialogActionType::deserialize(StrDeserializer::<D::Error>::new(&kind))?;
 
         match entry {
             DialogActionType::DynamicRunCommand | DialogActionType::DynamicCustom => {
-                compound.child_tags.push((
+                fields.insert(
                     field_name::TYPE.to_owned(),
-                    NbtTag::String(entry.as_static_str().to_owned()),
-                ));
-                return from_tag(NbtTag::Compound(compound))
-                    .map(Action::Dynamic)
-                    .map_err(D::Error::custom);
+                    Buffered::Str(entry.as_static_str().to_owned()),
+                );
+                return DynamicAction::deserialize(fields.into_deserializer()).map(Action::Dynamic);
             }
             DialogActionType::OpenUrl
             | DialogActionType::RunCommand
@@ -466,13 +462,11 @@ impl<'de> Deserialize<'de> for Action<Named> {
         let kind = entry.location();
         let name = kind.path();
 
-        compound.child_tags.push((
+        fields.insert(
             field_name::ACTION.to_owned(),
-            NbtTag::String(name.to_owned()),
-        ));
-        from_tag(NbtTag::Compound(compound))
-            .map(Action::Static)
-            .map_err(D::Error::custom)
+            Buffered::Str(name.to_owned()),
+        );
+        ClickEvent::<Named>::deserialize(fields.into_deserializer()).map(Action::Static)
     }
 }
 

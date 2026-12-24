@@ -5853,6 +5853,7 @@ dependencies = [
 name = "mcrs_minecraft_codec"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_dispatch",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_resource_id",
