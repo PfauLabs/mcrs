@@ -17,7 +17,7 @@ use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
 use crate::column_production::ColumnProduction;
-use crate::column_store::{ColumnRead, ColumnStoreLink, FetchedAnswer, ReadFrom};
+use crate::column_store::{ColumnRead, ColumnStoreLink, ReadFrom};
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
 use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
@@ -106,7 +106,7 @@ pub(crate) fn land_stored_columns(
         let from = read.from;
         store.check_written(column);
         let reads_store = production.reads_store(column);
-        let answer = if let Some(chunk) = found {
+        let kept = if let Some(chunk) = found {
             let (kept, landed) = if !reads_store {
                 (None, Some(chunk.chunk))
             } else if read.sections.is_empty() {
@@ -135,16 +135,13 @@ pub(crate) fn land_stored_columns(
                     scheduled.as_deref_mut(),
                 );
             }
-            kept.map(|chunk| match from {
-                ReadFrom::Store => FetchedAnswer::Stored(chunk),
-                ReadFrom::Generation => FetchedAnswer::Generated(chunk.chunk),
-            })
+            kept
         } else {
             drop_sections(&read, &mut stages);
-            Some(FetchedAnswer::Unheld)
+            None
         };
-        if reads_store && let Some(answer) = answer {
-            store.push_fetched(column, answer);
+        if reads_store {
+            store.push_fetched(column, kept);
         }
     }
 }
@@ -236,7 +233,7 @@ fn refuse_column(
     store.check_written(column);
     store.refuse(column, read.sections);
     if production.reads_store(column) {
-        store.push_fetched(column, FetchedAnswer::Unheld);
+        store.push_fetched(column, None);
     }
 }
 

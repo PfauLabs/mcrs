@@ -78,12 +78,6 @@ impl ColumnRead {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ColumnOrigin {
-    DataLayer,
-    Generation,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReadFrom {
     Store,
     Generation,
@@ -103,13 +97,7 @@ pub enum Delivery {
 
 pub(crate) struct FetchedColumn {
     pub(crate) column: ColumnPos,
-    pub(crate) answer: FetchedAnswer,
-}
-
-pub(crate) enum FetchedAnswer {
-    Stored(VersionedChunk<StoredColumn>),
-    Generated(StoredColumn),
-    Unheld,
+    pub(crate) found: Option<VersionedChunk<StoredColumn>>,
 }
 
 impl ColumnStoreLink {
@@ -117,8 +105,7 @@ impl ColumnStoreLink {
         self.generation = Generation::World;
     }
 
-    #[must_use]
-    pub fn generates(&self) -> bool {
+    fn generates(&self) -> bool {
         self.generation == Generation::World
     }
 
@@ -142,14 +129,6 @@ impl ColumnStoreLink {
         };
         self.generation_asks.push(GenerationWant { column, pin });
         true
-    }
-
-    pub(crate) fn origin(&self, column: ColumnPos) -> ColumnOrigin {
-        if self.written_columns.contains_key(&column) {
-            ColumnOrigin::DataLayer
-        } else {
-            ColumnOrigin::Generation
-        }
     }
 
     pub fn is_idle(&self) -> bool {
@@ -460,8 +439,12 @@ impl ColumnStoreLink {
         self.reads.remove(&column)
     }
 
-    pub(crate) fn push_fetched(&mut self, column: ColumnPos, answer: FetchedAnswer) {
-        self.fetched.push_back(FetchedColumn { column, answer });
+    pub(crate) fn push_fetched(
+        &mut self,
+        column: ColumnPos,
+        found: Option<VersionedChunk<StoredColumn>>,
+    ) {
+        self.fetched.push_back(FetchedColumn { column, found });
     }
 }
 

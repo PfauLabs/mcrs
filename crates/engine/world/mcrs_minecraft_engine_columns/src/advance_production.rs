@@ -212,61 +212,72 @@ mod tests {
     fn a_column_that_waits_for_a_failed_neighbour_does_not_fetch_it_again() {
         let waiting = ColumnPos::new(0, 0);
         let failed = ColumnPos::new(1, 0);
-        let mut store = ColumnStoreLink::default();
-        store.generate_through_world();
-        let mut production = ColumnProduction::default();
-        production.want(waiting, &store);
-        let mut world = World::new();
-        MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.insert_resource(LightGated);
-        world.spawn((Dimension, SectionIndex::new()));
-        world.spawn(SentChunkView(Some(ChunkTrackingView::new(
-            SectionPos::new(0, 0, 0),
-            4,
-            4,
-        ))));
-        world.insert_resource(production);
-        world.insert_resource(store);
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
-        let answers = [
-            (vec![StoreOutput::Missing { key: waiting }], vec![]),
+        let generated = (
+            waiting,
+            GenerationOutcome::Generated(Box::new(empty_column())),
+        );
+        let refused = (failed, GenerationOutcome::Failed);
+        for (order, wanted, answers) in [
             (
-                vec![],
-                vec![GenerationAnswer {
-                    column: waiting,
-                    outcome: GenerationOutcome::Generated(Box::new(empty_column())),
-                }],
+                "the column arrives first",
+                vec![waiting],
+                [generated.clone(), refused.clone()],
             ),
-            (vec![StoreOutput::Missing { key: failed }], vec![]),
             (
-                vec![],
-                vec![GenerationAnswer {
-                    column: failed,
-                    outcome: GenerationOutcome::Failed,
-                }],
+                "the neighbour fails first",
+                vec![failed, waiting],
+                [refused, generated],
             ),
-        ];
-        for (stored, generated) in answers {
-            step(&mut world, stored, generated);
-        }
+        ] {
+            let mut store = ColumnStoreLink::default();
+            store.generate_through_world();
+            let mut production = ColumnProduction::default();
+            for column in wanted {
+                production.want(column, &store);
+            }
+            let mut world = World::new();
+            MessageRegistry::register_message::<BlockPlaced>(&mut world);
+            MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
+            MessageRegistry::register_message::<SectionStageChanged>(&mut world);
+            world.init_resource::<PendingColumnHeightmaps>();
+            world.init_resource::<PendingColumnFacts>();
+            world.insert_resource(LightGated);
+            world.spawn((Dimension, SectionIndex::new()));
+            world.spawn(SentChunkView(Some(ChunkTrackingView::new(
+                SectionPos::new(0, 0, 0),
+                4,
+                4,
+            ))));
+            world.insert_resource(production);
+            world.insert_resource(store);
+            world
+                .run_system_once(advance_production::<NoHeldColumns>)
+                .unwrap();
+            for (column, outcome) in answers {
+                step(
+                    &mut world,
+                    vec![StoreOutput::Missing { key: column }],
+                    vec![],
+                );
+                step(
+                    &mut world,
+                    vec![],
+                    vec![GenerationAnswer { column, outcome }],
+                );
+            }
 
-        assert!(
-            !world
-                .resource::<ColumnStoreLink>()
-                .reads
-                .contains_key(&failed),
-            "a neighbour whose generation failed is not fetched again for the same ask"
-        );
-        assert!(
-            !world.resource::<ColumnProduction>().wants(waiting),
-            "the column that waits for the failed neighbour stays unsent until a new ask"
-        );
+            assert!(
+                !world
+                    .resource::<ColumnStoreLink>()
+                    .reads
+                    .contains_key(&failed),
+                "{order}: a neighbour whose generation failed is not fetched again for the same ask"
+            );
+            assert!(
+                !world.resource::<ColumnProduction>().wants(waiting),
+                "{order}: the column that waits for the failed neighbour stays unsent until a new ask"
+            );
+        }
     }
 
     #[test]

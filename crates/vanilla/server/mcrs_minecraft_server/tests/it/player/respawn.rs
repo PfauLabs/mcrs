@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use bevy_app::Last;
+use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, Messages};
 use bevy_ecs::resource::Resource;
@@ -90,16 +90,11 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
             requests: 1,
         },
     ] {
-        let mut app = host_app::make_host_app();
-        app.insert_resource(TickPace::new(20));
-        app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-        app.add_plugins(VanillaCommandsPlugin);
-        app.add_plugins((
-            VanillaEntityPhysicsPlugin,
-            VanillaEntityAttributesPlugin,
-            VanillaRespawnPlugin::default(),
-        ));
-        let mut server = PlayServer::start(app, &[(PLAYER, 2)], 0);
+        let mut server = PlayServer::start(respawn_app(), &[(PLAYER, 2)], 0);
+        server
+            .world()
+            .resource_mut::<GameRules>()
+            .set(GameRule::RespawnRadius, 0);
         load_stone_column(&mut server);
         let (anchor, _) = server.join(PLAYER, "player");
         let _ = server.ticks_all(5);
@@ -160,10 +155,10 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
                 "{}: alive again",
                 case.name
             );
-            let offset = at - DVec3::new(0.5, 64.0, 0.5);
-            assert!(
-                offset.x.abs() <= 10.0 && offset.z.abs() <= 10.0 && offset.y == 0.0,
-                "{}: PLD-RSP-004 puts the player on the stone inside the respawn radius around the world spawn, got {at}",
+            assert_eq!(
+                at,
+                DVec3::new(0.5, 64.0, 0.5),
+                "{}: PLD-RSP-004 puts the player on the stone at the world spawn",
                 case.name
             );
         } else {
@@ -177,7 +172,7 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
     }
 }
 
-fn overworld_and_end() -> PlayServer {
+fn respawn_app() -> App {
     let mut app = host_app::make_host_app();
     app.insert_resource(TickPace::new(20));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -187,8 +182,12 @@ fn overworld_and_end() -> PlayServer {
         VanillaEntityAttributesPlugin,
         VanillaRespawnPlugin::default(),
     ));
+    app
+}
+
+fn overworld_and_end() -> PlayServer {
     let mut server = PlayServer::start_in(
-        app,
+        respawn_app(),
         &[
             ("minecraft:overworld", "minecraft:overworld"),
             ("minecraft:the_end", "minecraft:the_end"),

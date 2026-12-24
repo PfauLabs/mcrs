@@ -128,7 +128,7 @@ impl SpawnSite<'_, '_> {
         )
     }
 
-    pub(crate) fn spawn_centre(&self) -> DVec3 {
+    fn spawn_centre(&self) -> DVec3 {
         lower_face_centre(spawn_block(self.saved.as_deref()))
     }
 
