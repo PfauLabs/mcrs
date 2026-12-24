@@ -27,7 +27,7 @@ pub async fn pack_names(reader: &dyn ErasedAssetReader) -> Vec<String> {
     names
 }
 
-pub async fn is_directory(reader: &dyn ErasedAssetReader, path: &Path) -> bool {
+async fn is_directory(reader: &dyn ErasedAssetReader, path: &Path) -> bool {
     match reader.is_directory(path).await {
         Ok(directory) => directory,
         Err(AssetReaderError::NotFound(_)) => false,

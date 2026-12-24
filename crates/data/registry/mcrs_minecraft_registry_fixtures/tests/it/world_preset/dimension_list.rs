@@ -3,7 +3,9 @@ use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake, bake_list};
+use mcrs_minecraft_world_preset::dimension::{
+    DimensionEntry, Dimensions, StructureGeneration, bake, bake_list,
+};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 fn normal() -> Dimensions {
@@ -26,6 +28,7 @@ fn debug_dimension(set: &Registries, dimension_type: &str) -> DimensionEntry {
             .id(&dimension_type.parse().unwrap())
             .expect("the dimension type is loaded"),
         generator: ChunkGenerator::Debug,
+        structures: StructureGeneration::On,
     }
 }
 
@@ -93,7 +96,10 @@ fn a_data_pack_dimension_replaces_the_preset_entry_of_its_key() {
         )],
     )
     .unwrap_or_else(|report| panic!("{report}"));
-    let base = normal();
+    let mut base = normal();
+    base.get_mut(&"minecraft:overworld".parse().unwrap())
+        .unwrap()
+        .structures = StructureGeneration::Off;
     let list = baked(&base, &set);
 
     assert_eq!(
@@ -104,10 +110,11 @@ fn a_data_pack_dimension_replaces_the_preset_entry_of_its_key() {
             "minecraft:the_end"
         ]
     );
-    assert_eq!(
-        list[0].1,
-        debug_dimension(&set, "minecraft:overworld_caves")
-    );
+    let replacement = DimensionEntry {
+        structures: StructureGeneration::Off,
+        ..debug_dimension(&set, "minecraft:overworld_caves")
+    };
+    assert_eq!(list[0].1, replacement);
     assert_ne!(list[0].1, base[&"minecraft:overworld".parse().unwrap()]);
     assert_eq!(list[1].1, base[&"minecraft:the_nether".parse().unwrap()]);
     assert_eq!(list[2].1, base[&"minecraft:the_end".parse().unwrap()]);

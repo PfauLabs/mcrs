@@ -272,12 +272,22 @@ empty value in its place.
 program has no rung, so the scheduler runs no region. "No structures" is also data. Empty
 structure tables place no structure, and `StructureIndex::new` accepts them.
 
-**The named templates.** `WorldTables::build` takes the named templates. They come from one resource,
-`WorldgenTemplates`, that `worldgen_staging` defines behind its feature `bevy`. `AGENTS.md` lets
-a `bevy` feature below layer 5 add derives and at most one resource. `WorldgenTemplates` is the
-one resource of the staging. The feature plugin writes the resource from the template assets.
-It does this in a public system set, and the plan system runs after that set. Thus the noise
-plugin names no item of a sibling plugin crate.
+**The named templates.** `WorldTables::build` and `freeze_dimension_structures` take a function
+that gives the templates of a set of names. The function reads a template file only when a
+dimension can place the template. The freeze asks for the templates of one round of pools, and
+the jigsaw blocks of these templates name the pools of the next round. No resource holds the
+templates. In the server, `read_templates` of the noise plugin is this function.
+
+**The structures plugin.** `StructuresPlugin` of `vanilla_worldgen` freezes the structure tables
+of all dimensions before `DimensionPlanSet`. It writes them to the resource
+`DimensionStructures`, which the noise plugin defines and the plan system reads.
+
+- Without the plugin, the resource stays empty. Each dimension then has no structures.
+- When the freeze fails, the plugin removes the resource and writes `AppExit::error()`. The plan
+  system runs only when the resource exists. Thus a failure makes no plan without structures.
+- `DimensionEntry::structures` states whether one dimension has structures. The value belongs to
+  the host, and the save does not hold it.
+- The world option `generate_structures` applies to all dimensions (GEN-STG-011).
 
 **The order of the plan.** Step 5c is a refactor, so the plan keeps the order of the errors of
 today. Today `DimensionPlan::build` reports the errors in this order:
@@ -329,7 +339,7 @@ The decoration side needs no index. `place_structures` takes `&FrozenStructures`
 `StructureIndex::frozen` then have no caller, and step 5c deletes them.
 
 The plugin type is `NoiseWorldgenPlugin`, with no type parameter. It always runs the feature
-program. Open question 5 asks how a server removes the structures.
+program. A server removes the structures when it leaves out `StructuresPlugin`.
 
 ### The crate map
 
@@ -856,9 +866,10 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
 - **`ColumnBlocks` in `chunk` or in a crate `worldgen_column`.** In `chunk`, the type makes a
   shallow module by the lint, and the flat kernel has no use for it. A crate for one buffer has
   no user of its own.
-- **A profile row for a server with the noise generator and no structures.** The table of RFD
-  26 has no such user. The option `generate_structures` of a world is a value at run time, and
-  it changes no build.
+- **A profile row for a server with the noise generator and no structures.** Such a server leaves
+  out `StructuresPlugin` at run time. It changes no build, so it needs no row.
+- **A resource that holds all templates.** The server read all 1511 template files at the start
+  and kept them. A flat Overworld with a Nether and an End needs 213 of them.
 - **Placer crates by topic, or one plugin crate for each placer group.** No user takes one
   group. RFD 14 ends the split by topic.
 - **The row of `crates/profiles.json` in this commit.** The check reads the tree of the root
@@ -882,9 +893,8 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
    biome only. If the specification of step 1 says that a flat dimension runs structures or
    features, `worldgen_flat` gets the decoration value of the noise pipeline, with an empty
    feature program as the default. The profile row stays true.
-5. **The structures in the plugin group.** `NoiseWorldgenPlugin` has no type parameter. Step 6
-   decides how a server removes the structures: a type parameter of `FeatureDecoration`, or an
-   enum of the stages in the server crate.
+5. **The structures in the plugin group.** Closed. `StructuresPlugin` is a member of the group,
+   and a server disables it. See "The structures plugin".
 6. **`engine_generation` in `crates/engine/host`.** RFD 36 makes that directory. Its count after
    RFD 36 is not measured here.
 
@@ -1096,3 +1106,8 @@ program means no features, and empty structure tables mean no structures. A miss
 the features or of the structures is a load error. `ColumnRegion` holds the survival table of
 `worldgen_feature`. The two cuts of determination 13 that needed a noise plugin without the
 feature program are dropped.
+
+2026-12-25, the structures are a plugin. `StructuresPlugin` owns the freeze of the structure
+tables, and open question 5 is closed. A dimension states whether it has structures. The
+templates are read on demand, and `WorldgenTemplates` is deleted. The older notes and the crate
+map still name it.

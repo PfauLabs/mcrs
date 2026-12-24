@@ -3,7 +3,7 @@ use crate::generator::{BetaPopulate, CompiledFossil, CompiledTemplateFeature, Ge
 use crate::resolver::{
     Compiled, Resolver, horizontal_facings, missing, multiface_states, set, union_masks, with_bits,
 };
-use crate::template_names::check_block_entity_ids;
+use crate::structures::check_block_entity_ids;
 use crate::trees::{compile_decorator, compile_provider, compile_tree};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::provider::Holder;

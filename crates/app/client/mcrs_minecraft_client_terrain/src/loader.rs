@@ -62,6 +62,7 @@ struct DrawBucket {
     block: Block,
     quads_end: u32,
     dead: usize,
+    dead_quads: u64,
     touched: Vec<(u32, u32)>,
     rebuild: bool,
     starved: bool,
@@ -433,9 +434,21 @@ impl Loader {
     }
 
     fn doom(&mut self, held: &Resident) {
-        for (bucket, &(_, count)) in self.buckets.iter_mut().zip(&held.groups) {
+        for (bucket, &(first, count)) in self.buckets.iter_mut().zip(&held.groups) {
+            if count == 0 {
+                continue;
+            }
+            let dead_quads = bucket
+                .groups
+                .get(first as usize..first as usize + count as usize)
+                .map_or(0, |groups| {
+                    groups.iter().map(|group| u64::from(group.quad_count)).sum()
+                });
             bucket.dead += count as usize;
-            if count != 0 && bucket.dead * 2 >= bucket.groups.len() {
+            bucket.dead_quads = bucket.dead_quads.saturating_add(dead_quads);
+            if bucket.dead * 2 >= bucket.groups.len()
+                || bucket.dead_quads * 2 >= u64::from(bucket.quads_end)
+            {
                 bucket.rebuild = true;
             }
         }
@@ -860,6 +873,7 @@ impl Loader {
         bucket.groups = packed;
         bucket.quads_end = quads;
         bucket.dead = 0;
+        bucket.dead_quads = 0;
         bucket.touched.clear();
         bucket.touched.push((0, live as u32));
         bucket.rebuild = false;
@@ -873,6 +887,7 @@ impl DrawBucket {
             block: Block::EMPTY,
             quads_end: 0,
             dead: 0,
+            dead_quads: 0,
             touched: Vec::new(),
             rebuild: false,
             starved: false,
@@ -1407,10 +1422,19 @@ pub(crate) mod tests {
     }
 
     fn land_mesh(loader: &mut Loader, at: [i32; 3], drawn: &mut Messages<SectionDrawn>) -> u32 {
+        land_mesh_with_quads(loader, at, 3, drawn)
+    }
+
+    fn land_mesh_with_quads(
+        loader: &mut Loader,
+        at: [i32; 3],
+        quads: u32,
+        drawn: &mut Messages<SectionDrawn>,
+    ) -> u32 {
         let slot = loader.take_slot().expect("a free slot");
         loader.sections.dequeue(at);
         loader.land(
-            one_greedy_group(at, slot, 3),
+            one_greedy_group(at, slot, quads),
             slot,
             &StreamFocus::default(),
             drawn,
@@ -1488,6 +1512,39 @@ pub(crate) mod tests {
             "the new mesh is placed rather than left waiting for room nobody gives back"
         );
         assert_eq!(gpu.drawn_sections(), [relit]);
+    }
+
+    #[test]
+    fn repeatedly_replacing_a_heavy_section_compacts_dead_quads() {
+        let mut loader = loader();
+        let mut drawn = Messages::<SectionDrawn>::default();
+        let mut gpu = Gpu::default();
+
+        for i in 0..20u32 {
+            let slot = loader.take_slot().expect("a free slot");
+            loader
+                .place(
+                    one_greedy_group([i as i32, 0, 0], slot, 1),
+                    slot,
+                    &mut drawn,
+                )
+                .unwrap_or_else(|_| panic!("the arena has room"));
+        }
+        let heavy = [100, 0, 0];
+        let slot = loader.take_slot().expect("a free slot");
+        loader
+            .place(one_greedy_group(heavy, slot, 40), slot, &mut drawn)
+            .unwrap_or_else(|_| panic!("the arena has room"));
+        gpu.flush(&mut loader, |_| {});
+        assert_eq!(gpu.draws[0].quad_count, 60);
+
+        for expected in [100, 60, 100, 60] {
+            land_mesh_with_quads(&mut loader, heavy, 40, &mut drawn);
+            gpu.flush(&mut loader, |_| {});
+            assert_eq!(gpu.draws[0].quad_count, expected);
+        }
+        assert_eq!(gpu.drawn_sections().len(), 21);
+        assert!(gpu.drawn_sections().contains(&heavy));
     }
 
     fn a_mesh_read_out_of_a_column_the_server_took_back_is_thrown_away() {
