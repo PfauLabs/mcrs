@@ -33,7 +33,7 @@ impl Tables {
         let every = frozen();
         let mut tables = Self::default();
         let mut pending = Vec::new();
-        for (_, set) in &corpus.sets {
+        for set in corpus.sets.values() {
             for entry in &set.structures {
                 let id = every
                     .structure_ids

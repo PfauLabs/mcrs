@@ -1,5 +1,6 @@
 use crate::fault::{Checked, Fault, OrFault};
 
+use mcrs_minecraft_worldgen_feature::template::FrozenPalette;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Cursor;
 use std::sync::{Arc, LazyLock};
@@ -758,7 +759,7 @@ mod exhaustive {
         let frozen = frozen_shared();
         let mut checked = 0;
         for template in &frozen.templates {
-            for (block, nbt) in template.palettes.iter().flat_map(|palette| palette.iter()) {
+            for (block, nbt) in template.palettes.iter().flat_map(FrozenPalette::iter) {
                 let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(

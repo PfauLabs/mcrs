@@ -87,11 +87,7 @@ fn with_bits_from(
 }
 
 pub(crate) fn union_masks(masks: &[&StateMask]) -> StateMask {
-    let mut out = FixedBitSet::new();
-    for mask in masks {
-        out.union_with(mask);
-    }
-    Arc::new(out)
+    StateMask::union(masks.iter().copied())
 }
 
 fn mossy_carpet_states(resolver: &Resolver<'_>) -> Compiled<Option<MossyCarpetStates>> {
@@ -123,16 +119,10 @@ fn mossy_carpet_states(resolver: &Resolver<'_>) -> Compiled<Option<MossyCarpetSt
 
     let [north, east, south, west] = Direction::HORIZONTAL;
     let attach = |side: Direction| -> Compiled<StateMask> {
-        let mut mask = resolver
-            .mask(StateQuery::SturdyFace(side.opposite()))?
-            .as_ref()
-            .clone();
-        mask.union_with(
-            resolver
-                .mask(StateQuery::FullCollisionFace(side.opposite()))?
-                .as_ref(),
-        );
-        Ok(Arc::new(mask))
+        Ok(union_masks(&[
+            &resolver.mask(StateQuery::SturdyFace(side.opposite()))?,
+            &resolver.mask(StateQuery::FullCollisionFace(side.opposite()))?,
+        ]))
     };
     let attaches = [attach(north)?, attach(east)?, attach(south)?, attach(west)?];
 
@@ -337,13 +327,11 @@ pub struct Resolver<'a> {
 }
 
 fn state_mask(blocks: &BlockDefinitions, keep: impl Fn(&BlockStateData) -> bool) -> StateMask {
-    let mut mask: FixedBitSet = blocks
+    blocks
         .states()
         .filter(|&id| keep(blocks.state(id)))
         .map(BlockStateId::index)
-        .collect();
-    mask.grow(blocks.state_count());
-    Arc::new(mask)
+        .collect()
 }
 
 fn flag_mask(blocks: &BlockDefinitions, flag: BlockStateFlags) -> StateMask {
@@ -411,12 +399,12 @@ impl ShapeMasks {
             center_down.set(id, fact(blocks.support_shape(state_id)).center_down);
         }
         ShapeMasks {
-            full_outline: Arc::new(full_outline),
+            full_outline: full_outline.into(),
             solid: flag_mask(blocks, BlockStateFlags::LEGACY_SOLID),
             replaceable: flag_mask(blocks, BlockStateFlags::REPLACEABLE),
-            sturdy_face: sturdy_face.map(Arc::new),
-            full_collision_face: full_collision_face.map(Arc::new),
-            center_down: Arc::new(center_down),
+            sturdy_face: sturdy_face.map(StateMask::from),
+            full_collision_face: full_collision_face.map(StateMask::from),
+            center_down: center_down.into(),
         }
     }
 }
@@ -551,8 +539,11 @@ impl<'a> Resolver<'a> {
                 .fluid
                 .is_some_and(|f| f.source && f.fluid == Fluid::Water.id())
         });
-        let mut freezable_water = (*block(Block::Water)?).clone();
-        freezable_water.intersect_with(&water_source);
+        let water_states = block(Block::Water)?;
+        let freezable_water = water_states
+            .states()
+            .filter(|&state| water_source.contains(state))
+            .collect();
         Ok(WorldStates {
             state_count: StateCount(self.blocks.state_count()),
             air: self.default_state_of(Block::Air.id()),
@@ -561,11 +552,11 @@ impl<'a> Resolver<'a> {
             water: self.default_state_of(Block::Water.id()),
             lava: self.default_state_of(Block::Lava.id()),
             air_states: self.flag_mask(BlockStateFlags::IS_AIR),
-            water_states: block(Block::Water)?,
+            water_states,
             lava_states: block(Block::Lava)?,
             water_fluid: water.clone(),
             water_source,
-            freezable_water: Arc::new(freezable_water),
+            freezable_water,
             lava_fluid: lava.clone(),
             any_source_fluid: self.state_mask(|state| state.fluid.is_some_and(|f| f.source)),
             any_fluid: union_masks(&[&water, &lava]),
@@ -720,14 +711,14 @@ impl BlockResolver for Resolver<'_> {
                 return Some(self.shape_masks.full_collision_face[direction as usize].clone());
             }
         }
-        Some(Arc::new(mask))
+        Some(mask.into())
     }
 
     fn biomes(&self, set: &KeySet<Biome>) -> Option<BiomeMask> {
         let set = self.resolved(set)?;
         let mut mask = FixedBitSet::with_capacity(self.climate.len());
         mask.extend(set.ids(&self.biome_tags).map(Id::index));
-        Some(Arc::new(mask))
+        Some(mask.into())
     }
 }
 

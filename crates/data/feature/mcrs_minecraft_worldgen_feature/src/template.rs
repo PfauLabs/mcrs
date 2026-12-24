@@ -455,7 +455,8 @@ impl Template {
                 .collect::<Result<Vec<_>, _>>()?;
             resolved.push(states);
         }
-        let blocks = self.frozen_positions(id, size, expected)?;
+        let mut blocks = self.frozen_positions(id, size, expected)?;
+        blocks.sort_by_key(|&(pos, ..)| (pos[1], pos[0], pos[2]));
 
         let entities = self.frozen_entities(id)?;
 
@@ -476,10 +477,6 @@ impl Template {
                     None => other.push((pos, entry, resolved)),
                 }
             }
-            for list in [&mut full, &mut other] {
-                list.sort_by_key(|&(pos, ..)| (pos[1], pos[0], pos[2]));
-            }
-            with_nbt.sort_by_key(|&(pos, ..)| (pos[1], pos[0], pos[2]));
             let mut palette_jigsaws = Vec::new();
             let mut palette_markers = Vec::new();
             let plain = full.iter().chain(&other);

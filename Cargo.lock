@@ -13700,7 +13700,6 @@ dependencies = [
 name = "mcrs_minecraft_worldgen_structure_place"
 version = "0.6.0"
 dependencies = [
- "fixedbitset",
  "glam",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
