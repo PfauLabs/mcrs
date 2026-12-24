@@ -28,6 +28,16 @@ pub enum InventoryServerSet {
     Sync,
 }
 
+pub(crate) fn configure_sync(app: &mut App) {
+    app.configure_sets(
+        FixedUpdate,
+        InventoryServerSet::Sync
+            .after(TickSet::Project)
+            .after(InventorySet::Drops)
+            .before(TickSet::Output),
+    );
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventorySyncPlugin;
 
@@ -36,19 +46,13 @@ impl Plugin for InventorySyncPlugin {
         if !app.is_plugin_added::<MenuPlugin>() {
             app.add_plugins(MenuPlugin);
         }
+        configure_sync(app);
         app.add_message::<OutboundPlayerPacket>()
             .add_message::<HeldSlotResend>()
             .add_message::<InventoryInput>()
             .add_message::<SlotChanged>()
             .add_message::<SyncWork>()
             .init_resource::<FullSends>()
-            .configure_sets(
-                FixedUpdate,
-                InventoryServerSet::Sync
-                    .after(TickSet::Project)
-                    .after(InventorySet::Drops)
-                    .before(TickSet::Output),
-            )
             .add_systems(
                 FixedUpdate,
                 (

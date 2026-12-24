@@ -12715,6 +12715,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_inventory",
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_minecraft_wire",
+ "mcrs_schedule_fixtures",
  "mcrs_test_alloc",
  "mcrs_voxel",
  "tracing",

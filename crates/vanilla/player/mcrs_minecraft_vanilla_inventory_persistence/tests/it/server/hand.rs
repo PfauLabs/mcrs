@@ -1,5 +1,6 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -13,6 +14,7 @@ use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_visual::Equipment;
 use mcrs_minecraft_inventory_server_sync::InventoryEquipmentPlugin;
 use mcrs_minecraft_inventory_server_sync::InventoryServerSet;
@@ -25,6 +27,7 @@ use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
+use mcrs_schedule_fixtures::ambiguous_schedule;
 use mcrs_voxel::BlockPos;
 
 use crate::server::click::joined;
@@ -254,4 +257,26 @@ fn pld_eqp_008_without_the_plugin_the_inventory_does_not_change_the_equipment() 
     let player = joined(world);
     world.run_schedule(FixedUpdate);
     assert_eq!(worn(world, player), []);
+}
+
+#[test]
+fn pld_eqp_004_the_equipment_has_its_place_in_the_tick_without_the_inventory_packets() {
+    let mut app = App::new();
+    app.add_plugins(InventoryEquipmentPlugin);
+    build_dimension_plugins(&mut app);
+    app.add_systems(
+        FixedUpdate,
+        (
+            (|mut selected: Query<&mut Selected>| {
+                for mut selected in &mut selected {
+                    selected.set_if_neq(Selected(1));
+                }
+            })
+            .in_set(TickSet::Project),
+            (|_: Query<&mut Selected>| {}).in_set(TickSet::Output),
+        )
+            .chain(),
+    );
+    let ambiguity = ambiguous_schedule("the equipment", app.world_mut(), FixedUpdate);
+    assert_eq!(ambiguity, None);
 }
