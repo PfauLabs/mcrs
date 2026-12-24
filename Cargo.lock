@@ -10073,6 +10073,7 @@ name = "mcrs_minecraft_move_report"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_core",
 ]
 
 [[package]]
@@ -10082,6 +10083,7 @@ dependencies = [
  "bevy_ecs",
  "criterion",
  "glam",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_move_report",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_wire",

@@ -1,6 +1,5 @@
 use glam::DVec3;
-
-use crate::Look;
+use mcrs_minecraft_core::Look;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Serverbound {

@@ -17,6 +17,7 @@ bevy = ["dep:bevy_ecs"]
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_move_report.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["glam"] }

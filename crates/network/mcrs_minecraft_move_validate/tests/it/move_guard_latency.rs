@@ -3,7 +3,8 @@ use std::collections::{BinaryHeap, HashMap};
 use std::time::Duration;
 
 use glam::DVec3;
-use mcrs_minecraft_move_report::{Look, Move, Serverbound};
+use mcrs_minecraft_core::Look;
+use mcrs_minecraft_move_report::{Move, Serverbound};
 use mcrs_minecraft_move_validate::{
     Action, ChangeState, Checked, Finding, MoveGuard, PingLimits, PlayPings, Report, Reports,
 };

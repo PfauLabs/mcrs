@@ -1,9 +1,10 @@
 use glam::DVec3;
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::table::game_serverbound::NAMES;
 use mcrs_minecraft_protocol::table::row_of;
 use mcrs_minecraft_wire::{Decode, VarInt};
 
-use mcrs_minecraft_move_report::{Accept, Look, Move, Serverbound, VehicleMove};
+use mcrs_minecraft_move_report::{Accept, Move, Serverbound, VehicleMove};
 
 use crate::{Checked, Disconnect, Finding, Reports, Verdict};
 
@@ -166,10 +167,7 @@ impl Fields<'_> {
     }
 
     fn look(&mut self) -> Option<Look> {
-        Some(Look {
-            yaw: f32::decode(&mut self.0).ok()?,
-            pitch: f32::decode(&mut self.0).ok()?,
-        })
+        Look::decode(&mut self.0).ok()
     }
 
     fn player_move(

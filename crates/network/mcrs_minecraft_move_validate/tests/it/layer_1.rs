@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use glam::DVec3;
-use mcrs_minecraft_move_report::{Accept, Look, Move, Serverbound};
+use mcrs_minecraft_core::Look;
+use mcrs_minecraft_move_report::{Accept, Move, Serverbound};
 use mcrs_minecraft_move_validate::{
     Acknowledged, Action, Checked, Finding, MoveGuard, Report, Reports,
 };
