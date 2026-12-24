@@ -612,7 +612,7 @@ fn save_monument_without_rooms(
     generated: &OceanMonumentPiece,
 ) {
     let mut stored = disk
-        .read(column)
+        .read_column(column)
         .unwrap()
         .chunk()
         .expect("the column is saved");
@@ -653,7 +653,7 @@ fn monument_was_saved_with_its_rooms(
     generated: &OceanMonumentPiece,
 ) {
     let stored = disk
-        .read(column)
+        .read_column(column)
         .unwrap()
         .chunk()
         .expect("the column is saved");

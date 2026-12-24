@@ -337,9 +337,21 @@ column replaces the record. The two calls cost about 2 µs for each missing colu
 missing files is not taken: it saves only this cost, and it is a second copy of a fact that the
 file system owns.
 
-The decode of a present record stays on the store thread in this RFD. A world on disk will make
-that thread the next limit, because it parses each record. A later RFD moves the decode to the
-compute pool. The benchmark has no columns on disk, so this RFD does not need it.
+The store thread reads the bytes of a present record, and of an external column file. A task of
+the shared pool decompresses and parses these bytes, and it builds the stored column. The task owns
+the bytes. It holds no file and no borrow. The store thread takes the result of the task. All work
+on the state of the disk stays on that thread: the version of the column, the known damage and the
+copy to quarantine.
+
+A write never overtakes an open decode of the same column. The store starts no encode and writes
+no batch for a column that has an open decode. When the decode ends, the store applies its effects
+on the disk state first, and then it answers. When an unwritten version of the column exists at
+that moment, the answer is that version. A flush that covers the unwritten version waits for its
+write.
+
+A column has at most one open decode. Each Get of that column gets one answer. The answers of
+different columns can come in another order than their Gets, so the host finds the receiver by the
+column. When a task ends without a result, the answer is `Unreadable`.
 
 Tick crossings of a missing column, after the change:
 
@@ -705,8 +717,8 @@ Proposed: these scenarios and metrics come in addition.
 - Scenario B: one player joins a fresh world with a view distance of 32 and does not move.
 - Scenario C: one player flies in a straight line at constant speed through a fresh world. It
   checks the release of staging entries and the refill of released neighbours.
-- Scenario D: scenario A after a restart, with the world on disk. It checks the store decode,
-  which this RFD does not change.
+- Scenario D: scenario A after a restart, with the world on disk. It checks the store decode
+  in the tasks of the pool.
 - A scenario with players and block edits. It measures the delay of hot light that
   determination 6 asks for. This text does not define it yet.
 
@@ -821,7 +833,9 @@ example only.
 
 Public names: `NoiseWorldgenPlugin::releasable_columns` is the bound of released columns. `GenerationBudget`
 does not exist, because the byte budgets of the generator are not built. `max_in_flight` and
-`max_dispatch_per_pass` are gone. `mcrs_engine_store` does not change.
+`max_dispatch_per_pass` are gone. `DiskStore::read` of `mcrs_engine_store`
+returns a finished read or a started decode, and `DiskStore::finish_read` takes the result of
+the task.
 
 ## Migration
 
