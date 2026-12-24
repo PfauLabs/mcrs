@@ -3,16 +3,22 @@ use super::super::fault::OrFault;
 use super::structures::{frozen, preset};
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::source::BiomeSource;
+use mcrs_minecraft_registries::Resolver;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
 use mcrs_minecraft_worldgen_feature::pool::PoolElement;
 use mcrs_minecraft_worldgen_generator::structures::placed_structures;
-use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::possible_biome_mask;
-use mcrs_minecraft_worldgen_generator_fixtures::structures::{
-    Corpus, corpus_registries, freeze_placed,
+use mcrs_minecraft_worldgen_generator::world_tables::{DimensionInputs, WorldTables};
+use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::{
+    corpus_features, possible_biome_mask,
 };
-use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
+use mcrs_minecraft_worldgen_generator_fixtures::structures::{
+    Corpus, corpus_registries, freeze_placed, template_files,
+};
+use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, FrozenStructures};
 use mcrs_minecraft_worldgen_structure::{PoolAlias, Structure};
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 #[derive(Debug, Default, PartialEq)]
@@ -127,8 +133,16 @@ fn a_dimension_freezes_the_pools_and_the_templates_its_structures_can_name() -> 
             &corpus.structures,
             dimensions,
         )?;
-        let frozen = Tables::of(&freeze_placed(&corpus, &placed));
+        let asked = RefCell::new(Vec::new());
+        let frozen = Tables::of(&freeze_placed(&corpus, &placed, &|names| {
+            asked.borrow_mut().extend(names.iter().cloned());
+            template_files(names)
+        }));
         assert_eq!(frozen, Tables::nameable(&corpus, dimensions)?);
+        let mut asked = asked.into_inner();
+        asked.sort();
+        let templates: Vec<_> = frozen.templates.iter().cloned().collect();
+        assert_eq!(asked, templates);
         Ok(frozen)
     };
     let all = tables(&[overworld, nether.clone(), end.clone()])?;
@@ -137,5 +151,37 @@ fn a_dimension_freezes_the_pools_and_the_templates_its_structures_can_name() -> 
     assert_eq!(tables(&[])?, Tables::default());
     assert!(!alone.templates.is_empty());
     assert!(alone.templates.is_subset(&all.templates) && alone.templates != all.templates);
+    Ok(())
+}
+
+#[test]
+fn a_world_without_structures_reads_only_the_templates_of_its_features() -> Checked {
+    let sources = [
+        preset("minecraft:overworld"),
+        preset("minecraft:nether"),
+        BiomeSource::TheEnd,
+    ];
+    let settings = test_registries().id(&"minecraft:overworld".parse()?)?;
+    let generators = sources.map(|biome_source| {
+        ChunkGenerator::Noise(NoiseChunkGenerator {
+            biome_source,
+            settings,
+        })
+    });
+    let name = ResourceLocationBuf::read("example:any")?;
+    let dimensions = generators.each_ref().map(|generator| DimensionInputs {
+        name: &name,
+        generator,
+        structures: DimensionStructureTables::default(),
+        min_y: 0,
+        section_count: 16,
+    });
+    let asked = RefCell::new(Vec::new());
+    WorldTables::build(test_registries(), &dimensions, &|names| {
+        asked.borrow_mut().extend(names.iter().cloned());
+        template_files(names)
+    })?;
+    let features: Vec<_> = corpus_features().templates.keys().cloned().collect();
+    assert_eq!(asked.into_inner(), features);
     Ok(())
 }

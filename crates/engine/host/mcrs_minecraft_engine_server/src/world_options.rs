@@ -1,7 +1,6 @@
 use bevy_ecs::prelude::{Commands, ResMut};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -22,11 +21,11 @@ use mcrs_minecraft_save::{
     write_world_gen_settings,
 };
 use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, DimensionGeneration, Dimensions, StructureGeneration, bake, bake_list,
+    DimensionEntry, Dimensions, StructureGeneration, bake, bake_list,
 };
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use tracing::{info, warn};
+use tracing::info;
 
 #[derive(Resource, Clone)]
 pub(crate) struct PluginDimensions(pub Dimensions);
@@ -38,10 +37,7 @@ pub(crate) struct StartGameMode(pub GameMode);
 pub(crate) struct WorldPresetName(pub String);
 
 #[derive(Resource)]
-pub(crate) struct PluginStructures {
-    pub world: StructureGeneration,
-    pub without: BTreeSet<ResourceKeyBuf<Dimension>>,
-}
+pub(crate) struct PluginStructures(pub StructureGeneration);
 
 pub(crate) fn bake_dimensions(
     mut commands: Commands,
@@ -58,7 +54,7 @@ pub(crate) fn bake_dimensions(
         dimensions: given.as_deref().map(|given| &given.0),
         preset: &preset.0,
         seed: seed.0.cast_signed(),
-        structures: plugin_structures.world,
+        structures: plugin_structures.0,
     };
     let baked = dimension_list(
         &registries,
@@ -76,11 +72,6 @@ pub(crate) fn bake_dimensions(
             level,
         }) => {
             info!(%source, dimensions = list.len(), ?structures, "dimension list");
-            for dimension in &plugin_structures.without {
-                if !list.iter().any(|(key, _)| key == dimension) {
-                    warn!(%dimension, "the world has no such dimension to turn the structures off in");
-                }
-            }
             commands.insert_resource(
                 level
                     .as_ref()
@@ -97,16 +88,7 @@ pub(crate) fn bake_dimensions(
                     .map(|(key, entry)| (key.clone(), entry.dimension_type)),
             ));
             commands.insert_resource(DimensionGenerators(
-                list.into_iter()
-                    .map(|(key, entry)| DimensionGeneration {
-                        generator: entry.generator,
-                        structures: if plugin_structures.without.contains(&key) {
-                            StructureGeneration::Off
-                        } else {
-                            structures
-                        },
-                    })
-                    .collect(),
+                list.into_iter().map(|(_, entry)| entry).collect(),
             ));
         }
         Err(error) => fail_start(commands.reborrow(), error),
@@ -151,7 +133,12 @@ fn dimension_list(
             bake(preset_dimensions(registries, preset)?, registries),
         )
     };
-    let list = list.map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
+    let mut list = list.map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
+    if structures == StructureGeneration::Off {
+        for (_, entry) in &mut list {
+            entry.structures = StructureGeneration::Off;
+        }
+    }
     Ok(BakedWorld {
         source,
         list,

@@ -149,9 +149,6 @@ fn serve() -> AppExit {
     if !settings.mob_ai {
         server = server.disable::<VanillaMobAiPlugin>();
     }
-    if !settings.noise_generation {
-        server = server.disable::<WorldGenPlugin>();
-    }
     app.add_plugins((
         server,
         AccessPlugin {

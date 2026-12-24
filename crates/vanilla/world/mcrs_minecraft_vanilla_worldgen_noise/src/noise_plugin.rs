@@ -7,11 +7,10 @@ use mcrs_minecraft_engine_cells::TickDimensions;
 use mcrs_minecraft_engine_dimension::DimSpawnEnqueue;
 use mcrs_minecraft_engine_generation::GenerationSet;
 use mcrs_minecraft_engine_world::DimensionBuilders;
-use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 
 use crate::dimension_world::build_dimension_world;
 use crate::generation_stage::RELEASABLE_COLUMNS;
-use crate::plan_dimensions::build_dimension_plans;
+use crate::plan_dimensions::{DimensionStructures, build_dimension_plans};
 use crate::world_generation::{
     ReleasableColumns, WorldGeneration, build_world_generation, collect_world_columns,
     request_world_columns,
@@ -41,7 +40,7 @@ impl Default for NoiseWorldgenPlugin {
 
 impl Plugin for NoiseWorldgenPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<WorldgenTemplates>();
+        app.init_resource::<DimensionStructures>();
         app.insert_resource(ReleasableColumns(self.releasable_columns));
         app.add_systems(
             OnEnter(AppState::Playing),

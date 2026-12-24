@@ -1,20 +1,17 @@
 use crate::feature_program::{FeatureProgram, biome_climates};
-use crate::features::{FeatureTables, biome_set, possible_biomes};
+use crate::features::{FeatureTables, decoration_steps, possible_biomes};
 use crate::generator::decoration_seed;
 use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::structure_place::{column_clip, place_structures};
-use crate::structures::live_sets;
-use crate::world_tables::WorldTables;
+use crate::world_tables::{DimensionInputs, WorldTables};
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_block_support::BlockSupport;
-use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_world_preset::dimension::{DimensionGeneration, StructureGeneration};
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
     placer::{ColumnDecoration, DeniedAccesses, FeatureBuffers, WorldStates, decorate},
@@ -49,19 +46,23 @@ impl DimensionWorldgen {
     pub fn build(
         inputs: &TerrainInputs<'_>,
         tables: &WorldTables,
-        dimension: &ResourceLocationBuf,
-        generation: &DimensionGeneration,
-        min_y: i32,
-        section_count: u32,
+        dimension: &DimensionInputs<'_>,
         support: &BlockSupport,
     ) -> Result<Self, DimensionWorldgenError> {
-        let carvers = TerrainPlan::carvers(inputs.tables, dimension, &generation.generator)?;
+        let DimensionInputs {
+            name: dimension,
+            generator,
+            ref structures,
+            min_y,
+            section_count,
+        } = *dimension;
+        let carvers = TerrainPlan::carvers(inputs.tables, dimension, generator)?;
         let decoration = FeatureDecoration::plan(
             tables,
             inputs,
             dimension,
             &carvers.generator.biome_source,
-            generation.structures,
+            structures,
             support,
         )?;
         let climate = biome_climates(&tables.features.climate, inputs.registries)
@@ -163,7 +164,7 @@ impl FeatureDecoration {
         inputs: &TerrainInputs<'_>,
         dimension: &ResourceLocationBuf,
         source: &BiomeSource,
-        structures: StructureGeneration,
+        structures: &DimensionStructureTables,
         support: &BlockSupport,
     ) -> Result<Self, PlanError> {
         let TerrainInputs {
@@ -174,23 +175,6 @@ impl FeatureDecoration {
         } = *inputs;
         let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
             .ok_or(PlanError::UnknownBiomeSource)?;
-        let live = match structures {
-            StructureGeneration::On => {
-                live_sets(&tables.structures, &biome_set(registries, &biome_order))
-                    .map_err(PlanError::StructureSets)?
-            }
-            StructureGeneration::Off => Vec::new(),
-        };
-        tracing::info!(
-            %dimension,
-            live_sets = live.len(),
-            candidates = live.iter().map(|(_, structures)| structures.len()).sum::<usize>(),
-            "resolved the structure sets"
-        );
-        let structures = Arc::new(DimensionStructureTables {
-            frozen: Arc::clone(&tables.structures),
-            live,
-        });
         let features = FeaturePlan::build(
             tables,
             registries,
@@ -198,11 +182,11 @@ impl FeatureDecoration {
             seed,
             dimension,
             biome_order,
-            &structures,
+            structures,
         )?;
         Ok(FeatureDecoration {
             features,
-            structures,
+            structures: Arc::new(structures.clone()),
             seed,
             support: support.clone(),
         })
@@ -330,19 +314,4 @@ fn report_structures(denied: &DeniedAccesses, column: ColumnPos, step: usize) {
         ?column, step, at = %first,
         "the structures of this step wrote outside the region they may access; those writes are dropped"
     );
-}
-
-fn decoration_steps(
-    steps: &[IdSet<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>],
-    registries: &Registries,
-    tags: &Tags<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>,
-) -> Vec<FeatureStepList> {
-    steps
-        .iter()
-        .map(|step| {
-            step.ids(tags)
-                .filter_map(|id| Some(Holder::Reference(Namer::name(registries, id)?.clone())))
-                .collect()
-        })
-        .collect()
 }

@@ -5,8 +5,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::corpus_registries;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 
-use std::borrow::Cow;
-
 use std::collections::BTreeMap;
 
 use std::collections::BTreeSet;
@@ -351,13 +349,18 @@ fn try_freeze_with(
     let structures = parse::<Structure>(structures)?;
     let pools = parse::<TemplatePool>(pools)?;
     let placed = structures.keys().cloned().collect();
-    let template = |id: &ResourceLocationBuf| template(id).map(Cow::Owned);
+    let templates = |names: &BTreeSet<ResourceLocationBuf>| {
+        names
+            .iter()
+            .filter_map(|id| Some((id.clone(), template(id)?)))
+            .collect()
+    };
     Ok(freeze(&StructureInputs {
         sets: &sets,
         structures: &structures,
         pools: &pools,
         placed: &placed,
-        template: &template,
+        templates: &templates,
         resolve: &resolve,
         registries: test_registries(),
         variants: &VariantInputs::default(),

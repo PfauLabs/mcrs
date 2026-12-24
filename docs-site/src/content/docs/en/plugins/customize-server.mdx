@@ -85,7 +85,7 @@ To host such a server in your own program, pass a closure that builds the app to
 
 ### A lobby without world generation
 
-A lobby with a finished map never generates a column, but by default the server prepares the generators of the Overworld, the Nether and the End at start and keeps about 1500 structure templates in memory. Leave out `WorldGenPlugin`:
+A lobby with a finished map never generates a column, but by default the server prepares the generators of the Overworld, the Nether and the End at start. Leave out `WorldGenPlugin`:
 
 ```rust
 MinecraftServerPlugins::default()
@@ -93,11 +93,21 @@ MinecraftServerPlugins::default()
     .disable::<WorldGenPlugin>()
 ```
 
-The server then reads no template and builds no generation table. A column that the world folder does not have is air. `FlatWorldgenPlugin` is a separate member, so a flat dimension still generates; leave it out too when you do not need it. In the server binary the variable `MCRS_NOISE_GENERATION=off` does the same as the line above.
+The server then builds no generation table and reads no structure template. A column that the world folder does not have is air. `FlatWorldgenPlugin` is a separate member, so a flat dimension still generates; leave it out too when you do not need it.
 
-### A world without structures
+### A server without structures
 
-Structures take most of the memory of the generation tables. If your world needs terrain but no villages, strongholds or other structures, turn them off in `DimensionWorldsPlugin`:
+Structures take most of the memory of the generation tables. If your server needs terrain but never a village, a stronghold or another structure, leave out `StructuresPlugin`:
+
+```rust
+MinecraftServerPlugins::default()
+    .build()
+    .disable::<StructuresPlugin>()
+```
+
+Ores, trees, fossils and desert wells stay as they are, and columns that are already saved keep their structures. `/locate structure` finds nothing.
+
+To keep the plugin and make one new world without structures, set `structures` in `DimensionWorldsPlugin`:
 
 ```rust
 MinecraftServerPlugins {
@@ -111,18 +121,19 @@ MinecraftServerPlugins {
 
 The server writes this choice into a new world, the same as the "Generate Structures" switch of the game does. A world that already has a save keeps its own choice, and the field changes nothing there.
 
-To turn structures off in some dimensions only, name them. This example does it for the Nether:
+If you give the dimensions yourself, each one says whether it has structures, next to its generator:
 
 ```rust
-DimensionWorldsPlugin {
-    dimensions_without_structures: BTreeSet::from([
-        "minecraft:the_nether".parse().unwrap(),
-    ]),
-    ..Default::default()
+DimensionEntry {
+    dimension_type,
+    generator,
+    structures: StructureGeneration::Off,
 }
 ```
 
-The list is a setting of your server: it does not go into the save, and it also applies to a world that already has one. In both cases ores, trees, fossils and desert wells stay as they are, and columns that are already saved keep their structures. The server keeps in memory only the structure templates that some dimension can still place.
+Pass the entries in `DimensionWorldsPlugin::dimensions`. The value is not written into the save, so state it at each start. In a world without structures it has no effect.
+
+The server reads a structure template file only when a dimension can place it.
 
 ## Replace death, respawn or swing rules
 

@@ -1,11 +1,9 @@
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, Plugin, PreStartup};
 use bevy_math::DVec3;
 use mcrs_minecraft_core::Difficulty;
-use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
@@ -17,7 +15,6 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
-use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{SaveError, SaveLock};
 use mcrs_minecraft_world_preset::dimension::{Dimensions, StructureGeneration};
 
@@ -36,7 +33,6 @@ pub struct DimensionWorldsPlugin {
     pub preset: String,
     pub dimensions: Option<Dimensions>,
     pub structures: StructureGeneration,
-    pub dimensions_without_structures: BTreeSet<ResourceKeyBuf<Dimension>>,
     pub ops: OpList,
     pub default_op_level: u8,
     pub default_game_mode: Option<GameMode>,
@@ -57,7 +53,6 @@ impl Default for DimensionWorldsPlugin {
             preset: "normal".to_owned(),
             dimensions: None,
             structures: StructureGeneration::On,
-            dimensions_without_structures: BTreeSet::new(),
             ops: OpList::default(),
             default_op_level: 0,
             default_game_mode: None,
@@ -80,10 +75,7 @@ impl Plugin for DimensionWorldsPlugin {
         app.insert_resource(SynchronousChunkWrites(self.synchronous_writes));
         app.insert_resource(ChunkRecordCompression(self.record_compression));
         app.insert_resource(WorldPresetName(self.preset.clone()));
-        app.insert_resource(PluginStructures {
-            world: self.structures,
-            without: self.dimensions_without_structures.clone(),
-        });
+        app.insert_resource(PluginStructures(self.structures));
         if let Some(world) = &self.world {
             let handed_in = app
                 .world()

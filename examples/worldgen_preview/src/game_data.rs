@@ -21,18 +21,17 @@ use mcrs_minecraft_registries::{Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::{
-    DimensionGeneration, Dimensions, StructureGeneration, bake,
-};
+use mcrs_minecraft_world_preset::dimension::{Dimensions, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
-use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_feature::template::decode_template;
 use mcrs_minecraft_worldgen_generator::stages::{DimensionWorldgen, FeatureDecoration};
-use mcrs_minecraft_worldgen_generator::template_names::named_templates;
-use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
+use mcrs_minecraft_worldgen_generator::structures::Templates;
+use mcrs_minecraft_worldgen_generator::world_tables::{
+    DimensionInputs, StructureSource, WorldTables, freeze_dimension_structures,
+};
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_terrain::{TerrainContext, TerrainInputs, TerrainTables};
 
@@ -54,30 +53,7 @@ impl GameData {
         for pack in &arguments.packs {
             packs = packs.with_pack(pack)?;
         }
-        let mut additions = RegistryAdditions::default();
-        additions
-            .local_packs
-            .extend(REPOSITORY_PACKS.map(str::to_owned));
-        add_vanilla_worldgen(&mut additions)?;
-        let extra = std::mem::take(&mut additions.declarations);
-        let reports = Reports {
-            datapack: &packs.read(DATAPACK_REPORT)?,
-            registries: &packs.read(REGISTRY_REPORT)?,
-        };
-        let declarations = declarations(reports, extra)?;
-        let builder =
-            RegistriesBuilder::new(declarations).map_err(|error| anyhow::anyhow!("{error}"))?;
-        let Loaded {
-            registries,
-            diagnostics,
-            stack,
-        } = load_packs(&packs, builder, additions)?;
-        for diagnostic in diagnostics.iter() {
-            if diagnostic.level() != Level::Info {
-                eprintln!("{diagnostic}");
-            }
-        }
-
+        let (registries, stack) = load_registries(&packs)?;
         let blocks = Blocks(Arc::new(block_definitions(&arguments.assets)?));
         let tags = registries
             .tags::<Block>()
@@ -88,20 +64,6 @@ impl GameData {
             .find(|(key, _)| *key.location() == arguments.dimension)
             .map(|(_, entry)| entry)
             .with_context(|| format!("the world has no dimension {}", arguments.dimension))?;
-        let generation = DimensionGeneration {
-            generator: entry.generator,
-            structures: StructureGeneration::On,
-        };
-        let structure_sources = match &generation.generator {
-            ChunkGenerator::Noise(generator) => vec![&generator.biome_source],
-            ChunkGenerator::Flat(_) | ChunkGenerator::Debug => Vec::new(),
-        };
-        let tables = WorldTables::build(WorldgenInputs {
-            registries: &registries,
-            blocks: &blocks,
-            templates: templates(&packs, &stack, &registries)?,
-            structure_sources,
-        })?;
         let terrain_tables =
             TerrainTables::build(&registries, heightmap_predicates(&blocks, &tags));
         for missing in terrain_tables.missing() {
@@ -112,6 +74,31 @@ impl GameData {
             .registry::<DimensionTypeFile>()
             .and_then(|types| types.get(entry.dimension_type))
             .context("the dimension names a dimension type the registry does not hold")?;
+        let sources = match &entry.generator {
+            ChunkGenerator::Noise(generator) => vec![StructureSource {
+                dimension: &arguments.dimension,
+                biomes: &generator.biome_source,
+                structures: entry.structures,
+            }],
+            ChunkGenerator::Flat(_) | ChunkGenerator::Debug => Vec::new(),
+        };
+        let roots = RootPacks::read(&packs)?;
+        let templates = |names: &BTreeSet<_>| {
+            templates(&packs, &roots, &stack, names).unwrap_or_else(|error| {
+                eprintln!("the structure templates cannot be read: {error:#}");
+                Templates::new()
+            })
+        };
+        let mut structures =
+            freeze_dimension_structures(&registries, &blocks, &sources, &templates)?;
+        let dimension = DimensionInputs {
+            name: &arguments.dimension,
+            generator: &entry.generator,
+            structures: structures.remove(&arguments.dimension).unwrap_or_default(),
+            min_y: dimension_type.min_y,
+            section_count: dimension_type.height >> 4,
+        };
+        let tables = WorldTables::build(&registries, std::slice::from_ref(&dimension), &templates)?;
         let (support, issues) = BlockSupport::bake(&blocks, &registries);
         for issue in &issues {
             eprintln!("a block support rule does not bake: {issue}");
@@ -127,15 +114,7 @@ impl GameData {
             terrain,
             structures,
             decoration,
-        } = DimensionWorldgen::build(
-            &inputs,
-            &tables,
-            &arguments.dimension,
-            &generation,
-            dimension_type.min_y,
-            dimension_type.height >> 4,
-            &support,
-        )?;
+        } = DimensionWorldgen::build(&inputs, &tables, &dimension, &support)?;
         let biome_names = registries
             .registry::<BiomeFile>()
             .context("the registries hold no biomes")?
@@ -152,6 +131,33 @@ impl GameData {
             decoration,
         })
     }
+}
+
+fn load_registries(packs: &DirectoryPacks) -> anyhow::Result<(Registries, PackStack)> {
+    let mut additions = RegistryAdditions::default();
+    additions
+        .local_packs
+        .extend(REPOSITORY_PACKS.map(str::to_owned));
+    add_vanilla_worldgen(&mut additions)?;
+    let extra = std::mem::take(&mut additions.declarations);
+    let reports = Reports {
+        datapack: &packs.read(DATAPACK_REPORT)?,
+        registries: &packs.read(REGISTRY_REPORT)?,
+    };
+    let declarations = declarations(reports, extra)?;
+    let builder =
+        RegistriesBuilder::new(declarations).map_err(|error| anyhow::anyhow!("{error}"))?;
+    let Loaded {
+        registries,
+        diagnostics,
+        stack,
+    } = load_packs(packs, builder, additions)?;
+    for diagnostic in diagnostics.iter() {
+        if diagnostic.level() != Level::Info {
+            eprintln!("{diagnostic}");
+        }
+    }
+    Ok((registries, stack))
 }
 
 fn preset_dimensions(registries: &Registries) -> anyhow::Result<&Dimensions> {
@@ -187,19 +193,18 @@ fn block_definitions(assets: &Path) -> anyhow::Result<definition::BlockDefinitio
     Ok(definitions)
 }
 
-// The registries name the templates; each one is read from the highest pack of the stack that
-// holds it, overlays and filters included, and a template only built into the server comes last.
+// Each template is read from the highest pack of the stack that holds it, overlays and filters included, and a template only built into the server comes last.
 fn templates(
     packs: &DirectoryPacks,
+    roots: &RootPacks,
     stack: &PackStack,
-    registries: &Registries,
-) -> anyhow::Result<BTreeMap<ResourceLocationBuf, Template>> {
+    names: &BTreeSet<ResourceLocationBuf>,
+) -> anyhow::Result<Templates> {
     let mut builtin = mcrs_minecraft_worldgen_builtin::templates()?;
-    let names = named_templates(registries, StructureGeneration::On)?;
     let relative = |name: &ResourceLocationBuf| format!("structure/{}.nbt", name.path());
     let wanted: BTreeSet<String> = names.iter().map(relative).collect();
     let mut files = PackFiles::default();
-    RootPacks::read(packs)?.read_files(packs, stack, &mut files, ".nbt", |path| {
+    roots.read_files(packs, stack, &mut files, ".nbt", |path| {
         wanted.contains(path)
     })?;
     let listing = stack.files(&mut files);
@@ -209,18 +214,18 @@ fn templates(
             top.insert((file.namespace, file.relative), bytes);
         }
     }
-    let mut templates = BTreeMap::new();
+    let mut templates = Templates::new();
     for name in names {
-        let template = match top.get(&(name.namespace(), relative(&name).as_str())) {
+        let template = match top.get(&(name.namespace(), relative(name).as_str())) {
             Some(bytes) => {
                 decode_template(bytes).with_context(|| format!("the template {name}"))?
             }
-            None => match builtin.remove(&name) {
+            None => match builtin.remove(name) {
                 Some(template) => template,
                 None => continue,
             },
         };
-        templates.insert(name, template);
+        templates.insert(name.clone(), template);
     }
     Ok(templates)
 }

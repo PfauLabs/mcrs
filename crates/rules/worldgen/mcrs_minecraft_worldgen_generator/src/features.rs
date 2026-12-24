@@ -3,9 +3,11 @@ use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::parameter_list::ParameterLists;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_registries::{Namer, Registries};
+use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::compile::FeatureSteps;
+use mcrs_minecraft_worldgen_feature::proto::FeatureStepList;
 use std::collections::BTreeMap;
 
 const END_BIOMES: [ResourceKey<'static, mcrs_minecraft_worldgen_key::registry_keys::Biome>; 5] = [
@@ -75,6 +77,21 @@ fn preset_biomes(
     list: &mcrs_minecraft_biome::climate::ParameterList<ResourceLocation<'static>>,
 ) -> Vec<ResourceLocationBuf> {
     list.values().map(|biome| biome.to_buf()).collect()
+}
+
+pub(crate) fn decoration_steps(
+    steps: &[IdSet<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>],
+    registries: &Registries,
+    tags: &Tags<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>,
+) -> Vec<FeatureStepList> {
+    steps
+        .iter()
+        .map(|step| {
+            step.ids(tags)
+                .filter_map(|id| Some(Holder::Reference(Namer::name(registries, id)?.clone())))
+                .collect()
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -170,7 +170,7 @@ impl FrozenStructures {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct DimensionStructureTables {
     pub frozen: Arc<FrozenStructures>,
     pub live: Vec<(SetId, Vec<StructureId>)>,

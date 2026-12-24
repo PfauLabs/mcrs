@@ -1,4 +1,4 @@
-use bevy_app::App;
+use bevy_app::{App, PluginGroup};
 use bevy_ecs::query::With;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
@@ -9,12 +9,13 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_vanilla_worldgen::StructuresPlugin;
 use mcrs_minecraft_vanilla_worldgen_noise::{DimensionPlans, WorldGeneration};
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use std::time::Duration;
 
-fn playing(plugins: MinecraftServerPlugins) -> App {
+fn playing(plugins: impl PluginGroup) -> App {
     let mut app = App::new();
     app.add_plugins(plugins);
     app.finish();
@@ -31,6 +32,23 @@ fn playing(plugins: MinecraftServerPlugins) -> App {
     }
     assert!(reached_playing, "the server never reached Playing");
     app
+}
+
+fn assert_plans_without_structures(app: &App) {
+    let plans = &app.world().resource::<DimensionPlans>().0;
+    assert_eq!(plans.len(), 3);
+    for (dimension, plan) in plans {
+        let structures = &plan.decoration.structures;
+        assert!(structures.live.is_empty(), "{dimension} has a live set");
+        assert!(
+            structures.frozen.pools.is_empty(),
+            "{dimension} holds a pool"
+        );
+        assert!(
+            structures.frozen.templates.is_empty(),
+            "{dimension} holds a template"
+        );
+    }
 }
 
 #[test]
@@ -62,22 +80,15 @@ fn a_saved_world_without_structures_plans_none() {
     };
     let app = playing(plugins);
 
-    let plans = &app.world().resource::<DimensionPlans>().0;
-    assert_eq!(plans.len(), 3);
-    for (dimension, plan) in plans {
-        let structures = &plan.decoration.structures;
-        assert!(structures.live.is_empty(), "{dimension} has a live set");
-        assert!(
-            structures.frozen.pools.is_empty(),
-            "{dimension} holds a pool"
-        );
-        assert!(
-            structures.frozen.templates.is_empty(),
-            "{dimension} holds a template"
-        );
-    }
+    assert_plans_without_structures(&app);
     drop(app);
     std::fs::remove_dir_all(world).unwrap();
+}
+
+#[test]
+fn a_server_without_the_structures_plugin_plans_none() {
+    let plugins = MinecraftServerPlugins::embedded().build();
+    assert_plans_without_structures(&playing(plugins.disable::<StructuresPlugin>()));
 }
 
 #[test]

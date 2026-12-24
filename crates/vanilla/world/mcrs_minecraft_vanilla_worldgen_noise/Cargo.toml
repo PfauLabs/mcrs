@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 mcrs_minecraft_volume.workspace = true
 bevy_app.workspace = true
+bevy_asset.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
 bevy_state.workspace = true
@@ -54,7 +55,7 @@ mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_key.workspace = true
 mcrs_minecraft_worldgen_seed_map = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_worldgen_staging = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_staging.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_worldgen_terrain.workspace = true
 mcrs_voxel.workspace = true
@@ -64,7 +65,9 @@ tracing.workspace = true
 [dev-dependencies]
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_worldgen_builtin.workspace = true
 mcrs_minecraft_worldgen_corpus_fixtures.workspace = true
+mcrs_minecraft_worldgen_fixtures.workspace = true
 mcrs_minecraft_worldgen_generator_fixtures.workspace = true
 serde_json.workspace = true
 

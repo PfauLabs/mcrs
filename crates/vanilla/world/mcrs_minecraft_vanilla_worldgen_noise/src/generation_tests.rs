@@ -1,12 +1,14 @@
 use crate::DimensionPlans;
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::{GenerationStage, InFlightStage, fill_group_span, top_of_ladder};
-use crate::plan_dimensions::build_dimension_plans;
-use bevy_app::{App, Update};
+use crate::plan_dimensions::{DimensionStructures, build_dimension_plans};
+use bevy_app::{App, TaskPoolPlugin, Update};
+use bevy_asset::AssetPlugin;
 use bevy_math::IVec3;
 use bevy_tasks::{TaskPool, TaskPoolBuilder, block_on};
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
 use mcrs_minecraft_anvil::StoredColumn;
+use mcrs_minecraft_assets::packs::{PackLayering, PackRoots, register_pack_sources};
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
@@ -29,25 +31,27 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, DimensionGeneration, StructureGeneration, bake,
-};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
+use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
-use mcrs_minecraft_worldgen_generator::template_names::named_templates;
+use mcrs_minecraft_worldgen_generator::world_tables::{
+    StructureSource, freeze_dimension_structures,
+};
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
 };
-use mcrs_minecraft_worldgen_generator_fixtures::structures::{parse_state, resolve, template_file};
+use mcrs_minecraft_worldgen_generator_fixtures::structures::{
+    parse_state, resolve, template_files,
+};
 use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
-use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 use mcrs_minecraft_worldgen_staging::{ColumnBlocks, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
@@ -1372,35 +1376,50 @@ fn normal_dimensions() -> Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)> {
 
 fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> DimensionPlans {
     let registries = test_registries();
-    let list = normal_dimensions();
+    let mut list = normal_dimensions();
+    for (key, entry) in &mut list {
+        entry.structures = structures(key.as_str());
+    }
+    let sources: Vec<_> = list
+        .iter()
+        .filter_map(|(key, entry)| match &entry.generator {
+            ChunkGenerator::Noise(generator) => Some(StructureSource {
+                dimension: key.location(),
+                biomes: &generator.biome_source,
+                structures: entry.structures,
+            }),
+            _ => None,
+        })
+        .collect();
+    let tables =
+        freeze_dimension_structures(registries, blocks(), &sources, &template_files).unwrap();
     let mut app = App::new();
-    app.insert_resource(CurrentRegistries::new(registries.clone()))
+    register_pack_sources(
+        &mut app,
+        &PackRoots {
+            assets: String::new(),
+            vanilla: vanilla_dir().to_owned(),
+        },
+        PackLayering {
+            local_packs: Vec::new(),
+            builtin: mcrs_minecraft_worldgen_builtin::asset,
+        },
+    );
+    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
+        .insert_resource(CurrentRegistries::new(registries.clone()))
         .insert_resource(Blocks(Arc::clone(&blocks().0)))
         .insert_resource(WorldSeed(7))
-        .insert_resource(WorldgenTemplates(
-            named_templates(registries, StructureGeneration::On)
-                .unwrap()
-                .into_iter()
-                .filter_map(|id| Some((id.clone(), template_file(&id)?.into_owned())))
-                .collect(),
-        ))
+        .insert_resource(DimensionStructures(tables))
         .insert_resource(DimensionList::new(
             list.iter()
                 .map(|(key, entry)| (key.clone(), entry.dimension_type)),
         ))
         .insert_resource(DimensionGenerators(
-            list.into_iter()
-                .map(|(key, entry)| DimensionGeneration {
-                    generator: entry.generator,
-                    structures: structures(key.as_str()),
-                })
-                .collect(),
+            list.into_iter().map(|(_, entry)| entry).collect(),
         ))
         .add_plugins(HeightmapPredicatesPlugin)
         .add_systems(Update, build_dimension_plans);
     app.update();
-    app.update();
-    assert!(app.world().get_resource::<WorldgenTemplates>().is_none());
     app.world_mut().remove_resource().unwrap()
 }
 
