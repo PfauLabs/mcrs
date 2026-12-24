@@ -454,9 +454,9 @@ Provenance: `source_suggested`. Kind: client agreement; wire for the fields. Con
   stays connected, and the player of that entry has no chat session on that client.
 - **Versions:** the form is the same from protocol 772 to protocol 778.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join an online server
-with a signed-in vanilla client. Record `chat_session_update` and `player_info_update`, and
-confirm the four fields.
+Provenance: `source_suggested_black_box_confirmed` for the fields of `chat_session_update`;
+`source_suggested` for the rest. Kind: wire. Confidence: high; medium for `player_info_update`.
+Experiment: the experiment of CHAT-SES-004. The vanilla server reads the four fields.
 
 ### CHAT-SES-003: Start and change of a chat session on the client
 
@@ -529,10 +529,17 @@ for the limit of one hour. Confidence: high.
 - **Refresh:** the game asks for the services keys at its start, and then one time each 24 hours.
 
 Provenance: `documentation` for the addresses and the form of the services keys.
-`source_suggested` for the profile key pair and for the bytes of the key signature. Kind: wire;
-unspecified for the time of a request. Confidence: high; medium for the refresh. Experiment: send a
-GET request to the discovery URL and to the address of `getPublicKeys`. The first answer names the
-two addresses. The second answer has the three arrays.
+`source_suggested_black_box_confirmed` for the bytes of the key signature and for more than one
+services key. `source_suggested` for the profile key pair. Kind: wire; unspecified for the time of a
+request. Confidence: high; medium for the refresh. Experiments:
+
+1. Send a GET request to the discovery URL and to the address of `getPublicKeys`. The first answer
+   names the two addresses. The second answer has the three arrays.
+2. Run `tools/vanilla-server/experiments/chat-session-keys/run.sh <dir>`. It gives two services keys
+   to an offline vanilla server and sends one `chat_session_update` on each connection. The record
+   of one run is in the folder `record` of that experiment. The server accepts a key signature of
+   the bytes above from each of the two keys. It disconnects the player for another key, another
+   value of a field, another order, a length before the key and SHA-256.
 
 ### CHAT-CHK-001: Checks of `chat_command_signed` on a connection with no signed message
 
@@ -795,7 +802,8 @@ Provenance: `source_suggested_black_box_confirmed` for step 4;
 Confidence: high. Experiment: the experiment of CHAT-CHK-001. The raw client sends a
 `chat_session_update` with a public key that it made, an expiry one day later, and 512 zero bytes
 as the key signature. The offline server disconnects it with
-`multiplayer.disconnect.invalid_public_key_signature`.
+`multiplayer.disconnect.invalid_public_key_signature`. The experiment 2 of CHAT-SES-004 shows the two
+results of step 4.
 
 ### CHAT-SES-005: Relay of a chat session to the clients
 
@@ -1149,8 +1157,7 @@ forms at each time. Kind: client agreement. Confidence: high.
   `multiplayer.unsecureserver.toast`.
 - **Postconditions:** the toast shows one time for a connection. A local world does not show it.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: join an offline
-server. The toast shows one time.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ---
 
@@ -1545,6 +1552,7 @@ agrees with the reference.
   `run_command`, needs a separate specification.
 - The broadcast of a `chat` on the server, with its chat type and its spam limit, has no rule.
   CHAT-CHK-003 states the checks before the broadcast.
-- CHAT-SES-001, CHAT-SES-003 to CHAT-SES-006, CHAT-SEND-006, CHAT-CHK-004 with a chat session, and
+- CHAT-RECV-011: no run of the game shows the toast and its count for a connection.
+- CHAT-SES-001 for `player_info_update`, CHAT-SES-003 to CHAT-SES-006, CHAT-SEND-006, CHAT-CHK-004 with a chat session, and
   CHAT-RECV-007 to CHAT-RECV-010 need a recorded session with signed-in accounts.
 - CHAT-SES-004: the retry times after a failed request for the services keys are not known.
