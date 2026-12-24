@@ -134,7 +134,7 @@ impl SpawnSite<'_, '_> {
             .then(|| self.join_hold().reaching(radius))
     }
 
-    pub(crate) fn spawn_centre(&self) -> DVec3 {
+    fn spawn_centre(&self) -> DVec3 {
         lower_face_centre(spawn_block(self.saved.as_deref()))
     }
 
@@ -215,8 +215,15 @@ impl SpawnSite<'_, '_> {
             min_y: config.min_y,
             max_y: config.max_y(),
         };
+        let height_fix = || {
+            if self.spawns_over_void(index, spawn, config.min_y) {
+                None
+            } else {
+                blocks.height_fix(spawn)
+            }
+        };
         if self.default_mode() == GameMode::Adventure {
-            return blocks.height_fix(spawn).unwrap_or(centre);
+            return height_fix().unwrap_or(centre);
         }
         let radius = self.search_radius();
         square(radius)
@@ -225,8 +232,17 @@ impl SpawnSite<'_, '_> {
                 let z = spawn.z.checked_add(dz)?;
                 blocks.column(x, z, self.heights(index, x, z)?)
             })
-            .or_else(|| blocks.height_fix(spawn))
+            .or_else(height_fix)
             .unwrap_or(centre)
+    }
+
+    fn spawns_over_void(&self, index: &ColumnIndex, spawn: BlockPos, min_y: i32) -> bool {
+        self.store
+            .as_deref()
+            .is_some_and(|store| !store.generates())
+            && self
+                .heights(index, spawn.x, spawn.z)
+                .is_some_and(|heights| heights.surface < min_y)
     }
 
     fn search_radius(&self) -> u32 {
@@ -242,10 +258,11 @@ impl SpawnSite<'_, '_> {
         let (motion, surface, floor) = self.columns.get(column.entity).ok()?;
         let local_x = usize::try_from(x & 15).ok()?;
         let local_z = usize::try_from(z & 15).ok()?;
+        let highest_block = |first_free: i32| first_free.saturating_sub(1);
         Some(SpawnColumnHeights {
-            motion: motion.0.get(local_x, local_z),
-            surface: surface.0.get(local_x, local_z),
-            ocean_floor: floor.0.get(local_x, local_z),
+            motion: highest_block(motion.0.get(local_x, local_z)),
+            surface: highest_block(surface.0.get(local_x, local_z)),
+            ocean_floor: highest_block(floor.0.get(local_x, local_z)),
         })
     }
 }

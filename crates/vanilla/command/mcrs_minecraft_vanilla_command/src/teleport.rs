@@ -19,7 +19,6 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::{DimensionChange, RelativeRotation, relative_move};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::EntityView;
@@ -431,7 +430,7 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
             yaw: step.yaw,
             pitch: step.pitch,
         },
-        flags: PositionFlags::from_bits_truncate(step.relative.bits()),
+        flags: step.relative,
         look_at: facing.map(|(target, entity)| ClientboundPlayerLookAt {
             from: to.anchor,
             target,

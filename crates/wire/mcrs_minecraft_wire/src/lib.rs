@@ -69,3 +69,12 @@ pub trait Encode {
 pub trait Decode<'a>: Sized {
     fn decode(r: &mut &'a [u8]) -> Result<Self>;
 }
+
+pub fn decode_whole<'a, T: Decode<'a>>(body: &'a [u8]) -> Result<T> {
+    let mut rest = body;
+    let value = T::decode(&mut rest)?;
+    match rest.len() {
+        0 => Ok(value),
+        left => Err(ErrorKind::TrailingBytes(left).into()),
+    }
+}

@@ -1,11 +1,15 @@
 use mcrs_minecraft_game_mode::OptGameMode;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_voxel::BlockPos;
 
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
+use mcrs_minecraft_protocol_translation_core::Teleport;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, LoginParts, MALFORMED, Records, SessionState, TranslateError, split_login,
 };
@@ -50,6 +54,21 @@ const ANIMATIONS: [Animation; 3] = [
         target: 5,
     },
 ];
+
+pub(crate) fn player_position(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let ((id, position, _), (look, flags)) =
+        decode_whole::<((VarInt, DVec3, DVec3), (Look, RelativeFlags))>(frame.body)?;
+    *c.session.teleport.edit() = Some(Teleport {
+        id,
+        position,
+        look,
+        flags,
+    });
+    Ok(Handled::Pass)
+}
 
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let LoginParts { head, .. } = split_login(frame.body)?;
@@ -118,12 +137,7 @@ pub(crate) fn animate(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let action = u8::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let (VarInt(entity), action) = decode_whole::<(VarInt, u8)>(body)?;
     let Some(row) = ANIMATIONS.iter().find(|row| row.source == action) else {
         session.count_drop();
         return Ok(Handled::Done);

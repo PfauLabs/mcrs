@@ -5,14 +5,13 @@ use mcrs_minecraft_boss_bar::{
 };
 use mcrs_minecraft_client_world::{BossBarArrival, BossBarMotion};
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
-use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_primitives::draw_centered_text;
 use mcrs_minecraft_gui_scene::{
     GuiBand, GuiLayer, GuiPhase, GuiQuad, GuiSize, QuadSink, WHITE, gui_clock, layer_stale, sprite,
 };
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
-use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 
@@ -45,7 +44,7 @@ impl Plugin for BossBarHudPlugin {
         app.world_mut().spawn(BossBarLayer);
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
-            .extend(boss_bar_stitch_requests());
+            .extend(boss_bar_sprites());
         app.add_systems(
             PostUpdate,
             draw_boss_bars
@@ -114,12 +113,6 @@ fn boss_bar_sprites() -> impl Iterator<Item = &'static str> {
         .map(color_sprites)
         .chain(STYLES.into_iter().filter_map(style_sprites))
         .flat_map(|sprites| [sprites.background, sprites.progress])
-}
-
-fn boss_bar_stitch_requests() -> impl Iterator<Item = StitchRequest> {
-    boss_bar_sprites()
-        .filter_map(|path| ResourceLocation::new("minecraft", path).ok())
-        .filter_map(StitchRequest::sprite)
 }
 
 fn draw_boss_bars(

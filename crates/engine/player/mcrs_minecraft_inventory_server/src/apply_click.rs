@@ -6,14 +6,12 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::RegisteredSystemError;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
-use mcrs_minecraft_container_click::ClickKind;
-use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_inventory_click::MenuClick;
 use mcrs_minecraft_engine_inventory_click::MenuClickError;
 use mcrs_minecraft_engine_inventory_click::MenuClicker;
 use mcrs_minecraft_engine_inventory_click::MenuClicks;
 use mcrs_minecraft_engine_inventory_menu::EntryPressed;
-use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
@@ -25,7 +23,6 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_click::ClickError;
 use mcrs_minecraft_inventory_click::ClickPlayer;
-use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
@@ -88,7 +85,7 @@ fn plan_click(
         ),
         With<Slots>,
     >,
-    menus: Query<(&MenuLayout, &MenuButtons, &ContainerId)>,
+    menus: Query<&ContainerId>,
     requests: Option<Res<InventoryRequests>>,
     mut clicks: MenuClicks,
 ) -> Option<ClickPlan> {
@@ -103,74 +100,53 @@ fn plan_click(
     };
     let (player_holders, selected, game_mode, health, player_menus) = players.get(player).ok()?;
     let menu = player_menus.open()?;
-    let (layout, buttons, &ContainerId(menu_container_id)) = menus.get(menu).ok()?;
+    let &ContainerId(menu_container_id) = menus.get(menu).ok()?;
     if container_id != i32::from(menu_container_id) {
         return None;
     }
+    let plan = |view| ClickPlan {
+        menu,
+        request: None,
+        pressed: None,
+        view,
+    };
     let game_mode = game_mode.map_or(GameMode::Survival, |game_mode| game_mode.0);
     let alive = health.is_none_or(Health::has_health);
     let mode = match game_mode {
         GameMode::Creative if alive => PlayerMode::Creative,
         GameMode::Survival | GameMode::Adventure if alive => PlayerMode::NotCreative,
-        _ => {
-            return Some(ClickPlan {
-                menu,
-                request: None,
-                pressed: None,
-                view: ViewChange::FullContent,
-            });
-        }
+        _ => return Some(plan(ViewChange::FullContent)),
     };
-    if let Clicked::Entry(entry) = click.clicked
-        && entry < layout.len()
-        && buttons.contains(entry)
-    {
-        let pressed = (click.kind == ClickKind::PickUp).then_some(EntryPressed {
-            viewer: player,
-            menu,
-            entry,
-            button: click.button,
-        });
-        return Some(ClickPlan {
-            menu,
-            request: None,
-            pressed,
-            view: ViewChange::Claims,
-        });
-    }
-    let Some(requests) = requests else {
-        return Some(ClickPlan {
-            menu,
-            request: None,
-            pressed: None,
-            view: ViewChange::FullContent,
-        });
-    };
-    let source = requests.source;
     let clicker = MenuClicker {
         player: ClickPlayer {
             mode,
             selected: selected.0,
         },
         cursor: player_holders.cursor_slot(),
-        request: RequestId {
-            source,
-            serial: RequestPurpose::Click.serial(),
+    };
+    Some(match clicks.plan(player, click, clicker, None) {
+        Ok(MenuClick::Press(pressed)) => ClickPlan {
+            pressed: Some(pressed),
+            ..plan(ViewChange::Claims)
         },
-    };
-    let (request, view) = match clicks.plan(player, click, clicker, None) {
-        Ok(request) if request.ops().next().is_none() => (None, ViewChange::Claims),
-        Ok(request) => (Some(request), ViewChange::Claims),
-        Err(MenuClickError::NoOpenMenu | MenuClickError::NoMenuDrag) => return None,
-        Err(MenuClickError::Click(ClickError::NoSuchEntry)) => (None, ViewChange::Unchanged),
-        Err(MenuClickError::Click(ClickError::NoSuchSlot | ClickError::TooManyOps)) => {
-            (None, ViewChange::Claims)
+        Ok(MenuClick::Operations(operations)) => {
+            let Some(requests) = requests else {
+                return Some(plan(ViewChange::FullContent));
+            };
+            let request = operations.request(RequestId {
+                source: requests.source,
+                serial: RequestPurpose::Click.serial(),
+            });
+            let moves = request.ops().next().is_some();
+            ClickPlan {
+                request: moves.then_some(request),
+                ..plan(ViewChange::Claims)
+            }
         }
-    };
-    Some(ClickPlan {
-        menu,
-        request,
-        pressed: None,
-        view,
+        Err(MenuClickError::NoOpenMenu | MenuClickError::NoMenuDrag) => return None,
+        Err(MenuClickError::Click(ClickError::NoSuchEntry)) => plan(ViewChange::Unchanged),
+        Err(MenuClickError::Click(ClickError::NoSuchSlot | ClickError::TooManyOps)) => {
+            plan(ViewChange::Claims)
+        }
     })
 }

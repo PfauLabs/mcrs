@@ -1,4 +1,3 @@
-use mcrs_minecraft_engine_item_request::RequestId;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_click::ClickPlayer;
 
@@ -6,5 +5,4 @@ use mcrs_minecraft_inventory_click::ClickPlayer;
 pub struct MenuClicker {
     pub player: ClickPlayer,
     pub cursor: SlotRef,
-    pub request: RequestId,
 }

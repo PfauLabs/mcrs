@@ -125,6 +125,7 @@ fn spawn_dimension(id: &str, dimension_type: &str) -> (App, Entity) {
         .map(|(entity, _)| entity)
         .next()
         .expect("one sub-app handle");
+    host_app::leave_missing_columns_unanswered(&mut app, handle);
     (app, handle)
 }
 

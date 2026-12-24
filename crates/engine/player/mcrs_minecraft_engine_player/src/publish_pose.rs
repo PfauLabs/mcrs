@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_netwo
 use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct OwnPoseEntries(PlayerEntries);
+pub(crate) struct OwnPoseEntries(Option<PlayerEntries>);
 
 type PoseInputsChanged = Or<(
     Changed<Pose>,
@@ -83,7 +83,7 @@ pub(crate) fn publish_pose(
 ) {
     for (&Owner(session), inputs, mut own, replicated) in &mut players {
         let entries = inputs.entries();
-        let changed = entries.changed_from(&own.0);
+        let changed = entries.changed_from(own.0.as_ref());
         if changed.is_empty() {
             continue;
         }
@@ -94,7 +94,7 @@ pub(crate) fn publish_pose(
                 EntityEvent::Data(PlayerData::Entries(entries).into()),
             );
         }
-        own.set_if_neq(OwnPoseEntries(entries));
+        own.set_if_neq(OwnPoseEntries(Some(entries)));
         let packet = ClientboundSetEntityData {
             entity_id: VarInt(player_network_id(session)),
             metadata: Metadata(changed),

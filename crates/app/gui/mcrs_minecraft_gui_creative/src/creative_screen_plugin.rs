@@ -28,6 +28,7 @@ use mcrs_minecraft_gui_container::container_screen::placed_at;
 use mcrs_minecraft_gui_container::item_tooltip_plugin::ItemTooltipPlugin;
 use mcrs_minecraft_gui_container::menu_background::background_request;
 use mcrs_minecraft_gui_container::menu_item_tooltip::tooltip_sources_changed;
+use mcrs_minecraft_gui_container::menu_screen::slot_sprites;
 use mcrs_minecraft_gui_menu::capture_key;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -51,9 +52,9 @@ pub struct CreativeScreenPlugin;
 
 impl Plugin for CreativeScreenPlugin {
     fn build(&self, app: &mut App) {
-        app.world_mut()
-            .get_resource_or_init::<StitchRequests>()
-            .extend(creative_stitch_requests());
+        let mut requests = app.world_mut().get_resource_or_init::<StitchRequests>();
+        requests.extend(creative_stitch_requests());
+        requests.extend(slot_sprites());
         if !app.is_plugin_added::<ItemTooltipPlugin>() {
             app.add_plugins(ItemTooltipPlugin);
         }

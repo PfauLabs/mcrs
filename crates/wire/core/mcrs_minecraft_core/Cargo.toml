@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_core"
-description = "Directions and axes, cave surfaces, rotation and mirror, heightmap names, the difficulty and its settings, codec helpers such as is_default, and the game version"
+description = "Directions and axes, cave surfaces, rotation and mirror, a look and the relative flags of a teleport, heightmap names, the difficulty and its settings, codec helpers such as is_default, and the game version"
 version.workspace = true
 edition.workspace = true
 
@@ -11,6 +11,7 @@ workspace = true
 serde_json.workspace = true
 
 [dependencies]
+bitflags = "2"
 bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 serde.workspace = true

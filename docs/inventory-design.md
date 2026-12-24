@@ -440,6 +440,14 @@ network id to each changed slot.
 A click command of the edge does three things. It reads the open menu of the viewer and the slots
 of its parts. It runs the click kernel. It queues the engine request.
 
+The menu view tells the click kernel which entries are button entries. The kernel then refuses each
+take and each place of their slots (INV-MNU-012). For a click on a button entry, the kernel returns
+a press in place of operations (INV-MNU-013). The command then writes the press message and queues
+no request.
+
+Thus `RequestCheck` does not see a press. An observer that must stop the clicks of a player
+does not stop a press. The plugin that reads the press message decides.
+
 The other inputs call the commands of `vanilla_inventory`: `close_menu`,
 `hand_action`, `select_slot`, `creative_set`, `creative_drop`. A Bedrock edge calls the same
 commands. Thus the gameplay has one path for each edition. A close of the first menu also triggers
@@ -516,6 +524,8 @@ These sources mark an entry or a menu for the comparison:
   slot in the layout of each open menu. A change of the cursor holder marks the cursor entry of
   the open menu of its parent.
 - the claims of a click and its cursor;
+- each uncovered slot after a click in another menu (INV-SYN-011). The observer makes the client
+  view of that slot in the first menu not known, also when the click gets a resend;
 - the slot of a creative set;
 - the swapped hotbar slot and the off hand after a rejected hand swap (section 6.1);
 - a resend: the full content of the menu;
@@ -530,16 +540,22 @@ marked entries in a reused buffer, sorts them and removes repeats. For each entr
 3. For a mismatch, build the value one time, send the slot packet and store the sent stack in
    the client view. Each slot packet advances the state id one time.
 
-A menu that gets a resend gets one content packet and no slot packet in that tick.
+A menu that gets a resend gets one content packet and no slot packet in that tick. A resend for a
+menu that is not open sends no packet. It only makes each client view of that menu not known.
+
+The comparison of the first menu while another menu is open has one case (INV-SYN-011). When the
+comparison sends a packet for the open menu, it also sends each uncovered slot whose client view is
+not known. Such a packet is a slot packet of the first menu.
 
 A write in place that does not write `SlotChanged` is not found, and the client keeps the old
 stack until the next change of that slot. Thus each writer of a slotted stack, also a plugin
 outside this repository, writes through the stack commands of section 6.3, and never through a
 `Query<&mut Count>` or a `Query<&mut Patch>`.
 
-The comparison reads only the open menu (INV-SYN-006). When a menu closes, the edge copies the
-client view of each shared slot to the first menu of the viewer (INV-SYN-007). It finds the shared
-slots of the two menus, and it marks the first menu for the comparison.
+In each other case, the comparison reads only the open menu (INV-SYN-006). When a menu closes, the
+edge copies the client view of each shared slot to the first menu of the viewer (INV-SYN-007). The
+edge finds the shared slots of the two menus, and it marks the first menu for the comparison. A
+client view of an uncovered slot that is not known stays not known, so the comparison sends it.
 
 The same crate keeps the sent selected slot. It reads `InventoryInput::SelectSlot` before the held
 slot sync. When `Selected` differs from the sent slot and no client select gave the value, the
@@ -576,8 +592,9 @@ Section 2 names the writer of each stored thing. These rules add to it:
    comes before the result.
 4. A viewer has one or two menus. The first one is the inventory menu and lives as long as the
    player.
-5. After the sync of a tick, the client view of each entry of the open menu equals the stack of
-   its slot. This holds for each writer that obeys section 6.3.
+5. After the sync of a tick, the client view of each entry of the open menu equals the stack of its
+   slot. This holds for each writer that obeys section 6.3. For an uncovered slot of another open
+   menu, it holds after the sync that follows the close (INV-SYN-011).
 6. A gate gives the same answer for each operation of one request (ITX-LIM-006).
 
 ## 7.3 What does not panic

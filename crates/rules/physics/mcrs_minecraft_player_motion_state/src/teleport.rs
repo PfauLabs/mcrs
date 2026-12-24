@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_trig::Sine;
 
 use mcrs_minecraft_motion_state::BodyState;
@@ -12,51 +13,24 @@ pub struct Teleport {
     pub velocity: DVec3,
     pub yaw: f32,
     pub pitch: f32,
-    pub relative: Relative,
-}
-
-bitflags::bitflags! {
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-    pub struct Relative: u16 {
-        const X = 1 << 0;
-        const Y = 1 << 1;
-        const Z = 1 << 2;
-        const YAW = 1 << 3;
-        const PITCH = 1 << 4;
-        const VELOCITY_X = 1 << 5;
-        const VELOCITY_Y = 1 << 6;
-        const VELOCITY_Z = 1 << 7;
-        const ROTATE_VELOCITY = 1 << 8;
-    }
+    pub relative: RelativeFlags,
 }
 
 pub fn apply_teleport(body: &mut BodyState, rotation: &mut OrientationState, packet: &Teleport) {
     let relative = packet.relative;
-    let pick = |flag: Relative, current: f64, change: f64| {
-        if relative.contains(flag) {
-            current + change
-        } else {
-            change
-        }
-    };
-    let position = DVec3::new(
-        pick(Relative::X, body.position.x, packet.position.x),
-        pick(Relative::Y, body.position.y, packet.position.y),
-        pick(Relative::Z, body.position.z, packet.position.z),
+    let position = relative.resolve_position(body.position, packet.position);
+    let Look { yaw, pitch } = relative.resolve_look(
+        Look {
+            yaw: rotation.yaw,
+            pitch: rotation.pitch,
+        },
+        Look {
+            yaw: packet.yaw,
+            pitch: packet.pitch,
+        },
     );
-    let yaw = if relative.contains(Relative::YAW) {
-        rotation.yaw + packet.yaw
-    } else {
-        packet.yaw
-    };
-    let pitch = if relative.contains(Relative::PITCH) {
-        rotation.pitch + packet.pitch
-    } else {
-        packet.pitch
-    }
-    .clamp(-90.0, 90.0);
     let mut velocity = body.velocity;
-    if relative.contains(Relative::ROTATE_VELOCITY) {
+    if relative.contains(RelativeFlags::ROTATE_VELOCITY) {
         let about_x = radians(rotation.pitch - pitch);
         let (cos, sin) = (
             f64::from(Sine::Nearest.cos(about_x)),
@@ -78,11 +52,7 @@ pub fn apply_teleport(body: &mut BodyState, rotation: &mut OrientationState, pac
             velocity.z * cos - velocity.x * sin,
         );
     }
-    body.velocity = DVec3::new(
-        pick(Relative::VELOCITY_X, velocity.x, packet.velocity.x),
-        pick(Relative::VELOCITY_Y, velocity.y, packet.velocity.y),
-        pick(Relative::VELOCITY_Z, velocity.z, packet.velocity.z),
-    );
+    body.velocity = relative.resolve_velocity(velocity, packet.velocity);
     body.position = position;
     rotation.yaw = yaw;
     rotation.pitch = pitch;
@@ -90,4 +60,87 @@ pub fn apply_teleport(body: &mut BodyState, rotation: &mut OrientationState, pac
 
 fn radians(degrees: f32) -> f64 {
     f64::from((f64::from(degrees) * RADIANS_PER_DEGREE) as f32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn teleport(flags: &[RelativeFlags], look: Look, velocity: DVec3) -> Teleport {
+        Teleport {
+            position: DVec3::new(1.0, 2.0, 3.0),
+            velocity,
+            yaw: look.yaw,
+            pitch: look.pitch,
+            relative: flags.iter().copied().collect(),
+        }
+    }
+
+    fn landing(teleport: &Teleport) -> (DVec3, OrientationState, DVec3) {
+        let mut rotation = OrientationState::facing(45.0, 10.0);
+        let mut body = BodyState {
+            position: DVec3::new(10.0, 64.0, -5.0),
+            velocity: DVec3::new(1.0, 0.0, -1.0),
+            ..BodyState::default()
+        };
+        apply_teleport(&mut body, &mut rotation, teleport);
+        (body.position, rotation, body.velocity)
+    }
+
+    #[test]
+    fn each_relative_flag_adds_to_its_own_component() {
+        let look = Look {
+            yaw: 90.0,
+            pitch: -5.0,
+        };
+        let change = DVec3::new(0.5, 1.0, -0.5);
+        let (position, rotation, velocity) = landing(&teleport(&[], look, change));
+        assert_eq!(position, DVec3::new(1.0, 2.0, 3.0));
+        assert_eq!((rotation.yaw, rotation.pitch), (90.0, -5.0));
+        assert_eq!(velocity, change);
+
+        let cases = [
+            (RelativeFlags::X, DVec3::new(11.0, 2.0, 3.0)),
+            (RelativeFlags::Y, DVec3::new(1.0, 66.0, 3.0)),
+            (RelativeFlags::Z, DVec3::new(1.0, 2.0, -2.0)),
+        ];
+        for (flag, expected) in cases {
+            let (position, ..) = landing(&teleport(&[flag], look, change));
+            assert_eq!(position, expected, "{flag:?}");
+        }
+        let (_, rotation, _) = landing(&teleport(&[RelativeFlags::YAW], look, change));
+        assert_eq!((rotation.yaw, rotation.pitch), (135.0, -5.0));
+        let (_, rotation, _) = landing(&teleport(&[RelativeFlags::PITCH], look, change));
+        assert_eq!((rotation.yaw, rotation.pitch), (90.0, 5.0));
+        let cases = [
+            (RelativeFlags::VELOCITY_X, DVec3::new(1.5, 1.0, -0.5)),
+            (RelativeFlags::VELOCITY_Y, DVec3::new(0.5, 1.0, -0.5)),
+            (RelativeFlags::VELOCITY_Z, DVec3::new(0.5, 1.0, -1.5)),
+        ];
+        for (flag, expected) in cases {
+            let (.., velocity) = landing(&teleport(&[flag], look, change));
+            assert_eq!(velocity, expected, "{flag:?}");
+        }
+    }
+
+    #[test]
+    fn rotate_delta_turns_the_velocity_with_the_yaw_change() {
+        let flags = [
+            RelativeFlags::YAW,
+            RelativeFlags::PITCH,
+            RelativeFlags::ROTATE_VELOCITY,
+            RelativeFlags::VELOCITY_X,
+            RelativeFlags::VELOCITY_Y,
+            RelativeFlags::VELOCITY_Z,
+        ];
+        let look = Look {
+            yaw: 90.0,
+            pitch: 0.0,
+        };
+        let (.., velocity) = landing(&teleport(&flags, look, DVec3::ZERO));
+        assert!(
+            velocity.abs_diff_eq(DVec3::new(1.0, 0.0, 1.0), 1e-6),
+            "{velocity:?}"
+        );
+    }
 }

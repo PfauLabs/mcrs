@@ -93,8 +93,6 @@ fn outbound_latency_is_one_host_tick() {
         .write(OutboundPlayerPacket {
             target: PacketTarget::SinglePlayer(PlayerSession(0)),
             data: marker(0xDEAD),
-            session: PlayerSession(0),
-            epoch: 0,
         });
 
     app.update();
@@ -174,7 +172,6 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
                 id,
                 data: Bytes::new(),
                 trigger,
-                acknowledged_tick: 0,
                 arrival: Instant::now(),
             },
         );

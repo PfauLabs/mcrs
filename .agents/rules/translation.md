@@ -25,6 +25,33 @@ all hops share, live once.
 - **A lossy step reports its loss.** A function that maps a value and can degrade it counts the
   degradation through `Stacks` or returns it. A function that returns `()` after a lossy
   conversion hides the loss from the counters.
+- **A hop never takes from the client a value that the server sent.** The client can change its state
+  before it answers. When an up hop needs such a value, it gets it as a fact of the reader copy
+  (RFD 59, "Facts between the copies of a transform").
+- **A hop does not rebuild a value of the client.** The serverbound packets do not report each change
+  of the client: a client that rides sends no position. When a rule needs such a value, take it from
+  the packet of the client that has it, and hold the accept or the request until that packet.
+- **A hop does not judge an accept or a request.** The server decides about an old or a repeated id. A hop
+  that drops such a packet hides a check of the server. An exception needs a client that players use,
+  and the specification states it.
+- **A hop drops only what it already wrote.** The type of a packet does not show that the packet repeats
+  an earlier one. Compare the value, and pass a packet that says something new.
+- **An exchange of a legit client gives output.** The connection closes after
+  `MAX_SOURCES_WITHOUT_OUTPUT` packets with no output. When a rule merges two packets of the client into
+  one, no case of the rule drops both.
+- **A hop reads a packet by the layout of its own version.** It does not decode a native packet type:
+  that type changes with the next release, and the compiler does not find the difference.
+- **A held packet has a stated end.** Do not hold a packet when a fact and the kept state already give
+  the values that it needs: write it at once. When a hop holds a packet until a later packet comes, the
+  specification states these four cases:
+  - the later packet never comes;
+  - the later packet comes after other packets;
+  - a second packet to hold comes first;
+  - the game state ends first.
+
+  A held packet that another
+  one replaces adds 1 to `dropped`. A held packet that ends with the game state adds nothing.
+  For the packets between, the specification cites each server rule that the delay changes.
 - **A rewrite that changes nothing passes the frame.** Replace a field only when its bytes
   change, and return `Handled::edited`. It passes the frame when the editor made no edit.
   `Handled::Pass` means that the engine continues with the next step.

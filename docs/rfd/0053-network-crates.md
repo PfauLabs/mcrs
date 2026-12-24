@@ -151,8 +151,7 @@ Proposed:
   `connect`. `listen::start` takes the settings and a runtime `Handle`. It returns a handle with
   the bound addresses, the certificate hash, the receiver of `RawConnection` and the sender of
   the status frame. The caller owns the runtime. A `bevy` feature adds one `Component` derive, on
-  `ForwardedIdentity`. The play pings and `PingLimits` are in `mcrs_minecraft_move_validate`,
-  because they give the acknowledged tick that its move guard reads.
+  `ForwardedIdentity`. RFD 73 states when the server sends play pings.
 - `engine_packet_events`: `lib`, `received`, `dispatcher` and `table_counts`. `received` holds
   `Received`, `Trigger` and `Triggers`. `dispatcher` holds `PacketDispatcher`, `PlayTable` and
   `Malformed`.

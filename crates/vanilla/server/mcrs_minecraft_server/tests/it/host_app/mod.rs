@@ -1,5 +1,7 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
+use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
@@ -26,10 +28,12 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, SessionBundle, SessionConnection,
+    BridgeFrames, DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, OutboundQueue,
+    PendingConnections, SessionBundle, SessionConnection, run_pending_flush,
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
     DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
@@ -41,6 +45,7 @@ use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_registries::EnabledFeatures;
+use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
@@ -48,6 +53,7 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
@@ -60,6 +66,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_voxel::ColumnPos;
 
 pub fn add_assets(app: &mut App) {
     let roots = mcrs_minecraft_assets::packs::PackRoots {
@@ -103,6 +110,10 @@ pub fn make_host_app() -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.init_resource::<SessionAnchors>();
     app.add_schedule(Schedule::new(OutboundFlush));
+    app.register_required_components::<ServerSideConnection, OutboundQueue>();
+    app.init_resource::<BridgeTelemetry>();
+    app.init_resource::<BridgeFrames>();
+    app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);
     app.add_plugins(DimInputsPlugin);
@@ -162,6 +173,22 @@ pub fn world(app: &mut App, label: Entity) -> &mut World {
     sub_app(app, label).world_mut()
 }
 
+fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
+    let slot = world
+        .query::<&ColumnIndex>()
+        .single(world)
+        .ok()
+        .and_then(|index| index.get(&column))
+        .map(|slot| slot.entity);
+    slot.is_some_and(|entity| world.get::<SurfaceHeightmap>(entity).is_some())
+}
+
+pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
+    world(app, label)
+        .resource_mut::<ColumnStoreLink>()
+        .generate_through_world();
+}
+
 pub fn sub_apps(app: &mut App) -> Vec<&mut SubApp> {
     app.world_mut()
         .resource_mut::<DimCells>()
@@ -196,7 +223,7 @@ pub fn join(
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::Joining(label), 0),
+            SessionPlacement::new(Place::Joining(label)),
         ));
     let sent = app.world_mut().resource_mut::<DimInputs>().send_control(
         label,
@@ -267,6 +294,21 @@ impl PlayServer {
         materialise_sub_apps(&mut app, dimensions);
         let dim = label_of(&app, dimensions[0].0);
         Self { app, dim }
+    }
+
+    pub fn leave_missing_columns_unanswered(&mut self, dim: Entity) {
+        leave_missing_columns_unanswered(&mut self.app, dim);
+    }
+
+    pub fn land_stored_columns(&mut self, columns: impl IntoIterator<Item = ColumnPos>) {
+        for column in columns {
+            tick_until(
+                &mut self.app,
+                self.dim,
+                "the landing of a column",
+                |world| has_heightmaps(world, column),
+            );
+        }
     }
 
     pub fn connect(&mut self, anchor: Entity) -> (Entity, OutboundReceiver) {
@@ -371,7 +413,6 @@ impl PlayServer {
                     id: P::ID,
                     trigger,
                     data,
-                    acknowledged_tick: 0,
                     arrival,
                 },
             );
@@ -426,11 +467,13 @@ impl PlayServer {
 pub fn tick(app: &mut App) -> Vec<OutboundPlayerPacket> {
     app.update();
     mcrs_minecraft_engine_server::runner::between_ticks(app);
-    deliver_answers(app.world_mut(), Answers::All);
-    app.world_mut()
-        .resource_mut::<Messages<OutboundPlayerPacket>>()
-        .drain()
-        .collect()
+    let world = app.world_mut();
+    deliver_answers(world, Answers::All);
+    let mut messages = world.resource_mut::<Messages<OutboundPlayerPacket>>();
+    let sent: Vec<OutboundPlayerPacket> = messages.drain().collect();
+    messages.write_batch(sent.iter().cloned());
+    run_pending_flush(world);
+    sent
 }
 
 pub fn submit_to(app: &mut App, dim: Entity, message: ToDim) {
@@ -543,7 +586,7 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
                 username: arrival.name.into(),
                 properties: Vec::new(),
             },
-            SessionBundle::placed(session, SessionPlacement::new(place, 0)),
+            SessionBundle::placed(session, SessionPlacement::new(place)),
         ))
         .id();
     app.world_mut().spawn(HostAnchorRef(anchor));
@@ -598,8 +641,13 @@ pub fn own_body<P: Packet>(packet: &PacketPayload) -> Option<&[u8]> {
     (id.0 == P::ID).then_some(rest)
 }
 
-pub fn own_bodies<P: Packet>(packets: &[PacketPayload]) -> impl Iterator<Item = &[u8]> {
-    packets.iter().filter_map(own_body::<P>)
+pub fn own_decoded<'a, P: Packet + Decode<'a>>(
+    packets: &'a [PacketPayload],
+) -> impl Iterator<Item = P> {
+    packets
+        .iter()
+        .filter_map(own_body::<P>)
+        .map(|mut body| P::decode(&mut body).unwrap())
 }
 
 pub fn health_updates(packets: &[PacketPayload]) -> Vec<f32> {

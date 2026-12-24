@@ -21,6 +21,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_voxel::BlockPos;
 
+use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::DebugOverlay;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -41,6 +42,10 @@ use crate::spectator_blocks::SpectatorBlocks;
 use mcrs_minecraft_gui_screen::HidesHud;
 
 const CROSSHAIR: IVec2 = IVec2::splat(15);
+const CROSSHAIR_SPRITE: &str = "hud/crosshair";
+const INDICATOR_FULL_SPRITE: &str = "hud/crosshair_attack_indicator_full";
+const INDICATOR_BACKGROUND_SPRITE: &str = "hud/crosshair_attack_indicator_background";
+const INDICATOR_PROGRESS_SPRITE: &str = "hud/crosshair_attack_indicator_progress";
 
 const CHEST_BOAT_SUFFIX: &str = "_chest_boat";
 const CHEST_RAFT_SUFFIX: &str = "_chest_raft";
@@ -50,6 +55,14 @@ pub struct CrosshairPlugin;
 impl Plugin for CrosshairPlugin {
     fn build(&self, app: &mut App) {
         app.world_mut().spawn(CrosshairLayer);
+        app.world_mut()
+            .get_resource_or_init::<StitchRequests>()
+            .extend([
+                CROSSHAIR_SPRITE,
+                INDICATOR_FULL_SPRITE,
+                INDICATOR_BACKGROUND_SPRITE,
+                INDICATOR_PROGRESS_SPRITE,
+            ]);
         app.init_resource::<CrosshairAim>()
             .init_resource::<SpectatorBlocks>()
             .add_systems(
@@ -233,23 +246,19 @@ fn push_crosshair(size: GuiSize, indicator: Indicator, quads: &mut impl QuadSink
         (size.width - CROSSHAIR.x) >> 1,
         (size.height - CROSSHAIR.y) >> 1,
     );
-    quads.push(inverted_sprite(crosshair_at, CROSSHAIR, "hud/crosshair"));
+    quads.push(inverted_sprite(crosshair_at, CROSSHAIR, CROSSHAIR_SPRITE));
     let at = IVec2::new(
         (size.width >> 1) - INDICATOR_LEFT_OF_CENTRE,
         (size.height >> 1) + INDICATOR_BELOW_CENTRE,
     );
     match indicator {
         Indicator::Hidden => {}
-        Indicator::Full => quads.push(inverted_sprite(
-            at,
-            INDICATOR_FULL,
-            "hud/crosshair_attack_indicator_full",
-        )),
+        Indicator::Full => quads.push(inverted_sprite(at, INDICATOR_FULL, INDICATOR_FULL_SPRITE)),
         Indicator::Bar { progress } => {
             quads.push(inverted_sprite(
                 at,
                 INDICATOR_BAR,
-                "hud/crosshair_attack_indicator_background",
+                INDICATOR_BACKGROUND_SPRITE,
             ));
             if progress > 0 {
                 quads.push(GuiQuad::Clip {
@@ -258,7 +267,7 @@ fn push_crosshair(size: GuiSize, indicator: Indicator, quads: &mut impl QuadSink
                 quads.push(inverted_sprite(
                     at,
                     INDICATOR_BAR,
-                    "hud/crosshair_attack_indicator_progress",
+                    INDICATOR_PROGRESS_SPRITE,
                 ));
                 quads.push(GuiQuad::EndClip);
             }

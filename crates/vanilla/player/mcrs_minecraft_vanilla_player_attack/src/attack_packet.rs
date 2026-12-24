@@ -94,7 +94,7 @@ impl MotionItem<'_, '_> {
     ) -> bool {
         let blinded = self
             .effects
-            .is_some_and(|effects| effects.get(MobEffect::Blindness).is_some());
+            .is_some_and(|effects| effects.contains(MobEffect::Blindness));
         let bounds = Aabb::of_body(position, dimensions.width, dimensions.height);
         self.falls() && !blinded && !surroundings.hold(self.dimension.0, position, bounds)
     }
