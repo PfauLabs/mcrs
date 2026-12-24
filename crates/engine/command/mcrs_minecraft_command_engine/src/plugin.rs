@@ -4,13 +4,14 @@ use crate::command_queue::{
 };
 use crate::command_tree_packets::encode_trees;
 use crate::pass::{PassBuffers, commands_pending, run_commands};
-use bevy_app::{App, FixedPreUpdate, Plugin};
+use bevy_app::{App, AppExit, FixedPreUpdate, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, CommandTree, RunningCommand, SetGraph,
 };
 use mcrs_minecraft_command_effects::{
-    CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers,
+    ArgumentReader, CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers,
+    SourceHandlers,
 };
 use mcrs_minecraft_engine_channel::CommandHandoff;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -36,7 +37,7 @@ impl<S> Default for CommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for CommandPlugin<S> {
     fn build(&self, app: &mut App) {
-        app.insert_resource(CommandTreeBuilder::<S>::default());
+        app.init_resource::<CommandTreeBuilder<S>>();
         app.init_resource::<CommandLimits>();
     }
 
@@ -46,8 +47,11 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
         };
         let graph = match tree.freeze() {
             Ok(graph) => graph,
-            Err(error) => {
-                tracing::error!("the command tree does not freeze: {error}");
+            Err(errors) => {
+                for error in errors {
+                    tracing::error!("the command tree does not freeze: {error}");
+                }
+                app.world_mut().write_message(AppExit::error());
                 return;
             }
         };
@@ -65,7 +69,10 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
                     limits,
                 });
             }
-            Err(error) => tracing::error!("the command tree does not encode: {error:#}"),
+            Err(error) => {
+                tracing::error!("the command tree does not encode: {error:#}");
+                app.world_mut().write_message(AppExit::error());
+            }
         }
     }
 }
@@ -93,11 +100,13 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.insert_resource(self.limits);
         app.init_resource::<CommandHandlers>();
         app.init_resource::<ModifierHandlers>();
+        app.init_resource::<SourceHandlers>();
         app.init_resource::<RunningCommand>();
         app.init_resource::<CommandTargets>();
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
+        app.init_resource::<ArgumentReader<S>>();
         app.add_message::<CommandHandoff>();
         app.add_observer(queue_command_line)
             .add_observer(queue_signed_command_line)

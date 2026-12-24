@@ -155,9 +155,30 @@ pub fn player_tree<'a, A: WireArgument, H, L>(
     })
 }
 
-pub fn suggestion_reply(
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tooltip<'t> {
+    Key(&'static str),
+    Text(&'t Text),
+}
+
+impl From<&'static str> for Tooltip<'_> {
+    fn from(key: &'static str) -> Self {
+        Tooltip::Key(key)
+    }
+}
+
+impl From<Tooltip<'_>> for Text {
+    fn from(tooltip: Tooltip<'_>) -> Self {
+        match tooltip {
+            Tooltip::Key(key) => Text::translate(key, vec![]),
+            Tooltip::Text(text) => text.clone(),
+        }
+    }
+}
+
+pub fn suggestion_reply<'b, T: Copy + Into<Tooltip<'b>>>(
     text: &str,
-    list: &SuggestionList<'_, '_, &'static str>,
+    list: &SuggestionList<'_, '_, T>,
 ) -> SuggestionReply {
     let start = utf16_position(text, list.span.start);
     let end = utf16_position(text, list.span.end);
@@ -169,7 +190,7 @@ pub fn suggestion_reply(
             .take(MAX_SUGGESTIONS)
             .map(|(suggestion, tooltip)| SuggestionEntry {
                 text: suggestion.chars().collect(),
-                tooltip: tooltip.map(|&key| Text::translate(key, vec![])),
+                tooltip: tooltip.map(|&tooltip| Text::from(tooltip.into())),
             })
             .collect(),
     }

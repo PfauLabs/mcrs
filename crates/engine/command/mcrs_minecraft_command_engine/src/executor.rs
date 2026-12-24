@@ -1,14 +1,14 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{In, With};
-use bevy_ecs::system::{Query, ResMut, SystemId};
+use bevy_ecs::prelude::With;
+use bevy_ecs::system::{Query, ResMut};
 use bevy_ecs::world::World;
 use mcrs_command::{Executor, Failure};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandTargets, Handler, HandlerWorld, Invocation, Modified, ModifyResult,
-    PlayerMessage,
+    CommandFailure, CommandTargets, Handler, HandlerWorld, Invocation, Modified, PlayerMessage,
+    RunningCommand,
 };
 use mcrs_minecraft_command_effects::{
-    CommandHandlers, CommandOutbox, ModifierHandlers, Worlds, deliver_outbox,
+    CommandHandlers, CommandOutbox, Installed, ModifierHandlers, RunFn, Worlds, deliver_outbox,
 };
 use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
@@ -30,6 +30,7 @@ pub(crate) struct DimExecutor<'a> {
     pub(crate) here: Entity,
     pub(crate) output: PlayerSession,
     pub(crate) player_run: Option<PlayerRun>,
+    pub(crate) running: &'a mut RunningCommand,
     pub(crate) deferred: &'a mut Vec<Deferred>,
 }
 
@@ -84,15 +85,11 @@ impl DimExecutor<'_> {
 
     fn call<O: 'static>(
         &mut self,
-        invocation: Invocation,
-        pick: impl FnOnce(&World) -> Option<SystemId<In<Invocation>, O>>,
-    ) -> Option<O> {
-        let system = pick(self.world)?;
-        let result = self
-            .world
-            .run_system_with(system, invocation)
-            .inspect_err(|error| tracing::error!("a command handler did not run: {error}"))
-            .ok();
+        invocation: &Invocation,
+        pick: impl FnOnce(&World) -> Option<Installed<RunFn<O>>>,
+    ) -> Result<O, CommandFailure> {
+        let Installed { system, call } = pick(self.world).ok_or_else(CommandFailure::failed)?;
+        let result = call(self.world, system, self.running, invocation);
         settle(self.world);
         result
     }
@@ -154,11 +151,11 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         }
         let invocation = self.invocation(stage, source);
         let modifier = *modifier;
-        let modified: Option<ModifyResult> = self.call(invocation, |world| {
-            world.get_resource::<ModifierHandlers>()?.system(modifier)
+        let modified = self.call(&invocation, |world| {
+            world.get_resource::<ModifierHandlers>()?.get(modifier)
         });
         let mut outbox = self.world.get_resource_mut::<CommandOutbox>();
-        let result = match modified.unwrap_or_else(|| Err(CommandFailure::failed())) {
+        let result = match modified {
             Ok(Modified::None) => Ok(()),
             Ok(Modified::One(source)) => {
                 out.push(source);
@@ -190,10 +187,9 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         }
         let invocation = self.invocation(stage, source);
         let command = *command;
-        self.call(invocation, |world| {
-            world.get_resource::<CommandHandlers>()?.system(command)
+        self.call(&invocation, |world| {
+            world.get_resource::<CommandHandlers>()?.get(command)
         })
-        .ok_or_else(CommandFailure::failed)?
     }
 
     fn report(&mut self, failure: Failure<CommandFailure>) {

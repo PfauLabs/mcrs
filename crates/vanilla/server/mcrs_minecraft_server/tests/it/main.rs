@@ -41,6 +41,7 @@ mod command {
     mod effect_command;
     mod environment_attribute_command;
     mod hostile_commands;
+    mod plugin_commands;
     mod teleport_commands;
     mod time_commands;
 }

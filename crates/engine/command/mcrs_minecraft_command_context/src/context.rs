@@ -6,7 +6,7 @@ use crate::invocation::Invocation;
 use crate::running_command::RunningCommand;
 use bevy_ecs::prelude::Res;
 use bevy_ecs::system::{StaticSystemParam, SystemParam};
-use mcrs_command_graph::{ArgumentHandle, Contains};
+use mcrs_command_graph::{ArgumentHandle, Contains, Node, NodeId};
 use mcrs_command_reader::{Argument, Reader};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_engine_channel::SourceState;
@@ -84,17 +84,49 @@ impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
         let Some(span) = self.running.chain.span(call.stage, arg.node()) else {
             return Ok(None);
         };
-        let graph = self.tree.graph();
+        self.read(self.line(), span.start, call, arg.node())
+            .map(Some)
+    }
+
+    pub fn last_in_pass<'l, T>(
+        &self,
+        running: &'l RunningCommand,
+        call: &Invocation,
+        node: NodeId,
+    ) -> Result<Option<T::Value<'l>>, CommandFailure>
+    where
+        S::Argument: Contains<T>,
+        T: for<'a> Argument<Source<'a, SetLookup<'w, 's, S>>>,
+        S::Error: From<T::Error>,
+    {
+        let Some(span) = running.chain.last_in_pass(call.stage, node) else {
+            return Ok(None);
+        };
+        self.read(&running.line, span.start, call, node).map(Some)
+    }
+
+    fn read<'a, 'l, T>(
+        &'a self,
+        line: &'l str,
+        start: usize,
+        call: &Invocation,
+        node: NodeId,
+    ) -> Result<T::Value<'l>, CommandFailure>
+    where
+        S::Argument: Contains<T>,
+        T: Argument<Source<'a, SetLookup<'w, 's, S>>>,
+        S::Error: From<T::Error>,
+    {
         let source = self.source(&call.source)?;
-        let line = self.line();
-        let argument = graph.argument(arg).ok_or_else(CommandFailure::failed)?;
-        let mut reader = Reader::at(line, span.start);
-        match argument.parse(&mut reader, &source) {
-            Ok(value) => Ok(Some(value)),
-            Err(error) => Err(CommandFailure(mcrs_minecraft_command::error_message(
-                line,
-                &error.map_into::<S::Error>(),
-            ))),
-        }
+        let argument = self.tree.graph().node(node).and_then(Node::argument);
+        let argument: &T = argument
+            .and_then(Contains::get)
+            .ok_or_else(CommandFailure::failed)?;
+        argument
+            .parse(&mut Reader::at(line, start), &source)
+            .map_err(|error| {
+                let error = error.map_into::<S::Error>();
+                CommandFailure(mcrs_minecraft_command::error_message(line, &error))
+            })
     }
 }

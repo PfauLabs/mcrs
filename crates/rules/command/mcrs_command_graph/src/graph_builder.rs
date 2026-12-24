@@ -96,31 +96,82 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         self.nodes.get(id.index())
     }
 
-    pub fn check_lines(&self, reads_rest: impl Fn(&A) -> bool) -> Result<(), BuildError> {
-        for (index, node) in self.nodes.iter().enumerate() {
-            let id = NodeId(index as u32);
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn require(&mut self, node: NodeId, requirement: R) -> Result<(), BuildError> {
+        let entry = self.node_mut(node)?;
+        if entry.requirement == R::default() {
+            entry.requirement = requirement;
+        } else if entry.requirement != requirement {
+            let parent = entry.parent.unwrap_or(NodeId::ROOT);
+            return Err(BuildError::Conflict {
+                parent,
+                existing: node,
+            });
+        }
+        Ok(())
+    }
+
+    pub fn check_lines(&self, reads_rest: impl Fn(&A) -> bool) -> Vec<BuildError> {
+        let mut errors = Vec::new();
+        for (id, node) in self.entries() {
             match &node.kind {
                 NodeKind::Literal(name) if name.is_empty() || name.contains(' ') => {
-                    return Err(BuildError::InvalidLiteral(id));
+                    errors.push(BuildError::InvalidLiteral(id));
                 }
                 NodeKind::Argument { argument, .. }
                     if !node.children.is_empty() && reads_rest(argument) =>
                 {
-                    return Err(BuildError::ChildOfGreedy(id));
+                    errors.push(BuildError::ChildOfGreedy(id));
                 }
                 _ => {}
             }
-            let skipped = node.redirect.and_then(|target| {
-                self.path_up(target).find(|&above| {
-                    self.node(above).and_then(Node::argument).is_some()
-                        && !self.path_up(id).any(|own| own == above)
-                })
+            let above = node.redirect.into_iter().flat_map(|to| self.path_up(to));
+            let skipped = above.filter(|&above| {
+                self.node(above).and_then(Node::argument).is_some()
+                    && !self.path_up(id).any(|own| own == above)
             });
-            if let Some(argument) = skipped {
-                return Err(BuildError::SkippedArgument { node: id, argument });
+            errors
+                .extend(skipped.map(|argument| BuildError::SkippedArgument { node: id, argument }));
+        }
+        errors
+    }
+
+    pub fn check_redirects(&self) -> Vec<BuildError> {
+        self.entries()
+            .flat_map(|(id, node)| {
+                let line = self.check_redirect_line(id).err();
+                let siblings = self.has_redirect_sibling(node);
+                line.into_iter()
+                    .chain(siblings.then_some(BuildError::RedirectSibling(id)))
+            })
+            .collect()
+    }
+
+    fn check_redirect_line(&self, id: NodeId) -> Result<(), BuildError> {
+        let mut cursor = id;
+        for _ in 0..=self.nodes.len() {
+            let node = self.node(cursor).ok_or(BuildError::UnknownNode(cursor))?;
+            match node.redirect {
+                Some(target) => cursor = target,
+                None => return Ok(()),
             }
         }
-        Ok(())
+        Err(BuildError::RedirectCycle(id))
+    }
+
+    fn has_redirect_sibling(&self, node: &Node<A, R, H>) -> bool {
+        let arguments = || {
+            let children = node.children.iter().filter_map(|&child| self.node(child));
+            children.filter(|child| child.argument().is_some())
+        };
+        arguments().count() > 1 && arguments().any(|child| child.redirect.is_some())
+    }
+
+    fn entries(&self) -> impl Iterator<Item = (NodeId, &Node<A, R, H>)> {
+        (0..).map(NodeId).zip(&self.nodes)
     }
 
     pub fn check_reached(&self, argument: NodeId, node: NodeId) -> Result<(), BuildError> {
@@ -176,30 +227,8 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
 
     pub fn freeze(mut self, root_order: &[&str]) -> Result<Graph<A, R, H>, BuildError> {
         self.order_root(root_order)?;
-        for (index, node) in self.nodes.iter().enumerate() {
-            let id = NodeId(index as u32);
-            let mut hops = 0;
-            let mut cursor = node;
-            while let Some(target) = cursor.redirect {
-                hops += 1;
-                if hops > self.nodes.len() {
-                    return Err(BuildError::RedirectCycle(id));
-                }
-                cursor = self
-                    .nodes
-                    .get(target.index())
-                    .ok_or(BuildError::UnknownNode(target))?;
-            }
-            let arguments = || {
-                node.children.iter().filter_map(|child| {
-                    self.nodes
-                        .get(child.index())
-                        .filter(|child| matches!(child.kind, NodeKind::Argument { .. }))
-                })
-            };
-            if arguments().count() > 1 && arguments().any(|child| child.redirect.is_some()) {
-                return Err(BuildError::RedirectSibling(id));
-            }
+        if let Some(&error) = self.check_redirects().first() {
+            return Err(error);
         }
         Ok(Graph { nodes: self.nodes })
     }

@@ -1,4 +1,4 @@
-use crate::answer_suggestion::answer_suggestion;
+use crate::answer_suggestion::{SuggestionRun, answer_suggestion};
 use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
 use crate::command_queue::{CommandQueue, QueuedLine};
@@ -37,6 +37,8 @@ pub(crate) struct PassBuffers {
     lists: SourceLists<SourceState>,
     queue: CommandQueue,
     deferred: Vec<Deferred>,
+    running: RunningCommand,
+    suggestion: SuggestionRun,
     players: Option<QueryState<PlayerRow, With<Player>>>,
     dimension_entries: Vec<DimensionEntry>,
     player_entries: Vec<PlayerEntry>,
@@ -93,6 +95,7 @@ pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
             stages: &mut buffers.stages,
             lists: &mut buffers.lists,
             deferred: &mut buffers.deferred,
+            running: &mut buffers.running,
         };
         for handoff in handoffs {
             run.handoff::<S>(handoff);
@@ -104,13 +107,7 @@ pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
             }
         }
         for queued in buffers.queue.suggestions.drain(..) {
-            let answered = run
-                .world
-                .run_system_cached_with(answer_suggestion::<S>, &queued);
-            if let Err(error) = answered {
-                tracing::error!("a suggestion request was not answered: {error}");
-            }
-            settle(run.world);
+            answer_suggestion::<S>(run.world, queued, &mut buffers.suggestion);
         }
         if let Some(mut received) = world.get_resource_mut::<CommandQueue>() {
             received.spare.append(&mut buffers.queue.spare);
@@ -125,6 +122,7 @@ struct Run<'a> {
     stages: &'a mut Vec<Stage<Handler>>,
     lists: &'a mut SourceLists<SourceState>,
     deferred: &'a mut Vec<Deferred>,
+    running: &'a mut RunningCommand,
 }
 
 #[derive(Clone, Copy)]
@@ -140,24 +138,17 @@ impl Run<'_> {
         line: String,
         source: ParseSource,
     ) -> (String, Option<ParsedLine>) {
-        let chain = self
-            .world
-            .get_resource_mut::<RunningCommand>()
-            .map(|mut running| std::mem::take(&mut running.chain))
-            .unwrap_or_default();
         let mut input = LineToParse {
             player,
             line,
             source,
-            chain,
+            chain: std::mem::take(&mut self.running.chain),
         };
         let parsed = self
             .world
             .run_system_cached_with(parse_line::<S>, &mut input);
         let LineToParse { line, chain, .. } = input;
-        if let Some(mut running) = self.world.get_resource_mut::<RunningCommand>() {
-            running.chain = chain;
-        }
+        self.running.chain = chain;
         settle(self.world);
         match parsed {
             Ok(parsed) => (line, parsed),
@@ -241,14 +232,9 @@ impl Run<'_> {
         origin: SourceState,
         start: Resume<SourceState>,
     ) -> String {
-        let Some(mut running) = self.world.get_resource_mut::<RunningCommand>() else {
-            return line;
-        };
-        if running.line != line {
-            running.line = line;
-        }
+        self.running.line = line;
         self.stages.clear();
-        self.stages.extend_from_slice(running.chain.stages());
+        self.stages.extend_from_slice(self.running.chain.stages());
         self.deferred.clear();
         let first = start.stage;
         let spent = start.cost;
@@ -257,6 +243,7 @@ impl Run<'_> {
             here: self.here,
             output: run.output,
             player_run: run.player_run,
+            running: self.running,
             deferred: self.deferred,
         };
         let end = mcrs_command::resume(self.stages, start, self.limits, &mut executor, self.lists);
@@ -266,11 +253,7 @@ impl Run<'_> {
                 self.limits.sequence.max(1)
             );
         }
-        let line = self
-            .world
-            .get_resource_mut::<RunningCommand>()
-            .map(|mut running| std::mem::take(&mut running.line))
-            .unwrap_or_default();
+        let line = std::mem::take(&mut self.running.line);
         self.hand_off(run, &line, &origin, first, spent);
         line
     }
