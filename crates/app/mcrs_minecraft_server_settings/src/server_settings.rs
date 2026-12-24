@@ -99,6 +99,7 @@ pub struct ServerSettings {
     pub default_game_mode: Option<GameMode>,
     pub difficulty: Difficulty,
     pub mob_ai: bool,
+    pub noise_generation: bool,
     pub lan_announce: bool,
     pub compression_threshold: Option<i32>,
     pub accept_transfers: bool,
@@ -125,6 +126,7 @@ impl Default for ServerSettings {
             default_game_mode: None,
             difficulty: Difficulty::Easy,
             mob_ai: true,
+            noise_generation: true,
             lan_announce: true,
             compression_threshold: None,
             accept_transfers: false,
@@ -173,6 +175,7 @@ impl ServerSettings {
                 })
                 .unwrap_or(defaults.difficulty),
             mob_ai: reader.flag("MOB_AI", defaults.mob_ai),
+            noise_generation: reader.flag("NOISE_GENERATION", defaults.noise_generation),
             lan_announce: reader.flag("LAN_ANNOUNCE", defaults.lan_announce),
             compression_threshold: reader.read("COMPRESSION_THRESHOLD", "a whole number", |raw| {
                 raw.parse().ok()
@@ -308,6 +311,7 @@ mod tests {
             ("DEFAULT_GAMEMODE", " Survival "),
             ("DIFFICULTY", " Hard "),
             ("MOB_AI", "OFF"),
+            ("NOISE_GENERATION", " off "),
             ("LAN_ANNOUNCE", " No "),
             ("COMPRESSION_THRESHOLD", "-1"),
             ("ACCEPT_TRANSFERS", "Yes"),
@@ -337,6 +341,7 @@ mod tests {
                 default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,
                 mob_ai: false,
+                noise_generation: false,
                 lan_announce: false,
                 compression_threshold: Some(-1),
                 accept_transfers: true,

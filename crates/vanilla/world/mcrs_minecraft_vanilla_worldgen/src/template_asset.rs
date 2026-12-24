@@ -5,7 +5,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::template::{Template, TemplateFileError, decode_template};
 use thiserror::Error;
 
-pub struct WorldgenAssetsPlugin;
+pub(crate) struct WorldgenAssetsPlugin;
 
 impl Plugin for WorldgenAssetsPlugin {
     fn build(&self, app: &mut App) {
