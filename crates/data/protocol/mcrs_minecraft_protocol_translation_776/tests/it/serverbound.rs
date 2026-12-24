@@ -163,12 +163,14 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
         let id = VarInt::decode(&mut body).unwrap().0;
         if id == serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION {
             let teleport_id = VarInt::decode(&mut &*body).unwrap().0;
-            inbound.teleport(
-                teleport_id,
-                [0.0; 3],
-                Look::default(),
-                RelativeFlags::empty(),
+            let (mut answer, _) = rest[HEADER..].split_at(be(&rest[14..18]));
+            let answer_id = VarInt::decode(&mut answer).unwrap().0;
+            assert_eq!(
+                answer_id,
+                serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT
             );
+            let (position, look) = Decode::decode(&mut answer).unwrap();
+            inbound.teleport(teleport_id, position, look, RelativeFlags::empty());
         }
         let out = inbound.send(id, body).unwrap();
         seen += 1;
