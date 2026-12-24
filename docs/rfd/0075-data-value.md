@@ -82,6 +82,11 @@ The owner of the repository accepted these rules.
 A type that is not recursive on `DataValueRef` holds its subtree again at each level. The cost is
 the depth times the size of the value. An item inside the text of an item is such a type.
 
+One difference from REG-ENTRY-003 is known. The capture reads each value of the file, also the value
+of a field that the schema does not name. A number out of the range of `f64`, such as `1e400`, fails
+the file there. A string with an invalid surrogate escape, such as `"\ud800"`, also fails the file.
+The JSON parser reports these errors before the value reaches the capture.
+
 These are the medians of a release build on a loaded machine. The text has nested hover events in
 NBT, and a string of 1 KB is at the bottom. The last row bakes the registries of the shipped data
 pack.
