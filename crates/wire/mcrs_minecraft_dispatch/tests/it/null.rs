@@ -33,13 +33,12 @@ enum Variant {
     },
 }
 
-fn decode(json: &str) -> Option<File> {
-    let buffered: Buffered = serde_json::from_str(json).expect("the row is JSON");
-    File::deserialize(BufferedDeserializer::<Error>::text(buffered)).ok()
-}
-
 #[test]
 fn a_null_in_a_field_of_a_struct_reads_as_an_absent_field() {
+    let decode = |json: &str| {
+        let buffered: Buffered = serde_json::from_str(json).expect("the row is JSON");
+        File::deserialize(BufferedDeserializer::<Error>::text(buffered)).ok()
+    };
     let cases = [
         (r#"{"required":1,"flag":null}"#, Some(r#"{"required":1}"#)),
         (r#"{"required":1,"list":null}"#, Some(r#"{"required":1}"#)),
