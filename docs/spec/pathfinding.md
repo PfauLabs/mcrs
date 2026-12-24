@@ -707,8 +707,9 @@ speed modifier and optionally a search length. The target is a block position or
 for a block makes a request for a point, and an order for an entity makes a request for an entity
 (PATH-REQ-001). A mob has at most one order:
 
-- A new order replaces the order of the mob, also the order of another orderer. The last order of a tick
-  holds.
+- A new order replaces the order of the mob, also the order of another orderer. Only the last order or stop
+  of a tick acts. The others leave no trace: they start no request, no window and no pause, and they do
+  not drop the path. Each orderer reads the last order and its progress at once.
 - An order with the target, the reach range and the search length of the order that holds changes only
   the speed modifier. It makes no request.
 - Each orderer can stop the mob. This clears the order and the path.
@@ -760,9 +761,10 @@ cannot update a path (PATH-REQ-001, step 2). It also waits while the node budget
 permit its search (PATH-ORD-006). The mob keeps its current path while the request waits, but not
 after PATH-ORD-008. PATH-DEV-011 records the difference from the reference.
 
-A recompute that waits for the 20 ticks of PATH-RCP-002, step 1, is not a request that waits. In these ticks
-the order does each step of PATH-ORD-004 and PATH-ORD-007 as if no block had changed. A new request of
-PATH-ORD-004 takes the place of the recompute.
+A recompute that waits for the 20 ticks of PATH-RCP-002, step 1, is not a request that waits. It begins to
+wait for a search (PATH-ORD-006) in the first tick in which it can run. Before that tick, the order does
+each step of PATH-ORD-004 and PATH-ORD-007 as if no block had changed. A new request of PATH-ORD-004 takes
+the place of the recompute.
 
 Step 3 of PATH-REQ-001 gives the current path to a new order only when that path is a reached path and
 its reach range is at most the reach range of the order. Else the order searches. Thus an order with a
@@ -834,16 +836,17 @@ Then the order drops the path in that AI step and makes a request, with no pause
 while the request waits, because the old next node can be behind a wall or a drop. A mob in the air
 is checked when it lands.
 
-**PATH-ORD-009** (`design`, semantic, confidence: medium). The orders of one tick have three phases:
+**PATH-ORD-009** (`design`, semantic, confidence: medium). The orders of one tick have four phases:
 
 1. The minds of the mobs evaluate (`entity-ai-timing.md`, AIT-CDN-001) and give their orders.
 2. The other systems that order or stop a mob in the tick do it. An order of this phase replaces the order
    of a mind of the same tick.
-3. Each mob with a navigation follows its path, or searches when its order needs a path.
+3. The systems that must have the last word do it, for example a system that stops the mobs of other plugins.
+4. Each mob with a navigation follows its path, or searches when its order needs a path.
 
-Thus an order of phase 1 or 2 moves the mob in the same tick, when its search gets its place in the budget
+Thus an order of the phases 1 to 3 moves the mob in the same tick, when its search gets its place in the budget
 (PATH-ORD-006). No phase runs while the
-ticks are frozen. The order of two systems of phase 2 is the choice of their plugins.
+ticks are frozen. The order of two systems of one phase is the choice of their plugins.
 
 **PATH-ORD-010** (`design`, semantic, confidence: medium). A mob has at most one mind. The mind evaluates
 the goals of the mob and gives its orders. The choice of the mind has these rules:
@@ -855,10 +858,12 @@ the goals of the mob and gives its orders. The choice of the mind has these rule
 
 A mob gets a navigation with its mind. An explicit choice of no mind also leaves the mob with a
 navigation, so another orderer can drive it. A plugin can also give a navigation to a mob with no mind.
-A mob with no navigation has no guidance and does not walk by itself.
+A mob with no navigation has no guidance and does not walk by itself. A mob that loses its navigation loses its
+input, its jump and its look at once, and its mind does not evaluate. A mob with `NoAI` true does not evaluate
+a mind, search or walk, also when a plugin gives it a mind or an order. Its order stays "running".
 
-A change of the mind keeps the order, the path and the progress, because they belong to the mob. A new
-orderer that does not want the old order stops the mob.
+A change of the mind keeps the order, the path and the progress, because they belong to the mob. The mob no
+longer looks around for the old mind. A new orderer that does not want the old order stops the mob.
 
 ## 6. The path follower
 
