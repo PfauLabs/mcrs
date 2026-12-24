@@ -1,7 +1,7 @@
 # RFD 77: Projectiles
 
 - Authors: dsudomoin
-- State: discussion
+- State: prediscussion
 - Labels: engine, entity, library
 
 This RFD proposes how a projectile flies, hits and tells who hit what. Read it before you add a thrown
@@ -45,11 +45,18 @@ the tick at the first block, and then it tests the rows of the body grid along t
 covers the whole move, so no speed skips a body. A serial system sorts the hits by the key of the
 projectile and triggers the events.
 
-**The hit has a check event and a hit event**, the shape that `RequestCheck` of the inventory has. An
-observer claims the check, and the vanilla effect acts on an open hit only. The projectile stops at each
-hit. The one who acts on the hit removes it or calls `resume` with the velocity to fly on with. The
+**The hit has a check, a claim and a report**, as RFD 76 proposes for each action that a plugin can stop or take
+over. An observer of the check can only deny, and one denial wins in each order of the plugins. The projectile
+then flies on through that body in the same tick, so a team mate in the line of fire costs a shot nothing. The first
+observer that claims acts in place of the vanilla effect, which acts on an open hit only. A hit on a block has no
+check: a projectile that ignores a wall has no next point to go to. The projectile stops at each hit that
+nobody denied. The one who acts on the hit removes it or calls `resume` with the velocity to fly on with. The
 projectile remembers each body that it struck, not only the last one: two mobs that touch would take turns
 otherwise.
+
+**The flight is a plugin of its own.** `ProjectilePlugin` is a host plugin that adds a private half to each
+dimension world. It is a member of the server group beside the vanilla arrow, so a server without the vanilla
+arrow keeps the flight.
 
 **`Body::step` and `Orientation::step` become public.** Two crates now move bodies, each with its own
 entities. A `BodyRequest` for each projectile and tick is the other option. It copies each step through
@@ -61,6 +68,8 @@ one serial queue.
   and no rows of other bodies for an entity that is not living.
 - **A hit as a message.** A reader in a later set cannot stop the vanilla effect without an order between
   two plugins.
+- **A claim that also refuses.** A plugin that protects a team mate would race with the plugin that owns the shot, and
+  it would have to decide what a foreign projectile does next.
 - **An engine that removes the projectile after each hit.** The bounce of a rejected arrow
   (PRJ-ENT-005) and an arrow in a block need the entity.
 
