@@ -1,4 +1,5 @@
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block::block_schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -29,7 +30,7 @@ const RANGE_MAX: u8 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedBlockPredicate {
-    states: Option<FixedBitSet>,
+    states: Option<StateMask>,
     nbt: Option<NbtCompound>,
     components: ComponentTest,
 }
@@ -119,7 +120,7 @@ impl BakedBlockPredicate {
                         .filter(|&id| state.is_none_or(|state| passes(state, block, id)));
                     bits.extend(passing.map(mcrs_voxel::BlockStateId::index));
                 }
-                Some(bits)
+                Some(StateMask::from(bits))
             }
         };
         Ok(BakedBlockPredicate {

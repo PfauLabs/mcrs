@@ -1,4 +1,5 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
@@ -6,7 +7,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, transform};
 use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, IglooTemplate, ShipwreckPiece};
 use mcrs_minecraft_worldgen_template_place::{

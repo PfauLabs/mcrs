@@ -337,11 +337,12 @@ mod tests {
     use crate::decorator::NoMoss;
     use crate::tree_tables::{LeafDistances, TreePalette};
     use crate::trunk::TreeStates;
+    use mcrs_minecraft_block::StateMask;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_codec::Bounded;
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::StateMask;
+
     use mcrs_minecraft_worldgen_feature::placer::mask_of;
     use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, WorldStates};
     use mcrs_minecraft_worldgen_feature::tree::TreeDecorator;

@@ -1,3 +1,4 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_registries::{Named, Ref};
 use rustc_hash::FxHashMap as HashMap;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_feature::compile::{
     FeatureCompileError, StateQuery, compile_predicate,
 };
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::tree::{
     RootPlacer as ProtoRootPlacer, TreeConfig, TreeDecorator as ProtoDecorator,
     TrunkPlacer as ProtoTrunk,

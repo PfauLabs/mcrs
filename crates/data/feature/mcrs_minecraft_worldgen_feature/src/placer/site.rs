@@ -1,3 +1,4 @@
+use mcrs_minecraft_block::StateMask;
 use std::ops::Range;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
@@ -8,9 +9,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::PendingTick;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use super::{
-    DeniedAccesses, GenerationKinds, Reach, StateMask, WorldGenVolume, WorldStates, column_height,
-};
+use super::{DeniedAccesses, GenerationKinds, Reach, WorldGenVolume, WorldStates, column_height};
 
 pub struct Site<'a, W, R = WorldgenRandom> {
     pub volume: &'a mut W,

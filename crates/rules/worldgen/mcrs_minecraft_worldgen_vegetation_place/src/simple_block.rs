@@ -1,10 +1,11 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use std::sync::Arc;
@@ -372,7 +373,7 @@ mod carpet_tests {
     use super::*;
     use mcrs_minecraft_block::side_height::SideHeight;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_feature::placer::StateMask;
+
     use mcrs_minecraft_worldgen_feature::placer::{
         BoxRegion, DeniedAccesses, WorldStates, mask_of,
     };
