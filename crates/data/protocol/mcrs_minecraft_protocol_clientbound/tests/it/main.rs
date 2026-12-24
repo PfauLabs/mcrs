@@ -19,6 +19,7 @@ mod session {
     mod join_packets;
     mod serverbound_game_packets;
     mod text;
+    mod value_forms;
 }
 mod world {
     mod block_entity_wire;

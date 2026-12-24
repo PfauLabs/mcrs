@@ -6,7 +6,7 @@ use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
-use mcrs_minecraft_dispatch::{Buffered, BufferedFields, buffered, dispatch};
+use mcrs_minecraft_dispatch::{Buffered, BufferedFields, MapFormDeserializer, buffered, dispatch};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -17,7 +17,7 @@ use mcrs_minecraft_text::field_name;
 type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<ItemValue<M>>;
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
 use serde::de::value::StrDeserializer;
-use serde::de::{Error as _, MapAccess, Visitor, value};
+use serde::de::{Error as _, MapAccess, Visitor};
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -222,7 +222,7 @@ impl Serialize for OptionEntry<Named> {
 
 impl<'de> Deserialize<'de> for OptionEntry<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct EntryVisitor;
+        struct EntryVisitor(bool);
 
         impl<'de> Visitor<'de> for EntryVisitor {
             type Value = OptionEntry<Named>;
@@ -240,11 +240,12 @@ impl<'de> Deserialize<'de> for OptionEntry<Named> {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<OptionEntry<Named>, A::Error> {
-                OptionEntry::deserialize(value::MapAccessDeserializer::new(map))
+                OptionEntry::deserialize(MapFormDeserializer::new(map, self.0))
             }
         }
 
-        d.deserialize_any(EntryVisitor)
+        let human_readable = d.is_human_readable();
+        d.deserialize_any(EntryVisitor(human_readable))
     }
 }
 

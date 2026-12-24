@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_dispatch::{BufferedValue, BufferedView};
+use mcrs_minecraft_dispatch::{BufferedValue, BufferedView, buffered};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 
@@ -547,8 +547,8 @@ struct FoodPredicate {
     saturation: MinMaxBounds<f64>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
+#[buffered(untagged)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum AdvancementPredicate {
     Done(bool),
     Criteria(BTreeMap<String, bool>),

@@ -81,6 +81,7 @@ mcrs_minecraft_registry_catalog.workspace = true
 mcrs_test_alloc.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_predicate.workspace = true
 
 [[bench]]
 name = "frame"

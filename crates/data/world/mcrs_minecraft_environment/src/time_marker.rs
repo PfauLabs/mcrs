@@ -1,6 +1,6 @@
 use std::fmt;
 
-use serde::de::value::MapAccessDeserializer;
+use mcrs_minecraft_dispatch::MapFormDeserializer;
 use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -34,7 +34,7 @@ impl From<FullTimeMarker> for TimeMarker {
 
 impl<'de> Deserialize<'de> for TimeMarker {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct MarkerVisitor;
+        struct MarkerVisitor(bool);
 
         impl<'de> Visitor<'de> for MarkerVisitor {
             type Value = TimeMarker;
@@ -59,11 +59,13 @@ impl<'de> Deserialize<'de> for TimeMarker {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<TimeMarker, A::Error> {
-                FullTimeMarker::deserialize(MapAccessDeserializer::new(map)).map(TimeMarker::from)
+                FullTimeMarker::deserialize(MapFormDeserializer::new(map, self.0))
+                    .map(TimeMarker::from)
             }
         }
 
-        d.deserialize_any(MarkerVisitor)
+        let human_readable = d.is_human_readable();
+        d.deserialize_any(MarkerVisitor(human_readable))
     }
 }
 

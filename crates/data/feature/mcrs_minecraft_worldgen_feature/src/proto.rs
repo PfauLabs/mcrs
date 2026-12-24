@@ -1,5 +1,5 @@
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer, dispatch};
 use mcrs_minecraft_registries::{KeySet, Named};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::fmt;
@@ -50,7 +50,7 @@ impl PlacedFeatureSet {
 
 impl<'de> Deserialize<'de> for PlacedFeatureSet {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SetVisitor;
+        struct SetVisitor(bool);
 
         impl<'de> Visitor<'de> for SetVisitor {
             type Value = PlacedFeatureSet;
@@ -68,7 +68,7 @@ impl<'de> Deserialize<'de> for PlacedFeatureSet {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                Holder::deserialize(value::MapAccessDeserializer::new(map))
+                Holder::deserialize(MapFormDeserializer::new(map, self.0))
                     .map(|only| PlacedFeatureSet::List(vec![only]))
             }
 
@@ -76,11 +76,12 @@ impl<'de> Deserialize<'de> for PlacedFeatureSet {
                 self,
                 seq: A,
             ) -> Result<Self::Value, A::Error> {
-                Vec::deserialize(value::SeqAccessDeserializer::new(seq)).map(PlacedFeatureSet::List)
+                Vec::deserialize(SeqFormDeserializer::new(seq, self.0)).map(PlacedFeatureSet::List)
             }
         }
 
-        deserializer.deserialize_any(SetVisitor)
+        let human_readable = deserializer.is_human_readable();
+        deserializer.deserialize_any(SetVisitor(human_readable))
     }
 }
 

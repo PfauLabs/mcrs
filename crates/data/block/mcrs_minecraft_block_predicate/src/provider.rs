@@ -5,13 +5,13 @@ use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_dispatch::dispatch;
-use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer};
+use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer, MapFormDeserializer};
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceKey, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{IntProvider, Weighted};
 use serde::de::Error as _;
-use serde::de::{MapAccess, Visitor, value};
+use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::block_state::{BlockState, StatedBlockState, of_a_known_block, serialize_stated};
@@ -85,7 +85,10 @@ impl<V: RegistryValue> From<ResourceKey<'static, V::Registry>> for Holder<V> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Holder<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct HolderVisitor<T>(PhantomData<T>);
+        struct HolderVisitor<T> {
+            human_readable: bool,
+            entry: PhantomData<T>,
+        }
 
         impl<'de, T: Deserialize<'de>> Visitor<'de> for HolderVisitor<T> {
             type Value = Holder<T>;
@@ -99,12 +102,16 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Holder<T> {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(value::MapAccessDeserializer::new(map))
+                T::deserialize(MapFormDeserializer::new(map, self.human_readable))
                     .map(|entry| Holder::Inline(Box::new(entry)))
             }
         }
 
-        deserializer.deserialize_any(HolderVisitor(PhantomData))
+        let human_readable = deserializer.is_human_readable();
+        deserializer.deserialize_any(HolderVisitor {
+            human_readable,
+            entry: PhantomData,
+        })
     }
 }
 

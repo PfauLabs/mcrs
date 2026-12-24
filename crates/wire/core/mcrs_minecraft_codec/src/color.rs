@@ -1,5 +1,6 @@
+use mcrs_minecraft_dispatch::SeqFormDeserializer;
 use mcrs_minecraft_wire::Hex;
-use serde::de::{self, Error as _, SeqAccess, Visitor, value};
+use serde::de::{self, Error as _, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 
@@ -48,7 +49,7 @@ macro_rules! color_int {
 
                     fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<$name, A::Error> {
                         let channels: Vec<f32> =
-                            Vec::deserialize(value::SeqAccessDeserializer::new(seq))?;
+                            Vec::deserialize(SeqFormDeserializer::new(seq, self.0))?;
                         let channels: [f32; $channels] = channels.try_into().map_err(|c: Vec<f32>| {
                             A::Error::custom(format_args!(
                                 "expected {} color channels, got {}",
@@ -92,7 +93,7 @@ impl Serialize for HexRgb {
 
 impl<'de> Deserialize<'de> for HexRgb {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct HexVisitor;
+        struct HexVisitor(bool);
 
         impl<'de> Visitor<'de> for HexVisitor {
             type Value = HexRgb;
@@ -119,11 +120,12 @@ impl<'de> Deserialize<'de> for HexRgb {
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<HexRgb, A::Error> {
-                let [r, g, b] = <[f32; 3]>::deserialize(value::SeqAccessDeserializer::new(seq))?;
+                let [r, g, b] = <[f32; 3]>::deserialize(SeqFormDeserializer::new(seq, self.0))?;
                 Ok(HexRgb::of(argb_from_floats(1.0, r, g, b)))
             }
         }
 
-        deserializer.deserialize_any(HexVisitor)
+        let human_readable = deserializer.is_human_readable();
+        deserializer.deserialize_any(HexVisitor(human_readable))
     }
 }

@@ -3,7 +3,8 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_codec::{Number, int_value};
-use serde::de::{Error as _, MapAccess, Visitor, value};
+use mcrs_minecraft_dispatch::MapFormDeserializer;
+use serde::de::{Error as _, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -139,7 +140,7 @@ impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
                 let Range::<T> { min, max } =
-                    Range::deserialize(value::MapAccessDeserializer::new(map))?;
+                    Range::deserialize(MapFormDeserializer::new(map, self.1))?;
                 if let (Some(lo), Some(hi)) = (min, max)
                     && lo.compare(hi) == Ordering::Greater
                 {

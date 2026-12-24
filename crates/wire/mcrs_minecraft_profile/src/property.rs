@@ -1,10 +1,11 @@
 use std::fmt;
 use std::io::Write;
 
-use serde::de::{Error as _, MapAccess, SeqAccess, Visitor, value};
+use serde::de::{Error as _, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_codec::BoundedString;
+use mcrs_minecraft_dispatch::SeqFormDeserializer;
 use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::{MAX_PROPERTIES, ProfileError};
@@ -65,7 +66,7 @@ pub fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>>
 }
 
 pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property>, D::Error> {
-    struct PropertiesVisitor;
+    struct PropertiesVisitor(bool);
 
     impl<'de> Visitor<'de> for PropertiesVisitor {
         type Value = Vec<Property>;
@@ -75,7 +76,7 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
         }
 
         fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-            let properties = Vec::<Property>::deserialize(value::SeqAccessDeserializer::new(seq))?;
+            let properties = Vec::<Property>::deserialize(SeqFormDeserializer::new(seq, self.0))?;
             check_properties(&properties).map_err(A::Error::custom)?;
             Ok(grouped_by_name(properties))
         }
@@ -105,7 +106,8 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
         }
     }
 
-    d.deserialize_any(PropertiesVisitor)
+    let human_readable = d.is_human_readable();
+    d.deserialize_any(PropertiesVisitor(human_readable))
 }
 
 impl<S: Encode> Encode for Property<S> {

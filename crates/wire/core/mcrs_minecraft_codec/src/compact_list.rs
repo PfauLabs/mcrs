@@ -1,9 +1,12 @@
 use std::fmt;
 use std::io::Write;
 
+use mcrs_minecraft_dispatch::{
+    Buffered, BufferedDeserializer, MapFormDeserializer, SeqFormDeserializer,
+};
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, FromWire, Result, WireNames};
-use serde::de::{MapAccess, SeqAccess, Visitor, value};
+use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,7 +41,20 @@ impl<T: Serialize> Serialize for CompactList<T> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for CompactList<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ListVisitor<T>(std::marker::PhantomData<fn() -> T>);
+        struct ListVisitor<T> {
+            human_readable: bool,
+            element: std::marker::PhantomData<fn() -> T>,
+        }
+
+        impl<'de, T: Deserialize<'de>> ListVisitor<T> {
+            fn one<D: Deserializer<'de>>(deserializer: D) -> Result<CompactList<T>, D::Error> {
+                T::deserialize(deserializer).map(|value| CompactList(vec![value]))
+            }
+
+            fn scalar<E: de::Error>(self, value: Buffered) -> Result<CompactList<T>, E> {
+                Self::one(BufferedDeserializer::new(value, self.human_readable))
+            }
+        }
 
         impl<'de, T: Deserialize<'de>> Visitor<'de> for ListVisitor<T> {
             type Value = CompactList<T>;
@@ -48,35 +64,40 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for CompactList<T> {
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-                Vec::deserialize(value::SeqAccessDeserializer::new(seq)).map(CompactList)
+                Vec::deserialize(SeqFormDeserializer::new(seq, self.human_readable))
+                    .map(CompactList)
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(value::MapAccessDeserializer::new(map)).map(|v| CompactList(vec![v]))
+                Self::one(MapFormDeserializer::new(map, self.human_readable))
             }
 
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                T::deserialize(value::StrDeserializer::new(v)).map(|v| CompactList(vec![v]))
+                self.scalar(Buffered::Str(v.to_owned()))
             }
 
             fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
-                T::deserialize(value::BoolDeserializer::new(v)).map(|v| CompactList(vec![v]))
+                self.scalar(Buffered::Bool(v))
             }
 
             fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                T::deserialize(value::I64Deserializer::new(v)).map(|v| CompactList(vec![v]))
+                self.scalar(Buffered::I64(v))
             }
 
             fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                T::deserialize(value::U64Deserializer::new(v)).map(|v| CompactList(vec![v]))
+                self.scalar(Buffered::U64(v))
             }
 
             fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                T::deserialize(value::F64Deserializer::new(v)).map(|v| CompactList(vec![v]))
+                self.scalar(Buffered::F64(v))
             }
         }
 
-        d.deserialize_any(ListVisitor(std::marker::PhantomData))
+        let human_readable = d.is_human_readable();
+        d.deserialize_any(ListVisitor {
+            human_readable,
+            element: std::marker::PhantomData,
+        })
     }
 }
 

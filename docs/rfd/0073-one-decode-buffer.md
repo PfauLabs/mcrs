@@ -41,6 +41,9 @@ so it could not use `Buffered`.
 6. **A type that serde would buffer itself uses the `buffered` attribute.** The rule covers an
    untagged enum, an internally tagged enum and a struct with a flattened field. The buffer of serde
    keeps a `null` entry, so the decoder reads `Buffered` and decodes the chosen form from it.
+7. **An adapter of a value of several forms keeps the form of its source.** The form is JSON or
+   NBT. The adapter gives a map or a sequence to `MapFormDeserializer` or `SeqFormDeserializer`,
+   and a scalar to `BufferedDeserializer`. The deserializers of serde always report JSON.
 
 ## Rejected options
 

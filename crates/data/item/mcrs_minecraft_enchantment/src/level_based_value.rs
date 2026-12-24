@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_dispatch::{MapFormDeserializer, dispatch};
 use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
 use std::fmt;
 
@@ -80,7 +80,7 @@ pub enum DispatchedLevelBasedValue {
 
 impl<'de> Deserialize<'de> for LevelBasedValue {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct V;
+        struct V(bool);
 
         impl<'de> Visitor<'de> for V {
             type Value = LevelBasedValue;
@@ -102,14 +102,15 @@ impl<'de> Deserialize<'de> for LevelBasedValue {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<LevelBasedValue, A::Error> {
-                <DispatchedLevelBasedValue as Deserialize>::deserialize(
-                    de::value::MapAccessDeserializer::new(map),
-                )
+                <DispatchedLevelBasedValue as Deserialize>::deserialize(MapFormDeserializer::new(
+                    map, self.0,
+                ))
                 .map(LevelBasedValue::Dispatched)
             }
         }
 
-        d.deserialize_any(V)
+        let human_readable = d.is_human_readable();
+        d.deserialize_any(V(human_readable))
     }
 }
 

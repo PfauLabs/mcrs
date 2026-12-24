@@ -6,6 +6,7 @@ mod buffered_fields;
 mod buffered_view;
 mod chosen;
 mod dispatch_error;
+mod form_deserializer;
 mod read;
 mod tagging;
 
@@ -13,6 +14,7 @@ pub use buffered::Buffered;
 pub use buffered_deserializer::BufferedDeserializer;
 pub use buffered_fields::BufferedFields;
 pub use buffered_view::{BufferedValue, BufferedView};
+pub use form_deserializer::{MapFormDeserializer, SeqFormDeserializer};
 pub use mcrs_minecraft_dispatch_derive::{buffered, dispatch};
 
 #[doc(hidden)]

@@ -1,10 +1,9 @@
 use mcrs_minecraft_core::{HeightmapName, Mirror, Rotation, mirror, rotation};
-use mcrs_minecraft_dispatch::dispatch;
+use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer, dispatch};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_flag, nbt_int_array};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
-use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -139,7 +138,7 @@ impl Serialize for SavedProcessors {
 
 impl<'de> Deserialize<'de> for SavedProcessors {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Processors;
+        struct Processors(bool);
         impl<'de> serde::de::Visitor<'de> for Processors {
             type Value = SavedProcessors;
 
@@ -156,7 +155,7 @@ impl<'de> Deserialize<'de> for SavedProcessors {
                 seq: A,
             ) -> Result<SavedProcessors, A::Error> {
                 let processors: Vec<NbtCompound> =
-                    Deserialize::deserialize(SeqAccessDeserializer::new(seq))?;
+                    Deserialize::deserialize(SeqFormDeserializer::new(seq, self.0))?;
                 Ok(SavedProcessors::Inline(processors))
             }
 
@@ -165,11 +164,12 @@ impl<'de> Deserialize<'de> for SavedProcessors {
                 map: A,
             ) -> Result<SavedProcessors, A::Error> {
                 let wrapped: WrappedProcessors<Vec<NbtCompound>> =
-                    Deserialize::deserialize(MapAccessDeserializer::new(map))?;
+                    Deserialize::deserialize(MapFormDeserializer::new(map, self.0))?;
                 Ok(SavedProcessors::Inline(wrapped.processors))
             }
         }
-        deserializer.deserialize_any(Processors)
+        let human_readable = deserializer.is_human_readable();
+        deserializer.deserialize_any(Processors(human_readable))
     }
 }
 

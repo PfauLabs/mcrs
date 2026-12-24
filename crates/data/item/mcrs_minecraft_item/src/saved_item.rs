@@ -1,6 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, is_default};
+use mcrs_minecraft_dispatch::MapFormDeserializer;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::is_air;
@@ -294,7 +295,7 @@ impl NameLookup for ScratchNames {
 
 impl<'de> Deserialize<'de> for SavedItem {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SavedItemVisitor;
+        struct SavedItemVisitor(bool);
 
         impl<'de> Visitor<'de> for SavedItemVisitor {
             type Value = SavedItem;
@@ -309,12 +310,13 @@ impl<'de> Deserialize<'de> for SavedItem {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<SavedItem, A::Error> {
-                SavedItemRepr::deserialize(value::MapAccessDeserializer::new(map))?
+                SavedItemRepr::deserialize(MapFormDeserializer::new(map, self.0))?
                     .item()
                     .map_err(A::Error::custom)
             }
         }
 
-        deserializer.deserialize_any(SavedItemVisitor)
+        let human_readable = deserializer.is_human_readable();
+        deserializer.deserialize_any(SavedItemVisitor(human_readable))
     }
 }

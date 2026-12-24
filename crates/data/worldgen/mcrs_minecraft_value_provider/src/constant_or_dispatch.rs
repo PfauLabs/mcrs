@@ -1,5 +1,5 @@
-use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer};
-use serde::de::{self, MapAccess, Visitor, value};
+use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer, MapFormDeserializer};
+use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use std::fmt;
 use std::marker::PhantomData;
@@ -26,6 +26,13 @@ impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatch<V, D> {
             shape: PhantomData<(V, D)>,
         }
 
+        impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatchVisitor<V, D> {
+            fn bare<E: de::Error>(self, value: Buffered) -> Result<ConstantOrDispatch<V, D>, E> {
+                V::deserialize(BufferedDeserializer::new(value, self.human_readable))
+                    .map(ConstantOrDispatch::Bare)
+            }
+        }
+
         impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> Visitor<'de>
             for ConstantOrDispatchVisitor<V, D>
         {
@@ -36,23 +43,24 @@ impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatch<V, D> {
             }
 
             fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                V::deserialize(value::I64Deserializer::new(v)).map(ConstantOrDispatch::Bare)
+                self.bare(Buffered::I64(v))
             }
 
             fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                V::deserialize(value::U64Deserializer::new(v)).map(ConstantOrDispatch::Bare)
+                self.bare(Buffered::U64(v))
             }
 
             fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                V::deserialize(value::F64Deserializer::new(v)).map(ConstantOrDispatch::Bare)
+                self.bare(Buffered::F64(v))
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
                 if self.bare_form == BareForm::Constant {
-                    return D::deserialize(value::MapAccessDeserializer::new(map))
+                    return D::deserialize(MapFormDeserializer::new(map, self.human_readable))
                         .map(ConstantOrDispatch::Dispatched);
                 }
-                let buffered = Buffered::deserialize(value::MapAccessDeserializer::new(map))?;
+                let buffered =
+                    Buffered::deserialize(MapFormDeserializer::new(map, self.human_readable))?;
                 let typed = matches!(&buffered, Buffered::Map(entries)
                     if entries.iter().any(|(key, _)| matches!(key, Buffered::Str(key) if key == "type")));
                 let deserializer = BufferedDeserializer::new(buffered, self.human_readable);

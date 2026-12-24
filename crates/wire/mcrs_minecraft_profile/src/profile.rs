@@ -1,10 +1,11 @@
+use mcrs_minecraft_dispatch::MapFormDeserializer;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_wire::{Bounded, Decode, Encode, ErrorKind};
 use std::fmt;
 use std::io::Write;
 use uuid::Uuid;
 
-use serde::de::{Error as _, MapAccess, Visitor, value};
+use serde::de::{Error as _, MapAccess, Visitor};
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -155,7 +156,7 @@ impl TryFrom<ProfileRepr> for Profile {
 
 impl<'de> Deserialize<'de> for Profile {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ProfileVisitor;
+        struct ProfileVisitor(bool);
 
         impl<'de> Visitor<'de> for ProfileVisitor {
             type Value = Profile;
@@ -169,13 +170,14 @@ impl<'de> Deserialize<'de> for Profile {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Profile, A::Error> {
-                ProfileRepr::deserialize(value::MapAccessDeserializer::new(map))?
+                ProfileRepr::deserialize(MapFormDeserializer::new(map, self.0))?
                     .try_into()
                     .map_err(A::Error::custom)
             }
         }
 
-        d.deserialize_any(ProfileVisitor)
+        let human_readable = d.is_human_readable();
+        d.deserialize_any(ProfileVisitor(human_readable))
     }
 }
 

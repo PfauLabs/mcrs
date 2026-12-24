@@ -1893,11 +1893,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_item::dialog::DialogRef",
-      "fingerprint": "8cc6fe30f0034f89"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_item::dye_color::DyeColor::ALL",
       "fingerprint": "ca19793336480892"
     },

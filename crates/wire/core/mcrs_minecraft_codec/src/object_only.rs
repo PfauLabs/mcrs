@@ -1,7 +1,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use serde::de::value::MapAccessDeserializer;
+use mcrs_minecraft_dispatch::MapFormDeserializer;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
@@ -10,7 +10,10 @@ pub struct ObjectOnly<T>(pub T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for ObjectOnly<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ObjectVisitor<T>(PhantomData<T>);
+        struct ObjectVisitor<T> {
+            human_readable: bool,
+            object: PhantomData<T>,
+        }
 
         impl<'de, T: Deserialize<'de>> Visitor<'de> for ObjectVisitor<T> {
             type Value = ObjectOnly<T>;
@@ -20,10 +23,14 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for ObjectOnly<T> {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(MapAccessDeserializer::new(map)).map(ObjectOnly)
+                T::deserialize(MapFormDeserializer::new(map, self.human_readable)).map(ObjectOnly)
             }
         }
 
-        d.deserialize_map(ObjectVisitor(PhantomData))
+        let human_readable = d.is_human_readable();
+        d.deserialize_map(ObjectVisitor {
+            human_readable,
+            object: PhantomData,
+        })
     }
 }
