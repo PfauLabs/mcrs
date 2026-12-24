@@ -8,6 +8,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
+use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
@@ -340,22 +341,42 @@ fn reported_names_follow_the_protocol_ids_and_a_bad_report_is_refused() {
 }
 
 #[test]
-fn an_instrument_or_painting_the_game_refuses_fails_to_parse() {
-    let set = test_registries();
-    let instrument = |extra: &str| {
-        format!(
-            r#"{{
-                "sound_event": "minecraft:item.goat_horn.sound.0",
-                "use_duration": 7.0,
-                "range": 256.0,
-                "description": {{"translate": "instrument.minecraft.ponder_goat_horn"}}
-                {extra}
-            }}"#
-        )
-    };
-    assert!(read_named::<InstrumentValue>(set, &instrument("")).is_ok());
-    assert!(read_named::<InstrumentValue>(set, &instrument(r#", "volume": 1.0"#)).is_err());
+fn an_unknown_field_of_a_synced_value_is_ignored() {
+    fn ignores<T: Resolve<Named: serde::de::DeserializeOwned + serde::Serialize>>(
+        plain: &str,
+        extended: &str,
+    ) {
+        assert_eq!(
+            round_trip_named::<T>(extended),
+            round_trip_named::<T>(plain)
+        );
+    }
+    ignores::<InstrumentValue>(
+        r#"{"sound_event":"minecraft:item.goat_horn.sound.0","use_duration":7.0,"range":256.0,
+            "description":"d"}"#,
+        r#"{"sound_event":"minecraft:item.goat_horn.sound.0","use_duration":7.0,"range":256.0,
+            "description":"d","volume":1.0}"#,
+    );
+    ignores::<Dialog>(
+        r#"{"type":"minecraft:notice","title":"t",
+            "inputs":[{"key":"k","label":"L","type":"minecraft:boolean"}],
+            "action":{"label":"x","action":{"type":"minecraft:run_command","command":"x"}}}"#,
+        r#"{"type":"minecraft:notice","title":"t","bogus":1,
+            "inputs":[{"key":"k","label":"L","type":"minecraft:boolean","bogus":1}],
+            "action":{"label":"x","bogus":1,
+                "action":{"type":"minecraft:run_command","command":"x","bogus":1}}}"#,
+    );
+    ignores::<ChatType>(
+        r#"{"chat":{"translation_key":"k","parameters":[],"style":{"color":"gray"}},
+            "narration":{"translation_key":"k","parameters":[]}}"#,
+        r#"{"chat":{"translation_key":"k","parameters":[],"style":{"color":"gray","bogus":1}},
+            "narration":{"translation_key":"k","parameters":[],"bogus":1},"bogus":1}"#,
+    );
+}
 
+#[test]
+fn a_painting_the_game_refuses_fails_to_parse() {
+    let set = test_registries();
     let painting =
         |width: u32| format!(r#"{{"asset_id": "minecraft:kebab", "width": {width}, "height": 1}}"#);
     assert!(read_named::<PaintingVariantValue>(set, &painting(16)).is_ok());
@@ -364,8 +385,7 @@ fn an_instrument_or_painting_the_game_refuses_fails_to_parse() {
 
 #[test]
 fn a_file_the_game_refuses_names_its_registry_entry_and_file() {
-    let stone = r#"{"id":"minecraft:stone"}"#;
-    let cases: [(&str, String, &[&str]); 9] = [
+    let cases: [(&str, String, &[&str]); 5] = [
         ("instrument", "{}".to_owned(), &["sound_event"]),
         (
             "instrument",
@@ -374,30 +394,8 @@ fn a_file_the_game_refuses_names_its_registry_entry_and_file() {
         ),
         (
             "damage_type",
-            r#"{"message_id":"x","scaling":"never","exhaustion":0.0,"bogus":1}"#.to_owned(),
-            &["bogus"],
-        ),
-        (
-            "damage_type",
             r#"{"message_id":"x","scaling":"sometimes","exhaustion":0.0}"#.to_owned(),
             &["sometimes", "when_caused_by_living_non_player"],
-        ),
-        (
-            "decorated_pot_pattern",
-            r#"{"asset_id":"minecraft:x_pottery_pattern","bogus":1}"#.to_owned(),
-            &["bogus"],
-        ),
-        (
-            "block_transformer",
-            format!(r#"[{{"block_state_provider":{stone},"bogus":1}}]"#),
-            &["bogus"],
-        ),
-        (
-            "chat_type",
-            r#"{"bogus":1,"chat":{"translation_key":"k","parameters":[]},
-                "narration":{"translation_key":"k","parameters":[]}}"#
-                .to_owned(),
-            &["bogus"],
         ),
         (
             "enchantment",
@@ -724,7 +722,6 @@ fn a_dialog_value_outside_its_range_fails() {
             ),
             "Multiple initial values",
         ),
-        (input(r#""type":"minecraft:boolean","bogus":1"#), "bogus"),
         (
             notice(r#""inputs":[{"type":"minecraft:boolean","key":"a b","label":"L"}]"#),
             "not a valid input name",
@@ -734,7 +731,6 @@ fn a_dialog_value_outside_its_range_fails() {
             "must have contents",
         ),
         (notice(r#""pause":true,"after_action":"none""#), "unpause"),
-        (notice(r#""bogus":1"#), "bogus"),
         (notice(r#""after_action":"later""#), "later"),
         (
             dialog(r#""type":"minecraft:lightning""#),
@@ -755,10 +751,6 @@ fn a_dialog_value_outside_its_range_fails() {
             "did not match any variant",
         ),
         (
-            action(r#"{"type":"minecraft:run_command","command":"x","bogus":1}"#),
-            "bogus",
-        ),
-        (
             action(r#"{"type":"minecraft:open_file","path":"x"}"#),
             "open_file",
         ),
@@ -773,10 +765,6 @@ fn a_dialog_value_outside_its_range_fails() {
         (
             action(r#"{"type":"minecraft:dynamic/run_command","template":"say $(who"}"#),
             "Unterminated macro variable",
-        ),
-        (
-            action(r#"{"type":"minecraft:dynamic/custom","id":"minecraft:x","bogus":1}"#),
-            "bogus",
         ),
     ];
     let refused = refused_each(
@@ -912,7 +900,6 @@ fn an_archetype_the_game_refuses_fails_to_parse() {
             serde_json::json!("multiply"),
             "multiply",
         ),
-        ("/bogus", serde_json::json!(1), "bogus"),
     ];
     for (pointer, value, expected) in refused {
         let mut json = valid.clone();

@@ -26,6 +26,11 @@ impl Selector<'_> {
 }
 
 impl<'a> Selector<'a> {
+    #[must_use]
+    pub fn input(&self) -> &'a str {
+        self.input
+    }
+
     fn list_options(&self, mut each: impl FnMut(ListOption<'a>)) {
         let Some(at) = self.options else {
             return;

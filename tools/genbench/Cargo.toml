@@ -1,0 +1,21 @@
+[package]
+name = "genbench"
+description = "Runs the release server on a fresh world and measures the CPU and the time to generate a square of columns"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "genbench"
+path = "src/main.rs"
+doctest = false
+
+[dependencies]
+mcrs_minecraft_region_file.workspace = true
+mcrs_voxel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

@@ -3,7 +3,7 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_client_player::LocalPlayerTick;
-use mcrs_minecraft_client_session::{SessionSet, session_boundary};
+use mcrs_minecraft_client_session::{EntityDataPlugin, SessionSet, session_boundary};
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_motion::{Body, BodyRequestPlugin, ViewerMotionPlugin};
@@ -33,6 +33,9 @@ pub struct ClientEntityPlugin;
 impl Plugin for ClientEntityPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(ViewerMotionPlugin::<ViewerBlocks<'static>>::default());
+        if !app.is_plugin_added::<EntityDataPlugin>() {
+            app.add_plugins(EntityDataPlugin);
+        }
         if !app.is_plugin_added::<BodyRequestPlugin>() {
             app.add_plugins(BodyRequestPlugin);
         }

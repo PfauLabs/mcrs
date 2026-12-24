@@ -268,7 +268,7 @@ gives the wire ids. The base attributes are those of ATR-BASE-003 of `attributes
 `default_attributes` of the fixture `attributes.json` has a row for each type.
 
 The head turn speed, the pitch limit and the head yaw limit are the defaults of `mob-goals.md`,
-section 0.1. U5 records that no observation confirms them for these types.
+section 0.1. U6 records that no observation confirms them for these types.
 
 ## 2. The life cycle of a mob
 
@@ -463,7 +463,7 @@ The first spawn setup of a farm animal is `mob-animals.md`, ANIM-SPAWN-001. `sum
 `<nbt>` applies it, so TRK-DEV-001 does not apply to these four types.
 
 No document states the first spawn setup of the types of TRK-TYPE-006, so TRK-DEV-001 applies to
-them. A type of TRK-TYPE-006 with the ageable part (TRK-DATA-008) takes only the row "left handed"
+them. A type of TRK-TYPE-006 with the ageable part (TRK-DATA-014) takes only the row "left handed"
 of ANIM-SPAWN-001.
 
 ## 4. The viewers of a subject
@@ -670,7 +670,24 @@ a cat from this entry. For example, a cat that sits on a chest blocks the lid of
 (`client-crosshair.md`, CHR-SHOW-002). The type artefact confirms the index and the serializer of
 each entry of `minecraft:cat`. The entries from 20 belong to the cat part, not to the tame mob part.
 
-**TRK-DATA-008** (`black_box_confirmed`, wire, confidence: high). Indices 0 to 15 of each type of
+**TRK-DATA-008** (`source_suggested`, wire, confidence: medium). Observer: the vanilla client. These
+values of `set_entity_data` are decode errors of the packet, and the client closes the connection:
+
+- a serializer id that is not in the table of TRK-DATA-001;
+- a block state (14) with an id out of the block state registry, also a negative id;
+- a particle (16) with an unknown particle type or with options that do not decode (PTO-NET-001 and
+  PTO-NET-002 of `particle-options.md`);
+- a list of particles (17) with one such particle.
+
+An error in one entry is an error of the whole packet. No entry applies. A particle with a Float out
+of the range of its file form is not an error (PTO-NET-002). The value of an optional block state (15)
+is a VarInt: 0 for no block state, else the block state id.
+
+**TRK-DATA-009** (`source_suggested`, wire, confidence: medium). Observer: the vanilla client. An
+optional block state (15) that is not 0 and is out of the block state registry is not a decode error.
+The client reads it as air and stays connected.
+
+**TRK-DATA-014** (`black_box_confirmed`, wire, confidence: high). Indices 0 to 15 of each type of
 TRK-TYPE-006 are those of TRK-DATA-002. The type artefact gives the index and the serializer of
 the other entries:
 
@@ -685,10 +702,10 @@ the other entries:
 | `polar_bear` | 16 and 17 of TRK-DATA-006, 18 (8) |
 | `villager` | 16 and 17 of TRK-DATA-006, 18 (1), 19 (18), 20 (8) |
 
-**TRK-DATA-009** (`design`, wire, confidence: medium). A new mob of TRK-TYPE-006 without the first
+**TRK-DATA-015** (`design`, wire, confidence: medium). A new mob of TRK-TYPE-006 without the first
 spawn setup has its `max_health` in the entry 9 and the default value in each other entry. Thus its
 spawn bundle carries only the entry 9, as TRK-DATA-003 states for a zombified piglin. The client
-draws the default form of the type: an adult with empty hands. U6 records what no artefact confirms.
+draws the default form of the type: an adult with empty hands. U7 records what no artefact confirms.
 
 ## 7. Updates
 
@@ -1133,9 +1150,9 @@ an entity that its own player controls.
 - **U4**: the player codec writes the on-ground flag `true` in each move of a player subject. The
   accepted state of a player has the flag, but no rule
   states yet whether a change of the flag of a player forces `entity_position_sync`.
-- **U5**: no observation confirms the head turn speed 10, the pitch limit 40 and the head yaw
+- **U6**: no observation confirms the head turn speed 10, the pitch limit 40 and the head yaw
   limit 75 for the types of TRK-TYPE-006. The type artefact does not hold these values.
-- **U6**: the type artefact holds no default value of an entry. No capture shows that the spawn
+- **U7**: the type artefact holds no default value of an entry. No capture shows that the spawn
   bundle of a type of TRK-TYPE-006 from `summon` with `{}` carries only the entry 9.
 
 ## 13. Experiments

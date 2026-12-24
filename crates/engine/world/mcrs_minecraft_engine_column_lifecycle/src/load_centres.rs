@@ -9,6 +9,11 @@ pub struct LoadCentres(Vec<ColumnPos>);
 
 impl LoadCentres {
     #[must_use]
+    pub fn new(columns: Vec<ColumnPos>) -> Self {
+        Self(columns)
+    }
+
+    #[must_use]
     pub fn columns(&self) -> &[ColumnPos] {
         &self.0
     }
@@ -31,5 +36,7 @@ pub(crate) fn load_centres_stale(
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 pub(crate) fn collect_load_centres(tickets: Query<&HotTicket>, mut centres: ResMut<LoadCentres>) {
-    centres.set_if_neq(LoadCentres(tickets.iter().map(HotTicket::center).collect()));
+    centres.set_if_neq(LoadCentres::new(
+        tickets.iter().map(HotTicket::center).collect(),
+    ));
 }

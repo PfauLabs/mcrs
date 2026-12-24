@@ -1,5 +1,3 @@
-use std::num::NonZeroUsize;
-
 use crate::{
     GeneratorOrderPlugin, VanillaBlocksPlugin, VanillaFallingBlockPlugin, VanillaItemEntityPlugin,
 };
@@ -35,9 +33,6 @@ use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
-const LIGHT_SHARE_OF_BUDGET: usize = 3;
-const LIGHT_STAGES_PER_DIMENSION: usize = 2;
-
 pub struct MinecraftServerPlugins {
     pub core: ServerCorePlugin,
     pub worlds: DimensionWorldsPlugin,
@@ -57,7 +52,7 @@ impl Default for MinecraftServerPlugins {
             },
             worlds: DimensionWorldsPlugin::default(),
             world_gen: WorldGenPlugin::default(),
-            lighting: LightingPlugin::default(),
+            lighting: LightingPlugin,
             respawn: VanillaRespawnPlugin::default(),
             network: ServerNetworkPlugin::default(),
         }
@@ -68,20 +63,6 @@ impl MinecraftServerPlugins {
     #[must_use]
     pub fn with_local_packs(mut self, extra: impl IntoIterator<Item = String>) -> Self {
         self.core.local_packs.extend(extra);
-        self
-    }
-
-    #[must_use]
-    pub fn with_thread_budget(mut self, threads: NonZeroUsize) -> Self {
-        let per_stage =
-            NonZeroUsize::new(threads.get() / LIGHT_SHARE_OF_BUDGET / LIGHT_STAGES_PER_DIMENSION)
-                .unwrap_or(NonZeroUsize::MIN);
-        let generation = threads
-            .get()
-            .saturating_sub(per_stage.get().saturating_mul(LIGHT_STAGES_PER_DIMENSION));
-        self.world_gen.threads_per_dimension =
-            NonZeroUsize::new(generation).unwrap_or(NonZeroUsize::MIN);
-        self.lighting.threads_per_stage = per_stage;
         self
     }
 
@@ -212,7 +193,7 @@ pub struct VanillaChatPlugin;
 
 impl Plugin for VanillaChatPlugin {
     fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(ChatPlugin);
+        app.add_plugins(ChatPlugin);
         app.add_dimension_plugin(crate::operator_broadcast::OperatorBroadcastPlugin);
     }
 }

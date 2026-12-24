@@ -20,7 +20,6 @@ pub struct FlatChunkGenerator {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct NoiseChunkGenerator<M: Refs = Resolved> {
     pub biome_source: BiomeSource<M>,
     pub settings: M::Id<mcrs_minecraft_worldgen_key::registry_keys::NoiseSettings>,

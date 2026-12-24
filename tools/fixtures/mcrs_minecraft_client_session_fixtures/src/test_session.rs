@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{Encode, Packet};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 
 use crate::login::OWN_PLAYER;
 use crate::receive;
@@ -21,7 +21,8 @@ impl TestSession {
     pub fn new<M>(plugins: impl Plugins<M>, player: impl Bundle) -> Self {
         let mut app = App::new();
         app.add_plugins(plugins)
-            .insert_resource(CurrentRegistries::new(test_registries().clone()));
+            .insert_resource(CurrentRegistries::new(test_registries().clone()))
+            .insert_resource(test_corpus().0.clone());
         let player = app.world_mut().spawn(player).id();
         let connection = app
             .world_mut()

@@ -9,11 +9,10 @@ Source of these values: `assets/minecraft/version.json`, and `assets/mcrs/report
 for the packet ids.
 
 This document states the pause screen and the options screens of the vanilla client. It
-states each option (section 4), except Sensitivity (`client-controls.md`,
-CTRL-VAL-001), and the packets that Render Distance and
-Simulation Distance cause. It uses the terms of `client-widget.md` and `client-list.md` and cites
-their rules for each widget, layout and background. The document does not prescribe an
-architecture.
+states each option (section 4), except the options of `client-controls.md`, section 3. It
+states the packets that Render Distance and Simulation Distance cause. It uses the terms of
+`client-widget.md` and `client-list.md` and cites their rules for each widget, layout and
+background. The document does not prescribe an architecture.
 
 ## 0. Conventions
 
@@ -836,7 +835,7 @@ The rules MENU-DIST-001 to MENU-DIST-005 state the effect of Render Distance and
 Distance. The rules MENU-DISP-001 to MENU-DISP-005 state the effect of Max Framerate, VSync and
 Fullscreen. `client-fog.md` states the effect of Improved Fog and of Improved Transparency. `client-widget.md`,
 WID-SCR-005, states the effect of Menu Background Blur.
-`client-controls.md`, CTRL-VAL-001, states the option Sensitivity.
+`client-controls.md`, section 3, states the options of "Controls" and of "Mouse Settings".
 
 ### MENU-VAL-001: FOV
 
@@ -1425,9 +1424,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 - **Observer:** the options file, as the client reads it at the next start.
 - **Behavior:** the client writes the options file at these moments:
-  1. after each change of the value of an option cycle button by an activation. Smooth
-     Lighting, Clouds, GUI Scale, VSync, Fullscreen, Improved Fog and Improved Transparency are
-     such buttons;
+  1. after each change of the value of an option cycle button by an activation. An option cycle
+     button is a cycle button that shows an option, for example Smooth Lighting;
   2. each time that the options screen or an option sub-screen is removed: it closes, or
      another screen replaces it. For example, the options screen is removed when a sub-screen
      opens;
@@ -1445,7 +1443,10 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
     write of step 2 includes it.
   - The close of the pause screen writes nothing.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment:
+`client-controls.md`, CTRL-EXP-06, for step 1; CTRL-EXP-01, CTRL-EXP-02 and CTRL-EXP-03 for step 2.
+For steps 3 to 5, join a world with no screen open. Press F11, then F3 + H, then F3 + P. Record the
+time of the last change of `options.txt` before the first key and after each key or chord.
 
 ### MENU-SAVE-002: Stop of the client
 
@@ -1571,10 +1572,13 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Rule:** MENU-PAUSE-006, MENU-OPT-003, MENU-VID-002, MENU-ACC-002.
 - **Reference:** each screen shows all the widgets of MENU-PAUSE-003, MENU-OPT-002,
   MENU-VID-001 and MENU-ACC-001.
+- **Reason:** a screen shows only the widgets whose function mcrs has. A widget with no function
+  has no effect for the player.
 - **Visible to the client:** yes. The screens have fewer widgets, and the layout rules place the
   other widgets at other positions.
-- **Test:** a differential test compares the bounds of each widget of mcrs with the rules of
-  the rules of MENU-PAUSE-006, MENU-OPT-003, MENU-VID-002 and MENU-ACC-002. It does not compare them with a vanilla capture.
+- **Test:** a differential test compares the bounds of each widget of mcrs with
+  MENU-PAUSE-006, MENU-OPT-003, MENU-VID-002 and MENU-ACC-002. It does not compare them with a
+  vanilla capture.
 
 ### MENU-DEV-003: The Clouds button has two values
 
@@ -1721,7 +1725,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Rule:** MENU-SAVE-001; steps 2, 3 and 5 and the first two postconditions of MENU-DIST-002;
   the last postcondition of MENU-DIST-004, of MENU-SUB-002 and of MENU-SCALE-003; the
   postconditions of MENU-OPT-001; the moments of MENU-SAVE-003, step 4. `client-controls.md`,
-  CTRL-DEV-002, applies this entry to Sensitivity.
+  CTRL-DEV-002, applies this entry to the options of that document.
 - **Reference:** the rules. The client writes the options file at the moments of MENU-SAVE-001.
   A change of a slider and a change by the Ctrl wheel wait for the removal of the options screen
   or of an option sub-screen. In the play state, the client sends `client_information` at the
@@ -1797,13 +1801,14 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   file and the server follow that state, with work in proportion to the change. A write does not
   wait for the removal of a screen. The reference writes a change of a slider only at the removal
   of a screen. After a crash or a kill of the process, the options file holds the options of the
-  last write that came to its end. A change that still waited (steps 2 and 3) is lost. The wait of
-  a smaller view distance (MENU-DEV-014) and the comparison with the last `client_information`
-  put a limit on the traffic to the server.
+  last write that replaced the file. A write replaces the file in one step, before the write
+  ends. A change that still waited (steps 2 and 3) is lost. The wait of a smaller view distance
+  (MENU-DEV-014) and the comparison with the last `client_information` put a limit on the traffic
+  to the server.
 - **Visible to the client:** yes.
   - The time of the options file differs. A crash or a kill of the process can occur while the
     options screen or an option sub-screen is open. Then mcrs starts with the options of the last
-    write that came to its end. A change that still waited for the release of the left button or
+    write that replaced the file. A change that still waited for the release of the left button or
     for a write that ran is lost. The reference starts with the values of its last write.
   - A server gets a larger view distance in the frame of the change, and a smaller one 600 ms
     after its last change (MENU-DEV-014). The reference sends it at the next moment of

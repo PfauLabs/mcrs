@@ -1,0 +1,76 @@
+use bevy::prelude::*;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
+use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
+use mcrs_minecraft_protocol_field::WireLookup;
+use mcrs_minecraft_registries::CurrentRegistries;
+
+pub struct EntityDataPlugin;
+
+impl Plugin for EntityDataPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_observer(on_set_entity_data);
+    }
+}
+
+#[derive(EntityEvent, Debug)]
+pub struct AcceptedEntityData {
+    pub entity: Entity,
+    received: Received<ClientboundSetEntityData<'static>>,
+}
+
+impl AcceptedEntityData {
+    pub fn packet(&self) -> Option<ClientboundSetEntityData<'_>> {
+        self.received.packet()
+    }
+}
+
+const UNKNOWN_ID: &str = "an id is not an entry of the session registries";
+
+fn on_set_entity_data(
+    event: On<Received<ClientboundSetEntityData<'static>>>,
+    registries: Option<Res<CurrentRegistries>>,
+    table: Option<Res<ItemTable>>,
+    blocks: Option<Res<Blocks>>,
+    mut commands: Commands,
+) {
+    let Some(data) = event.packet() else {
+        return;
+    };
+    let checked = registries
+        .as_deref()
+        .zip(blocks.as_deref())
+        .map(|(registries, blocks)| {
+            let lookup = WireLookup::new(registries).with_blocks(blocks);
+            match table.as_deref() {
+                Some(table) => data
+                    .metadata
+                    .check(&lookup, &RegistryNames::new(registries, table)),
+                None => data.metadata.check(&lookup, &NoNames),
+            }
+        });
+    let cause = match checked {
+        Some(Ok(())) => {
+            commands.trigger(AcceptedEntityData {
+                entity: event.entity,
+                received: Received::new(event.entity, event.data().clone()),
+            });
+            return;
+        }
+        Some(Err(error)) => format!("{UNKNOWN_ID}: {error}"),
+        None => UNKNOWN_ID.to_owned(),
+    };
+    close_connection_later(
+        commands.reborrow(),
+        event.entity,
+        ConnectionEnd::PacketError {
+            packet: ClientboundSetEntityData::NAME,
+            cause,
+        },
+    );
+}

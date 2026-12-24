@@ -185,7 +185,7 @@ fn entity_data(entries: &[Entry]) -> Vec<u8> {
 }
 
 #[test]
-fn trk_data_008_the_type_entries_of_each_land_mob_take_the_form_of_each_older_protocol() {
+fn trk_data_014_the_type_entries_of_each_land_mob_take_the_form_of_each_older_protocol() {
     for hop in [
         Hop::V777,
         Hop::V776,

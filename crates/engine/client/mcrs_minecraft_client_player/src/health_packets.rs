@@ -2,12 +2,14 @@ use bevy::prelude::*;
 use mcrs_minecraft_engine_damage::HealthRequest;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundDamageEvent, ClientboundSetEntityData, ClientboundSetHealth,
+    ClientboundDamageEvent, ClientboundSetHealth,
 };
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, HEALTH, PLAYER_ABSORPTION};
 
-use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer, LocalPlayerSpawned};
+use mcrs_minecraft_client_session::{
+    AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned,
+};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct FoodLevel {
@@ -57,7 +59,7 @@ pub(crate) fn on_set_health(
 }
 
 pub(crate) fn on_set_entity_data(
-    event: On<Received<ClientboundSetEntityData<'static>>>,
+    event: On<AcceptedEntityData>,
     connections: Query<&JoinedGame>,
     mut player: Query<(Entity, &mut HealthPackets), With<LocalPlayer>>,
     mut requests: MessageWriter<HealthRequest>,

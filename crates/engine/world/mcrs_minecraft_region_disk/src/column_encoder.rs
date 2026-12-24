@@ -167,50 +167,37 @@ fn container_of(
     blocks: &ChunkBlocks,
     map: &FxHashMap<u16, VoxelId>,
 ) -> Result<PalettedContainer<VoxelId, { SectionPos::SIZE }>, RegionDiskError> {
-    let mut distinct = Vec::new();
-    blocks.for_each_distinct(|state| distinct.push(state));
-    if let [only] = distinct[..] {
-        let id = map
-            .get(&only.number())
-            .ok_or(RegionDiskError::UnknownBlock(only.number()))?;
-        return Ok(PalettedContainer::Homogeneous(*id));
-    }
-    let mut cube = Box::new([[[VoxelId(0); SectionPos::SIZE]; SectionPos::SIZE]; SectionPos::SIZE]);
-    for (y, plane) in cube.iter_mut().enumerate() {
-        for (z, row) in plane.iter_mut().enumerate() {
-            for (x, cell) in row.iter_mut().enumerate() {
-                let state = blocks.get_cell(x, y, z).ok_or(RegionDiskError::Container)?;
-                *cell = *map
-                    .get(&state.number())
-                    .ok_or(RegionDiskError::UnknownBlock(state.number()))?;
-            }
+    let mut unknown = None;
+    blocks.for_each_distinct(|value| {
+        if !map.contains_key(&value.number()) {
+            unknown = Some(value.number());
         }
+    });
+    if let Some(id) = unknown {
+        return Err(RegionDiskError::UnknownBlock(id));
     }
-    Ok(PalettedContainer::from_cube(cube))
+    Ok(blocks
+        .0
+        .0
+        .map(|value| map.get(&value.number()).copied().unwrap_or_default()))
 }
 
 fn container_of_biomes(
     biomes: &BiomePalette,
     map: &FxHashMap<u8, u8>,
 ) -> Result<PalettedContainer<u8, { SectionPos::SIZE }>, RegionDiskError> {
-    let mut distinct = Vec::new();
-    biomes.for_each_distinct(|value| distinct.push(value));
-    if let [only] = distinct[..] {
-        let id = map.get(&only).ok_or(RegionDiskError::UnknownBiome(only))?;
-        return Ok(PalettedContainer::Homogeneous(*id));
-    }
-    let mut cube = Box::new([[[0u8; SectionPos::SIZE]; SectionPos::SIZE]; SectionPos::SIZE]);
-    for (y, plane) in cube.iter_mut().enumerate() {
-        for (z, row) in plane.iter_mut().enumerate() {
-            for (x, cell) in row.iter_mut().enumerate() {
-                let value = biomes.get_cell(x, y, z).ok_or(RegionDiskError::Container)?;
-                *cell = *map
-                    .get(&value)
-                    .ok_or(RegionDiskError::UnknownBiome(value))?;
-            }
+    let mut unknown = None;
+    biomes.for_each_distinct(|value| {
+        if !map.contains_key(&value) {
+            unknown = Some(value);
         }
+    });
+    if let Some(id) = unknown {
+        return Err(RegionDiskError::UnknownBiome(id));
     }
-    Ok(PalettedContainer::from_cube(cube))
+    Ok(biomes
+        .0
+        .map(|value| map.get(&value).copied().unwrap_or_default()))
 }
 
 fn saved_ticks(

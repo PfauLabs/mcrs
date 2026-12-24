@@ -13,7 +13,6 @@ use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf};
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct DimensionEntry<M: Refs = Resolved> {
     #[serde(rename = "type")]
     pub dimension_type: M::Id<DimensionType>,

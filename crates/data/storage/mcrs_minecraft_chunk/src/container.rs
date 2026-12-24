@@ -443,7 +443,16 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
                     .enumerate()
                     .map(|(i, entry)| (entry.value, i))
                     .collect();
-                let cube = Box::new(data.cube.map(|plane| plane.map(|row| row.map(&f))));
+                let mut last: Option<(V, W)> = None;
+                let mut mapped = |cell: V| match last {
+                    Some((value, mapped)) if value == cell => mapped,
+                    _ => {
+                        let value = f(cell);
+                        last = Some((cell, value));
+                        value
+                    }
+                };
+                let cube = Box::new(data.cube.map(|plane| plane.map(|row| row.map(&mut mapped))));
                 if index.len() != entries.len() {
                     return PalettedContainer::from_cube(cube);
                 }

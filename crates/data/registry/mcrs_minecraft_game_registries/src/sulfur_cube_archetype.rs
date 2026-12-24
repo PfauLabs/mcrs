@@ -12,7 +12,6 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SulfurCubeArchetype<M: Refs = Resolved> {
     pub items: M::Set<Item>,
     pub attribute_modifiers: Vec<AttributeEntry<M>>,
@@ -34,7 +33,6 @@ impl mcrs_minecraft_resource::RegistryValue for SulfurCubeArchetype {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AttributeEntry<M: Refs = Resolved> {
     pub attribute: M::Id<Attribute>,
     pub id: ResourceLocationBuf,
@@ -44,7 +42,6 @@ pub struct AttributeEntry<M: Refs = Resolved> {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ContactDamage<M: Refs = Resolved> {
     pub damage_type: M::Id<mcrs_minecraft_entity_data_key::registry_keys::DamageType>,
     #[serde(deserialize_with = "non_negative_float_provider")]
@@ -53,7 +50,6 @@ pub struct ContactDamage<M: Refs = Resolved> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ExplosionData {
     pub power: NonNegativeInt,
     pub causes_fire: bool,
@@ -61,7 +57,6 @@ pub struct ExplosionData {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct KnockbackModifiers {
     pub horizontal_power: f32,
     pub vertical_power: f32,
@@ -69,7 +64,6 @@ pub struct KnockbackModifiers {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SoundSettings<M: Refs = Resolved> {
     pub hit_sound: Sound<M>,
     pub push_sound: Sound<M>,

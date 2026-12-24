@@ -1,14 +1,12 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceArgument;
-use mcrs_minecraft_command_argument_vanilla::NbtCompoundArgument;
+use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundText};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_coordinate::Vec3Argument;
-use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
-};
+use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
@@ -22,58 +20,68 @@ use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_vanilla_command_set::display_name;
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_voxel::BlockPos;
 use std::collections::HashSet;
 use uuid::Uuid;
 
-#[derive(Clone, Copy)]
-pub(crate) struct SummonCommand {
-    entity: ArgumentHandle<ResourceArgument>,
-    pos: ArgumentHandle<Vec3Argument>,
-    nbt: ArgumentHandle<NbtCompoundArgument>,
+struct Summoning<'a> {
+    entity: ResourceLocation<'a>,
+    pos: Option<Coordinates>,
+    nbt: Option<NbtCompoundText<'a>>,
 }
 
-#[derive(Default)]
+impl Input for Summoning<'_> {
+    type At<'a> = Summoning<'a>;
+}
+
+impl<'a> Summoning<'a> {
+    fn new(entity: ResourceLocation<'a>) -> Self {
+        Self {
+            entity,
+            pos: None,
+            nbt: None,
+        }
+    }
+}
+
+#[derive(Resource, Default)]
 pub(crate) struct SummonOrder {
     tick: u64,
     sequences: BirthSequences,
     uuids: HashSet<u128>,
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, ()>,
-) -> Result<SummonCommand, BuildError> {
-    let summon = registrar
-        .literal(NodeId::ROOT, "summon")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let entity = registrar
-        .arg(
-            summon,
-            "entity",
-            ResourceArgument {
-                registry: ENTITY_TYPE.location(),
-            },
-        )
-        .runs(())
-        .id()?;
-    let pos = registrar
-        .arg(entity.node(), "pos", Vec3Argument::CENTERED)
-        .runs(())
-        .id()?;
-    let nbt = registrar
-        .arg(pos.node(), "nbt", NbtCompoundArgument)
-        .runs(())
-        .id()?;
-    Ok(SummonCommand { entity, pos, nbt })
+pub(crate) fn add(app: &mut App) {
+    app.add_command("summon", |summon| {
+        let mut summon = summon.requires(CommandLevel::Gamemasters);
+        summon
+            .arg(
+                "entity",
+                ResourceArgument {
+                    registry: ENTITY_TYPE.location(),
+                },
+            )
+            .runs_with(summon_entity, |(entity,), _| Summoning::new(entity))
+            .arg("pos", Vec3Argument::CENTERED)
+            .runs_with(summon_entity, |(entity, pos), _| Summoning {
+                pos: Some(pos),
+                ..Summoning::new(entity)
+            })
+            .arg("nbt", NbtCompoundArgument)
+            .runs_with(summon_entity, |(entity, pos, nbt), _| Summoning {
+                entity,
+                pos: Some(pos),
+                nbt: Some(nbt),
+            });
+    });
 }
 
 #[derive(SystemParam)]
-pub(crate) struct Spawns<'w> {
+struct Spawns<'w> {
     mobs: ResMut<'w, EffectQueue<MobSpawnRequest>>,
     items: ResMut<'w, EffectQueue<ItemSpawnRequest>>,
     table: Option<Res<'w, ItemTable>>,
@@ -119,16 +127,19 @@ fn read_summon(
     })
 }
 
-pub(crate) fn run(
-    In(call): In<Call<(), SummonCommand>>,
+fn summon_entity(
+    call: Call<Summoning>,
     context: VanillaContext,
     births: EntityBirths,
     mut output: CommandOutput,
     mut spawns: Spawns,
-    mut order: Local<SummonOrder>,
+    mut order: ResMut<SummonOrder>,
 ) -> CommandResult {
-    let command = call.command;
-    let name = context.arg(&call.invocation, command.entity)?;
+    let Summoning {
+        entity: name,
+        pos,
+        nbt,
+    } = call.input;
     let entity_type = EntityType::get(name).ok_or_else(CommandFailure::failed)?;
     if entity_type == EntityType::Player {
         return Err(CommandFailure::translate(
@@ -137,7 +148,7 @@ pub(crate) fn run(
         ));
     }
     let source = context.source(&call.invocation.source)?;
-    let position = match context.opt(&call.invocation, command.pos)? {
+    let position = match pos {
         Some(coordinates) => {
             coordinates.position(source.position, source.anchor_position(), source.look())
         }
@@ -150,8 +161,7 @@ pub(crate) fn run(
         ));
     }
     let failed = || CommandFailure::translate("commands.summon.failed", vec![]);
-    let nbt = context
-        .opt(&call.invocation, command.nbt)?
+    let nbt = nbt
         .map(|text| text.read())
         .transpose()
         .map_err(|_| failed())?;
@@ -207,7 +217,7 @@ pub(crate) fn run(
         ),
     }
     output.success(
-        &call.invocation,
+        call.invocation,
         Text::translate("commands.summon.success", vec![name]),
         Feedback::SourceAndOperators,
     );

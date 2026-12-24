@@ -5,7 +5,9 @@ use core::marker::PhantomData;
 
 use rustc_hash::FxHashMap;
 
-use crate::disk_store::{BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding};
+use crate::disk_store::{
+    BatchRecord, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, Reading,
+};
 use crate::versioned_chunk::{VersionedChunk, keep_latest};
 
 #[derive(Debug)]
@@ -24,6 +26,16 @@ impl<K, C, E> MemoryDisk<K, C, E> {
     }
 }
 
+impl<K: Eq + Hash, C: Clone, E> MemoryDisk<K, C, E> {
+    #[must_use]
+    pub fn read_chunk(&self, key: K) -> DiskRead<C> {
+        self.chunks
+            .get(&key)
+            .cloned()
+            .map_or(DiskRead::Missing, DiskRead::Found)
+    }
+}
+
 impl<K, C, E> Default for MemoryDisk<K, C, E> {
     fn default() -> Self {
         Self::new()
@@ -39,20 +51,21 @@ where
     type Key = K;
     type Chunk = C;
     type Encoded = C;
+    type Decoded = Infallible;
     type Error = E;
     type Region = ();
 
     fn region_of(_: K) {}
 
-    fn read(&mut self, key: K) -> Result<DiskRead<C>, E> {
-        Ok(self
-            .chunks
-            .get(&key)
-            .cloned()
-            .map_or(DiskRead::Missing, DiskRead::Found))
+    fn read(&mut self, key: K, _: impl FnOnce() -> DecodeEnd<Self>) -> Reading<C, E> {
+        Reading::Done(Ok(self.read_chunk(key)))
     }
 
-    fn encode(&mut self, _: K, chunk: &C, _: impl FnOnce() -> EncodeEnd<C, E>) -> Encoding<C, E> {
+    fn finish_read(&mut self, _: K, decoded: Infallible) -> Result<DiskRead<C>, E> {
+        match decoded {}
+    }
+
+    fn encode(&mut self, _: K, chunk: &C, _: impl FnOnce() -> EncodeEnd<Self>) -> Encoding<C, E> {
         Encoding::Done(Ok(chunk.clone()))
     }
 

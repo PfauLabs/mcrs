@@ -170,7 +170,7 @@ fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
                 Shown::Data(vec![health_entry(kind.max_health)]),
                 Shown::Delimiter,
             ],
-            "TRK-DATA-009: {}",
+            "TRK-DATA-015: {}",
             kind.name
         );
     }

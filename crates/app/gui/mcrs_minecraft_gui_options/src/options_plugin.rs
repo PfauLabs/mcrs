@@ -196,6 +196,7 @@ mod tests {
 
     const VIDEO: &[(i32, i32)] = &[VIDEO_BUTTON];
     const ACCESSIBILITY: &[(i32, i32)] = &[ACCESSIBILITY_BUTTON];
+    const CONTROLS: &[(i32, i32)] = &[CONTROLS_BUTTON];
     const MOUSE_SETTINGS: &[(i32, i32)] = &[CONTROLS_BUTTON, FIRST_ROW_BUTTON];
 
     type OptionChange = (
@@ -206,7 +207,7 @@ mod tests {
         &'static str,
     );
 
-    const OPTION_CHANGES: [OptionChange; 17] = [
+    const OPTION_CHANGES: [OptionChange; 18] = [
         (
             VIDEO,
             &[(58, 60)],
@@ -304,6 +305,13 @@ mod tests {
             |_| {},
             accessibility_settings_screen::FOV_EFFECTS,
             "FOV Effects: 100%",
+        ),
+        (
+            CONTROLS,
+            &[(100, 65)],
+            |o| o.operator_items_tab = true,
+            controls_screen::OPERATOR_ITEMS_TAB,
+            "Operator Items Tab: ON",
         ),
         (
             MOUSE_SETTINGS,

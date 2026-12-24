@@ -99,7 +99,7 @@ two more crates take them out of `network`.
 | Crate | Layer | Content | Dependencies |
 |---|---|---|---|
 | `mcrs_minecraft_key_exchange` | Wire | The exchanges of both forms for the server and the client, and the cipher keys that they establish. It is `no_std` with `alloc`. | `cipher`, `login_x25519`, `login_rsa`, `rand` |
-| `mcrs_minecraft_session` | Network | The requests of the two session calls, the classification of the answers, and the blocking call outside wasm. | `protocol`, `serde`, `serde_json`, `ureq` |
+| `mcrs_minecraft_session` | Network | The requests of the two session calls and of the services keys, the classification of the answers, and the blocking call outside wasm. | `protocol`, `profile_key`, `serde`, `serde_json`, `ureq` |
 
 `key_exchange` has its own users, an engine that runs the server side and a client that runs the
 other side. `session` owns `ureq`, so `network` does not take it. A user that only relays frames
@@ -196,7 +196,11 @@ The login settings enter through the plugin (LOGIN-CFG-002, LOGIN-CFG-004, LOGIN
 - the login mode: online, offline or forwarded, with the default of LOGIN-CFG-002;
 - the property `prevent-proxy-connections`;
 - the key rotation period (LOGIN-CFG-004);
-- the has-joined URL of the session server; the join URL is a setting of the client join.
+- the has-joined URL of the session server; the join URL is a setting of the client join;
+- the source of the services keys: a URL, off or the default. With the default, the server asks the
+  Minecraft services only when the has-joined URL is the default one. The keys of the Minecraft
+  services do not sign the profile keys of another session server. A server with no services keys
+  ignores each chat session (CHAT-SES-002, step 3).
 
 The plugin does not read an environment variable or a file. The server binary maps three
 properties of `server.properties` to these settings. A configuration that turns on both
@@ -340,6 +344,18 @@ points.
    pool, so a stalled call does not starve the pool.
 5. **The caller owns the HTTP agent.** The server stage and the client join input hold the agent
    of the session calls. The library has no global agent.
+6. **The network plugin asks for the services keys, and joins do not wait for them.** The server
+   ignores a chat session that arrives before the keys (CHAT-SES-002, step 3). The first retry
+   comes after one second, so a short fault costs few players their session. A gate on the joins
+   stays ruled out: an outage of the services would then close the server.
+
+   A later change that relays chat sessions must keep such a session and check it when the keys
+   arrive. These conditions then apply:
+   - The state of CHAT-CHK-004 runs from the arrival of the session. The client counts its
+     signatures from that moment, so a state that starts later refuses each later message.
+   - Until the check, the server sends the messages of the player with no signature and does not
+     relay the session (CHAT-SES-006).
+   - The check runs when the keys change and when a player with such a session enters a dimension.
 
 The second-agent pass of RFD 1 did not run before this determination. The maintainer decided
 without it.
