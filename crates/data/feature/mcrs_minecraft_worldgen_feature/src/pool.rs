@@ -11,7 +11,6 @@ use crate::template::Projection;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TemplatePool {
     pub fallback: ResourceLocationBuf,
     pub elements: Vec<PoolEntry>,
@@ -22,7 +21,6 @@ impl mcrs_minecraft_resource::RegistryValue for TemplatePool {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PoolEntry {
     pub element: PoolElement,
     pub weight: Bounded<1, 150>,
@@ -30,7 +28,6 @@ pub struct PoolEntry {
 
 #[dispatch(registry = crate::structure_pool_element_keys::StructurePoolElementType, key = "element_type")]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum PoolElement {
     #[dispatch(SinglePoolElement)]
     Single(SingleElement),
@@ -51,7 +48,6 @@ pub enum PoolElement {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SingleElement {
     pub location: ResourceLocationBuf,
     pub processors: Holder<ProcessorList>,

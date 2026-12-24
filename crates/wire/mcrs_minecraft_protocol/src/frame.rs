@@ -533,6 +533,12 @@ pub struct TransformFault {
     pub kind: FaultKind,
 }
 
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum PreparedPart {
+    Frame { frame: Bytes, id: i32 },
+    Records(Bytes),
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
 pub enum Budget {
     #[error("an output packet does not fit in a frame: {0}")]

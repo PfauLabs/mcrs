@@ -1,17 +1,19 @@
 use crate::coordinate_reader::{Centre, read_world, separator};
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_core::Look;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RotationArgument;
 
-impl<S> Argument<S> for RotationArgument {
+impl ArgumentType for RotationArgument {
     type Value<'a> = RotationValue;
     type Error = CoordinatesError;
+}
 
+impl<S> Argument<S> for RotationArgument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

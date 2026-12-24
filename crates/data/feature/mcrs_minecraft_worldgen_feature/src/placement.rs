@@ -28,7 +28,6 @@ impl From<VerticalDirection> for mcrs_minecraft_core::Direction {
 
 #[dispatch(registry = crate::placement_modifier_type_keys::PlacementModifierType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 #[serde(bound(deserialize = "P: Deserialize<'de>", serialize = "P: Serialize"))]
 pub enum PlacementModifier<P = BlockPredicate<Named>> {
     BlockPredicateFilter {

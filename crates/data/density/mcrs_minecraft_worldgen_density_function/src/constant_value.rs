@@ -2,7 +2,6 @@ use crate::noise_value::NoiseValue;
 use serde::{Deserialize, Serialize};
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ConstantValue {
     pub value: NoiseValue,
 }

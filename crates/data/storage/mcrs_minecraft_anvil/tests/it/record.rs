@@ -1,7 +1,7 @@
 use crate::fixture::{
     Fixture, TestRegistry, ZLIB, block, block_with, chunk_nbt, chunk_nbt_versioned,
-    chunk_nbt_without_status, chunk_parser, container, nbt_bytes, read_one, retrogen_record,
-    section, single_slot,
+    chunk_nbt_without_status, chunk_parser, container, nbt_bytes, read_one, read_region_record,
+    retrogen_record, section, single_slot,
 };
 use crate::write;
 use mcrs_minecraft_anvil::{
@@ -61,13 +61,12 @@ fn a_chunk_without_a_status_reads_as_missing() {
     let root = chunk_nbt_without_status(0, 0, Vec::new(), VERSION.world_version);
     let path = fixture.region(0, 0, &single_slot(ZLIB, &root));
     let registry = TestRegistry::default();
-    let read = RegionFile::open(&path)
-        .unwrap()
-        .read_record(
-            ColumnPos::new(0, 0),
-            chunk_parser(ColumnPos::new(0, 0), &registry),
-        )
-        .unwrap();
+    let read = read_region_record(
+        &RegionFile::open(&path).unwrap(),
+        ColumnPos::new(0, 0),
+        chunk_parser(ColumnPos::new(0, 0), &registry),
+    )
+    .unwrap();
     assert!(read.is_none());
 }
 

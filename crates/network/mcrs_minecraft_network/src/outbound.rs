@@ -6,7 +6,7 @@ use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, DeflatedBody, FrameError, FrameTransform, Identity, PacketHead,
-    TransformFault, Translated,
+    PreparedPart, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
@@ -259,12 +259,22 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn append_prepared(
         &mut self,
-        prepare: impl FnOnce(&mut T) -> Result<Bytes, TransformFault>,
-    ) -> Result<(), TransformFault> {
-        let records = prepare(&mut self.transform)?;
+        prepare: impl FnOnce(
+            &mut T,
+            CompressionThreshold,
+        ) -> Result<Option<Vec<PreparedPart>>, TransformFault>,
+    ) -> Result<bool, TransformFault> {
+        let Some(parts) = prepare(&mut self.transform, self.compression)? else {
+            return Ok(false);
+        };
         self.close_records();
-        self.push(OutboundPart::Packets(records));
-        Ok(())
+        for part in parts {
+            self.push(match part {
+                PreparedPart::Frame { frame, id } => OutboundPart::Framed { frame, id },
+                PreparedPart::Records(records) => OutboundPart::Packets(records),
+            });
+        }
+        Ok(true)
     }
 
     pub(crate) fn append_framed(&mut self, frame: Bytes, id: i32) {

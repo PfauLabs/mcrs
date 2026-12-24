@@ -2,12 +2,12 @@ use crate::abilities::ChatAbilities;
 use crate::entries::{Entries, Tooltip, is_separator};
 use crate::key::Key;
 use crate::suggestion_menu::SuggestionMenu;
-use mcrs_command::{ArgumentSet, ParseResult, ParseScratch, SuggestionParent};
+use mcrs_command::{ParseResult, ParseScratch, SuggestionParent};
 use mcrs_command_graph::{Node, NodeId, NodeKind, Presence, UsageDepth};
 use mcrs_command_syntax::{
     Span, Suggestion, SuggestionBuilder, SuggestionList, SuggestionText, starts_with_ignore_case,
 };
-use mcrs_minecraft_command::{Source, text_matches};
+use mcrs_minecraft_command::{Source, SuggestType, text_matches};
 use mcrs_minecraft_command_argument_vanilla::{
     ArgumentError, ClientGraph, CommandSyntaxError, VanillaLookup,
 };
@@ -372,7 +372,9 @@ impl CommandInput {
         suggest: Suggest,
     ) -> Option<Request> {
         let input = self.input.as_str();
-        let parse = self.scratch.parse(cx.tree, input, 1, cx.source);
+        let parse = self
+            .scratch
+            .parse(cx.tree, input, 1, &mut Source { ..*cx.source });
         self.cursor = parse.cursor();
         self.errors.extend(parse.errors());
         self.reported = parse.command(cx.tree).err();
@@ -398,7 +400,7 @@ impl CommandInput {
         let SuggestionParent {
             node: parent,
             start,
-            context,
+            ..
         } = parse.suggestion_parent_at(self.caret);
         self.parent = Some(parent);
         let truncated = input.get(..self.caret).unwrap_or_default();
@@ -420,7 +422,7 @@ impl CommandInput {
                     if argument.needs_server(cx.source.lookup) {
                         needs_server = true;
                     } else {
-                        argument.suggest(cx.source, &context, &mut builder);
+                        argument.suggest(cx.source, &mut builder);
                     }
                 }
             }
@@ -612,7 +614,9 @@ impl CommandInput {
     }
 
     pub fn line_has_message<L: VanillaLookup>(&mut self, line: &str, cx: &Context<'_, L>) -> bool {
-        let parse = self.scratch.parse(cx.tree, line, 0, cx.source);
+        let parse = self
+            .scratch
+            .parse(cx.tree, line, 0, &mut Source { ..*cx.source });
         has_message(cx.tree, &parse)
     }
 }

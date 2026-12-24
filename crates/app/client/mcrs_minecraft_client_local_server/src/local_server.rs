@@ -1,11 +1,9 @@
 use std::net::{Ipv4Addr, SocketAddr};
-use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use bevy::asset::io::file::FileAssetReader;
 use bevy::ecs::system::NonSendMarker;
 use bevy::prelude::*;
-use bevy::tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_client_connection::{CancelJoin, ConnectionEnded, JoinRequest};
 use mcrs_minecraft_client_local_world::{
     LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldError,
@@ -38,8 +36,6 @@ use mcrs_minecraft_save::{SaveError, SaveLock};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::WorldSettings;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
-
-const CLIENT_RESERVED_THREADS: usize = 1;
 
 #[derive(Clone)]
 pub struct LocalServerPlugin {
@@ -236,15 +232,6 @@ fn server_plugins(settings: &LocalServerPlugin) -> MinecraftServerPlugins {
         ..defaults
     }
     .with_local_packs(settings.world.local_packs.iter().cloned())
-    .with_thread_budget(server_threads())
-}
-
-fn server_threads() -> NonZeroUsize {
-    let client_pool = AsyncComputeTaskPool::try_get().map_or(0, |pool| pool.thread_num());
-    let threads = bevy::tasks::available_parallelism()
-        .saturating_sub(client_pool)
-        .saturating_sub(CLIENT_RESERVED_THREADS);
-    NonZeroUsize::new(threads).unwrap_or(NonZeroUsize::MIN)
 }
 
 pub(crate) fn data_pack_registries(

@@ -1,12 +1,8 @@
-use rayon::prelude::*;
-
 use mcrs_minecraft_core::Direction;
 
 use crate::block::{LightRegistry, PACKED_COST_MASK, PACKED_SHAPED};
 use crate::field::{BlockSnapshot, CellIndex, LightField};
 use crate::spread_table::SpreadTable;
-
-const SEQUENTIAL_ROUND_LIMIT: usize = 4096;
 
 #[inline]
 fn spread(
@@ -75,16 +71,9 @@ pub fn relax(
     while !frontier.is_empty() {
         rounds += 1;
         next.clear();
-        if frontier.len() < SEQUENTIAL_ROUND_LIMIT {
-            for &from in &frontier {
-                let (raised, count) = spread(from, field, table, blocks, registry);
-                next.extend_from_slice(raised.get(..count).unwrap_or_default());
-            }
-        } else {
-            next.par_extend(frontier.par_iter().flat_map_iter(|&from| {
-                let (raised, count) = spread(from, field, table, blocks, registry);
-                raised.into_iter().take(count)
-            }));
+        for &from in &frontier {
+            let (raised, count) = spread(from, field, table, blocks, registry);
+            next.extend_from_slice(raised.get(..count).unwrap_or_default());
         }
         std::mem::swap(&mut frontier, &mut next);
     }

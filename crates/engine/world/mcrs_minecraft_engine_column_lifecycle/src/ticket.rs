@@ -200,6 +200,7 @@ pub fn spawn_chunks(
         if !loading.has_pending_spawns() {
             continue;
         }
+        let _span = tracing::info_span!("world::section_spawns").entered();
 
         centers.clear();
         centers.extend(

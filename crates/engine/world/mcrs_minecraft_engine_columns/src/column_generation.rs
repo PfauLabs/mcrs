@@ -17,11 +17,25 @@ pub struct GenerationWant {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WantKind {
+    IfMissing,
+    PinRaise,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ColumnWant {
+    pub column: ColumnPos,
+    pub pin: GenerationPin,
+    pub kind: WantKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GenerationAsk {
     pub label: Entity,
     pub cell: CellId,
     pub column: ColumnPos,
     pub pin: GenerationPin,
+    pub kind: WantKind,
 }
 
 #[derive(Clone, Debug)]

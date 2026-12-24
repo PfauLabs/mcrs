@@ -9,7 +9,6 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct WorldPreset<M: Refs = Resolved> {
     pub dimensions: BTreeMap<ResourceKeyBuf<Dimension>, DimensionEntry<M>>,
 }

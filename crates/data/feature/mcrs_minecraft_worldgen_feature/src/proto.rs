@@ -201,7 +201,6 @@ impl Feature {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PlacedFeature {
     pub feature: Holder<Feature>,
     pub placement: Vec<PlacementModifier>,
@@ -221,7 +220,6 @@ impl PlacedFeature {
 
 #[dispatch(registry = crate::feature_type_keys::FeatureType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum Feature {
     Bamboo {
         probability: UnitFloat,
@@ -608,28 +606,24 @@ pub enum SpeleothemBaseTransformer {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BlockReplacement {
     pub target: RuleTest,
     pub state: BlockState,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct WeightedPlacedFeature {
     pub feature: Holder<PlacedFeature>,
     pub chance: UnitFloat,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BlockColumnLayer {
     pub height: IntProvider,
     pub provider: BlockStateProvider<Named>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct EndSpike {
     #[serde(rename = "centerX", default, skip_serializing_if = "is_default")]
     pub center_x: i32,
@@ -644,7 +638,6 @@ pub struct EndSpike {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct VegetationPatchConfig {
     pub replaceable: KeySet<Block>,
     pub ground_state: BlockStateProvider<Named>,
@@ -659,7 +652,6 @@ pub struct VegetationPatchConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TemplateEntry {
     pub id: ResourceLocationBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -667,7 +659,6 @@ pub struct TemplateEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeodeBlockSettings {
     pub filling_provider: BlockStateProvider<Named>,
     pub inner_layer_provider: BlockStateProvider<Named>,
@@ -680,7 +671,6 @@ pub struct GeodeBlockSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeodeLayerSettings {
     #[serde(default = "d_layer_1_7", skip_serializing_if = "is_layer_1_7")]
     pub filling: LayerThickness,
@@ -693,7 +683,6 @@ pub struct GeodeLayerSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeodeCrackSettings {
     #[serde(default = "d_chance_1_0", skip_serializing_if = "is_chance_1_0")]
     pub generate_crack_chance: UnitDouble,
@@ -712,7 +701,6 @@ impl mcrs_minecraft_resource::RegistryValue for ProcessorList {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct WrappedProcessors {
     pub processors: Vec<StructureProcessor>,
 }
@@ -726,7 +714,6 @@ pub fn processor_list(list: &ProcessorList) -> &[StructureProcessor] {
 
 #[dispatch(registry = crate::structure_processor_keys::StructureProcessorType, key = "processor_type")]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum StructureProcessor {
     BlackstoneReplace,
     BlockAge {
@@ -762,7 +749,6 @@ pub enum StructureProcessor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ProcessorRule {
     pub input_predicate: RuleTest,
     pub location_predicate: RuleTest,
@@ -775,7 +761,6 @@ pub struct ProcessorRule {
 
 #[dispatch(registry = crate::pos_rule_test_keys::PosRuleTestType, key = "predicate_type")]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum PosRuleTest {
     AlwaysTrue,
     LinearPos(LinearPos),
@@ -801,7 +786,6 @@ pub struct LinearPos {
 
 #[dispatch(registry = crate::rule_block_entity_modifier_keys::RuleBlockEntityModifierType, unsupported(AppendStatic))]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum RuleBlockEntityModifier {
     Clear,
     Passthrough,

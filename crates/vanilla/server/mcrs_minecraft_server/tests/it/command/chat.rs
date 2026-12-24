@@ -1,22 +1,27 @@
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat};
 use mcrs_minecraft_engine_shared::{UnlistedPlayer, WallClockStart};
 use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
+use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_field::player::MessageSignature;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
+use mcrs_minecraft_protocol_field::player::{ChatSession, MessageSignature};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChat, ServerboundChatSessionUpdate,
+};
 use mcrs_minecraft_registries::{CurrentRegistries, Named};
 use mcrs_minecraft_text::{IntoText, TextContent};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection;
 use crate::support::client_information;
 use bevy_ecs::prelude::{Commands, Entity, On, Resource};
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_vanilla_chat::{ChatEvent, ChatPlugin};
 
 pub fn line(message: &str) -> ServerboundChat<'_> {
@@ -37,7 +42,7 @@ const START: u64 = 1_000_000_000_000;
 
 fn chat_app() -> bevy_app::App {
     let mut app = host_app::make_host_app();
-    app.add_dimension_plugin(ChatPlugin);
+    app.add_plugins(ChatPlugin);
     app.insert_resource(WallClockStart::new(START));
     app
 }
@@ -51,6 +56,13 @@ fn broadcasts(
             PacketPayload::PlayerChat(chat) => Some(chat),
             _ => None,
         })
+        .collect()
+}
+
+fn heard(sent: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket]) -> Vec<(&str, bool)> {
+    broadcasts(sent)
+        .into_iter()
+        .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
         .collect()
 }
 
@@ -170,10 +182,7 @@ fn lines_reach_everyone_unless_rejected_or_hidden(server: &mut PlayServer) {
         server.queue(sender, &line(message));
         let sent = server.ticks_all(2);
 
-        let heard: Vec<(&str, bool)> = broadcasts(&sent)
-            .into_iter()
-            .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
-            .collect();
+        let heard = heard(&sent);
         if broadcast {
             assert_eq!(heard, [(message, false)], "{case}");
         } else {
@@ -241,5 +250,144 @@ fn a_line_without_a_chat_session_matches_the_vanilla_record(server: &mut PlaySer
             sender_name["hover_event"][field], record["sender_name"]["hover_event"][field],
             "{field}"
         );
+    }
+}
+
+#[derive(Clone, Deserialize)]
+struct RecordedSession {
+    case: String,
+    services_keys: Vec<Bytes>,
+    player: Uuid,
+    expires_at: i64,
+    public_key: Bytes,
+    key_signature: Bytes,
+    events: Vec<Value>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(try_from = "String")]
+struct Bytes(Vec<u8>);
+
+impl TryFrom<String> for Bytes {
+    type Error = base64::DecodeError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        STANDARD.decode(text).map(Self)
+    }
+}
+
+fn check_session_updates(
+    case: &str,
+    services: Option<ServicesKeys>,
+    updates: &[&RecordedSession],
+    reply: Option<&str>,
+) {
+    let mut app = chat_app();
+    if let Some(services) = services {
+        app.insert_resource(services);
+    }
+    let mut server = PlayServer::start(app, &[], 0);
+    let (sender, _) = server.join(updates[0].player, "Sender");
+    let (_, mut outgoing) = server.connect(sender);
+    for (sent_before, update) in updates.iter().enumerate() {
+        if sent_before > 0 {
+            let others = ServicesKeys::from_der([&update.public_key.0]).unwrap();
+            server.world().insert_resource(others);
+        }
+        server.queue(
+            sender,
+            &ServerboundChatSessionUpdate(ChatSession {
+                session_id: Uuid::from_u128(2),
+                expires_at: update.expires_at,
+                public_key: Bounded(&update.public_key.0),
+                key_signature: Bounded(&update.key_signature.0),
+            }),
+        );
+        server.ticks_all(2);
+    }
+
+    assert_eq!(
+        mock_connection::disconnect_key(&mut outgoing).as_deref(),
+        reply,
+        "{case}"
+    );
+    if reply.is_none() {
+        server.queue(sender, &line("hello"));
+        let sent = server.ticks_all(2);
+        assert_eq!(heard(&sent), [("hello", false)], "{case}");
+    }
+}
+
+#[test]
+fn a_chat_session_update_gets_the_answer_of_the_vanilla_server() {
+    let record: Vec<RecordedSession> = include_str!(
+        "../../../../../../../tools/vanilla-server/experiments/chat-session-keys/record/sessions.jsonl"
+    )
+    .lines()
+    .map(|row| serde_json::from_str(row).unwrap())
+    .collect();
+    let services = |row: &RecordedSession| {
+        ServicesKeys::from_der(row.services_keys.iter().map(|key| &key.0)).unwrap()
+    };
+    for row in &record {
+        let accepted = services(row).verify(
+            row.player.into_bytes(),
+            row.expires_at,
+            &ProfilePublicKey::try_from(&row.public_key.0[..]).unwrap(),
+            &row.key_signature.0,
+        );
+        assert_eq!(accepted, row.events.is_empty(), "{}", row.case);
+    }
+
+    let valid = record
+        .iter()
+        .find(|row| row.events.is_empty())
+        .expect("the vanilla server accepts a session");
+    let forged = record
+        .iter()
+        .find(|row| !row.events.is_empty())
+        .expect("the vanilla server refuses a session");
+    let earlier = RecordedSession {
+        expires_at: valid.expires_at - 1,
+        ..valid.clone()
+    };
+    let empty_key = RecordedSession {
+        public_key: Bytes(Vec::new()),
+        ..valid.clone()
+    };
+    let refusal = forged
+        .events
+        .iter()
+        .find_map(|event| event["disconnect"]["translate"].as_str());
+    assert!(refusal.is_some(), "{}", forged.case);
+    for (case, services, updates, reply) in [
+        (
+            valid.case.as_str(),
+            Some(services(valid)),
+            &[valid][..],
+            None,
+        ),
+        (&forged.case, Some(services(forged)), &[forged], refusal),
+        (
+            "a public key of 0 bytes",
+            Some(services(valid)),
+            &[&empty_key],
+            Some("disconnect.genericReason"),
+        ),
+        (
+            "an earlier expiry",
+            Some(services(valid)),
+            &[valid, &earlier],
+            Some("multiplayer.disconnect.expired_public_key"),
+        ),
+        (
+            "a repeat of the session",
+            Some(services(valid)),
+            &[valid, valid],
+            None,
+        ),
+        ("no services keys", None, &[forged], None),
+    ] {
+        check_session_updates(case, services, updates, reply);
     }
 }

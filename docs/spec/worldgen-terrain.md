@@ -152,6 +152,18 @@ Provenance: `design`. Kind: deviation (NTR-DEV-001). Confidence: high.
 
 Provenance: `source_suggested_black_box_confirmed` by NTR-E1. Kind: semantic. Confidence: high.
 
+### NTR-SPL-004: The fields of a spline object and of a point
+
+- **Observer:** a data pack. A spline that the game refuses stops the load of the data pack.
+- **Behavior:**
+  1. The fields `coordinate` and `points` of a spline object are required. The fields `location`,
+     `value` and `derivative` of a point are required. A spline object or a point without one of
+     them fails to decode, and the load fails (REG-ENTRY-003, REG-ERR-001).
+  2. The decode ignores each other field of a spline object and of a point (REG-ENTRY-003).
+- The rule applies to each spline object, also to a spline object in the field `value` of a point.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
 ---
 
 ## Experiments

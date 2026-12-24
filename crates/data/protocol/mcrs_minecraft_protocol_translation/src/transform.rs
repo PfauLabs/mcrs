@@ -92,7 +92,7 @@ pub(crate) fn queued(
         .map_err(|error| fault_of(packet, error))
 }
 
-fn fault_of(packet: &[u8], error: TranslateError) -> TransformFault {
+pub(crate) fn fault_of(packet: &[u8], error: TranslateError) -> TransformFault {
     let id = split_id(packet).map_or(-1, |frame| frame.id);
     TransformFault {
         id,

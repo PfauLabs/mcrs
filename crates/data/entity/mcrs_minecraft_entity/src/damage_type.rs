@@ -3,7 +3,6 @@ use mcrs_minecraft_resource::RegistryValue;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct DamageType {
     pub message_id: String,
     pub scaling: DamageScaling,

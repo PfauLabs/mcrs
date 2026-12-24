@@ -9,7 +9,6 @@ use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, LocalPlayer};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
-use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -159,22 +158,6 @@ impl BlockLookup for ClientLookup<'_> {
 
     fn has_block_entity(&self, block: ResourceLocation<'_>) -> bool {
         self.registries.has_block_entity(block)
-    }
-}
-
-impl TimeLookup for ClientLookup<'_> {
-    fn suggested_time_markers(
-        &self,
-        clock: Option<ResourceLocation<'_>>,
-    ) -> impl Iterator<Item = &str> {
-        self.registries.suggested_time_markers(clock)
-    }
-
-    fn timelines_of_clock(
-        &self,
-        clock: Option<ResourceLocation<'_>>,
-    ) -> impl Iterator<Item = &str> {
-        self.registries.timelines_of_clock(clock)
     }
 }
 

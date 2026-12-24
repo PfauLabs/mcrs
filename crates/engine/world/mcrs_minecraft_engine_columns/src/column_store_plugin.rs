@@ -1,12 +1,12 @@
 use std::marker::PhantomData;
 
-use bevy_app::{App, FixedUpdate, Last, Plugin};
+use bevy_app::{App, FixedFirst, FixedMainScheduleOrder, FixedUpdate, Last, Plugin};
 use bevy_ecs::lifecycle::{Discard, Insert};
 use bevy_ecs::prelude::{on_message, resource_exists};
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleLabel, SingleThreadedExecutor, SystemSet};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnCoolSet, ColumnCoverage, ColumnLightSettled, ColumnTicketSet, SectionEntitySet,
+    ColumnCoolSet, ColumnCoverage, ColumnTicketSet, SectionEntitySet,
 };
 use mcrs_minecraft_engine_section::{
     BlockEntity, ChunkSpawnSet, ColumnLifecycleSet, InSection, SectionStage, SectionStageChanged,
@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, mark_block_entity, mark_changed_sections, mark_final_light, report_cold_columns,
+    SaveRequest, mark_block_entity, mark_changed_sections, report_cold_columns,
     save_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
@@ -24,8 +24,9 @@ use crate::column_unproduced::ColumnUnproduced;
 use crate::heightmap::update_column_heightmaps;
 use crate::section_edits::SectionEdits;
 use crate::stored_columns_landing::{
-    PendingColumnFacts, attach_column_facts, column_facts_pending, fetch_loading_columns,
-    land_stored_columns, read_retry_due, retry_unreadable_columns,
+    LandingPace, PendingColumnFacts, attach_column_facts, close_supply_pass, column_facts_pending,
+    fetch_loading_columns, land_stored_columns, landing_waits, read_retry_due,
+    retry_unreadable_columns, supply_is_open,
 };
 
 pub struct ColumnStorePlugin<H> {
@@ -40,8 +41,8 @@ impl<H> Default for ColumnStorePlugin<H> {
     }
 }
 
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StoredColumnLandSet;
+#[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ColumnLanding;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ColumnSaveSet;
@@ -63,6 +64,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_message::<ColumnUnproduced>();
         app.add_message::<ColumnCoverage>();
         app.register_required_components::<SectionStage, SectionEdits>();
+        app.init_resource::<LandingPace>();
         app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
         app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
@@ -75,22 +77,25 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                 .after(ColumnTicketSet)
                 .before(SectionEntitySet),
         );
-        app.configure_sets(
-            FixedUpdate,
-            ColdStageLandSet
-                .in_set(TickSet::DomainInput)
-                .after(StoredColumnLandSet),
-        );
+        app.configure_sets(FixedUpdate, ColdStageLandSet.in_set(TickSet::DomainInput));
+        app.init_schedule(ColumnLanding);
+        app.edit_schedule(ColumnLanding, |schedule| {
+            schedule.set_executor(SingleThreadedExecutor::new());
+        });
+        app.add_systems(ColumnLanding, land_stored_columns.run_if(landing_waits));
+        if let Some(mut order) = app.world_mut().get_resource_mut::<FixedMainScheduleOrder>() {
+            order.insert_before(FixedFirst, ColumnLanding);
+        }
         app.add_systems(
             FixedUpdate,
             (
                 (
-                    land_stored_columns,
+                    close_supply_pass.run_if(supply_is_open),
                     retry_unreadable_columns.run_if(read_retry_due),
                 )
                     .chain()
                     .in_set(TickSet::DomainInput)
-                    .in_set(StoredColumnLandSet),
+                    .before(ColdStageLandSet),
                 (
                     mark_changed_sections.run_if(on_message::<BlockPlaced>),
                     report_cold_columns.run_if(on_message::<ColumnCoverage>),
@@ -110,11 +115,6 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                     .after(ColumnLifecycleSet)
                     .before(ColumnCoolSet)
                     .before(ColumnStreamSet),
-                mark_final_light
-                    .run_if(on_message::<ColumnLightSettled>)
-                    .in_set(TickSet::Project)
-                    .after(ColumnLifecycleSet)
-                    .before(ColumnCoolSet),
                 advance_production::<H>
                     .run_if(production_has_work)
                     .in_set(ColumnStreamSet)

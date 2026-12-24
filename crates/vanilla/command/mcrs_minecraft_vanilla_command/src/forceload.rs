@@ -1,13 +1,14 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
+use bevy_math::DVec3;
+use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{ColumnCoordinates, ColumnPosArgument};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, ColumnTicket};
 use mcrs_minecraft_engine_player_state::MAX_XZ_BLOCKS;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
 use mcrs_voxel::{ColumnPos, SectionPos};
 use std::collections::BTreeSet;
 
@@ -64,70 +65,6 @@ impl ForcedColumns {
 }
 
 const MAX_COLUMNS: i32 = 256;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Add,
-    Remove,
-    RemoveAll,
-    Query,
-    QueryAt,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct ForceloadCommand {
-    add_from: ArgumentHandle<ColumnPosArgument>,
-    add_to: ArgumentHandle<ColumnPosArgument>,
-    remove_from: ArgumentHandle<ColumnPosArgument>,
-    remove_to: ArgumentHandle<ColumnPosArgument>,
-    query_at: ArgumentHandle<ColumnPosArgument>,
-}
-
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<ForceloadCommand, BuildError> {
-    let forceload = registrar
-        .literal(NodeId::ROOT, "forceload")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let add = registrar.literal(forceload, "add").id()?;
-    let add_from = registrar
-        .arg(add, "from", ColumnPosArgument)
-        .runs(Branch::Add)
-        .id()?;
-    let add_to = registrar
-        .arg(add_from.node(), "to", ColumnPosArgument)
-        .runs(Branch::Add)
-        .id()?;
-    let remove = registrar.literal(forceload, "remove").id()?;
-    let remove_from = registrar
-        .arg(remove, "from", ColumnPosArgument)
-        .runs(Branch::Remove)
-        .id()?;
-    let remove_to = registrar
-        .arg(remove_from.node(), "to", ColumnPosArgument)
-        .runs(Branch::Remove)
-        .id()?;
-    let _ = registrar
-        .literal(remove, "all")
-        .runs(Branch::RemoveAll)
-        .id()?;
-    let query = registrar
-        .literal(forceload, "query")
-        .runs(Branch::Query)
-        .id()?;
-    let query_at = registrar
-        .arg(query, "pos", ColumnPosArgument)
-        .runs(Branch::QueryAt)
-        .id()?;
-    Ok(ForceloadCommand {
-        add_from,
-        add_to,
-        remove_from,
-        remove_to,
-        query_at,
-    })
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ColumnRange {
@@ -187,75 +124,170 @@ enum Change {
     Remove,
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, ForceloadCommand>>,
+struct RangeChange {
+    change: Change,
+    from: ColumnCoordinates,
+    to: Option<ColumnCoordinates>,
+}
+
+impl Input for RangeChange {
+    type At<'a> = RangeChange;
+}
+
+impl RangeChange {
+    fn new(change: Change, from: ColumnCoordinates) -> Self {
+        Self {
+            change,
+            from,
+            to: None,
+        }
+    }
+}
+
+struct ColumnQuery {
+    at: ColumnCoordinates,
+}
+
+impl Input for ColumnQuery {
+    type At<'a> = ColumnQuery;
+}
+
+pub(crate) fn add(app: &mut App) {
+    app.add_command("forceload", |forceload| {
+        let mut forceload = forceload.requires(CommandLevel::Gamemasters);
+        forceload
+            .literal("add")
+            .arg("from", ColumnPosArgument)
+            .runs_with(change_columns, |(from,), _| {
+                RangeChange::new(Change::Add, from)
+            })
+            .arg("to", ColumnPosArgument)
+            .runs_with(change_columns, |(from, to), _| RangeChange {
+                to: Some(to),
+                ..RangeChange::new(Change::Add, from)
+            });
+        let mut remove = forceload.literal("remove");
+        remove
+            .arg("from", ColumnPosArgument)
+            .runs_with(change_columns, |(from,), _| {
+                RangeChange::new(Change::Remove, from)
+            })
+            .arg("to", ColumnPosArgument)
+            .runs_with(change_columns, |(from, to), _| RangeChange {
+                to: Some(to),
+                ..RangeChange::new(Change::Remove, from)
+            });
+        remove.literal("all").runs(remove_all);
+        forceload
+            .literal("query")
+            .runs(list_columns)
+            .arg("pos", ColumnPosArgument)
+            .runs_with(query_column, |(at,), _| ColumnQuery { at });
+    });
+}
+
+struct Site {
+    position: DVec3,
+    dimension: TranslateArg,
+}
+
+fn site(context: &VanillaContext, invocation: &Invocation) -> Result<Site, CommandFailure> {
+    let source = context.source(&invocation.source)?;
+    let dimension = TranslateArg::Text(
+        context
+            .targets()
+            .dimensions
+            .index_of(invocation.source.dimension)
+            .and_then(|index| context.targets().dimensions.get(index))
+            .map(|entry| entry.key.location().to_string())
+            .unwrap_or_default()
+            .into_text(),
+    );
+    Ok(Site {
+        position: source.position,
+        dimension,
+    })
+}
+
+fn remove_all(
+    call: Call,
     context: VanillaContext,
     mut forced: ResMut<ForcedColumns>,
     loading: Query<(), With<ColumnLoading>>,
     mut tickets: MessageWriter<ColumnTicket>,
     mut output: CommandOutput,
 ) -> CommandResult {
-    let command = call.command;
-    let source = context.source(&call.invocation.source)?;
-    let dimension = TranslateArg::Text(
-        context
-            .targets()
-            .dimensions
-            .index_of(call.invocation.source.dimension)
-            .and_then(|index| context.targets().dimensions.get(index))
-            .map(|entry| entry.key.location().to_string())
-            .unwrap_or_default()
-            .into_text(),
+    let Site { dimension, .. } = site(&context, call.invocation)?;
+    loading.single().map_err(|_| CommandFailure::failed())?;
+    tickets.write_batch(forced.take().map(ColumnTicket::Lower));
+    output.success(
+        call.invocation,
+        Text::translate_args("commands.forceload.removed.all", vec![dimension]),
+        Feedback::SourceAndOperators,
     );
-    let block_of = |handle| -> Result<Option<[i32; 2]>, CommandFailure> {
-        Ok(context
-            .opt(&call.invocation, handle)?
-            .map(|coordinates: ColumnCoordinates| coordinates.block(source.position)))
-    };
-    let (change, from, to) = match call.branch {
-        Branch::Add => (Change::Add, command.add_from, command.add_to),
-        Branch::Remove => (Change::Remove, command.remove_from, command.remove_to),
-        Branch::RemoveAll => {
-            loading.single().map_err(|_| CommandFailure::failed())?;
-            tickets.write_batch(forced.take().map(ColumnTicket::Lower));
-            output.success(
-                &call.invocation,
-                Text::translate_args("commands.forceload.removed.all", vec![dimension]),
-                Feedback::SourceAndOperators,
-            );
-            return Ok(0);
-        }
-        Branch::QueryAt => {
-            let [x, z] = block_of(command.query_at)?.ok_or_else(CommandFailure::failed)?;
-            let column = ColumnRange::new([x, z], [x, z])?.min;
-            let args = vec![chunk_text(column), dimension];
-            if !forced.contains(column) {
-                return Err(CommandFailure::translate(
-                    "commands.forceload.query.failure",
-                    args,
-                ));
-            }
-            output.success(
-                &call.invocation,
-                Text::translate_args("commands.forceload.query.success", args),
-                Feedback::Source,
-            );
-            return Ok(1);
-        }
-        Branch::Query => {
-            let (message, count) = list_message(&forced, dimension);
-            output.success(&call.invocation, message, Feedback::Source);
-            return Ok(count);
-        }
-    };
-    let from = block_of(from)?.ok_or_else(CommandFailure::failed)?;
-    let to = block_of(to)?.unwrap_or(from);
+    Ok(0)
+}
+
+fn query_column(
+    call: Call<ColumnQuery>,
+    context: VanillaContext,
+    forced: Res<ForcedColumns>,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let Site {
+        position,
+        dimension,
+    } = site(&context, call.invocation)?;
+    let [x, z] = call.input.at.block(position);
+    let column = ColumnRange::new([x, z], [x, z])?.min;
+    let args = vec![chunk_text(column), dimension];
+    if !forced.contains(column) {
+        return Err(CommandFailure::translate(
+            "commands.forceload.query.failure",
+            args,
+        ));
+    }
+    output.success(
+        call.invocation,
+        Text::translate_args("commands.forceload.query.success", args),
+        Feedback::Source,
+    );
+    Ok(1)
+}
+
+fn list_columns(
+    call: Call,
+    context: VanillaContext,
+    forced: Res<ForcedColumns>,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let Site { dimension, .. } = site(&context, call.invocation)?;
+    let (message, count) = list_message(&forced, dimension);
+    output.success(call.invocation, message, Feedback::Source);
+    Ok(count)
+}
+
+fn change_columns(
+    call: Call<RangeChange>,
+    context: VanillaContext,
+    mut forced: ResMut<ForcedColumns>,
+    loading: Query<(), With<ColumnLoading>>,
+    mut tickets: MessageWriter<ColumnTicket>,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let Site {
+        position,
+        dimension,
+    } = site(&context, call.invocation)?;
+    let RangeChange { change, from, to } = call.input;
+    let from = from.block(position);
+    let to = to.map_or(from, |to| to.block(position));
     let range = ColumnRange::new(from, to)?;
     range.check()?;
     loading.single().map_err(|_| CommandFailure::failed())?;
     let (changed, last) = change_range(&mut forced, &mut tickets, range, change);
     let message = range_message(change, changed, last, range, dimension)?;
-    output.success(&call.invocation, message, Feedback::SourceAndOperators);
+    output.success(call.invocation, message, Feedback::SourceAndOperators);
     Ok(changed)
 }
 
