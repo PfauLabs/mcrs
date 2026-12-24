@@ -1,8 +1,10 @@
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_translation_core::{
-    EXPLOSION_CENTER_BYTES, EXPLOSION_SIZE_BYTES, KNOCKBACK_BYTES, TELEPORT_MOTION_BYTES,
+    EXPLOSION_CENTER_BYTES, EXPLOSION_SIZE_BYTES, KNOCKBACK_BYTES,
 };
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
@@ -14,7 +16,7 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 
 use crate::entity;
 use crate::npc::TEAM;
-use crate::state::{PlayerRotation, State};
+use crate::state::State;
 
 pub(crate) fn player_team(
     c: &mut Ctx<'_, State>,
@@ -31,7 +33,9 @@ pub(crate) fn player_position_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    player_position(&mut c.state.player_rotation, frame.body)?;
+    let teleport = ClientboundPlayerPosition::decode(&mut &*frame.body).map_err(|_| MALFORMED)?;
+    let rotation = &mut c.state.player_rotation;
+    *rotation = teleport.flags.resolve_look(*rotation, teleport.look);
     Ok(Handled::Pass)
 }
 
@@ -114,31 +118,9 @@ pub(crate) fn explosion(
     Ok(())
 }
 
-fn player_position(rotation: &mut PlayerRotation, body: &[u8]) -> Result<(), TranslateError> {
-    let mut input = body;
-    VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
-    let (_, mut input) = input
-        .split_at_checked(TELEPORT_MOTION_BYTES)
-        .ok_or(MALFORMED)?;
-    let yaw = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let pitch = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let flags = PositionFlags::decode(&mut input).map_err(|_| MALFORMED)?;
-    rotation.yaw = turned(rotation.yaw, yaw, flags, PositionFlag::YRot);
-    rotation.pitch = turned(rotation.pitch, pitch, flags, PositionFlag::XRot);
-    Ok(())
-}
-
-fn turned(kept: f32, value: f32, relatives: PositionFlags, flag: PositionFlag) -> f32 {
-    if relatives.contains(flag) {
-        kept + value
-    } else {
-        value
-    }
-}
-
 fn player_rotation(
     session: &mut SessionState,
-    rotation: &mut PlayerRotation,
+    rotation: &mut Look,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
@@ -157,12 +139,10 @@ fn player_rotation(
     .into_iter()
     .filter_map(|(relative, flag)| relative.then_some(flag))
     .collect();
-    rotation.yaw = turned(rotation.yaw, yaw, relatives, PositionFlag::YRot);
-    rotation.pitch = turned(rotation.pitch, pitch, relatives, PositionFlag::XRot);
-    let written = (rotation.yaw, rotation.pitch);
+    *rotation = relatives.resolve_look(*rotation, Look { yaw, pitch });
     out.edit(target::PLAYER_ROTATION, &[], |e| {
         let here = e.here();
-        e.insert(&here, &written)
+        e.insert(&here, rotation)
     })?;
     if !relatives.is_empty() {
         session.count_degraded(1);

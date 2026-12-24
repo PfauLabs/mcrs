@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_voxel::BlockPos;
 
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::{
@@ -50,6 +51,15 @@ const ANIMATIONS: [Animation; 3] = [
         target: 5,
     },
 ];
+
+pub(crate) fn player_position(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let teleport = ClientboundPlayerPosition::decode(&mut &*frame.body).map_err(|_| MALFORMED)?;
+    *c.session.teleport.edit() = Some(teleport);
+    Ok(Handled::Pass)
+}
 
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let LoginParts { head, .. } = split_login(frame.body)?;

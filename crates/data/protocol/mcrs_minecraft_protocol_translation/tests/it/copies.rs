@@ -2,6 +2,7 @@ use std::borrow::Cow;
 
 use glam::DVec3;
 use mcrs_minecraft_boss_bar::{BossBarColor, BossBarFlags, BossBarLook, BossBarStyle};
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_item_stack_wire::add_lengths;
@@ -20,8 +21,9 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundMapItemData,
-    ClientboundSetPlayerTeam, ClientboundSetSubtitleText, ClientboundSetTitleText,
-    ClientboundSetTitlesAnimation, ClientboundSound, ClientboundSoundEntity, ClientboundStopSound,
+    ClientboundPlayerPosition, ClientboundSetPlayerTeam, ClientboundSetSubtitleText,
+    ClientboundSetTitleText, ClientboundSetTitlesAnimation, ClientboundSound,
+    ClientboundSoundEntity, ClientboundStopSound,
 };
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771 as clientbound_v771;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
@@ -29,7 +31,9 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
-use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
+use mcrs_minecraft_protocol_clientbound::{
+    MapArea, MapDecoration, MapRegion, PositionFlag, PositionFlags,
+};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
@@ -348,6 +352,126 @@ fn an_attack_after_the_change_to_spectator_mode_spectates_the_entity() {
             serverbound_v778::play_serverbound::SPECTATOR_ACTION,
             var(6)
         )])
+    );
+}
+
+fn placement(position: [f64; 3], look: [f32; 2]) -> Vec<u8> {
+    let position = position.into_iter().flat_map(f64::to_be_bytes);
+    position
+        .chain(look.into_iter().flat_map(f32::to_be_bytes))
+        .collect()
+}
+
+fn teleport(id: i32, position: [f64; 3], look: [f32; 2], flags: PositionFlags) -> Vec<u8> {
+    let mut body = var(clientbound_v778::play_clientbound::PLAYER_POSITION);
+    ClientboundPlayerPosition {
+        teleport_id: VarInt(id),
+        position: position.into(),
+        velocity: DVec3::ZERO,
+        look: Look {
+            yaw: look[0],
+            pitch: look[1],
+        },
+        flags,
+    }
+    .encode(&mut body)
+    .unwrap();
+    body
+}
+
+#[test]
+fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
+    use serverbound_v774::play_serverbound as older;
+    use serverbound_v778::play_serverbound as native;
+    let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
+    let on_ground = |body: Vec<u8>| [body, vec![1]].concat();
+    let accepted = |id, position, look| {
+        (
+            native::ACCEPT_TELEPORTATION,
+            [var(id), placement(position, look)].concat(),
+        )
+    };
+    let destination = [0.5, 100.0, 0.5];
+    let fallen = [0.5, 99.0, 0.5];
+
+    copies.send(&teleport(
+        5,
+        destination,
+        [0.0; 2],
+        PositionFlags::default(),
+    ));
+    assert_eq!(
+        copies.receive(older::ACCEPT_TELEPORTATION, &var(5)),
+        Ok(vec![])
+    );
+    assert_eq!(
+        copies.receive(
+            older::MOVE_PLAYER_POS_ROT,
+            &on_ground(placement(fallen, [10.0, 20.0]))
+        ),
+        Ok(vec![accepted(5, destination, [10.0, 20.0])]),
+        "a client that fell before its answer"
+    );
+
+    let look = on_ground(
+        [30.0f32, 5.0]
+            .into_iter()
+            .flat_map(f32::to_be_bytes)
+            .collect(),
+    );
+    copies.receive(older::MOVE_PLAYER_ROT, &look).unwrap();
+    let turns = [PositionFlag::YRot, PositionFlag::XRot]
+        .into_iter()
+        .collect();
+    copies.send(&teleport(6, destination, [1.0, 0.0], turns));
+    assert_eq!(
+        copies.receive(older::ACCEPT_TELEPORTATION, &var(6)),
+        Ok(vec![])
+    );
+    assert_eq!(
+        copies.receive(older::CLIENT_TICK_END, &[]),
+        Ok(vec![
+            accepted(6, destination, [31.0, 5.0]),
+            (native::CLIENT_TICK_END, vec![]),
+        ]),
+        "a client that sends no answer in the tick of the accept"
+    );
+    let late = on_ground(placement(fallen, [31.0, 5.0]));
+    assert_eq!(
+        copies.receive(older::MOVE_PLAYER_POS_ROT, &late),
+        Ok(vec![]),
+        "a late answer is not a move"
+    );
+    assert_eq!(
+        copies.receive(older::MOVE_PLAYER_POS_ROT, &late),
+        Ok(vec![(native::MOVE_PLAYER_POS_ROT, late.clone())]),
+        "the move after the late answer"
+    );
+
+    let next = [8.5, 100.0, 0.5];
+    copies.send(&teleport(
+        7,
+        destination,
+        [0.0; 2],
+        PositionFlags::default(),
+    ));
+    copies.send(&teleport(8, next, [0.0; 2], PositionFlags::default()));
+    for id in [7, 8] {
+        assert_eq!(
+            copies.receive(older::ACCEPT_TELEPORTATION, &var(id)),
+            Ok(vec![])
+        );
+    }
+    let answers = [(destination, 1.0), (next, 2.0)].map(|(position, yaw)| {
+        copies.receive(
+            older::MOVE_PLAYER_POS_ROT,
+            &on_ground(placement(position, [yaw, 0.0])),
+        )
+    });
+    assert_eq!(
+        answers,
+        [Ok(vec![]), Ok(vec![accepted(8, next, [2.0, 0.0])])],
+        "two accepts before their two answers"
     );
 }
 

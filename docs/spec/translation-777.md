@@ -227,7 +227,8 @@ error, as for a client of 26.4. Kind: semantic. Confidence: high.
        the same result itself;
      - a packet that a hop holds when the game state or the session ends, because its effect ends
        at the same time;
-     - a packet that a hop merges into another packet that it delivers.
+     - a packet that a hop merges into another packet that it delivers, also when the merged packet
+       comes later.
   2. **Claim:** the up hop makes a never-matching claim. The change adds 1 to `resynced` only.
   3. **Serverbound value:** the up hop removes a value, an entry or a known pack from a
      serverbound packet that it delivers. The change adds 1 to `pruned`. A change of a serverbound
@@ -331,8 +332,9 @@ not help the user. Kind: semantic. Confidence: high.
 | 776 | TR776-PLAY-012 | `debug/block_value`, `debug/chunk_value`, `debug/entity_value` and `debug/event` | `dropped` | each packet |
 | 776 | TR776-ENT-002 | `set_entity_data` with no value after the removal of the serializer 43 | `dropped` | each packet |
 | 776 | TR776-SB-001 | a `swing` of the main hand after a use or a drop, and a `swing` of the off hand | none | the 26.3 server swings the arm itself |
-| 776 | TR776-SB-002 | an `accept_teleportation` that a second one replaces before `move_player_pos_rot` | `dropped` | each replaced packet, also with an equal id |
-| 776 | TR776-SB-002 | a `move_player_pos_rot` that the hop merges into an `accept_teleportation` | none | the accept has its position and its rotation |
+| 776 | TR776-SB-002 | an `accept_teleportation` that a second one replaces during the hold | `dropped` | each replaced packet, also with an equal id |
+| 776 | TR776-SB-002 | an `accept_teleportation` with no known destination and no answer before `client_tick_end` | `dropped` | each packet |
+| 776 | TR776-SB-002 | a `move_player_pos_rot` that answers an `accept_teleportation` | none | the hop writes one accept for the answers |
 | 776 | TR776-SB-002 | an `accept_teleportation` that waits when the client acknowledges a new configuration or when the session ends | none | the effect of the packet ends at the same time |
 | 776 | TR776-SB-005 | `minecraft:map_color` in a stack from the client | `pruned` | each value and each removed type |
 | 777 | TR777-CFG-002 | the registry data of `minecraft:block_sound_set` and `minecraft:dispense_behavior` | `pruned` | each registry |

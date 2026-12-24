@@ -178,7 +178,7 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
 }
 
 #[test]
-fn an_accepted_teleport_takes_the_position_of_the_next_move() {
+fn an_accept_with_no_known_destination_takes_the_position_of_the_answer() {
     let placement = [vec![1; 24], vec![2; 4], vec![3; 4]].concat();
     let body = [placement.clone(), vec![1]].concat();
     let mut inbound = Inbound::new();
@@ -212,7 +212,7 @@ fn an_accepted_teleport_takes_the_position_of_the_next_move() {
 }
 
 #[test]
-fn an_accepted_teleport_stays_pending_while_other_packets_pass() {
+fn a_held_accept_waits_for_one_answer_to_each_accept() {
     let position = vec![4; 24];
     let between = [
         (
@@ -229,11 +229,6 @@ fn an_accepted_teleport_stays_pending_while_other_packets_pass() {
             serverbound_v776::play_serverbound::KEEP_ALIVE,
             serverbound_v777::play_serverbound::KEEP_ALIVE,
             vec![5; 8],
-        ),
-        (
-            serverbound_v776::play_serverbound::CLIENT_TICK_END,
-            serverbound_v777::play_serverbound::CLIENT_TICK_END,
-            vec![],
         ),
         (
             serverbound_v776::play_serverbound::MOVE_PLAYER_POS,
@@ -267,15 +262,40 @@ fn an_accepted_teleport_stays_pending_while_other_packets_pass() {
     assert_eq!(
         inbound.send(
             serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
+            &[2; 33]
+        ),
+        Ok(vec![]),
+        "the answer to the replaced accept"
+    );
+    assert_eq!(
+        inbound.send(
+            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
             &[placement.clone(), vec![1]].concat()
         ),
         Ok(vec![(
             serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
             [var_int(301), placement].concat()
         )]),
-        "the newest accept takes the position"
+        "the newest accept takes the last answer"
     );
     assert_eq!(inbound.dropped(), 1, "the replaced accept");
+
+    let tick_end = serverbound_v776::play_serverbound::CLIENT_TICK_END;
+    inbound
+        .send(
+            serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
+            &var_int(302),
+        )
+        .unwrap();
+    assert_eq!(
+        inbound.send(tick_end, &[]),
+        Ok(vec![(
+            serverbound_v777::play_serverbound::CLIENT_TICK_END,
+            vec![]
+        )]),
+        "an accept with no answer and no known destination ends with the tick"
+    );
+    assert_eq!(inbound.dropped(), 2);
 }
 
 #[test]

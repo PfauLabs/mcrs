@@ -14,6 +14,7 @@ use crate::remap::{Remap, Remaps};
 use crate::schema::{Domain, Registry, Schema};
 use crate::spawn_info::{SpawnInfo, split_login};
 use crate::translate_error::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::{
     configuration_clientbound, login_clientbound, play_clientbound,
 };
@@ -293,7 +294,7 @@ pub enum RegistryHold {
     Absent,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SessionState {
     pub hashed_seed: Option<i64>,
     pub entity_cap: usize,
@@ -305,6 +306,7 @@ pub struct SessionState {
     pub level_height: Option<i32>,
     pub registries: RegistryFacts,
     pub spectator: Tracked<bool>,
+    pub teleport: Tracked<Option<ClientboundPlayerPosition>>,
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
@@ -325,6 +327,7 @@ impl SessionState {
             level_height: None,
             registries: RegistryFacts::default(),
             spectator: Tracked::default(),
+            teleport: Tracked::default(),
             player: None,
             level: None,
             entities: HashMap::new(),
@@ -345,12 +348,15 @@ impl SessionState {
     }
 
     pub fn take_reader_facts(&mut self) -> Option<Result<Bytes, TranslateError>> {
-        let keys = &mut self.registries.keys;
-        if keys.is_published() && self.spectator.is_published() {
+        let facts = (
+            self.registries.keys.unpublished(),
+            self.spectator.unpublished(),
+            self.teleport.unpublished(),
+        );
+        if matches!(facts, (None, None, None)) {
             return None;
         }
         let mut out = BytesMut::new();
-        let facts = (keys.mark_published(), self.spectator.mark_published());
         let written = facts.encode((&mut out).writer());
         Some(
             written
@@ -361,8 +367,9 @@ impl SessionState {
 
     pub fn read_reader_facts(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let mut input = body;
-        self.registries.keys.decode_from(&mut input)?;
-        self.spectator.decode_from(&mut input)?;
+        self.registries.keys.decode_changed(&mut input)?;
+        self.spectator.decode_changed(&mut input)?;
+        self.teleport.decode_changed(&mut input)?;
         finish(input)
     }
 

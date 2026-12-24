@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use std::io::Write;
 
@@ -56,6 +57,21 @@ impl PositionFlags {
 
     pub fn contains(self, flag: PositionFlag) -> bool {
         self.0 & flag.mask() != 0
+    }
+
+    #[must_use]
+    pub fn resolve_look(self, kept: Look, sent: Look) -> Look {
+        let resolve = |flag, kept: f32, sent: f32| {
+            if self.contains(flag) {
+                kept + sent
+            } else {
+                sent
+            }
+        };
+        Look {
+            yaw: resolve(PositionFlag::YRot, kept.yaw, sent.yaw),
+            pitch: resolve(PositionFlag::XRot, kept.pitch, sent.pitch),
+        }
     }
 
     pub fn iter(self) -> impl Iterator<Item = PositionFlag> {

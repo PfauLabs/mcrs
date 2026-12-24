@@ -34,7 +34,6 @@ pub use head::EXPLOSION_SIZE_BYTES;
 pub use head::EntityHead;
 pub use head::KNOCKBACK_BYTES;
 pub use head::POSITION_BYTES;
-pub use head::TELEPORT_MOTION_BYTES;
 pub use head::UUID_BYTES;
 pub use head::removed_entities;
 pub use id_set::RepeatedIds;

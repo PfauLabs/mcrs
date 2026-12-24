@@ -10686,6 +10686,7 @@ dependencies = [
  "criterion",
  "glam",
  "mcrs_minecraft_boss_bar",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
@@ -10787,6 +10788,7 @@ name = "mcrs_minecraft_protocol_translation_772"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component_key",
@@ -10895,6 +10897,7 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_command_tree",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item_component_key",

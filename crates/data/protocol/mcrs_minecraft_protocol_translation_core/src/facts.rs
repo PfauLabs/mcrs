@@ -45,24 +45,22 @@ impl<T> Tracked<T> {
         if self.is_published() {
             return None;
         }
-        Some(self.mark_published())
-    }
-
-    pub(crate) fn mark_published(&mut self) -> &T {
         self.published = self.version;
-        &self.value
+        Some(&self.value)
     }
 }
 
 impl<T: for<'a> Decode<'a>> Tracked<T> {
     pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let mut input = body;
-        self.decode_from(&mut input)?;
+        self.value = T::decode(&mut input).map_err(|_| TranslateError::Internal)?;
         finish(input)
     }
 
-    pub(crate) fn decode_from(&mut self, input: &mut &[u8]) -> Result<(), TranslateError> {
-        self.value = T::decode(input).map_err(|_| TranslateError::Internal)?;
+    pub(crate) fn decode_changed(&mut self, input: &mut &[u8]) -> Result<(), TranslateError> {
+        if let Some(value) = Option::decode(input).map_err(|_| TranslateError::Internal)? {
+            self.value = value;
+        }
         Ok(())
     }
 }

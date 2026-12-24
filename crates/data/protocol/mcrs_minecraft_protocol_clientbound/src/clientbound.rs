@@ -508,7 +508,7 @@ pub struct ClientboundPlayerInfoUpdate<'a> {
     pub entries: Cow<'a, [PlayerListEntry<'a>]>,
 }
 
-#[derive(Clone, Debug, Encode, Decode)]
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ClientboundPlayerPosition {
     pub teleport_id: VarInt,
     pub position: DVec3,
