@@ -54,7 +54,7 @@ impl EnchantmentTooltips {
                     } else {
                         Color::GRAY
                     }),
-                    max_level: u8::try_from(file.max_level).unwrap_or(u8::MAX),
+                    max_level: u8::try_from(file.max_level.0).unwrap_or(u8::MAX),
                 }
             })
             .collect();

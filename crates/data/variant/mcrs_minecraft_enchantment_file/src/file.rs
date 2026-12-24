@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_codec::{Bounded, Int, NonNegativeInt, is_default};
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_equipment::SlotGroup;
@@ -11,19 +12,27 @@ use crate::effects::EnchantmentEffects;
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(bound(
+    serialize = "Text<M>: Serialize, M::Set<Item>: Serialize, \
+                 M::Set<Enchantment>: Serialize + Default + PartialEq, \
+                 EnchantmentEffects<M>: Serialize",
+    deserialize = "Text<M>: Deserialize<'de>, M::Set<Item>: Deserialize<'de>, \
+                   M::Set<Enchantment>: Deserialize<'de> + Default, \
+                   EnchantmentEffects<M>: Deserialize<'de>"
+))]
 pub struct EnchantmentFile<M: Refs = Resolved> {
     pub description: Text<M>,
     pub min_cost: EnchantmentCost,
     pub max_cost: EnchantmentCost,
-    pub anvil_cost: u32,
+    pub anvil_cost: NonNegativeInt,
     pub slots: Vec<SlotGroup>,
     pub supported_items: M::Set<Item>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary_items: Option<M::Set<Item>>,
-    pub weight: u32,
-    pub max_level: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exclusive_set: Option<M::Set<Enchantment>>,
+    pub weight: Bounded<1, 1024>,
+    pub max_level: Bounded<1, 255>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub exclusive_set: M::Set<Enchantment>,
     #[serde(skip_serializing_if = "EnchantmentEffects::is_empty")]
     pub effects: EnchantmentEffects<M>,
 }
@@ -34,6 +43,6 @@ impl mcrs_minecraft_resource::RegistryValue for EnchantmentFile {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EnchantmentCost {
-    pub base: u32,
-    pub per_level_above_first: u32,
+    pub base: Int,
+    pub per_level_above_first: Int,
 }

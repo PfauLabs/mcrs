@@ -22,9 +22,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::SessionInputs;
 
-const MIN_STORED_LEVEL: u32 = 1;
-const MAX_STORED_LEVEL: u32 = 255;
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Placement {
     InTag,
@@ -135,16 +132,12 @@ impl<L: NameLookup> GroupStacks<'_, L> {
             return;
         };
         for (_, name, enchantment) in registry.iter() {
-            let max_level = enchantment.max_level;
+            let max_level = enchantment.max_level.0;
             let first = match levels {
                 Levels::Max => max_level,
-                Levels::Each => MIN_STORED_LEVEL,
+                Levels::Each => 1,
             };
-            let last = max_level.min(MAX_STORED_LEVEL);
-            for level in first.max(MIN_STORED_LEVEL)..=last {
-                let Ok(level) = i32::try_from(level) else {
-                    continue;
-                };
+            for level in first..=max_level {
                 self.push(compound(name.to_string(), NbtTag::Int(level)));
             }
         }

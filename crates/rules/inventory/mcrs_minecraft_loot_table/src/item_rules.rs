@@ -14,7 +14,7 @@ pub struct ItemRules {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnchantmentRule {
     pub id: Id<Enchantment>,
-    pub max_level: u32,
+    pub max_level: i32,
     pub supported: Box<[Kind]>,
 }
 

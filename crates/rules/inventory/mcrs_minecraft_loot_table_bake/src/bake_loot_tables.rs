@@ -79,7 +79,7 @@ fn bake_item_rules(registries: &Registries, items: &ItemTable) -> ItemRules {
             supported.dedup();
             EnchantmentRule {
                 id,
-                max_level: file.max_level,
+                max_level: file.max_level.0,
                 supported: supported.into_boxed_slice(),
             }
         })
