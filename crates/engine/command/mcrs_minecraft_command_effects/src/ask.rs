@@ -4,7 +4,7 @@ use mcrs_command::Chain;
 use mcrs_command_reader::{Reader, StringArgument};
 use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_command::{WireArgument, text_matches};
-use mcrs_minecraft_command_context::{Handler, Invocation};
+use mcrs_minecraft_command_context::{Handler, Invocation, NotLoaded};
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_text::{IntoText, Text};
 use std::borrow::Cow;
@@ -16,11 +16,18 @@ pub enum Suggested {
     #[default]
     Done,
     OfType,
+    NotLoaded,
 }
 
 impl From<()> for Suggested {
     fn from((): ()) -> Self {
         Self::Done
+    }
+}
+
+impl<T: Into<Suggested>> From<Result<T, NotLoaded>> for Suggested {
+    fn from(result: Result<T, NotLoaded>) -> Self {
+        result.map_or(Self::NotLoaded, Into::into)
     }
 }
 
@@ -78,6 +85,7 @@ pub struct SourceRequest<'a> {
     pub start: usize,
     pub form: TextForm,
     pub candidates: &'a mut Vec<Candidate>,
+    pub warned: &'a mut bool,
 }
 
 impl<'a> SourceRequest<'a> {
@@ -90,6 +98,7 @@ impl<'a> SourceRequest<'a> {
             form: self.form,
             matches: text_matches,
             candidates: self.candidates,
+            warned: self.warned,
         }
     }
 }
@@ -102,6 +111,7 @@ pub struct Ask<'a, T: Input = ()> {
     form: TextForm,
     matches: fn(&str, &str) -> bool,
     candidates: &'a mut Vec<Candidate>,
+    warned: &'a mut bool,
 }
 
 impl<'a, T: Input> Ask<'a, T> {
@@ -129,6 +139,7 @@ impl<'a, T: Input> Ask<'a, T> {
             form,
             matches: self.matches,
             candidates: self.candidates,
+            warned: self.warned,
         }
     }
 
@@ -168,7 +179,9 @@ impl<'a, T: Input> Ask<'a, T> {
             Some(Cow::Owned(quoted(text)))
         };
         let Some(written) = written else {
-            tracing::warn!("the argument cannot read the suggestion {text:?} of its source");
+            if !std::mem::replace(self.warned, true) {
+                tracing::warn!("the argument cannot read the suggestion {text:?} of its source");
+            }
             return;
         };
         if written != self.token {

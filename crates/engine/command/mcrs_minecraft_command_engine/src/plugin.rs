@@ -4,6 +4,7 @@ use crate::command_queue::{
 };
 use crate::command_tree_packets::encode_trees;
 use crate::pass::{PassBuffers, commands_pending, run_commands};
+use crate::waiting::{Waiting, end_waits_of_player};
 use bevy_app::{App, AppExit, FixedPreUpdate, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_command_context::{
@@ -12,7 +13,7 @@ use mcrs_minecraft_command_context::{
 use mcrs_minecraft_command_effects::{
     CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers, SourceHandlers,
 };
-use mcrs_minecraft_engine_channel::CommandHandoff;
+use mcrs_minecraft_engine_channel::{CommandHandoff, CommandWaits};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
@@ -119,11 +120,14 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
+        app.init_resource::<Waiting>();
+        app.init_resource::<CommandWaits>();
         app.init_resource::<Parser<S>>();
         app.add_message::<CommandHandoff>();
         app.add_observer(queue_command_line)
             .add_observer(queue_signed_command_line)
-            .add_observer(queue_suggestion_request);
+            .add_observer(queue_suggestion_request)
+            .add_observer(end_waits_of_player);
         app.add_systems(
             FixedPreUpdate,
             run_commands::<S>

@@ -8,30 +8,40 @@ use mcrs_command_syntax::{Suggestion, SuggestionList, SuggestionText};
 use mcrs_minecraft_command::{
     CommandLevel, SuggestType, SuggestionReply, Tooltip, suggestion_reply, text_matches,
 };
-use mcrs_minecraft_command_context::{CommandSet, Handler, Invocation, Parser};
-use mcrs_minecraft_command_effects::{
-    Candidate, CommandOutbox, Installed, SourceHandlers, SourceRequest, Suggested, TextForm,
+use mcrs_minecraft_command_context::{
+    CommandSet, CurrentLoads, Handler, Invocation, LoadCaller, LoadWait, Parser, SUGGESTION_WAIT,
 };
-use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_command_effects::{
+    Candidate, Installed, SourceHandlers, SourceRequest, Suggested, TextForm,
+};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommandSuggestions;
 use mcrs_minecraft_protocol_field::CommandSuggestion;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::utf16_len;
 use std::borrow::Cow;
+use std::time::Duration;
 
 const CHAT_SUGGESTION_UNITS: usize = 256;
 
 #[derive(Default)]
 pub(crate) struct SuggestionRun {
+    request: AskedText,
+    warned: Vec<NodeId>,
+    native: Vec<Suggestion<'static, &'static str>>,
+    suggestions: Vec<Suggestion<'static, Tooltip<'static>>>,
+}
+
+#[derive(Default)]
+struct AskedText {
     line: String,
     chain: Chain<Handler>,
     asked: Vec<AskedNode>,
     candidates: Vec<Candidate>,
     of_type: Vec<NodeId>,
-    native: Vec<Suggestion<'static, &'static str>>,
-    suggestions: Vec<Suggestion<'static, Tooltip<'static>>>,
 }
 
 struct AskedNode {
@@ -39,75 +49,176 @@ struct AskedNode {
     sources: [Option<Handler>; 2],
     start: usize,
     form: TextForm,
+    wait: Option<LoadWait>,
+}
+
+pub(crate) struct OpenRequest {
+    pub(crate) player: PlayerSession,
+    pub(crate) id: VarInt,
+    number: u64,
+    since: Duration,
+    invocation: Invocation,
+    text: AskedText,
+}
+
+impl OpenRequest {
+    pub(crate) fn is_late(&self, now: Duration) -> bool {
+        now.saturating_sub(self.since) >= SUGGESTION_WAIT
+    }
+
+    pub(crate) fn waits(&self) -> impl Iterator<Item = LoadWait> {
+        self.text.asked.iter().filter_map(|asked| asked.wait)
+    }
+
+    fn ask(&mut self, world: &mut World, warned: &mut Vec<NodeId>) {
+        let AskedText {
+            line,
+            chain,
+            asked,
+            candidates,
+            of_type,
+        } = &mut self.text;
+        let caller = LoadCaller::Request {
+            player: self.player,
+            number: self.number,
+        };
+        asked.retain_mut(|asked| {
+            if asked.wait.is_some_and(|wait| !wait.is_over(world)) {
+                return true;
+            }
+            let had_warning = warned.contains(&asked.node);
+            let mut has_warning = had_warning;
+            let request = SourceRequest {
+                line,
+                chain,
+                invocation: &self.invocation,
+                start: asked.start,
+                form: asked.form,
+                candidates,
+                warned: &mut has_warning,
+            };
+            let answer = ask_sources(world, caller, &mut asked.sources, request);
+            if has_warning && !had_warning {
+                warned.push(asked.node);
+            }
+            match answer {
+                Answer::Waits(wait) => {
+                    asked.wait = Some(wait);
+                    return true;
+                }
+                Answer::OfType => of_type.push(asked.node),
+                Answer::Done => {}
+            }
+            false
+        });
+    }
+}
+
+enum Answer {
+    Done,
+    OfType,
+    Waits(LoadWait),
+}
+
+fn ask_sources(
+    world: &mut World,
+    caller: LoadCaller,
+    sources: &mut [Option<Handler>; 2],
+    request: SourceRequest<'_>,
+) -> Answer {
+    for slot in sources {
+        let Some(source) = *slot else {
+            continue;
+        };
+        let handlers = world.get_resource::<SourceHandlers>();
+        let installed = handlers.and_then(|handlers| handlers.get(source));
+        let Some(Installed { system, call }) = installed else {
+            return Answer::Done;
+        };
+        let known = request.candidates.len();
+        let asked = SourceRequest {
+            candidates: &mut *request.candidates,
+            warned: &mut *request.warned,
+            ..request
+        };
+        CurrentLoads::begin(world, caller);
+        let suggested = call(world, system, asked);
+        let missed = CurrentLoads::end(world);
+        settle(world);
+        match (suggested, missed) {
+            (Some(Suggested::OfType), _) => *slot = None,
+            (Some(Suggested::NotLoaded), Some(wait)) => {
+                request.candidates.truncate(known);
+                return Answer::Waits(wait);
+            }
+            _ => return Answer::Done,
+        }
+    }
+    Answer::OfType
 }
 
 pub(crate) fn answer_suggestion<S: CommandSet>(
     world: &mut World,
     queued: QueuedSuggestion,
+    now: Duration,
     run: &mut SuggestionRun,
-) {
+) -> Option<OpenRequest> {
     let QueuedSuggestion { player, id, text } = queued;
-    run.line = text;
-    let Some(invocation) = find_sources::<S>(world, player, run) else {
-        return;
+    let mut asked = std::mem::take(&mut run.request);
+    asked.line = text;
+    let Some(invocation) = find_sources::<S>(world, player, &mut asked) else {
+        run.request = asked;
+        return None;
     };
-    let mut asked = std::mem::take(&mut run.asked);
-    for asked in asked.drain(..) {
-        if ask_sources(world, run, &invocation, &asked) == Some(Suggested::OfType) {
-            run.of_type.push(asked.node);
-        }
-    }
-    run.asked = asked;
-    let reply = suggestions::<S>(world, &invocation, run);
-    let outbox = world.get_resource_mut::<CommandOutbox>();
-    if let (Some(reply), Some(mut outbox)) = (reply, outbox) {
-        let packet = ClientboundCommandSuggestions {
-            id,
-            start: reply.start,
-            length: reply.length,
-            suggestions: reply
-                .entries
-                .into_iter()
-                .map(|entry| CommandSuggestion {
-                    text: Cow::Owned(entry.text),
-                    tooltip: entry
-                        .tooltip
-                        .and_then(|tooltip| RawText::from_text(&tooltip).ok()),
-                })
-                .collect(),
-        };
-        outbox.packets.push(mcrs_minecraft_engine_bus::to(
-            player,
-            PacketPayload::CommandSuggestions(packet),
-        ));
-    }
-    settle(world);
+    let open = OpenRequest {
+        player,
+        id,
+        number: CurrentLoads::number_caller(world),
+        since: now,
+        invocation,
+        text: asked,
+    };
+    continue_suggestion::<S>(world, open, now, run)
 }
 
-fn ask_sources(
+pub(crate) fn continue_suggestion<S: CommandSet>(
     world: &mut World,
+    mut open: OpenRequest,
+    now: Duration,
     run: &mut SuggestionRun,
-    invocation: &Invocation,
-    asked: &AskedNode,
-) -> Option<Suggested> {
-    for &source in asked.sources.iter().flatten() {
-        let installed = world.get_resource::<SourceHandlers>()?.get(source);
-        let Installed { system, call } = installed?;
-        let request = SourceRequest {
-            line: &run.line,
-            chain: &run.chain,
-            invocation,
-            start: asked.start,
-            form: asked.form,
-            candidates: &mut run.candidates,
-        };
-        let suggested = call(world, system, request);
-        settle(world);
-        if suggested != Some(Suggested::OfType) {
-            return suggested;
-        }
+) -> Option<OpenRequest> {
+    open.ask(world, &mut run.warned);
+    if !open.text.asked.is_empty() && !open.is_late(now) {
+        return Some(open);
     }
-    Some(Suggested::OfType)
+    if let Some(reply) = suggestions::<S>(world, &open, run) {
+        world.write_message(reply_packet(open.player, open.id, reply));
+    }
+    run.request = open.text;
+    None
+}
+
+pub(crate) fn reply_packet(
+    player: PlayerSession,
+    id: VarInt,
+    reply: SuggestionReply,
+) -> OutboundPlayerPacket {
+    let packet = ClientboundCommandSuggestions {
+        id,
+        start: reply.start,
+        length: reply.length,
+        suggestions: reply
+            .entries
+            .into_iter()
+            .map(|entry| CommandSuggestion {
+                text: Cow::Owned(entry.text),
+                tooltip: entry
+                    .tooltip
+                    .and_then(|tooltip| RawText::from_text(&tooltip).ok()),
+            })
+            .collect(),
+    };
+    mcrs_minecraft_engine_bus::to(player, PacketPayload::CommandSuggestions(packet))
 }
 
 fn source_of(suggests: &Suggests<Handler>) -> Option<Handler> {
@@ -120,12 +231,12 @@ fn source_of(suggests: &Suggests<Handler>) -> Option<Handler> {
 fn find_sources<S: CommandSet>(
     world: &mut World,
     player: PlayerSession,
-    run: &mut SuggestionRun,
+    run: &mut AskedText,
 ) -> Option<Invocation> {
     run.asked.clear();
     run.candidates.clear();
     run.of_type.clear();
-    let SuggestionRun { line, chain, .. } = run;
+    let AskedText { line, chain, .. } = run;
     let PlayerSource { state, mode } = player_source(world, player)?;
     let edits_command_blocks =
         mode == GameMode::Creative && state.level >= CommandLevel::Gamemasters;
@@ -149,6 +260,7 @@ fn find_sources<S: CommandSet>(
                 sources: [node.suggests(), argument.suggests()].map(source_of),
                 start: parent.start,
                 form: TextForm::of(argument),
+                wait: None,
             })
         });
         run.asked.extend(asked);
@@ -169,19 +281,22 @@ fn first_character(line: &str) -> usize {
 
 fn suggestions<S: CommandSet>(
     world: &mut World,
-    invocation: &Invocation,
+    open: &OpenRequest,
     run: &mut SuggestionRun,
 ) -> Option<SuggestionReply> {
-    let SuggestionRun {
+    let AskedText {
         line,
         candidates,
         of_type,
+        ..
+    } = &open.text;
+    let SuggestionRun {
         native: native_buffer,
         suggestions: suggestion_buffer,
         ..
     } = run;
     let text = line.as_str();
-    Parser::<S>::scope(world, &invocation.source, |graph, world, scratch| {
+    Parser::<S>::scope(world, &open.invocation.source, |graph, world, scratch| {
         let parse = scratch.parse(graph, text, first_character(text), world);
         world.with_source(|source| {
             let source = &*source;

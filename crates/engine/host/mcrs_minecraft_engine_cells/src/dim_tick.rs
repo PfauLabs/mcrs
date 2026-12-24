@@ -22,8 +22,8 @@ use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
-    ClientOutput, CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin, RosterRow,
-    ShutdownRequest, ToDim,
+    ClientOutput, CommandHandoff, CommandWaits, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin,
+    RosterRow, ShutdownRequest, ToDim,
 };
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
@@ -87,6 +87,7 @@ pub struct DimOutput {
     pub(crate) departures: Vec<Departure>,
     pub(crate) prepared: Vec<JoinPrepared>,
     pub(crate) wants_entity_ids: bool,
+    pub(crate) wants_players: bool,
     pub(crate) roster: Vec<RosterRow>,
     pub(crate) clock_edits: Vec<EditClock>,
     pub(crate) whitelist_edits: Vec<EditWhitelist>,
@@ -148,6 +149,9 @@ fn is_idle(world: &mut World) -> bool {
         && world
             .get_resource::<PlayerSaveQueue>()
             .is_none_or(PlayerSaveQueue::is_idle)
+        && world
+            .get_resource::<CommandWaits>()
+            .is_none_or(CommandWaits::is_idle)
         && !holds_busy_entity(world)
 }
 
@@ -280,6 +284,9 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     output.wants_entity_ids = world
         .get_resource::<CellEntityIds>()
         .is_some_and(CellEntityIds::wants_range);
+    output.wants_players = world
+        .get_resource::<CommandWaits>()
+        .is_some_and(CommandWaits::is_ready);
     if let Some(mut own) = world.get_resource_mut::<OwnPlayers>() {
         output.roster = std::mem::take(&mut own.0);
         let departures = &output.departures;

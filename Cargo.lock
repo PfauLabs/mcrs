@@ -5981,6 +5981,7 @@ name = "mcrs_minecraft_command_context"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "bevy_tasks",
  "mcrs_command",
  "mcrs_command_graph",
  "mcrs_command_reader",
@@ -5988,6 +5989,7 @@ dependencies = [
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_tree",
  "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_session",

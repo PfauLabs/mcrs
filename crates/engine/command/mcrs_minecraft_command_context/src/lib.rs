@@ -6,6 +6,7 @@ mod context;
 mod dimension_targets;
 mod handler;
 mod invocation;
+mod load;
 mod modified;
 mod node_argument;
 mod parse_world;
@@ -20,6 +21,9 @@ pub use context::CommandContext;
 pub use dimension_targets::{DimensionEntry, DimensionTargets};
 pub use handler::{Handler, HandlerWorld};
 pub use invocation::{Invocation, PlayerMessage};
+pub use load::{
+    CurrentLoads, Load, LoadCaller, LoadWait, Loading, Loads, NotLoaded, SUGGESTION_WAIT,
+};
 pub use modified::{Modified, ModifyResult};
 pub use node_argument::{CheckFn, NodeArgument, PluginArgument};
 pub use parse_world::{Fault, Native, ParseWorld};

@@ -1,9 +1,17 @@
-use crate::answer_suggestion::{SuggestionRun, answer_suggestion};
+use crate::answer_suggestion::{
+    OpenRequest, SuggestionRun, answer_suggestion, continue_suggestion,
+};
 use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
 use crate::command_queue::{CommandQueue, QueuedLine};
-use crate::executor::{Deferred, DimExecutor, has_health, settle};
+use crate::executor::{Deferred, DimExecutor, ResumeWhen, has_health, settle};
 use crate::parse_line::{LineToParse, ParseSource, ParsedLine, parse_line};
+use crate::player_source::player_level;
+use crate::waiting::{
+    LaterLines, MAX_LATER_LINES, OpenLine, Waiting, WaitingStage, can_continue, failure_packet,
+    real_time,
+};
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -13,11 +21,11 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_command::{Chain, End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry,
+    CommandSet, CommandTargets, CurrentLoads, DimensionEntry, Handler, PlayerEntry,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{
-    CommandHandoff, DimMail, ForeignPlayers, PlayerRun, SourceState,
+    CommandHandoff, CommandWaits, DimMail, ForeignPlayers, SourceState,
 };
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
@@ -58,8 +66,9 @@ type PlayerRow = (
 pub(crate) fn commands_pending(
     queue: Res<CommandQueue>,
     handoffs: Option<Res<Messages<CommandHandoff>>>,
+    waits: Res<CommandWaits>,
 ) -> bool {
-    !queue.is_empty() || handoffs.is_some_and(|handoffs| !handoffs.is_empty())
+    !waits.is_idle() || !queue.is_empty() || handoffs.is_some_and(|handoffs| !handoffs.is_empty())
 }
 
 #[cfg_attr(
@@ -70,49 +79,94 @@ pub(crate) fn commands_pending(
     )
 )]
 pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
-    world.try_resource_scope(|world, mut buffers: Mut<PassBuffers>| {
-        let Some(here) = world.get_resource::<DimensionLabel>().map(|label| label.0) else {
-            return;
-        };
-        let buffers = &mut *buffers;
-        let limits = world
-            .get_resource::<CommandLimits>()
-            .copied()
-            .unwrap_or_default()
-            .0;
-        if let Some(mut received) = world.get_resource_mut::<CommandQueue>() {
-            std::mem::swap(&mut *received, &mut buffers.queue);
-        }
-        let handoffs: Vec<CommandHandoff> = world
-            .get_resource_mut::<Messages<CommandHandoff>>()
-            .map(|mut handoffs| handoffs.drain().collect())
-            .unwrap_or_default();
-        collect_targets(world, buffers, here);
-        let mut run = Run {
+    let is_ready = world
+        .get_resource::<CommandWaits>()
+        .is_some_and(CommandWaits::is_ready);
+    if is_ready || has_new_work(world) {
+        world.try_resource_scope(|world, mut buffers: Mut<PassBuffers>| {
+            run_pass::<S>(world, &mut buffers);
+        });
+    }
+    let waiting = world.get_resource::<Waiting>();
+    let waits = if waiting.is_none_or(Waiting::is_empty) {
+        CommandWaits::Idle
+    } else if can_continue(world) {
+        CommandWaits::Ready
+    } else {
+        CommandWaits::Open
+    };
+    if let Some(mut shown) = world.get_resource_mut::<CommandWaits>() {
+        shown.set_if_neq(waits);
+    }
+}
+
+fn has_new_work(world: &World) -> bool {
+    let queue = world.get_resource::<CommandQueue>();
+    let handoffs = world.get_resource::<Messages<CommandHandoff>>();
+    queue.is_some_and(|queue| !queue.is_empty())
+        || handoffs.is_some_and(|handoffs| !handoffs.is_empty())
+}
+
+fn run_pass<S: CommandSet>(world: &mut World, buffers: &mut PassBuffers) {
+    let Some(here) = world.get_resource::<DimensionLabel>().map(|label| label.0) else {
+        return;
+    };
+    let limits = world
+        .get_resource::<CommandLimits>()
+        .copied()
+        .unwrap_or_default()
+        .0;
+    if let Some(mut received) = world.get_resource_mut::<CommandQueue>() {
+        std::mem::swap(&mut *received, &mut buffers.queue);
+    }
+    let handoffs: Vec<CommandHandoff> = world
+        .get_resource_mut::<Messages<CommandHandoff>>()
+        .map(|mut handoffs| handoffs.drain().collect())
+        .unwrap_or_default();
+    collect_targets(world, buffers, here);
+    let mut run = Run {
+        world,
+        here,
+        limits,
+        stages: &mut buffers.stages,
+        lists: &mut buffers.lists,
+        deferred: &mut buffers.deferred,
+        parsed: &mut buffers.chain,
+        spare: &mut buffers.queue.spare,
+    };
+    run.continue_lines::<S>();
+    for handoff in handoffs {
+        run.handoff::<S>(handoff);
+    }
+    for queued in buffers.queue.lines.drain(..) {
+        run.line::<S>(queued);
+    }
+    let now = real_time(world);
+    let waiting = world.get_resource_mut::<Waiting>();
+    let requests = waiting.map(|mut waiting| std::mem::take(&mut waiting.requests));
+    let mut requests = requests.unwrap_or_default();
+    for queued in &buffers.queue.suggestions {
+        requests.retain(|open| open.player != queued.player);
+    }
+    let mut waits: Vec<OpenRequest> = requests
+        .into_iter()
+        .filter_map(|open| continue_suggestion::<S>(world, open, now, &mut buffers.suggestion))
+        .collect();
+    for queued in buffers.queue.suggestions.drain(..) {
+        waits.retain(|open| open.player != queued.player);
+        waits.extend(answer_suggestion::<S>(
             world,
-            here,
-            limits,
-            stages: &mut buffers.stages,
-            lists: &mut buffers.lists,
-            deferred: &mut buffers.deferred,
-            parsed: &mut buffers.chain,
-        };
-        for handoff in handoffs {
-            run.handoff::<S>(handoff);
-        }
-        for queued in buffers.queue.lines.drain(..) {
-            let line = run.line::<S>(queued);
-            if line.capacity() > 0 {
-                buffers.queue.spare.push(line);
-            }
-        }
-        for queued in buffers.queue.suggestions.drain(..) {
-            answer_suggestion::<S>(run.world, queued, &mut buffers.suggestion);
-        }
-        if let Some(mut received) = world.get_resource_mut::<CommandQueue>() {
-            received.spare.append(&mut buffers.queue.spare);
-        }
-    });
+            queued,
+            now,
+            &mut buffers.suggestion,
+        ));
+    }
+    if let Some(mut waiting) = world.get_resource_mut::<Waiting>() {
+        waiting.requests = waits;
+    }
+    if let Some(mut received) = world.get_resource_mut::<CommandQueue>() {
+        received.spare.append(&mut buffers.queue.spare);
+    }
 }
 
 struct Run<'a> {
@@ -123,12 +177,7 @@ struct Run<'a> {
     lists: &'a mut SourceLists<SourceState>,
     deferred: &'a mut Vec<Deferred>,
     parsed: &'a mut Chain<Handler>,
-}
-
-#[derive(Clone, Copy)]
-struct LineRun {
-    output: PlayerSession,
-    player_run: Option<PlayerRun>,
+    spare: &'a mut Vec<String>,
 }
 
 impl Run<'_> {
@@ -151,23 +200,100 @@ impl Run<'_> {
         (line, parsed)
     }
 
-    fn line<S: CommandSet>(&mut self, queued: QueuedLine) -> String {
-        let QueuedLine {
-            player,
-            line,
-            packet,
-        } = queued;
+    fn recycle(&mut self, line: String) {
+        if line.capacity() > 0 {
+            self.spare.push(line);
+        }
+    }
+
+    fn fail(&mut self, player: PlayerSession) {
+        if let Some(packet) = failure_packet(player) {
+            self.world.write_message(packet);
+        }
+    }
+
+    fn continue_lines<S: CommandSet>(&mut self) {
+        let Some(mut waiting) = self.world.get_resource_mut::<Waiting>() else {
+            return;
+        };
+        let lines = std::mem::take(&mut waiting.lines);
+        for open in lines {
+            self.continue_line::<S>(open);
+        }
+        let Some(mut waiting) = self.world.get_resource_mut::<Waiting>() else {
+            return;
+        };
+        for later in std::mem::take(&mut waiting.later) {
+            self.line::<S>(later);
+        }
+    }
+
+    fn continue_line<S: CommandSet>(&mut self, mut open: OpenLine) {
+        let ended: Vec<WaitingStage> = open
+            .stages
+            .extract_if(.., |stage| stage.wait.is_over(self.world))
+            .collect();
+        if ended.is_empty() {
+            self.keep(open);
+            return;
+        }
+        let mut starts: Vec<_> = ended.into_iter().map(|stage| stage.start).collect();
+        if open.output != PlayerSession::SERVER {
+            let Some(level) = player_level(self.world, open.output) else {
+                self.fail(open.output);
+                return;
+            };
+            let old = std::mem::replace(&mut open.origin.level, level);
+            if level != old {
+                let waiting = open.stages.iter_mut().map(|stage| &mut stage.start);
+                let sources = waiting
+                    .chain(&mut starts)
+                    .flat_map(|start| &mut start.sources);
+                sources
+                    .filter(|source| source.level == old)
+                    .for_each(|source| source.level = level);
+                let source = ParseSource::Given(open.origin.clone());
+                let (line, parsed) = self.parse::<S>(open.output, open.line, source);
+                if parsed.is_none() {
+                    self.recycle(line);
+                    return;
+                }
+                open.line = line;
+                std::mem::swap(&mut open.chain, self.parsed);
+            }
+        }
+        for start in starts {
+            self.run(&mut open, start);
+        }
+        self.keep(open);
+    }
+
+    fn line<S: CommandSet>(&mut self, queued: QueuedLine) {
+        let player = queued.player;
+        if let Some(mut waiting) = self.world.get_resource_mut::<Waiting>()
+            && waiting.holds(player)
+        {
+            if waiting.later_lines_of(player) < MAX_LATER_LINES {
+                waiting.later.push(queued);
+            } else {
+                self.recycle(queued.line);
+                self.fail(player);
+            }
+            return;
+        }
+        let number = CurrentLoads::number_caller(self.world);
+        let QueuedLine { line, packet, .. } = queued;
         let entity = self
             .world
             .get_resource::<CommandTargets>()
             .and_then(|targets| targets.players.get(player))
             .and_then(|entry| entry.entity);
         let Some(entity) = entity else {
-            return line;
+            return self.recycle(line);
         };
         let (line, parsed) = self.parse::<S>(player, line, ParseSource::Player(packet));
         let Some(ParsedLine { source, player_run }) = parsed else {
-            return line;
+            return self.recycle(line);
         };
         let mut event = CommandEvent {
             player: entity,
@@ -178,7 +304,7 @@ impl Run<'_> {
         self.world.trigger_ref(&mut event);
         settle(self.world);
         if event.cancelled {
-            return event.line;
+            return self.recycle(event.line);
         }
         let CommandEvent { source, line, .. } = event;
         let start = Resume {
@@ -186,14 +312,22 @@ impl Run<'_> {
             sources: vec![source.clone()],
             cost: 0,
         };
-        let run = LineRun {
+        let mut open = OpenLine {
             output: player,
             player_run,
+            later_lines: LaterLines::Wait,
+            number,
+            line,
+            origin: source,
+            chain: std::mem::take(self.parsed),
+            stages: Vec::new(),
         };
-        self.chain(run, line, source, start)
+        self.run(&mut open, start);
+        self.keep(open);
     }
 
     fn handoff<S: CommandSet>(&mut self, handoff: CommandHandoff) {
+        let number = CurrentLoads::number_caller(self.world);
         let CommandHandoff {
             output,
             line,
@@ -213,29 +347,43 @@ impl Run<'_> {
             sources,
             cost,
         };
-        let run = LineRun { output, player_run };
-        self.chain(run, line, origin, start);
+        let mut open = OpenLine {
+            output,
+            player_run,
+            later_lines: LaterLines::Run,
+            number,
+            line,
+            origin,
+            chain: std::mem::take(self.parsed),
+            stages: Vec::new(),
+        };
+        self.run(&mut open, start);
+        self.keep(open);
     }
 
-    fn chain(
-        &mut self,
-        run: LineRun,
-        line: String,
-        origin: SourceState,
-        start: Resume<SourceState>,
-    ) -> String {
+    fn keep(&mut self, open: OpenLine) {
+        if open.stages.is_empty() {
+            *self.parsed = open.chain;
+            self.recycle(open.line);
+        } else if let Some(mut waiting) = self.world.get_resource_mut::<Waiting>() {
+            waiting.lines.push(open);
+        }
+    }
+
+    fn run(&mut self, open: &mut OpenLine, start: Resume<SourceState>) {
         self.stages.clear();
-        self.stages.extend_from_slice(self.parsed.stages());
+        self.stages.extend_from_slice(open.chain.stages());
         self.deferred.clear();
         let first = start.stage;
         let spent = start.cost;
         let mut executor = DimExecutor {
             world: self.world,
             here: self.here,
-            output: run.output,
-            player_run: run.player_run,
-            line: &line,
-            chain: self.parsed,
+            output: open.output,
+            player_run: open.player_run,
+            number: open.number,
+            line: &open.line,
+            chain: &open.chain,
             deferred: self.deferred,
         };
         let end = mcrs_command::resume(self.stages, start, self.limits, &mut executor, self.lists);
@@ -245,21 +393,18 @@ impl Run<'_> {
                 self.limits.sequence.max(1)
             );
         }
-        self.hand_off(run, &line, &origin, first, spent);
-        line
+        self.hand_off(open, first, spent);
     }
 
-    fn hand_off(
-        &mut self,
-        run: LineRun,
-        line: &str,
-        origin: &SourceState,
-        first: usize,
-        spent: usize,
-    ) {
+    fn hand_off(&mut self, open: &mut OpenLine, first: usize, spent: usize) {
         let last = self.stages.len().saturating_sub(1);
         let budget = self.limits.sequence.max(1);
-        for Deferred { to, stage, sources } in self.deferred.drain(..) {
+        for Deferred {
+            when,
+            stage,
+            sources,
+        } in self.deferred.drain(..)
+        {
             let cost = if stage == last {
                 budget.saturating_sub(sources.len())
             } else {
@@ -271,17 +416,29 @@ impl Run<'_> {
                 });
                 spent.saturating_add(modifiers)
             };
+            let start = Resume {
+                stage,
+                sources,
+                cost,
+            };
+            let to = match when {
+                ResumeWhen::InDimension(to) => to,
+                ResumeWhen::Loaded(wait) => {
+                    open.stages.push(WaitingStage { wait, start });
+                    continue;
+                }
+            };
             self.world
                 .get_resource_or_init::<DimMail>()
                 .hand_off(CommandHandoff {
                     to,
-                    output: run.output,
-                    line: line.to_owned(),
-                    origin: origin.clone(),
-                    stage,
-                    sources,
-                    cost,
-                    player_run: run.player_run,
+                    output: open.output,
+                    line: open.line.clone(),
+                    origin: open.origin.clone(),
+                    stage: start.stage,
+                    sources: start.sources,
+                    cost: start.cost,
+                    player_run: open.player_run,
                 });
         }
     }

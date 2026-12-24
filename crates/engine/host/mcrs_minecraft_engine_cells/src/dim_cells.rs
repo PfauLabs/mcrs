@@ -953,10 +953,14 @@ pub fn tick_dimensions(world: &mut World) {
     let mut players: FxHashMap<CellId, Vec<RosterRow>> = world
         .get_resource::<PlayerRoster>()
         .map(|roster| {
+            let has_commands = |cell: &CellId| split.get(cell).is_some_and(|input| input.commands);
+            let waits = |cell: &CellId| !has_commands(cell);
             split
-                .iter()
-                .filter(|(_, input)| input.commands)
-                .map(|(&cell, _)| (cell, roster.others(cell)))
+                .keys()
+                .copied()
+                .filter(has_commands)
+                .chain(roster.wanted_by().filter(waits))
+                .map(|cell| (cell, roster.others(cell)))
                 .collect()
         })
         .unwrap_or_default();

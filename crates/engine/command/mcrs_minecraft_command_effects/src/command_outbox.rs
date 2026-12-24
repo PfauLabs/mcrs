@@ -1,4 +1,4 @@
-use crate::effect_queue::ApplyNext;
+use crate::effect_queue::QueuedEffect;
 use crate::operator_broadcast::OperatorBroadcast;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
@@ -12,11 +12,37 @@ use std::mem;
 
 #[derive(Resource, Debug, Default)]
 pub struct CommandOutbox {
-    pub effects: Vec<ApplyNext>,
+    pub effects: Vec<QueuedEffect>,
     pub packets: Vec<OutboundPlayerPacket>,
     pub(crate) feedback: Vec<OutboundPlayerPacket>,
     pub(crate) broadcasts: Vec<OperatorBroadcast>,
     pub forked: Vec<SourceState>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Discarded {
+    Nothing,
+    Output,
+}
+
+pub fn discard_outbox(world: &mut World) -> Discarded {
+    let Some(mut outbox) = world.get_resource_mut::<CommandOutbox>() else {
+        return Discarded::Nothing;
+    };
+    outbox.forked.clear();
+    let messages = outbox.packets.len() + outbox.feedback.len() + outbox.broadcasts.len();
+    outbox.packets.clear();
+    outbox.feedback.clear();
+    outbox.broadcasts.clear();
+    let effects = mem::take(&mut outbox.effects);
+    for effect in &effects {
+        (effect.discard)(world);
+    }
+    if messages == 0 && effects.is_empty() {
+        Discarded::Nothing
+    } else {
+        Discarded::Output
+    }
 }
 
 pub fn deliver_outbox(world: &mut World) {

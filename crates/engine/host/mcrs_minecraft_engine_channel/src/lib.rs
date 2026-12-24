@@ -12,7 +12,7 @@ mod to_coordinator;
 mod to_muxer;
 
 pub use channel_types::ToDim;
-pub use command_handoff::{CommandHandoff, PlayerRun, SourceMob, SourceState};
+pub use command_handoff::{CommandHandoff, CommandWaits, PlayerRun, SourceMob, SourceState};
 pub use dim_mail::{DimMail, edit_bans, edit_clock, edit_ops, edit_server, edit_whitelist};
 pub use join_preparation::{JoinPose, JoinPrepared, PrepareJoin};
 pub use player_roster::{ForeignPlayers, RosterRow};

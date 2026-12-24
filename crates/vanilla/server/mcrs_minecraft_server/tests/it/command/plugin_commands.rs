@@ -1,8 +1,8 @@
 use crate::command::commands::{
     GUEST, OPERATOR, command_host, error_context, red, sent_tree, translated,
 };
-use crate::host_app::PlayServer;
-use crate::support::replies;
+use crate::host_app::{self, PlayServer};
+use crate::support::{chats, replies};
 use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::lifetimeless::SQuery;
@@ -10,22 +10,31 @@ use mcrs_command::Limits;
 use mcrs_command_reader::{IntegerArgument, StringArgument, StringValue};
 use mcrs_minecraft_command::{CommandLevel, WireArgument};
 use mcrs_minecraft_command_argument::PlayerNameArgument;
-use mcrs_minecraft_command_context::{CommandResult, CommandSet, Modified, ModifyResult};
+use mcrs_minecraft_command_context::{
+    CommandResult, CommandSet, Load, Loading, Loads, Modified, ModifyResult, NotLoaded,
+};
 use mcrs_minecraft_command_effects::{
     Ask, Call, CommandOutput, CommandTreeBuilder, Custom, CustomArgument, Feedback, Input, Refusal,
     Suggested, SuggestionChoice, Target, Token, TypeNode,
 };
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
-use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChatCommand, ServerboundCommandSuggestion,
+};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNode, VanillaNodesExt};
+use std::convert::Infallible;
+use std::time::Duration as Span;
+use tokio::sync::watch;
 
 #[derive(Component)]
 struct HomeOf {
@@ -740,4 +749,222 @@ fn a_plugin_type_reads_live_data_refuses_and_suggests() {
             ("/book b <unwritable>", unwritable.to_owned()),
         ]
     );
+}
+
+#[derive(Resource, Clone)]
+struct Library(watch::Receiver<bool>);
+
+struct Book(String);
+
+impl Load for Book {
+    type Key = String;
+    type Store = Library;
+
+    fn keep(_: &Library) -> Span {
+        Span::ZERO
+    }
+
+    fn load(library: &Library, title: String) -> Loading<Self> {
+        let mut open = library.0.clone();
+        Loading::new(async move {
+            let _ = open.wait_for(|open| *open).await;
+            Ok::<_, Infallible>(Self(format!("the {title}")))
+        })
+    }
+}
+
+fn pages(mut ask: Ask, mut runs: Local<u32>) {
+    *runs += 1;
+    ask.suggest_all([runs.to_string()]);
+}
+
+fn titles(mut ask: Ask, mut books: Loads<Book>) -> Result<(), NotLoaded> {
+    let book = books.get("atlas")?;
+    ask.suggest_all([book.0.as_str()]);
+    Ok(())
+}
+
+fn read_book(
+    call: Call<StringValue>,
+    mut books: Loads<Book>,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let book = books.get(owned(call.input))?;
+    say(&mut output, call.invocation, book.0.clone())
+}
+
+fn note(call: Call<StringValue>, mut output: CommandOutput) -> CommandResult {
+    say(&mut output, call.invocation, owned(call.input))
+}
+
+const NETHER: &str = "minecraft:the_nether";
+
+fn library() -> (PlayServer, Entity, watch::Sender<bool>) {
+    let mut app = command_host(Limits::default());
+    app.add_command("book", |mut book| {
+        book.arg("page", IntegerArgument::ANY).suggests(pages);
+        book.arg("title", StringArgument::Phrase).suggests(titles);
+    });
+    app.add_command("read", |mut read| {
+        read.arg("title", StringArgument::Word)
+            .runs_with(read_book, |(title,), _| title);
+    });
+    app.add_command("note", |mut line| {
+        line.arg("text", StringArgument::Word)
+            .runs_with(note, |(text,), _| text);
+    });
+    let overworld = "minecraft:overworld";
+    let dimensions = [(overworld, overworld), (NETHER, NETHER)];
+    let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
+    let (open, library) = watch::channel(false);
+    let nether = host_app::label_of(&server.app, NETHER);
+    for dimension in [server.dim, nether] {
+        let library = Library(library.clone());
+        server.world_in(dimension).insert_resource(library);
+    }
+    let (op, _) = server.join(OPERATOR, "Op");
+    (server, op, open)
+}
+
+fn queue_line(server: &mut PlayServer, player: Entity, line: &str) {
+    let command = Bounded(line);
+    server.queue(player, &ServerboundChatCommand { command });
+}
+
+fn queue_request(server: &mut PlayServer, player: Entity) {
+    let request = ServerboundCommandSuggestion {
+        id: VarInt(3),
+        text: Bounded("/book "),
+    };
+    server.queue(player, &request);
+}
+
+fn payloads(packets: Vec<OutboundPlayerPacket>) -> Vec<PacketPayload> {
+    packets.into_iter().map(|packet| packet.data).collect()
+}
+
+fn suggested(packets: &[PacketPayload]) -> Vec<Vec<String>> {
+    let replies = packets.iter().filter_map(|packet| match packet {
+        PacketPayload::CommandSuggestions(reply) => Some(&reply.suggestions),
+        _ => None,
+    });
+    replies
+        .map(|shown| shown.iter().map(|choice| choice.text.to_string()).collect())
+        .collect()
+}
+
+fn ticks_until(
+    server: &mut PlayServer,
+    is_done: impl Fn(&[PacketPayload]) -> bool,
+) -> Vec<PacketPayload> {
+    let mut packets = Vec::new();
+    for _ in 0..10_000 {
+        packets.extend(payloads(server.ticks_all(1)));
+        if is_done(&packets) {
+            break;
+        }
+        std::thread::yield_now();
+    }
+    packets.extend(payloads(server.ticks_all(3)));
+    packets
+}
+
+fn texts<const N: usize>(lines: [&str; N]) -> Vec<Text<Named>> {
+    lines.map(|line| line.to_owned().into_text()).to_vec()
+}
+
+#[test]
+fn a_source_that_waits_gives_one_reply_after_the_load() {
+    let (mut server, op, open) = library();
+    queue_request(&mut server, op);
+    let waiting = server.ticks(op, 3);
+    assert_eq!(suggested(&waiting), Vec::<Vec<String>>::new());
+
+    open.send_replace(true);
+    let packets = ticks_until(&mut server, |packets| !suggested(packets).is_empty());
+    assert_eq!(suggested(&packets), [["\"the atlas\"", "1"]]);
+}
+
+#[test]
+fn a_handler_that_waits_holds_only_the_later_lines_of_its_player() {
+    let (mut server, op, open) = library();
+    let (guest, _) = server.join(GUEST, "Guest");
+    queue_line(&mut server, op, "read atlas");
+    queue_line(&mut server, op, "note later");
+    queue_line(&mut server, guest, "note other");
+    let waiting = payloads(server.ticks_all(3));
+    assert_eq!(chats(&waiting), texts(["other"]));
+
+    open.send_replace(true);
+    let packets = ticks_until(&mut server, |packets| chats(packets).len() >= 2);
+    assert_eq!(chats(&packets), texts(["the atlas", "later"]));
+}
+
+#[test]
+fn a_player_who_changes_dimension_ends_what_waits() {
+    let (mut server, op, _open) = library();
+    queue_request(&mut server, op);
+    queue_line(&mut server, op, "read atlas");
+    queue_line(&mut server, op, "note later");
+    let waiting = server.ticks(op, 3);
+    assert_eq!(suggested(&waiting), Vec::<Vec<String>>::new());
+    assert_eq!(chats(&waiting), []);
+
+    let player = server.player(op);
+    let transform = *server.world().get::<Transform>(player).unwrap();
+    server
+        .world()
+        .resource_mut::<Messages<ChangeDimensionRequest>>()
+        .write(ChangeDimensionRequest {
+            player,
+            to: NETHER.parse().unwrap(),
+            transform,
+            cause: DimensionChangeCause::Travel,
+        });
+    let packets = server.ticks(op, 6);
+    let failed = red(translated("command.failed", &[]));
+    assert_eq!(suggested(&packets), [Vec::<String>::new()]);
+    assert_eq!(chats(&packets), [failed.clone(), failed]);
+}
+
+#[test]
+fn a_line_waits_in_an_empty_dimension_and_holds_no_later_line() {
+    let (mut server, op, open) = library();
+    queue_line(
+        &mut server,
+        op,
+        "execute in minecraft:the_nether run read atlas",
+    );
+    queue_line(&mut server, op, "note later");
+    let waiting = server.ticks(op, 4);
+    assert_eq!(chats(&waiting), texts(["later"]));
+
+    open.send_replace(true);
+    let packets = ticks_until(&mut server, |packets| !chats(packets).is_empty());
+    assert_eq!(chats(&packets), texts(["the atlas"]));
+}
+
+#[test]
+fn a_load_that_never_ends_stops_the_wait_at_its_limit() {
+    let (mut server, op, _open) = library();
+    let start = WallClockStart::default().now().unix_millis;
+    let reach = |server: &mut PlayServer, seconds: u64| {
+        let clock = WallClockStart::new(start + seconds * 1000);
+        server.app.insert_resource(clock);
+        server.ticks(op, 4)
+    };
+    queue_request(&mut server, op);
+    queue_line(&mut server, op, "read atlas");
+    queue_line(&mut server, op, "note later");
+    let waiting = reach(&mut server, 1);
+    assert_eq!(suggested(&waiting), Vec::<Vec<String>>::new());
+
+    let packets = reach(&mut server, 4);
+    assert_eq!(suggested(&packets), [["1"]]);
+    assert_eq!(chats(&packets), []);
+
+    let packets = reach(&mut server, 32);
+    let failed = red(translated("command.failed", &[]));
+    assert_eq!(chats(&packets), [failed, "later".into_text()]);
+    assert_eq!(suggested(&packets), Vec::<Vec<String>>::new());
 }

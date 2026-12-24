@@ -4,10 +4,12 @@ use bevy_ecs::system::{Query, ResMut};
 use bevy_ecs::world::World;
 use mcrs_command::{Chain, Executor, Failure};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandTargets, Handler, HandlerWorld, Invocation, Modified, PlayerMessage,
+    CommandFailure, CommandTargets, CurrentLoads, Handler, HandlerWorld, Invocation, LoadCaller,
+    LoadWait, Modified, PlayerMessage,
 };
 use mcrs_minecraft_command_effects::{
-    CommandHandlers, CommandOutbox, Installed, ModifierHandlers, RunFn, Worlds, deliver_outbox,
+    CommandHandlers, CommandOutbox, Discarded, Installed, ModifierHandlers, RunFn, Worlds,
+    deliver_outbox, discard_outbox,
 };
 use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
@@ -18,8 +20,14 @@ use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_text::Text;
 use std::mem;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum ResumeWhen {
+    InDimension(Entity),
+    Loaded(LoadWait),
+}
+
 pub(crate) struct Deferred {
-    pub(crate) to: Entity,
+    pub(crate) when: ResumeWhen,
     pub(crate) stage: usize,
     pub(crate) sources: Vec<SourceState>,
 }
@@ -29,6 +37,7 @@ pub(crate) struct DimExecutor<'a> {
     pub(crate) here: Entity,
     pub(crate) output: PlayerSession,
     pub(crate) player_run: Option<PlayerRun>,
+    pub(crate) number: u64,
     pub(crate) line: &'a str,
     pub(crate) chain: &'a Chain<Handler>,
     pub(crate) deferred: &'a mut Vec<Deferred>,
@@ -37,6 +46,11 @@ pub(crate) struct DimExecutor<'a> {
 enum Place {
     Here,
     Elsewhere(Entity),
+}
+
+enum Called<O> {
+    Ended(O),
+    Waits(LoadWait),
 }
 
 impl DimExecutor<'_> {
@@ -58,15 +72,15 @@ impl DimExecutor<'_> {
         Ok(Place::Here)
     }
 
-    fn defer(&mut self, to: Entity, stage: usize, source: &SourceState) {
+    fn defer(&mut self, when: ResumeWhen, stage: usize, source: &SourceState) {
         match self
             .deferred
             .iter_mut()
-            .find(|deferred| deferred.to == to && deferred.stage == stage)
+            .find(|deferred| deferred.when == when && deferred.stage == stage)
         {
             Some(deferred) => deferred.sources.push(source.clone()),
             None => self.deferred.push(Deferred {
-                to,
+                when,
                 stage,
                 sources: vec![source.clone()],
             }),
@@ -87,9 +101,28 @@ impl DimExecutor<'_> {
         &mut self,
         invocation: &Invocation,
         pick: impl FnOnce(&World) -> Option<Installed<RunFn<O>>>,
-    ) -> Result<O, CommandFailure> {
+    ) -> Result<Called<O>, CommandFailure> {
         let Installed { system, call } = pick(self.world).ok_or_else(CommandFailure::failed)?;
+        CurrentLoads::begin(
+            self.world,
+            LoadCaller::Line {
+                number: self.number,
+            },
+        );
         let result = call(self.world, system, self.line, self.chain, invocation);
+        let result = match (result, CurrentLoads::end(self.world)) {
+            (Err(_), Some(wait)) => {
+                if discard_outbox(self.world) == Discarded::Output {
+                    tracing::warn!(
+                        "a system of `/{}` wrote before it loaded its data: this output is \
+                         dropped, and the system runs again",
+                        self.line
+                    );
+                }
+                Ok(Called::Waits(wait))
+            }
+            (result, _) => result.map(Called::Ended),
+        };
         settle(self.world);
         result
     }
@@ -104,8 +137,8 @@ pub(crate) fn settle(world: &mut World) {
         && let Some(mut targets) = world.remove_resource::<CommandTargets>()
     {
         let mut worlds = Worlds::new(world, &mut targets);
-        for apply in effects {
-            apply(&mut worlds);
+        for effect in effects {
+            (effect.apply)(&mut worlds);
         }
         world.insert_resource(targets);
         if world.try_run_schedule(CommandSettle).is_ok()
@@ -146,7 +179,7 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         out: &mut Vec<SourceState>,
     ) -> Result<(), CommandFailure> {
         if let Place::Elsewhere(to) = self.place(modifier, source)? {
-            self.defer(to, stage, source);
+            self.defer(ResumeWhen::InDimension(to), stage, source);
             return Ok(());
         }
         let invocation = self.invocation(stage, source);
@@ -154,6 +187,14 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         let modified = self.call(&invocation, |world| {
             world.get_resource::<ModifierHandlers>()?.get(modifier)
         });
+        let modified = match modified {
+            Ok(Called::Waits(wait)) => {
+                self.defer(ResumeWhen::Loaded(wait), stage, source);
+                return Ok(());
+            }
+            Ok(Called::Ended(modified)) => Ok(modified),
+            Err(failure) => Err(failure),
+        };
         let mut outbox = self.world.get_resource_mut::<CommandOutbox>();
         let result = match modified {
             Ok(Modified::None) => Ok(()),
@@ -182,14 +223,21 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         source: &SourceState,
     ) -> Result<i32, CommandFailure> {
         if let Place::Elsewhere(to) = self.place(command, source)? {
-            self.defer(to, stage, source);
+            self.defer(ResumeWhen::InDimension(to), stage, source);
             return Ok(0);
         }
         let invocation = self.invocation(stage, source);
         let command = *command;
-        self.call(&invocation, |world| {
+        let called = self.call(&invocation, |world| {
             world.get_resource::<CommandHandlers>()?.get(command)
-        })
+        })?;
+        match called {
+            Called::Ended(result) => Ok(result),
+            Called::Waits(wait) => {
+                self.defer(ResumeWhen::Loaded(wait), stage, source);
+                Ok(0)
+            }
+        }
     }
 
     fn report(&mut self, failure: Failure<CommandFailure>) {
