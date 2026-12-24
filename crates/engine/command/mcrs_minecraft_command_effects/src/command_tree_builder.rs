@@ -1,6 +1,5 @@
 use crate::ask::TextForm;
 use crate::handlers::HandlerKey;
-use crate::registrar::{Builder, CommandRegistrar, Modifiers, Registration, RegistrationError};
 use bevy_ecs::resource::Resource;
 use mcrs_command_graph::{BuildError, GraphBuilder, NodeId, NodeKind};
 use mcrs_minecraft_command::{PermissionCheck, WireArgument};
@@ -10,6 +9,7 @@ use std::mem;
 use std::panic::Location;
 
 type Caller = &'static Location<'static>;
+pub(crate) type Builder<S> = GraphBuilder<NodeArgument<S>, PermissionCheck, Handler>;
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 #[non_exhaustive]
@@ -138,33 +138,6 @@ impl<S: CommandSet> CommandTreeBuilder<S> {
                 owner: None,
             }]
         })
-    }
-
-    pub(crate) fn register<B: Copy + PartialEq, C>(
-        &mut self,
-        caller: Caller,
-        modifiers: Modifiers,
-        build: impl FnOnce(&mut CommandRegistrar<'_, S, B>) -> Result<C, BuildError>,
-    ) -> Result<Option<Registration<B, C>>, RegistrationError> {
-        let key = HandlerKey(self.next);
-        let next = self
-            .next
-            .checked_add(1)
-            .ok_or(RegistrationError::TooManyCommands)?;
-        let before = self.builder.clone();
-        let mut registrar = CommandRegistrar::new(&mut self.builder, key);
-        let built = build(&mut registrar);
-        match registrar.finish(modifiers, built) {
-            Ok(registration) => {
-                self.next = next;
-                self.own_new_nodes(caller);
-                Ok(registration)
-            }
-            Err(error) => {
-                self.builder = before;
-                Err(error)
-            }
-        }
     }
 
     pub(crate) fn next_key(&mut self, node: NodeId, caller: Caller) -> Option<HandlerKey> {

@@ -1,10 +1,9 @@
 use crate::ask::{Ask, Call, Suggested, TextForm};
-use crate::command_tree_builder::{CommandTreeBuilder, write_suggestions};
+use crate::command_tree_builder::{Builder, CommandTreeBuilder, write_suggestions};
 use crate::custom_argument::{IntoArgument, TypeInstaller};
 use crate::handlers::{Given, NodeSystemPlugin};
 use crate::input::Input;
 use crate::path::{EndsWithArgument, Optional, Path, Reads, Slot};
-use crate::registrar::Builder;
 use bevy_app::App;
 use bevy_ecs::prelude::IntoSystem;
 use mcrs_command_graph::{BuildError, ForkMode, NodeId, Suggests};

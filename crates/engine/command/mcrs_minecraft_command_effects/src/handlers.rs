@@ -4,15 +4,14 @@ use crate::path::{LONGEST_PATH, Path, Reading, Slot};
 use bevy_app::{App, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::In;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, System, SystemId, SystemInput};
 use bevy_ecs::world::World;
+use mcrs_command::Chain;
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandSet, Handler, Invocation, Modified, Parser, RunningCommand,
+    CommandFailure, CommandSet, Handler, Invocation, Modified, Parser,
 };
 use std::marker::PhantomData;
-use std::mem;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct HandlerKey(pub(crate) u16);
@@ -53,7 +52,7 @@ impl<F: Copy + Send + Sync + 'static> Handlers<F> {
 }
 
 pub type RunFn<O> =
-    fn(&mut World, Entity, &mut RunningCommand, &Invocation) -> Result<O, CommandFailure>;
+    fn(&mut World, Entity, &str, &Chain<Handler>, &Invocation) -> Result<O, CommandFailure>;
 pub type AskFn = fn(&mut World, Entity, SourceRequest<'_>) -> Option<Suggested>;
 
 pub type CommandHandlers = Handlers<RunFn<i32>>;
@@ -68,24 +67,6 @@ where
     let mut system = IntoSystem::into_system(system);
     system.initialize(world);
     world.register_system(system).entity()
-}
-
-pub(crate) fn run_owned<O: 'static>(
-    world: &mut World,
-    system: Entity,
-    running: &mut RunningCommand,
-    invocation: &Invocation,
-) -> Result<O, CommandFailure> {
-    lend(world, running);
-    let result = run_system::<In<Invocation>, _>(world, system, invocation.clone());
-    lend(world, running);
-    result.unwrap_or_else(|| Err(CommandFailure::failed()))
-}
-
-fn lend(world: &mut World, running: &mut RunningCommand) {
-    if let Some(mut lent) = world.get_resource_mut::<RunningCommand>() {
-        mem::swap(&mut *lent, running);
-    }
 }
 
 fn run_system<I: SystemInput + 'static, O: 'static>(
@@ -135,9 +116,8 @@ impl<S: CommandSet, P: Path<S>, F: Send + Sync + 'static> Given<S, P, F> {
     where
         F: for<'v> Fn(P::Values<'v>, &'v Invocation) -> T::At<'v>,
     {
-        |world, system, running, invocation| {
-            let input = Self::input::<T>(world, system, running, invocation)?;
-            let line = &running.line;
+        |world, system, line, chain, invocation| {
+            let input = Self::input::<T>(world, system, line, chain, invocation)?;
             let call = Call {
                 input,
                 invocation,
@@ -153,8 +133,8 @@ impl<S: CommandSet, P: Path<S>, F: Send + Sync + 'static> Given<S, P, F> {
         F: for<'v> Fn(P::Values<'v>, &'v Invocation) -> T::At<'v>,
     {
         |world, system, request| {
-            let (running, invocation) = (request.running, request.invocation);
-            let input = Self::input::<T>(world, system, running, invocation).ok()?;
+            let (line, chain, invocation) = (request.line, request.chain, request.invocation);
+            let input = Self::input::<T>(world, system, line, chain, invocation).ok()?;
             let ask = request.ask::<T>(input);
             run_system::<Ask<'static, T>, O>(world, system, ask).map(Into::into)
         }
@@ -163,7 +143,8 @@ impl<S: CommandSet, P: Path<S>, F: Send + Sync + 'static> Given<S, P, F> {
     fn input<'v, T: Input>(
         world: &mut World,
         system: Entity,
-        running: &'v RunningCommand,
+        line: &'v str,
+        chain: &'v Chain<Handler>,
         invocation: &'v Invocation,
     ) -> Result<T::At<'v>, CommandFailure>
     where
@@ -175,7 +156,8 @@ impl<S: CommandSet, P: Path<S>, F: Send + Sync + 'static> Given<S, P, F> {
             let mut reading = Reading {
                 world,
                 graph,
-                running,
+                line,
+                chain,
                 invocation,
             };
             P::read(&mut reading, &slots)
@@ -253,13 +235,14 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy_ecs::prelude::In;
     use mcrs_minecraft_command_context::{CommandResult, HandlerWorld};
 
     #[test]
     fn only_a_served_branch_of_an_inserted_key_has_a_handler() {
         let mut world = World::new();
         let system = install(&mut world, |_: In<Invocation>| -> CommandResult { Ok(0) });
-        let call: RunFn<i32> = run_owned;
+        let call: RunFn<i32> = |_, _, _, _, _| Ok(0);
         let mut handlers = CommandHandlers::default();
         handlers.insert(HandlerKey(1), vec![Some(Installed { system, call }), None]);
         for (key, branch, found) in [

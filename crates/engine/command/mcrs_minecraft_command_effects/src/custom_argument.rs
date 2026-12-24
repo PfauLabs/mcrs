@@ -175,7 +175,7 @@ impl<S: CommandSet, T: CustomArgument<Native: Native<S>>> Reads<S> for Custom<T>
             return Ok(None);
         };
         let argument = argument.plugin().ok_or_else(CommandFailure::failed)?;
-        let line = &reading.running.line;
+        let line = reading.line;
         let source = &reading.invocation.source;
         value_at::<S, T>(argument, line, start, source, reading.world)
             .map(|(value, _)| Some(value))

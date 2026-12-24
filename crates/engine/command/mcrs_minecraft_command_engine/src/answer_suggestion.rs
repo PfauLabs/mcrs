@@ -2,12 +2,13 @@ use crate::command_queue::QueuedSuggestion;
 use crate::executor::settle;
 use crate::player_source::{PlayerSource, player_source};
 use bevy_ecs::world::World;
+use mcrs_command::Chain;
 use mcrs_command_graph::{NodeId, Suggests};
 use mcrs_command_syntax::{Suggestion, SuggestionList, SuggestionText};
 use mcrs_minecraft_command::{
     CommandLevel, SuggestType, SuggestionReply, Tooltip, suggestion_reply, text_matches,
 };
-use mcrs_minecraft_command_context::{CommandSet, Handler, Invocation, Parser, RunningCommand};
+use mcrs_minecraft_command_context::{CommandSet, Handler, Invocation, Parser};
 use mcrs_minecraft_command_effects::{
     Candidate, CommandOutbox, Installed, SourceHandlers, SourceRequest, Suggested, TextForm,
 };
@@ -24,7 +25,8 @@ const CHAT_SUGGESTION_UNITS: usize = 256;
 
 #[derive(Default)]
 pub(crate) struct SuggestionRun {
-    running: RunningCommand,
+    line: String,
+    chain: Chain<Handler>,
     asked: Vec<AskedNode>,
     candidates: Vec<Candidate>,
     of_type: Vec<NodeId>,
@@ -45,7 +47,7 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
     run: &mut SuggestionRun,
 ) {
     let QueuedSuggestion { player, id, text } = queued;
-    run.running.line = text;
+    run.line = text;
     let Some(invocation) = find_sources::<S>(world, player, run) else {
         return;
     };
@@ -92,7 +94,8 @@ fn ask_sources(
         let installed = world.get_resource::<SourceHandlers>()?.get(source);
         let Installed { system, call } = installed?;
         let request = SourceRequest {
-            running: &run.running,
+            line: &run.line,
+            chain: &run.chain,
             invocation,
             start: asked.start,
             form: asked.form,
@@ -122,7 +125,7 @@ fn find_sources<S: CommandSet>(
     run.asked.clear();
     run.candidates.clear();
     run.of_type.clear();
-    let RunningCommand { line, chain } = &mut run.running;
+    let SuggestionRun { line, chain, .. } = run;
     let PlayerSource { state, mode } = player_source(world, player)?;
     let edits_command_blocks =
         mode == GameMode::Creative && state.level >= CommandLevel::Gamemasters;
@@ -170,14 +173,14 @@ fn suggestions<S: CommandSet>(
     run: &mut SuggestionRun,
 ) -> Option<SuggestionReply> {
     let SuggestionRun {
-        running,
+        line,
         candidates,
         of_type,
         native: native_buffer,
         suggestions: suggestion_buffer,
         ..
     } = run;
-    let text = running.line.as_str();
+    let text = line.as_str();
     Parser::<S>::scope(world, &invocation.source, |graph, world, scratch| {
         let parse = scratch.parse(graph, text, first_character(text), world);
         world.with_source(|source| {

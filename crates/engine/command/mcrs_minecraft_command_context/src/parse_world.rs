@@ -1,5 +1,5 @@
 use crate::command_set::{CommandSet, SetLookup};
-use crate::source_context::SourceContext;
+use crate::context::CommandContext;
 use bevy_ecs::prelude::World;
 use bevy_ecs::system::SystemState;
 use mcrs_command_graph::{Contains, Requirement};
@@ -9,7 +9,7 @@ use mcrs_minecraft_command::{ErrorText, PermissionCheck, Source};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_text::Text;
 
-pub(crate) type SourceReader<S> = SystemState<SourceContext<'static, 'static, S>>;
+pub(crate) type SourceReader<S> = SystemState<CommandContext<'static, 'static, S>>;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fault<E> {

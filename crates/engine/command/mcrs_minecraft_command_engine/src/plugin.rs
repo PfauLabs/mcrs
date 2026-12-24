@@ -7,8 +7,7 @@ use crate::pass::{PassBuffers, commands_pending, run_commands};
 use bevy_app::{App, AppExit, FixedPreUpdate, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, CommandTree, NodeArgument, Parser, PluginArgument, RunningCommand,
-    SetGraph,
+    CommandSet, CommandTargets, CommandTree, NodeArgument, Parser, PluginArgument, SetGraph,
 };
 use mcrs_minecraft_command_effects::{
     CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers, SourceHandlers,
@@ -116,7 +115,6 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.init_resource::<CommandHandlers>();
         app.init_resource::<ModifierHandlers>();
         app.init_resource::<SourceHandlers>();
-        app.init_resource::<RunningCommand>();
         app.init_resource::<CommandTargets>();
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();

@@ -1,9 +1,10 @@
+use mcrs_command::Chain;
 use mcrs_command_graph::NodeId;
 use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_minecraft_command::{Source, error_message};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandSet, Invocation, Native, NodeArgument, ParseWorld, RunningCommand,
-    SetGraph, SetLookup,
+    CommandFailure, CommandSet, Handler, Invocation, Native, NodeArgument, ParseWorld, SetGraph,
+    SetLookup,
 };
 use std::marker::PhantomData;
 
@@ -12,7 +13,8 @@ pub(crate) const LONGEST_PATH: usize = 12;
 pub struct Reading<'v, 'r, 'w, S: CommandSet> {
     pub(crate) world: &'r mut ParseWorld<'w, S>,
     pub(crate) graph: &'r SetGraph<S>,
-    pub(crate) running: &'v RunningCommand,
+    pub(crate) line: &'v str,
+    pub(crate) chain: &'v Chain<Handler>,
     pub(crate) invocation: &'v Invocation,
 }
 
@@ -23,7 +25,7 @@ impl<'v, 'r, S: CommandSet> Reading<'v, 'r, '_, S> {
     ) -> Result<Option<(&'r NodeArgument<S>, usize)>, CommandFailure> {
         let stage = self.invocation.stage();
         let last = slot.and_then(|node| {
-            let span = self.running.chain.last_in_pass(stage, node)?;
+            let span = self.chain.last_in_pass(stage, node)?;
             Some((node, span.start))
         });
         let Some((node, start)) = last else {
@@ -68,7 +70,7 @@ where
             return Ok(None);
         };
         let argument = A::stored(argument.native()).ok_or_else(CommandFailure::failed)?;
-        let line = &reading.running.line;
+        let line = reading.line;
         argument
             .parse_in(&mut Reader::at(line, start), reading.world)
             .map(Some)

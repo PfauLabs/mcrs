@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_command_context"
-description = "What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation, the running command and the command failure"
+description = "What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation and the command failure"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

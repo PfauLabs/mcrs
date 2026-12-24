@@ -5,7 +5,6 @@ use crate::loot_argument::LootArgument;
 use crate::message_argument::MessageArgument;
 use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
-use crate::suggested_argument::SuggestedArgument;
 use core::fmt;
 use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{Contains, Graph};
@@ -33,7 +32,6 @@ use mcrs_minecraft_keys::command_suggestion_type::ASK_SERVER;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
-use std::borrow::Cow;
 
 pub type VanillaGraph<H> = Graph<VanillaArgument, PermissionCheck, H>;
 
@@ -86,8 +84,6 @@ vanilla_arguments! {
     String(StringArgument)
     Entity(EntityArgument)
     Vec2(Vec2Argument)
-    SuggestedFloat(SuggestedArgument<FloatArgument>)
-    SuggestedTime(SuggestedArgument<TimeArgument>)
     Vec3(Vec3Argument)
     Rotation(RotationArgument)
     ResourceLocationBuf(ResourceLocationArgument)
@@ -166,8 +162,6 @@ impl<L: VanillaLookup> SuggestType<L> for VanillaArgument {
             | VanillaArgument::Integer(_)
             | VanillaArgument::Long(_)
             | VanillaArgument::Float(_)
-            | VanillaArgument::SuggestedFloat(_)
-            | VanillaArgument::SuggestedTime(_)
             | VanillaArgument::Double(_)
             | VanillaArgument::String(_)
             | VanillaArgument::Rotation(_)
@@ -335,10 +329,6 @@ impl WireArgument for VanillaArgument {
     fn suggestion_type(&self) -> Option<SuggestionType<'static>> {
         match self {
             VanillaArgument::PlayerName(_) => Some(SuggestionType::Key(ASK_SERVER)),
-            VanillaArgument::SuggestedFloat(SuggestedArgument { strings, .. })
-            | VanillaArgument::SuggestedTime(SuggestedArgument { strings, .. }) => Some(
-                SuggestionType::Literal(strings.iter().map(|&text| Cow::Borrowed(text)).collect()),
-            ),
             _ => None,
         }
     }
@@ -391,12 +381,6 @@ impl WireArgument for VanillaArgument {
             ),
             VanillaArgument::Vec2(argument) => {
                 (parser::VEC2, ParserProperties::Center(argument.center))
-            }
-            VanillaArgument::SuggestedFloat(suggested) => {
-                return VanillaArgument::Float(suggested.argument).wire();
-            }
-            VanillaArgument::SuggestedTime(suggested) => {
-                return VanillaArgument::Time(suggested.argument).wire();
             }
             VanillaArgument::Vec3(argument) => {
                 (parser::VEC3, ParserProperties::Center(argument.center))

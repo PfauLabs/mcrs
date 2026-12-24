@@ -6020,6 +6020,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_command",
  "mcrs_command_graph",
  "mcrs_command_reader",
  "mcrs_command_syntax",

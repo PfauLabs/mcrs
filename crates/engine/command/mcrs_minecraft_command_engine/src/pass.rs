@@ -11,9 +11,9 @@ use bevy_ecs::query::QueryState;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
-use mcrs_command::{End, Limits, Resume, SourceLists, Stage};
+use mcrs_command::{Chain, End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand,
+    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{
@@ -37,7 +37,7 @@ pub(crate) struct PassBuffers {
     lists: SourceLists<SourceState>,
     queue: CommandQueue,
     deferred: Vec<Deferred>,
-    running: RunningCommand,
+    chain: Chain<Handler>,
     suggestion: SuggestionRun,
     players: Option<QueryState<PlayerRow, With<Player>>>,
     dimension_entries: Vec<DimensionEntry>,
@@ -95,7 +95,7 @@ pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
             stages: &mut buffers.stages,
             lists: &mut buffers.lists,
             deferred: &mut buffers.deferred,
-            running: &mut buffers.running,
+            parsed: &mut buffers.chain,
         };
         for handoff in handoffs {
             run.handoff::<S>(handoff);
@@ -122,7 +122,7 @@ struct Run<'a> {
     stages: &'a mut Vec<Stage<Handler>>,
     lists: &'a mut SourceLists<SourceState>,
     deferred: &'a mut Vec<Deferred>,
-    running: &'a mut RunningCommand,
+    parsed: &'a mut Chain<Handler>,
 }
 
 #[derive(Clone, Copy)]
@@ -142,11 +142,11 @@ impl Run<'_> {
             player,
             line,
             source,
-            chain: std::mem::take(&mut self.running.chain),
+            chain: std::mem::take(self.parsed),
         };
         let parsed = parse_line::<S>(self.world, &mut input);
         let LineToParse { line, chain, .. } = input;
-        self.running.chain = chain;
+        *self.parsed = chain;
         settle(self.world);
         (line, parsed)
     }
@@ -224,9 +224,8 @@ impl Run<'_> {
         origin: SourceState,
         start: Resume<SourceState>,
     ) -> String {
-        self.running.line = line;
         self.stages.clear();
-        self.stages.extend_from_slice(self.running.chain.stages());
+        self.stages.extend_from_slice(self.parsed.stages());
         self.deferred.clear();
         let first = start.stage;
         let spent = start.cost;
@@ -235,7 +234,8 @@ impl Run<'_> {
             here: self.here,
             output: run.output,
             player_run: run.player_run,
-            running: self.running,
+            line: &line,
+            chain: self.parsed,
             deferred: self.deferred,
         };
         let end = mcrs_command::resume(self.stages, start, self.limits, &mut executor, self.lists);
@@ -245,7 +245,6 @@ impl Run<'_> {
                 self.limits.sequence.max(1)
             );
         }
-        let line = std::mem::take(&mut self.running.line);
         self.hand_off(run, &line, &origin, first, spent);
         line
     }

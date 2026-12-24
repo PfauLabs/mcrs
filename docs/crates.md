@@ -416,8 +416,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### command
 
-- `mcrs_minecraft_command_context`: What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation, the running command and the command failure
-- `mcrs_minecraft_command_effects`: What a command plugin adds to the app and what its handler does to the server: the registrar and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler
+- `mcrs_minecraft_command_context`: What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation and the command failure
+- `mcrs_minecraft_command_effects`: What a command plugin adds to the app and what its handler does to the server: the command nodes and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler
 - `mcrs_minecraft_command_engine`: The command pass and its plugin: the queue of the command lines of the players, their parse, their run inside the tick of each dimension world, and the answers to suggestion requests
 
 ### engine

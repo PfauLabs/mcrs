@@ -11,14 +11,6 @@ impl<T> ArgumentHandle<T> {
     pub const fn node(self) -> NodeId {
         self.node
     }
-
-    #[must_use]
-    pub const fn retyped<U>(self) -> ArgumentHandle<U> {
-        ArgumentHandle {
-            node: self.node,
-            argument: PhantomData,
-        }
-    }
 }
 
 impl<T> Clone for ArgumentHandle<T> {

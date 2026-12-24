@@ -1,9 +1,10 @@
 use crate::input::Input;
 use bevy_ecs::system::SystemInput;
+use mcrs_command::Chain;
 use mcrs_command_reader::{Reader, StringArgument};
 use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_command::{WireArgument, text_matches};
-use mcrs_minecraft_command_context::{Invocation, RunningCommand};
+use mcrs_minecraft_command_context::{Handler, Invocation};
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_text::{IntoText, Text};
 use std::borrow::Cow;
@@ -71,7 +72,8 @@ pub struct Candidate {
 }
 
 pub struct SourceRequest<'a> {
-    pub running: &'a RunningCommand,
+    pub line: &'a str,
+    pub chain: &'a Chain<Handler>,
     pub invocation: &'a Invocation,
     pub start: usize,
     pub form: TextForm,
@@ -83,7 +85,7 @@ impl<'a> SourceRequest<'a> {
         Ask {
             input,
             invocation: self.invocation,
-            token: self.running.line.get(self.start..).unwrap_or_default(),
+            token: self.line.get(self.start..).unwrap_or_default(),
             start: self.start,
             form: self.form,
             matches: text_matches,

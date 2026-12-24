@@ -2,10 +2,9 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::With;
 use bevy_ecs::system::{Query, ResMut};
 use bevy_ecs::world::World;
-use mcrs_command::{Executor, Failure};
+use mcrs_command::{Chain, Executor, Failure};
 use mcrs_minecraft_command_context::{
     CommandFailure, CommandTargets, Handler, HandlerWorld, Invocation, Modified, PlayerMessage,
-    RunningCommand,
 };
 use mcrs_minecraft_command_effects::{
     CommandHandlers, CommandOutbox, Installed, ModifierHandlers, RunFn, Worlds, deliver_outbox,
@@ -30,7 +29,8 @@ pub(crate) struct DimExecutor<'a> {
     pub(crate) here: Entity,
     pub(crate) output: PlayerSession,
     pub(crate) player_run: Option<PlayerRun>,
-    pub(crate) running: &'a mut RunningCommand,
+    pub(crate) line: &'a str,
+    pub(crate) chain: &'a Chain<Handler>,
     pub(crate) deferred: &'a mut Vec<Deferred>,
 }
 
@@ -89,7 +89,7 @@ impl DimExecutor<'_> {
         pick: impl FnOnce(&World) -> Option<Installed<RunFn<O>>>,
     ) -> Result<O, CommandFailure> {
         let Installed { system, call } = pick(self.world).ok_or_else(CommandFailure::failed)?;
-        let result = call(self.world, system, self.running, invocation);
+        let result = call(self.world, system, self.line, self.chain, invocation);
         settle(self.world);
         result
     }
