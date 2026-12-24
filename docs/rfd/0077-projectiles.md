@@ -16,7 +16,7 @@ with its box and stops at blocks. It does not test bodies, and an owner or a hit
 
 ## What is known
 
-All of this was read in the code at `f8fb518ba`.
+The first four rows were read in the code at `f8fb518ba`.
 
 | Fact | Where |
 |---|---|
@@ -24,7 +24,7 @@ All of this was read in the code at `f8fb518ba`.
 | The grid of the bodies holds each living mob and each player, and it is rebuilt before the steps of a tick | `body_grid_rebuild.rs` |
 | The replication sends each entity with `Body` and `Appearance` | `assign_ids.rs`, `publish_motion.rs` |
 | A change of an entity data value reaches the viewers only for a still body | `publish_entity_data.rs` |
-| The specification has only `source_suggested` rules and ten open points, so it is not ready in the sense of `docs/clean-room.md` | `projectiles.md` |
+| Recordings of the server 26.4 confirm the flight, the bounce and the arrow in a block, and parts of the hit test and of the damage. The launch with a bow, the pickup and the save have no recording | `projectiles.md` |
 
 ## Proposal
 
