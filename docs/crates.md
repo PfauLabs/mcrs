@@ -463,7 +463,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_mob_effect`: The status effects of the living entities of a dimension world: the edit messages, the effect tick, the effect packets to the owner and the clear of a removed player
 - `mcrs_minecraft_engine_packet_events`: The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame
 - `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
-- `mcrs_minecraft_engine_player`: The player plugin of a dimension world: movement, pose and the replication of a player
+- `mcrs_minecraft_engine_player`: The player plugin of a dimension world: movement, pose, the replication of a player, and the use of an item or an entity with its check event
 - `mcrs_minecraft_engine_player_death`: The health state of the players of a dimension world: each player gets its health, hit record and defence when it spawns
 - `mcrs_minecraft_engine_player_flow`: How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries
 - `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state

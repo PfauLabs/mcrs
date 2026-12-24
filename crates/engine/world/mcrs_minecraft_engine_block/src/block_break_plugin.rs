@@ -12,6 +12,7 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_block_update::{BlockBroken, VoxelUpdateSet};
 use mcrs_minecraft_engine_bus::BlockActionAck;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_player::UseItemRequest;
 use mcrs_minecraft_engine_tick::TickSet;
 
 pub struct BlockBreakPlugin;
@@ -23,6 +24,7 @@ impl Plugin for BlockBreakPlugin {
         }
         app.add_message::<BlockActionRequest>();
         app.add_message::<UseItemOnRequest>();
+        app.add_message::<UseItemRequest>();
         app.add_message::<BlockActionAck>();
         app.add_message::<BlockBroken>();
         app.add_observer(handle_player_action);
@@ -38,9 +40,11 @@ impl Plugin for BlockBreakPlugin {
         );
         app.add_systems(
             FixedPostUpdate,
-            send_acks
-                .after(VoxelUpdateSet::NetworkSync)
-                .run_if(on_message::<BlockActionRequest>.or_eager(on_message::<UseItemOnRequest>)),
+            send_acks.after(VoxelUpdateSet::NetworkSync).run_if(
+                on_message::<BlockActionRequest>
+                    .or_eager(on_message::<UseItemOnRequest>)
+                    .or_eager(on_message::<UseItemRequest>),
+            ),
         );
     }
 }

@@ -8,6 +8,12 @@ audience: [jvm]
 stability: stable
 tracking: [1072]
 sources:
+  - crates/engine/player/mcrs_minecraft_engine_player/src/item_use.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/use_packets.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/item_cooldowns.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/item_use.rs
+  - docs/spec/item-use.md
+  - examples/hologram/src/clicks.rs
   - crates/engine/host/mcrs_minecraft_engine_connection/src/server_side_connection_event.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
@@ -148,6 +154,22 @@ The edit applies at its trigger. When a value changed, the engine writes the mes
 The server sends each changed attribute to the client of the player and to the other players whose clients show this player. Only attributes that their definition marks as synced go out. The player file keeps the bases and the modifiers of kind `ModifierKind::Permanent`. A transient modifier, such as the sprint modifier, is not saved, but it stays with the player through a change of dimension.
 
 The sprint modifier and the extra reach in creative mode (0.5 for blocks, 2.0 for entities) come from `VanillaSprintAttributePlugin` and `VanillaCreativeRangePlugin`. Each is a member of the server plugin group, so you can disable one and keep the other, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
+
+## Claim the use of an item or an entity
+
+When a player presses the use key, the engine triggers the public event `UseItemCheck` in the player's world. Add an observer with the parameter `On<UseItemCheck>`. `request()` gives an `ItemUse`: the player, the hand, the look and, for a click on an entity, the target with the clicked point.
+
+Call `claim()` to handle the use yourself. It returns `true` to the first caller only, so act when you get `true`:
+
+<Example file="examples/hologram/src/clicks.rs" from="pub(crate) fn answer_click(" title="Claim the click on an interaction" />
+
+The engine checks each packet once, before the event. A spectator, an item on cooldown, a target out of reach and a target that just died give no `UseItemCheck`, so your observer does not repeat these tests.
+
+One click gives one event for each hand that holds an item, whatever packets the client sends. For a click on an entity, the client can send the use of the entity and then the use of the item; you still get one event, with the target. After a claim, the other hand gives no event. While the key stays down, the client clicks again each 4 ticks, and each of these clicks gives an event with `held` set. A player that clicks with the same rhythm also sets `held`.
+
+After the check, the engine triggers `UseEntityRequest` for the entity and `UseItemRequest` for the item. A behaviour that others can stop, such as food for an animal, observes a request and acts only when `state()` is `UseItemState::Open`. The engine acknowledges the sequence of the packet, so your observer does not send it.
+
+`ItemCooldowns` on the player holds the cooldowns. `start` takes the stack, the tick of `BirthClock` and a length in ticks. It uses the `cooldown_group` of the component `minecraft:use_cooldown`, or the item when the stack has no group. The client does not show this cooldown yet, and a dimension change ends it.
 
 ## Send an arm swing
 

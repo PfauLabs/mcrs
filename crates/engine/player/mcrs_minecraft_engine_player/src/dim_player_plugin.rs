@@ -1,7 +1,10 @@
+use crate::click::Click;
 use crate::despawn_inbound_player::despawn_inbound_player;
+use crate::item_cooldowns::ItemCooldowns;
 use crate::pose_systems::PoseSystems;
 use crate::publish_pose::{OwnPoseEntries, publish_pose};
 use crate::send_own_attributes::send_own_attributes;
+use crate::use_packets::{on_client_tick_end, on_interact, on_use_item, on_use_item_on};
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -55,6 +58,16 @@ impl Plugin for DimPlayerPlugin {
         if let Err(error) = app.try_register_required_components::<Player, OwnPoseEntries>() {
             tracing::error!("a player does not require its own pose entries: {error}");
         }
+        if let Err(error) = app.try_register_required_components::<Player, Click>() {
+            tracing::error!("a player does not require its last click: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, ItemCooldowns>() {
+            tracing::error!("a player does not require its item cooldowns: {error}");
+        }
+        app.add_observer(on_interact)
+            .add_observer(on_use_item)
+            .add_observer(on_use_item_on)
+            .add_observer(on_client_tick_end);
         app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin));
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);

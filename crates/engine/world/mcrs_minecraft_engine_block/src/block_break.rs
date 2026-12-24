@@ -26,6 +26,7 @@ use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_player::UseItemRequest;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
@@ -64,6 +65,7 @@ pub struct BlockActionRequest {
 pub(crate) fn send_acks(
     mut requests: MessageReader<BlockActionRequest>,
     mut uses: MessageReader<UseItemOnRequest>,
+    mut item_uses: MessageReader<UseItemRequest>,
     owners: Query<&Owner>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut acks: MessageWriter<BlockActionAck>,
@@ -74,6 +76,11 @@ pub(crate) fn send_acks(
         .map(|request| (request.entity, request.sequence)))
     .chain(
         uses.read()
+            .map(|request| (request.entity, request.sequence)),
+    )
+    .chain(
+        item_uses
+            .read()
             .map(|request| (request.entity, request.sequence)),
     );
     for (entity, sequence) in sequences {

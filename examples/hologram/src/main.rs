@@ -1,3 +1,4 @@
+mod clicks;
 mod hologram_plugin;
 
 use bevy_app::{App, AppExit};
