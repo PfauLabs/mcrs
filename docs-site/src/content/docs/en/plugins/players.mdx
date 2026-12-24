@@ -300,7 +300,9 @@ fn offer_mirror(answer: On<ResourcePackAnswered>, mut commands: Commands) {
 }
 ```
 
-An id in `awaited` keeps the player in the configuration until the plugin offers the pack or calls `stop_awaiting_resource_pack`. Without `awaited`, the step can end before the plugin has the pack. The offer then gives `ResourcePackNotOffered` with `NoOpenStep`, and the plugin can offer the pack again after `Join`.
+An id in `awaited` keeps the player in the configuration until the plugin offers the pack or calls `stop_awaiting_resource_pack`. Without `awaited`, the step can end before the plugin has the pack. The offer then gives `ResourcePackNotOffered` with `NoOpenStep`. An answer of the client does not end the wait for a pack that the server did not send yet. After the server sends the pack, only a final answer ends the wait.
+
+To send the pack after the step ended, read `PlayerEnteredWorld` in the dimension world and write `PacketPayload::ResourcePackPush`, in the same way as [the text of the player list](#set-the-header-and-the-footer-of-the-player-list). An observer of `Join` is too early, because the player is not in the world yet: `offer_resource_pack` gives `NoOpenStep` again. An observer of `ResourcePackNotOffered` that offers another pack must check the `reason`. With `NoOpenStep`, the new offer fails too and raises the event again, without end.
 
 ### Change the packs in the game
 

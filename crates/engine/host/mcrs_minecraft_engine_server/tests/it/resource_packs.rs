@@ -30,7 +30,7 @@ use mcrs_minecraft_protocol::common::{
 };
 use mcrs_minecraft_protocol::configuration::{self, ServerboundFinishConfiguration};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, ConnectionState, Decode, Packet};
+use mcrs_minecraft_protocol::{Bounded, ConnectionState, Decode, Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound;
 use mcrs_minecraft_protocol_serverbound::serverbound;
 use mcrs_minecraft_text::Text;
@@ -151,6 +151,14 @@ impl Client {
             .send_packet(&configuration::ServerboundResourcePack(answer))
             .await
             .unwrap();
+    }
+
+    async fn answer_at_once(&mut self, answers: [(Uuid, ResourcePackStatus); 2]) {
+        for (id, status) in answers {
+            let answer = configuration::ServerboundResourcePack(ResourcePack { id, status });
+            self.io.write_packet_fallible(&answer).unwrap();
+        }
+        self.io.flush().await.unwrap();
     }
 
     async fn is_quiet(&mut self) -> bool {
@@ -282,6 +290,8 @@ fn rpo_srv_001_a_plugin_refuses_a_player_before_the_entry() {
         },
     );
     app.add_observer(refuse_a_decline);
+    let (sender, answers) = channel();
+    app.add_observer(record_answers(sender));
 
     with_client(app, async |address| {
         let mut client = Client::join(address, "packless").await;
@@ -294,12 +304,25 @@ fn rpo_srv_001_a_plugin_refuses_a_player_before_the_entry() {
         let mut client = Client::join(address, "declines").await;
         let push = Configured::Push(pack(TERRAIN, "https://example.com/t.zip"));
         assert_eq!(client.configured().await, push);
-        client.answer(TERRAIN, ResourcePackStatus::Declined).await;
+        let declined = ResourcePackStatus::Declined;
+        client
+            .answer_at_once([(TERRAIN, declined), (SOUNDS, declined)])
+            .await;
         assert_eq!(
             client.configured().await,
             Configured::Disconnect(Text::text("The pack is required"))
         );
     });
+    let declined = (
+        TERRAIN,
+        ResourcePackStatus::Declined,
+        ConnectionState::Configuration,
+    );
+    assert_eq!(
+        answers.try_iter().collect::<Vec<_>>(),
+        [declined],
+        "RPO-SRV-001: no event names a closed connection"
+    );
 }
 
 #[test]
@@ -407,7 +430,7 @@ fn rpo_play_001_a_plugin_pushes_and_pops_a_pack_in_play_and_gets_the_answer() {
 struct Requests(Mutex<Receiver<Request>>);
 
 enum Request {
-    Offer(Uuid),
+    Offer(ResourcePackPush),
     StopAwaiting(Uuid),
 }
 
@@ -419,7 +442,7 @@ fn serve_requests(
     for request in requests.0.lock().unwrap().try_iter() {
         let mut connection = commands.entity(connections.single().unwrap());
         match request {
-            Request::Offer(id) => connection.offer_resource_pack(pack(id, "https://example.com/l")),
+            Request::Offer(pack) => connection.offer_resource_pack(pack),
             Request::StopAwaiting(id) => connection.stop_awaiting_resource_pack(id),
         };
     }
@@ -445,22 +468,61 @@ fn rpo_cfg_005_a_plugin_offers_a_pack_after_the_start_of_the_step() {
     with_client(app, async |address| {
         let mut client = Client::join(address, "waits").await;
         assert!(client.is_quiet().await, "the step waits for the two packs");
+        let loaded = ResourcePackStatus::SuccessfullyLoaded;
+        client
+            .answer_at_once([(TERRAIN, loaded), (SOUNDS, loaded)])
+            .await;
+        assert!(
+            client.is_quiet().await,
+            "RPO-CFG-004: an answer does not end the wait for a pack that has no push"
+        );
 
-        requests.send(Request::Offer(TERRAIN)).unwrap();
-        let late = Configured::Push(pack(TERRAIN, "https://example.com/l"));
-        assert_eq!(client.configured().await, late);
+        let late = pack(TERRAIN, "https://example.com/l");
+        requests.send(Request::Offer(late.clone())).unwrap();
+        assert_eq!(client.configured().await, Configured::Push(late));
         client
             .answer(TERRAIN, ResourcePackStatus::FailedDownload)
             .await;
         let mirror = Configured::Push(pack(TERRAIN, "https://example.com/mirror"));
         assert_eq!(client.configured().await, mirror);
-        requests.send(Request::StopAwaiting(SOUNDS)).unwrap();
+        for id in [SOUNDS, TERRAIN] {
+            requests.send(Request::StopAwaiting(id)).unwrap();
+        }
         assert!(
             client.is_quiet().await,
-            "a new offer of the answered id holds the step"
+            "only a final result ends the wait for a pushed pack"
         );
+        client.answer(TERRAIN, loaded).await;
+        assert_eq!(client.configured().await, Configured::Finished);
+    });
+}
+
+#[test]
+fn rpo_srv_003_a_plugin_replaces_a_late_pack_that_does_not_encode() {
+    let mut app = app();
+    app.add_observer(|mut offer: On<OfferResourcePacks>| offer.awaited.push(UNKNOWN));
+    app.add_observer(
+        |failure: On<ResourcePackNotOffered>, mut commands: Commands| {
+            if failure.reason == NotOffered::Invalid {
+                commands
+                    .entity(failure.entity)
+                    .stop_awaiting_resource_pack(failure.id)
+                    .offer_resource_pack(pack(SOUNDS, "https://example.com/mirror"));
+            }
+        },
+    );
+    let (requests, receiver) = channel();
+    app.insert_resource(Requests(Mutex::new(receiver)));
+    app.add_systems(Update, serve_requests);
+
+    with_client(app, async |address| {
+        let mut client = Client::join(address, "replaces").await;
+        assert!(client.is_quiet().await, "the step waits for the pack");
+        requests.send(Request::Offer(unencodable())).unwrap();
+        let mirror = Configured::Push(pack(SOUNDS, "https://example.com/mirror"));
+        assert_eq!(client.configured().await, mirror);
         client
-            .answer(TERRAIN, ResourcePackStatus::SuccessfullyLoaded)
+            .answer(SOUNDS, ResourcePackStatus::SuccessfullyLoaded)
             .await;
         assert_eq!(client.configured().await, Configured::Finished);
     });

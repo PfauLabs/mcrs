@@ -53,6 +53,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound;
 use mcrs_minecraft_protocol_serverbound::serverbound;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
+use std::mem;
 use tracing::{debug, error};
 
 pub struct ConfigurationStatePlugin;
@@ -235,12 +236,12 @@ fn any_waits_for_registries(steps: Query<&ConfigurationStep>) -> bool {
 
 fn send_registries(
     mut registries: ResMut<RegistryRecords>,
-    mut connections: Query<(Entity, &mut ServerSideConnection, &mut ConfigurationStep)>,
+    mut connections: Query<(Entity, &mut ServerSideConnection, &ConfigurationStep)>,
     wake: Res<TickWake>,
     mut commands: Commands,
 ) {
     registries.finish_prepared();
-    for (connection, mut con, mut step) in &mut connections {
+    for (connection, mut con, step) in &mut connections {
         let ConfigurationStep::Registries(packs) = *step else {
             continue;
         };
@@ -249,10 +250,7 @@ fn send_registries(
         }) {
             Ok(true) => {
                 con.raw.send_written();
-                step.set_if_neq(ConfigurationStep::ResourcePacks {
-                    pending: Vec::new(),
-                });
-                start_resource_pack_step(commands.reborrow(), connection);
+                start_resource_pack_step(commands.entity(connection));
             }
             Ok(false) => {}
             Err(error) => debug!("the registries are not sent: {error}"),
@@ -269,40 +267,63 @@ pub trait ResourcePackCommandsExt {
 impl ResourcePackCommandsExt for EntityCommands<'_> {
     fn offer_resource_pack(&mut self, pack: ResourcePackPush) -> &mut Self {
         self.queue_silenced(move |connection: EntityWorldMut| {
-            let entity = connection.id();
-            offer_pack(connection.into_world_mut(), entity, pack);
+            hold_step(connection, |world, connection| {
+                offer_pack(world, connection, pack);
+            });
         })
     }
 
     fn stop_awaiting_resource_pack(&mut self, id: Uuid) -> &mut Self {
         self.queue_silenced(move |connection: EntityWorldMut| {
-            let entity = connection.id();
-            let world = connection.into_world_mut();
-            forget_pending(world, entity, id);
-            end_settled_step(world, entity);
+            hold_step(connection, |world, connection| {
+                if take_awaited(world, connection, id) {
+                    forget_pending(world, connection, id);
+                }
+            });
         })
     }
 }
 
-#[derive(Component)]
-struct StepHeld;
-
-fn hold_step(world: &mut World, connection: Entity, work: impl FnOnce(&mut World)) {
-    if let Ok(mut connection) = world.get_entity_mut(connection) {
-        connection.insert(StepHeld);
-    }
-    work(world);
-    if let Ok(mut connection) = world.get_entity_mut(connection) {
-        connection.remove::<StepHeld>();
-    }
-    end_settled_step(world, connection);
+#[derive(Component, Default)]
+struct ResourcePackStep {
+    awaited: Vec<Uuid>,
+    held: bool,
 }
 
-fn start_resource_pack_step(mut commands: Commands, connection: Entity) {
-    commands.queue(move |world: &mut World| {
-        hold_step(world, connection, |world| {
-            offer_first_packs(world, connection);
-        });
+fn hold_step(mut connection: EntityWorldMut, work: impl FnOnce(&mut World, Entity)) {
+    let holds = connection
+        .get_mut::<ResourcePackStep>()
+        .is_some_and(|mut step| !mem::replace(&mut step.held, true));
+    let entity = connection.id();
+    let world = connection.into_world_mut();
+    work(world, entity);
+    if holds {
+        release_step(world, entity);
+    }
+}
+
+fn release_step(world: &mut World, connection: Entity) {
+    let settled = pending_packs(world, connection).is_some_and(|pending| pending.is_empty());
+    let Ok(mut connection) = world.get_entity_mut(connection) else {
+        return;
+    };
+    if settled {
+        connection.remove::<ResourcePackStep>();
+        connection.insert(ConfigurationStep::Preparing);
+    } else if let Some(step) = connection.get_mut::<ResourcePackStep>() {
+        step.map_unchanged(|step| &mut step.held).set_if_neq(false);
+    }
+}
+
+fn start_resource_pack_step(mut connection: EntityCommands) {
+    connection.queue_silenced(|mut connection: EntityWorldMut| {
+        connection.insert((
+            ConfigurationStep::ResourcePacks {
+                pending: Vec::new(),
+            },
+            ResourcePackStep::default(),
+        ));
+        hold_step(connection, offer_first_packs);
     });
 }
 
@@ -315,6 +336,10 @@ fn offer_first_packs(world: &mut World, connection: Entity) {
     world.trigger_ref(&mut offer);
     world.flush();
     let OfferResourcePacks { packs, awaited, .. } = offer;
+    let Some(mut step) = world.get_mut::<ResourcePackStep>(connection) else {
+        return;
+    };
+    step.awaited.clone_from(&awaited);
     if let Some(pending) = pending_packs(world, connection) {
         pending.extend(awaited);
     }
@@ -351,6 +376,7 @@ fn offer_pack(world: &mut World, connection: Entity, pack: ResourcePackPush) {
         report_not_offered(world, connection, id, NotOffered::Invalid);
         return;
     }
+    take_awaited(world, connection, id);
     if let Some(pending) = pending_packs(world, connection) {
         if !pending.contains(&id) {
             pending.push(id);
@@ -403,18 +429,24 @@ fn pending_packs(world: &mut World, connection: Entity) -> Option<&mut Vec<Uuid>
     }
 }
 
+fn take_awaited(world: &mut World, connection: Entity, id: Uuid) -> bool {
+    let Some(mut step) = world.get_mut::<ResourcePackStep>(connection) else {
+        return false;
+    };
+    let before = step.awaited.len();
+    step.awaited.retain(|pack| *pack != id);
+    step.awaited.len() < before
+}
+
+fn is_awaited(world: &World, connection: Entity, id: Uuid) -> bool {
+    world
+        .get::<ResourcePackStep>(connection)
+        .is_some_and(|step| step.awaited.contains(&id))
+}
+
 fn forget_pending(world: &mut World, connection: Entity, id: Uuid) {
     if let Some(pending) = pending_packs(world, connection) {
         pending.retain(|pack| *pack != id);
-    }
-}
-
-fn end_settled_step(world: &mut World, connection: Entity) {
-    if world.get::<StepHeld>(connection).is_none()
-        && let Some(mut step) = world.get_mut::<ConfigurationStep>(connection)
-        && matches!(&*step, ConfigurationStep::ResourcePacks { pending } if pending.is_empty())
-    {
-        step.set_if_neq(ConfigurationStep::Preparing);
     }
 }
 
@@ -441,20 +473,22 @@ fn report_answer(
     ResourcePack { id, status }: ResourcePack,
     state: ConnectionState,
 ) {
-    commands.queue(move |world: &mut World| {
-        if status.is_final() {
-            forget_pending(world, connection, id);
-        }
-        hold_step(world, connection, |world| {
-            world.trigger(ResourcePackAnswered {
-                entity: connection,
-                id,
-                status,
-                state,
+    commands
+        .entity(connection)
+        .queue_silenced(move |connection: EntityWorldMut| {
+            hold_step(connection, |world, connection| {
+                if status.is_final() && !is_awaited(world, connection, id) {
+                    forget_pending(world, connection, id);
+                }
+                world.trigger(ResourcePackAnswered {
+                    entity: connection,
+                    id,
+                    status,
+                    state,
+                });
+                world.flush();
             });
-            world.flush();
         });
-    });
 }
 
 fn finish(
