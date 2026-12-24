@@ -816,7 +816,7 @@ as the key signature. The offline server disconnects it with
      - the Optional is absent;
      - the key signature is not valid for the UUID of the player (CHAT-SES-004).
   2. Otherwise the chat session replaces the old one, with a new state of CHAT-RECV-008.
-  3. A new entry of the player list has no chat session.
+  3. A new entry of the player list that comes without this action has no chat session.
 - **Postconditions:** the client does not check the expiry at this time. It stays connected in each
   case.
 
