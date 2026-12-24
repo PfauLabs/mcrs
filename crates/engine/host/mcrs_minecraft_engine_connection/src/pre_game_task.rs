@@ -12,15 +12,17 @@ pub struct PreGameTask<T> {
 }
 
 impl<T: Send + 'static> PreGameTask<T> {
-    pub fn spawn(wake: &TickWake, work: impl FnOnce() -> T + Send + 'static) -> Option<Self> {
-        let pool = AsyncComputeTaskPool::try_get()?;
+    pub fn spawn<W: FnOnce() -> T + Send + 'static>(wake: &TickWake, work: W) -> Result<Self, W> {
+        let Some(pool) = AsyncComputeTaskPool::try_get() else {
+            return Err(work);
+        };
         let wake = wake.pre_game_waker();
         let (sender, outcome) = oneshot::channel();
         let task = pool.spawn(async move {
             let _ = sender.send(work());
             let _ = wake.try_send(());
         });
-        Some(Self {
+        Ok(Self {
             outcome,
             _task: task,
         })

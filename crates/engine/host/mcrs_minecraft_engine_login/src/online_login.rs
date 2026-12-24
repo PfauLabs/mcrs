@@ -278,7 +278,8 @@ pub(crate) fn handle_key_packet(
         exchange
             .finish(&client_key, &signature)
             .map_err(KeyFailure::X25519)
-    });
+    })
+    .ok();
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
@@ -309,7 +310,8 @@ pub(crate) fn handle_key_packet_26_3(
         exchange
             .finish(&rsa, &mut rand::rng(), &encrypted)
             .map_err(KeyFailure::Rsa)
-    });
+    })
+    .ok();
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 

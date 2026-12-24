@@ -42,7 +42,7 @@ use mcrs_minecraft_protocol::configuration::{
     ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, WritePacket};
+use mcrs_minecraft_protocol::{ConnectionState, WritePacket};
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
 use tracing::{debug, error};
@@ -77,7 +77,10 @@ impl Plugin for ConfigurationStatePlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world_mut();
-        let threshold = CompressionThreshold(world.resource::<NetworkCompressionThreshold>().0);
+        let threshold = world
+            .resource::<NetworkCompressionThreshold>()
+            .announced()
+            .unwrap_or_default();
         let records = world
             .get_resource::<CurrentRegistries>()
             .ok_or_else(|| "no plugin that finished before this one loaded them".to_owned())

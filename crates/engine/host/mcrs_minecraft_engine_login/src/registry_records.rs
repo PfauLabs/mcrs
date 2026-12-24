@@ -1,3 +1,4 @@
+use std::mem;
 use std::task::Poll;
 
 use bevy_ecs::prelude::Resource;
@@ -48,22 +49,15 @@ impl RegistryRecords {
     }
 
     pub(crate) fn finish_prepared(&mut self) {
-        let Self {
-            full,
-            by_reference,
-            preparing,
-        } = self;
-        preparing.retain_mut(|Preparing { packs, hop, work }| {
-            let Poll::Ready(version) = work.poll() else {
-                return true;
-            };
-            let configuration = match packs {
-                ClientPacks::Known => &mut *by_reference,
-                ClientPacks::Unknown => &mut *full,
-            };
-            configuration.finish(version.unwrap_or_else(|| PreparedVersion::failed(*hop)));
-            false
-        });
+        for mut preparing in mem::take(&mut self.preparing) {
+            match preparing.work.poll() {
+                Poll::Ready(version) => {
+                    let version = version.unwrap_or_else(|| PreparedVersion::failed(preparing.hop));
+                    self.of(preparing.packs).finish(version);
+                }
+                Poll::Pending => self.preparing.push(preparing),
+            }
+        }
     }
 
     pub(crate) fn install(
@@ -80,8 +74,8 @@ impl RegistryRecords {
         };
         let hop = job.hop();
         match PreGameTask::spawn(wake, move || job.run()) {
-            Some(work) => self.preparing.push(Preparing { packs, hop, work }),
-            None => self.of(packs).finish(PreparedVersion::failed(hop)),
+            Ok(work) => self.preparing.push(Preparing { packs, hop, work }),
+            Err(job) => self.of(packs).finish(job()),
         }
         Ok(None)
     }

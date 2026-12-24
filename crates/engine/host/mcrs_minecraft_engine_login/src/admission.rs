@@ -30,6 +30,12 @@ impl Default for NetworkCompressionThreshold {
     }
 }
 
+impl NetworkCompressionThreshold {
+    pub(crate) fn announced(self) -> Option<CompressionThreshold> {
+        Some(CompressionThreshold(self.0)).filter(|threshold| threshold.is_on())
+    }
+}
+
 fn server_full_reason() -> Text {
     Text::translate("multiplayer.disconnect.server_full", Vec::new())
 }
@@ -99,9 +105,8 @@ pub(crate) struct LoginReplies<'w> {
 
 impl LoginReplies<'_> {
     fn announce_compression(&self, con: &mut ServerSideConnection) {
-        if self.compression.0 >= 0 {
-            con.raw
-                .announce_compression(CompressionThreshold(self.compression.0));
+        if let Some(threshold) = self.compression.announced() {
+            con.raw.announce_compression(threshold);
         }
     }
 
