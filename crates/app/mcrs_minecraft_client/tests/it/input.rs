@@ -1,4 +1,4 @@
-use bevy::input::mouse::{AccumulatedMouseMotion, MouseScrollUnit, MouseWheel};
+use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::input::touch::TouchPhase;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
@@ -66,7 +66,6 @@ impl WheelSession {
             HotbarSyncPlugin,
             ClientInputPlugin,
         ))
-        .init_resource::<AccumulatedMouseMotion>()
         .init_resource::<ClientOptions>()
         .init_resource::<CursorFocus>()
         .init_resource::<MovementInput>()
