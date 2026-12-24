@@ -2,12 +2,10 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
+caller=$PWD
 release=$1 commands=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 out=$(mkdir -p "$3" && cd "$3" && pwd)
-actions=${4:-}
-case "$actions" in '' | --*) actions= ;; *) actions=$(cd "$(dirname "$actions")" && pwd)/$(basename "$actions") ;; esac
-flags=
-for a in "$@"; do case "$a" in --known-packs | --no-accept | --no-loaded | --confirm=*) flags="$flags $a" ;; esac; done
+shift 3
 [ "${MINECRAFT_EULA:-}" = true ] || { echo "set MINECRAFT_EULA=true" >&2; exit 3; }
 case "$release" in 1.21.4) protocol=769 ;; 1.21.5) protocol=770 ;; 1.21.6) protocol=771 ;; 1.21.7 | 1.21.8) protocol=772 ;; 1.21.9 | 1.21.10) protocol=773 ;; 1.21.11) protocol=774 ;; 26.1 | 26.1.1 | 26.1.2) protocol=775 ;; 26.2) protocol=776 ;; 26.3) protocol=777 ;; 26.4) protocol=778 ;; *) echo "release 1.21.4 to 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3 or 26.4" >&2; exit 2 ;; esac
 port=${BOT_PORT:-25630}
@@ -74,8 +72,9 @@ while IFS= read -r c || [ -n "$c" ]; do
                 done
                 joined=1; continue
             fi
-            python3 -I "$here/bot.py" "$port" "$protocol" "$root/assets/mcrs/protocol_translation/$protocol/packets.json" \
-                "$out/session.cap" Bot "${BOT_SECONDS:-40}" $actions $flags >"$out/bot.out" 2>&1 & bot=$!
+            (cd "$caller" && exec python3 -I "$here/bot.py" "$port" "$protocol" \
+                "$root/assets/mcrs/protocol_translation/$protocol/packets.json" "$out/session.cap" Bot \
+                "${BOT_SECONDS:-40}" "$@") >"$out/bot.out" 2>&1 & bot=$!
             until grep -q "Bot joined the game" server.log; do kill -0 $bot 2>/dev/null || break; sleep 0.5; done
             joined=1; sleep 2 ;;
         WAIT*) sleep "${c#WAIT }" ;;

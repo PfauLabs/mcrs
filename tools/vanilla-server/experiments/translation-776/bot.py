@@ -14,11 +14,15 @@ add_entity. With --known-packs the client
 says that it knows each pack that the server offers. Without it, the client knows no pack, and the
 server sends the full body of each registry entry.
 
+The exit code is 1 when the session ends before the bot sent each action, and 2 for an argument that
+the bot does not know.
+
 --confirm gives the answer to each player_position. "move" is the default and the answer of the
 vanilla client: the accept, and for protocol 776 or older then move_player_pos_rot. "accept" sends
 the accept alone, "none" sends nothing, "unknown" sends an accept with an id that the server never
 sent, and "twice" sends the accept two times. With --no-loaded the client sends no player_loaded.
 """
+import argparse
 import json
 import socket
 import struct
@@ -208,10 +212,11 @@ class Bot:
                 if self.play_start is not None:
                     elapsed = time.monotonic() - self.play_start
                     while pending and pending[0][0] <= elapsed and self.loaded:
-                        _, name, words = pending.pop(0)
+                        _, name, words = pending[0]
                         self.send(name, b"".join(
                             varint(self.entities.get(int(w[1:]), 0)) if w.startswith("@") else bytes.fromhex(w)
                             for w in words))
+                        pending.pop(0)
                     if elapsed > seconds:
                         break
                 if self.play_start is None and time.monotonic() - self.start > seconds:
@@ -220,25 +225,34 @@ class Bot:
             pass
         self.out.close()
         self.sock.close()
+        return pending
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    known_packs = "--known-packs" in sys.argv
-    accept = "--no-accept" not in sys.argv
-    confirm = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--confirm=")), "move")
-    if confirm not in CONFIRMATIONS:
-        sys.exit(f"--confirm={confirm}: the modes are {', '.join(CONFIRMATIONS)}")
-    send_loaded = "--no-loaded" not in sys.argv
-    port, protocol, packets, out, name, seconds = args[:6]
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("port", type=int)
+    parser.add_argument("protocol", type=int)
+    for name in ("packets", "out", "name"):
+        parser.add_argument(name)
+    parser.add_argument("seconds", type=float)
+    parser.add_argument("actions", nargs="?")
+    parser.add_argument("--confirm", choices=CONFIRMATIONS, default="move")
+    for flag in ("--known-packs", "--no-accept", "--no-loaded"):
+        parser.add_argument(flag, action="store_true")
+    args = parser.parse_args()
     actions = []
-    if len(args) > 6:
-        for line in open(args[6]):
+    if args.actions:
+        for line in open(args.actions):
             line = line.split("#", 1)[0].split()
             if line:
                 actions.append((float(line[0]), line[1], line[2:]))
         actions.sort(key=lambda a: a[0])
-    Bot(int(port), int(protocol), json.load(open(packets)), out, name, accept, confirm, send_loaded).run(float(seconds), actions, known_packs)
+    bot = Bot(args.port, args.protocol, json.load(open(args.packets)), args.out, args.name,
+              not args.no_accept, args.confirm, not args.no_loaded)
+    unsent = bot.run(args.seconds, actions, args.known_packs)
+    if unsent:
+        lines = "\n".join(f"{at} {name}" for at, name, _ in unsent)
+        sys.exit(f"the session ended before the bot sent these actions:\n{lines}")
 
 
 if __name__ == "__main__":

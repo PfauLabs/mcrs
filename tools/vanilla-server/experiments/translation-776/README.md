@@ -15,6 +15,12 @@ of a file. A bot or a vanilla client joins the server and the session is recorde
   A line `WAIT <s>` waits for `<s>` seconds.
 - `OUT_DIR`: the output directory. The server runs in `OUT_DIR/server`.
 - `ACTIONS`: an optional actions file.
+
+`run.sh` gives each argument after `OUT_DIR` to `bot.py`. The bot stops with the exit code 2 for an
+argument that it does not know. When the session ends before the bot sent each action, the bot names
+these actions and the exit code of `run.sh` is 1. An experiment that expects a disconnect can end this
+way.
+
 - `--known-packs`: an optional flag. The bot answers `select_known_packs` with the packs of the server.
 - `--no-accept`: an optional flag. The bot sends no `accept_code_of_conduct`, and stops after
   `BOT_SECONDS` when it never reaches the play state.
