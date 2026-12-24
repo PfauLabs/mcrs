@@ -397,8 +397,16 @@ fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
     let fallen = answer(DVec3::new(0.5, 99.0, 0.5), turned(40.0, 5.0));
     assert_eq!(
         copies.receive(older::MOVE_PLAYER_POS_ROT, &fallen),
+        Ok(vec![(native::MOVE_PLAYER_POS_ROT, fallen.clone())]),
+        "a client that fell moved"
+    );
+    assert_eq!(
+        copies.receive(
+            older::MOVE_PLAYER_POS_ROT,
+            &answer(first, turned(30.0, 5.0))
+        ),
         Ok(vec![]),
-        "the answer of a client that fell"
+        "the answer of the client"
     );
 
     copies.send(&teleport(6, first, turned(90.0, 0.0), turns));

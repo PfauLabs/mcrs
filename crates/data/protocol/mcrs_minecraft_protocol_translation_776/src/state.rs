@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 
+use glam::DVec3;
 use mcrs_minecraft_protocol::VarInt;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -8,15 +9,15 @@ pub struct State {
     pub(crate) inbound: InboundState,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) enum TeleportAnswer {
     #[default]
     NotDue,
-    Repeats(VarInt),
+    Repeats(VarInt, DVec3),
     Completes(VarInt),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct InboundState {
     pub(crate) answer: TeleportAnswer,
     pub(crate) ticks_since_use: u8,

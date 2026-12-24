@@ -34,6 +34,8 @@ all hops share, live once.
 - **A hop does not judge an accept or a request.** The server decides about an old or a repeated id. A hop
   that drops such a packet hides a check of the server. An exception needs a client that players use,
   and the specification states it.
+- **A hop drops only what it already wrote.** The type of a packet does not show that the packet repeats
+  an earlier one. Compare the value, and pass a packet that says something new.
 - **An exchange of a legit client gives output.** The connection closes after
   `MAX_SOURCES_WITHOUT_OUTPUT` packets with no output. When a rule merges two packets of the client into
   one, no case of the rule drops both.

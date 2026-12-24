@@ -1,5 +1,3 @@
-use core::mem;
-
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol::Decode;
@@ -32,18 +30,18 @@ pub(crate) fn accept_teleportation(
 ) -> Result<Handled, TranslateError> {
     let id = decode_whole::<VarInt>(frame.body)?;
     match c.state.inbound.answer {
-        TeleportAnswer::Repeats(due) | TeleportAnswer::Completes(due) if due == id => {
+        TeleportAnswer::Repeats(due, _) | TeleportAnswer::Completes(due) if due == id => {
             c.session.count_drop();
             return Ok(Handled::Done);
         }
         TeleportAnswer::Completes(_) => c.session.count_drop(),
-        TeleportAnswer::Repeats(_) | TeleportAnswer::NotDue => {}
+        TeleportAnswer::Repeats(..) | TeleportAnswer::NotDue => {}
     }
     let sent = c.session.teleport.get().filter(|sent| sent.id == id);
     c.state.inbound.answer = match sent {
         Some(sent) if !sent.flags.intersects(OF_CLIENT) => {
             confirm(id, sent.position, sent.look.limit_pitch(), &mut c.out)?;
-            TeleportAnswer::Repeats(id)
+            TeleportAnswer::Repeats(id, sent.position)
         }
         _ => TeleportAnswer::Completes(id),
     };
@@ -55,8 +53,7 @@ pub(crate) fn move_player_pos_rot(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let ((position, look), _) = decode_whole::<((DVec3, Look), u8)>(frame.body)?;
-    let finite = position.is_finite() && look.is_finite();
-    match mem::take(&mut c.state.inbound.answer) {
+    match c.state.inbound.answer {
         TeleportAnswer::Completes(id) => {
             let sent = c.session.teleport.get().filter(|sent| sent.id == id);
             let (position, look) = match sent {
@@ -67,11 +64,12 @@ pub(crate) fn move_player_pos_rot(
                 None => (position, look),
             };
             confirm(id, position, look, &mut c.out)?;
-            Ok(Handled::Done)
         }
-        TeleportAnswer::Repeats(_) if finite => Ok(Handled::Done),
-        TeleportAnswer::Repeats(_) | TeleportAnswer::NotDue => Ok(Handled::Pass),
+        TeleportAnswer::Repeats(_, accepted) if accepted == position && look.is_finite() => {}
+        TeleportAnswer::Repeats(..) | TeleportAnswer::NotDue => return Ok(Handled::Pass),
     }
+    c.state.inbound.answer = TeleportAnswer::NotDue;
+    Ok(Handled::Done)
 }
 
 fn confirm(

@@ -1894,10 +1894,15 @@ medium.
   Some clients of players send it, and the teleport is already confirmed, so the hop keeps the session.
 - **Repeated accept after the answer:** the up hop writes it as it writes the first one. When its id is
   the newest id, the server disconnects the client (TP-CONFIRM-ACC-005).
-- **Answer:** the answer is the next `move_player_pos_rot` after an accept, also when other packets
-  or a `client_tick_end` come between them. The up hop does not write a move for it. A late answer can
-  come in the same client tick as a move. The two positions then disconnect the client (MVC-VAN-003).
-  Thus a `client_tick_end` does not end the wait for the answer.
+- **Answer to a held accept:** the answer is the next `move_player_pos_rot`. The up hop writes the
+  accept in place of it.
+- **Answer to a written accept:** the answer is the next `move_player_pos_rot` with the position of the
+  accept. The up hop writes nothing for it, because the accept gave the server this position. The
+  rotation does not decide. A `move_player_pos_rot` with another position goes through as a move, and it
+  does not end the wait for the answer.
+- **Late answer:** other packets and a `client_tick_end` can come before the answer. They do not end the
+  wait. A late answer can come in the same client tick as a move. The two positions disconnect the
+  client when both go to the server (MVC-VAN-003).
 - **Output:** an accept and its answer give one 26.3 packet. The connection closes after 64 packets with
   no output, so the up hop must not drop both.
 - **End of a held accept:**
@@ -1906,7 +1911,8 @@ medium.
   - An accept with another id comes first: it replaces the held one, and the up hop adds 1 to `dropped`.
   - The game state ends first: the up hop forgets the held accept and the due answer, and adds nothing.
     The ids start again after a new configuration (TP-CONFIRM-ID-001).
-- **Answer that is not finite:** the up hop passes the packet as a move when it does not hold the accept.
+- **Answer that is not finite:** when the up hop does not hold the accept, the packet is not an answer
+  and goes through as a move.
   For a held accept, a relative value of the answer goes into the accept. The server then does one of
   these:
   - It disconnects the client for a NaN coordinate, or for an angle that is NaN or infinite
@@ -1951,6 +1957,11 @@ a position and a rotation. A vanilla 26.3 server handles this position as a move
 (TP-CONFIRM-ACC-009). Other servers can accept only the destination (`movement-checks.md`,
 MVC-LAT-008). A client that moved before its answer reports another position. The destination that the
 server sent is thus correct for each server.
+
+Reason for the position: the type of the packet does not show that it is an answer. A client that sends
+no answer would lose its next move. In the production log of pull request 1463, each late answer had the
+position of the teleport, and two clients sent no answer while the log was open. The log does not give the
+rotation of a late answer.
 
 Reason for the time: an accept that does not wait needs no answer, and a client can send its answer late
 or never. The `teleport` command keeps the rotation with a relative yaw and pitch, so its accept waits.

@@ -236,6 +236,12 @@ fn an_absolute_teleport_is_accepted_at_once_and_its_answer_is_not_a_move() {
         let passed = inbound.send(id, &body);
         assert_eq!(passed, Ok(vec![(native, body)]), "packet {id}");
     }
+    let step = on_ground(placement([2.5, 74.0, 0.5], 90.0, 20.0));
+    assert_eq!(
+        inbound.send(older::MOVE_PLAYER_POS_ROT, &step),
+        Ok(vec![(newer::MOVE_PLAYER_POS_ROT, step.clone())]),
+        "a move to another position is not the answer"
+    );
     let answer = on_ground(landed);
     assert_eq!(
         inbound.send(older::MOVE_PLAYER_POS_ROT, &answer),
