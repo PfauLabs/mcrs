@@ -76,7 +76,7 @@ fn wear_inventory(
     mut changes: MessageReader<SlotChanged>,
     mut stripped: RemovedComponents<Equipment>,
     changed: Query<Entity, PlayerChange>,
-    players: Query<(&Slots, &Selected, Option<&Equipment>), With<PlayerHolders>>,
+    players: Query<(&Slots, &Selected), With<PlayerHolders>>,
     mut stacks: Stacks,
     mut touched: Local<Vec<Entity>>,
     mut commands: Commands,
@@ -84,7 +84,7 @@ fn wear_inventory(
     touched.extend(&changed);
     touched.extend(stripped.read());
     touched.extend(changes.read().map(|change| change.slot).filter_map(|slot| {
-        let (_, &selected, _) = players.get(slot.holder).ok()?;
+        let (_, &selected) = players.get(slot.holder).ok()?;
         worn_slots(selected)
             .iter()
             .any(|&(_, index)| index == slot.index)
@@ -93,7 +93,7 @@ fn wear_inventory(
     touched.sort_unstable();
     touched.dedup();
     for player in touched.drain(..) {
-        let Ok((slots, &selected, worn)) = players.get(player) else {
+        let Ok((slots, &selected)) = players.get(player) else {
             continue;
         };
         for (slot, index) in worn_slots(selected) {
@@ -101,9 +101,7 @@ fn wear_inventory(
                 .get(usize::from(index))
                 .and_then(|stack| stacks.to_value(stack))
                 .map(ItemStack::into_template);
-            if worn.and_then(|worn| worn.get(slot)) != stack.as_ref() {
-                commands.entity(player).set_equipment_slot(slot, stack);
-            }
+            commands.entity(player).set_equipment_slot(slot, stack);
         }
     }
 }
