@@ -1,0 +1,103 @@
+# RFD 75: One held value for typed data
+
+- Authors: andreypfau
+- State: published
+- Labels: codec, architecture, crate
+
+This RFD states how a decoder keeps a value before its type is known. Read it before you write a
+`Deserialize` that looks at one field before it reads the others.
+
+## Terms
+
+- **Held value**: a value that a decoder keeps in memory until its type is known.
+- **Tag field**: the field that selects the type of the value, for example `type` or `action`.
+- **Rest**: the fields of a map that no declared field of a struct takes.
+
+## Problem
+
+A decoder holds a value for three reasons. A tag field selects the type of the value, the form of
+the value selects the type, or two types share the fields of one map.
+
+The repository had several holders, and each one lost a fact:
+
+- `NbtTag` has no `null` and no boolean. A JSON value that went through it failed on a `null` that
+  the game accepts.
+- The private buffer of serde keeps no format. A value that is read from it always reports JSON.
+  The number tags of NBT then follow the rules of JSON.
+- The shared buffer of this repository stored its format beside the value. Each reader had to pass
+  the format on, and a reader that forgot it changed the result without an error.
+
+A data pack file was also read twice. The first read was strict, and a second read without `null`
+values ran after a failure.
+
+## Determination
+
+The owner of the repository accepted these rules.
+
+1. **`DataValue` is the one held value.** It is in `mcrs_minecraft_data_value`, in the Wire layer.
+   It holds a JSON tree or an `NbtTag`, and the variant is the format. The trees are private.
+2. **Only the capture asks for the format.** `DataValue::deserialize` calls `is_human_readable` one
+   time. After that, the value knows its format.
+3. **One place states the rule for `null` (REG-FLD-011).** A struct drops a field with the value
+   `null`. A map, a list, a scalar and the root refuse `null`.
+4. **The JSON tree keeps `i64`, `u64` and `f64` apart, and it keeps duplicate keys.** A struct that
+   declares a field refuses a second value for it. A whole number reads as an integer
+   (REG-FLD-007).
+5. **The rules for NBT numbers come only from `TagDeserializer`.** One table test compares a held
+   tag with the direct read of the same bytes.
+6. **The attribute macro `data_value` reads the attributes of serde.** It supports `tag`,
+   `untagged` and `flatten`. `#[data_value(registry = R)]` selects a variant by an entry of a
+   registry.
+7. **A flattened struct takes the fields that it declares. A flattened enum takes the rest.** A
+   struct with `deny_unknown_fields` and a flattened enum does not compile. Beside that attribute,
+   the type of a flattened field must be a struct that itself has `data_value`.
+8. **A decoder can choose by hand where the choice has a rule.** `DataValue::as_ref` gives a
+   `DataValueRef`, which borrows the value. `kind`, `get`, `entries` and `items` look at the value.
+9. **A recursive type recurses on `DataValueRef`.** A text reads its children, its arguments and its
+   hover event in this way. A hostile depth then costs no copy at each level.
+10. **A data pack file is held one time and decoded one time.** `pack.mcmeta` looks at the null
+    sections before the decode, because there a null section is malformed.
+
+`DataValue::read` gives a value of a type. `DataValue::into_deserializer` returns
+`impl Deserializer`, so its type is not public.
+
+## Rejected options
+
+- **One own node tree for the two formats.** The tree must copy each rule for NBT numbers and
+  arrays. `NbtTag` and `TagDeserializer` already state them.
+- **A public tree.** Each user then matches on the format, and the rules leave their one place.
+- **A format answer inside the value.** A reserved key or a marker can be data of a player.
+- **An override of the private content method of serde.** Library code must not depend on a method
+  that serde can change in a patch release.
+- **Two reads of one value in place of `flatten`.** Each part ignores the fields of the other part,
+  so no part can refuse an unknown field. The value is also copied for each read.
+- **A lint with a list of exceptions.** The list grows, and each entry hides one lost format.
+- **The name `dispatch`.** It names one use of the crate. Most users hold a value and do not select
+  a variant by a registry.
+
+## What is not known
+
+A type that is not recursive on `DataValueRef` holds its subtree again at each level. The cost is
+the depth times the size of the value. An item inside the text of an item is such a type.
+
+These are the medians of a release build on a loaded machine. The text has nested hover events in
+NBT, and a string of 1 KB is at the bottom. The last row bakes the registries of the shipped data
+pack.
+
+| Load | Before | After |
+|---|---|---|
+| Text, depth 50 | 413 to 453 us | 40 to 42 us |
+| Text, depth 100 | 1657 to 1740 us | 83 to 84 us |
+| Text, depth 200 | 6650 to 6660 us | 166 us |
+| Registries | 83 to 84 ms | 92 ms |
+
+The time of the text now grows with the depth, not with its square. The registries load about 10%
+slower. This work did not find the cause.
+
+## What reopens this decision
+
+- A measurement that shows nested holds as a significant part of the start of the server, or of the
+  decode of a packet.
+- A third data format that is neither JSON nor NBT.
+
+This RFD belongs to issue #1112.

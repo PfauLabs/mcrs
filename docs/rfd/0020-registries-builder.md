@@ -544,8 +544,8 @@ crate has `mcrs_minecraft_engine_registries`, and the receive crate has
 0 crates on each side. Migration step 4 removes the edge, and it is the step that removes the
 line of `wide-directory`.
 
-RFD 73 moves the serde support of the attribute `#[dispatch]` to the crate
-`mcrs_minecraft_dispatch`.
+The serde support of a registry value is the attribute `#[data_value(registry = R)]` of
+`mcrs_minecraft_data_value` (RFD 75).
 
 ### Items that become public
 
