@@ -4,8 +4,9 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_probe_trace::{
     Action, AnimateObserved, CapturedSwing, ChatMessage, Checkpoint, CommandTree, ConnectionState,
-    Disconnect, ExpectedPacket, Host, MenuEvent, Observe, Observed, PacketKind, PacketObserved,
-    Scenario, Step, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion, needs_pose,
+    Disconnect, ExpectedPacket, Host, MenuEvent, Observe, Observed, PackAnswer, PacketKind,
+    PacketObserved, Scenario, Step, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion,
+    needs_pose,
 };
 use std::collections::BTreeMap;
 use std::mem;
@@ -21,6 +22,7 @@ const JOIN_LIMIT: Duration = Duration::from_secs(60);
 
 struct Clients {
     tracks_pose: bool,
+    pack_answers: BTreeMap<String, PackAnswer>,
     known_players: Vec<String>,
     sink: SettleSink,
     events_in: UnboundedSender<Event>,
@@ -41,6 +43,7 @@ impl Clients {
         let (events_in, events) = mpsc::unbounded_channel();
         Self {
             tracks_pose,
+            pack_answers: BTreeMap::new(),
             known_players,
             sink: SettleSink::new(quiet, observe),
             events_in,
@@ -136,6 +139,7 @@ pub async fn run<H: Host>(
         quiet,
         scenario.observe.clone(),
     );
+    clients.pack_answers.clone_from(&scenario.resource_packs);
     let mut steps = Vec::with_capacity(scenario.steps.len());
     for step in &scenario.steps {
         steps.push(clients.step(step, &scenario.observe, address, host).await?);
@@ -320,7 +324,8 @@ impl Clients {
             !self.sink.orders.contains_key(name),
             "{name} is already connected"
         );
-        let login = time::timeout(JOIN_LIMIT, client::log_in(address, name))
+        let pack_answer = self.pack_answers.get(name).copied().unwrap_or_default();
+        let login = time::timeout(JOIN_LIMIT, client::log_in(address, name, pack_answer))
             .await
             .with_context(|| format!("{name} did not join in {JOIN_LIMIT:?}"))??;
         let joined = match login {
@@ -337,6 +342,7 @@ impl Clients {
                 tracks_pose: self.tracks_pose,
                 known_players: self.known_players.clone(),
                 load_signal,
+                pack_answer,
             },
             orders,
             self.events_in.clone(),

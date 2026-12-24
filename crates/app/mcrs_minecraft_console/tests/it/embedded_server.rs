@@ -111,6 +111,14 @@ fn report_tick(
 
 impl EmbeddedServer {
     pub(crate) fn start(target: &Target, banlist: BanList) -> Self {
+        Self::start_with(target, banlist, |_| {})
+    }
+
+    pub(crate) fn start_with(
+        target: &Target,
+        banlist: BanList,
+        add_plugins: impl FnOnce(&mut App),
+    ) -> Self {
         let (lines, line_receiver) = flume::unbounded();
         let (answer_sender, answers) = flume::unbounded();
         let (tick_sender, ticks) = flume::unbounded();
@@ -156,6 +164,7 @@ impl EmbeddedServer {
         app.add_observer(note_command::<ServerboundChatCommand<'static>>)
             .add_observer(note_command::<ServerboundChatCommandSigned<'static>>);
         app.add_systems(Update, report_tick);
+        add_plugins(&mut app);
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {

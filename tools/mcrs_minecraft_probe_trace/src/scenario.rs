@@ -1,6 +1,7 @@
 use crate::{Click, PlayerActionStatus, PlayerBan, PredictedStack, ProbeHand};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_protocol::client_information::MainArm;
+use mcrs_minecraft_protocol::common::ResourcePackStatus;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -12,6 +13,8 @@ pub struct Scenario {
     pub target: Target,
     #[serde(default, skip_serializing_if = "Observe::is_default")]
     pub observe: Observe,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub resource_packs: BTreeMap<String, PackAnswer>,
     pub steps: Vec<Step>,
 }
 
@@ -21,6 +24,8 @@ struct ScenarioFields {
     target: Target,
     #[serde(default)]
     observe: Observe,
+    #[serde(default)]
+    resource_packs: BTreeMap<String, PackAnswer>,
     steps: Vec<Step>,
 }
 
@@ -40,6 +45,7 @@ impl TryFrom<ScenarioFields> for Scenario {
         Ok(Scenario {
             target: fields.target,
             observe: fields.observe,
+            resource_packs: fields.resource_packs,
             steps: fields.steps,
         })
     }
@@ -202,6 +208,35 @@ impl Observe {
 
     pub fn needs_world_acks(&self) -> bool {
         self.inventory || self.swing || self.animate || self.packet_order
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PackAnswer {
+    Load,
+    Decline,
+    Fail,
+    #[default]
+    Silent,
+}
+
+impl PackAnswer {
+    #[must_use]
+    pub const fn statuses(self) -> &'static [ResourcePackStatus] {
+        match self {
+            Self::Load => &[
+                ResourcePackStatus::Accepted,
+                ResourcePackStatus::Downloaded,
+                ResourcePackStatus::SuccessfullyLoaded,
+            ],
+            Self::Decline => &[ResourcePackStatus::Declined],
+            Self::Fail => &[
+                ResourcePackStatus::Accepted,
+                ResourcePackStatus::FailedDownload,
+            ],
+            Self::Silent => &[],
+        }
     }
 }
 

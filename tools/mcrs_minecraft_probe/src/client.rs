@@ -9,13 +9,15 @@ use mcrs_minecraft_network::join::{Configuration, VanillaPack};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_probe_trace::{
     AnimateObserved, CapturedSwing, Click, CommandTree, ConnectionState, EntityEvent, EntityNames,
-    MenuPacket, Observe, PacketKind, PredictedStack, SoundPlayed, SwingObserved, decode,
+    MenuPacket, Observe, PackAnswer, PacketKind, PredictedStack, SoundPlayed, SwingObserved,
+    decode,
 };
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
 };
-use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
+use mcrs_minecraft_protocol::common::{KeepAlive, Pong, ResourcePack, ResourcePackPush};
+use mcrs_minecraft_protocol::configuration;
 use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation as ConfigClientInformation, ServerboundFinishConfiguration,
@@ -36,9 +38,9 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundChunkBatchFinished, ClientboundCommandSuggestions, ClientboundCommands,
     ClientboundEntityPositionSync, ClientboundLogin, ClientboundMoveEntityPos,
     ClientboundMoveEntityPosRot, ClientboundPing, ClientboundPlayerPosition,
-    ClientboundRemoveEntities, ClientboundRespawn, ClientboundSectionBlocksUpdate,
-    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundSystemChatPacket,
-    ClientboundTeleportEntity,
+    ClientboundRemoveEntities, ClientboundResourcePackPush, ClientboundRespawn,
+    ClientboundSectionBlocksUpdate, ClientboundSetEntityData, ClientboundSetEquipment,
+    ClientboundSystemChatPacket, ClientboundTeleportEntity,
 };
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
@@ -48,8 +50,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientInformation as GameClientInformation, ServerboundCommandSuggestion,
     ServerboundContainerClick, ServerboundContainerClose, ServerboundInteract,
     ServerboundPlayerAction, ServerboundPlayerLoaded, ServerboundPong, ServerboundPunch,
-    ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot, ServerboundUseItem,
-    ServerboundUseItemOn,
+    ServerboundResourcePack, ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
+    ServerboundUseItem, ServerboundUseItemOn,
 };
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
@@ -175,7 +177,11 @@ pub(crate) enum Signal {
     Failed(String),
 }
 
-pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Login> {
+pub(crate) async fn log_in(
+    address: SocketAddr,
+    name: &str,
+    pack_answer: PackAnswer,
+) -> anyhow::Result<Login> {
     let mut io = PacketIo::connect(address).await?;
     let switch_mode = EndpointProfile::NATIVE.switch_mode();
     io.send_packet(&ServerboundHandshake {
@@ -192,7 +198,7 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
     .await?;
 
     let mut state = ConnectionState::Login;
-    let mut configuration = Configuration::default();
+    let mut collected = Configuration::default();
     loop {
         let (id, body) = match io.recv_frame().await {
             Ok(frame) => frame,
@@ -225,8 +231,18 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
                 let packet: ConfigurationDisconnect = decode(&body)?;
                 Some(packet.reason)
             }
+            ConnectionState::Configuration
+                if id == configuration::ClientboundResourcePackPush::ID =>
+            {
+                let packet: configuration::ClientboundResourcePackPush = decode(&body)?;
+                for answer in answers(&packet.0, pack_answer) {
+                    io.send_packet(&configuration::ServerboundResourcePack(answer))
+                        .await?;
+                }
+                None
+            }
             ConnectionState::Configuration => {
-                if configuration
+                if collected
                     .read(id, &body, VanillaPack::Held, &mut io)?
                     .is_some()
                 {
@@ -294,6 +310,18 @@ pub(crate) struct SessionConfig {
     pub(crate) tracks_pose: bool,
     pub(crate) known_players: Vec<String>,
     pub(crate) load_signal: LoadSignal,
+    pub(crate) pack_answer: PackAnswer,
+}
+
+fn answers(
+    push: &ResourcePackPush,
+    answer: PackAnswer,
+) -> impl Iterator<Item = ResourcePack> + use<> {
+    let id = push.id;
+    answer
+        .statuses()
+        .iter()
+        .map(move |&status| ResourcePack { id, status })
 }
 
 pub(crate) async fn session(
@@ -309,6 +337,7 @@ pub(crate) async fn session(
         tracks_pose,
         known_players,
         load_signal,
+        pack_answer,
     } = config;
     if load_signal == LoadSignal::Send
         && observe.needs_world_acks()
@@ -326,6 +355,7 @@ pub(crate) async fn session(
         pose: Pose::default(),
         names: EntityNames::with_players(&known_players),
         awaiting_respawn_pos: false,
+        pack_answer,
     };
     state.names.apply(EntityEvent::Login {
         client: &client,
@@ -490,6 +520,7 @@ struct SessionState<'a> {
     pose: Pose,
     names: EntityNames,
     awaiting_respawn_pos: bool,
+    pack_answer: PackAnswer,
 }
 
 #[derive(Debug)]
@@ -758,12 +789,12 @@ fn apply_motion(state: &mut SessionState<'_>, id: i32, body: &[u8]) -> anyhow::R
     Ok(true)
 }
 
-async fn read_game_packet(
+async fn answer_automatically(
     io: &mut PacketIo<TcpStream>,
-    state: &mut SessionState<'_>,
+    pack_answer: PackAnswer,
     id: i32,
     body: &[u8],
-) -> anyhow::Result<Option<Signal>> {
+) -> anyhow::Result<bool> {
     if id == ClientboundKeepAlive::ID {
         let packet: ClientboundKeepAlive = decode(body)?;
         let payload = packet.0.payload;
@@ -771,6 +802,24 @@ async fn read_game_packet(
     } else if id == ClientboundPing::ID {
         let packet: ClientboundPing = decode(body)?;
         automatic_reply(io, &ServerboundPong(Pong { payload: packet.id })).await?;
+    } else if id == ClientboundResourcePackPush::ID {
+        let packet: ClientboundResourcePackPush = decode(body)?;
+        for answer in answers(&packet.0, pack_answer) {
+            automatic_reply(io, &ServerboundResourcePack(answer)).await?;
+        }
+    } else {
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+async fn read_game_packet(
+    io: &mut PacketIo<TcpStream>,
+    state: &mut SessionState<'_>,
+    id: i32,
+    body: &[u8],
+) -> anyhow::Result<Option<Signal>> {
+    if answer_automatically(io, state.pack_answer, id, body).await? {
     } else if id == ClientboundSystemChatPacket::ID {
         let packet: ClientboundSystemChatPacket = decode(body)?;
         if !packet.overlay {
