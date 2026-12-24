@@ -294,11 +294,7 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
         _fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, E> {
-        if self.human_readable
-            && let Buffered::Map(entries) = &mut self.value
-        {
-            entries.retain(|(_, value)| !matches!(value, Buffered::Unit | Buffered::Absent));
-        }
+        self.value.drop_null_fields(self.human_readable);
         self.deserialize_any(visitor)
     }
 

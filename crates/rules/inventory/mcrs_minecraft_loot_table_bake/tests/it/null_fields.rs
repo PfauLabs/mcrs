@@ -73,4 +73,11 @@ fn the_examples_of_reg_fld_011_load_as_the_table_says() {
             r#"{{"type":"set_components","components":{components}}}"#
         ));
     }
+
+    faults::<Damage>(r#"{"is_direct":true,"is_direct":false}"#);
+    faults::<Entity>(r#"{"distance":{"x":{},"x":{}}}"#);
+    faults::<LootTableFile>(
+        r#"{"pools":[{"rolls":1,"entries":[{"type":"item","name":"stick","weight":1,"weight":2}]}]}"#,
+    );
+    faults::<ModifierFile>(r#"{"type":"set_count","count":1,"count":2}"#);
 }

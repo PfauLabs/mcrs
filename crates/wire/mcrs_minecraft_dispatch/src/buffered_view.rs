@@ -12,6 +12,12 @@ pub struct BufferedValue {
 
 impl BufferedValue {
     #[must_use]
+    pub fn into_struct_deserializer<E>(mut self) -> BufferedDeserializer<E> {
+        self.value.drop_null_fields(self.human_readable);
+        BufferedDeserializer::new(self.value, self.human_readable)
+    }
+
+    #[must_use]
     pub fn view(&self) -> BufferedView<'_> {
         BufferedView::new(&self.value, self.human_readable)
     }

@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_dispatch::BufferedFields;
+use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use serde::{Deserialize, Deserializer};
 
@@ -20,7 +20,7 @@ pub struct DistancePredicate {
 
 impl<'de> Deserialize<'de> for DistancePredicate {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::deserialize(BufferedFields::deserialize(d)?.into_deserializer())
+        Self::deserialize(BufferedValue::deserialize(d)?.into_struct_deserializer())
     }
 }
 

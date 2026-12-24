@@ -29,6 +29,18 @@ pub enum Buffered {
     Map(Vec<(Buffered, Buffered)>),
 }
 
+impl Buffered {
+    pub(crate) fn drop_null_fields(&mut self, human_readable: bool) {
+        if human_readable && let Self::Map(entries) = self {
+            entries.retain(|(_, value)| !value.is_null());
+        }
+    }
+
+    pub(crate) fn is_null(&self) -> bool {
+        matches!(self, Self::Unit | Self::Absent)
+    }
+}
+
 impl<'de> Deserialize<'de> for Buffered {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, Capture)

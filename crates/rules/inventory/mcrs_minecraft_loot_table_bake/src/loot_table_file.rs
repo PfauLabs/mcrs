@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::{BufferedFields, BufferedValue};
+use mcrs_minecraft_dispatch::BufferedValue;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -68,7 +68,7 @@ pub struct EntryFile {
 
 impl<'de> Deserialize<'de> for EntryFile {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::deserialize(BufferedFields::deserialize(d)?.into_deserializer())
+        Self::deserialize(BufferedValue::deserialize(d)?.into_struct_deserializer())
     }
 }
 
@@ -145,7 +145,7 @@ pub struct ModifierObject {
 
 impl<'de> Deserialize<'de> for ModifierObject {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::deserialize(BufferedFields::deserialize(d)?.into_deserializer())
+        Self::deserialize(BufferedValue::deserialize(d)?.into_struct_deserializer())
     }
 }
 
