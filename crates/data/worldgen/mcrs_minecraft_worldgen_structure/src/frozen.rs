@@ -79,6 +79,7 @@ pub enum StructureKind {
     Stronghold,
     SwampHut,
     WoodlandMansion,
+    Unplaced,
 }
 
 #[derive(Debug, Clone, PartialEq)]

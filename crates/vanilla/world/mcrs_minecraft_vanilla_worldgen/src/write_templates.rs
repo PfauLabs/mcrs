@@ -1,20 +1,22 @@
 use bevy_app::AppExit;
 use bevy_asset::{AssetServer, Assets};
 use bevy_ecs::prelude::{Commands, MessageWriter, Res, ResMut};
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 use tracing::error;
 
+use crate::request_templates::wanted_structures;
 use crate::template_asset::{TemplateAsset, template_handle};
 
 pub(crate) fn write_templates(
     (asset_server, mut assets): (Res<AssetServer>, ResMut<Assets<TemplateAsset>>),
-    registries: Res<CurrentRegistries>,
+    (registries, generators): (Res<CurrentRegistries>, Res<DimensionGenerators>),
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let names = match named_templates(&registries) {
+    let names = match named_templates(&registries, wanted_structures(&generators)) {
         Ok(names) => names,
         Err(error) => {
             error!("the loaded registries cannot list their templates: {error}");
@@ -45,6 +47,7 @@ mod tests {
     use bevy_asset::{AssetApp, AssetPlugin};
     use mcrs_minecraft_registries::CurrentRegistries;
     use mcrs_minecraft_registry_fixtures::test_registries;
+    use mcrs_minecraft_world_preset::dimension::StructureGeneration;
     use mcrs_minecraft_worldgen_fixtures::template;
     use std::path::Path;
 
@@ -53,7 +56,7 @@ mod tests {
     #[test]
     fn the_parsed_templates_move_out_of_the_assets_into_the_resource() {
         let registries = test_registries();
-        let (id, bytes) = named_templates(registries)
+        let (id, bytes) = named_templates(registries, StructureGeneration::Off)
             .unwrap()
             .into_iter()
             .find_map(|id| template(&id).map(|bytes| (id, bytes)))
@@ -72,7 +75,8 @@ mod tests {
             AssetPlugin::default(),
             WorldgenAssetsPlugin,
         ))
-        .insert_resource(CurrentRegistries::new(registries.clone()));
+        .insert_resource(CurrentRegistries::new(registries.clone()))
+        .insert_resource(DimensionGenerators(Vec::new()));
         let handle = app
             .world()
             .resource::<AssetServer>()

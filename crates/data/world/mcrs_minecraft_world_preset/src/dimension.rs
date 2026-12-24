@@ -39,6 +39,19 @@ impl DimensionEntry {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum StructureGeneration {
+    #[default]
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DimensionGeneration {
+    pub generator: ChunkGenerator,
+    pub structures: StructureGeneration,
+}
+
 pub type Dimensions = BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionEntry>;
 
 const LEADING: [ResourceKey<'static, DimensionKey>; 3] = [

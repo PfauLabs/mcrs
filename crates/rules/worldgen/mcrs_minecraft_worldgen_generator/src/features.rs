@@ -1,6 +1,8 @@
+use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::parameter_list::ParameterLists;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
+use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_registries::{Namer, Registries};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::compile::FeatureSteps;
@@ -54,6 +56,19 @@ pub fn possible_biomes(
             .filter(|id| seen.insert(id.clone()))
             .collect(),
     )
+}
+
+pub(crate) fn biome_set(registries: &Registries, names: &[ResourceLocationBuf]) -> FixedBitSet {
+    let Some(biomes) = registries.registry::<BiomeFile>() else {
+        return FixedBitSet::new();
+    };
+    let mut set = FixedBitSet::with_capacity(biomes.len());
+    set.extend(
+        names
+            .iter()
+            .filter_map(|name| Some(biomes.by_name(name)?.index())),
+    );
+    set
 }
 
 fn preset_biomes(

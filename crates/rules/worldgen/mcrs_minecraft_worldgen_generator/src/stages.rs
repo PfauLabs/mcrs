@@ -1,11 +1,11 @@
 use crate::feature_program::{FeatureProgram, biome_climates};
-use crate::features::{FeatureTables, possible_biomes};
+use crate::features::{FeatureTables, biome_set, possible_biomes};
 use crate::generator::decoration_seed;
 use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::structure_place::{column_clip, place_structures};
 use crate::structures::live_sets;
-use crate::world_tables::{MissingTable, WorldTables, WorldTablesError};
+use crate::world_tables::WorldTables;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_biome_file::BiomeFile;
@@ -14,7 +14,7 @@ use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::{DimensionGeneration, StructureGeneration};
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
     placer::{ColumnDecoration, DeniedAccesses, FeatureBuffers, WorldStates, decorate},
@@ -50,19 +50,18 @@ impl DimensionWorldgen {
         inputs: &TerrainInputs<'_>,
         tables: &WorldTables,
         dimension: &ResourceLocationBuf,
-        generator: &ChunkGenerator,
+        generation: &DimensionGeneration,
         min_y: i32,
         section_count: u32,
         support: &BlockSupport,
     ) -> Result<Self, DimensionWorldgenError> {
-        let carvers = TerrainPlan::carvers(inputs.tables, dimension, generator)?;
+        let carvers = TerrainPlan::carvers(inputs.tables, dimension, &generation.generator)?;
         let decoration = FeatureDecoration::plan(
             tables,
-            inputs.registries,
-            inputs.blocks,
-            inputs.seed,
+            inputs,
             dimension,
             &carvers.generator.biome_source,
+            generation.structures,
             support,
         )?;
         let climate = biome_climates(&tables.features.climate, inputs.registries)
@@ -161,16 +160,37 @@ pub struct FeatureDecoration {
 impl FeatureDecoration {
     fn plan(
         tables: &WorldTables,
-        registries: &Registries,
-        blocks: &Blocks,
-        seed: u64,
+        inputs: &TerrainInputs<'_>,
         dimension: &ResourceLocationBuf,
         source: &BiomeSource,
+        structures: StructureGeneration,
         support: &BlockSupport,
     ) -> Result<Self, PlanError> {
+        let TerrainInputs {
+            registries,
+            blocks,
+            seed,
+            ..
+        } = *inputs;
         let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
             .ok_or(PlanError::UnknownBiomeSource)?;
-        let structures = structure_tables(tables, registries, dimension, &biome_order)?;
+        let live = match structures {
+            StructureGeneration::On => {
+                live_sets(&tables.structures, &biome_set(registries, &biome_order))
+                    .map_err(PlanError::StructureSets)?
+            }
+            StructureGeneration::Off => Vec::new(),
+        };
+        tracing::info!(
+            %dimension,
+            live_sets = live.len(),
+            candidates = live.iter().map(|(_, structures)| structures.len()).sum::<usize>(),
+            "resolved the structure sets"
+        );
+        let structures = Arc::new(DimensionStructureTables {
+            frozen: Arc::clone(&tables.structures),
+            live,
+        });
         let features = FeaturePlan::build(
             tables,
             registries,
@@ -310,35 +330,6 @@ fn report_structures(denied: &DeniedAccesses, column: ColumnPos, step: usize) {
         ?column, step, at = %first,
         "the structures of this step wrote outside the region they may access; those writes are dropped"
     );
-}
-
-fn structure_tables(
-    tables: &WorldTables,
-    registries: &Registries,
-    dimension: &ResourceLocationBuf,
-    biome_order: &[ResourceLocationBuf],
-) -> Result<Arc<DimensionStructureTables>, PlanError> {
-    let frozen = &tables.structures;
-    let biomes = registries
-        .registry::<BiomeFile>()
-        .ok_or(WorldTablesError::Missing(MissingTable::Structures))?;
-    let mut mask = FixedBitSet::with_capacity(biomes.len());
-    for name in biome_order {
-        if let Some(id) = biomes.by_name(name) {
-            mask.insert(id.index());
-        }
-    }
-    let live = live_sets(frozen, &mask).map_err(PlanError::StructureSets)?;
-    tracing::info!(
-        %dimension,
-        live_sets = live.len(),
-        candidates = live.iter().map(|(_, structures)| structures.len()).sum::<usize>(),
-        "resolved the structure sets"
-    );
-    Ok(Arc::new(DimensionStructureTables {
-        frozen: Arc::clone(frozen),
-        live,
-    }))
 }
 
 fn decoration_steps(

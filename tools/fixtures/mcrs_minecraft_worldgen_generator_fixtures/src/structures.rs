@@ -4,7 +4,7 @@ use mcrs_minecraft_worldgen_fixtures::registry;
 
 use std::borrow::Cow;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use std::sync::{Arc, LazyLock};
 
@@ -36,9 +36,9 @@ pub fn template_file<'a>(id: &ResourceLocationBuf) -> Option<Cow<'a, Template>> 
 }
 
 pub struct Corpus {
-    sets: BTreeMap<ResourceLocationBuf, StructureSet>,
+    pub sets: BTreeMap<ResourceLocationBuf, StructureSet>,
     pub structures: BTreeMap<ResourceLocationBuf, Structure>,
-    pools: BTreeMap<ResourceLocationBuf, TemplatePool>,
+    pub pools: BTreeMap<ResourceLocationBuf, TemplatePool>,
 }
 
 pub fn corpus_registries() -> Corpus {
@@ -101,20 +101,28 @@ pub(crate) fn variant_inputs() -> VariantInputs<'static> {
 
 pub fn frozen_shared() -> &'static Arc<FrozenStructures> {
     static FROZEN: LazyLock<Arc<FrozenStructures>> = LazyLock::new(|| {
-        let corpus_registries = corpus_registries();
-        mcrs_minecraft_worldgen_generator::structures::freeze(&StructureInputs {
-            sets: &corpus_registries.sets,
-            structures: &corpus_registries.structures,
-            pools: &corpus_registries.pools,
-            template: &template_file,
-            resolve: &|state: &PaletteState| resolve_palette_state(corpus(), state),
-            registries: test_registries(),
-            variants: &variant_inputs(),
-        })
-        .unwrap_or_else(|e| panic!("{e}"))
-        .into()
+        let corpus = corpus_registries();
+        let placed = corpus.structures.keys().cloned().collect();
+        Arc::new(freeze_placed(&corpus, &placed))
     });
     &FROZEN
+}
+
+pub fn freeze_placed(
+    corpus_registries: &Corpus,
+    placed: &BTreeSet<ResourceLocationBuf>,
+) -> FrozenStructures {
+    mcrs_minecraft_worldgen_generator::structures::freeze(&StructureInputs {
+        sets: &corpus_registries.sets,
+        structures: &corpus_registries.structures,
+        pools: &corpus_registries.pools,
+        placed,
+        template: &template_file,
+        resolve: &|state: &PaletteState| resolve_palette_state(corpus(), state),
+        registries: test_registries(),
+        variants: &variant_inputs(),
+    })
+    .unwrap_or_else(|e| panic!("{e}"))
 }
 
 pub fn parse_state(text: &str) -> PaletteState {

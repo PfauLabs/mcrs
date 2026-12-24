@@ -15,5 +15,5 @@ mod world_generation;
 
 pub use locate::LocateCommandPlugin;
 pub use noise_plugin::{DimensionPlanSet, NoiseWorldgenPlugin, WorldGenerationSet};
-pub use plan_dimensions::DimensionPlans;
+pub use plan_dimensions::{DimensionPlans, structure_sources};
 pub use world_generation::WorldGeneration;

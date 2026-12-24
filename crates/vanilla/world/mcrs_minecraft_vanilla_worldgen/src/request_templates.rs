@@ -5,8 +5,11 @@ use bevy_asset::{
 use bevy_ecs::prelude::{Res, ResMut};
 use bevy_tasks::futures_lite::StreamExt;
 use mcrs_minecraft_assets::LoadedRegistryAssets;
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_vanilla_worldgen_noise::structure_sources;
+use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use std::{collections::BTreeSet, path::Path};
 
@@ -33,13 +36,24 @@ fn list_registry_files(asset_server: &AssetServer, folder: &str, extension: &str
     files.into_iter().collect()
 }
 
+pub(crate) fn wanted_structures(generators: &DimensionGenerators) -> StructureGeneration {
+    match structure_sources(generators).next() {
+        Some(_) => StructureGeneration::On,
+        None => StructureGeneration::Off,
+    }
+}
+
 fn request_templates(
     asset_server: &AssetServer,
     registries: &Registries,
     loaded: &mut LoadedRegistryAssets,
+    structures: StructureGeneration,
 ) {
-    let listed = list_registry_files(asset_server, TEMPLATE_FOLDER, "nbt");
-    let named = named_templates(registries).unwrap_or_else(|error| {
+    let listed = match structures {
+        StructureGeneration::On => list_registry_files(asset_server, TEMPLATE_FOLDER, "nbt"),
+        StructureGeneration::Off => Vec::new(),
+    };
+    let named = named_templates(registries, structures).unwrap_or_else(|error| {
         tracing::error!("the loaded registries cannot list their templates: {error}");
         BTreeSet::new()
     });
@@ -51,11 +65,7 @@ fn request_templates(
     for path in files {
         loaded.push(asset_server.load::<TemplateAsset>(path).untyped());
     }
-    tracing::info!(
-        folder = TEMPLATE_FOLDER,
-        count,
-        "requested structure templates"
-    );
+    tracing::info!(count, ?structures, "requested structure templates");
 }
 
 async fn with_named_templates(
@@ -82,8 +92,17 @@ pub(crate) fn request_data_pack_templates(
     asset_server: Res<AssetServer>,
     registries: Res<CurrentRegistries>,
     mut loaded: ResMut<LoadedRegistryAssets>,
+    generators: Option<Res<DimensionGenerators>>,
 ) {
-    request_templates(&asset_server, &registries, &mut loaded);
+    let Some(generators) = generators else {
+        return;
+    };
+    request_templates(
+        &asset_server,
+        &registries,
+        &mut loaded,
+        wanted_structures(&generators),
+    );
 }
 
 async fn walk_files(
@@ -110,8 +129,11 @@ async fn walk_files(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::template_asset::WorldgenAssetsPlugin;
+    use crate::template_asset::{WorldgenAssetsPlugin, template_handle};
+    use bevy_app::{App, TaskPoolPlugin};
+    use bevy_asset::io::AssetSourceBuilder;
     use bevy_asset::io::memory::{Dir, MemoryAssetReader};
+    use bevy_asset::{AssetApp, AssetPlugin};
     use mcrs_minecraft_assets::packs::{PackLayering, layered_reader};
     use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
     use mcrs_minecraft_registry_load::RegistryAdditions;
@@ -197,13 +219,68 @@ mod tests {
         }
     }
 
+    fn asset_app(root: Dir, layering: PackLayering) -> App {
+        let mut app = App::new();
+        app.register_asset_source(
+            AssetSourceId::Default,
+            AssetSourceBuilder::new(move || {
+                layered_reader(
+                    Box::new(MemoryAssetReader { root: root.clone() }),
+                    &layering,
+                )
+            }),
+        );
+        app.add_plugins((
+            TaskPoolPlugin::default(),
+            AssetPlugin::default(),
+            WorldgenAssetsPlugin,
+        ));
+        app
+    }
+
+    #[test]
+    fn a_world_without_structures_requests_only_the_templates_of_its_features() {
+        use mcrs_minecraft_registry_fixtures::test_registries;
+
+        let templates = [
+            ("minecraft:fossil/skull_1", true),
+            ("minecraft:igloo/top", false),
+            (
+                "minecraft:village/plains/town_centers/plains_fountain_01",
+                false,
+            ),
+            ("example:unnamed", false),
+        ]
+        .map(|(id, wanted)| (ResourceLocationBuf::read(id).unwrap(), wanted));
+        let root = Dir::default();
+        for (id, _) in &templates {
+            root.insert_asset(Path::new(&template_path(id)), Vec::new());
+        }
+        let app = asset_app(
+            root,
+            PackLayering {
+                local_packs: Vec::new(),
+                builtin: |_| None,
+            },
+        );
+        let server = app.world().resource::<AssetServer>();
+
+        let mut loaded = LoadedRegistryAssets::default();
+        request_templates(
+            server,
+            test_registries(),
+            &mut loaded,
+            StructureGeneration::Off,
+        );
+
+        let requested = templates
+            .clone()
+            .map(|(id, _)| (id.clone(), template_handle(server, &id).is_some()));
+        assert_eq!(requested, templates);
+    }
+
     #[test]
     fn a_template_named_only_by_an_extra_pack_pool_is_requested() {
-        use crate::template_asset::template_handle;
-        use bevy_app::{App, TaskPoolPlugin};
-        use bevy_asset::io::AssetSourceBuilder;
-        use bevy_asset::io::memory::MemoryAssetReader;
-        use bevy_asset::{AssetApp, AssetPlugin};
         use mcrs_minecraft_registry_fixtures::load_registries;
 
         let element = |template: &str| {
@@ -251,28 +328,13 @@ mod tests {
             local_packs: vec!["extra".to_owned()],
             builtin: |_| None,
         };
-        let mut app = App::new();
-        app.register_asset_source(
-            AssetSourceId::Default,
-            AssetSourceBuilder::new(move || {
-                layered_reader(
-                    Box::new(MemoryAssetReader { root: root.clone() }),
-                    &layering,
-                )
-            }),
-        );
-        app.add_plugins((
-            TaskPoolPlugin::default(),
-            AssetPlugin::default(),
-            WorldgenAssetsPlugin,
-        ));
-        let server = app.world().resource::<AssetServer>().clone();
+        let app = asset_app(root, layering);
+        let server = app.world().resource::<AssetServer>();
 
         let mut loaded = LoadedRegistryAssets::default();
-        request_templates(&server, &registries, &mut loaded);
+        request_templates(server, &registries, &mut loaded, StructureGeneration::On);
 
-        let requested =
-            |id: &str| template_handle(&server, &ResourceLocationBuf::read(id).unwrap());
+        let requested = |id: &str| template_handle(server, &ResourceLocationBuf::read(id).unwrap());
         assert!(requested("example:house").is_some());
         assert!(requested("example:missing").is_none());
     }

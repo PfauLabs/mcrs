@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use bevy_app::AppExit;
 use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, ResMut, Resource};
+use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -12,6 +13,7 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
@@ -21,6 +23,17 @@ use tracing::{error, warn};
 
 #[derive(Resource, Default)]
 pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionWorldgen>);
+
+pub fn structure_sources(generators: &DimensionGenerators) -> impl Iterator<Item = &BiomeSource> {
+    generators.0.iter().filter_map(|generation| {
+        match (&generation.generator, generation.structures) {
+            (ChunkGenerator::Noise(generator), StructureGeneration::On) => {
+                Some(&generator.biome_source)
+            }
+            _ => None,
+        }
+    })
+}
 
 pub(crate) fn build_dimension_plans(
     mut commands: Commands,
@@ -50,6 +63,7 @@ pub(crate) fn build_dimension_plans(
         registries: &registries,
         blocks: &blocks,
         templates,
+        structure_sources: structure_sources(&dimensions).collect(),
     }) {
         Ok(tables) => tables,
         Err(error) => {
@@ -74,11 +88,11 @@ pub(crate) fn build_dimension_plans(
     let mut plans = DimensionPlans::default();
     for (key, dimension_type) in list.iter() {
         let dimension = key.location();
-        let Some(generator) = dimensions.get(&list, key) else {
+        let Some(generation) = dimensions.get(&list, key) else {
             warn!(%dimension, "no noise router for this dimension; it will generate nothing");
             continue;
         };
-        let ChunkGenerator::Noise(_) = generator else {
+        let ChunkGenerator::Noise(_) = generation.generator else {
             continue;
         };
         if no_noise_settings {
@@ -107,7 +121,7 @@ pub(crate) fn build_dimension_plans(
             &inputs,
             &tables,
             dimension,
-            generator,
+            generation,
             config.min_y,
             config.section_count,
             &support,

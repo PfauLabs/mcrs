@@ -95,6 +95,35 @@ MinecraftServerPlugins::default()
 
 The server then reads no template and builds no generation table. A column that the world folder does not have is air. `FlatWorldgenPlugin` is a separate member, so a flat dimension still generates; leave it out too when you do not need it. In the server binary the variable `MCRS_NOISE_GENERATION=off` does the same as the line above.
 
+### A world without structures
+
+Structures take most of the memory of the generation tables. If your world needs terrain but no villages, strongholds or other structures, turn them off in `DimensionWorldsPlugin`:
+
+```rust
+MinecraftServerPlugins {
+    worlds: DimensionWorldsPlugin {
+        structures: StructureGeneration::Off,
+        ..Default::default()
+    },
+    ..Default::default()
+}
+```
+
+The server writes this choice into a new world, the same as the "Generate Structures" switch of the game does. A world that already has a save keeps its own choice, and the field changes nothing there.
+
+To turn structures off in some dimensions only, name them. This example does it for the Nether:
+
+```rust
+DimensionWorldsPlugin {
+    dimensions_without_structures: BTreeSet::from([
+        "minecraft:the_nether".parse().unwrap(),
+    ]),
+    ..Default::default()
+}
+```
+
+The list is a setting of your server: it does not go into the save, and it also applies to a world that already has one. In both cases ores, trees, fossils and desert wells stay as they are, and columns that are already saved keep their structures. The server keeps in memory only the structure templates that some dimension can still place.
+
 ## Replace death, respawn or swing rules
 
 The group exposes these members separately:

@@ -3,6 +3,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, TemplatePool};
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateError};
@@ -29,6 +30,7 @@ fn column<T: RegistryValue + Send + Sync + 'static>(
 
 pub fn named_templates(
     registries: &Registries,
+    structures: StructureGeneration,
 ) -> Result<BTreeSet<ResourceLocationBuf>, MissingColumn> {
     let mut names = TemplateNames::default();
     for feature in column::<Feature>(registries)? {
@@ -36,6 +38,9 @@ pub fn named_templates(
     }
     for placed in column::<PlacedFeature>(registries)? {
         names.visit_placed_feature(placed);
+    }
+    if structures == StructureGeneration::Off {
+        return Ok(names.0);
     }
     for structure in column::<Structure>(registries)? {
         names.visit_structure(structure);

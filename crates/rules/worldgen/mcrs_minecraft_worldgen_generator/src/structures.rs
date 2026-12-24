@@ -32,13 +32,14 @@ use mcrs_minecraft_worldgen_structure::{
 };
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 pub struct StructureInputs<'a, T, R> {
     pub sets: &'a BTreeMap<ResourceLocationBuf, StructureSet>,
     pub structures: &'a BTreeMap<ResourceLocationBuf, Structure>,
     pub pools: &'a BTreeMap<ResourceLocationBuf, TemplatePool>,
+    pub placed: &'a BTreeSet<ResourceLocationBuf>,
     pub template: &'a T,
     pub resolve: &'a R,
     pub registries: &'a Registries,
@@ -110,7 +111,7 @@ fn freeze_variants<T, R>(
                 .iter()
                 .map(|(id, selectors)| (id.clone(), selectors.as_slice())),
             |keys| structure_id_set(inputs, frozen, keys),
-            |keys| biome_mask(inputs, keys),
+            |keys| biome_mask(inputs.registries, keys),
         )
         .map_err(|reason| StructureFreezeError::Variants {
             registry: registry.to_buf(),
@@ -154,14 +155,46 @@ fn resolved<R: Registered>(
     Ok((set, tags))
 }
 
-fn biome_mask<T, R>(
-    inputs: &StructureInputs<'_, T, R>,
-    keys: &KeySet<Biome>,
-) -> Result<BiomeMask, SetResolveError> {
-    let (set, tags) = resolved(inputs.registries, keys)?;
+fn biome_mask(registries: &Registries, keys: &KeySet<Biome>) -> Result<BiomeMask, SetResolveError> {
+    let (set, tags) = resolved(registries, keys)?;
     let mut mask = FixedBitSet::new();
     mask.extend(set.ids(&tags).map(Id::index));
     Ok(Arc::new(mask))
+}
+
+fn structure_biomes(
+    registries: &Registries,
+    id: &ResourceLocationBuf,
+    structure: &Structure,
+) -> Result<BiomeMask, StructureFreezeError> {
+    biome_mask(registries, &structure.settings().biomes).map_err(|reason| {
+        StructureFreezeError::Biomes {
+            owner: id.clone(),
+            reason,
+        }
+    })
+}
+
+pub fn placed_structures(
+    registries: &Registries,
+    sets: &BTreeMap<ResourceLocationBuf, StructureSet>,
+    structures: &BTreeMap<ResourceLocationBuf, Structure>,
+    dimensions: &[FixedBitSet],
+) -> Result<BTreeSet<ResourceLocationBuf>, StructureFreezeError> {
+    let mut placed = BTreeSet::new();
+    for entry in sets.values().flat_map(|set| &set.structures) {
+        let Some(structure) = structures.get(&entry.structure) else {
+            continue;
+        };
+        let biomes = structure_biomes(registries, &entry.structure, structure)?;
+        if dimensions
+            .iter()
+            .any(|dimension| !biomes.is_disjoint(dimension))
+        {
+            placed.insert(entry.structure.clone());
+        }
+    }
+    Ok(placed)
 }
 
 fn biome_tag_mask<T, R>(
@@ -169,9 +202,11 @@ fn biome_tag_mask<T, R>(
     owner: &ResourceLocationBuf,
     key: TagKey<'static, Biome>,
 ) -> Result<BiomeMask, StructureFreezeError> {
-    biome_mask(inputs, &KeySet::Tag(key.into())).map_err(|_| StructureFreezeError::NamesBiomeTag {
-        owner: owner.clone(),
-        tag: key.to_string(),
+    biome_mask(inputs.registries, &KeySet::Tag(key.into())).map_err(|_| {
+        StructureFreezeError::NamesBiomeTag {
+            owner: owner.clone(),
+            tag: key.to_string(),
+        }
     })
 }
 
@@ -183,19 +218,26 @@ where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
 {
-    frozen.pool_ids = inputs
-        .pools
-        .keys()
-        .enumerate()
-        .map(|(index, id)| Ok((id.clone(), PoolId(position(index, "template pool")?))))
-        .collect::<Result<_, StructureFreezeError>>()?;
-    for (id, pool) in inputs.pools {
-        let fallback = *frozen.pool_ids.get(&pool.fallback).ok_or_else(|| {
-            StructureFreezeError::NamesPool {
-                owner: id.clone(),
-                pool: pool.fallback.clone(),
-            }
-        })?;
+    let mut reached = ReachedPools::new(inputs.pools);
+    for structure in inputs
+        .placed
+        .iter()
+        .filter_map(|id| inputs.structures.get(id))
+    {
+        if let Structure::Jigsaw { jigsaw, .. } = structure {
+            reached.reach(&jigsaw.start_pool)?;
+            reached.reach_aliased(&jigsaw.pool_aliases)?;
+        }
+    }
+    while let Some((id, pool)) = reached.pop() {
+        let fallback =
+            reached
+                .reach(&pool.fallback)?
+                .ok_or_else(|| StructureFreezeError::NamesPool {
+                    owner: id.clone(),
+                    pool: pool.fallback.clone(),
+                })?;
+        let known_templates = frozen.manifests.len();
         let mut expanded = Vec::new();
         let mut max_size = 0;
         for entry in &pool.elements {
@@ -205,6 +247,14 @@ where
             }
             expanded.extend(std::iter::repeat_n(element, entry.weight.0 as usize));
         }
+        for jigsaw in frozen
+            .manifests
+            .iter()
+            .skip(known_templates)
+            .flat_map(|manifest| manifest.jigsaws.iter().flatten())
+        {
+            reached.reach(&jigsaw.pool)?;
+        }
         frozen.pools.push(FrozenPool {
             id: id.clone(),
             fallback,
@@ -212,7 +262,65 @@ where
             max_size,
         });
     }
+    frozen.pool_ids = reached.ids;
     Ok(())
+}
+
+struct ReachedPools<'a> {
+    loaded: &'a BTreeMap<ResourceLocationBuf, TemplatePool>,
+    ids: BTreeMap<ResourceLocationBuf, PoolId>,
+    pending: VecDeque<(&'a ResourceLocationBuf, &'a TemplatePool)>,
+}
+
+impl<'a> ReachedPools<'a> {
+    fn new(loaded: &'a BTreeMap<ResourceLocationBuf, TemplatePool>) -> Self {
+        Self {
+            loaded,
+            ids: BTreeMap::new(),
+            pending: VecDeque::new(),
+        }
+    }
+
+    fn pop(&mut self) -> Option<(&'a ResourceLocationBuf, &'a TemplatePool)> {
+        self.pending.pop_front()
+    }
+
+    fn reach(
+        &mut self,
+        name: &ResourceLocationBuf,
+    ) -> Result<Option<PoolId>, StructureFreezeError> {
+        if let Some(id) = self.ids.get(name) {
+            return Ok(Some(*id));
+        }
+        let Some(pool) = self.loaded.get_key_value(name) else {
+            return Ok(None);
+        };
+        let id = PoolId(position(self.ids.len(), "template pool")?);
+        self.ids.insert(name.clone(), id);
+        self.pending.push_back(pool);
+        Ok(Some(id))
+    }
+
+    fn reach_aliased(&mut self, aliases: &[PoolAlias]) -> Result<(), StructureFreezeError> {
+        for binding in aliases {
+            match binding {
+                PoolAlias::Direct { target, .. } => {
+                    self.reach(target)?;
+                }
+                PoolAlias::Random { targets, .. } => {
+                    for target in &targets.0 {
+                        self.reach(&target.data)?;
+                    }
+                }
+                PoolAlias::RandomGroup { groups } => {
+                    for group in &groups.0 {
+                        self.reach_aliased(&group.data)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 fn freeze_element<'a, T, R>(
@@ -421,13 +529,11 @@ where
     for (id, structure) in ordered {
         let settings = structure.settings();
         let step_index = per_step.entry(settings.step).or_default();
-        let biomes = biome_mask(inputs, &settings.biomes).map_err(|reason| {
-            StructureFreezeError::Biomes {
-                owner: id.clone(),
-                reason,
-            }
-        })?;
-        freeze_structure_templates(inputs, frozen, id, structure.templates())?;
+        let biomes = structure_biomes(inputs.registries, id, structure)?;
+        let placed = inputs.placed.contains(id);
+        if placed {
+            freeze_structure_templates(inputs, frozen, id, structure.templates())?;
+        }
         let templates = |names: &[ResourceLocation<'static>]| {
             names
                 .iter()
@@ -435,6 +541,7 @@ where
                 .collect::<Vec<TemplateId>>()
         };
         let kind = match structure {
+            _ if !placed => StructureKind::Unplaced,
             Structure::Jigsaw { jigsaw, .. } => {
                 freeze_jigsaw(id, jigsaw, settings.terrain_adaptation, frozen)?
             }
@@ -673,7 +780,10 @@ fn freeze_sets<T, R>(
                 spreading,
                 preferred_biomes,
                 ..
-            } => (Some(spreading), Some(biome_mask(inputs, preferred_biomes)?)),
+            } => (
+                Some(spreading),
+                Some(biome_mask(inputs.registries, preferred_biomes)?),
+            ),
             StructurePlacement::DimensionOrigin {} => (None, None),
         };
         let exclusion = match spreading.and_then(|spreading| spreading.exclusion_zone.as_ref()) {
@@ -732,6 +842,11 @@ pub fn live_sets(
                     number: structure.0,
                 })?;
             if !found.biomes.is_disjoint(biomes) {
+                if found.kind == StructureKind::Unplaced {
+                    return Err(SetResolveError::StructureNotPlaced {
+                        name: found.id.clone(),
+                    });
+                }
                 candidates.push(structure);
             }
         }
@@ -752,6 +867,8 @@ pub enum SetResolveError {
     StructureNumber { number: u16 },
     #[error("names the structure {name}, which is not loaded")]
     StructureNotLoaded { name: ResourceLocationBuf },
+    #[error("names the structure {name}, but the frozen tables hold no pool or template of it")]
+    StructureNotPlaced { name: ResourceLocationBuf },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

@@ -1,3 +1,4 @@
+use fixedbitset::FixedBitSet;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -5,6 +6,7 @@ use std::sync::Arc;
 use mcrs_minecraft_biome::TemperatureModifier;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::parameter_list::{ParameterLists, parameter_lists_of};
+use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
@@ -22,8 +24,9 @@ use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
+use crate::features::{biome_set, possible_biomes};
 use crate::structures::StructureFreezeError;
-use crate::structures::{StructureInputs, VariantInputs, freeze};
+use crate::structures::{StructureInputs, VariantInputs, freeze, placed_structures};
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -33,6 +36,8 @@ pub enum WorldTablesError {
     SpawnConditions(SpawnSelectorsError),
     #[error("the structure registries do not resolve: {0}")]
     StructureFreeze(StructureFreezeError),
+    #[error("the biome source names a biome or a parameter list that no registry holds")]
+    UnknownBiomeSource,
     #[error(transparent)]
     Missing(MissingTable),
 }
@@ -41,6 +46,7 @@ pub struct WorldgenInputs<'a> {
     pub registries: &'a Registries,
     pub blocks: &'a Blocks,
     pub templates: BTreeMap<ResourceLocationBuf, Template>,
+    pub structure_sources: Vec<&'a BiomeSource>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -72,14 +78,24 @@ impl WorldTables {
             registries,
             blocks,
             templates,
+            structure_sources,
         } = inputs;
-        let structures = freeze_structures(registries, blocks, &templates)?
+        let parameter_lists =
+            parameter_lists_of(registries).unwrap_or_else(|| Arc::from(Vec::new()));
+        let dimensions = structure_sources
+            .into_iter()
+            .map(|source| {
+                possible_biomes(source, registries, &parameter_lists)
+                    .map(|biomes| biome_set(registries, &biomes))
+                    .ok_or(WorldTablesError::UnknownBiomeSource)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let structures = freeze_structures(registries, blocks, &templates, &dimensions)?
             .ok_or(WorldTablesError::Missing(MissingTable::Structures))?;
         let features = feature_sources(registries, templates)
             .ok_or(WorldTablesError::Missing(MissingTable::Features))?;
         Ok(WorldTables {
-            parameter_lists: parameter_lists_of(registries)
-                .unwrap_or_else(|| Arc::from(Vec::new())),
+            parameter_lists,
             structures: Arc::new(structures),
             features,
         })
@@ -106,6 +122,7 @@ fn freeze_structures(
     registries: &Registries,
     blocks: &Blocks,
     templates: &BTreeMap<ResourceLocationBuf, Template>,
+    dimensions: &[FixedBitSet],
 ) -> Result<Option<FrozenStructures>, WorldTablesError> {
     let (Some(sets), Some(structures), Some(pools), Some(_)) = (
         registries.registry::<StructureSet>(),
@@ -118,6 +135,8 @@ fn freeze_structures(
     let sets = named_entries(sets);
     let structures = named_entries(structures);
     let pools = named_entries(pools);
+    let placed = placed_structures(registries, &sets, &structures, dimensions)
+        .map_err(WorldTablesError::StructureFreeze)?;
     let template = |id: &ResourceLocationBuf| templates.get(id).map(Cow::Borrowed);
     let resolve = |state: &PaletteState| resolve_palette_state(&blocks.0, state);
     let cats =
@@ -132,6 +151,7 @@ fn freeze_structures(
         sets: &sets,
         structures: &structures,
         pools: &pools,
+        placed: &placed,
         template: &template,
         resolve: &resolve,
         registries,

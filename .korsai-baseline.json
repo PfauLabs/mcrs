@@ -3368,11 +3368,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_worldgen::template_asset::WorldgenAssetsPlugin",
-      "fingerprint": "3a528d2f47aad380"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_volume::block::Palette::len",
       "fingerprint": "84a1cbf26f019018"
     },

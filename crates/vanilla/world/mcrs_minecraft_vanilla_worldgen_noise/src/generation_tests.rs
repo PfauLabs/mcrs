@@ -1,29 +1,53 @@
+use crate::DimensionPlans;
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::{GenerationStage, InFlightStage, fill_group_span, top_of_ladder};
+use crate::plan_dimensions::build_dimension_plans;
+use bevy_app::{App, Update};
+use bevy_math::IVec3;
 use bevy_tasks::{TaskPool, TaskPoolBuilder, block_on};
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
+use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
+use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_session::ChunkTrackingView;
+use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_registry_fixtures::{blocks, test_registries};
+use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::{
+    DimensionEntry, DimensionGeneration, StructureGeneration, bake,
+};
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
+use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
 };
+use mcrs_minecraft_worldgen_generator_fixtures::structures::{parse_state, resolve, template_file};
 use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
+use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 use mcrs_minecraft_worldgen_staging::{ColumnBlocks, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
@@ -1333,28 +1357,7 @@ fn a_generated_monument_keeps_its_start_and_references_on_disk_and_when_asked_ag
     assert_eq!(touched.references.get(&id), Some(&BTreeSet::from([column])));
 }
 
-#[test]
-fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
-    use crate::DimensionPlans;
-    use crate::plan_dimensions::build_dimension_plans;
-    use bevy_app::{App, Update};
-    use mcrs_minecraft_block::definition::Blocks;
-    use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
-    use mcrs_minecraft_engine_dimension::DimensionList;
-    use mcrs_minecraft_engine_dimensions::DimensionGenerators;
-    use mcrs_minecraft_random::QuartPos;
-    use mcrs_minecraft_random::WorldSeed;
-    use mcrs_minecraft_registries::CurrentRegistries;
-    use mcrs_minecraft_registry_fixtures::{blocks, test_registries};
-    use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-    use mcrs_minecraft_world_preset::dimension::bake;
-    use mcrs_minecraft_world_preset::world_preset::WorldPreset;
-    use mcrs_minecraft_worldgen_generator::template_names::named_templates;
-    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes;
-    use mcrs_minecraft_worldgen_generator_fixtures::structures::template_file;
-    use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
-    use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
-
+fn normal_dimensions() -> Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)> {
     let registries = test_registries();
     let presets = registries.registry::<WorldPreset>().unwrap();
     let normal = presets
@@ -1364,14 +1367,18 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
                 .unwrap(),
         )
         .unwrap();
-    let list = bake(&normal.dimensions, registries).unwrap();
+    bake(&normal.dimensions, registries).unwrap()
+}
 
+fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> DimensionPlans {
+    let registries = test_registries();
+    let list = normal_dimensions();
     let mut app = App::new();
     app.insert_resource(CurrentRegistries::new(registries.clone()))
         .insert_resource(Blocks(Arc::clone(&blocks().0)))
         .insert_resource(WorldSeed(7))
         .insert_resource(WorldgenTemplates(
-            named_templates(registries)
+            named_templates(registries, StructureGeneration::On)
                 .unwrap()
                 .into_iter()
                 .filter_map(|id| Some((id.clone(), template_file(&id)?.into_owned())))
@@ -1382,8 +1389,11 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
                 .map(|(key, entry)| (key.clone(), entry.dimension_type)),
         ))
         .insert_resource(DimensionGenerators(
-            list.iter()
-                .map(|(_, entry)| entry.generator.clone())
+            list.into_iter()
+                .map(|(key, entry)| DimensionGeneration {
+                    generator: entry.generator,
+                    structures: structures(key.as_str()),
+                })
                 .collect(),
         ))
         .add_plugins(HeightmapPredicatesPlugin)
@@ -1391,11 +1401,15 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
     app.update();
     app.update();
     assert!(app.world().get_resource::<WorldgenTemplates>().is_none());
+    app.world_mut().remove_resource().unwrap()
+}
 
-    let plans = &app.world().resource::<DimensionPlans>().0;
+#[test]
+fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
+    let plans = normal_plans(|_| StructureGeneration::On).0;
     let mut buffers = BiomeBuffers::default();
     let mut checked = 0;
-    for (key, entry) in &list {
+    for (key, entry) in &normal_dimensions() {
         let ChunkGenerator::Noise(generator) = &entry.generator else {
             continue;
         };
@@ -1417,6 +1431,51 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
         checked += 1;
     }
     assert_eq!(checked, 3, "the normal preset has three noise dimensions");
+}
+
+#[test]
+fn the_nether_places_the_same_structures_when_the_other_dimensions_place_none() {
+    let nether = ResourceLocationBuf::read("minecraft:the_nether").unwrap();
+    let bastion = ResourceLocationBuf::read("minecraft:bastion_remnant").unwrap();
+    let every = normal_plans(|_| StructureGeneration::On)
+        .0
+        .remove(&nether)
+        .unwrap();
+    let mut others_off = normal_plans(|key| {
+        if key == nether.as_str() {
+            StructureGeneration::On
+        } else {
+            StructureGeneration::Off
+        }
+    })
+    .0;
+    let alone = others_off.remove(&nether).unwrap();
+    assert!(
+        others_off
+            .values()
+            .all(|plan| plan.decoration.structures.live.is_empty())
+    );
+
+    let index = &every.structures;
+    let (site, _) = index
+        .locate(IVec3::ZERO, &[index.structure_named(&bastion).unwrap()])
+        .unwrap();
+    let centre = ColumnPos::new(site.x >> 4, site.z >> 4);
+    let corners = [
+        ColumnPos::new(centre.x - 1, centre.z - 1),
+        ColumnPos::new(centre.x + 1, centre.z + 1),
+    ];
+    let columns = |ctx: DimensionWorldgen| run_oracle(&Dimension { ctx, centre }, &corners);
+    let placed = columns(every.clone());
+    assert_eq!(placed, columns(alone));
+    let bricks = resolve(&parse_state("minecraft:polished_blackstone_bricks"));
+    assert!(
+        placed
+            .values()
+            .flatten()
+            .flatten()
+            .any(|state| *state == bricks)
+    );
 }
 
 fn assert_no_column_generated_again(

@@ -20,7 +20,10 @@ use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_registries::{Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_world_preset::dimension::{Dimensions, bake};
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::{
+    DimensionGeneration, Dimensions, StructureGeneration, bake,
+};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
@@ -79,10 +82,25 @@ impl GameData {
         let tags = registries
             .tags::<Block>()
             .context("the registries hold no block tags")?;
+        let entry = bake(preset_dimensions(&registries)?, &registries)
+            .map_err(anyhow::Error::msg)?
+            .into_iter()
+            .find(|(key, _)| *key.location() == arguments.dimension)
+            .map(|(_, entry)| entry)
+            .with_context(|| format!("the world has no dimension {}", arguments.dimension))?;
+        let generation = DimensionGeneration {
+            generator: entry.generator,
+            structures: StructureGeneration::On,
+        };
+        let structure_sources = match &generation.generator {
+            ChunkGenerator::Noise(generator) => vec![&generator.biome_source],
+            ChunkGenerator::Flat(_) | ChunkGenerator::Debug => Vec::new(),
+        };
         let tables = WorldTables::build(WorldgenInputs {
             registries: &registries,
             blocks: &blocks,
             templates: templates(&packs, &stack, &registries)?,
+            structure_sources,
         })?;
         let terrain_tables =
             TerrainTables::build(&registries, heightmap_predicates(&blocks, &tags));
@@ -90,12 +108,6 @@ impl GameData {
             eprintln!("a worldgen table is missing: {missing:?}");
         }
 
-        let entry = bake(preset_dimensions(&registries)?, &registries)
-            .map_err(anyhow::Error::msg)?
-            .into_iter()
-            .find(|(key, _)| *key.location() == arguments.dimension)
-            .map(|(_, entry)| entry)
-            .with_context(|| format!("the world has no dimension {}", arguments.dimension))?;
         let dimension_type = registries
             .registry::<DimensionTypeFile>()
             .and_then(|types| types.get(entry.dimension_type))
@@ -119,7 +131,7 @@ impl GameData {
             &inputs,
             &tables,
             &arguments.dimension,
-            &entry.generator,
+            &generation,
             dimension_type.min_y,
             dimension_type.height >> 4,
             &support,
@@ -183,7 +195,7 @@ fn templates(
     registries: &Registries,
 ) -> anyhow::Result<BTreeMap<ResourceLocationBuf, Template>> {
     let mut builtin = mcrs_minecraft_worldgen_builtin::templates()?;
-    let names = named_templates(registries)?;
+    let names = named_templates(registries, StructureGeneration::On)?;
     let relative = |name: &ResourceLocationBuf| format!("structure/{}.nbt", name.path());
     let wanted: BTreeSet<String> = names.iter().map(relative).collect();
     let mut files = PackFiles::default();
