@@ -37,7 +37,8 @@ engine crate without the vanilla crate, and the profile "Kernel caller" takes th
 **A projectile is a bundle, as a still body is (RFD 67).** The plugin spawns the kind, the bundle
 `projectile_body` and its own marker, and it keeps the `Entity`. `LaunchedBy` is a Bevy relationship, so
 `despawn_related::<Launched>` on the owner removes all its projectiles, and an owner that is gone
-leaves no stale entity.
+leaves no stale entity. The projectile copies the key of the owner and whether it is a player at the launch,
+so a hit names its author after the owner has left.
 
 **One system flies all projectiles in parallel.** Each one writes only itself. It clips the segment of
 the tick at the first block, and then it tests the rows of the body grid along the rest. The segment
@@ -46,7 +47,9 @@ projectile and triggers the events.
 
 **The hit has a check event and a hit event**, the shape that `RequestCheck` of the inventory has. An
 observer claims the check, and the vanilla effect acts on an open hit only. The projectile stops at each
-hit. The one who acts on the hit removes it or calls `resume`.
+hit. The one who acts on the hit removes it or calls `resume` with the velocity to fly on with. The
+projectile remembers each body that it struck, not only the last one: two mobs that touch would take turns
+otherwise.
 
 **`Body::step` and `Orientation::step` become public.** Two crates now move bodies, each with its own
 entities. A `BodyRequest` for each projectile and tick is the other option. It copies each step through
@@ -64,6 +67,8 @@ one serial queue.
 ## Open questions
 
 1. A body without a gait, such as a static NPC of `still_body`, is not in the body grid, so a projectile
-   passes it. Does the grid take still bodies?
+   passes it. Does the grid take a still body that opts in? The rows of the grid also drive the push of the
+   crowd, the collision of the moving mobs and their targets, so each of these readers needs an answer for
+   a body that nothing moves.
 2. The client of mcrs replays an arrow from its packets. The vanilla client simulates it. Does the mcrs
    client use the same flight kernel?

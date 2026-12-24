@@ -573,17 +573,23 @@ client show 8 particles of the item of the snowball at its position, with no vel
 with these values: the type, the start position, the velocity, the flight constants, the lifetime and,
 if the projectile has one, the owner. The constants of section 2 are the defaults. A type whose
 constants differ from the constants of the client shows a jump at each tracker update (PRJ-NET-005).
+The gravity 0 is an exception: the viewers get the flag "no gravity" (PRJ-FLT-005, the entity data
+entry 5 of `entity-tracking.md`) with the spawn, so the client does not lower the projectile. The type
+can be each type that the server sends as an entity without a motion of its own, for example an item
+display. A client moves a display only from the packets, so it shows no gravity and no drag of its own.
 
 **PRJ-LIB-002** (`design`, semantic, confidence: high). A hit gives one check event and then one hit
 event. Both have the projectile, the owner, the struck entity or the struck block with its face, the
 hit point and the velocity at the hit. A user of the library can claim the hit in the check event. Only
 the first claim succeeds, and the vanilla effect of the hit does not occur. The projectile stops at the
 hit with the velocity zero. It gives no more hits until a user of the library, or the vanilla effect,
-starts its flight again or removes it.
+starts its flight again or removes it. The one who starts it again gives the velocity. The old velocity is
+gone at the hit, and a flight into the same block is a new hit in the next tick.
 
-**PRJ-LIB-003** (`design`, semantic, confidence: medium). A projectile that flies again after a hit does
-not hit the last struck entity again. Its path starts at the box of that entity, so the test of
-PRJ-TST-002 would give a new hit in each tick.
+**PRJ-LIB-003** (`design`, semantic, confidence: medium). A projectile hits each entity at most once in
+its life. A projectile that flies again after a hit starts at the box of the struck entity, so the test of
+PRJ-TST-002 would give a new hit in each tick. The last struck entity alone is not enough: two entities
+whose boxes touch would take turns.
 
 **PRJ-LIB-004** (`design`, deviation, confidence: high). Each projectile has a lifetime in ticks, and the
 server removes it at the end. The default is 1200 ticks from the launch. An arrow that sticks in a block
@@ -591,11 +597,29 @@ starts the 1200 ticks of PRJ-BLK-003 again. A user of the library can remove a p
 projectiles of an owner, at each moment.
 
 **PRJ-LIB-005** (`design`, deviation, confidence: medium). A projectile moves at most 100 blocks in one
-tick. A launch with a velocity that is not a finite number has the velocity zero.
+tick. The server refuses a launch when the velocity or the position is not a finite number, and when a
+coordinate of the position is more than 30000000 from 0.
 
 **PRJ-LIB-006** (`design`, semantic, confidence: medium). A projectile that reaches a chunk that is not
 loaded stops at the border of that chunk and gives no hit. It continues when the chunk is loaded, with
 the same velocity.
+
+**PRJ-LIB-007** (`design`, deviation, confidence: high). The projectile keeps the UUID of its owner and the
+fact that the owner is a player from the launch on. The hit names both, also when the owner has left the
+dimension or is removed. The tests of PRJ-TST-003 and PRJ-TST-004 read these values and not the entity of
+the owner.
+
+**PRJ-LIB-008** (`design`, semantic, confidence: medium). The hits of one tick apply in the order of the
+UUIDs of the projectiles. When an earlier hit has removed the struck entity, the later hit gives no event.
+Its projectile flies on in the next tick with the velocity that it had at the hit.
+
+**PRJ-LIB-009** (`design`, wire, confidence: medium). When a user of the library changes the velocity of a
+projectile, or starts its flight again, the next tick sends the position and the velocity at once. It does
+not wait for the next update of PRJ-NET-005.
+
+**PRJ-LIB-010** (`design`, deviation, confidence: medium). A projectile hits only a mob that lives and a
+player. An entity without a motion of its own, such as a mob that a user of the library spawns as a still
+body, does not stop it.
 
 ## 10. The saved form
 
@@ -670,6 +694,21 @@ An unknown value of `pickup` is read as 0. The save also keeps the fields `Motio
   - **Visible to the client**: only above a speed that no vanilla shot has.
   - **Bug reference**: none.
   - **Test**: a differential test uses a speed below 100.
+
+- **Rule**: PRJ-LIB-007.
+  - **Reference**: `source_suggested`: the test of PRJ-TST-003 reads the owner when it is present.
+  - **Reason**: a player that logs out must not make its projectiles hit players while PvP is off, and a
+    kill needs its author.
+  - **Visible to the client**: yes. An arrow of a player who has left passes the other players.
+  - **Bug reference**: none.
+  - **Test**: a differential test does not remove the owner during the flight.
+- **Rule**: PRJ-LIB-010.
+  - **Reference**: the list of the types that a projectile hits is open (section 11, question 7).
+  - **Reason**: the grid that the hit test reads holds only the bodies that the server moves and the
+    players.
+  - **Visible to the client**: yes. A projectile flies through a still body.
+  - **Bug reference**: none.
+  - **Test**: none.
 
 ## 14. Relation to other documents
 
