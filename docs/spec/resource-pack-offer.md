@@ -20,7 +20,9 @@ of an answer on the join. `login.md`, LOGIN-JOIN-001, states the place of the of
 - **Result**: the state of a pack on the client (RPO-WIRE-004).
 - **Final result**: a result that ends the wait of the server for a pack (RPO-ANS-001).
 - **Pack step**: step 4 of `login.md`, LOGIN-JOIN-001.
-- **Pending pack**: a pack of the pack step with no final result.
+- **Pending pack**: a pack of the pack step with no final result, or an awaited pack.
+- **Awaited pack**: a pack id that a plugin names at the start of the pack step, before it has the
+  pack.
 - **Plugin**: code of a user of the library that runs in the server.
 
 ### 0.2 Provenance
@@ -146,15 +148,19 @@ RPO-E1 and RPO-E2.
 - **Observer:** the client, through the packets of CONFIGURATION, and a plugin.
 - **Inputs:** a list of packs that plugins give for one connection. Each connection has its own list.
 - **Behavior:** the pack step starts after `update_tags`. The server sends one push for each pack, in
-  the order of the list. It does not wait for an answer between two of them.
-- **Behavior:** with an empty list, the server sends no push, and the step ends at once.
-- **Edge cases:** when two packs of the list have the same pack id, the server sends only the last
-  one. An answer could not tell which of the two it names.
+  the order of their priority, from the lowest to the highest. Packs of one priority go in the order
+  of their pack ids. The order in which the plugins run has no effect. The server does not wait for
+  an answer between two pushes.
+- **Behavior:** with no push and no awaited pack, the step ends at once.
+- **Edge cases:** when two packs of the list have the same pack id, the server sends only the one
+  with the higher priority. An answer could not tell which of the two it names. With an equal
+  priority, the server sends one of the two, and no rule states which.
 - **Edge cases:** a push that the server cannot encode is not sent, and the step does not wait for
-  it.
+  it. A plugin learns of each pack that is not sent (RPO-SRV-003).
 
-Provenance: `design` for more than one pack. Reason: the game offers one pack that its operator sets,
-and a library has more than one source of packs. `login.md`, LOGIN-JOIN-001, gives the place of the
+Provenance: `design` for more than one pack and for the priority. Reason: the game offers one pack
+that its operator sets, and a library has more than one source of packs. The client can prefer one
+of two packs that overlap by their order, so the order must not change between two runs. `login.md`, LOGIN-JOIN-001, gives the place of the
 step. Kind: semantic. Confidence: high.
 
 ### RPO-CFG-002: The end of the step
@@ -190,6 +196,26 @@ Provenance: `design`. Reason: a proxy moves a player between servers with one co
 client. An answer to a push of the proxy or of the earlier server can then arrive at this server.
 Kind: deviation (RPO-DEV-002). Confidence: medium.
 
+### RPO-CFG-005: An offer after the start of the step
+
+- **Observer:** the client, through the time of the push, and a plugin.
+- **Behavior:** a plugin can offer one more pack to one connection at each moment of the pack step.
+  The server sends the push at once, after the earlier pushes. The pack is then a pending pack.
+- **Behavior:** an awaited pack keeps the step open until the plugin offers it and the client gives a
+  final result, or until the plugin states that the pack does not come.
+- **Behavior:** a plugin can offer a pack while it reads a final result, also with the pack id of
+  that result. The step then waits for the new pack.
+- **Behavior:** the step does not end while the plugins still read an event of the step. A plugin
+  that ends its wait there does not end the step for another plugin.
+- **Edge cases:** an offer that does not encode leaves an awaited pack awaited.
+- **Edge cases:** an offer to a connection that is not in the pack step and not in PLAY is not sent
+  (RPO-SRV-003).
+- **Edge cases:** RPO-CFG-003 applies to an awaited pack. The server has no time limit for it.
+
+Provenance: `design`. Reason: a plugin that reads a database, or that offers a second address after
+`failed_download`, does not have the pack at the start of the step. Kind: semantic. Confidence:
+high.
+
 ## 4. PLAY
 
 ### RPO-PLAY-001: Push and pop in PLAY
@@ -218,8 +244,8 @@ Provenance: `black_box_confirmed` for the ids. `design` for the text. Kind: wire
 
 - **Observer:** a plugin.
 - **Behavior:** the server raises one public event for each answer, in CONFIGURATION and in PLAY. The
-  event holds the player, the pack id and the result.
-- **Behavior:** the server raises the event before the answer has an effect on the pack step. When a
+  event holds the player, the pack id, the result and the state of the connection.
+- **Behavior:** the server raises the event before the answer can end the pack step. When a
   plugin closes the connection in the event, the player does not enter the world.
 
 Provenance: `design`. Reason: a plugin must be able to refuse a player before the entry. Kind:
@@ -233,6 +259,22 @@ semantic. Confidence: high.
 
 Provenance: `design`. Reason: an owner decision (issue #1418). Kind: deviation (RPO-DEV-001).
 Confidence: high.
+
+### RPO-SRV-003: One event for each pack that is not sent
+
+- **Observer:** a plugin.
+- **Behavior:** the server raises one public event for each offered pack that it does not send. The
+  event holds the player, the pack id and the reason. In the pack step, the event comes before the
+  end of the step, so a plugin can close the connection or offer another pack.
+
+| Reason | Condition |
+|--------|-----------|
+| invalid | the push does not encode, for example because of the length of the hash |
+| same id | another offer of the list has the same pack id (RPO-CFG-001) |
+| no open step | the connection is not in the pack step and not in PLAY (RPO-CFG-005) |
+
+Provenance: `design`. Reason: without the event, a player enters without a required pack and no
+plugin knows it. Kind: semantic. Confidence: high.
 
 ### RPO-DEV-001: A refusal of a required pack does not close the connection
 
