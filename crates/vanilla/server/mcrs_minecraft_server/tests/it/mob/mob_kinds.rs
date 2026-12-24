@@ -26,33 +26,19 @@ const POOF_EVENT: i8 = 60;
 const FLOOR: f64 = 64.0;
 const WALK: f64 = 2.0;
 
-struct Kind {
-    name: &'static str,
-    entity_type: EntityType,
-    max_health: f32,
-}
-
-const fn kind(name: &'static str, entity_type: EntityType, max_health: f32) -> Kind {
-    Kind {
-        name,
-        entity_type,
-        max_health,
-    }
-}
-
-const LAND_MOBS: [Kind; 12] = [
-    kind("zombie", EntityType::Zombie, 20.0),
-    kind("husk", EntityType::Husk, 20.0),
-    kind("drowned", EntityType::Drowned, 20.0),
-    kind("skeleton", EntityType::Skeleton, 20.0),
-    kind("stray", EntityType::Stray, 20.0),
-    kind("spider", EntityType::Spider, 16.0),
-    kind("cave_spider", EntityType::CaveSpider, 12.0),
-    kind("creeper", EntityType::Creeper, 20.0),
-    kind("mooshroom", EntityType::Mooshroom, 10.0),
-    kind("polar_bear", EntityType::PolarBear, 30.0),
-    kind("villager", EntityType::Villager, 20.0),
-    kind("iron_golem", EntityType::IronGolem, 100.0),
+const LAND_MOBS: [(EntityType, f32); 12] = [
+    (EntityType::Zombie, 20.0),
+    (EntityType::Husk, 20.0),
+    (EntityType::Drowned, 20.0),
+    (EntityType::Skeleton, 20.0),
+    (EntityType::Stray, 20.0),
+    (EntityType::Spider, 16.0),
+    (EntityType::CaveSpider, 12.0),
+    (EntityType::Creeper, 20.0),
+    (EntityType::Mooshroom, 10.0),
+    (EntityType::PolarBear, 30.0),
+    (EntityType::Villager, 20.0),
+    (EntityType::IronGolem, 100.0),
 ];
 
 #[derive(Clone, Default)]
@@ -86,7 +72,7 @@ impl MobAi for Walker {
 fn walker(entity_type: EntityType) -> Option<Walker> {
     LAND_MOBS
         .iter()
-        .any(|kind| kind.entity_type == entity_type)
+        .any(|&(kind, _)| kind == entity_type)
         .then(Walker::default)
 }
 
@@ -158,51 +144,48 @@ fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
             .into_iter()
             .flat_map(|z| [2, 6, 10, 14].map(|x| (x, z))),
     );
-    for (kind, (x, z)) in rows.clone() {
-        let line = format!("summon minecraft:{} {x} 66 {z} {{}}", kind.name);
+    for (&(kind, max_health), (x, z)) in rows.clone() {
+        let line = format!("summon {} {x} 66 {z} {{}}", kind.as_static_str());
         let mut packets = run(&mut server, operator, &line);
         packets.extend(server.ticks(operator, 1));
         assert_eq!(
             show(&mut viewer, packets),
             [
                 Shown::Delimiter,
-                Shown::Add(kind.entity_type),
-                Shown::Data(vec![health_entry(kind.max_health)]),
+                Shown::Add(kind),
+                Shown::Data(vec![health_entry(max_health)]),
                 Shown::Delimiter,
             ],
-            "TRK-DATA-015: {}",
-            kind.name
+            "TRK-DATA-015: {kind:?}"
         );
     }
 
     show(&mut viewer, server.ticks(operator, 100));
     let walked = positions(&mut server);
     assert_eq!(walked.len(), LAND_MOBS.len());
-    for (kind, (x, z)) in rows {
+    for (&(kind, _), (x, z)) in rows {
         let target = DVec3::new(f64::from(x) + 0.5, FLOOR, f64::from(z) + 0.5 + WALK);
-        let end = walked[&kind.entity_type];
-        assert_eq!(end.y, FLOOR, "{} lands on the stone", kind.name);
+        let end = walked[&kind];
+        assert_eq!(end.y, FLOOR, "{kind:?} lands on the stone");
         assert!(
             end.distance(target) < WALK / 2.0,
-            "{} walks to the target of its AI: {end} is not {target}",
-            kind.name
+            "{kind:?} walks to the target of its AI: {end} is not {target}"
         );
     }
 
-    for kind in &LAND_MOBS {
-        let victim = format!("@e[type=minecraft:{},limit=1]", kind.name);
+    for (kind, max_health) in LAND_MOBS {
+        let victim = format!("@e[type={},limit=1]", kind.as_static_str());
         let hit = format!("damage {victim} 1 minecraft:generic");
         let mut packets = run(&mut server, operator, &hit);
         packets.extend(server.ticks(operator, 5));
         assert_eq!(
             show(&mut viewer, packets),
-            [Shown::Data(vec![health_entry(kind.max_health - 1.0)])],
-            "{}",
-            kind.name
+            [Shown::Data(vec![health_entry(max_health - 1.0)])],
+            "{kind:?}"
         );
     }
-    for kind in &LAND_MOBS {
-        let line = format!("kill @e[type=minecraft:{}]", kind.name);
+    for (kind, _) in LAND_MOBS {
+        let line = format!("kill @e[type={}]", kind.as_static_str());
         let mut packets = run(&mut server, operator, &line);
         packets.extend(server.ticks(operator, 25));
         assert_eq!(
@@ -219,11 +202,23 @@ fn trk_type_006_each_land_mob_is_shown_falls_walks_is_hurt_and_dies() {
                 Shown::Event(POOF_EVENT),
                 Shown::Remove,
             ],
-            "DMG-DTH-003: {}",
-            kind.name
+            "DMG-DTH-003: {kind:?}"
         );
     }
     assert_eq!(positions(&mut server), BTreeMap::new());
+}
+
+#[test]
+fn trk_sum_002_summon_without_a_compound_makes_the_cat_the_wolf_and_the_frog() {
+    let (mut server, operator) = start_with(|_| {});
+    load_stone_column_at(&mut server, 0, 0);
+    let kinds = [EntityType::Cat, EntityType::Frog, EntityType::Wolf];
+    for (kind, x) in kinds.into_iter().zip([2, 6, 10]) {
+        let line = format!("summon {} {x} 64 4", kind.as_static_str());
+        run(&mut server, operator, &line);
+    }
+    server.ticks(operator, 1);
+    assert!(positions(&mut server).into_keys().eq(kinds));
 }
 
 fn positions(server: &mut crate::host_app::PlayServer) -> BTreeMap<EntityType, DVec3> {

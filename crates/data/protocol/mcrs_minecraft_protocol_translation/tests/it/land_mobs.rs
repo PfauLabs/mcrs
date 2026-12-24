@@ -63,9 +63,14 @@ const ROWS: &[Row] = &[
         )],
     },
     Row {
+        kinds: &[EntityType::Stray],
+        sent: &[entry(15, BYTE, &[2])],
+        older: &[],
+    },
+    Row {
         kinds: &[EntityType::Skeleton],
         sent: &[entry(16, BOOLEAN, &[1])],
-        older: &[up_to(777, &[entry(16, BOOLEAN, &[1])])],
+        older: &[],
     },
     Row {
         kinds: &[
@@ -74,7 +79,7 @@ const ROWS: &[Row] = &[
             EntityType::IronGolem,
         ],
         sent: &[entry(16, BYTE, &[1])],
-        older: &[up_to(777, &[entry(16, BYTE, &[1])])],
+        older: &[],
     },
     Row {
         kinds: &[EntityType::Creeper],
@@ -83,14 +88,7 @@ const ROWS: &[Row] = &[
             entry(17, BOOLEAN, &[1]),
             entry(18, BOOLEAN, &[1]),
         ],
-        older: &[up_to(
-            777,
-            &[
-                entry(16, VAR_INT, &[1]),
-                entry(17, BOOLEAN, &[1]),
-                entry(18, BOOLEAN, &[1]),
-            ],
-        )],
+        older: &[],
     },
     Row {
         kinds: &[EntityType::Mooshroom],
@@ -100,14 +98,6 @@ const ROWS: &[Row] = &[
             entry(18, VAR_INT, &[1]),
         ],
         older: &[
-            up_to(
-                777,
-                &[
-                    entry(16, BOOLEAN, &[1]),
-                    entry(17, BOOLEAN, &[1]),
-                    entry(18, VAR_INT, &[1]),
-                ],
-            ),
             up_to(774, &[entry(16, BOOLEAN, &[1]), entry(17, VAR_INT, &[1])]),
             up_to(
                 769,
@@ -122,17 +112,10 @@ const ROWS: &[Row] = &[
             entry(17, BOOLEAN, &[1]),
             entry(18, BOOLEAN, &[1]),
         ],
-        older: &[
-            up_to(
-                777,
-                &[
-                    entry(16, BOOLEAN, &[1]),
-                    entry(17, BOOLEAN, &[1]),
-                    entry(18, BOOLEAN, &[1]),
-                ],
-            ),
-            up_to(774, &[entry(16, BOOLEAN, &[1]), entry(17, BOOLEAN, &[1])]),
-        ],
+        older: &[up_to(
+            774,
+            &[entry(16, BOOLEAN, &[1]), entry(17, BOOLEAN, &[1])],
+        )],
     },
     Row {
         kinds: &[EntityType::Villager],
@@ -144,16 +127,6 @@ const ROWS: &[Row] = &[
             entry(20, BOOLEAN, &[1]),
         ],
         older: &[
-            up_to(
-                777,
-                &[
-                    entry(16, BOOLEAN, &[1]),
-                    entry(17, BOOLEAN, &[1]),
-                    entry(18, VAR_INT, &[40]),
-                    entry(19, 18, VILLAGER_DATA),
-                    entry(20, BOOLEAN, &[1]),
-                ],
-            ),
             up_to(
                 774,
                 &[
@@ -224,11 +197,8 @@ fn trk_data_014_the_type_entries_of_each_land_mob_take_the_form_of_each_older_pr
             ));
             let [(_, data)] = pipeline.sent().try_into().unwrap();
             let form = row.older.iter().rfind(|form| protocol <= form.newest);
-            assert_eq!(
-                data,
-                entity_data(form.unwrap().entries),
-                "{protocol} {kind:?}"
-            );
+            let entries = form.map_or(row.sent, |form| form.entries);
+            assert_eq!(data, entity_data(entries), "{protocol} {kind:?}");
         }
     }
 }
