@@ -618,6 +618,15 @@ a target in another dimension.
   - A load of data ends after a maximum of 30 seconds. When the data is not ready then, the command
     line fails. The player gets the failure message of CMDP-EXEC-003 and no context message. The
     text of that message is unspecified.
+  - A player can have a maximum of 64 command lines that wait for an earlier line. The server does
+    not run a line above this limit. That line fails with the same failure message.
+  - When the player goes to another dimension, the line that waits and the later lines of that
+    player fail. The player gets the same failure message for each line.
+  - When the player leaves the server, these lines end with no message.
+  - A command line can continue in another dimension (`/execute in`). It can then wait there. It no
+    longer holds the later command lines of the player.
+  - A command line of the console can wait for data. It does not hold the later command lines of the
+    console.
 - **Postconditions:** a command line that fails after the wait also ends. The next command line of
   the player then runs.
 
@@ -692,6 +701,8 @@ such a redirect: each target has the check of the node that redirects to it, or 
   before that result. The provenance is `source_suggested`.
 - **Reason:** a slow network service or disk must not stop the game for all players. A player
   expects that the command lines take effect in the order in which the player sent them.
+  The limit of 64 lines protects the memory of the server. The console does not hold its lines,
+  because an operator must be able to stop the server at any time.
 - **Visible to the client:** yes. During the wait, the results of the later command lines of that
   player come later. After a maximum of 30 seconds for one load, the player gets a failure message.
   The other players see no delay, and in the reference the game can stop for them.
@@ -705,6 +716,3 @@ such a redirect: each target has the check of the node that redirects to it, or 
 
 - The chat specification must state the command spam limit and the chat visibility rules for
   system messages.
-- CMDP-EXEC-006: what occurs to a command line that waits, and to the later command lines, when the
-  player leaves the dimension or the server.
-- CMDP-EXEC-006: whether a later command line of the console waits for an earlier one.
