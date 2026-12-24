@@ -74,7 +74,9 @@ Fixtures and developer tools live in `tools/`, outside the layers.
 - The world that handles a packet checks it. A dimension that refuses a packet
   disconnects the player with `mcrs_minecraft_engine_bus::disconnect`. The main app
   does not check that packet again.
-- A rule that the client and the server both apply has one home in a rules crate.
+- A rule that the client and the server both apply has one home in a rules crate. When a crate below
+  the rules also applies it, the home is the lowest crate that needs it. An example is
+  `RelativeFlags` in `mcrs_minecraft_core`, which the translation hops use.
 - A `pub` item in layers 1–5 is a commitment to users. Keep the rest
   `pub(crate)`, and give errors that cross a public boundary a type a caller can
   match on. `anyhow` is only for tests, `tools/` and `examples/`; `xtask lint`
