@@ -2,6 +2,11 @@ use core::fmt;
 use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
 use mcrs_minecraft_codec::NonEmpty;
 use mcrs_minecraft_data_value::{DataValue, data_value};
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
@@ -10,7 +15,6 @@ use mcrs_minecraft_environment_attribute::{
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_location_predicate::LocationPredicate;
-use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
@@ -18,12 +22,14 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{Error, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
+use crate::attribute_check::AttributeCheck;
 use crate::entity_target::EntityTarget;
+use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::provider_form::{NumberValue, ProviderForm};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
-pub struct ConditionFile(pub(crate) Box<ConditionShape>);
+pub struct ConditionFile(pub Box<ConditionShape>);
 
 impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
     type Registry = mcrs_minecraft_loot::registry_keys::LootCondition;
@@ -34,7 +40,7 @@ mcrs_minecraft_registries::resolve_as_is!(ConditionFile);
 #[data_value(text = Key)]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
-pub(crate) enum ConditionShape {
+pub enum ConditionShape {
     #[serde(rename = "minecraft:inverted", alias = "inverted")]
     Inverted {
         term: ConditionFile,
@@ -142,7 +148,7 @@ pub(crate) enum ConditionShape {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
-pub struct IntProviderFile(pub(crate) ProviderForm<i32, TypedInt>);
+pub struct IntProviderFile(pub ProviderForm<i32, TypedInt>);
 
 impl mcrs_minecraft_resource::RegistryValue for IntProviderFile {
     type Registry = mcrs_minecraft_loot::registry_keys::ContextIntProvider;
@@ -155,7 +161,7 @@ type Int = IntProviderFile;
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
-pub(crate) enum TypedInt {
+pub enum TypedInt {
     #[serde(rename = "minecraft:constant", alias = "constant")]
     Constant { value: NumberValue<i32> },
     #[serde(rename = "minecraft:abs", alias = "abs")]
@@ -228,7 +234,7 @@ pub(crate) enum TypedInt {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
-pub struct FloatProviderFile(pub(crate) ProviderForm<f32, TypedFloat>);
+pub struct FloatProviderFile(pub ProviderForm<f32, TypedFloat>);
 
 impl mcrs_minecraft_resource::RegistryValue for FloatProviderFile {
     type Registry = mcrs_minecraft_loot::registry_keys::ContextFloatProvider;
@@ -241,7 +247,7 @@ type Float = FloatProviderFile;
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
-pub(crate) enum TypedFloat {
+pub enum TypedFloat {
     #[serde(rename = "minecraft:constant", alias = "constant")]
     Constant { value: NumberValue<f32> },
     #[serde(rename = "minecraft:abs", alias = "abs")]
@@ -324,9 +330,9 @@ pub(crate) enum TypedFloat {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct DispatchCaseFile<P> {
-    pub(crate) condition: ConditionFile,
-    pub(crate) value: P,
+pub struct DispatchCaseFile<P> {
+    pub condition: ConditionFile,
+    pub value: P,
 }
 
 fn unit_interval<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
@@ -376,7 +382,7 @@ fn nbt_path<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NbtPath, D::Er
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(from = "RangeShape<P>")]
-pub(crate) enum RangeFile<P> {
+pub enum RangeFile<P> {
     Point(P),
     Bounds { min: Option<P>, max: Option<P> },
 }
@@ -418,15 +424,15 @@ fn provider_type<'de, D: Deserializer<'de>>(_: D) -> Result<(), D::Error> {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct DistributionFile<P> {
-    pub(crate) total: i32,
-    pub(crate) entries: Vec<WeightedFile<P>>,
+pub struct DistributionFile<P> {
+    pub total: i32,
+    pub entries: Vec<WeightedFile<P>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct WeightedFile<P> {
-    pub(crate) data: P,
-    pub(crate) weight: i32,
+pub struct WeightedFile<P> {
+    pub data: P,
+    pub weight: i32,
 }
 
 impl<'de, P: Deserialize<'de>> Deserialize<'de> for DistributionFile<P> {
@@ -447,7 +453,7 @@ impl<'de, P: Deserialize<'de>> Deserialize<'de> for DistributionFile<P> {
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
-pub(crate) enum ScoreTargetFile {
+pub enum ScoreTargetFile {
     Bare(EntityTarget),
     Typed(TypedScoreTarget),
 }
@@ -455,7 +461,7 @@ pub(crate) enum ScoreTargetFile {
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
-pub(crate) enum TypedScoreTarget {
+pub enum TypedScoreTarget {
     #[serde(rename = "minecraft:fixed", alias = "fixed")]
     Fixed { name: String },
     #[serde(rename = "minecraft:context", alias = "context")]

@@ -8,9 +8,10 @@ use mcrs_minecraft_loot_condition::{
     NamedEntries, bounded,
 };
 use mcrs_minecraft_loot_condition_bake::{
-    ConditionBaker, ConditionProblem, FloatProviderFile, IntProviderFile, MemberKind, NamedIssue,
-    Reported, add_loot_conditions, bake_named_entries,
+    ConditionBaker, ConditionProblem, MemberKind, NamedIssue, Reported, add_loot_conditions,
+    bake_named_entries,
 };
+use mcrs_minecraft_loot_condition_file::{FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;

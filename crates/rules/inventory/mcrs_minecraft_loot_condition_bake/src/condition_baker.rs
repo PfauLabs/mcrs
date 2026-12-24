@@ -22,6 +22,11 @@ use mcrs_minecraft_loot_condition::{
     FloatBinary, FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary,
     NamedEntries, NumberRange, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
 };
+use mcrs_minecraft_loot_condition_file::{
+    ConditionFile, ConditionShape, DispatchCaseFile, DistributionFile, EntityTarget,
+    FloatProviderFile, IntProviderFile, KeyedFile, ProviderForm, RangeFile, ScoreTargetFile,
+    SetFile, TagName, TypedFloat, TypedInt, TypedScoreTarget,
+};
 use mcrs_minecraft_predicate::{
     BakedEntityPredicate, DamageSourcePredicate, EntityPredicate, PredicateIssue,
 };
@@ -31,17 +36,10 @@ use mcrs_minecraft_resource::{
 };
 use mcrs_minecraft_resource_id::Id;
 
-use crate::condition_file::{
-    ConditionFile, ConditionShape, DispatchCaseFile, DistributionFile, FloatProviderFile,
-    IntProviderFile, KeyedFile, RangeFile, ScoreTargetFile, SetFile, TagName, TypedFloat, TypedInt,
-    TypedScoreTarget,
-};
 use crate::condition_problem::{ConditionProblem, ConditionRejection};
 use crate::dependency::Dependency;
-use crate::entity_target::EntityTarget;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::member_kind::MemberKind;
-use crate::provider_form::ProviderForm;
 
 pub(crate) const CHAIN_LIMIT: usize = 64;
 
@@ -315,7 +313,7 @@ impl<'a> ConditionBaker<'a> {
         match predicate.map(|predicate| self.entity_predicate(predicate)) {
             Some(None) => Condition::Never,
             predicate => Condition::EntityProperties {
-                target: entity.param(),
+                target: context_param(entity),
                 predicate: predicate.flatten().map(Box::new),
             },
         }
@@ -414,7 +412,7 @@ impl<'a> ConditionBaker<'a> {
         scores: &KeyedFile<String, RangeFile<IntProviderFile>>,
     ) -> Condition {
         Condition::EntityScores {
-            target: entity.param(),
+            target: context_param(entity),
             scores: scores
                 .0
                 .iter()
@@ -936,11 +934,22 @@ impl<'a> ConditionBaker<'a> {
     }
 }
 
+const fn context_param(target: EntityTarget) -> ContextParam {
+    match target {
+        EntityTarget::This => ContextParam::ThisEntity,
+        EntityTarget::Attacker => ContextParam::AttackingEntity,
+        EntityTarget::DirectAttacker => ContextParam::DirectAttackingEntity,
+        EntityTarget::AttackingPlayer => ContextParam::LastDamagePlayer,
+        EntityTarget::TargetEntity => ContextParam::TargetEntity,
+        EntityTarget::InteractingEntity => ContextParam::InteractingEntity,
+    }
+}
+
 fn score_target(target: &ScoreTargetFile) -> ScoreTarget {
     match target {
         ScoreTargetFile::Bare(target)
         | ScoreTargetFile::Typed(TypedScoreTarget::Context { target }) => {
-            ScoreTarget::Entity(target.param())
+            ScoreTarget::Entity(context_param(*target))
         }
         ScoreTargetFile::Typed(TypedScoreTarget::Fixed { name }) => {
             ScoreTarget::Name(name.as_str().into())

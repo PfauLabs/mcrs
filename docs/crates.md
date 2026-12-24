@@ -160,6 +160,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack_wire`: The wire forms of an item stack: the stack, the stack with its length and the hashed stack
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack, and the default component history of each protocol
 
+### loot
+
+- `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set
+- `mcrs_minecraft_loot_condition_file`: The saved forms of the loot conditions and the number providers
+
 ### particle
 
 - `mcrs_minecraft_particle`: Particle types and their options as data packs and attributes write them
@@ -250,7 +255,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_instrument`: The value of the instrument registry: its sound event, use duration, range, description and durability damage.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader
 - `mcrs_minecraft_location_predicate`: The location, block, fluid and light predicates, the world view that they read, and the smoke table
-- `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set
 - `mcrs_minecraft_map_decoration`: The keys of the map decoration type registry
 - `mcrs_minecraft_menu_key`: The keys of the menu registry
 - `mcrs_minecraft_mob_effect_key`: The keys of the mob effect registry

@@ -3,7 +3,7 @@ use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
-use mcrs_minecraft_loot_condition_bake::{
+use mcrs_minecraft_loot_condition_file::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};

@@ -585,9 +585,10 @@ replaces the part of RFD 44 that finds no cut. The witnesses are `vanilla_block_
 
 - `loot_condition` keeps its name and holds the context, the nodes and the evaluation: 14 files
   and `lib.rs`, 15 entries. It has no file form and no baker.
-- `loot_condition_bake` is a new crate in `crates/rules/inventory`. It holds the file forms and
-  the bake: 10 files and `lib.rs`, 11 entries. It depends on `loot_condition`. The tests of
-  `tests/it/` that read JSON, bake it and evaluate it move to it, because it sees both crates.
+- `loot_condition_bake` is a new crate in `crates/rules/inventory`. It holds the bake, and
+  `loot_condition_file` of `crates/data` holds the file forms. It depends on `loot_condition`.
+  The tests of `tests/it/` that read JSON, bake it and evaluate it move to it, because it sees
+  both crates.
 - The tree of `vanilla_block_drops` holds `loot_condition` and not `loot_condition_bake`. The
   tree of `loot_table` shows the same. `loot_table_bake` takes both crates. `loot_table` takes
   `loot_condition_bake` as a dev-dependency only, for one inline test.

@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
 use mcrs_minecraft_datapack::read_json;
-use mcrs_minecraft_loot_condition_bake::ConditionFile;
+use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_loot_table_bake::{LootTableFile, ModifierFile};
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;

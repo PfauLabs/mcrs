@@ -2263,16 +2263,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_loot_condition::attribute_check::AttributeCheck::matches",
-      "fingerprint": "a16e12261d4eaa2f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_loot_condition::attribute_check::AttributeCheck::positional",
-      "fingerprint": "d77d7f8caa3df51c"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_loot_condition::context_param::ContextParam::as_str",
       "fingerprint": "27043f267190c3c4"
     },

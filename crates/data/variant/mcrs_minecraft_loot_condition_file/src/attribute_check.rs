@@ -1,14 +1,11 @@
 use core::fmt;
 
-use glam::DVec3;
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_environment_attribute::{
     AttributeReadError, AttributeType, AttributeValue, PlainValue, default_value, info,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use serde::Deserialize;
-
-use crate::loot_world::EnvironmentView;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(try_from = "AttributeCheckFile")]
@@ -71,14 +68,13 @@ impl AttributeCheck {
         info(self.attribute).positional
     }
 
-    pub fn matches<W: EnvironmentView>(&self, world: &W, origin: Option<DVec3>) -> bool {
-        let read = if info(self.attribute).positional {
-            origin.and_then(|origin| world.environment_value(self.attribute, Some(origin)))
-        } else {
-            world.environment_value(self.attribute, None)
-        };
+    pub fn attribute(&self) -> EnvironmentAttribute {
+        self.attribute
+    }
+
+    pub fn matches_value(&self, read: Option<&AttributeValue>) -> bool {
         match read {
-            Some(value) => same_value(&value, &self.value),
+            Some(value) => same_value(value, &self.value),
             None => self.matches_default,
         }
     }

@@ -9952,7 +9952,6 @@ name = "mcrs_minecraft_loot_condition"
 version = "0.6.0"
 dependencies = [
  "glam",
- "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
@@ -9965,6 +9964,7 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_location_predicate",
  "mcrs_minecraft_loot",
+ "mcrs_minecraft_loot_condition_file",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_numeric",
@@ -9974,7 +9974,6 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_trig",
  "mcrs_voxel",
- "serde",
 ]
 
 [[package]]
@@ -9983,7 +9982,6 @@ version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block",
- "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_environment",
@@ -10004,6 +10002,7 @@ dependencies = [
  "mcrs_minecraft_location_predicate",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_loot_condition",
+ "mcrs_minecraft_loot_condition_file",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_nbt_serde",
@@ -10016,6 +10015,25 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_test_alloc",
  "mcrs_voxel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_loot_condition_file"
+version = "0.6.0"
+dependencies = [
+ "mcrs_minecraft_codec",
+ "mcrs_minecraft_data_value",
+ "mcrs_minecraft_enchantment",
+ "mcrs_minecraft_environment_attribute",
+ "mcrs_minecraft_environment_key",
+ "mcrs_minecraft_location_predicate",
+ "mcrs_minecraft_loot",
+ "mcrs_minecraft_nbt_path",
+ "mcrs_minecraft_predicate",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_resource",
  "serde",
  "serde_json",
 ]
@@ -10080,6 +10098,7 @@ dependencies = [
  "mcrs_minecraft_loot",
  "mcrs_minecraft_loot_condition",
  "mcrs_minecraft_loot_condition_bake",
+ "mcrs_minecraft_loot_condition_file",
  "mcrs_minecraft_loot_table",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
@@ -12631,6 +12650,7 @@ dependencies = [
  "mcrs_minecraft_loot",
  "mcrs_minecraft_loot_condition",
  "mcrs_minecraft_loot_condition_bake",
+ "mcrs_minecraft_loot_condition_file",
  "mcrs_minecraft_loot_table",
  "mcrs_minecraft_loot_table_bake",
  "mcrs_minecraft_motion_state",

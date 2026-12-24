@@ -19,8 +19,10 @@ use mcrs_minecraft_loot_condition::{
     Condition, ContextParams, DynamicName, FloatProvider, IntProvider, NamedEntries,
 };
 use mcrs_minecraft_loot_condition_bake::{
-    BakeReport, ConditionBaker, ConditionFile, ConditionProblem, FloatProviderFile,
-    IntProviderFile, LootRegistriesMissing, Reported, SetFile, TagName,
+    BakeReport, ConditionBaker, ConditionProblem, LootRegistriesMissing, Reported,
+};
+use mcrs_minecraft_loot_condition_file::{
+    ConditionFile, FloatProviderFile, IntProviderFile, SetFile, TagName,
 };
 use mcrs_minecraft_loot_table::{
     CountIncrease, Entry, EntryKind, LootTables, Modifier, ModifierOp, Pool, SetAttribute,

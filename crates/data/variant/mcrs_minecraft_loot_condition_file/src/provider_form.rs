@@ -1,12 +1,14 @@
 use core::fmt;
 
+use alloc::boxed::Box;
+
 use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{self, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 #[derive(Debug, Clone)]
-pub(crate) enum ProviderForm<C, T> {
+pub enum ProviderForm<C, T> {
     Constant(C),
     Key(ResourceLocationBuf),
     Inline(Box<T>),
@@ -65,7 +67,7 @@ impl Number for f32 {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct NumberValue<C>(pub(crate) C);
+pub struct NumberValue<C>(pub C);
 
 impl<'de, C: Number> Deserialize<'de> for NumberValue<C> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {

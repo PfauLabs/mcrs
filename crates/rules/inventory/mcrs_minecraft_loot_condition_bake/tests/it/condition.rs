@@ -18,9 +18,8 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
 };
-use mcrs_minecraft_loot_condition_bake::{
-    ConditionBaker, ConditionFile, ConditionProblem, ConditionRejection,
-};
+use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionProblem, ConditionRejection};
+use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;

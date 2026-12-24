@@ -5,7 +5,8 @@ use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, LootInputs, ParamNotAllowed};
-use mcrs_minecraft_loot_condition_bake::{ConditionFile, ConditionProblem, LootRegistriesMissing};
+use mcrs_minecraft_loot_condition_bake::{ConditionProblem, LootRegistriesMissing};
+use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_loot_table::{BakedLoot, LootScratch, LootTables, PredicateRef, RollError};
 use mcrs_minecraft_loot_table_bake::{
     LootIssue, LootProbe, LootProblem, LootRejection, LootTableFile, ModifierFile, add_loot_tables,
