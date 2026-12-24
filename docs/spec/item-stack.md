@@ -1613,6 +1613,9 @@ and `-3e9` gives 1294967296. Deviation D13 applies to an integer out of the rang
 2^64 − 1. It also applies to a number with a fraction or an exponent and more than 15 significant
 digits.
 
+A data pack file is an exception: each int and each long in it follows REG-FLD-007. The two
+paragraphs above apply to each other JSON.
+
 The reader of the wire form takes the byte `00` as false and each other byte as true. This applies
 to each Boolean of the wire form of section 8, also to a Boolean before an optional field. Thus
 `02` and `FF` of `minecraft:enchantment_glint_override` give `true`. The writer writes only `00`
@@ -2269,7 +2272,7 @@ forms in addition to the forms of STK-SHP-002:
 A string has no limit in the saved form. A server must not send a string that is longer than
 32767 UTF-16 code units (STK-SHP-005). An int of 4 bytes and a colour have the range of an int. In
 JSON, the reader converts a number to an int as STK-SHP-002 states. Thus `2147483648` gives
-`-2147483648`.
+`-2147483648`. In a data pack file, a colour is a colour place of REG-FLD-007.
 
 A colour is an int with 4 channels of 8 bits. Alpha is in the bits 24 to 31, and red is in the
 bits 16 to 23. Green is in the bits 8 to 15, and blue is in the bits 0 to 7. The reader of the saved form also
@@ -3924,7 +3927,8 @@ row is `source_suggested`.
   as a double is an error of the reader, for each numeric field. Thus `1e400` is an error. A number
   that rounds to zero is not an error. Reason: the JSON reader of mcrs cannot hold such a number.
 - **Visible to the client**: no. The JSON form is not on the wire, and the vanilla writers write no
-  such integer. Only a hand-written data pack file can hold one.
+  such integer. Only a hand-written resource pack file or text can hold one. A data pack file
+  follows REG-FLD-007.
 - **Bug reference**: none.
 - **Test**: the case of the fixture `item_plain` with the seed `18446744073709551617` expects the
   seed 9223372036854775807. The `map_id` `18446744073709551617` gives 2147483647. The seed

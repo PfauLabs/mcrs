@@ -164,8 +164,11 @@ and its context ends after `}`. Then send
 
 ### ARG-LOOT-008: A number tag at a number place
 
-- **Inputs:** a tag of the type byte, short, int, long, float or double, at a place of the decode
-  that takes a Boolean, an int, a long, a float or a double.
+- **Inputs:** a tag of the type byte, short, int, long, float or double, at a place that takes a
+  Boolean, an int, a long, a float or a double. The decode is a decode of a registry value from
+  tags, for example an inline value of ARG-LOOT-003, a registry value of the network form, or a
+  registry value in a saved file. An item component value inside it follows STK-SHP-002, and a
+  text follows TXT-SAV-009 and TXT-SAV-010.
 - **Behavior:**
   1. The place reads the value of the tag. The type of the tag does not matter. Thus `1b`, `1`,
      `1L`, `1.0f` and `1.0d` fill an int place in the same way.

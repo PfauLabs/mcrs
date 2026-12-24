@@ -163,8 +163,12 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment (
 
 ### REG-FLD-007: Numbers in an int place
 
-- **Inputs:** a JSON value in a data pack file, at a place where the field takes an integer type. The bare number form of a context int provider is such a place (REG-FLD-722). The field `value` of the object form `constant` of a context int provider is also such a place (REG-FLD-724). The rule applies to each int place of the registry decode.
-- **Scope:** this rule covers JSON only. An integer that arrives as an NBT tag or as SNBT, for example in a command argument or in a saved file, has a typed tag. REG-FLD-012 applies to that form.
+- **Inputs:** a JSON value in a data pack file, at a place where the field takes an integer type. The bare number form of a context int provider is such a place (REG-FLD-722). The field `value` of the object form `constant` of a context int provider is also such a place (REG-FLD-724).
+- **Scope:**
+  - The rule applies to each int place of each value in a data pack file. It applies inside item components, item predicates, entity predicates and effect predicates. It applies to each of the four integers of a profile `id`. It applies to each colour that a field takes as an integer.
+  - The rule does not apply to a text (REG-FLD-429), also when the text is in a data pack file. An int place of a text follows TXT-JSN-004. A value inside a text follows the rule of the text, for example a component of a `show_item` hover event and an inline dialog of a `show_dialog` click event.
+  - A JSON value that is not in a data pack file, for example in a resource pack, is outside this rule.
+  - A number tag of NBT or SNBT is not a JSON value. ARG-LOOT-008 and ARG-LOOT-DEV-001 state its conversion for a registry value. An item component value follows STK-SHP-002, and a text follows TXT-SAV-010.
 - **Value of the number:** the decode computes the value of the JSON number from its text:
   - A number written as an integer literal, with no fraction part and no exponent, has its exact value. Thus `9007199254740993` has the value 9007199254740993.
   - A number written with a fraction part or an exponent has the value of the nearest 64-bit float. Thus `1.00000000000000001` has the value 1, and `1e400` has the value +infinity.
@@ -178,7 +182,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment (
 | short | −32768 to 32767 |
 | int | −2147483648 to 2147483647 |
 | long | −9223372036854775808 to 9223372036854775807 |
+| colour | −2147483648 to 4294967295 |
 
+- A colour place is an int place for a colour. A value above 2147483647 gives the int with the same 32 bits. Thus `4294901760` gives −65536. This range applies to a JSON number and to a number tag.
 - A long place reads a number with a fraction part or an exponent through a 64-bit float. That float is exact only for an integer with a magnitude of at most 2^53.
 - **Behavior:**
   - A value that is an integer inside the range of the place decodes to that integer.
@@ -200,8 +206,14 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment (
 | bare context int provider | `2.0` | the constant 2 |
 | bare context int provider | `1.5` | fault of the load |
 | object form `constant` of an int provider | `{"type": "minecraft:constant", "value": 1.5}` | fault of the load |
+| `count` of an item predicate | `{"min": 1.5}` | fault of the load |
+| `amplifier` of an effect predicate | `1.5` | fault of the load |
+| profile `id` of an item component | `[1.5, 0, 0, 0]` | fault of the load |
+| colour | `4294901760` | −65536 |
+| colour | `4294967296`, `1.5` | fault of the load |
+| `shadow_color` of a text, for example in the `description` of an enchantment | `4294967295` | −1 (TXT-JSN-004) |
 
-Reason: a fraction or an overflow in an int place is a fault of the data pack. A silent change of the value hides that fault from the author of the pack. This project checks data at the load. REG-FLD-DEV-001 records the difference from the vanilla server. Provenance: `design`. Kind: semantic.
+Reason: a fraction or an overflow in an int place is a fault of the data pack. A silent change of the value hides that fault from the author of the pack. This project checks data at the load. The signed form and the unsigned form of a colour give the same 32 bits, so no information is lost there. A text has one reader for each source, also for a source outside a data pack. Thus a text keeps the rule of the game. REG-FLD-DEV-001 records the difference from the vanilla server. Provenance: `design`. Kind: semantic.
 
 ### REG-FLD-008: Numbers in a float place and values that are not numbers
 
@@ -271,9 +283,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Inputs:** an NBT tag at a place where a registry value takes a number, a boolean or a list of numbers. The tag comes from a saved file, from a packet or from SNBT.
 - **Behavior:**
   - A number place accepts each numeric tag: Byte, Short, Int, Long, Float and Double.
-  - An int place takes the integer part of a Float or a Double, toward zero. It limits the result to the range of an int. A NaN gives 0. A Long gives its low 32 bits.
+  - An int place takes the integer part of a Float or a Double, toward zero. A NaN gives 0. A number outside the range of the place after the cut fails the decode (ARG-LOOT-008 and ARG-LOOT-DEV-001).
   - A float place takes the f32 nearest to the number.
-  - A boolean place accepts each numeric tag. A zero is `false`, and each other number is `true`.
+  - A boolean place accepts each numeric tag. A zero is `false`, and each other number is `true`. REG-FLD-013 states the JSON form.
   - A list place accepts a List tag and each numeric array tag.
   - A String tag is not a number and is not a boolean.
   - When a place accepts a boolean or a string, a numeric tag is a boolean there.
@@ -283,11 +295,29 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 | Place | Tag | Result |
 |-------|-----|--------|
 | int field | Double `2.7`, Double `-1.5` | 2, −1 |
-| int field | Long `4294967297` | 1 |
+| int field | Long `4294967297` | the decode fails (ARG-LOOT-DEV-001) |
 | `normalize` of noise parameters (REG-FLD-316) | Byte `1`, Byte `0` | `true`, `false` |
 | `normalize` of noise parameters (REG-FLD-316) | String `true` | the decode fails |
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode each tag of the table with the decoders of the game. The decode runs through `tools/vanilla-oracle`. It has no run.
+
+### REG-FLD-013: Values in a boolean place
+
+- **Inputs:** a value at a place where a field takes a boolean, in a data pack file or in a registry value that arrives as a tag.
+- **Behavior:**
+  - In JSON, only `true` and `false` decode. A number, a string, an object and a list fail the decode. Thus `1`, `0`, `1.0` and `"true"` fail. REG-FLD-011 states the result of `null`.
+  - A value that fails in a required field, or in an optional field that is not **Lenient**, is a fault of the load (REG-ERR-001). A **Lenient** field takes its default (REG-FLD-003).
+  - A tag decodes as REG-FLD-012 and ARG-LOOT-008 item 6 state. Each number tag decodes, also a float tag and a double tag. A string, a list and a compound fail.
+  - An item component value follows STK-SHP-002, and a text follows TXT-JSN-002 and TXT-SAV-009. These rules give the same results.
+- **Examples:**
+
+| Input | Result |
+|-------|--------|
+| JSON `{"type": "minecraft:weather_check", "raining": 1}` | fault of the load |
+| JSON `{"type": "minecraft:enchantment_active_check", "active": 1}` | fault of the load |
+| tag `{type:"minecraft:weather_check",raining:2.5f}` | `raining` is true |
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode the three inputs of the table with the decoder of the game through `tools/vanilla-oracle`. TXT-JSN-002 and STK-SHP-002 record the same result for a text and for an item component.
 
 ### REG-FLD-009: Experiments
 
@@ -741,7 +771,8 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `effects` | `{}` | no |
 
 - **Write form notes:**
-  - The network form and the file form are the same. No field is left out on the wire.
+  - The network form and the file form have the same fields. The registry has no table "Not written on the wire" (REG-FLD-004).
+  - The two forms leave out the same defaults. Thus the network form of an entry with an empty `exclusive_set` or an empty `effects` does not have that key.
   - The fields of enchantment definition (REG-FLD-350) are written in this object. They have no wrapper key.
   - `description` is required. It holds a text component (REG-FLD-429). It is not a reference.
   - An explicit `exclusive_set` value `[]` equals the default, so it is not written. A tag value (`#name`) never equals the default, so it is always written.
@@ -1657,10 +1688,10 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - A reader accepts a block state (REG-FLD-303) object or a bare block id. A bare block id gives the default state of the block.
-  - The writer always writes a block state (REG-FLD-303) object.
+  - The writer writes the value as REG-FLD-303 states for a parent that accepts the two forms. It writes the default state as the bare block id, and each other state as the full object.
 - **Nested types:** block state (REG-FLD-303).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested_black_box_confirmed` (`crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/fixtures/particles_golden.txt`). Kind: semantic. Confidence: high.
 
 ### REG-FLD-258: particle options `item`
 
@@ -2006,7 +2037,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - These rules apply also to a block state in a structure template and in the data of an entity.
 - **Nested types:** none.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as REG-FLD-304.
+Provenance: `source_suggested`, and `source_suggested_black_box_confirmed` for the two write forms (`crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/fixtures/particles_golden.txt`). Kind: semantic. Confidence: medium. Experiment: as REG-FLD-304.
 
 ### REG-FLD-304: block state provider
 
@@ -2606,9 +2637,21 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 | `prevent_armor_change` | `{}` | none |
 | `trident_spin_attack_strength` | one enchantment value effect (REG-FLD-356) | none |
 
+- **Network tag types:** the network form is NBT. A value inside the effect map has these tag types:
+
+| Place | Tag |
+|-------|-----|
+| each number of a level-based value (REG-FLD-386), also a constant | Float |
+| a constant float provider and each bound of a uniform float provider: `speed` of `spawn_particles`, `base` of a velocity source, `volume` and `pitch` of `play_sound` | Float |
+| `offset` and `scale` of a position source, `movement_scale` of a velocity source, `scaling` and `speed` of an explosion particle entry | Float |
+| `offset` of `explode`, `direction` and `coordinate_scale` of `apply_impulse` | List of three Double tags |
+| `offset` of `replace_block`, `replace_disk` and `set_block_properties`, and `offset` of a world generation block predicate | Int Array of three ints |
+| `weight` of an explosion particle entry | Int |
+| a boolean | Byte |
+
 - **Nested types:** enchantment conditional effect (REG-FLD-352), enchantment targeted conditional effect (REG-FLD-353), enchantment equipment drops conditional effect (REG-FLD-354), enchantment attribute effect (REG-FLD-385), crossbow charging sounds (REG-FLD-355), enchantment value effect (REG-FLD-356), enchantment entity effect (REG-FLD-364), enchantment location-based effect (REG-FLD-365), enchantment damage immunity effect (REG-FLD-363), sound event (REG-FLD-302).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put `"zzz": 1` in a conditional effect, in its `effect` and in its `requirements`. Join, and record the registry data of the enchantment.
+Provenance: `source_suggested_black_box_confirmed` for the tag types (`docs/spec/fixtures/enchantment-network/registry_values.txt`: `dumpGolden -Pgolden=registry_values` with the input line `minecraft:enchantment minecraft:probe`). The fixture has no `offset` of `explode`, `replace_block` or `set_block_properties`, and no explosion particle entry. Those places and the other statements have `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put `"zzz": 1` in a conditional effect, in its `effect` and in its `requirements`. Join, and record the registry data of the enchantment.
 
 ### REG-FLD-352: enchantment conditional effect
 
@@ -2906,7 +2949,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   - `block_particles` is always a list of explosion block particle entry (REG-FLD-372) values. A list equals the default only when it has no items.
   - `radius` is a required level-based value (REG-FLD-386). `knockback_multiplier` is a level-based value (REG-FLD-386).
   - `block_interaction` is a required string: `none`, `block`, `mob`, `tnt` or `trigger`. BDR-EXL-001 of `block-drops.md` states their meaning.
-  - `offset` is a list of exactly three numbers `[x, y, z]`.
+  - `offset` is a list of exactly three numbers `[x, y, z]`. REG-FLD-351 states its network tag.
 - **Nested types:** explosion block particle entry (REG-FLD-372), particle options (REG-FLD-256), sound event (REG-FLD-302), level-based value (REG-FLD-386).
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
@@ -2948,7 +2991,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **References:** none.
 - **Fields left out on write:** none.
 - **Write form notes:**
-  - `direction` and `coordinate_scale` are required lists of exactly three numbers.
+  - `direction` and `coordinate_scale` are required lists of exactly three numbers. REG-FLD-351 states their network tag.
   - `magnitude` is a required level-based value (REG-FLD-386).
 - **Nested types:** level-based value (REG-FLD-386).
 
@@ -3000,7 +3043,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 
 - **Write form notes:**
   - `block_state` is required. Its inline value is a block state provider (REG-FLD-304). A key loads also on the client, because the server sends the registry (REG-NET-004).
-  - `offset` is a list of exactly three integers.
+  - `offset` is a list of exactly three integers. REG-FLD-351 states its network tag.
   - `predicate` holds a world generation block predicate (REG-FLD-317).
   - `predicate` and `trigger_game_event` are optional and have no default. Each is written only when it is present.
 - **Nested types:** block state provider (REG-FLD-304), world generation block predicate (REG-FLD-317).
@@ -3025,7 +3068,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 
 - **Write form notes:**
   - `block_state` is required. Its inline value is a block state provider (REG-FLD-304). A key loads also on the client, because the server sends the registry (REG-NET-004).
-  - `offset` is a list of exactly three integers.
+  - `offset` is a list of exactly three integers. REG-FLD-351 states its network tag.
   - `predicate` holds a world generation block predicate (REG-FLD-317).
   - `predicate` and `trigger_game_event` are optional and have no default. Each is written only when it is present.
   - `radius` and `height` are required level-based value (REG-FLD-386) values.
@@ -3060,7 +3103,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 | `offset` | `[0, 0, 0]` | no |
 
 - **Write form notes:**
-  - `offset` is a list of exactly three integers.
+  - `offset` is a list of exactly three integers. REG-FLD-351 states its network tag.
   - `trigger_game_event` is optional and has no default. It is written only when it is present.
   - `properties` is a required map from property name strings to value strings. It has the form of item component `block_state` (REG-FLD-581).
 - **Nested types:** item component `block_state` (REG-FLD-581).
@@ -8085,8 +8128,6 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - REG-FLD-129: the keys of `time_markers` use the key namespace `clock_time_marker`, which is not a registry. The keys are kept unchecked.
 - REG-FLD-253: a reader accepts an entry `{ "modifier": "override", "argument": <value> }` and gives the same value as the bare form. This is not tested.
 - REG-FLD-300: the default of `style` is the empty style. The analysis did not confirm that a loaded `{}` compares equal to the empty style.
-- REG-FLD-303: the full form of a block state uses `id` and `properties`, not `Name` and `Properties`. Clients and tools that expect `Name` fail.
-- REG-FLD-303: the full form writes every property in `properties`, and a parent that accepts both forms writes the default state in the short form.
 - REG-FLD-304: the load fails when an inline object is valid both as a typed provider and as a block state.
 - REG-FLD-304: the write writes a `simple` provider in the block state form, never with `type`.
 - REG-FLD-317: the world generation block predicate is a different type from the block predicate (REG-FLD-614). A type list that merges the two is wrong.
@@ -8116,7 +8157,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 **REG-FLD-DEV-001.**
 
 - **Rule**: REG-FLD-007.
-- **Reference**: the vanilla server accepts each JSON number in an int place. It removes the fraction toward zero with no error: `1.5` and `1.9` give 1, `-1.5` gives −1, and `3.9` passes the range 0 to 3 as 3. A value outside the int range keeps the low 32 bits of its integer part: `2147483648` gives −2147483648, `4294967297` gives 1, `9007199254740993` gives 1, and `1e30` gives 1073741824. `1e400` gives 0. A boolean fails, as in mcrs. The same applies to the bare number of a context int provider and to `value` of `constant`.
+- **Reference**: the vanilla server accepts each JSON number in an int place. It removes the fraction toward zero with no error: `1.5` and `1.9` give 1, `-1.5` gives −1, and `3.9` passes the range 0 to 3 as 3. A value outside the int range keeps the low 32 bits of its integer part: `2147483648` gives −2147483648, `4294967297` gives 1, `9007199254740993` gives 1, and `1e30` gives 1073741824. `1e400` gives 0. A boolean fails, as in mcrs. The same applies to the bare number of a context int provider, to `value` of `constant`, and to each other int place of REG-FLD-007, for example a profile `id`. A colour from `2147483648` to `4294967295` is not a difference.
 - **Visible to the client**: no. The author of a data pack sees the difference: a pack with such a number loads on the vanilla server and fails the load on mcrs.
 - **Test**: a differential test does not use a number with a fraction or outside the range in an int place.
 
