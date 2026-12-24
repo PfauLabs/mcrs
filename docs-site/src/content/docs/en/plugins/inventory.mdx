@@ -174,6 +174,32 @@ A server has no such single world. Its plugin `VanillaItemEntityPlugin` adds a d
 
 So the players, their slot policies, `RequestCheck` and `EntryPressed` live in the dimension world of each player. Register your plugin with `app.add_dimension_plugin(ArenaRulesPlugin)`. Every dimension world builds a clone of it after the dimension builders, so its `build` allocates a source and adds the observers in that world. The plugin must be `Clone`, as both plugins of the example are. With `add_plugins` it lands in the main app, where its observers never see a player. Trigger your own events, such as `EnterGame`, in the world of the player too. [Dimensions are separate worlds](/docs/en/plugins/dimensions/) explains `add_dimension_plugin`. No test of the repository runs these plugins in a server yet.
 
+## Show items on an entity
+
+`Equipment` of `mcrs_minecraft_entity_visual` holds the stacks that the other players see on an entity: both hands, the armour, the body and the saddle. Insert it on a mob, on a player or on an entity of your plugin, such as an armor stand:
+
+```rust
+use bevy_ecs::prelude::*;
+use mcrs_minecraft_entity_kind::kind::ArmorStand;
+use mcrs_minecraft_entity_visual::Equipment;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+
+fn dress(stands: Query<Entity, Added<ArmorStand>>, mut commands: Commands) {
+    for stand in &stands {
+        let helmet = ItemTemplate::new(Kind(Item::IronHelmet.id().number()), Count::ONE);
+        let mut equipment = Equipment::default();
+        equipment.set(EquipmentSlot::Head, Some(helmet));
+        commands.entity(stand).insert(equipment);
+    }
+}
+```
+
+The component is immutable. To change a slot, clone the value, call `set` and insert the result again. The server sends the change once to each viewer, with the changed slots only. A player who comes later gets the equipment with the spawn. To clear all slots, remove the component.
+
+A player with an inventory has the engine as the writer of the hands and the armour: each change of the inventory or of the selected slot replaces them. Your plugin can set only `Body` and `Saddle` there. The component changes no attributes and no damage. A dimension change creates a new player entity, so insert your value again there.
+
 ## Inventory on death
 
 `VanillaDeathDropsPlugin` reads `Died` and drops the main inventory, then the off hand and armour from feet to head. Stacks with a vanishing enchantment effect are deleted. `keep_inventory` or spectator mode preserves these slots. The plugin reads the dimension's current game rules; disable it to replace this policy.[^pr1084]

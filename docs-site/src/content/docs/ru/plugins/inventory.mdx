@@ -81,6 +81,32 @@ import Example from '~/components/Example.astro';
 
 Поэтому игроки, их политики слотов, `RequestCheck` и `EntryPressed` живут в мире измерения каждого игрока. Регистрируйте плагин через `app.add_dimension_plugin(ArenaRulesPlugin)`. Каждый мир измерения строит его клон после функций сборки измерения, так что `build` выделяет источник и добавляет наблюдателей в этом мире. Плагин должен реализовывать `Clone`, как оба плагина примера. Через `add_plugins` он попадет в главное приложение, где его наблюдатели никогда не увидят игрока. Свои события, например `EnterGame`, тоже вызывайте в мире игрока. Про `add_dimension_plugin` рассказывает страница [Измерения - отдельные миры](/docs/ru/plugins/dimensions/). Ни один тест репозитория пока не запускает эти плагины на сервере.
 
+## Как показать предметы на сущности
+
+`Equipment` из `mcrs_minecraft_entity_visual` хранит стеки, которые видят на сущности другие игроки: обе руки, броню, слот тела и седло. Добавьте его мобу, игроку или сущности своего плагина, например стойке для брони:
+
+```rust
+use bevy_ecs::prelude::*;
+use mcrs_minecraft_entity_kind::kind::ArmorStand;
+use mcrs_minecraft_entity_visual::Equipment;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+
+fn dress(stands: Query<Entity, Added<ArmorStand>>, mut commands: Commands) {
+    for stand in &stands {
+        let helmet = ItemTemplate::new(Kind(Item::IronHelmet.id().number()), Count::ONE);
+        let mut equipment = Equipment::default();
+        equipment.set(EquipmentSlot::Head, Some(helmet));
+        commands.entity(stand).insert(equipment);
+    }
+}
+```
+
+Компонент неизменяемый. Чтобы поменять слот, склонируйте значение, вызовите `set` и вставьте результат заново. Изменение уйдет каждому зрителю один раз, и только измененные слоты. Игрок, который подойдет позже, получит экипировку вместе с появлением сущности. Чтобы очистить все слоты, удалите компонент.
+
+У игрока с инвентарем руки и броню записывает движок: любое изменение инвентаря или выбранного слота их заменит. Плагину там остаются только `Body` и `Saddle`. На атрибуты и урон компонент не влияет. При смене измерения создается новая сущность игрока, поэтому свое значение нужно вставить еще раз.
+
 ## Инвентарь при смерти
 
 `VanillaDeathDropsPlugin` читает `Died` и выбрасывает основной инвентарь, затем вторую руку и броню от ботинок до шлема. Стеки с эффектом зачарования исчезновения удаляются. `keep_inventory` или режим наблюдателя сохраняет эти слоты. Плагин читает текущие игровые правила измерения; для своих правил отключите его.[^pr1084]
