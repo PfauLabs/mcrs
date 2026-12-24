@@ -130,6 +130,7 @@ mcrs has its own client, written in Rust on Bevy and wgpu. You can explore world
 | Creative inventory | <Status issue={131} />. E opens the creative screen in creative mode. It has tabs, a scrollable item grid, text and tag search, the hotbar row, a survival inventory tab with the player figure and a destroy slot. Clicks take, place, clone, destroy and drop stacks |
 | Game mode switcher | F3+F4 shows the four game modes with their item icons |
 | Hotbar | Works. The mouse wheel and the keys 1 to 9 select a slot, and spectator mode shows no hotbar |
+| Dynamic item icons | Clock and compass icons refresh in place in hotbar, container and creative slots (<Status issue={1036} />) |
 | Health and food HUD | The native client draws hearts and a food bar in survival and adventure modes. The hearts follow health and maximum health received from the server |
 | Death screen | The native client shows the server's death message and buttons to request respawn or leave for the title screen. Both buttons wait 20 ticks before they become active |
 | Pause menu and option screens | Works in the native client. Escape opens the pause menu. The video settings change the render distance, the frame limit, vsync and fullscreen while the client runs, and the client keeps the options in `options.json` in the game directory |
@@ -162,7 +163,7 @@ mcrs has its own client, written in Rust on Bevy and wgpu. You can explore world
 | Combat | The client ignores velocity packets for its own player, so received knockback is missing, as is camera tilt on a hit. Attack sounds remain follow-up work on the server[^1106] |
 | Creative inventory details | Saved hotbars have no content (<Status issue={1032} />) |
 | Creative session settings | The client assumes only the `minecraft:vanilla` feature flag (<Status issue={1031} />). The operator tab option has no button in Controls (<Status issue={1033} />); [Client variables](/docs/en/client/env-vars/) describes the file setting |
-| Item icons | Special models such as chests and shields draw no icon. Dynamic icons such as clocks and compasses do not refresh while their slot stays unchanged (<Status issue={1036} />) |
+| Item icons | Special models such as chests and shields draw no icon |
 | Item tooltips | Enchantment lines are missing (<Status issue={1021} />), and the advanced component count can be low (<Status issue={1023} />). Disabled-item warnings and map summaries are not filled in yet, and creative stew tooltips do not list effects |
 | A web build | <Status issue={344} />. Chrome draws the world over WebGPU and over WebGL2. On WebGL2 the browser draws no mobs, and the CPU and GPU times of the web build are not measured yet |
 

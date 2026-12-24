@@ -17,7 +17,7 @@ pub use asset_source::asset_source;
 pub use collision_tables::ClientPhysicsTables;
 pub use custom_payload::{CustomPayload, CustomPayloadAppExt, CustomPayloadChannel};
 pub use game_packets::GAME_CLIENTBOUND;
-pub use joined_game::{CurrentDimension, JoinSettings, JoinedGame, JoinedGamePlugin};
+pub use joined_game::{CurrentDimension, JoinSettings, JoinedGame, JoinedGamePlugin, WorldSpawn};
 pub use player::{LocalPlayer, LocalPlayerSpawned, PlayerSpawn, look_direction};
 pub use player_view::{
     ChunkCacheCenter, ChunkCacheRadius, PendingTeleports, PlayerViewPlugin, RequestedViewDistance,

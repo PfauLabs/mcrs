@@ -5798,11 +5798,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_slots::in_slot::InSlot::index",
-      "fingerprint": "7d2403cdc428bc0c"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_slots::slots::Slots::is_empty",
       "fingerprint": "428e5e10e0b22f69"
     },
@@ -6063,11 +6058,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_item_icon::item_icon::ItemIcon::is_dynamic",
-      "fingerprint": "94660d1e345f7403"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_item_model::item_model_bake::ItemModels::get",
       "fingerprint": "efe435481d8a8462"
     },
@@ -6250,11 +6240,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_loot_condition_bake::condition_baker::ConditionBaker::validate",
       "fingerprint": "a3891c7a10738796"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_menu_geometry::menu_geometry::MenuGeometry::entry",
-      "fingerprint": "7c5b04678c60083e"
     },
     {
       "rule": "unwired-code",

@@ -27,7 +27,7 @@ use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong};
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::player::*;
-use mcrs_minecraft_protocol_field::{ByteAngle, CommandSuggestion, Hand, LpVec3};
+use mcrs_minecraft_protocol_field::{ByteAngle, CommandSuggestion, GlobalPos, Hand, LpVec3};
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{Sound, SoundCategory};
@@ -631,6 +631,13 @@ pub struct ClientboundSectionBlocksUpdate<'a> {
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ClientboundSetCursorItem {
     pub contents: WireStack,
+}
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ClientboundSetDefaultSpawnPosition {
+    pub pos: GlobalPos,
+    pub yaw: f32,
+    pub pitch: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]

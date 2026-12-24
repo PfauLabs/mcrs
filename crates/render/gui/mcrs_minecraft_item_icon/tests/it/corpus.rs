@@ -49,7 +49,7 @@ pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
     built.search_stacks
 });
 
-pub const GUI: ItemModelContext = ItemModelContext::new(DisplayContext::Gui);
+pub const GUI: ItemModelContext<'static> = ItemModelContext::new(DisplayContext::Gui);
 
 pub fn stack(path: &str, count: u8) -> ItemStack {
     let name = format!("minecraft:{path}");

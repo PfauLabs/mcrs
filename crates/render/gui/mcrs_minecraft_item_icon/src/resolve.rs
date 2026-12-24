@@ -40,7 +40,7 @@ fn item_model<'a>(view: &'a StackWithTable<'_, ItemTable>) -> Option<ResourceLoc
 pub fn resolve(
     view: StackWithTable<'_, ItemTable>,
     sources: &IconSources<'_>,
-    context: &ItemModelContext,
+    context: &ItemModelContext<'_>,
 ) -> ItemIcon {
     let models = sources.models;
     let root = item_model(&view)

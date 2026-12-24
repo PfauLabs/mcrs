@@ -3,8 +3,8 @@ use mcrs_minecraft_registries::Registries;
 use crate::case_links::CaseLinks;
 use crate::component_case::{ComponentCase, Link};
 use crate::item_model_asset::{
-    Case, ComponentKind, ComponentMatches, ConditionProperty, RangeProperty, SelectSwitch,
-    TintSource,
+    Case, CompassTarget, ComponentKind, ComponentMatches, ConditionProperty, RangeProperty,
+    SelectSwitch, TimeSource, TintSource,
 };
 use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -22,11 +22,14 @@ use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
 
 use crate::custom_model_data::CustomModelData;
-use crate::item_model_context::ItemModelContext;
+use crate::item_model_context::{
+    CompassTargetPos, HolderContext, ItemModelContext, TickingState, mod_pos,
+};
 use crate::model_stack_ext::ModelStackExt;
 use crate::potion_contents::PotionContents;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::colormap::{Colormap, ColormapKind};
 
 fn opaque(color: i32) -> u32 {
@@ -38,7 +41,7 @@ pub struct Evaluator<'a> {
     pub registries: Option<&'a Registries>,
     pub links: Option<&'a CaseLinks>,
     pub grass_colormap: Option<&'a Colormap>,
-    pub context: ItemModelContext,
+    pub context: ItemModelContext<'a>,
 }
 
 fn scaled(normalize: bool, value: f32, max: f32) -> f32 {
@@ -185,6 +188,34 @@ impl Evaluator<'_> {
         Some(colors(record.field(1).ok()?))
     }
 
+    fn lodestone_target(&self) -> Option<CompassTargetPos<'_>> {
+        let value = Values::value(
+            &self.stack,
+            ComponentType(DataComponentType::LodestoneTracker.id().number()),
+        )?;
+        let ValueView::Record(record) = ValueView::of(value).ok()? else {
+            return None;
+        };
+        let target = ValueView::optional(record.field(0).ok()?).ok()??;
+        let ValueView::Record(global_pos) = ValueView::of(target).ok()? else {
+            return None;
+        };
+        let ValueView::Leaf(Leaf::Name(dimension)) =
+            ValueView::of(global_pos.field(0).ok()?).ok()?
+        else {
+            return None;
+        };
+        let ValueView::Leaf(Leaf::Position { x, y, z }) =
+            ValueView::of(global_pos.field(1).ok()?).ok()?
+        else {
+            return None;
+        };
+        Some(CompassTargetPos {
+            dimension: ResourceLocation::read(dimension).ok()?,
+            pos: [x, y, z],
+        })
+    }
+
     #[must_use]
     pub fn condition(&self, property: &ConditionProperty) -> bool {
         match property {
@@ -257,10 +288,15 @@ impl Evaluator<'_> {
                         .any(|when| self.case_matches(when, component, wire))
                 })
             }
+            SelectSwitch::ContextDimension { cases } => {
+                let dimension = self.context.dimension?;
+                cases
+                    .iter()
+                    .position(|case| case.when.iter().any(|key| key.location() == dimension))
+            }
             SelectSwitch::MainHand { .. }
             | SelectSwitch::LocalTime { .. }
-            | SelectSwitch::ContextEntityType { .. }
-            | SelectSwitch::ContextDimension { .. } => None,
+            | SelectSwitch::ContextEntityType { .. } => None,
         }
     }
 
@@ -302,12 +338,39 @@ impl Evaluator<'_> {
                 data.and_then(|data| data.float(*index)).unwrap_or(0.0)
             }
             RangeProperty::BundleFullness => self.stack.bundle_weight(),
+            RangeProperty::Time { wobble, source } => {
+                let Some(holder) = self.context.holder else {
+                    return 0.0;
+                };
+                match (*source, *wobble) {
+                    (TimeSource::Daytime, true) => holder.wobbled_daytime,
+                    (TimeSource::Daytime, false) => holder.sun_angle_turns,
+                    (TimeSource::MoonPhase, true) => holder.wobbled_moon_phase,
+                    (TimeSource::MoonPhase, false) => holder.moon_phase_turns,
+                    (TimeSource::Random, true) => holder.wobbled_time_random,
+                    (TimeSource::Random, false) => holder.time_random,
+                }
+            }
+            RangeProperty::Compass { wobble, target } => {
+                let Some(holder) = self.context.holder else {
+                    return 0.0;
+                };
+                let target_pos = match target {
+                    CompassTarget::Spawn => holder.spawn,
+                    CompassTarget::Recovery => holder.recovery,
+                    CompassTarget::Lodestone => self.lodestone_target(),
+                    CompassTarget::None => None,
+                };
+                let wobble = if *wobble { Wobble::On } else { Wobble::Off };
+                match target_pos.filter(|pos| target_valid(self.context.dimension, &holder, *pos)) {
+                    Some(pos) => valid_compass_angle(&holder, pos, wobble),
+                    None => invalid_compass_angle(&holder, wobble),
+                }
+            }
             RangeProperty::Cooldown
             | RangeProperty::CrossbowPull
             | RangeProperty::UseDuration { .. }
-            | RangeProperty::UseCycle { .. }
-            | RangeProperty::Time { .. }
-            | RangeProperty::Compass { .. } => 0.0,
+            | RangeProperty::UseCycle { .. } => 0.0,
         }
     }
 
@@ -340,6 +403,60 @@ impl Evaluator<'_> {
             TintSource::Team { default } => opaque(default.0),
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wobble {
+    On,
+    Off,
+}
+
+fn target_valid(
+    dimension: Option<ResourceLocation<'_>>,
+    holder: &HolderContext<'_>,
+    target: CompassTargetPos<'_>,
+) -> bool {
+    if Some(target.dimension) != dimension {
+        return false;
+    }
+    let [bx, by, bz] = target.pos;
+    let dx = f64::from(bx) + 0.5 - holder.position.x;
+    let dy = f64::from(by) + 0.5 - holder.position.y;
+    let dz = f64::from(bz) + 0.5 - holder.position.z;
+    dx * dx + dy * dy + dz * dz >= f64::from(1.0e-5_f32)
+}
+
+fn valid_compass_angle(
+    holder: &HolderContext<'_>,
+    target: CompassTargetPos<'_>,
+    wobble: Wobble,
+) -> f32 {
+    let [bx, _, bz] = target.pos;
+    let az = (f64::atan2(
+        f64::from(bz) + 0.5 - holder.position.z,
+        f64::from(bx) + 0.5 - holder.position.x,
+    ) / f64::from(core::f32::consts::TAU)) as f32;
+    let yaw_turns = mod_pos(holder.yaw_deg / 360.0, 1.0);
+    let raw = if holder.ticking == TickingState::Running {
+        let aim = match wobble {
+            Wobble::On => holder.wobbled_aim,
+            Wobble::Off => 0.5 - (yaw_turns - 0.25),
+        };
+        az + aim
+    } else {
+        0.5 - (yaw_turns - 0.25 - az)
+    };
+    mod_pos(raw, 1.0)
+}
+
+fn invalid_compass_angle(holder: &HolderContext<'_>, wobble: Wobble) -> f32 {
+    let base = match wobble {
+        Wobble::On => holder.wobbled_spin,
+        Wobble::Off => holder.compass_random,
+    };
+    let hash = holder.seed.wrapping_mul(1_327_217_883);
+    let offset = (hash as f32) / 2_147_483_648.0;
+    mod_pos(base + offset, 1.0)
 }
 
 #[must_use]

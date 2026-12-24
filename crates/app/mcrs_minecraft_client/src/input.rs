@@ -8,6 +8,7 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 
 use mcrs_minecraft_client_camera::CursorFocus;
+use mcrs_minecraft_client_local_player::local_player_plugin::AcceptTeleports;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::LocalPlayer;
@@ -20,6 +21,7 @@ use mcrs_minecraft_gui_container::item_key_codes;
 use mcrs_minecraft_gui_in_world::PausePlugin;
 use mcrs_minecraft_gui_scene::{DEBUG_MODIFIER, DebugChordKeys};
 use mcrs_minecraft_gui_screen::ScreenStack;
+use mcrs_minecraft_gui_slots::DynamicIconSystems;
 
 const FLY_SPEED_PER_NOTCH: f32 = 0.005;
 const FLY_SPEED_MIN: f32 = 0.0;
@@ -61,7 +63,15 @@ impl Plugin for ClientInputPlugin {
                         .run_if(wheel_has_notches),
                 ),
             )
-            .add_systems(Update, (apply_mouse_look, grab_cursor_on_click).chain());
+            .configure_sets(Update, AcceptTeleports.before(DynamicIconSystems))
+            .add_systems(
+                Update,
+                (
+                    apply_mouse_look.before(DynamicIconSystems),
+                    grab_cursor_on_click,
+                )
+                    .chain(),
+            );
         #[cfg(not(target_family = "wasm"))]
         app.add_systems(
             Update,

@@ -2,11 +2,13 @@
 
 An item model file of the client resource pack tells how the client draws a stack. A condition
 model in that file selects one of two item models with a test on the stack. A select model in that
-file selects one of many item models with a value of the stack. This document states two items.
-The first is the test `minecraft:component` of a condition model. It tests the data components of
-the stack with one data component predicate. The second is the select property
-`minecraft:component` of a select model. It compares one data component of the stack with the case
-values of the model.
+file selects one of many item models with a value of the stack or of the context. A range dispatch
+model selects an item model from a numeric value and sorted thresholds. This document states:
+
+- the condition properties `minecraft:component` and `minecraft:has_component`;
+- the select properties `minecraft:component` and `minecraft:context_dimension`;
+- the range dispatch model and its properties `minecraft:time` and `minecraft:compass`;
+- how GUI slots refresh dynamic item models when game state changes.
 
 ## 0. Conventions
 
@@ -46,6 +48,35 @@ values of the model.
   `value` of a component condition or in a case value of a component select.
 - **Missing item model**: the item model that the client draws for an identifier with no
   loaded item model file. It draws the missing model (BMR-MODEL-007).
+- **Range dispatch model**: an item model of the type `minecraft:range_dispatch`. It has the field
+  `property`, the fields of that property, the optional field `scale`, the field `entries` and the
+  optional field `fallback`.
+- **Range entry**: one object in `entries` of a range dispatch model. It has the fields `threshold`
+  and `model`.
+- **Holder**: the entity that holds or displays a stack during one draw, or none. A holder has a
+  world, a 3D position in doubles, a display yaw in degrees and an entity kind.
+- **Display yaw**: the horizontal angle of a holder in degrees, with the yaw convention of
+  `client-entities.md`, section 0.1 (`0` faces +Z, `90` faces −X). It is head yaw for the local
+  player, body yaw for each other living entity, and entity yaw for a generic non-living entity.
+- **Global position**: a pair of a dimension identifier and a block position (`item-stack.md`,
+  STK-SHP-039).
+- **World spawn**: the default spawn global position of the client world. The packet
+  `set_default_spawn_position` (packet id `100`, `dimension-change.md`, DIM-CHG-010) sets it.
+- **Last death position**: the optional global position of the last death of the local player. The
+  packets `login` (packet id `51`) and `respawn` (packet id `85`) carry it.
+- **Game time**, **runs normally**: as `client-weather-time.md`, section 0.1 and CWT-TIM-004,
+  define them.
+- **Local player**, **living entity**, **frame**, **tick**: as `client-entities.md`, section 0.1,
+  define them.
+- **Hotbar**, **off-hand slot**: as `client-hotbar.md`, section 0.1, define them.
+- **Menu screen**, **slot**, **cursor stack**: as `client-container-screen.md`, section 0.1,
+  define them.
+- **Draw seed**: a signed 32-bit integer that the caller passes to one draw of an item model.
+- **Needle filter**: a stateful spring filter with angle `r`, rate `v`, last tick `t_last`, and
+  decay factor `d` (IMD-TIME-003).
+- **Float**: an IEEE 754 binary32 number. **Double**: an IEEE 754 binary64 number.
+- **`mod_pos(a, m)`**: `((a mod m) + m) mod m` in float arithmetic. Here `a mod m` is the float
+  remainder of `a` by `m` with the sign of `a`.
 
 ### 0.2 Provenance and kind
 
@@ -67,20 +98,66 @@ section "Semantics, not accidents".
   loads, it gives the case values that each world keeps and the case that each stack selects in
   each world.
 
+- The client jar: `assets/minecraft/items/clock.json`, `assets/minecraft/items/compass.json` and
+  `assets/minecraft/items/recovery_compass.json`. Also all 1686 files under
+  `assets/minecraft/items/`, the clock and compass textures under
+  `assets/minecraft/textures/item/`, `data/minecraft/timeline/day.json`,
+  `data/minecraft/timeline/moon.json`, and `data/minecraft/dimension_type/*.json`.
+
+- `assets/mcrs/reports/packets.json`: the protocol ids `51` (`login`), `85` (`respawn`) and
+  `100` (`set_default_spawn_position`).
+
 ### 0.4 ID prefixes
 
 | Prefix | Subject |
 |--------|---------|
 | `IMD-COND` | the component condition |
 | `IMD-SEL` | the component select |
+| `IMD-RNG` | the range dispatch model |
+| `IMD-TIME` | the `minecraft:time` range property and the needle filter |
+| `IMD-CMP` | the `minecraft:compass` range property |
+| `IMD-CTX` | context properties and dynamic GUI slot evaluation |
 | `IMD-TEST` | experiments |
 | `IMD-DEV` | intentional deviations |
 
 ### 0.5 Scope
 
-This document covers the component condition and the component select. The other item model
-types, the tint sources and the draw of an item model are not in its scope. The other properties
-of a condition model and of a select model are also not in its scope.
+In scope:
+
+- the condition properties `minecraft:component` and `minecraft:has_component`;
+- the select properties `minecraft:component` and `minecraft:context_dimension`;
+- the range dispatch model (`minecraft:range_dispatch`);
+- the range properties `minecraft:time` and `minecraft:compass`;
+- dynamic evaluation of item models in hotbar slots, menu screen slots and cursor stacks.
+
+Out of scope: the other item model types, the tint sources, and the geometry draw of an item
+model. The other properties of condition, select and range dispatch models are also out of scope.
+
+The table below lists every property in the 1686 item model files under `assets/minecraft/items/`
+of the client jar. Inspection of the client jar confirms this list:
+
+| Model type | Property | Vanilla items | State read |
+|------------|----------|---------------|------------|
+| `minecraft:condition` | `minecraft:broken` | `elytra` (1) | stack durability |
+| `minecraft:condition` | `minecraft:bundle/has_selected_item` | bundles (17) | stack bundle selection |
+| `minecraft:condition` | `minecraft:fishing_rod/cast` | `fishing_rod` (1) | holder active bobber |
+| `minecraft:condition` | `minecraft:has_component` | `compass`, `wolf_armor` (2) | stack components |
+| `minecraft:condition` | `minecraft:using_item` | `bow`, `crossbow`, `goat_horn`, `shield`, `trident` (5) | holder active use stack |
+| `minecraft:range_dispatch` | `minecraft:compass` | `compass`, `recovery_compass` (2) | world spawn, dimension, game time, tick run state, holder position and yaw, death position, stack tracker, draw seed |
+| `minecraft:range_dispatch` | `minecraft:crossbow/pull` | `crossbow` (1) | holder active use ticks, stack charge |
+| `minecraft:range_dispatch` | `minecraft:time` | `clock` (1) | world `visual/sun_angle` (or `visual/moon_phase`), game time, holder position |
+| `minecraft:range_dispatch` | `minecraft:use_cycle` | `brush` (1) | holder active use ticks |
+| `minecraft:range_dispatch` | `minecraft:use_duration` | `bow` (1) | holder active use ticks |
+| `minecraft:select` | `minecraft:block_state` | 12 block items | stack `minecraft:block_state` |
+| `minecraft:select` | `minecraft:charge_type` | `crossbow` (1) | stack `minecraft:charged_projectiles` |
+| `minecraft:select` | `minecraft:context_dimension` | `clock` (1) | world dimension id |
+| `minecraft:select` | `minecraft:display_context` | 26 items (bundles, spears, spyglass, trident) | draw display context |
+| `minecraft:select` | `minecraft:local_time` | `chest`, `trapped_chest` (2) | local calendar date |
+| `minecraft:select` | `minecraft:trim_material` | 29 armour items | stack `minecraft:trim` |
+
+The range properties `minecraft:bundle/fullness`, `minecraft:cooldown`, `minecraft:count`,
+`minecraft:custom_model_data` and `minecraft:damage` exist in the client registry. Zero vanilla
+item model files use them.
 
 ---
 
@@ -283,7 +360,7 @@ Provenance: `source_suggested_black_box_confirmed` for items 1 to 5 (the artefac
 IMD-TEST-002: the files `ench_unknown_first`, `ench_unknown_only`, `ench_list_when`,
 `ench_mixed_map`, `resistant_tag`, `resistant_tag_unknown` and `resistant_tag_list_when`, in the
 runs `A`, `B` and `A_again`). The oracle fakes the world, and no client ran. `source_suggested` for
-item 6, and for the join of a world in a vanilla client (section 6). Kind: semantic. Confidence:
+item 6, and for the join of a world in a vanilla client (section 10). Kind: semantic. Confidence:
 medium.
 
 ### IMD-SEL-005: Entries of a static registry and tags
@@ -379,7 +456,376 @@ semantic. Confidence: medium.
 
 ---
 
-## 3. Experiments
+## 3. The range dispatch model
+
+A range dispatch model reads one float from its property and multiplies that float by `scale`. It
+then selects the entry with the highest threshold that does not exceed that product.
+
+### IMD-RNG-001: Fields and load
+
+- **Inputs:** a range dispatch model in an item model file.
+- **Behavior:**
+  1. The field `property` is the identifier of a range property. A name without a namespace has the
+     namespace `minecraft` (REG-ID-001). The property fields sit in the same JSON object.
+  2. The field `scale` is an optional float. Its default value is `1.0`.
+  3. The field `entries` is a JSON list of range entries. The list can be empty.
+  4. Each range entry has the required fields `threshold` (a float) and `model` (an item model).
+  5. The field `fallback` is an optional item model. When `fallback` is absent, the fallback model
+     is the missing item model.
+  6. At load time, the client sorts `entries` in order of `threshold` from low to high, with
+     double comparison.
+  7. Each of these is a content error of the whole item model file:
+     - an absent `property` or `entries` field;
+     - an unknown `property` identifier, or invalid property fields;
+     - a range entry with an absent or non-numeric `threshold` or an invalid `model`;
+     - a non-numeric `scale`.
+- **Postconditions:** the client does not load an item model file with a content error. An item
+  whose item model identifier names that file draws the missing item model.
+
+Provenance: `black_box_confirmed` for `property`, `scale` and `entries` of
+`assets/minecraft/items/clock.json`, `compass.json` and `recovery_compass.json` (client jar).
+`source_suggested` for default `scale`, optional `fallback`, empty `entries`, sort order and
+content errors (section 10, U2). Kind: semantic. Confidence: medium.
+
+### IMD-RNG-002: Threshold selection
+
+- **Inputs:** a loaded range dispatch model, a stack that is not the empty stack, an optional
+  world, an optional holder, and a draw seed.
+- **Behavior:**
+  1. Evaluate the property to obtain a float `p`.
+  2. Compute `s = p · scale` in float arithmetic.
+  3. If `s` is `NaN`, draw `fallback`.
+  4. Else find the last range entry in sorted order whose `threshold <= s`.
+  5. If such an entry exists, draw its `model`.
+  6. Else draw `fallback`.
+- **Edge cases:**
+  - When `entries` has 16 or more entries and two entries share the exact same `threshold`, which
+    duplicate entry wins is unspecified. Vanilla item model files have distinct thresholds.
+  - When `entries` is empty, step 6 always draws `fallback`.
+
+Provenance: `source_suggested` (section 10, U2). Kind: semantic; unspecified for duplicate
+thresholds among 16 or more entries. Confidence: medium.
+
+---
+
+## 4. The `minecraft:time` range property
+
+### IMD-TIME-001: Fields and content errors
+
+- **Inputs:** a `minecraft:time` range property in an item model file.
+- **Behavior:**
+  1. The field `source` is a required string. Its valid values are `"daytime"`, `"moon_phase"` and
+     `"random"`.
+  2. The field `wobble` is an optional boolean. Its default value is `true`.
+  3. An absent `source`, another value of `source`, or a non-boolean `wobble` is a content error of
+     the whole item model file.
+- **Postconditions:** the load rejects an item model file with a content error (IMD-RNG-001).
+
+Provenance: `black_box_confirmed` for `"daytime"`, `"random"` and omitted `wobble`
+(`assets/minecraft/items/clock.json`, client jar). `source_suggested` for `"moon_phase"`, default
+`wobble`, and content errors (section 10, U2). Kind: semantic. Confidence: medium.
+
+### IMD-TIME-002: Target value for each source
+
+- **Inputs:** a `minecraft:time` property, a stack, an optional world, and an optional holder.
+- **Behavior:**
+  1. If the holder is absent, return `0.0` at once. Do not update the needle filter.
+  2. If the world is absent, use the world of the holder when it is a client world. Else return
+     `0.0` at once and do not update the needle filter.
+  3. Compute the float target `u` from `source`:
+     - `"daytime"`: read `minecraft:visual/sun_angle` of the world at the holder position for the
+       current tick, with no partial-tick interpolation. Its default is `0.0`
+       (`environment-attributes.md`, ENVA-TYPE-006). Divide that angle by `360.0` in float
+       arithmetic.
+     - `"moon_phase"`: read `minecraft:visual/moon_phase` of the world at the holder position for
+       the current tick. Map the phase to an integer index in `0..7`, convert that index to float,
+       and divide by `8.0`:
+
+| Phase | Index | Target `u` |
+|-------|-------|------------|
+| `full_moon` | `0` | `0.0` |
+| `waning_gibbous` | `1` | `0.125` |
+| `third_quarter` | `2` | `0.25` |
+| `waning_crescent` | `3` | `0.375` |
+| `new_moon` | `4` | `0.5` |
+| `waxing_crescent` | `5` | `0.625` |
+| `first_quarter` | `6` | `0.75` |
+| `waxing_gibbous` | `7` | `0.875` |
+
+     - `"random"`: draw a uniform random float in `[0.0, 1.0)`.
+  4. Pass `u`, the current `game_time` of the world, `wobble`, and decay factor `d = 0.9` to the
+     needle filter of this property instance (IMD-TIME-003). Return the filter output.
+- **Postconditions:**
+  - `minecraft:time` with `"daytime"` does not inspect dimension type flags (such as
+    `has_fixed_time` or `default_clock`) to trigger a random spin.
+  - In `assets/minecraft/items/clock.json`, a `minecraft:select` model on
+    `minecraft:context_dimension` (IMD-CTX-001) selects `"daytime"` in `minecraft:overworld`. Its
+    `fallback` selects `"random"` in `minecraft:the_nether`, `minecraft:the_end`, custom
+    dimensions, and with no world.
+  - Both branches of `clock.json` use `scale: 64.0` and 65 entries. Threshold `0.0` and `63.5` map
+    to `minecraft:item/clock_00`. Threshold `k − 0.5` maps to `minecraft:item/clock_<k>` for `k`
+    from `1` to `63`.
+  - In `data/minecraft/timeline/day.json`, the `minecraft:overworld` clock has period `24000` and
+    tracks `minecraft:visual/sun_angle` with keyframes `(6000, 360.0)` and `(6000, 0.0)` and
+    cubic-bezier ease `[0.362, 0.241, 0.638, 0.759]`. Tick `6000` (noon) gives `0.0` degrees
+    (`u = 0.0`, `clock_00`, sun at top). Tick `18000` (midnight) gives `180.0` degrees (`u = 0.5`,
+    `clock_32`, moon at top).
+  - In `data/minecraft/timeline/moon.json`, the `minecraft:overworld` clock has period `192000` and
+    steps `minecraft:visual/moon_phase` through indices `0` to `7` every `24000` ticks.
+  - The draw seed has no effect on `minecraft:time`.
+
+Provenance: `black_box_confirmed` for `assets/minecraft/items/clock.json`, textures `clock_00` and
+`clock_32`, `data/minecraft/timeline/day.json` and `data/minecraft/timeline/moon.json` (client
+jar). `source_suggested` for the runtime formulas, phase table, and absent-holder return `0.0`
+(section 10, U2). Kind: semantic. Confidence: medium.
+
+### IMD-TIME-003: The needle filter and `wobble`
+
+- **Inputs:** a needle filter `(r, v, t_last)` with decay factor `d`, flag `wobble`, current
+  `game_time` (signed 64-bit integer), and float target `u`.
+- **Initial state:** when an item model loads, each needle filter starts with `r = 0.0`, `v = 0.0`
+  and `t_last = 0`.
+- **State scope:** one needle filter belongs to the loaded property instance of one range dispatch
+  node. All draws that evaluate that node share that filter. It is not per stack and not per slot.
+- **Behavior:**
+  1. When `wobble` is `true`:
+     - If `t_last != game_time`, set `t_last = game_time` and compute in float arithmetic:
+       - `delta = mod_pos(u − r + 0.5, 1.0) − 0.5`
+       - `v = (v + delta · 0.1) · d`
+       - `r = mod_pos(r + v, 1.0)`
+     - If `t_last == game_time`, keep `r` and `v` unchanged.
+     - Return `r`.
+  2. When `wobble` is `false`:
+     - On every draw, with no `game_time` check and no `mod_pos` wrap, set `r = u`.
+     - Return `r`.
+- **Edge cases:**
+  - Because `t_last` starts at `0`, a filter with `wobble` equal to `true` holds `r = 0.0` while
+    `game_time` equals `0`.
+  - When `game_time` stops (singleplayer pause or frozen tick rate, CWT-TIM-004), `wobble: true`
+    holds its last `r` after the first draw of that tick. With `wobble: false`, every draw updates
+    `r`.
+  - Because step 1 tests `t_last != game_time`, a `set_time` jump to another `game_time` (forward
+    or backward) triggers one filter step on the next draw.
+
+Provenance: `source_suggested` (section 10, U2). Kind: semantic. Confidence: medium.
+
+---
+
+## 5. The `minecraft:compass` range property
+
+### IMD-CMP-001: Fields and content errors
+
+- **Inputs:** a `minecraft:compass` range property in an item model file.
+- **Behavior:**
+  1. The field `target` is a required string. Its valid values are `"spawn"`, `"lodestone"`,
+     `"recovery"` and `"none"`.
+  2. The field `wobble` is an optional boolean. Its default value is `true`.
+  3. An absent `target`, another value of `target`, or a non-boolean `wobble` is a content error of
+     the whole item model file.
+- **Postconditions:** the load rejects an item model file with a content error (IMD-RNG-001).
+
+Provenance: `black_box_confirmed` for `"lodestone"`, `"spawn"`, `"recovery"` and omitted `wobble`
+(`assets/minecraft/items/compass.json` and `recovery_compass.json`, client jar). `source_suggested`
+for `"none"`, default `wobble`, and content errors (section 10, U3). Kind: semantic. Confidence:
+medium.
+
+### IMD-CMP-002: Target resolution
+
+- **Inputs:** a `minecraft:compass` property, a stack, an optional world, and an optional holder.
+- **Behavior:**
+  1. If the holder is absent, return `0.0` at once. Do not update either needle filter.
+  2. If the world is absent, use the world of the holder when it is a client world. Else return
+     `0.0` at once and do not update either needle filter.
+  3. Resolve an optional target global position `(target_dim, (bx, by, bz))` from `target`:
+     - `"spawn"`: the world spawn global position of the client world. A new client world starts
+       with `(current_dimension, (8, 64, 8))` until `set_default_spawn_position` (packet id `100`,
+       `dimension-change.md`, DIM-CHG-010) replaces it. If a received spawn position lies outside
+       the world border, the client clamps it to the border centre. The clamped `pos` uses the
+       `MOTION_BLOCKING` heightmap (`heightmap.md`, HM-001) at `(floor(center_x), floor(center_z))`.
+     - `"lodestone"`: the field `target` of the effective `minecraft:lodestone_tracker` component
+       of the stack (`item-stack.md`, STK-SHP-039: optional global position `target`, and boolean
+       `tracked` with default `true`). When the component or its `target` field is absent, there is
+       no target. The field `tracked` has no effect on client compass evaluation.
+     - `"recovery"`: when the holder is a player entity, the last death position of that player
+       (from `login` id `51` or `respawn` id `85`). When the holder is not a player or has no last
+       death position, there is no target.
+     - `"none"`: always no target.
+  4. Test the resolved target with IMD-CMP-003. When it is valid, return IMD-CMP-004. Else return
+     IMD-CMP-005.
+- **Postconditions:** the wire and saved layouts of `minecraft:lodestone_tracker` and of a global
+  position are in `item-stack.md`, STK-SHP-039.
+
+Provenance: `black_box_confirmed` for packet ids `51`, `85` and `100`
+(`assets/mcrs/reports/packets.json`) and for `minecraft:lodestone_tracker` in
+`assets/minecraft/items/compass.json` (client jar). `source_suggested_black_box_confirmed` for the
+component layout (`item-stack.md`, STK-SHP-039). `source_suggested` for target resolution, initial
+spawn `(8, 64, 8)`, border adjustment, and absent-holder return `0.0` (section 10, U3). Kind:
+semantic. Confidence: medium.
+
+### IMD-CMP-003: Target validity
+
+- **Inputs:** an optional target global position `(target_dim, (bx, by, bz))`, and a holder at 3D
+  position `(ox, oy, oz)` in a world with dimension identifier `holder_dim`.
+- **Behavior:** the target is valid if and only if all three conditions are true:
+  1. a target global position is present;
+  2. `target_dim` equals `holder_dim`;
+  3. the 3D squared distance in double arithmetic from `(ox, oy, oz)` to the block centre
+     `(bx + 0.5, by + 0.5, bz + 0.5)` is not less than the float `1.0e-5` widened to double:
+     `(bx + 0.5 − ox)² + (by + 0.5 − oy)² + (bz + 0.5 − oz)² >= (double)(1.0e-5_f32)`.
+- **Postconditions:**
+  - No dimension type flag gates compass validity. In `minecraft:the_nether` or
+    `minecraft:the_end`, a spawn compass spins randomly because the world spawn carries
+    `minecraft:overworld`, which differs from `holder_dim`. If `set_default_spawn_position` sets a
+    spawn in `minecraft:the_nether`, a spawn compass in `minecraft:the_nether` points to it.
+  - When the holder stands directly above or below the target block (`ox = bx + 0.5`,
+    `oz = bz + 0.5`, `|by + 0.5 − oy| >= 1`), the 3D squared distance is at least `1.0`. The target
+    stays valid, and `atan2(0.0, 0.0) = 0.0` applies in IMD-CMP-004.
+
+Provenance: `source_suggested` (section 10, U3). Kind: semantic. Confidence: medium.
+
+### IMD-CMP-004: Angle toward a valid target
+
+- **Inputs:** a valid target block `(bx, by, bz)`, holder position `(ox, oy, oz)`, holder display
+  yaw `yaw_deg`, current `game_time`, and `wobble`.
+- **State:** each loaded `minecraft:compass` property instance holds an aim filter (a needle filter
+  per IMD-TIME-003) with decay factor `d = 0.8`.
+- **Behavior:**
+  1. Compute the world azimuth in turns as a float:
+     `az = (float)(atan2((bz + 0.5) − oz, (bx + 0.5) − ox) / (double)(2π_f32))`
+     where `atan2` runs in double arithmetic and `2π_f32` is `2 · π` rounded to float.
+  2. Compute the wrapped display yaw in turns in float arithmetic:
+     `yaw_turns = mod_pos(yaw_deg / 360.0, 1.0)`.
+  3. Compute the aim target in float arithmetic:
+     `aim = 0.5 − (yaw_turns − 0.25)`.
+  4. If the holder is the local player and the client world runs normally (CWT-TIM-004):
+     - Step the aim filter (`d = 0.8`, `wobble` of this property) toward `aim` at `game_time`
+       (IMD-TIME-003). Let `w` be its output.
+     - Compute `raw = az + w` in float arithmetic.
+  5. Else (the holder is not the local player, or the client world does not run normally):
+     - Do not update the aim filter.
+     - Compute `raw = 0.5 − (yaw_turns − 0.25 − az)` in float arithmetic.
+  6. Return `mod_pos(raw, 1.0)`.
+- **Postconditions:**
+  - The returned float is in `[0.0, 1.0)`.
+  - Relative to `yaw_deg`: `0.0` points ahead, `0.25` points 90 degrees right, `0.5` points
+    behind, and `0.75` points 90 degrees left.
+  - The aim filter tracks only `aim` and not `az`. Two compass stacks with different targets thus
+    share one aim filter while each points to its own target.
+  - In `assets/minecraft/items/compass.json` and `recovery_compass.json`, each range dispatch uses
+    `scale: 32.0` and 33 entries. Threshold `0.0` and `31.5` map to `_16` (needle up, ahead).
+    Threshold `k − 0.5` maps to `_((k + 16) mod 32)` for `k` from `1` to `31`: `7.5` gives `_24`
+    (right), `15.5` gives `_00` (down), and `23.5` gives `_08` (left).
+  - In `assets/minecraft/items/compass.json`, a `minecraft:condition` model with property
+    `minecraft:has_component` and `component: "minecraft:lodestone_tracker"` (IMD-CTX-002) selects
+    `target: "lodestone"` when true and `target: "spawn"` when false.
+
+Provenance: `black_box_confirmed` for `assets/minecraft/items/compass.json`,
+`recovery_compass.json`, and textures `compass_00`, `compass_08`, `compass_16` and `compass_24`
+(client jar). `source_suggested` for the angle math, aim filter, display yaw rule, and frozen-tick
+branch (section 10, U3). Kind: semantic. Confidence: medium.
+
+### IMD-CMP-005: Random spin for an invalid target
+
+- **Inputs:** an invalid target (IMD-CMP-003 is false), current `game_time`, draw seed `seed`, and
+  `wobble`.
+- **State:** each loaded `minecraft:compass` property instance holds a second needle filter (the
+  spin filter, IMD-TIME-003) with decay factor `d = 0.8`.
+- **Behavior:**
+  1. Draw a uniform random float `u` in `[0.0, 1.0)`.
+  2. Step the spin filter (`d = 0.8`, `wobble` of this property) toward `u` at `game_time`
+     (IMD-TIME-003). Let `w` be its output.
+  3. Compute the signed 32-bit modular product `h = (seed · 1327217883)` in 32-bit two's complement
+     arithmetic.
+  4. Compute `offset = (float)h / 2147483648.0` in float arithmetic. Here `2147483648.0` is `2³¹`
+     (the float value of `2³¹ − 1`).
+  5. Return `mod_pos(w + offset, 1.0)`.
+- **Postconditions:**
+  - The returned float is in `[0.0, 1.0)`.
+  - Two compass stacks with different draw seeds share one spin filter and show different angles
+    separated by a fixed phase offset.
+  - Unlike IMD-CMP-004, step 2 does not test whether the client world runs normally. With `wobble`
+    equal to `true`, the spin stops when `game_time` does not change. With `wobble` equal to
+    `false`, every draw picks a new random angle.
+
+Provenance: `source_suggested` (section 10, U3). Kind: semantic. Confidence: medium.
+
+---
+
+## 6. Context properties and dynamic GUI slot evaluation
+
+### IMD-CTX-001: Select property `minecraft:context_dimension`
+
+- **Inputs:** a select model with `property: "minecraft:context_dimension"`, and an optional world.
+- **Behavior:**
+  1. The property has no fields of its own.
+  2. Each case value in `when` is a dimension identifier (a bare name has the namespace `minecraft`,
+     REG-ID-001). An invalid identifier in `when` is a content error of the whole item model file.
+     The load does not check that the world has that dimension.
+  3. When a client world is present, the property reads the dimension identifier of that world.
+     When no client world is present, the property has no value.
+  4. When the read identifier equals a case value, the select model draws the item model of that
+     case. Else it draws `fallback` (or the missing item model when `fallback` is absent).
+- **Postconditions:** in `assets/minecraft/items/clock.json`, `"when": "minecraft:overworld"`
+  matches only when the client world dimension is `minecraft:overworld`.
+
+Provenance: `black_box_confirmed` for the usage in `assets/minecraft/items/clock.json` (client
+jar). `source_suggested` for absent-world fallback and load rules (section 10, U2). Kind:
+semantic. Confidence: medium.
+
+### IMD-CTX-002: Condition property `minecraft:has_component`
+
+- **Inputs:** a condition model with `property: "minecraft:has_component"`, and a stack that is not
+  the empty stack.
+- **Behavior:**
+  1. The field `component` is a required identifier in `minecraft:data_component_type`. An absent
+     or unknown `component` is a content error of the whole item model file.
+  2. The field `ignore_default` is an optional boolean. Its default value is `false`. A non-boolean
+     `ignore_default` is a content error of the whole item model file.
+  3. When `ignore_default` is `false`, the condition is true when the stack has an effective
+     component of that type (`item-stack.md`, STK-PAT-002).
+  4. When `ignore_default` is `true`, the condition is true when the stack patch has an entry for
+     that type. That entry is a non-default value or a removal of a prototype component.
+- **Postconditions:** in `assets/minecraft/items/compass.json`, `ignore_default` is omitted
+  (`false`). A compass with `minecraft:lodestone_tracker` draws `on_true`; a compass without it
+  draws `on_false`.
+
+Provenance: `black_box_confirmed` for `assets/minecraft/items/compass.json` and `wolf_armor.json`
+(client jar). `source_suggested` for `ignore_default` and content errors (section 10, U3). Kind:
+semantic. Confidence: medium.
+
+### IMD-CTX-003: Dynamic item icon evaluation in GUI slots
+
+- **Observer:** a player who watches a clock or a compass in the hotbar, in a menu screen slot, or
+  on the cursor stack.
+- **Behavior:**
+  1. In each frame, the client evaluates the item model of each visible non-empty stack against the
+     current world state and holder state. The client must not keep a cached resolved model for a
+     slot while the stack stays in that slot.
+  2. For hotbar slot `i` (`0` to `8`), the draw passes the local player as holder, the client world
+     as world, and draw seed `i + 1`. For the off-hand slot, the draw passes the local player as
+     holder, the client world as world, and draw seed `10`.
+  3. Each normal slot of a menu screen passes the local player as holder and the client world as
+     world. This covers player inventory, menu hotbar, container and creative catalog slots. The
+     draw seed is `slot_x + slot_y · container_width` in GUI units.
+  4. For the cursor stack of a menu screen, the draw passes the local player as holder, the client
+     world as world, and draw seed `0`.
+  5. A preview slot (a craft result slot or a recipe-book ghost slot) passes no holder and the
+     client world. Because no holder is present, `minecraft:time` and `minecraft:compass` return
+     `0.0`.
+- **Postconditions:**
+  - A clock in the hotbar or in a menu screen follows `minecraft:visual/sun_angle` and `game_time`
+    in `minecraft:overworld`, and spins randomly in `minecraft:the_nether` and `minecraft:the_end`.
+  - A compass or recovery compass in a hotbar or menu slot follows holder position, display yaw,
+    dimension and world spawn in place. It also follows `minecraft:lodestone_tracker` and the last
+    death position.
+  - Two compasses with invalid targets in different slots show different angles because their draw
+    seeds differ.
+
+Provenance: `source_suggested` (section 10, U4). Kind: semantic. Confidence: medium.
+
+---
+
+## 7. Experiments
 
 ### IMD-TEST-001: The load and the result of component conditions
 
@@ -487,13 +933,13 @@ neither a client nor a server. Kind: semantic. Confidence: high.
 
 ---
 
-## 4. Known vanilla quirks
+## 8. Known vanilla quirks
 
 None.
 
 ---
 
-## 5. Intentional deviations
+## 9. Intentional deviations
 
 ### IMD-DEV-001: A tag of a static registry at the load
 
@@ -548,9 +994,39 @@ None.
 - **Bug reference:** none.
 - **Test:** a differential test compares only files whose tags the world has.
 
+### IMD-DEV-004: `wobble: false` random properties advance on `game_time` ticks
+
+- **Rule:** IMD-TIME-003 item 2 and IMD-CMP-005.
+- **Reference:** when `wobble` is `false`, `minecraft:time` with `"source": "random"` and
+  `minecraft:compass` with an invalid target draw a new random angle on every frame even when
+  `game_time` does not advance.
+- **Reason:** the GUI is event-driven so steady frames perform zero work and zero allocations;
+  advancing random targets on `game_time` ticks avoids per-frame redraws for properties that no
+  vanilla asset uses (`clock.json`, `compass.json` and `recovery_compass.json` all use
+  `wobble: true`).
+- **Visible to the client:** only for custom resource packs that set `wobble: false` on a random
+  time or invalid compass property while `game_time` is frozen.
+- **Bug reference:** none.
+- **Test:** unit tests in `mcrs_minecraft_item_model` verify `wobble: false` returns the separate
+  `time_random` and `compass_random` values; `mcrs_minecraft_gui_slots` verifies frozen ticks hold
+  state steady.
+
+### IMD-DEV-005: `set_default_spawn_position` stores `packet.pos` verbatim
+
+- **Rule:** IMD-CMP-002 item 3.
+- **Reference:** if a received spawn position lies outside the world border, the reference clamps it
+  to the border centre using the `MOTION_BLOCKING` heightmap at `(floor(center_x), floor(center_z))`.
+- **Reason:** the client does not yet track `WorldBorder`, so `ClientboundSetDefaultSpawnPosition`
+  stores `packet.pos` directly until border state is wired.
+- **Visible to the client:** only when a server sends a default spawn position outside the world
+  border.
+- **Bug reference:** none.
+- **Test:** `mcrs_minecraft_client_session` integration tests verify `WorldSpawn` stores the packet
+  position verbatim.
+
 ---
 
-## 6. Unresolved
+## 10. Unresolved
 
 - **U1: no client run of a component select.** The results of IMD-SEL-004 (items 5 and 6),
   IMD-SEL-005 and IMD-DEV-003 come from the oracle and from the reference. No vanilla client ran
@@ -564,3 +1040,40 @@ None.
      `minecraft:sharpness` 1.
   4. Reload the resource packs in the world, and record the models again.
   5. Add a case with a tag that no world has to a second file, and record the model of the item.
+
+- **U2: no client run of `minecraft:time`, `minecraft:context_dimension` and
+  `minecraft:range_dispatch`.** The runtime rules of IMD-RNG-001 to IMD-TIME-003 and IMD-CTX-001
+  come from the reference. To close this point with a vanilla client against a test server:
+  1. Hold a `minecraft:clock` in `minecraft:overworld`. Send `set_time` at ticks `6000`, `12000`,
+     `18000` and `0` with `rate = 0.0`, wait 40 normal ticks, and record the clock sprite.
+  2. Run `/tick freeze` and change `minecraft:overworld` from `6000` to `18000` with no `game_time`
+     change. Record whether the clock sprite stays still.
+  3. Move the player to `minecraft:the_nether` and `minecraft:the_end`. Record the clock across 20
+     normal ticks in each dimension.
+  4. Load a test resource pack with `"source": "moon_phase"` and `"wobble": false`. Step
+     `minecraft:overworld` by `24000` ticks across all 8 phases and record the models.
+- **U3: no client run of `minecraft:compass` and `minecraft:has_component`.** The runtime rules of
+  IMD-CMP-001 to IMD-CMP-005 and IMD-CTX-002 come from the reference. To close this point with a
+  vanilla client against a test server:
+  1. In `minecraft:overworld`, send `set_default_spawn_position` to `(0, 64, 10)` and stand at
+     `(0.5, 64.0, 0.5)`. Face yaw `0`, `90`, `180` and `-90`, wait 40 ticks, and record the sprite.
+  2. Stand at `(0.5, 64.5, 10.5)` and record the compass across 20 ticks. Move to `(0.5, 66.5,
+     10.5)` and record again.
+  3. Give a second compass `minecraft:lodestone_tracker` for `(10, 64, 0)` with `tracked: false`.
+     Record both compasses together.
+  4. Enter `minecraft:the_nether` and record all compasses. Send `set_default_spawn_position` with
+     `minecraft:the_nether` and `(0, 64, 10)`, and record the spawn compass again.
+  5. Kill and respawn the player in `minecraft:overworld`. Record `minecraft:recovery_compass`
+     before and after death.
+  6. Run `/tick freeze` and turn yaw by `90` degrees. Record whether the valid compass turns at
+     once without wobble.
+- **U4: no client run of dynamic GUI slot refresh.** IMD-CTX-003 comes from the reference. To close
+  this point with a vanilla client:
+  1. Place a clock and a compass in the hotbar. Advance world time and turn yaw with no slot update
+     packet, and record the hotbar icons.
+  2. Open the inventory screen and a chest screen that hold a clock and a compass. Advance world
+     time and send `set_default_spawn_position`, and record the open menu icons.
+  3. Place two plain compasses in two slots in `minecraft:the_nether`. Record whether both icons
+     show different angles in one frame.
+  4. Place clock ingredients in a craft grid at tick `18000`. Record whether the craft result slot
+     shows `clock_00`.

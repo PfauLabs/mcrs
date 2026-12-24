@@ -31,6 +31,9 @@ use mcrs_minecraft_client_session::{
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AcceptTeleports;
+
 pub struct LocalPlayerPlugin;
 
 impl Plugin for LocalPlayerPlugin {
@@ -74,6 +77,7 @@ impl Plugin for LocalPlayerPlugin {
             .add_systems(
                 Update,
                 accept_teleports
+                    .in_set(AcceptTeleports)
                     .after(ClientNetworkSystems::Receive)
                     .before(ClientNetworkSystems::Flush),
             );

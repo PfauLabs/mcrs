@@ -9,6 +9,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 
+use crate::dynamic_icon_context::DynamicIconContext;
 use crate::slot_icon::SlotIcon;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::SceneIcon;
@@ -20,6 +21,7 @@ pub struct ItemIcons<'w> {
     registries: Option<Res<'w, CurrentRegistries>>,
     links: Option<Res<'w, CaseLinks>>,
     meshes: Option<Res<'w, IconMeshes>>,
+    dynamic: Option<Res<'w, DynamicIconContext>>,
 }
 
 impl ItemIcons<'_> {
@@ -30,6 +32,17 @@ impl ItemIcons<'_> {
         stack: &ItemStack,
         overlays: Overlays,
     ) {
+        self.draw_stack_seeded(layer, origin, stack, overlays, 0);
+    }
+
+    pub fn draw_stack_seeded(
+        &self,
+        layer: &mut GuiLayer,
+        origin: IVec2,
+        stack: &ItemStack,
+        overlays: Overlays,
+        seed: i32,
+    ) {
         let (Some(models), Some(table)) = (self.models.as_deref(), self.table.as_deref()) else {
             return;
         };
@@ -39,7 +52,13 @@ impl ItemIcons<'_> {
             registries: self.registries.as_deref().map(|registries| &**registries),
             links: self.links.as_deref(),
         };
-        let SlotIcon { icon, overlay } = SlotIcon::of(view, &sources);
+        let SlotIcon { icon, overlay } = match self.dynamic.as_deref() {
+            Some(dynamic) => {
+                let context = dynamic.context(seed);
+                SlotIcon::of_context(view, &sources, &context)
+            }
+            None => SlotIcon::of(view, &sources),
+        };
         Self::draw_icon(layer, origin, icon, overlay, overlays);
     }
 

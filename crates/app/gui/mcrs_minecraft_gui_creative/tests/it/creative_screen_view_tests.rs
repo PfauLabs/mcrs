@@ -8,13 +8,16 @@ use mcrs_minecraft_creative_geometry::CreativeTab;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
 use mcrs_minecraft_game_mode::{Abilities, GameMode};
+use mcrs_minecraft_gui_item_icon::{DynamicIconContext, DynamicTickInput};
 use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_inventory_drag::{DragEntry, DragKind, DragSplit};
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_item_icon::{IconSources, Overlays, StackOverlay, resolve};
 use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
-use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
+use mcrs_minecraft_item_model::item_model_context::{
+    CompassTargetPos, ItemModelContext, TickingState,
+};
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -564,11 +567,93 @@ fn a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack()
     );
 }
 
+fn dynamic_icons_in_the_creative_search_tab_refresh_when_context_changes() {
+    let mut app = creative_app();
+    open_creative(app.world_mut());
+    creative(&mut app, |screen, content| {
+        screen.select(CreativeTab::new(SEARCH).expect("a creative tab"), content);
+        screen.edit_search(content, |search| {
+            search.insert("clock");
+        });
+    });
+    let overworld = ResourceLocation::read("minecraft:overworld").unwrap();
+    let nether = ResourceLocation::read("minecraft:the_nether").unwrap();
+    let step_dynamic =
+        |app: &mut App, dim: ResourceLocation<'_>, game_time: i64, sun: f32, yaw: f32| {
+            let mut dynamic = app.world_mut().resource_mut::<DynamicIconContext>();
+            dynamic.set_dimension(dim);
+            dynamic.set_spawn(Some(CompassTargetPos {
+                dimension: overworld,
+                pos: [0, 64, 10],
+            }));
+            dynamic.apply_tick(DynamicTickInput {
+                position: bevy::math::DVec3::new(0.5, 64.0, 0.5),
+                yaw_deg: yaw,
+                ticking: TickingState::Running,
+                game_time,
+                sun_angle_turns: sun,
+                moon_phase_turns: 0.0,
+            });
+            app.update();
+        };
+
+    step_dynamic(&mut app, overworld, 1, 0.0, 0.0);
+    let first_grid = {
+        let layer = creative_layer(&mut app);
+        layer
+            .icons()
+            .iter()
+            .find(|icon| icon.overlays == Overlays::Stack && icon.icon.is_dynamic())
+            .unwrap()
+            .icon
+    };
+    let first_tab = creative_layer(&mut app)
+        .icons()
+        .iter()
+        .find(|icon| icon.overlays == Overlays::None && icon.icon.is_dynamic())
+        .unwrap()
+        .icon;
+
+    for tick in 2..=60 {
+        step_dynamic(&mut app, overworld, tick, 0.5, 180.0);
+    }
+    let second_grid = creative_layer(&mut app)
+        .icons()
+        .iter()
+        .find(|icon| icon.overlays == Overlays::Stack && icon.icon.is_dynamic())
+        .unwrap()
+        .icon;
+    let second_tab = creative_layer(&mut app)
+        .icons()
+        .iter()
+        .find(|icon| icon.overlays == Overlays::None && icon.icon.is_dynamic())
+        .unwrap()
+        .icon;
+    assert_ne!(second_grid, first_grid);
+    assert_ne!(second_tab, first_tab);
+
+    creative(&mut app, |screen, content| {
+        screen.edit_search(content, |search| {
+            search.set("compass");
+        });
+    });
+    step_dynamic(&mut app, nether, 61, 0.5, 180.0);
+    let grid_compasses: Vec<_> = creative_layer(&mut app)
+        .icons()
+        .iter()
+        .filter(|icon| icon.overlays == Overlays::Stack && icon.icon.is_dynamic())
+        .map(|icon| icon.icon)
+        .collect();
+    assert!(grid_compasses.len() >= 2);
+    assert_ne!(grid_compasses[0], grid_compasses[1]);
+}
+
 #[test]
 fn the_creative_screen_draws_its_tabs_slots_tooltips_and_drag_and_resets_on_open() {
     the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_selected_tab();
     the_open_clears_the_search_and_the_scroll_and_keeps_the_tab();
     a_steady_frame_over_a_tab_draws_its_title_without_allocation();
     a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack();
+    dynamic_icons_in_the_creative_search_tab_refresh_when_context_changes();
     the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creative_parts();
 }

@@ -60,6 +60,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "set_chunk_cache_center" => ClientboundSetChunkCacheCenter,
         "set_chunk_cache_radius" => ClientboundChunkCacheRadius,
         "set_cursor_item" => ClientboundSetCursorItem,
+        "set_default_spawn_position" => ClientboundSetDefaultSpawnPosition,
         "set_entity_data" => ClientboundSetEntityData<'a>,
         "set_entity_motion" => ClientboundSetEntityMotion,
         "set_equipment" => ClientboundSetEquipment,

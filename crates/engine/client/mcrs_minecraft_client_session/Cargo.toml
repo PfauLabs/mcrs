@@ -61,6 +61,7 @@ bytes.workspace = true
 mcrs_minecraft_client_fixtures.workspace = true
 mcrs_minecraft_client_session_fixtures.workspace = true
 mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_nbt.workspace = true

@@ -40,7 +40,7 @@ use mcrs_minecraft_registries::{CurrentRegistries, Diagnostics, Registries, Regi
 use mcrs_minecraft_registry_receive::{Received, receive};
 
 use crate::collision_tables::{ClientPhysicsTables, build_collision_tables};
-use crate::joined_game::CurrentDimension;
+use crate::joined_game::{CurrentDimension, WorldSpawn};
 use crate::receive_error::ReceiveError;
 use crate::received::{received, received_tags};
 use crate::session::session_boundary;
@@ -350,7 +350,7 @@ fn clear_derived_tables(
     for connection in &dimensions {
         commands
             .entity(connection)
-            .remove::<(CurrentDimension, WeatherLevel)>();
+            .remove::<(CurrentDimension, WeatherLevel, WorldSpawn)>();
     }
 }
 

@@ -4,11 +4,15 @@ use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundRespawn};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundLogin, ClientboundRespawn, ClientboundSetDefaultSpawnPosition,
+};
+use mcrs_minecraft_protocol_field::GlobalPos;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::{CurrentRegistries, Namer};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_voxel::BlockPos;
 
 #[derive(Component, Clone, Debug)]
 pub struct JoinedGame {
@@ -30,6 +34,9 @@ pub struct JoinSettings {
     pub spawn: PlayerSpawnInfo,
 }
 
+#[derive(Component, Clone, Debug, PartialEq)]
+pub struct WorldSpawn(pub GlobalPos);
+
 impl CurrentDimension {
     pub(crate) fn of(spawn: &PlayerSpawnInfo) -> Self {
         CurrentDimension {
@@ -44,7 +51,9 @@ pub struct JoinedGamePlugin;
 
 impl Plugin for JoinedGamePlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(on_login).add_observer(on_respawn);
+        app.add_observer(on_login)
+            .add_observer(on_respawn)
+            .add_observer(on_set_default_spawn_position);
     }
 }
 
@@ -89,6 +98,10 @@ fn on_login(
         );
         return;
     }
+    let world_spawn = WorldSpawn(GlobalPos {
+        dimension: login.player_spawn_info.dimension.clone(),
+        pos: BlockPos::new(8, 64, 8),
+    });
     commands.entity(event.entity).insert((
         JoinedGame {
             player_id: login.player_id,
@@ -96,6 +109,7 @@ fn on_login(
         },
         CurrentDimension::of(&login.player_spawn_info),
         WeatherLevel::default(),
+        world_spawn,
         JoinSettings {
             hardcore: login.hardcore,
             show_death_screen: login.show_death_screen,
@@ -104,10 +118,30 @@ fn on_login(
     ));
 }
 
+fn on_set_default_spawn_position(
+    event: On<Received<ClientboundSetDefaultSpawnPosition>>,
+    mut spawns: Query<&mut WorldSpawn>,
+    mut commands: Commands,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let next = WorldSpawn(packet.pos);
+    match spawns.get_mut(event.entity) {
+        Ok(mut spawn) => {
+            spawn.set_if_neq(next);
+        }
+        Err(_) => {
+            commands.entity(event.entity).try_insert(next);
+        }
+    }
+}
+
 fn on_respawn(
     event: On<Received<ClientboundRespawn>>,
     registries: Option<Res<CurrentRegistries>>,
     current: Query<&CurrentDimension>,
+    mut settings: Query<&mut JoinSettings>,
     mut commands: Commands,
 ) {
     let Some(respawn) = event.packet() else {
@@ -123,6 +157,10 @@ fn on_respawn(
         return;
     }
     let target = CurrentDimension::of(&respawn.player_spawn_info);
+    if let Ok(join) = settings.get_mut(event.entity) {
+        join.map_unchanged(|join| &mut join.spawn)
+            .set_if_neq(respawn.player_spawn_info);
+    }
     if current
         .get(event.entity)
         .is_ok_and(|current| current.key == target.key)
