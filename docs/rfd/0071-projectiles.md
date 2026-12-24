@@ -1,0 +1,69 @@
+# RFD 71: Projectiles
+
+- Authors: dsudomoin
+- State: discussion
+- Labels: engine, entity, library
+
+This RFD proposes how a projectile flies, hits and tells who hit what. Read it before you add a thrown
+item, a bow or a turret. It implements the flight and the arrow hit of `docs/spec/projectiles.md` and
+the rules of its section 9. The author of the change is an outside contributor, and each choice here is
+a proposal.
+
+## Problem
+
+Nothing in the server flies along a line and hits. The motion pass moves an item or a falling block
+with its box and stops at blocks. It does not test bodies, and an owner or a hit has no place in it.
+
+## What is known
+
+All of this was read in the code at `f8fb518ba`.
+
+| Fact | Where |
+|---|---|
+| The motion pass skips a body whose type has no motion row, and an arrow has none | `motion_row.rs` |
+| The grid of the bodies holds each living mob and each player, and it is rebuilt before the steps of a tick | `body_grid_rebuild.rs` |
+| The replication sends each entity with `Body` and `Appearance` | `assign_ids.rs`, `publish_motion.rs` |
+| A change of an entity data value reaches the viewers only for a still body | `publish_entity_data.rs` |
+| The specification has only `source_suggested` rules and ten open points, so it is not ready in the sense of `docs/clean-room.md` | `projectiles.md` |
+
+## Proposal
+
+**Three crates.** `mcrs_minecraft_projectile` holds the rules without Bevy: the order of the move and the
+forces, the rotation, the margin and the test of one box. `mcrs_minecraft_engine_projectile` flies the
+projectiles of a dimension world and has no vanilla effect. `mcrs_minecraft_vanilla_arrow` observes the
+hit event for the damage and the arrow in a block. The profile "Minigame server" of RFD 51 takes the
+engine crate without the vanilla crate, and the profile "Kernel caller" takes the rules alone.
+
+**A projectile is a bundle, as a still body is (RFD 67).** The plugin spawns the kind, the bundle
+`projectile_body` and its own marker, and it keeps the `Entity`. `LaunchedBy` is a Bevy relationship, so
+`despawn_related::<Launched>` on the owner removes all its projectiles, and an owner that is gone
+leaves no stale entity.
+
+**One system flies all projectiles in parallel.** Each one writes only itself. It clips the segment of
+the tick at the first block, and then it tests the rows of the body grid along the rest. The segment
+covers the whole move, so no speed skips a body. A serial system sorts the hits by the key of the
+projectile and triggers the events.
+
+**The hit has a check event and a hit event**, the shape that `RequestCheck` of the inventory has. An
+observer claims the check, and the vanilla effect acts on an open hit only. The projectile stops at each
+hit. The one who acts on the hit removes it or calls `resume`.
+
+**`Body::step` and `Orientation::step` become public.** Two crates now move bodies, each with its own
+entities. A `BodyRequest` for each projectile and tick is the other option. It copies each step through
+one serial queue.
+
+## Options not taken
+
+- **A category of the motion pass.** The pass resolves a box against blocks and has no owner, no target
+  and no rows of other bodies for an entity that is not living.
+- **A hit as a message.** A reader in a later set cannot stop the vanilla effect without an order between
+  two plugins.
+- **An engine that removes the projectile after each hit.** The bounce of a rejected arrow
+  (PRJ-ENT-005) and an arrow in a block need the entity.
+
+## Open questions
+
+1. A body without a gait, such as a static NPC of `still_body`, is not in the body grid, so a projectile
+   passes it. Does the grid take still bodies?
+2. The client of mcrs replays an arrow from its packets. The vanilla client simulates it. Does the mcrs
+   client use the same flight kernel?

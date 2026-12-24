@@ -63,6 +63,7 @@ Each rule has an ID with the prefix `PRJ`. The second part names the section.
 | `PRJ-BLK` | the hit of an arrow on a block, shake, despawn |
 | `PRJ-PCK` | pickup of an arrow |
 | `PRJ-NET` | the packets that a client sees |
+| `PRJ-LIB` | the launch and the hit for a user of the library |
 | `PRJ-SAV` | the saved form |
 
 ### 0.4 Scope
@@ -70,6 +71,9 @@ Each rule has an ID with the prefix `PRJ`. The second part names the section.
 This document states the arrow and the snowball that a player launches, and the arrow and the
 snowball as they exist in the world. These are out of scope:
 tridents, eggs and fireballs, and every other projectile type.
+
+Section 9 states what a user of the library sees of a projectile. Its rules have the label `design`,
+because the game has no such interface.
 
 ### 0.5 Artefacts cited
 
@@ -563,6 +567,36 @@ and throw sounds are in PRJ-LCH-007 and PRJ-LCH-008.
 has the entity id as a 32-bit integer and the event as a byte. The event 3 on a snowball makes the
 client show 8 particles of the item of the snowball at its position, with no velocity.
 
+## 9. A projectile for a user of the library
+
+**PRJ-LIB-001** (`design`, semantic, confidence: high). A user of the library can launch a projectile
+with these values: the type, the start position, the velocity, the flight constants, the lifetime and,
+if the projectile has one, the owner. The constants of section 2 are the defaults. A type whose
+constants differ from the constants of the client shows a jump at each tracker update (PRJ-NET-005).
+
+**PRJ-LIB-002** (`design`, semantic, confidence: high). A hit gives one check event and then one hit
+event. Both have the projectile, the owner, the struck entity or the struck block with its face, the
+hit point and the velocity at the hit. A user of the library can claim the hit in the check event. Only
+the first claim succeeds, and the vanilla effect of the hit does not occur. The projectile stops at the
+hit with the velocity zero. It gives no more hits until a user of the library, or the vanilla effect,
+starts its flight again or removes it.
+
+**PRJ-LIB-003** (`design`, semantic, confidence: medium). A projectile that flies again after a hit does
+not hit the last struck entity again. Its path starts at the box of that entity, so the test of
+PRJ-TST-002 would give a new hit in each tick.
+
+**PRJ-LIB-004** (`design`, deviation, confidence: high). Each projectile has a lifetime in ticks, and the
+server removes it at the end. The default is 1200 ticks from the launch. An arrow that sticks in a block
+starts the 1200 ticks of PRJ-BLK-003 again. A user of the library can remove a projectile, or all the
+projectiles of an owner, at each moment.
+
+**PRJ-LIB-005** (`design`, deviation, confidence: medium). A projectile moves at most 100 blocks in one
+tick. A launch with a velocity that is not a finite number has the velocity zero.
+
+**PRJ-LIB-006** (`design`, semantic, confidence: medium). A projectile that reaches a chunk that is not
+loaded stops at the border of that chunk and gives no hit. It continues when the chunk is loaded, with
+the same velocity.
+
 ## 10. The saved form
 
 **PRJ-SAV-001** (`source_suggested`, semantic, confidence: medium). A save keeps a projectile with
@@ -623,7 +657,19 @@ An unknown value of `pickup` is read as 0. The save also keeps the fields `Motio
 
 ## 13. Intentional deviations
 
-None. The owner has not decided to keep a defect of the reference for this domain.
+- **Rule**: PRJ-LIB-004.
+  - **Reference**: only an arrow in a block counts to 1200 ticks. A projectile in flight has no limit.
+  - **Reason**: a projectile that never lands, for example one without gravity, stays in the world for
+    ever.
+  - **Visible to the client**: yes. A projectile that flies for a minute disappears.
+  - **Bug reference**: none.
+  - **Test**: a differential test does not fly a projectile for 1200 ticks.
+- **Rule**: PRJ-LIB-005.
+  - **Reference**: not known.
+  - **Reason**: the cost of the hit test grows with the length of the segment.
+  - **Visible to the client**: only above a speed that no vanilla shot has.
+  - **Bug reference**: none.
+  - **Test**: a differential test uses a speed below 100.
 
 ## 14. Relation to other documents
 
