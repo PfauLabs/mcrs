@@ -90,6 +90,8 @@ This document states:
   updates, head rotation and removal;
 - the type data, the entity data and the `summon` keys of the pig, the cow, the sheep and the
   chicken. `mob-animals.md` (ANIM) states their behaviour;
+- the type data and the entity data layout of the twelve land mobs of TRK-TYPE-006. Their
+  behaviour is out of scope;
 - the type data, the entity data layout and the tracker of the types that the client simulates:
   item, falling block, primed TNT, experience orb, and the projectiles as classes (section 7.1).
 
@@ -242,6 +244,32 @@ states it for a falling block and `projectiles.md`, PRJ-NET-001, for a projectil
 artefact (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`) gives the size,
 the range and the interval; `assets/mcrs/reports/registries.json` gives the wire ids.
 
+**TRK-TYPE-006** (`black_box_confirmed`, wire, confidence: high). These land mobs have the category
+walker and scalable dimensions:
+
+| Type | Wire id | Width × height | Eye height | Range | Interval |
+|------|---------|----------------|------------|-------|----------|
+| `minecraft:zombie` | 156 | `0.6F × 1.95F` | `1.74F` | 8 | 3 |
+| `minecraft:husk` | 69 | `0.6F × 1.95F` | `1.74F` | 8 | 3 |
+| `minecraft:drowned` | 39 | `0.6F × 1.95F` | `1.74F` | 8 | 3 |
+| `minecraft:skeleton` | 120 | `0.6F × 1.99F` | `1.74F` | 8 | 3 |
+| `minecraft:stray` | 133 | `0.6F × 1.99F` | `1.74F` | 8 | 3 |
+| `minecraft:spider` | 129 | `1.4F × 0.9F` | `0.65F` | 8 | 3 |
+| `minecraft:cave_spider` | 22 | `0.7F × 0.5F` | `0.45F` | 8 | 3 |
+| `minecraft:creeper` | 32 | `0.6F × 1.7F` | `1.445F` | 8 | 3 |
+| `minecraft:mooshroom` | 89 | `0.9F × 1.4F` | `1.3F` | 10 | 3 |
+| `minecraft:polar_bear` | 107 | `1.4F × 1.4F` | `1.19F` | 10 | 3 |
+| `minecraft:villager` | 145 | `0.6F × 1.95F` | `1.62F` | 10 | 3 |
+| `minecraft:iron_golem` | 73 | `1.4F × 2.7F` | `2.295F` | 10 | 3 |
+
+Each type is summonable, is not fire immune and tracks velocity. The type artefact gives the
+dimensions, the range, the interval and the fire immunity. `assets/mcrs/reports/registries.json`
+gives the wire ids. The base attributes are those of ATR-BASE-003 of `attributes.md`: the key
+`default_attributes` of the fixture `attributes.json` has a row for each type.
+
+The head turn speed, the pitch limit and the head yaw limit are the defaults of `mob-goals.md`,
+section 0.1. U5 records that no observation confirms them for these types.
+
 ## 2. The life cycle of a mob
 
 **TRK-LIFE-001** (`source_suggested`, semantic, confidence: high). A mob is a row of the entity
@@ -334,7 +362,8 @@ for `<entity>`.
 7. Send the success message of TRK-SUM-004. The result is 1.
 
 When `type` is not a mob, step 5 makes the entity of the category of the type. G1 makes only the
-types of TRK-TYPE-002 and TRK-TYPE-005 that are summonable; another type fails with `commands.summon.failed`
+types of TRK-TYPE-002, TRK-TYPE-005 and TRK-TYPE-006 that are summonable, and the wolf, the warden
+and the frog of their documents. Another type fails with `commands.summon.failed`
 (TRK-DEV-005). CMD-EX-022 uses steps 1
 to 6 with `pos` from the source and `setup` true.
 
@@ -432,6 +461,10 @@ more random parts: baby, left hand, attribute bonuses. `natural-spawning.md` sta
 
 The first spawn setup of a farm animal is `mob-animals.md`, ANIM-SPAWN-001. `summon` without
 `<nbt>` applies it, so TRK-DEV-001 does not apply to these four types.
+
+No document states the first spawn setup of the types of TRK-TYPE-006, so TRK-DEV-001 applies to
+them. A type of TRK-TYPE-006 with the ageable part (TRK-DATA-008) takes only the row "left handed"
+of ANIM-SPAWN-001.
 
 ## 4. The viewers of a subject
 
@@ -636,6 +669,26 @@ A cat has the sitting pose when bit 0 of its entry 18 is set. The client reads t
 a cat from this entry. For example, a cat that sits on a chest blocks the lid of the chest
 (`client-crosshair.md`, CHR-SHOW-002). The type artefact confirms the index and the serializer of
 each entry of `minecraft:cat`. The entries from 20 belong to the cat part, not to the tame mob part.
+
+**TRK-DATA-008** (`black_box_confirmed`, wire, confidence: high). Indices 0 to 15 of each type of
+TRK-TYPE-006 are those of TRK-DATA-002. The type artefact gives the index and the serializer of
+the other entries:
+
+| Types | Entries after index 15: index (serializer) |
+|-------|--------------------------------------------|
+| `zombie`, `husk`, `drowned` | 16 to 19 of TRK-DATA-002 |
+| `skeleton` | 16 (8) |
+| `stray` | none |
+| `spider`, `cave_spider`, `iron_golem` | 16 (0) |
+| `creeper` | 16 (1), 17 (8), 18 (8) |
+| `mooshroom` | 16 and 17 of TRK-DATA-006, 18 (1) |
+| `polar_bear` | 16 and 17 of TRK-DATA-006, 18 (8) |
+| `villager` | 16 and 17 of TRK-DATA-006, 18 (1), 19 (18), 20 (8) |
+
+**TRK-DATA-009** (`design`, wire, confidence: medium). A new mob of TRK-TYPE-006 without the first
+spawn setup has its `max_health` in the entry 9 and the default value in each other entry. Thus its
+spawn bundle carries only the entry 9, as TRK-DATA-003 states for a zombified piglin. The client
+draws the default form of the type: an adult with empty hands. U6 records what no artefact confirms.
 
 ## 7. Updates
 
@@ -984,9 +1037,11 @@ an entity that its own player controls.
 - **Rule:** TRK-SUM-002, step 5.
 - **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type: for a
   zombified piglin a golden sword or a golden spear, the chance of a baby and of the left hand,
-  and random attribute bonuses.
+  and random attribute bonuses. The types of TRK-TYPE-006 also have a setup, for example the bow of
+  a skeleton.
 - **Visible to the client:** yes. Until `natural-spawning.md` lands, a summoned zombified piglin
-  holds nothing, is never a baby and is never left handed.
+  holds nothing, is never a baby and is never left handed. A summoned mob of TRK-TYPE-006 holds
+  nothing, is never a baby and has the default form of its type.
 
 ### TRK-DEV-002: Keys of the `nbt` argument
 
@@ -1023,7 +1078,7 @@ an entity that its own player controls.
 
 - **Rule:** TRK-SUM-002, the paragraph after step 7.
 - **Reference:** `summon` makes each summonable type.
-- **Visible to the client:** yes. `summon` of a type outside TRK-TYPE-002 and TRK-TYPE-005 fails with
+- **Visible to the client:** yes. `summon` of a type outside the list of TRK-SUM-002 fails with
   `commands.summon.failed`, and no entity appears. Each later type table removes the failure for
   its types.
 
@@ -1078,6 +1133,10 @@ an entity that its own player controls.
 - **U4**: the player codec writes the on-ground flag `true` in each move of a player subject. The
   accepted state of a player has the flag, but no rule
   states yet whether a change of the flag of a player forces `entity_position_sync`.
+- **U5**: no observation confirms the head turn speed 10, the pitch limit 40 and the head yaw
+  limit 75 for the types of TRK-TYPE-006. The type artefact does not hold these values.
+- **U6**: the type artefact holds no default value of an entry. No capture shows that the spawn
+  bundle of a type of TRK-TYPE-006 from `summon` with `{}` carries only the entry 9.
 
 ## 13. Experiments
 
