@@ -296,7 +296,7 @@ today:
 | id of the session clock | 774 | queue, `registry_data` | writer, `set_time` | the clock with the id 0 sets the day time; the key order of the server hides it |
 | keys of three synchronized registries | 774 | queue, `registry_data` | reader, `set_creative_mode_slot` | a holder by key is malformed, and the session closes |
 | game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | correct: the fact is `SessionState::spectator` |
-| last teleport | 776 | queue, `player_position` | reader, `move_player_pos_rot`, `client_tick_end` | correct: the fact is `SessionState::teleport` |
+| last teleport | 776 | queue, `player_position` | reader, `accept_teleportation` | correct: the fact is `SessionState::teleport` |
 
 The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
 connection does. They show each result of the table.

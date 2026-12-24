@@ -100,8 +100,9 @@ const DOWN: &[HookRow<State>] = &[
 const UP: &[HookRow<State>] = &[
     HookRow::play(
         upward::ACCEPT_TELEPORTATION,
-        serverbound::accept_teleportation_packet,
+        serverbound::accept_teleportation,
     ),
+    HookRow::play(upward::MOVE_PLAYER_POS, serverbound::move_player_pos),
     HookRow::play(
         upward::MOVE_PLAYER_POS_ROT,
         serverbound::move_player_pos_rot,

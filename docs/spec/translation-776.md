@@ -329,8 +329,7 @@ chain of hops serves an older client. Kind: semantic. Confidence: high.
 - **Depth:** the down hop reads a nested value to a depth of at most 512. This applies to NBT
   (`nbt-quota.md`), to a nested slot display and to a nested text. A deeper value is an
   untranslatable value.
-- **Up hop:** one 26.2 packet gives at most one 26.3 packet. TR776-SB-002 merges two 26.2
-  packets into one.
+- **Up hop:** one 26.2 packet gives at most one 26.3 packet.
 
 Provenance: `design`. Reason: a bound on each hop keeps the cost of a chain known for each input
 packet. Kind: semantic. Confidence: medium.
@@ -1867,45 +1866,35 @@ medium.
   `keep_alive` is the only packet that can come between them.
 - **26.3 layout:** `accept_teleportation` has the id, x, y and z Doubles, and yaw and pitch Floats.
   The 26.3 client sends no move after it.
-- **Behavior:** the up hop holds the `accept_teleportation` of 26.2. The answer to it is the next
-  `move_player_pos_rot`. At the answer, the up hop writes one 26.3 `accept_teleportation` and drops
-  the move. The values of the written packet are these:
-  - The id is the id of the held accept.
-  - The position is the destination in the `player_position` packet with that id.
-  - The rotation is the rotation of the answer.
-- **No answer:** the hold ends at the next `client_tick_end`. The up hop writes the accept before
-  that packet. The rotation is then the result of the `player_position` packet with that id:
-  - An absolute yaw or pitch is the value of the packet.
-  - A relative yaw or pitch is the last value that the client reported plus the value of the packet.
-  - The up hop then limits the pitch to the range from −90 to 90, also an absolute pitch. The
-    client does the same (`entity-physics.md`, PHY-SRV-010). The up hop does not limit the yaw.
-- **No known destination:** the up hop does not know the destination in two cases. The id is not the
-  id of the last `player_position`, or that packet has a relative x, y or z. The accept then has the
-  position of the answer. With no answer before `client_tick_end`, the up hop drops the accept and
-  adds 1 to `dropped` (TR777-GEN-005). The server then sends the teleport again as
-  TP-CONFIRM-RES-006 states, with no relative flags.
-- **Packets between:** a client that is not the vanilla client can send other packets between the
-  accept and the move, also `client_tick_end`. Each other packet that comes during the hold goes
-  through as usual. This includes the other move packets. The teleport is still pending on the
-  server, so these rules apply to them:
-  - The server does not apply the position of a move (`teleport-confirmation.md`,
-    TP-CONFIRM-MOV-001).
-  - A `move_vehicle` changes nothing (TP-CONFIRM-RID-006).
-  - A move packet can cause a resend (TP-CONFIRM-RES-006).
-  - The server refuses the placement of a block (`block-placing.md`, PLC-TEL-001).
-  - A second position packet in one client tick disconnects the client (`movement-checks.md`,
-    MVC-VAN-003).
-- **Second accept:** a second `accept_teleportation` during the hold replaces the first one. The up
-  hop adds 1 to `dropped` (TR777-GEN-005). It then waits for one answer to each accept, and drops
-  each answer. The written accept has the last id and the rotation of the last answer. The hold ends
-  at `client_tick_end` also when an answer is missing.
-- **Late answer:** each accept has one answer, also after the end of the hold. The up hop drops a
-  late answer. A client that never sends its answer thus loses its next `move_player_pos_rot`.
-- **End of the game state:** the up hop forgets the held accept when the client acknowledges a new
-  configuration. A later `move_player_pos_rot` does not answer a teleport of the old game state.
-- **Respawn:** the up hop keeps the held accept at a respawn. The server sends a teleport with a
-  new id after each respawn (`player-death.md`, PLD-NET-001; `dimension-change.md`, DIM-CHG-003).
-  Thus the old id has no effect (TP-CONFIRM-ACC-010).
+- **Kept pose:** the up hop keeps the last position and the last rotation that the client reported.
+  They come from `move_player_pos`, `move_player_pos_rot` and `move_player_rot`. An accept also
+  sets them to the values that the up hop writes.
+- **Behavior:** the up hop writes the 26.3 `accept_teleportation` at once, in place of the 26.2
+  packet. It takes the values from the `player_position` packet with the same id:
+  - An absolute value is the value of that packet.
+  - A relative value is the kept value plus the value of that packet.
+  - The up hop limits the pitch to the range from −90 to 90, also an absolute pitch. The client does
+    the same (`entity-physics.md`, PHY-SRV-010). The up hop does not limit the yaw.
+- **Answer:** the answer is the next `move_player_pos_rot` after an accept, also when other packets
+  or a `client_tick_end` come between them. The up hop keeps its pose and does not write a move. The
+  client reports a rotation that it changed after its last move packet in its next client tick.
+- **Answer that is not finite:** when a coordinate or an angle of the answer is NaN or infinite, the up
+  hop passes the packet as a move. The server then disconnects the client.
+- **Packets between:** each other packet goes through as usual. After an accept that the up hop wrote,
+  the teleport is not pending on the server. The server thus applies the moves that come between.
+- **Other id:** when the id is not the id of the last `player_position`, the up hop drops the accept
+  and adds 1 to `dropped` (TR777-GEN-005). The server ignores such an accept (TP-CONFIRM-ACC-010).
+  The accept still has an answer.
+- **Repeated accept:** when the up hop already wrote an accept with this id, it drops the packet and adds
+  1 to `dropped`. A second accept with the newest id disconnects the client (TP-CONFIRM-ACC-005).
+- **Two accepts and then two answers:** the vanilla client does not send this order. The up hop drops
+  only the first answer. The second one goes through as a move. When another position comes in the same
+  client tick, the server disconnects the client (`movement-checks.md`, MVC-VAN-003).
+- **Client with no answer:** the first `move_player_pos_rot` after its accepts does not reach the
+  server. The number of accepts does not change this limit. Two teleports can also be in flight at the
+  same time. The accept of the second one then does not include a relative rotation of the first one.
+- **New configuration:** the up hop forgets the kept pose, the id and the due answer when the client
+  acknowledges a new configuration. The ids start again after it (TP-CONFIRM-ID-001).
 - **Error:** a `move_player_pos_rot` that does not have 33 bytes is a protocol close (`login.md`,
   LOGIN-OTH-005).
 - **Experiment:** in the client capture, the 26.2 client sends `move_player_pos_rot` as the next
@@ -1930,14 +1919,15 @@ accept of 26.3) for the behavior of the two servers. `source_suggested` for `fla
 player that rides, the time of the answer and the pitch limit of the client. `design` for the other
 statements. Kind: wire. Confidence: high.
 
-Reason: a 26.2 server confirms a teleport on the id alone. The 26.3 layout also needs a position. A
-vanilla 26.3 server handles this position as a move from the destination (TP-CONFIRM-ACC-009). Other
-servers can accept only the destination (`movement-checks.md`, MVC-LAT-008). The destination is thus
-correct for each server. While the player rides, a vanilla server does not use the position
-(MVC-VAN-006). A client that moved before its answer reports another position. The vanilla 26.2
-client sends the answer in the tick of the accept, so the end of that tick ends the hold. An answer
-that goes through as a move can be the second position in one client tick. That disconnects the
-client (MVC-VAN-003).
+Reason for the destination: a 26.2 server confirms a teleport on the id alone, but the 26.3 layout
+also needs a position. A vanilla 26.3 server handles this position as a move from the destination
+(TP-CONFIRM-ACC-009). Other servers can accept only the destination (`movement-checks.md`,
+MVC-LAT-008). The destination is thus correct for each server. A client that moved before its answer
+reports another position.
+
+Reason for the time: the packet of the server and the kept pose give each value of the accept, so the
+up hop does not need the answer. An answer that goes through as a move can be the second position
+in one client tick. That disconnects the client (MVC-VAN-003).
 
 ### TR776-SB-003: Sign update
 

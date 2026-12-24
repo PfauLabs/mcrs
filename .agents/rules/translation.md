@@ -28,7 +28,8 @@ all hops share, live once.
 - **A hop never takes from the client a value that the server sent.** The client can change its state
   before it answers. When an up hop needs such a value, it gets it as a fact of the reader copy
   (RFD 59, "Facts between the copies of a transform").
-- **A held packet has a stated end.** When a hop holds a packet until a later packet comes, the
+- **A held packet has a stated end.** Do not hold a packet when a fact and the kept state already give
+  the values that it needs: write it at once. When a hop holds a packet until a later packet comes, the
   specification states four cases: the later packet never comes, it comes after other packets,
   a second packet to hold comes first, and the game state ends first. A held packet that another
   one replaces adds 1 to `dropped`. A held packet that ends with the game state adds nothing.

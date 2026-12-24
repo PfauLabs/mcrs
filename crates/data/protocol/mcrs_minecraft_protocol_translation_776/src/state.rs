@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_protocol_serverbound::Position;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
@@ -8,20 +9,26 @@ pub struct State {
     pub(crate) inbound: InboundState,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Pose {
+    pub(crate) position: Position,
+    pub(crate) look: Look,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct InboundState {
-    pub(crate) held_accept: Option<i32>,
-    pub(crate) answers_due: u8,
-    pub(crate) look: Look,
+    pub(crate) reported: Pose,
+    pub(crate) accepted_teleport: Option<i32>,
+    pub(crate) answer_due: bool,
     pub(crate) ticks_since_use: u8,
 }
 
 impl Default for InboundState {
     fn default() -> Self {
         Self {
-            held_accept: None,
-            answers_due: 0,
-            look: Look::default(),
+            reported: Pose::default(),
+            accepted_teleport: None,
+            answer_due: false,
             ticks_since_use: u8::MAX,
         }
     }

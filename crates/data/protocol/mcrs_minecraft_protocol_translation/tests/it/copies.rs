@@ -384,94 +384,46 @@ fn a_teleport_is_confirmed_at_the_destination_that_the_server_sent() {
     use serverbound_v774::play_serverbound as older;
     use serverbound_v778::play_serverbound as native;
     let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
-    let on_ground = |body: Vec<u8>| [body, vec![1]].concat();
+    let answer = |position, look| [placement(position, look), vec![1]].concat();
     let accepted = |id, position, look| {
-        (
+        Ok(vec![(
             native::ACCEPT_TELEPORTATION,
             [var(id), placement(position, look)].concat(),
-        )
+        )])
     };
-    let destination = [0.5, 100.0, 0.5];
-    let fallen = [0.5, 99.0, 0.5];
-
-    copies.send(&teleport(
-        5,
-        destination,
-        [0.0; 2],
-        PositionFlags::default(),
-    ));
-    assert_eq!(
-        copies.receive(older::ACCEPT_TELEPORTATION, &var(5)),
-        Ok(vec![])
-    );
-    assert_eq!(
-        copies.receive(
-            older::MOVE_PLAYER_POS_ROT,
-            &on_ground(placement(fallen, [10.0, 20.0]))
-        ),
-        Ok(vec![accepted(5, destination, [10.0, 20.0])]),
-        "a client that fell before its answer"
-    );
-
-    let look = on_ground(
-        [30.0f32, 5.0]
-            .into_iter()
-            .flat_map(f32::to_be_bytes)
-            .collect(),
-    );
-    copies.receive(older::MOVE_PLAYER_ROT, &look).unwrap();
-    let turns = [PositionFlag::YRot, PositionFlag::XRot]
+    let turns: PositionFlags = [PositionFlag::YRot, PositionFlag::XRot]
         .into_iter()
         .collect();
-    copies.send(&teleport(6, destination, [1.0, 88.0], turns));
+    let first = [0.5, 100.0, 0.5];
+    let next = [8.5, 100.0, 0.5];
+
+    copies.send(&teleport(5, first, [30.0, 5.0], PositionFlags::default()));
+    assert_eq!(
+        copies.receive(older::ACCEPT_TELEPORTATION, &var(5)),
+        accepted(5, first, [30.0, 5.0])
+    );
+    let fallen = answer([0.5, 99.0, 0.5], [40.0, 5.0]);
+    assert_eq!(
+        copies.receive(older::MOVE_PLAYER_POS_ROT, &fallen),
+        Ok(vec![]),
+        "the answer of a client that fell"
+    );
+
+    copies.send(&teleport(6, first, [90.0, 0.0], turns));
+    copies.send(&teleport(7, next, [90.0, 88.0], turns));
     assert_eq!(
         copies.receive(older::ACCEPT_TELEPORTATION, &var(6)),
+        Ok(vec![]),
+        "the server ignores the id of a replaced teleport"
+    );
+    assert_eq!(
+        copies.receive(older::MOVE_PLAYER_POS_ROT, &answer(first, [130.0, 5.0])),
         Ok(vec![])
     );
     assert_eq!(
-        copies.receive(older::CLIENT_TICK_END, &[]),
-        Ok(vec![
-            accepted(6, destination, [31.0, 90.0]),
-            (native::CLIENT_TICK_END, vec![]),
-        ]),
-        "a client that sends no answer in the tick of the accept"
-    );
-    let late = on_ground(placement(fallen, [31.0, 5.0]));
-    assert_eq!(
-        copies.receive(older::MOVE_PLAYER_POS_ROT, &late),
-        Ok(vec![]),
-        "a late answer is not a move"
-    );
-    assert_eq!(
-        copies.receive(older::MOVE_PLAYER_POS_ROT, &late),
-        Ok(vec![(native::MOVE_PLAYER_POS_ROT, late.clone())]),
-        "the move after the late answer"
-    );
-
-    let next = [8.5, 100.0, 0.5];
-    copies.send(&teleport(
-        7,
-        destination,
-        [0.0; 2],
-        PositionFlags::default(),
-    ));
-    copies.send(&teleport(8, next, [0.0; 2], PositionFlags::default()));
-    for id in [7, 8] {
-        assert_eq!(
-            copies.receive(older::ACCEPT_TELEPORTATION, &var(id)),
-            Ok(vec![])
-        );
-    }
-    let answers = [(destination, 1.0), (next, 2.0)].map(|(position, yaw)| {
-        copies.receive(
-            older::MOVE_PLAYER_POS_ROT,
-            &on_ground(placement(position, [yaw, 0.0])),
-        )
-    });
-    assert_eq!(
-        answers,
-        [Ok(vec![]), Ok(vec![accepted(8, next, [2.0, 0.0])])],
-        "two accepts before their two answers"
+        copies.receive(older::ACCEPT_TELEPORTATION, &var(7)),
+        accepted(7, next, [220.0, 90.0]),
+        "the second turn adds to the answer of the first teleport"
     );
 }
 

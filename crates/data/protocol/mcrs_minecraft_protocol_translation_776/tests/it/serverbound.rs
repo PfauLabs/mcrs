@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
@@ -6,6 +7,8 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::PositionFlag;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
@@ -102,6 +105,16 @@ impl Inbound {
         Ok(packets)
     }
 
+    fn teleport(&mut self, id: i32, position: [f64; 3], look: Look, relative: &[PositionFlag]) {
+        *self.state.teleport.edit() = Some(ClientboundPlayerPosition {
+            teleport_id: VarInt(id),
+            position: position.into(),
+            velocity: [0.0; 3].into(),
+            look,
+            flags: relative.iter().copied().collect(),
+        });
+    }
+
     fn dropped(&self) -> u64 {
         self.state.counters.dropped
     }
@@ -138,7 +151,7 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
     let mut inbound = Inbound::new();
     let mut walker = Walker::new(layouts_777().stacks, |_| {});
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
-    let (mut seen, mut merged, mut waiting) = (0, 0, false);
+    let (mut seen, mut answers) = (0, 0);
     while !rest.is_empty() {
         let (head, tail) = rest.split_at(HEADER);
         let (packet, tail) = tail.split_at(be(&head[14..18]));
@@ -149,22 +162,18 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
         }
         let mut body = packet;
         let id = VarInt::decode(&mut body).unwrap().0;
+        if id == serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION {
+            let teleport_id = VarInt::decode(&mut &*body).unwrap().0;
+            inbound.teleport(teleport_id, [0.0; 3], Look::default(), &[]);
+        }
         let out = inbound.send(id, body).unwrap();
         seen += 1;
-        merged += usize::from(out.is_empty());
-        let after_accept = std::mem::replace(
-            &mut waiting,
-            id == serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
-        );
-        let mut name = &older[usize::try_from(id).unwrap()];
+        answers += usize::from(out.is_empty());
+        let name = &older[usize::try_from(id).unwrap()];
         for (target, translated) in &out {
             let layout =
                 layouts_777().packet(ConnectionState::Game, PacketSide::Serverbound, *target);
             let target = &newer[usize::try_from(*target).unwrap()];
-            if after_accept {
-                assert_eq!(target, "minecraft:accept_teleportation");
-                name = target;
-            }
             assert_eq!(target, name);
             match layout {
                 Some(layout) => walker.body(&layout.layout, translated).unwrap(),
@@ -173,129 +182,94 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
         }
     }
     assert_eq!(seen, 280);
-    assert_eq!(merged, 1, "one accept_teleportation waits for its move");
+    assert_eq!(answers, 1, "the move that answers the one teleport");
     assert_eq!(inbound.dropped(), 0);
 }
 
-#[test]
-fn an_accept_with_no_known_destination_takes_the_position_of_the_answer() {
-    let placement = [vec![1; 24], vec![2; 4], vec![3; 4]].concat();
-    let body = [placement.clone(), vec![1]].concat();
-    let mut inbound = Inbound::new();
-    assert_eq!(
-        inbound.send(
-            serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
-            &var_int(300)
-        ),
-        Ok(vec![])
-    );
-    assert_eq!(
-        inbound.send(
-            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
-            &body
-        ),
-        Ok(vec![(
-            serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
-            [var_int(300), placement].concat()
-        )])
-    );
-    assert_eq!(
-        inbound.send(
-            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
-            &body
-        ),
-        Ok(vec![(
-            serverbound_v777::play_serverbound::MOVE_PLAYER_POS_ROT,
-            body
-        )])
-    );
+fn placement(position: [f64; 3], yaw: f32, pitch: f32) -> Vec<u8> {
+    let position = position.into_iter().flat_map(f64::to_be_bytes);
+    position
+        .chain([yaw, pitch].into_iter().flat_map(f32::to_be_bytes))
+        .collect()
 }
 
 #[test]
-fn a_held_accept_waits_for_one_answer_to_each_accept() {
-    let position = vec![4; 24];
+fn a_teleport_is_accepted_from_the_reported_pose_and_its_answer_is_not_a_move() {
+    use serverbound_v776::play_serverbound as older;
+    use serverbound_v777::play_serverbound as newer;
+    let on_ground = |body: Vec<u8>| [body, vec![1]].concat();
+    let mut inbound = Inbound::new();
+
+    let start = on_ground(placement([0.5, 64.0, 0.5], 30.0, 80.0));
+    assert_eq!(
+        inbound.send(older::MOVE_PLAYER_POS_ROT, &start),
+        Ok(vec![(newer::MOVE_PLAYER_POS_ROT, start.clone())]),
+        "a move with no teleport"
+    );
+    let walked = on_ground(placement([1.5, 64.0, 0.5], 0.0, 0.0)[..24].to_vec());
+    inbound.send(older::MOVE_PLAYER_POS, &walked).unwrap();
+
+    let turn = Look {
+        yaw: 90.0,
+        pitch: 20.0,
+    };
+    let relative = [
+        PositionFlag::X,
+        PositionFlag::Y,
+        PositionFlag::Z,
+        PositionFlag::YRot,
+        PositionFlag::XRot,
+    ];
+    inbound.teleport(300, [0.0, 10.0, 0.0], turn, &relative);
+    let landed = placement([1.5, 74.0, 0.5], 120.0, 90.0);
+    assert_eq!(
+        inbound.send(older::ACCEPT_TELEPORTATION, &var_int(300)),
+        Ok(vec![(
+            newer::ACCEPT_TELEPORTATION,
+            [var_int(300), landed.clone()].concat()
+        )])
+    );
+    for (reason, id) in [("a repeated accept", 300), ("an older id", 299)] {
+        let accept = inbound.send(older::ACCEPT_TELEPORTATION, &var_int(id));
+        assert_eq!(accept, Ok(vec![]), "{reason}");
+    }
+    assert_eq!(inbound.dropped(), 2);
+
     let between = [
+        (older::PONG, newer::PONG, vec![0, 0, 0, 7]),
+        (older::CLIENT_TICK_END, newer::CLIENT_TICK_END, vec![]),
         (
-            serverbound_v776::play_serverbound::PONG,
-            serverbound_v777::play_serverbound::PONG,
-            vec![0, 0, 0, 7],
-        ),
-        (
-            serverbound_v776::play_serverbound::CHUNK_BATCH_RECEIVED,
-            serverbound_v777::play_serverbound::CHUNK_BATCH_RECEIVED,
-            20.0f32.to_be_bytes().to_vec(),
-        ),
-        (
-            serverbound_v776::play_serverbound::KEEP_ALIVE,
-            serverbound_v777::play_serverbound::KEEP_ALIVE,
-            vec![5; 8],
-        ),
-        (
-            serverbound_v776::play_serverbound::MOVE_PLAYER_POS,
-            serverbound_v777::play_serverbound::MOVE_PLAYER_POS,
-            [position, vec![1]].concat(),
-        ),
-        (
-            serverbound_v776::play_serverbound::MOVE_PLAYER_STATUS_ONLY,
-            serverbound_v777::play_serverbound::MOVE_PLAYER_STATUS_ONLY,
+            older::MOVE_PLAYER_STATUS_ONLY,
+            newer::MOVE_PLAYER_STATUS_ONLY,
             vec![1],
         ),
     ];
-    let placement = vec![1; 32];
-    let mut inbound = Inbound::new();
-    for teleport in [300, 301] {
-        assert_eq!(
-            inbound.send(
-                serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
-                &var_int(teleport)
-            ),
-            Ok(vec![])
-        );
-        for (id, native, body) in &between {
-            assert_eq!(
-                inbound.send(*id, body),
-                Ok(vec![(*native, body.clone())]),
-                "packet {id} after the accept of {teleport}"
-            );
-        }
+    for (id, native, body) in between {
+        let passed = inbound.send(id, &body);
+        assert_eq!(passed, Ok(vec![(native, body)]), "packet {id}");
     }
+    let answer = on_ground(landed);
     assert_eq!(
-        inbound.send(
-            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
-            &[2; 33]
-        ),
+        inbound.send(older::MOVE_PLAYER_POS_ROT, &answer),
         Ok(vec![]),
-        "the answer to the replaced accept"
+        "one answer for all the accepts before it"
     );
     assert_eq!(
-        inbound.send(
-            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
-            &[placement.clone(), vec![1]].concat()
-        ),
-        Ok(vec![(
-            serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
-            [var_int(301), placement].concat()
-        )]),
-        "the newest accept takes the last answer"
+        inbound.send(older::MOVE_PLAYER_POS_ROT, &answer),
+        Ok(vec![(newer::MOVE_PLAYER_POS_ROT, answer.clone())]),
+        "the move after the answer"
     );
-    assert_eq!(inbound.dropped(), 1, "the replaced accept");
 
-    let tick_end = serverbound_v776::play_serverbound::CLIENT_TICK_END;
+    inbound.teleport(301, [0.0; 3], Look::default(), &[]);
     inbound
-        .send(
-            serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
-            &var_int(302),
-        )
+        .send(older::ACCEPT_TELEPORTATION, &var_int(301))
         .unwrap();
+    let invalid = on_ground(placement([f64::NAN, 0.0, 0.0], 0.0, 0.0));
     assert_eq!(
-        inbound.send(tick_end, &[]),
-        Ok(vec![(
-            serverbound_v777::play_serverbound::CLIENT_TICK_END,
-            vec![]
-        )]),
-        "an accept with no answer and no known destination ends with the tick"
+        inbound.send(older::MOVE_PLAYER_POS_ROT, &invalid),
+        Ok(vec![(newer::MOVE_PLAYER_POS_ROT, invalid.clone())]),
+        "the server refuses an answer that is not finite"
     );
-    assert_eq!(inbound.dropped(), 2);
 }
 
 #[test]
