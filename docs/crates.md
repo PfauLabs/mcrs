@@ -400,6 +400,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_random_tick`: Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation
 - `mcrs_minecraft_server_ticking`: The tick rate state of a server as the server and a client hold it: the rate, the frozen flag, the steps that remain, the decision that the world runs, and the set of the world ticks
 - `mcrs_minecraft_swing`: Pure arm-swing cooldown window and status-effect duration scaling
+- `mcrs_minecraft_tab_list`: The rows that a client must hold for its tab list and the smallest changes that give them: columns, list orders with gaps, made UUIDs and the exceptions of one viewer
 - `mcrs_minecraft_widget_kernel`: The kernels of the client GUI widgets without rendering: sliders, tabs, lists, scrolling, captions, tooltip placement and key modifiers
 
 ## engine

@@ -11989,6 +11989,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_tab_list"
+version = "0.6.0"
+dependencies = [
+ "criterion",
+ "hashbrown 0.16.1",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_random",
+ "mcrs_test_alloc",
+ "uuid",
+]
+
+[[package]]
 name = "mcrs_minecraft_team"
 version = "0.6.0"
 dependencies = [
