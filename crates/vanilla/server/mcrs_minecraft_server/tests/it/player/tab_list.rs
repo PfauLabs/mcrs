@@ -27,6 +27,7 @@ use super::player_list::{FAR, Lobby, NEAR};
 use crate::host_app::{self, sent_to};
 
 const PROFILE: u8 = 0x01;
+const GAME_MODE: u8 = 0x04;
 const LISTED: u8 = 0x08;
 const NAME: u8 = 0x20;
 const ORDER: u8 = 0x40;
@@ -73,6 +74,7 @@ struct Crowd;
 struct Entry {
     username: String,
     listed: bool,
+    game_mode: GameMode,
     name: Option<Text>,
     order: i32,
 }
@@ -149,6 +151,9 @@ impl Client {
                     new.username.to_string();
             }
             let entry = self.entries.get_mut(&new.player_uuid).unwrap();
+            if has(GAME_MODE) {
+                entry.game_mode = new.game_mode;
+            }
             if has(LISTED) {
                 entry.listed = new.listed;
             }
@@ -426,7 +431,11 @@ fn a_client_holds_the_players_that_its_list_does_not_show() {
         .set_game_mode(near, GameMode::Spectator);
     watched.tables();
     let touched = [&watched.far, &watched.near, &watched.joined].map(|client| &client.touched[..]);
-    assert_eq!(touched, [&[NEAR][..], &[], &[]]);
+    assert_eq!(
+        touched,
+        [&[NEAR][..], &[NEAR], &[]],
+        "its own client and the clients that list it"
+    );
 
     let packets = watched.lobby.disconnect(watched.lobby.far);
     watched.near.read(&packets);
@@ -438,6 +447,31 @@ fn a_client_holds_the_players_that_its_list_does_not_show() {
     let [_, near, joined] = watched.known();
     let known = || Known::of(Table::of(&["Joiner", "Near"]), &["Joiner", "Near"], &[]);
     assert_eq!([near, joined], [known(), known()]);
+}
+
+#[test]
+fn a_client_keeps_its_own_game_mode_when_its_list_does_not_show_it() {
+    use GameMode::{Creative, Spectator, Survival};
+    let mut watched = Watched::start();
+    let near = watched.lobby.server.player(watched.lobby.near);
+    let modes = |watched: &mut Watched| {
+        watched.tables();
+        [&watched.far, &watched.near, &watched.joined].map(|client| client.entries[&NEAR].game_mode)
+    };
+    watched.lobby.server.set_game_mode(near, Spectator);
+    assert_eq!(modes(&mut watched), [Spectator; 3]);
+
+    let world = watched.lobby.server.world();
+    let quiet = (TabList, DefaultTabList, children![row("Quiet")]);
+    let quiet = world.spawn(quiet).id();
+    assert_eq!(modes(&mut watched), [Spectator, Spectator, Survival]);
+    assert_eq!(watched.near.table, Table::of(&["Quiet"]));
+
+    watched.lobby.server.set_game_mode(near, Creative);
+    assert_eq!(modes(&mut watched), [Creative, Creative, Survival]);
+
+    watched.lobby.server.world().despawn(quiet);
+    assert_eq!(modes(&mut watched), [Creative; 3]);
 }
 
 #[test]

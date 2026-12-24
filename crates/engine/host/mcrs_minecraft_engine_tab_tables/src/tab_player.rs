@@ -1,11 +1,12 @@
 use bevy_ecs::entity::Entity;
+use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_replication_codec::ListedProfile;
-use mcrs_minecraft_tab_list::{Look, PlayerRow, RowLatency, TabViewer};
+use mcrs_minecraft_tab_list::{Look, Packet, PlayerRow, RowLatency, TabViewer};
 use mcrs_minecraft_text::{RawText, Text};
 
 use crate::tab_nodes::{ListId, Views};
@@ -48,6 +49,7 @@ pub(crate) struct RowState {
 #[derive(Debug, Default)]
 pub(crate) struct ClientTab {
     pub(crate) list: Option<ListId>,
+    pub(crate) game_mode: GameMode,
     pub(crate) frame: Frame,
     pub(crate) viewer: TabViewer,
 }
@@ -66,6 +68,23 @@ impl TabPlayer {
                 game_mode: self.state.game_mode,
                 hat: self.state.hat,
             },
+        }
+    }
+
+    pub(crate) fn unlisted_game_mode(&self, target: &PacketTarget) -> GameMode {
+        if *target == PacketTarget::SinglePlayer(self.session) {
+            self.state.game_mode
+        } else {
+            GameMode::Survival
+        }
+    }
+
+    pub(crate) fn takes(&self, packet: &Packet<'_>) -> bool {
+        match packet {
+            Packet::Unlist(players) => {
+                self.state.game_mode == GameMode::Survival || !players.contains(&self.uuid)
+            }
+            _ => true,
         }
     }
 

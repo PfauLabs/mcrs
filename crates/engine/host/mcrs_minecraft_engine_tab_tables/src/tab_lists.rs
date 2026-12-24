@@ -155,6 +155,7 @@ impl TabLists {
         self.recompute();
         self.greet(at, latency, own);
         self.send(Occasion::Change, Some(session), latency, packets);
+        self.send_own_game_modes(latency, packets);
         self.reveal(Some(session), latency, packets);
         self.commit();
         self.send_frames(packets);
@@ -222,6 +223,7 @@ impl TabLists {
             self.revealed.push(player.uuid);
             self.changed = true;
         }
+        self.changed |= state.game_mode != player.client.game_mode;
         player.state = state;
         player.views.dimension = dimension;
         player.views.in_dimension = report.views;
@@ -284,6 +286,7 @@ impl TabLists {
         if self.changed {
             self.recompute();
             self.send(Occasion::Change, None, latency, packets);
+            self.send_own_game_modes(latency, packets);
             self.reveal(None, latency, packets);
             self.commit();
             self.send_frames(packets);
@@ -387,6 +390,7 @@ impl TabLists {
         diff.compute(&TabRows::default(), table.wanted());
         patch_client(player, table, diff, scratch, patch);
         player.client.list = Some(list);
+        player.client.game_mode = player.state.game_mode;
         let frame = player.look.frame().or(self.nodes.frame_of(list));
         let header = (frame != player.client.frame)
             .then(|| frame_packet(frame, &self.texts))
@@ -449,6 +453,28 @@ impl TabLists {
         moves.clear();
         self.work.moves = moves;
         packets.append(&mut self.work.own);
+    }
+
+    fn send_own_game_modes(
+        &mut self,
+        latency: &impl Fn(Entity) -> i32,
+        packets: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let rows = Rows {
+            players: &self.players,
+            texts: &self.texts,
+            latency,
+        };
+        for player in &self.players {
+            if player.client.game_mode != player.state.game_mode
+                && !has_row(player, &self.tables, &player.uuid)
+            {
+                rows.own_game_mode(player, packets);
+            }
+        }
+        for player in &mut self.players {
+            player.client.game_mode = player.state.game_mode;
+        }
     }
 
     fn reveal(
@@ -534,18 +560,26 @@ impl TabLists {
             let session = player.session;
             player.client.list = Some(to);
             patch_client(player, table, diff, scratch, patch);
-            for (packet, takers) in diff.changes().packets().zip(&mut takers) {
-                if patch.takes(&packet) {
-                    takers.push(session);
-                }
-            }
             let rows = Rows {
                 players: &self.players,
                 texts: &self.texts,
                 latency,
             };
+            let target = PacketTarget::SinglePlayer(session);
+            let player = self.players.get(viewer.player);
+            let takes = |packet: &Packet<'_>| player.is_some_and(|player| player.takes(packet));
+            for (packet, takers) in diff.changes().packets().zip(&mut takers) {
+                if !patch.takes(&packet) {
+                    continue;
+                }
+                if takes(&packet) {
+                    takers.push(session);
+                } else {
+                    rows.encode(packet, &target, own);
+                }
+            }
             for packet in patch.own().packets() {
-                rows.encode(packet, &PacketTarget::SinglePlayer(session), own);
+                rows.encode(packet, &target, own);
             }
         }
         let rows = Rows {

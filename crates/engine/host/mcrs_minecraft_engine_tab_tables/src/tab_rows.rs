@@ -3,15 +3,14 @@ use std::iter;
 use bevy_ecs::entity::Entity;
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to_target};
-use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTabList;
 use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_replication_codec::{
-    ListedRow, RowProfile, changed_rows, full_rows, remove_packet, unlisted_packet,
+    ListedRow, RowProfile, UnlistedPlayer, changed_rows, full_rows, remove_packet, unlisted_packet,
 };
-use mcrs_minecraft_tab_list::{EntryName, Packet, RowLatency, TabEntry, TextId};
+use mcrs_minecraft_tab_list::{EntryName, Field, Fields, Packet, RowLatency, TabEntry, TextId};
 use mcrs_minecraft_text::{RawText, Text};
 
 use crate::tab_player::TabPlayer;
@@ -62,12 +61,12 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
         })
     }
 
-    fn unlisted<'p>(&self, player: &'p TabPlayer) -> ListedRow<'p> {
+    fn unlisted<'p>(&self, player: &'p TabPlayer, target: &PacketTarget) -> ListedRow<'p> {
         ListedRow {
             uuid: player.uuid,
             profile: RowProfile::Player(&player.profile),
             listing: Listing::Unlisted,
-            game_mode: GameMode::Survival,
+            game_mode: player.unlisted_game_mode(target),
             latency: (self.latency)(player.connection),
             display_name: None,
             order: 0,
@@ -82,7 +81,7 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
         target: &PacketTarget,
         packets: &mut Vec<OutboundPlayerPacket>,
     ) {
-        let unlisted = unlisted.map(|player| self.unlisted(player));
+        let unlisted = unlisted.map(|player| self.unlisted(player, target));
         let rows = entries.filter_map(|entry| self.row(entry)).chain(unlisted);
         let sent = full_rows(rows, |packet| push(target, Ok(packet), packets));
         if let Err(error) = sent {
@@ -100,8 +99,11 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
             Packet::Unlist(players) => {
                 let mut online = players
                     .iter()
-                    .copied()
-                    .filter(|&uuid| self.player(uuid).is_some())
+                    .filter_map(|&uuid| self.player(uuid))
+                    .map(|player| UnlistedPlayer {
+                        uuid: player.uuid,
+                        game_mode: player.unlisted_game_mode(target),
+                    })
                     .peekable();
                 if online.peek().is_none() {
                     return;
@@ -118,6 +120,17 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
             }
         };
         push(target, encoded, packets);
+    }
+
+    pub(crate) fn own_game_mode(
+        &self,
+        player: &TabPlayer,
+        packets: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let target = PacketTarget::SinglePlayer(player.session);
+        let row = self.unlisted(player, &target);
+        let fields = Fields::from_iter([Field::GameMode]);
+        push(&target, changed_rows(fields, iter::once(row)), packets);
     }
 }
 

@@ -179,11 +179,17 @@ pub fn changed_rows<'a>(
     encode(&ClientboundPlayerInfoUpdate { actions, entries })
 }
 
-pub fn unlisted_packet(players: impl Iterator<Item = Uuid>) -> Result<Bytes> {
+#[derive(Clone, Copy, Debug)]
+pub struct UnlistedPlayer {
+    pub uuid: Uuid,
+    pub game_mode: GameMode,
+}
+
+pub fn unlisted_packet(players: impl Iterator<Item = UnlistedPlayer>) -> Result<Bytes> {
     let entries = players
-        .map(|player_uuid| PlayerListEntry {
-            player_uuid,
-            game_mode: GameMode::Survival,
+        .map(|player| PlayerListEntry {
+            player_uuid: player.uuid,
+            game_mode: player.game_mode,
             listed: false,
             ..Default::default()
         })
