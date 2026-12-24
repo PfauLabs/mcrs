@@ -74,14 +74,15 @@ fn read<T: DeserializeOwned + Debug>(text: &str) -> Result<T, String> {
 #[track_caller]
 fn check<T: DeserializeOwned + Debug + PartialEq>(cases: &[(&str, Result<T, &str>)]) {
     for (text, expected) in cases {
-        let read = read::<T>(text);
-        match (&read, expected) {
-            (Ok(value), Ok(expected)) => assert_eq!(value, expected, "{text}"),
-            (Err(error), Err(expected)) => {
-                assert!(error.starts_with(expected), "{text}: {error}");
-            }
-            _ => panic!("{text}: {read:?} is not {expected:?}"),
-        }
+        let read = read::<T>(text).map_err(|error| match expected {
+            Err(start) if error.starts_with(start) => (*start).to_owned(),
+            _ => error,
+        });
+        assert_eq!(
+            read.as_ref().map_err(String::as_str),
+            expected.as_ref().map_err(|start| *start),
+            "{text}"
+        );
     }
 }
 
