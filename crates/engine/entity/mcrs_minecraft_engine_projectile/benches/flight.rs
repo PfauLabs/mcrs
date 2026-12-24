@@ -4,6 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Query, ResMut};
+use bevy_ecs::world::World;
 use criterion::{Criterion, criterion_group, criterion_main};
 use glam::{DQuat, DVec3};
 use mcrs_minecraft_engine_dimension::{CellEntityIds, ENTITY_ID_RANGE_LEN, EntityIdRange};
@@ -39,6 +40,19 @@ fn fly_on(hit: On<ProjectileHit>, mut projectiles: Query<&mut Projectile>, mut h
     hits.0 += 1;
     if let Ok(mut projectile) = projectiles.get_mut(hit.entity) {
         projectile.resume(hit.velocity);
+    }
+}
+
+fn launch(world: &mut World, arrow: Entity, index: u32, position: DVec3, along: DVec3) {
+    let level = Flight {
+        gravity: 0.0,
+        air_drag: 1.0,
+        ..Flight::ARROW
+    };
+    let uuid = EntityUuid::from_u128(1 << 64 | u128::from(index));
+    let launch = Launch::new(level, position, along * SPEED);
+    if let Some(body) = projectile_body(uuid, launch) {
+        world.entity_mut(arrow).insert(body);
     }
 }
 
@@ -80,28 +94,16 @@ impl Volley {
                 EntityType::Pig,
             );
         }
-        let level = Flight {
-            gravity: 0.0,
-            air_drag: 1.0,
-            ..Flight::ARROW
-        };
         let arrows = (0..count)
             .map(|index| {
                 let turn = f64::from(index) * TURNS * core::f64::consts::TAU;
                 let along = DVec3::new(turn.cos(), 0.0, turn.sin());
                 let position = along * RADIUS * (f64::from(index) / f64::from(count)).sqrt()
                     + DVec3::Y * (f64::from(FLOOR) + BODY_HEIGHT);
-                let launch = Launch {
-                    lifetime: u32::MAX,
-                    ..Launch::new(level, position, along * SPEED)
-                };
-                let uuid = EntityUuid::from_u128(1 << 64 | u128::from(index));
                 let world = scene.app.world_mut();
-                let mut arrow = world.spawn(Arrow);
-                if let Some(body) = projectile_body(uuid, launch) {
-                    arrow.insert(body);
-                }
-                arrow.id()
+                let arrow = world.spawn(Arrow).id();
+                launch(world, arrow, index, position, along);
+                arrow
             })
             .collect();
         let mut volley = Self { scene, arrows };
@@ -113,14 +115,15 @@ impl Volley {
 
     fn tick(&mut self) -> Duration {
         let world = self.scene.app.world_mut();
-        for &arrow in &self.arrows {
-            if let Some(mut body) = world.get_mut::<Body>(arrow) {
-                let state = body.step();
-                if state.position.with_y(0.0).length() > RADIUS {
-                    let inward = -state.position.with_y(0.0).normalize();
-                    let turn = DQuat::from_rotation_y(TURNS);
-                    state.velocity = turn * inward * SPEED;
-                }
+        for (index, &arrow) in (0..).zip(&self.arrows) {
+            let Some(body) = world.get::<Body>(arrow) else {
+                continue;
+            };
+            let position = body.state().position;
+            if position.with_y(0.0).length() > RADIUS {
+                let inward = -position.with_y(0.0).normalize();
+                let along = DQuat::from_rotation_y(TURNS) * inward;
+                launch(world, arrow, index, position, along);
             }
         }
         let _ = world.resource_mut::<TileEvents>().take();

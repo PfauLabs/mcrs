@@ -62,7 +62,7 @@ impl Flight {
                 after: velocity * drag - fall,
             },
             ProjectileFamily::Thrown => {
-                let velocity = (velocity - fall) * drag;
+                let velocity = ((velocity - fall) * drag).clamp_length_max(Self::MAX_SPEED);
                 FlightStep {
                     displacement: velocity,
                     at_hit: velocity,

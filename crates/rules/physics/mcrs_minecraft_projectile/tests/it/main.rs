@@ -67,6 +67,12 @@ fn prj_flt_001_and_002_the_order_of_the_move_and_the_forces() {
 fn prj_lib_005_a_step_is_not_longer_than_the_limit() {
     let step = Flight::ARROW.step(DVec3::X * 1.0E9, Medium::Air);
     assert_eq!(step.displacement, DVec3::X * Flight::MAX_SPEED);
+    let falling = Flight {
+        air_drag: 1.0,
+        ..Flight::THROWN
+    };
+    let step = falling.step(DVec3::NEG_Y * Flight::MAX_SPEED, Medium::Air);
+    assert_eq!(step.displacement, DVec3::NEG_Y * Flight::MAX_SPEED);
 }
 
 #[test]
@@ -74,6 +80,10 @@ fn prj_flt_006_the_rotation_follows_the_velocity_by_a_fifth_of_the_turn() {
     assert_eq!(facing(DVec3::Z), OrientationState::facing(0.0, 0.0));
     let up = facing(DVec3::new(1.0, 1.0, 0.0));
     assert!((up.yaw - 90.0).abs() < 1.0E-3 && (up.pitch - 45.0).abs() < 1.0E-3);
+    assert_eq!(
+        up.head_yaw, 0.0,
+        "TRK-UPD-008: only a living entity has one"
+    );
     let old = OrientationState::facing(170.0, 0.0);
     let target = DVec3::new(
         -(10.0_f64.to_radians().sin()),

@@ -150,7 +150,7 @@ impl FlyingItem<'_, '_> {
         }
         let bounds = |at| Aabb::of_body(at, self.size.width, self.size.height);
         if family == ProjectileFamily::Arrow && !projectile.left_owner {
-            projectile.left_owner = bodies.is_clear_of(launcher, bounds(from), velocity);
+            projectile.left_owner = bodies.is_clear_of(launcher, bounds(from), step.at_hit);
         }
         let end = match stop {
             None => to,
@@ -174,7 +174,12 @@ impl FlyingItem<'_, '_> {
                 (point, DVec3::ZERO, Some((Struck::Entity(target), point)))
             }
             (None, Some(PathStop::Block(hit))) => (
-                hit.point - signs(step.at_hit) * BACK_FROM_BLOCK,
+                match family {
+                    ProjectileFamily::Arrow if hit.axis.is_some() => {
+                        hit.point - signs(step.at_hit) * BACK_FROM_BLOCK
+                    }
+                    ProjectileFamily::Arrow | ProjectileFamily::Thrown => hit.point,
+                },
                 DVec3::ZERO,
                 Some((struck_block(&hit, step.displacement), hit.point)),
             ),
@@ -278,7 +283,10 @@ impl Bodies<'_, '_> {
         if row.flags.contains(GridFlags::SPECTATOR)
             || shot.struck.contains(&row.key)
             || shot.safe_owner == Some(row.key)
-            || (player && shot.by_player && !self.allows_pvp())
+            || (shot.family == ProjectileFamily::Arrow
+                && player
+                && shot.by_player
+                && !self.allows_pvp())
         {
             return None;
         }

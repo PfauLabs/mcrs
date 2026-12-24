@@ -57,7 +57,11 @@ pub fn projectile_body(uuid: EntityUuid, launch: Launch) -> Option<impl Bundle> 
         .to_array()
         .iter()
         .all(|coordinate| (-MAX_COORDINATE..=MAX_COORDINATE).contains(coordinate));
-    if !inside || !launch.velocity.is_finite() {
+    let flight = launch.flight;
+    let bounded = flight.gravity.abs() <= Flight::MAX_SPEED
+        && flight.air_drag.is_finite()
+        && flight.water_drag.is_finite();
+    if !inside || !bounded || !launch.velocity.is_finite() {
         return None;
     }
     let velocity = launch.velocity.clamp_length_max(Flight::MAX_SPEED);
@@ -70,8 +74,7 @@ pub fn projectile_body(uuid: EntityUuid, launch: Launch) -> Option<impl Bundle> 
         Body::new(body),
         Orientation::new(facing(velocity)),
         StepOutcome::default(),
-        Projectile::new(launch.flight, velocity, launch.lifetime),
-        Weightless(launch.flight.gravity == 0.0),
+        Projectile::new(flight, velocity, launch.lifetime),
         uuid,
     ))
 }
@@ -85,11 +88,12 @@ type OwnerParts = (
 
 pub(crate) fn show_launched(
     inserted: On<Insert<(Projectile, LaunchedBy)>>,
-    mut launched: Query<(&mut Projectile, Option<&LaunchedBy>)>,
+    mut launched: Query<(&mut Projectile, Option<&LaunchedBy>, Has<Weightless>)>,
     owners: Query<OwnerParts>,
     mut commands: Commands,
 ) {
-    let Ok((mut projectile, launched_by)) = launched.get_mut(inserted.entity) else {
+    let Ok((mut projectile, launched_by, was_weightless)) = launched.get_mut(inserted.entity)
+    else {
         return;
     };
     let owner = launched_by.and_then(|by| owners.get(by.0).ok());
@@ -97,7 +101,12 @@ pub(crate) fn show_launched(
     let data = owner
         .and_then(|(.., owner, id)| network_id(owner, id))
         .unwrap_or_default();
-    commands.entity(inserted.entity).try_insert(Appearance {
+    let mut entity = commands.entity(inserted.entity);
+    entity.try_insert(Appearance {
         look: SpawnLook::Custom { data },
     });
+    let weightless = projectile.flight.gravity == 0.0;
+    if weightless != was_weightless {
+        entity.try_insert(Weightless(weightless));
+    }
 }

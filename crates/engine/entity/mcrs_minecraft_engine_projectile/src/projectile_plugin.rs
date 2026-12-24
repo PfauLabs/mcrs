@@ -3,7 +3,10 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_entity_data::EntityDataAppExt;
-use mcrs_minecraft_engine_entity_motion_state::{MotionEffects, MotionPass, MotionSteps, Movers};
+use mcrs_minecraft_engine_entity_motion_state::{
+    BodySet, MotionEffects, MotionPass, MotionSteps, Movers,
+};
+use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_field::entity_data_index::NO_GRAVITY;
@@ -11,7 +14,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::NO_GRAVITY;
 use crate::fly::fly;
 use crate::launch::show_launched;
 use crate::projectile::Projectile;
-use crate::settle::{Flown, settle_flight};
+use crate::settle::{Flown, hold_velocities, settle_flight};
 use crate::weightless::Weightless;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -38,10 +41,16 @@ impl Plugin for ProjectilePlugin {
             )
             .add_systems(
                 FixedUpdate,
-                (fly, settle_flight)
-                    .chain()
-                    .run_if(any_with_component::<Projectile>)
-                    .in_set(ProjectileSet),
+                (
+                    (fly, settle_flight)
+                        .chain()
+                        .run_if(any_with_component::<Projectile>)
+                        .in_set(ProjectileSet),
+                    hold_velocities
+                        .run_if(any_with_component::<Projectile>)
+                        .after(BodySet::Requests)
+                        .before(MobPublish),
+                ),
             );
     }
 }

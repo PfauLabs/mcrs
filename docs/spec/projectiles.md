@@ -582,7 +582,8 @@ example an item display. A client moves a display only from the packets, so it s
 event. Both have the projectile, the owner, the struck entity or the struck block with its face, the
 hit point and the velocity at the hit. A user of the library can claim the hit in the check event. Only
 the first claim succeeds, and the vanilla effect of the hit does not occur. The projectile stops at the
-hit with the velocity zero. It gives no more hits until a user of the library, or the vanilla effect,
+hit with the velocity zero. Only an arrow that a block stops moves back from the hit point (PRJ-BLK-001,
+step 2). It gives no more hits until a user of the library, or the vanilla effect,
 starts its flight again or removes it. The one who starts it again gives the velocity. The old velocity is
 gone at the hit, and a flight into the same block is a new hit in the next tick.
 
@@ -598,7 +599,8 @@ projectiles of an owner, at each moment.
 
 **PRJ-LIB-005** (`design`, deviation, confidence: medium). A projectile moves at most 100 blocks in one
 tick. The server refuses a launch when the velocity or the position is not a finite number, and when a
-coordinate of the position is more than 30000000 from 0. A velocity that is not a finite number does not
+coordinate of the position is more than 30000000 from 0. It also refuses a launch when a drag is not a
+finite number, or when the gravity is not a number between -100 and 100. A velocity that is not a finite number does not
 start a stopped projectile. In flight, the projectile ignores it and keeps its last velocity.
 
 **PRJ-LIB-006** (`design`, semantic, confidence: medium). A projectile that reaches a chunk that is not
@@ -617,7 +619,9 @@ Its projectile flies on in the next tick with the velocity that it had at the hi
 **PRJ-LIB-009** (`design`, wire, confidence: medium). When a user of the library changes the velocity of a
 projectile, or starts its flight again, the next tick sends the position and the velocity at once. It does
 not wait for the next update of PRJ-NET-005. When both happen in one tick, the changed velocity wins over
-the velocity of the new start. A change while the projectile is stopped has no effect.
+the velocity of the new start. A write of the velocity that the projectile already has is not a change.
+Thus a write of the zero velocity to a stopped projectile does not win. A change while the projectile is
+stopped has no effect, and the viewers do not see it. This includes the tick of the hit.
 
 **PRJ-LIB-010** (`design`, deviation, confidence: medium). A projectile hits only a mob that lives and a
 player. An entity without a motion of its own, such as a mob that a user of the library spawns as a still

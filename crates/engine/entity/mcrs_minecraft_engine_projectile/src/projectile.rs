@@ -49,14 +49,20 @@ impl Projectile {
 
     pub(crate) fn velocity_to_fly(&mut self, body: DVec3) -> Option<DVec3> {
         let written = body != self.velocity && body.is_finite();
-        match self.progress {
-            Progress::Stopped => {
-                self.velocity = body;
-                None
-            }
-            Progress::Flying | Progress::Resumed(_) if written => Some(body),
-            Progress::Flying => Some(self.velocity),
-            Progress::Resumed(velocity) => Some(velocity),
+        let velocity = match self.progress {
+            Progress::Stopped => return None,
+            Progress::Flying | Progress::Resumed(_) if written => body,
+            Progress::Flying => self.velocity,
+            Progress::Resumed(velocity) => velocity,
+        };
+        Some(velocity.clamp_length_max(Flight::MAX_SPEED))
+    }
+
+    pub(crate) fn velocity_to_show(&self, body: DVec3) -> DVec3 {
+        if self.is_stopped() || !body.is_finite() {
+            self.velocity
+        } else {
+            body
         }
     }
 

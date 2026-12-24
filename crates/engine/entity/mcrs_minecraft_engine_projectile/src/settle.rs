@@ -1,8 +1,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Commands, ResMut};
+use bevy_ecs::system::{Commands, Query, Res, ResMut};
 use bevy_ecs::world::World;
 use bevy_utils::Parallel;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_entity_key::EntityUuid;
 
@@ -42,6 +43,22 @@ pub(crate) fn settle_flight(
     hits.sort_unstable_by_key(|found| found.key);
     for FoundHit { hit, .. } in hits.drain(..) {
         commands.queue(move |world: &mut World| report_hit(world, hit));
+    }
+}
+
+pub(crate) fn hold_velocities(
+    movers: Res<Movers>,
+    mut projectiles: Query<(&Projectile, &mut Body)>,
+) {
+    for &entity in movers.entities() {
+        let Ok((projectile, mut body)) = projectiles.get_mut(entity) else {
+            continue;
+        };
+        let velocity = body.state().velocity;
+        let shown = projectile.velocity_to_show(velocity);
+        if shown != velocity {
+            body.step().velocity = shown;
+        }
     }
 }
 

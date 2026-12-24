@@ -46,6 +46,7 @@ enum OnHit {
     Claim,
     Pierce,
     RemoveTarget,
+    Turn,
 }
 
 fn claim(mut check: On<ProjectileHitCheck>, on_hit: Res<OnHit>) {
@@ -60,6 +61,7 @@ fn record(
     on_hit: Res<OnHit>,
     mut projectiles: Query<&mut Projectile>,
     mut hits: ResMut<Hits>,
+    mut bodies: MessageWriter<BodyRequest>,
     mut commands: Commands,
 ) {
     hits.0.push(*hit.event());
@@ -69,6 +71,10 @@ fn record(
             .unwrap()
             .resume(hit.velocity),
         (OnHit::RemoveTarget, Some(target)) => commands.entity(target).despawn(),
+        (OnHit::Turn, _) => {
+            let write = BodyWrite::Velocity(DVec3::Y);
+            bodies.write(BodyRequest::new(hit.entity, write));
+        }
         _ => {}
     }
 }
@@ -426,6 +432,128 @@ fn prj_lib_005_a_launch_outside_the_numbers_of_the_world_gives_no_projectile() {
             "{launch:?}"
         );
     }
+    let arrow = Flight::ARROW;
+    for flight in [
+        Flight {
+            gravity: f64::NAN,
+            ..arrow
+        },
+        Flight {
+            gravity: 1.0E300,
+            ..arrow
+        },
+        Flight {
+            air_drag: f32::INFINITY,
+            ..arrow
+        },
+        Flight {
+            water_drag: f32::NAN,
+            ..arrow
+        },
+    ] {
+        let launch = Launch::new(flight, HEIGHT, DVec3::X);
+        assert!(projectile_body(uuid, launch).is_none(), "{flight:?}");
+    }
+}
+
+#[test]
+fn prj_lib_005_a_new_start_moves_at_most_100_blocks_in_a_tick() {
+    let mut range = Range::new();
+    range.on_hit(OnHit::Claim);
+    let owner = range.pig(-0.4);
+    range.pig(1.2);
+    range.scene.step();
+    let start = Launch::new(straight(), HEIGHT, DVec3::X * 0.5);
+    let arrow = range.launch(start, Some(owner));
+    assert_eq!(range.hits_after(1).len(), 1);
+    let from = range.body(arrow).position;
+    let world = range.app().world_mut();
+    let mut projectile = world.get_mut::<Projectile>(arrow).unwrap();
+    projectile.resume(DVec3::new(1.0E7, 0.0, 1.0E7));
+    range.scene.step();
+    let moved = range.body(arrow).position.distance(from);
+    assert!((moved - 100.0).abs() < 1.0E-6, "{moved}");
+}
+
+#[test]
+fn prj_flt_001_the_drag_of_water_comes_before_the_owner_check() {
+    let blocks = &test_corpus().0;
+    let table = collision_table(blocks, block_tags().unwrap());
+    let mut scene = TestScene::empty(Tables::new(table));
+    scene.app.insert_resource(blocks.clone());
+    let water = blocks.default_state_of(Block::Water.id());
+    for y in -1..=1 {
+        for x in -1..=3 {
+            for z in -1..=0 {
+                scene.load_section(SectionPos::new(x, y, z), water);
+            }
+        }
+    }
+    let mut range = Range::in_scene(scene);
+    let owner = range.player(1, 20.0);
+    range.scene.step();
+    let middle = DVec3::new(20.0, HEIGHT.y, HEIGHT.z);
+    let launch = Launch::new(Flight::ARROW, middle, DVec3::X * 0.1);
+    let arrow = range.launch(launch, Some(owner));
+    assert_eq!(range.hits_after(1), []);
+    let away = BodyWrite::Position(middle - DVec3::X * 12.0);
+    range
+        .app()
+        .world_mut()
+        .write_message(BodyRequest::new(arrow, away));
+    range.turn(arrow, DVec3::X * 15.0);
+    let hits = range.hits_after(1);
+    assert_eq!(hits.first().and_then(target_of), Some(owner));
+}
+
+#[test]
+fn prj_flt_002_and_blk_001_only_an_arrow_moves_back_from_the_face_of_a_block() {
+    let wall = BlockPos::new(4, FLOOR, 0);
+    let inside = HEIGHT + DVec3::X * 4.0;
+    let on_face = HEIGHT.with_x(4.0);
+    for (flight, start, expected) in [
+        (straight(), HEIGHT, on_face - DVec3::X * f64::from(0.05_f32)),
+        (straight_throw(), HEIGHT, on_face),
+        (straight(), inside, inside),
+        (straight_throw(), inside, inside),
+    ] {
+        let mut range = Range::new();
+        range
+            .scene
+            .set_block(wall, TestBlocks::new().stone)
+            .unwrap();
+        range.scene.step();
+        let arrow = range.launch(Launch::new(flight, start, DVec3::X * 3.0), None);
+        assert_eq!(range.hits_after(3).len(), 1, "{flight:?} from {start}");
+        let position = range.body(arrow).position;
+        assert!(position.abs_diff_eq(expected, 1.0E-9), "{position}");
+        if start == HEIGHT {
+            let world = range.app().world_mut();
+            let mut projectile = world.get_mut::<Projectile>(arrow).unwrap();
+            projectile.resume(DVec3::NEG_X * 0.5);
+            assert_eq!(range.hits_after(3), [], "{flight:?} flies back");
+        }
+    }
+}
+
+#[test]
+fn prj_tst_003_pvp_off_stops_only_the_arrows_of_a_player() {
+    for (flight, struck) in [(straight(), false), (straight_throw(), true)] {
+        let mut range = Range::new();
+        let mut rules = GameRules::default();
+        rules.set(GameRule::Pvp, 0);
+        range.app().insert_resource(rules);
+        let owner = range.player(1, -8.0);
+        let target = range.player(2, 8.0);
+        range.scene.step();
+        range.launch(Launch::new(flight, HEIGHT, DVec3::X * 2.0), Some(owner));
+        let hits = range.hits_after(8);
+        assert_eq!(
+            hits.first().and_then(target_of),
+            struck.then_some(target),
+            "{flight:?}"
+        );
+    }
 }
 
 #[test]
@@ -434,8 +562,11 @@ fn prj_lib_006_a_projectile_waits_at_a_chunk_that_is_not_loaded() {
     let start = HEIGHT + DVec3::X * 124.0;
     let arrow = range.launch(Launch::new(straight(), start, DVec3::X * 2.0), None);
     assert_eq!(range.hits_after(6), []);
+    range.turn(arrow, DVec3::NAN);
+    assert_eq!(range.hits_after(1), []);
     let waiting = range.body(arrow);
     assert!((waiting.position.x - 128.0).abs() < 1.0E-6, "{waiting:?}");
+    assert_eq!(waiting.velocity, DVec3::X * 2.0);
     for y in -1..=1 {
         let section = SectionPos::new(8, y, 0);
         range.scene.load_section(section, BlockStateId::AIR);
@@ -531,6 +662,8 @@ fn prj_lib_009_a_written_velocity_wins_over_the_velocity_of_a_resume() {
     for (while_stopped, with_resume, expected) in [
         (None, None, DVec3::Y),
         (Some(along(-1.0)), None, DVec3::Y),
+        (Some(DVec3::NAN), None, DVec3::Y),
+        (Some(along(-1.0)), Some(along(-1.0)), along(-1.0)),
         (None, Some(along(-1.0)), along(-1.0)),
         (None, Some(DVec3::NAN), DVec3::Y),
     ] {
@@ -542,6 +675,7 @@ fn prj_lib_009_a_written_velocity_wins_over_the_velocity_of_a_resume() {
         if let Some(velocity) = while_stopped {
             range.turn(arrow, velocity);
             let _ = range.hits_after(2);
+            assert_eq!(range.body(arrow).velocity, DVec3::ZERO, "{velocity}");
         }
         let world = range.app().world_mut();
         world.get_mut::<Projectile>(arrow).unwrap().resume(DVec3::Y);
@@ -557,6 +691,19 @@ fn prj_lib_009_a_written_velocity_wins_over_the_velocity_of_a_resume() {
             "{case:?}"
         );
     }
+}
+
+#[test]
+fn prj_lib_009_a_velocity_written_in_the_tick_of_the_hit_has_no_effect() {
+    let mut range = Range::new();
+    range.on_hit(OnHit::Turn);
+    range.pig(4.0);
+    range.scene.step();
+    let arrow = range.launch(Launch::new(straight(), HEIGHT, DVec3::X * 4.0), None);
+    let point = range.hits_after(1)[0].point;
+    assert_eq!(range.body(arrow).velocity, DVec3::ZERO);
+    let _ = range.hits_after(2);
+    assert_eq!(range.body(arrow).position, point);
 }
 
 #[test]
