@@ -41,10 +41,15 @@ pub enum WorldTablesError {
     SpawnConditions(SpawnSelectorsError),
     #[error("the structure registries do not resolve: {0}")]
     StructureFreeze(StructureFreezeError),
-    #[error("the structure sets do not resolve: {0}")]
-    StructureSets(SetResolveError),
-    #[error("the biome source names a biome or a parameter list that no registry holds")]
-    UnknownBiomeSource,
+    #[error("the structure sets of {dimension} do not resolve: {reason}")]
+    StructureSets {
+        dimension: ResourceLocationBuf,
+        reason: SetResolveError,
+    },
+    #[error(
+        "the biome source of {dimension} names a biome or a parameter list that no registry holds"
+    )]
+    UnknownBiomeSource { dimension: ResourceLocationBuf },
     #[error(transparent)]
     Missing(MissingTable),
 }
@@ -125,7 +130,9 @@ fn feature_templates(
             continue;
         };
         let biomes = possible_biomes(&generator.biome_source, registries, parameter_lists)
-            .ok_or(WorldTablesError::UnknownBiomeSource)?;
+            .ok_or_else(|| WorldTablesError::UnknownBiomeSource {
+                dimension: dimension.name.clone(),
+            })?;
         for biome in biomes
             .iter()
             .filter_map(|name| biome_files.and_then(|files| files.get(files.by_name(name)?)))
@@ -158,8 +165,12 @@ where
     let mut placing = BTreeMap::new();
     for source in sources {
         if source.structures == StructureGeneration::On {
-            let biomes = possible_biomes(source.biomes, registries, &parameter_lists)
-                .ok_or(WorldTablesError::UnknownBiomeSource)?;
+            let biomes =
+                possible_biomes(source.biomes, registries, &parameter_lists).ok_or_else(|| {
+                    WorldTablesError::UnknownBiomeSource {
+                        dimension: source.dimension.clone(),
+                    }
+                })?;
             placing.insert(source.dimension, biome_set(registries, &biomes));
         }
     }
@@ -171,9 +182,12 @@ where
         .iter()
         .map(|source| {
             let live = match placing.get(source.dimension) {
-                Some(biomes) => {
-                    live_sets(&frozen, biomes).map_err(WorldTablesError::StructureSets)?
-                }
+                Some(biomes) => live_sets(&frozen, biomes).map_err(|reason| {
+                    WorldTablesError::StructureSets {
+                        dimension: source.dimension.clone(),
+                        reason,
+                    }
+                })?,
                 None => Vec::new(),
             };
             tracing::info!(

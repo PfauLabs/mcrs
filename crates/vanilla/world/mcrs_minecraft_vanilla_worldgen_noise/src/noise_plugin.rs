@@ -1,5 +1,5 @@
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::{SystemSet, any_with_component};
+use bevy_ecs::prelude::{SystemSet, any_with_component, resource_exists};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
@@ -46,7 +46,8 @@ impl Plugin for NoiseWorldgenPlugin {
             OnEnter(AppState::Playing),
             build_dimension_plans
                 .in_set(DimensionPlanSet)
-                .before(DimSpawnEnqueue),
+                .before(DimSpawnEnqueue)
+                .run_if(resource_exists::<DimensionStructures>),
         );
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
         builders.add(build_dimension_world);

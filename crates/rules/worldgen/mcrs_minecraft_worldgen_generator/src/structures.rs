@@ -591,8 +591,15 @@ fn freeze_jigsaw(
         });
     }
     let mut aliases = BTreeSet::new();
-    check_aliases(id, &jigsaw.pool_aliases, &frozen.pool_ids, &mut aliases)?;
-    check_jigsaw_targets(id, start_pool, &aliases, frozen)?;
+    let mut roots = vec![start_pool];
+    check_aliases(
+        id,
+        &jigsaw.pool_aliases,
+        &frozen.pool_ids,
+        &mut aliases,
+        &mut roots,
+    )?;
+    check_jigsaw_targets(id, roots, &aliases, frozen)?;
     Ok(StructureKind::Jigsaw {
         start_pool,
         config: jigsaw.clone(),
@@ -709,6 +716,7 @@ fn check_aliases(
     aliases: &[PoolAlias],
     pools: &BTreeMap<ResourceLocationBuf, PoolId>,
     seen: &mut BTreeSet<ResourceLocationBuf>,
+    targets: &mut Vec<PoolId>,
 ) -> Result<(), StructureFreezeError> {
     let claim = |seen: &mut BTreeSet<ResourceLocationBuf>, alias: &ResourceLocationBuf| {
         if seen.insert(alias.clone()) {
@@ -720,33 +728,35 @@ fn check_aliases(
             })
         }
     };
-    let target = |target: &ResourceLocationBuf| {
-        if pools.contains_key(target) {
-            Ok(())
-        } else {
-            Err(StructureFreezeError::NamesPool {
+    let resolve = |target: &ResourceLocationBuf| {
+        pools
+            .get(target)
+            .copied()
+            .ok_or_else(|| StructureFreezeError::NamesPool {
                 owner: structure.clone(),
                 pool: target.clone(),
             })
-        }
     };
     for binding in aliases {
         match binding {
-            PoolAlias::Direct { alias, target: t } => {
+            PoolAlias::Direct { alias, target } => {
                 claim(seen, alias)?;
-                target(t)?;
+                targets.push(resolve(target)?);
             }
-            PoolAlias::Random { alias, targets } => {
+            PoolAlias::Random {
+                alias,
+                targets: choices,
+            } => {
                 claim(seen, alias)?;
-                for weighted in &targets.0 {
-                    target(&weighted.data)?;
+                for choice in &choices.0 {
+                    targets.push(resolve(&choice.data)?);
                 }
             }
             PoolAlias::RandomGroup { groups } => {
                 let before = seen.clone();
                 for group in &groups.0 {
                     let mut chosen = before.clone();
-                    check_aliases(structure, &group.data, pools, &mut chosen)?;
+                    check_aliases(structure, &group.data, pools, &mut chosen, targets)?;
                     seen.extend(chosen);
                 }
             }
@@ -757,12 +767,11 @@ fn check_aliases(
 
 fn check_jigsaw_targets(
     structure: &ResourceLocationBuf,
-    start: PoolId,
+    mut queue: Vec<PoolId>,
     aliases: &BTreeSet<ResourceLocationBuf>,
     frozen: &FrozenStructures,
 ) -> Result<(), StructureFreezeError> {
     let mut visited = BTreeSet::new();
-    let mut queue = vec![start];
     let mut elements = Vec::new();
     while let Some(pool) = queue.pop() {
         if !visited.insert(pool) {

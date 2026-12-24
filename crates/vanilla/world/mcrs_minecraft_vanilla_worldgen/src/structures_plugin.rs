@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use bevy_app::{App, AppExit, Plugin};
 use bevy_asset::AssetServer;
-use bevy_ecs::prelude::{MessageWriter, Res, ResMut, resource_exists};
+use bevy_ecs::prelude::{Commands, MessageWriter, Res, ResMut, resource_exists};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
@@ -40,6 +40,7 @@ impl Plugin for StructuresPlugin {
 }
 
 fn freeze_structures(
+    mut commands: Commands,
     (generators, list): (Res<DimensionGenerators>, Res<DimensionList>),
     (registries, blocks): (Res<CurrentRegistries>, Res<Blocks>),
     asset_server: Res<AssetServer>,
@@ -62,6 +63,7 @@ fn freeze_structures(
         Ok(tables) => structures.0 = tables,
         Err(error) => {
             error!("{error}");
+            commands.remove_resource::<DimensionStructures>();
             exit.write(AppExit::error());
         }
     }
