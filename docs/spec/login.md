@@ -1649,7 +1649,8 @@ order of the steps, the wait and the entry to PLAY.
 - **Behavior:** the server sends `keep_alive` in each step before step 6 (LOGIN-JOIN-005).
 
 Provenance: `source_suggested_black_box_confirmed` for the order: experiments LOGIN-JOIN-E1 and
-LOGIN-JOIN-E2. `source_suggested` for `server_links` and for the disconnect of step 4. Kind: wire.
+LOGIN-JOIN-E2. The same for the disconnect of step 4: `resource-pack-offer.md`, RPO-E2.
+`source_suggested` for `server_links`. Kind: wire.
 Confidence: high.
 
 ### LOGIN-JOIN-002: Spawn preparation

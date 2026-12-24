@@ -278,6 +278,8 @@ fn refuse(
 
 The player enters the world only after a final answer for each pack. `Accepted` and `Downloaded` are not final, and `ResourcePackStatus::is_final` tells them apart. The wait has no time limit. An observer of `ResourcePackAnswered` runs before the answer can end the step, so a player that it kicks never enters the world.
 
+One pack can give more than one final answer. The vanilla client sends `SuccessfullyLoaded` again for each pack in use each time it loads its packs, for example after a push or a pop of another pack. An observer that acts once for a player must remember that it did.
+
 A `ResourcePackPush` becomes an offer of priority 0 with `into()`. The packs go out from the lowest priority to the highest, and packs of one priority in the order of their ids. Of two offers with one id, the engine sends the one with the higher priority.
 
 ### Offer a pack later
@@ -346,7 +348,7 @@ To send the pack after the step ended, read `PlayerEnteredWorld` in the dimensio
 
 ### Change the packs in the game
 
-`offer_resource_pack` also works in the game, and the server does not wait for the answer. To remove a pack, send `PacketPayload::ResourcePackPop` of `mcrs_minecraft_engine_bus`. A pop with `id: None` removes each pack. `ResourcePackAnswered` names the connection, and its `HostAnchorRef` leads to the session that `to` takes:
+`offer_resource_pack` also works in the game, and the server does not wait for the answer. To remove a pack, send `PacketPayload::ResourcePackPop` of `mcrs_minecraft_engine_bus`. A pop with `id: None` removes each pack, and the vanilla client sends no answer for a removed pack. `ResourcePackAnswered` names the connection, and its `HostAnchorRef` leads to the session that `to` takes:
 
 ```rust
 use bevy_ecs::message::MessageWriter;

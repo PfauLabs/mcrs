@@ -35,6 +35,8 @@ label `source_suggested`. Section 6 lists each claim that no artefact confirms.
 - `assets/mcrs/reports/packets.json` and
   `assets/mcrs/protocol_translation/<protocol>/packets.json`: the packet names and ids.
 - `login.md`, experiment LOGIN-JOIN-E1: one push of a vanilla server and one answer.
+- `tools/vanilla-server/experiments/resource-packs/record/`: the answers of a vanilla client and the
+  packets of the vanilla servers (section 6).
 - `docs/spec/translation-<protocol>.md`: the changes of a text for an older client.
 
 ### 0.4 ID prefixes
@@ -65,8 +67,10 @@ applies packs, the screens of the client, and the behaviour of the client of mcr
 - **Behavior:** the packets exist in each protocol version from `769` to `778`.
 
 Provenance: `black_box_confirmed`: `assets/mcrs/reports/packets.json` and the `packets.json` of each
-protocol, for the names and the ids. `unresolved` for equal layouts in the two states. Kind: wire.
-Confidence: high.
+protocol, for the names and the ids. `black_box_confirmed` for the layouts of `778` in the two states
+(RPO-E1, RPO-E3, RPO-E4), and for the push in CONFIGURATION and the answer in the two states of each
+protocol (RPO-E8). `unresolved` for the push and the pop in PLAY of the older protocols (RPQ-04). Kind:
+wire. Confidence: high.
 
 ### RPO-WIRE-002: Layout of the push
 
@@ -82,8 +86,9 @@ Confidence: high.
 - **Edge cases:** a push with a hash of more than 40 characters is not valid. The server must not
   send it.
 
-Provenance: `documentation` for the fields and their meaning. `unresolved` for the limit of the hash.
-Kind: wire. Confidence: medium.
+Provenance: `documentation` for the meaning of the fields. `black_box_confirmed` for the fields and
+their order (RPO-E1) and for the limit of the hash: the vanilla client loads a pack with a hash of 40
+characters and closes the connection at a hash of 41 (RPO-E5). Kind: wire. Confidence: high.
 
 ### RPO-WIRE-003: Layout of the pop
 
@@ -94,7 +99,7 @@ Kind: wire. Confidence: medium.
 - **Behavior:** a pop with a pack id removes that pack. A pop with no pack id removes each pack that
   the server pushed.
 
-Provenance: `documentation`. Kind: wire. Confidence: medium.
+Provenance: `documentation` and `black_box_confirmed`: RPO-E4. Kind: wire. Confidence: high.
 
 ### RPO-WIRE-004: Layout of the answer
 
@@ -117,7 +122,8 @@ Provenance: `documentation`. Kind: wire. Confidence: medium.
 - **Edge cases:** another value is a decode error. The server closes the connection as for each other
   packet that it cannot decode.
 
-Provenance: `documentation`. Kind: wire. Confidence: medium.
+Provenance: `documentation`. `black_box_confirmed` for the values `0` to `6`: RPO-E1, RPO-E2 and
+RPO-E7. No client of the experiments sent `discarded`. Kind: wire. Confidence: high.
 
 ## 2. Answers
 
@@ -131,14 +137,23 @@ Provenance: that of `login.md`, LOGIN-JOIN-001. Kind: semantic. Confidence: high
 
 - **Behavior:** a pack that the player accepts and that loads gives `accepted`, then `downloaded`,
   then `successfully_loaded`.
-- **Behavior:** a pack that the player refuses gives only `declined`.
+- **Behavior:** a pack that the player refuses gives only `declined`. A URL that is not valid gives
+  only `invalid_url`. A pack that fails later gives `accepted` first, and `failed_reload` comes after
+  `downloaded`.
+- **Behavior:** the vanilla client answers more than one push together. It sends `accepted` for each
+  push at once. It sends `downloaded` for all of them when the last file is there, and then
+  `successfully_loaded` for all of them.
+- **Behavior:** each time the client loads its packs again, it sends `successfully_loaded` for each
+  pack in use. This also occurs after the push, the pop or the failure of another pack. The answer
+  names a pack that already has a final result.
+- **Behavior:** the client sends no answer that names the pack of a pop, also when the pack still
+  loads. The wait of a server for that pack would not end.
 - **Behavior:** the server must not depend on this order. A client can send a final result with no
-  earlier answer. A client can send an answer after a final result, for example `discarded` after a
-  pop.
+  earlier answer, and an answer after a final result.
 
-Provenance: `documentation` for the first two lines, `design` for the last line. Reason: a client
-that is not the vanilla client selects its own order. Kind: semantic. Confidence: low. Experiments:
-RPO-E1 and RPO-E2.
+Provenance: `black_box_confirmed` for the vanilla client 26.4: RPO-E1 to RPO-E4, RPO-E6 and RPO-E7.
+`design` for the last line. Reason: a client that is not the vanilla client selects its own order.
+Kind: semantic. Confidence: high.
 
 ## 3. The pack step
 
@@ -212,7 +227,11 @@ Kind: deviation (RPO-DEV-002). Confidence: medium.
 - **Edge cases:** an offer that does not encode ends no hold. The end of a hold does not end the wait
   for a pending pack.
 - **Edge cases:** when the server pushes a pack id again before a final result, the first final
-  result ends the wait for the two pushes. An answer cannot tell which push it names (RPQ-05).
+  result ends the wait for the two pushes. An answer cannot tell which push it names. The vanilla
+  client gives one final result for the two pushes (RPO-E6), so a server that waits for two results
+  waits without end.
+- **Edge cases:** the server sends no pop in the pack step, because a client gives no final result for
+  the pack of a pop (RPO-ANS-002).
 - **Edge cases:** an offer to a connection that is not in the pack step and not in PLAY is not sent
   (RPO-SRV-003).
 
@@ -306,22 +325,19 @@ plugin knows it. Kind: semantic. Confidence: high.
 
 ## 6. Experiments and unresolved items
 
-No experiment of this section has a record yet.
+`tools/vanilla-server/experiments/resource-packs/README.md` states how to run each experiment. The records
+are in its directory `record/`. The runs with a client use the vanilla client 26.4.
 
-| Id | Actions | Rules |
-|----|---------|-------|
-| RPO-E1 | Set `resource-pack` on a vanilla server. Join with a vanilla client and accept the pack. Record the serverbound packets. | RPO-WIRE-002, RPO-WIRE-004, RPO-ANS-002 |
-| RPO-E2 | As RPO-E1, but decline the pack. Repeat with `require-resource-pack` set to `true`. | RPO-ANS-002, RPO-DEV-001 |
-| RPO-E3 | Offer two packs from an mcrs server to a vanilla client. Accept them. Record the order of the answers of the two packs. | RPO-CFG-001, RPO-CFG-002 |
-| RPO-E4 | In PLAY, send a pop with a pack id, and then a pop with none. Record the answers. | RPO-WIRE-003, RPO-ANS-002 |
-| RPO-E5 | Send a push with a hash of 41 characters to a vanilla client. | RPO-WIRE-002 |
-| RPO-E6 | In CONFIGURATION, push one pack id two times with two URLs. Do not wait for an answer between them. Record the answers. | RPO-CFG-005 |
+| Id | Actions | Observed result | Rules |
+|----|---------|-----------------|-------|
+| RPO-E1 | Set `resource-pack` on a vanilla server. Join with a vanilla client that takes the packs of this server. | One push with the fields of RPO-WIRE-002. The answers are `accepted`, `downloaded` and `successfully_loaded`, and then the server sends `finish_configuration`. | RPO-WIRE-002, RPO-WIRE-004, RPO-ANS-002 |
+| RPO-E2 | As RPO-E1, but the client refuses the packs of this server. Repeat with a scripted client and `require-resource-pack` set to `true`. | The only answer is `declined`. The server that does not require the pack goes on. The server that requires it sends `disconnect` with `multiplayer.requiredTexturePrompt.disconnect`. | RPO-ANS-002, RPO-DEV-001 |
+| RPO-E3 | In PLAY, push two packs and do not wait. The file of the first one is slow. | The two answers `accepted` come at once. The two answers `downloaded` come together after the slow file, and then the two answers `successfully_loaded`. | RPO-CFG-001, RPO-CFG-002, RPO-ANS-002 |
+| RPO-E4 | In PLAY, send a pop with the id of a pack in use, again with that id, and with no id. Send a pop directly after a push. | No answer names the pack of a pop. The other packs in use give `successfully_loaded` again. The pack of the push gives only `accepted`. | RPO-WIRE-003, RPO-ANS-002 |
+| RPO-E5 | Send a push with a hash of 40 characters, and one with 41. | The client loads the first pack. It closes the connection at the second push. | RPO-WIRE-002 |
+| RPO-E6 | Push one pack id two times with two URLs. Do not wait for an answer between them. | Two answers `accepted`, one `downloaded` and one `successfully_loaded`. | RPO-CFG-005 |
+| RPO-E7 | Push a pack whose file does not exist, one whose URL is not valid, one with the hash of another file, and one whose file is not a pack. | `accepted` and `failed_download`; `invalid_url`; `accepted` and `failed_download`; `accepted`, `downloaded` and `failed_reload`. | RPO-WIRE-004, RPO-ANS-002 |
+| RPO-E8 | On a vanilla server of each protocol from `769` to `778` that requires a pack, take the pack. Then send an answer with each result in PLAY. Repeat with one byte too many in each answer. | The push in CONFIGURATION has the fields of RPO-WIRE-002 in each protocol. The server reads `declined` in PLAY and closes the connection for it. The answer with one more byte is a decode error. | RPO-WIRE-001, RPO-WIRE-004, RPO-PLAY-002 |
 
-- **RPQ-01:** the limit of 40 characters of the hash (RPO-WIRE-002).
-- **RPQ-02:** the order of the answers when the server pushes a second pack before the answer to the
-  first one (RPO-ANS-002).
-- **RPQ-03:** the answer of a client to a pop of a pack that it uses (RPO-ANS-002).
-- **RPQ-04:** the layouts in PLAY of an older client (RPO-WIRE-001). The translation tables have the
-  same layout in each version, and no capture holds the packet.
-- **RPQ-05:** the answers of a client to a second push of a pack id before the final result of the
-  first push (RPO-CFG-005).
+- **RPQ-04:** the layout of the push and the pop in PLAY for a client from `769` to `777` (RPO-WIRE-001).
+  A vanilla server sends no push in PLAY, so only a client of that version can confirm it.

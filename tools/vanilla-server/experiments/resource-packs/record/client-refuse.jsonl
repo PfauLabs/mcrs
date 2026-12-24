@@ -1,0 +1,16 @@
+{"step": "the join", "events": [[329, "configuration push of the server 000000000000000000000000000000ff1b687474703a2f2f3132372e302e302e313a32353839352f6861736800000108000d54616b6520746865207061636b"], [441, "configuration answer server declined"], [946, "finish_configuration of the server"]]}
+{"step": "one pack", "events": [[0, "push 1"], [1, "play answer 1 declined"]]}
+{"step": "a pop of the pack in use", "events": [[0, "pop 1"]]}
+{"step": "a second pop of the same pack", "events": [[0, "pop 1"]]}
+{"step": "two packs, the first one is slow", "events": [[0, "push 1"], [0, "push 2"], [21, "play answer 1 declined"], [21, "play answer 2 declined"]]}
+{"step": "a new push of a pack in use, with the same file", "events": [[0, "push 2"], [7, "play answer 2 declined"]]}
+{"step": "a pop with no id", "events": [[0, "pop"]]}
+{"step": "one id two times, the first file is slow", "events": [[0, "push 3"], [0, "push 3"], [100, "play answer 3 declined"], [100, "play answer 3 declined"]]}
+{"step": "a pop during the download", "events": [[0, "push 4"], [0, "pop 4"], [90, "play answer 4 declined"]]}
+{"step": "a file that does not exist", "events": [[0, "push 5"], [24, "play answer 5 declined"]]}
+{"step": "a URL that is not valid", "events": [[0, "push 6"], [71, "play answer 6 invalid_url"]]}
+{"step": "a hash of another file", "events": [[0, "push 7"], [97, "play answer 7 declined"]]}
+{"step": "a file that is not a pack", "events": [[0, "push 8"], [21, "play answer 8 declined"]]}
+{"step": "a pop with no id after the failures", "events": [[0, "pop"]]}
+{"step": "a hash of 40 characters", "events": [[0, "push 9"], [80, "play answer 9 declined"]]}
+{"step": "a hash of 41 characters", "events": [[0, "push 10"], [344, "serverbound closed"], [344, "clientbound closed"]]}

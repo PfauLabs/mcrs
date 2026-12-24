@@ -1,0 +1,16 @@
+{"step": "the join", "events": [[451, "configuration push of the server 000000000000000000000000000000ff1b687474703a2f2f3132372e302e302e313a32353839352f6861736800000108000d54616b6520746865207061636b"], [573, "configuration answer server accepted"], [673, "configuration answer server downloaded"], [2365, "configuration answer server successfully_loaded"], [3165, "finish_configuration of the server"]]}
+{"step": "one pack", "events": [[0, "push 1"], [76, "play answer 1 accepted"], [179, "play answer 1 downloaded"], [1304, "play answer server successfully_loaded"], [1304, "play answer 1 successfully_loaded"]]}
+{"step": "a pop of the pack in use", "events": [[0, "pop 1"], [1113, "play answer server successfully_loaded"]]}
+{"step": "a second pop of the same pack", "events": [[0, "pop 1"]]}
+{"step": "two packs, the first one is slow", "events": [[0, "push 1"], [0, "push 2"], [4, "play answer 1 accepted"], [4, "play answer 2 accepted"], [3062, "play answer 1 downloaded"], [3062, "play answer 2 downloaded"], [4484, "play answer server successfully_loaded"], [4484, "play answer 1 successfully_loaded"], [4484, "play answer 2 successfully_loaded"]]}
+{"step": "a new push of a pack in use, with the same file", "events": [[0, "push 2"], [38, "play answer 2 accepted"], [139, "play answer 2 downloaded"], [1185, "play answer server successfully_loaded"], [1185, "play answer 1 successfully_loaded"], [1185, "play answer 2 successfully_loaded"]]}
+{"step": "a pop with no id", "events": [[0, "pop"]]}
+{"step": "one id two times, the first file is slow", "events": [[0, "push 3"], [0, "push 3"], [1, "play answer 3 accepted"], [1, "play answer 3 accepted"], [102, "play answer 3 downloaded"], [1151, "play answer 3 successfully_loaded"]]}
+{"step": "a pop during the download", "events": [[0, "push 4"], [0, "pop 4"], [8, "play answer 4 accepted"]]}
+{"step": "a file that does not exist", "events": [[0, "push 5"], [14, "play answer 5 accepted"], [114, "play answer 5 failed_download"]]}
+{"step": "a URL that is not valid", "events": [[0, "push 6"], [32, "play answer 6 invalid_url"]]}
+{"step": "a hash of another file", "events": [[0, "push 7"], [50, "play answer 7 accepted"], [154, "play answer 7 failed_download"]]}
+{"step": "a file that is not a pack", "events": [[0, "push 8"], [81, "play answer 8 accepted"], [183, "play answer 8 downloaded"], [193, "play answer 8 failed_reload"], [1257, "play answer 3 successfully_loaded"]]}
+{"step": "a pop with no id after the failures", "events": [[0, "pop"]]}
+{"step": "a hash of 40 characters", "events": [[0, "push 9"], [50, "play answer 9 accepted"], [152, "play answer 9 downloaded"], [1171, "play answer 9 successfully_loaded"]]}
+{"step": "a hash of 41 characters", "events": [[0, "push 10"], [418, "serverbound closed"], [418, "clientbound closed"]]}
