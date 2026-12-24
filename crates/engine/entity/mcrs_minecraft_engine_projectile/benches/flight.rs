@@ -120,9 +120,10 @@ impl Volley {
                 continue;
             };
             let position = body.state().position;
-            if position.with_y(0.0).length() > RADIUS {
-                let inward = -position.with_y(0.0).normalize();
-                let along = DQuat::from_rotation_y(TURNS) * inward;
+            let across = position.with_y(0.0);
+            if across.length() > RADIUS + SPEED {
+                let position = (across.normalize() * RADIUS).with_y(position.y);
+                let along = DQuat::from_rotation_y(TURNS) * -across.normalize();
                 launch(world, arrow, index, position, along);
             }
         }
