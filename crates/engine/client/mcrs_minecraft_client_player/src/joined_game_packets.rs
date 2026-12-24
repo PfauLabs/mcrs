@@ -1,19 +1,12 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
-use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundRespawn, ClientboundSetEntityData,
-};
-use mcrs_minecraft_protocol_field::WireLookup;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
-use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::hardcore_mode::HardcoreMode;
 use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_HEALTH};
@@ -26,29 +19,11 @@ use mcrs_minecraft_client_session::{
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_inventory_file::PlayerItems;
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NoNames;
-use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::restore_holders;
 
 pub(crate) fn add_observers(app: &mut App) {
     app.world_mut().register_system_cached(restore_holders);
-    app.add_observer(on_joined)
-        .add_observer(on_respawn)
-        .add_observer(on_set_entity_data);
-}
-
-fn refuse_packet(
-    mut commands: Commands<'_, '_>,
-    connection: Entity,
-    packet: &'static str,
-    cause: String,
-) {
-    close_connection_later(
-        commands.reborrow(),
-        connection,
-        ConnectionEnd::PacketError { packet, cause },
-    );
+    app.add_observer(on_joined).add_observer(on_respawn);
 }
 
 fn game_modes(spawn: &PlayerSpawnInfo) -> (PlayerGameMode, PreviousGameMode) {
@@ -119,47 +94,19 @@ fn on_respawn(
     }
 }
 
-const UNKNOWN_ID: &str = "an id is not an entry of the session registries";
-
-fn on_set_entity_data(
-    event: On<Received<ClientboundSetEntityData<'static>>>,
-    registries: Option<Res<CurrentRegistries>>,
-    table: Option<Res<ItemTable>>,
-    blocks: Option<Res<Blocks>>,
-    mut commands: Commands,
-) {
-    let Some(data) = event.packet() else {
-        return;
-    };
-    let checked = registries
-        .as_deref()
-        .zip(blocks.as_deref())
-        .map(|(registries, blocks)| {
-            let lookup = WireLookup::new(registries).with_blocks(blocks);
-            match table.as_deref() {
-                Some(table) => data
-                    .metadata
-                    .check(&lookup, &RegistryNames::new(registries, table)),
-                None => data.metadata.check(&lookup, &NoNames),
-            }
-        });
-    let cause = match checked {
-        Some(Ok(())) => return,
-        Some(Err(error)) => format!("{UNKNOWN_ID}: {error}"),
-        None => UNKNOWN_ID.to_owned(),
-    };
-    refuse_packet(
-        commands.reborrow(),
-        event.entity,
-        ClientboundSetEntityData::NAME,
-        cause,
-    );
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::Arc;
+
+    use crate::{LocalMotion, health_packets, local_motion};
+    use mcrs_minecraft_block::definition::Blocks;
+    use mcrs_minecraft_client_session::{EntityDataPlugin, JoinedGame};
+    use mcrs_minecraft_engine_damage::HealthRequest;
+    use mcrs_minecraft_entity_visual::SyncedData;
+    use mcrs_minecraft_protocol::Packet;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
+    use mcrs_minecraft_registries::CurrentRegistries;
 
     use mcrs_minecraft_block::definition::build_block_definitions;
     use mcrs_minecraft_core::BlockStateNumber;
@@ -171,9 +118,11 @@ mod tests {
     use mcrs_minecraft_entity_data_key::registry_keys::CatVariant;
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_particle::{BlockParticle, ParticleOptions};
+    use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, POSE};
     use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
     use mcrs_minecraft_registries::{Declaration, RegistriesBuilder};
     use mcrs_minecraft_registry_receive::{Received, receive};
@@ -230,6 +179,10 @@ mod tests {
         fn playing(registries: Option<CurrentRegistries>) -> Self {
             let mut app = App::new();
             add_observers(&mut app);
+            app.add_plugins(EntityDataPlugin)
+                .add_message::<HealthRequest>()
+                .add_observer(health_packets::on_set_entity_data)
+                .add_observer(local_motion::on_set_entity_data);
             let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
             app.insert_resource(Blocks(Arc::new(definitions)));
             if let Some(registries) = registries {
@@ -307,5 +260,49 @@ mod tests {
             });
             assert!(client.dropped(), "{value:?}");
         }
+    }
+
+    #[test]
+    fn one_refused_entry_keeps_every_entry_of_the_packet_from_the_player() {
+        let mut client = Client::playing(Some(session(0)));
+        let world = client.app.world_mut();
+        world.entity_mut(client.connection).insert(JoinedGame {
+            player_id: 5,
+            dimensions: Vec::new(),
+        });
+        let player = world
+            .spawn((
+                LocalPlayer,
+                health_packets::HealthPackets::default(),
+                LocalMotion::spawned(GameMode::Survival, DVec3::ZERO),
+                SyncedData::default(),
+            ))
+            .id();
+
+        client.deliver(&ClientboundSetEntityData {
+            entity_id: VarInt(5),
+            metadata: Metadata(vec![
+                MetadataEntry {
+                    index: AIR_SUPPLY,
+                    value: MetaDataValue::VarInt(VarInt(7)),
+                },
+                MetadataEntry {
+                    index: POSE,
+                    value: MetaDataValue::Pose(Pose::Swimming),
+                },
+                MetadataEntry {
+                    index: 8,
+                    value: MetaDataValue::BlockState(BlockStateNumber(u16::MAX)),
+                },
+            ]),
+        });
+
+        assert!(client.dropped());
+        let world = client.app.world();
+        assert_eq!(
+            world.get::<SyncedData>(player),
+            Some(&SyncedData::default())
+        );
+        assert!(world.resource::<Messages<HealthRequest>>().is_empty());
     }
 }
