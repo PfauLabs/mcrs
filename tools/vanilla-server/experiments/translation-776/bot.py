@@ -23,8 +23,12 @@ an argument that the bot does not know.
 --confirm gives the answer to each player_position. "move" is the default and the answer of the
 vanilla client: the accept, and for protocol 776 or older then move_player_pos_rot. "accept" sends
 the accept alone, "none" sends nothing, "unknown" sends an accept with an id that the server never
-sent, and "twice" sends the accept two times. The bot does not know its position after a move of the
-server, so it gives no answer to a player_position with a relative x, y or z. With --no-loaded the client sends no player_loaded.
+sent, and "twice" sends the accept two times. With --no-loaded the client sends no player_loaded.
+
+The bot keeps its position and its rotation from player_position, from player_rotation and from the
+moves that it sends. It does not know its position after it mounts an entity, and it does not know its
+rotation after player_look_at. An absolute value makes a value known again. The bot gives no answer to a
+player_position when a value of the result is not known.
 """
 import argparse
 import json
@@ -36,7 +40,13 @@ import uuid
 import zlib
 
 HANDSHAKE, LOGIN, CONFIGURATION, PLAY = 0, 2, 3, 4
-RELATIVE_POSITION, RELATIVE_YAW, RELATIVE_PITCH = 0b111, 1 << 3, 1 << 4
+X, YAW, PITCH, END = 0, 3, 4, 5
+UNKNOWN = None
+MOVES = {
+    "move_player_pos": (">ddd", X),
+    "move_player_pos_rot": (">dddff", X),
+    "move_player_rot": (">ff", YAW),
+}
 CONFIRMATIONS = {
     "move": lambda tid: [tid],
     "accept": lambda tid: [tid],
@@ -85,7 +95,8 @@ class Bot:
         self.accept_code_of_conduct = accept_code_of_conduct
         self.confirm = confirm
         self.send_loaded = send_loaded
-        self.yaw = self.pitch = 0.0
+        self.pose = [UNKNOWN] * END
+        self.entity = None
         self.sock = socket.create_connection(("127.0.0.1", port))
         self.sock.settimeout(0.05)
         self.buffer = b""
@@ -116,6 +127,18 @@ class Bot:
             else:
                 packet = varint(0) + packet
         self.sock.sendall(varint(len(packet)) + packet)
+
+        if self.state == PLAY and name in MOVES:
+            layout, start = MOVES[name]
+            self.place(start, struct.unpack_from(layout, body))
+
+    def place(self, start, values, relative=0):
+        for axis, value in enumerate(values, start):
+            if relative >> axis & 1:
+                value = UNKNOWN if self.pose[axis] is UNKNOWN else self.pose[axis] + value
+            if axis == PITCH and value is not UNKNOWN:
+                value = max(-90.0, min(90.0, value))
+            self.pose[axis] = value
 
     def receive(self):
         try:
@@ -178,6 +201,7 @@ class Bot:
         else:
             if name == "login":
                 self.play_start = time.monotonic()
+                self.entity = struct.unpack_from(">i", body)[0]
             elif name == "add_entity":
                 entity, pos = read_varint(body, 0)
                 self.entities[read_varint(body, pos + 16)[0]] = entity
@@ -189,17 +213,29 @@ class Bot:
                 tid, pos = read_varint(body, 0)
                 x, y, z, _, _, _, yaw, pitch, flags = struct.unpack_from(">ddddddffi", body, pos)
                 print(f"player_position id={tid} position={x} {y} {z} yaw={yaw} pitch={pitch} flags={flags:#x}")
-                self.yaw = yaw + (self.yaw if flags & RELATIVE_YAW else 0.0)
-                pitch += self.pitch if flags & RELATIVE_PITCH else 0.0
-                self.pitch = max(-90.0, min(90.0, pitch))
-                if not flags & RELATIVE_POSITION:
-                    self.answer(tid, struct.pack(">dddff", x, y, z, self.yaw, self.pitch))
+                self.place(X, (x, y, z, yaw, pitch), flags)
+                if UNKNOWN not in self.pose:
+                    self.answer(tid, struct.pack(">dddff", *self.pose))
                 if not self.loaded:
                     self.loaded = True
                     if self.send_loaded:
                         self.send("player_loaded")
+            elif name == "player_rotation":
+                if self.protocol >= 773:
+                    yaw, yaw_relative, pitch, pitch_relative = struct.unpack(">f?f?", body)
+                    self.place(YAW, (yaw, pitch), yaw_relative << YAW | pitch_relative << PITCH)
+                else:
+                    self.place(YAW, struct.unpack(">ff", body))
+            elif name == "player_look_at":
+                self.place(YAW, (UNKNOWN, UNKNOWN))
             elif name == "set_passengers":
                 print(f"set_passengers {body.hex()}")
+                _, pos = read_varint(body, 0)
+                count, pos = read_varint(body, pos)
+                for _ in range(count):
+                    passenger, pos = read_varint(body, pos)
+                    if passenger == self.entity:
+                        self.place(X, (UNKNOWN,) * YAW)
             elif name == "chunk_batch_finished":
                 self.send("chunk_batch_received", struct.pack(">f", 20.0))
             elif name == "disconnect":
@@ -210,7 +246,7 @@ class Bot:
         for accepted in CONFIRMATIONS[self.confirm](teleport):
             self.send("accept_teleportation", varint(accepted) + (placement if self.protocol >= 777 else b""))
         if self.confirm == "move" and self.protocol < 777:
-            self.send("move_player_pos_rot", placement + b"\x01")
+            self.send("move_player_pos_rot", placement + b"\x00")
 
     def run(self, seconds, actions, known_packs):
         self.send("intention", varint(self.protocol) + string("localhost") + struct.pack(">H", 25565) + varint(2))

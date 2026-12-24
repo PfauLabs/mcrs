@@ -25,7 +25,8 @@ ends this way. With `CLIENT_INPUT`, no bot runs, and `run.sh` refuses these argu
 - `--no-accept`: an optional flag. The bot sends no `accept_code_of_conduct`, and stops after
   `BOT_SECONDS` when it never reaches the play state.
 - `--confirm=MODE`: an optional flag. It gives the answer of the bot to each `player_position`.
-  `bot.py` lists the modes. The bot gives no answer to a teleport with a relative x, y or z.
+  `bot.py` lists the modes. The bot gives no answer to a teleport when it does not know a value of
+  the result, for example a relative position after it mounts an entity.
 - `--no-loaded`: an optional flag. The bot does not send `player_loaded`.
 
 The bot of `bot.py` stays for the time of `BOT_SECONDS`.
