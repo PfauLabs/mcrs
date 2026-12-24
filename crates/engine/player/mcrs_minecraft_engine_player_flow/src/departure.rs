@@ -15,8 +15,9 @@ use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_swing::PlayerSwing;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
+    CaptureCause, HiddenBy, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
 };
+use mcrs_minecraft_engine_tab_list::TabLook;
 
 #[derive(Debug)]
 pub struct Departure {
@@ -37,6 +38,8 @@ pub enum PlayerTransfer {
 pub struct CarriedPlayer {
     snapshot: PersistedSnapshot,
     swing: Option<PlayerSwing>,
+    hidden_by: HiddenBy,
+    tab_look: TabLook,
     unreadable: bool,
 }
 
@@ -65,6 +68,8 @@ impl CarriedPlayer {
         Self::check(player.as_readonly())?;
         let id = player.id();
         let swing = player.get::<PlayerSwing>().copied();
+        let hidden_by = player.get::<HiddenBy>().cloned().unwrap_or_default();
+        let tab_look = TabLook::of(player.as_readonly());
         let unreadable = player.contains::<UnreadablePlayerDat>();
         let snapshot = player.world_scope(|world| {
             let Some(registry) = world.get_resource::<PersistedRegistry>() else {
@@ -79,6 +84,8 @@ impl CarriedPlayer {
         Ok(Self {
             snapshot,
             swing,
+            hidden_by,
+            tab_look,
             unreadable,
         })
     }
@@ -104,15 +111,19 @@ impl CarriedPlayer {
         if let Some(swing) = self.swing {
             world.entity_mut(player).insert(swing);
         }
-        let Some(registry) = world.remove_resource::<PersistedRegistry>() else {
+        if let Some(registry) = world.remove_resource::<PersistedRegistry>() {
+            if let Err(err) = registry.apply(world, player, &snapshot) {
+                error!(?player, "player transfer state not applied: {err}");
+                world.entity_mut(player).insert(UnreadablePlayerDat);
+            }
+            world.insert_resource(registry);
+        } else {
             error!("player transfer has no persisted-component registry");
-            return;
-        };
-        if let Err(err) = registry.apply(world, player, &snapshot) {
-            error!(?player, "player transfer state not applied: {err}");
-            world.entity_mut(player).insert(UnreadablePlayerDat);
         }
-        world.insert_resource(registry);
+        world.flush();
+        let mut player = world.entity_mut(player);
+        self.hidden_by.restore(&mut player);
+        self.tab_look.restore(&mut player);
     }
 }
 
@@ -120,12 +131,17 @@ impl CarriedPlayer {
 mod tests {
     use super::*;
     use crate::persistence::{PlayerPersistencePlugin, load_player, write_player};
+    use crate::player_dimension_change::place;
     use bevy_app::App;
     use bevy_ecs::component::Component;
+    use bevy_ecs::entity::Entity;
+    use bevy_ecs::lifecycle::Add;
+    use bevy_ecs::observer::On;
+    use bevy_ecs::prelude::Commands;
     use mcrs_minecraft_engine_bus::GameTime;
-    use mcrs_minecraft_engine_dimension::WorldSave;
+    use mcrs_minecraft_engine_dimension::{Dimension, WorldSave};
     use mcrs_minecraft_engine_shared::{
-        GameProfile, HiddenPlayer, PersistScope, PersistedAppExt, UnlistedPlayer,
+        GameProfile, Hidden, PersistScope, PersistedAppExt, Unlisted,
     };
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
     use mcrs_minecraft_protocol::uuid::Uuid;
@@ -134,6 +150,12 @@ mod tests {
 
     #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
     struct CarriedMarker(u32);
+
+    #[derive(Default)]
+    struct Crowd;
+
+    #[derive(Default)]
+    struct Vanish;
 
     fn app_saving_to(dir: &std::path::Path) -> App {
         let mut app = App::new();
@@ -170,7 +192,6 @@ mod tests {
                 player_bundle(),
                 test_profile(),
                 CarriedMarker(9),
-                (HiddenPlayer, UnlistedPlayer),
                 expected_swing,
             ))
             .id();
@@ -187,14 +208,6 @@ mod tests {
 
         assert_eq!(world.get::<CarriedMarker>(arrived), Some(&CarriedMarker(9)));
         assert_eq!(
-            (
-                world.get::<HiddenPlayer>(arrived),
-                world.get::<UnlistedPlayer>(arrived)
-            ),
-            (Some(&HiddenPlayer), Some(&UnlistedPlayer)),
-            "a player that a plugin hid stays hidden and unlisted in the next dimension"
-        );
-        assert_eq!(
             world.get::<PlayerSwing>(arrived),
             Some(&expected_swing),
             "SWG-STA-005: active swing cooldown survives dimension transfer"
@@ -202,6 +215,52 @@ mod tests {
         assert_eq!(
             world.get::<GameProfile>(arrived).map(|profile| profile.id),
             Some(test_profile().id)
+        );
+    }
+
+    #[test]
+    fn a_player_arrives_with_exactly_the_reasons_that_it_carried() {
+        fn hide(joined: On<Add<Player>>, mut commands: Commands) {
+            commands.entity(joined.entity).insert(Hidden(Crowd));
+        }
+        fn reasons(world: &World, player: Entity) -> [bool; 5] {
+            let hidden_by = world.get::<HiddenBy>(player).unwrap();
+            [
+                world.entity(player).contains::<Hidden<Crowd>>(),
+                world.entity(player).contains::<Hidden<Vanish>>(),
+                world.entity(player).contains::<Unlisted<Vanish>>(),
+                hidden_by.hides_body(),
+                hidden_by.hides_row(),
+            ]
+        }
+        let mut app = App::new();
+        app.add_plugins(PlayerPersistencePlugin);
+        app.add_observer(hide);
+        let world = app.world_mut();
+        world.spawn(Dimension);
+        let mut cross = |setup: fn(&mut EntityWorldMut<'_>)| {
+            let mut player = world.spawn((player_bundle(), test_profile()));
+            setup(&mut player);
+            let carried = CarriedPlayer::take(&mut player, CaptureCause::DimensionChange).unwrap();
+            player.despawn();
+            let arrived = place(world, PlayerSession(1), Transform::default(), carried).unwrap();
+            reasons(world, arrived)
+        };
+
+        assert_eq!(
+            cross(|player| {
+                player.remove::<Hidden<Crowd>>();
+            }),
+            [false; 5],
+            "the observer at the arrival does not bring back a removed reason"
+        );
+        assert_eq!(
+            cross(|player| {
+                player
+                    .remove::<Hidden<Crowd>>()
+                    .insert((Hidden(Vanish), Unlisted(Vanish)));
+            }),
+            [false, true, true, true, true]
         );
     }
 

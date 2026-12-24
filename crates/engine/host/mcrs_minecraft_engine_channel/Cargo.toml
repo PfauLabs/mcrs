@@ -21,6 +21,7 @@ mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }

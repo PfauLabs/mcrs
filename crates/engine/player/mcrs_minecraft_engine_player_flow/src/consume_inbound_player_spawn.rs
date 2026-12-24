@@ -12,7 +12,7 @@ use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PlayerInfoEntry, to};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
@@ -41,10 +41,6 @@ const VIEW_DISTANCE_FALLBACK: u8 = 2;
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct InboundPlayerSpawnSet;
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one join writes the entity, its snapshot and its packets in the order the client reads them"
-)]
 pub(crate) fn consume_inbound_player_spawn(
     mut reader: MessageReader<InboundPlayerSpawn>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
@@ -131,18 +127,6 @@ pub(crate) fn consume_inbound_player_spawn(
                     .is_none_or(|rules| !rules.is_on(GameRule::ImmediateRespawn)),
                 online.as_deref().is_some_and(|online| online.0),
             ),
-        ));
-        packet_writer.write(to(
-            session,
-            PacketPayload::PlayerInfoUpdate {
-                entry: PlayerInfoEntry {
-                    player_uuid: profile.id,
-                    username: profile.username,
-                    properties: profile.properties,
-                    game_mode: default_game_mode.0,
-                    listed: true,
-                },
-            },
         ));
         entry.entry_packets(session, op_level, |packet| {
             packet_writer.write(packet);

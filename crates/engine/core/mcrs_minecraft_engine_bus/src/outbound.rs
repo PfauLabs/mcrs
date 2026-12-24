@@ -1,15 +1,11 @@
 use crate::disconnect_cause::DisconnectCause;
 use crate::player_chat::UnsignedPlayerChat;
-use alloc::string::String;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Encode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockDestruction, ClientboundBlockEntityData,
@@ -126,9 +122,7 @@ pub enum PacketPayload {
     OpLevelEntityEvent(ClientboundEntityEvent),
     SetChunkCacheCenter(ClientboundSetChunkCacheCenter),
     SetChunkCacheRadius(ClientboundChunkCacheRadius),
-    PlayerInfoUpdate {
-        entry: PlayerInfoEntry,
-    },
+    PlayerInfo(Bytes),
     TabList(ClientboundTabList<'static>),
     PlayerPosition(ClientboundPlayerPosition),
     PlayerLookAt(ClientboundPlayerLookAt),
@@ -160,13 +154,4 @@ pub enum PacketPayload {
         channel: ResourceLocationBuf,
         data: Bytes,
     },
-}
-
-#[derive(Clone, Debug)]
-pub struct PlayerInfoEntry {
-    pub player_uuid: Uuid,
-    pub username: String,
-    pub properties: Vec<Property>,
-    pub game_mode: GameMode,
-    pub listed: bool,
 }
