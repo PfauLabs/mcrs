@@ -18,6 +18,7 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_engine_section::air_section;
+use mcrs_minecraft_engine_session::min_column_distance;
 use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 use mcrs_minecraft_volume::ColumnLayout;
 
@@ -192,20 +193,15 @@ impl Answer {
 pub(crate) struct Arrived {
     pub(crate) answer: Answer,
     bytes: usize,
-    units: u64,
     sequence: u64,
-    distance: u64,
+    distance: i32,
 }
 
 impl Arrived {
     fn new(answer: Answer, sequence: u64) -> Self {
-        let (bytes, units) = answer.found().map_or((0, 0), |column| {
-            (column_bytes(column), landing_units(column))
-        });
         Self {
+            bytes: answer.found().map_or(0, column_bytes),
             answer,
-            bytes,
-            units,
             sequence,
             distance: 0,
         }
@@ -428,21 +424,31 @@ impl ColumnStoreLink {
     pub(crate) fn take_landing(
         &mut self,
         budget: u64,
-        distance: impl Fn(ColumnPos) -> u64,
+        centres: &[ColumnPos],
         out: &mut Vec<Arrived>,
     ) -> u64 {
         for arrived in &mut self.answers {
-            arrived.distance = distance(arrived.answer.column());
+            arrived.distance = min_column_distance(&arrived.answer.column(), centres);
         }
         self.answers.sort_unstable_by_key(|arrived| {
             Reverse((arrived.distance, arrived.answer.column(), arrived.sequence))
         });
+        let reads = &self.reads;
+        let units = |answer: &Answer| {
+            let into_sections = reads
+                .get(&answer.column())
+                .is_some_and(|read| !read.sections.is_empty());
+            answer
+                .found()
+                .filter(|_| into_sections)
+                .map_or(0, landing_units)
+        };
         let mut spent: u64 = 0;
         while let Some(arrived) = self
             .answers
-            .pop_if(|next| spent == 0 || spent.saturating_add(next.units) <= budget)
+            .pop_if(|next| spent == 0 || spent.saturating_add(units(&next.answer)) <= budget)
         {
-            spent = spent.saturating_add(arrived.units);
+            spent = spent.saturating_add(units(&arrived.answer));
             self.arrived_bytes = self.arrived_bytes.saturating_sub(arrived.bytes);
             out.push(arrived);
         }
@@ -924,7 +930,7 @@ pub(crate) mod tests {
 
     fn drain_arrived(link: &mut ColumnStoreLink) {
         let mut arrived = Vec::new();
-        link.take_landing(u64::MAX, |_| 0, &mut arrived);
+        link.take_landing(u64::MAX, &[], &mut arrived);
         link.close_supply_pass();
     }
 

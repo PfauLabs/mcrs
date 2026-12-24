@@ -8,7 +8,7 @@ use bevy_ecs::prelude::{
 use mcrs_engine_store::{ChunkVersion, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_engine_bus::WallClock;
-use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
+use mcrs_minecraft_engine_column_lifecycle::{LoadCentres, SectionSimulation};
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
@@ -157,13 +157,14 @@ pub(crate) fn land_stored_columns(
     mut scheduled: Option<ResMut<ScheduledTicks>>,
     mut answers: Local<Vec<Arrived>>,
     mut pace: ResMut<LandingPace>,
+    centres: Option<Res<LoadCentres>>,
 ) {
     let _span = info_span!("world::column_landing").entered();
     let (dim, section_index, simulation) = dim.into_inner();
     let section_index = section_index.into_inner();
     let units = store.take_landing(
         pace.budget(),
-        |column| production.view_distance(column),
+        centres.as_deref().map_or(&[], LoadCentres::columns),
         &mut answers,
     );
     pace.note_landed(units);
@@ -1028,8 +1029,6 @@ pub(crate) mod tests {
 
     #[test]
     fn each_tick_lands_the_nearest_columns_within_the_budget_and_every_column_lands() {
-        use mcrs_minecraft_engine_session::ChunkTrackingView;
-
         const COLUMNS: i32 = 9;
         const ROWS: usize = 24;
         const WIDE: usize = 80;
@@ -1056,13 +1055,6 @@ pub(crate) mod tests {
             .collect();
         world.entity_mut(dim).insert((Dimension, index));
         let mut store = ColumnStoreLink::default();
-        let mut production = ColumnProduction::default();
-        let mut views = vec![ChunkTrackingView::new(
-            SectionPos::new(COLUMNS - 1, 0, 0),
-            2,
-            2,
-        )];
-        production.screen(&mut views, None, &mut store);
         for (x, &section) in (0..COLUMNS).zip(&sections) {
             store.take(ColumnPos::new(x, 0), section);
         }
@@ -1080,7 +1072,8 @@ pub(crate) mod tests {
                 .collect(),
         );
         world.insert_resource(store);
-        world.insert_resource(production);
+        world.init_resource::<ColumnProduction>();
+        world.insert_resource(LoadCentres::new(vec![ColumnPos::new(COLUMNS - 1, 0)]));
 
         let mut order = Vec::new();
         let mut ticks = Vec::new();
@@ -1112,7 +1105,7 @@ pub(crate) mod tests {
         assert_eq!(
             ticks,
             [vec![wide], vec![6, 7], vec![4, 5], vec![2, 3], vec![0, 1]],
-            "the column of the view lands first even over the budget, then the nearest"
+            "the column of the player lands first even over the budget, then the nearest"
         );
         assert!(!world.resource::<ColumnStoreLink>().has_arrived());
     }
