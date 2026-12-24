@@ -87,7 +87,7 @@ impl TypeNode<'_> {
             call,
             marker: PhantomData,
         });
-        let handler = Handler::new(key.0, 0, HandlerWorld::SourceDimension);
+        let handler = Handler::new(key.0, HandlerWorld::SourceDimension);
         SuggestionChoice(Suggests::Source(handler))
     }
 }

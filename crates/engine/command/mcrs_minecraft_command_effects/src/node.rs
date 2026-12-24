@@ -313,7 +313,7 @@ impl<'r, 'b, S: CommandSet, P: Path<S>, K> Node<'r, 'b, S, P, K> {
                 call,
                 marker: PhantomData,
             });
-        Some(Handler::new(key.0, 0, HandlerWorld::SourceDimension))
+        Some(Handler::new(key.0, HandlerWorld::SourceDimension))
     }
 
     fn follow(
@@ -376,7 +376,7 @@ impl<'r, 'b, S: CommandSet, P: EndsWithArgument<S>> Node<'r, 'b, S, P, AtArgumen
                 marker: PhantomData,
             });
         self.edit(caller, |builder, node| {
-            let handler = Handler::new(key.0, 0, HandlerWorld::SourceDimension);
+            let handler = Handler::new(key.0, HandlerWorld::SourceDimension);
             builder.suggests(node, Suggests::Source(handler))
         })
     }

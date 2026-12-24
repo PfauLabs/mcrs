@@ -106,7 +106,7 @@ impl<S: CommandSet> CommandTreeBuilder<S> {
     pub fn freeze(mut self) -> Result<SetGraph<S>, Vec<CommandTreeError>> {
         for node in mem::take(&mut self.any_world) {
             let updated = self.builder.update_handlers(node, |handler| {
-                *handler = Handler::new(handler.command(), handler.branch(), HandlerWorld::Any);
+                *handler = Handler::new(handler.command(), HandlerWorld::Any);
             });
             self.keep(updated, self.owner(node));
         }

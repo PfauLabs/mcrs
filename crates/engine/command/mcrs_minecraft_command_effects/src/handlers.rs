@@ -23,7 +23,7 @@ pub struct Installed<F> {
 }
 
 #[derive(Resource)]
-pub struct Handlers<F: Copy + Send + Sync + 'static>(Vec<Option<Vec<Option<Installed<F>>>>>);
+pub struct Handlers<F: Copy + Send + Sync + 'static>(Vec<Option<Installed<F>>>);
 
 impl<F: Copy + Send + Sync + 'static> Default for Handlers<F> {
     fn default() -> Self {
@@ -32,22 +32,18 @@ impl<F: Copy + Send + Sync + 'static> Default for Handlers<F> {
 }
 
 impl<F: Copy + Send + Sync + 'static> Handlers<F> {
-    pub(crate) fn insert(&mut self, key: HandlerKey, branches: Vec<Option<Installed<F>>>) {
+    pub(crate) fn insert(&mut self, key: HandlerKey, installed: Installed<F>) {
         let index = usize::from(key.0);
         if self.0.len() <= index {
             self.0.resize_with(index + 1, || None);
         }
         if let Some(slot) = self.0.get_mut(index) {
-            *slot = Some(branches);
+            *slot = Some(installed);
         }
     }
 
     pub fn get(&self, handler: Handler) -> Option<Installed<F>> {
-        let branches = self.0.get(usize::from(handler.command()))?.as_ref()?;
-        branches
-            .get(usize::from(handler.branch()))
-            .copied()
-            .flatten()
+        *self.0.get(usize::from(handler.command()))?
     }
 }
 
@@ -220,10 +216,10 @@ where
         world.entity_mut(system).insert(self.given.clone());
         world.get_resource_or_init::<Handlers<F>>().insert(
             self.key,
-            vec![Some(Installed {
+            Installed {
                 system,
                 call: self.call,
-            })],
+            },
         );
     }
 
@@ -239,26 +235,15 @@ mod tests {
     use mcrs_minecraft_command_context::{CommandResult, HandlerWorld};
 
     #[test]
-    fn only_a_served_branch_of_an_inserted_key_has_a_handler() {
+    fn only_an_inserted_key_has_a_handler() {
         let mut world = World::new();
         let system = install(&mut world, |_: In<Invocation>| -> CommandResult { Ok(0) });
         let call: RunFn<i32> = |_, _, _, _, _| Ok(0);
         let mut handlers = CommandHandlers::default();
-        handlers.insert(HandlerKey(1), vec![Some(Installed { system, call }), None]);
-        for (key, branch, found) in [
-            (1, 0, true),
-            (1, 1, false),
-            (1, 2, false),
-            (0, 0, false),
-            (9, 0, false),
-        ] {
-            assert_eq!(
-                handlers
-                    .get(Handler::new(key, branch, HandlerWorld::Any))
-                    .is_some(),
-                found,
-                "key {key} branch {branch}"
-            );
+        handlers.insert(HandlerKey(1), Installed { system, call });
+        for (key, found) in [(1, true), (0, false), (9, false)] {
+            let handler = Handler::new(key, HandlerWorld::Any);
+            assert_eq!(handlers.get(handler).is_some(), found, "key {key}");
         }
     }
 }
