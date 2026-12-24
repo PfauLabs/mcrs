@@ -758,8 +758,8 @@ mod exhaustive {
         let frozen = frozen_shared();
         let mut checked = 0;
         for template in &frozen.templates {
-            for block in template.palettes.iter().flat_map(|palette| palette.iter()) {
-                let Some(nbt) = &block.nbt else { continue };
+            for (block, nbt) in template.palettes.iter().flat_map(|palette| palette.iter()) {
+                let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(
                     nbt.get_string("id"),

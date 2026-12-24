@@ -6,7 +6,7 @@ use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, TemplatePool};
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
-use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateError};
+use mcrs_minecraft_worldgen_feature::template::{FrozenPalette, FrozenTemplate, TemplateError};
 use mcrs_minecraft_worldgen_structure::Structure;
 use std::collections::BTreeSet;
 use thiserror::Error;
@@ -105,8 +105,8 @@ pub(crate) fn check_block_entity_ids(
     location: &ResourceLocationBuf,
     template: &FrozenTemplate,
 ) -> Result<(), TemplateError> {
-    for block in template.palettes.iter().flat_map(|palette| palette.iter()) {
-        let Some(nbt) = &block.nbt else { continue };
+    for (block, nbt) in template.palettes.iter().flat_map(FrozenPalette::iter) {
+        let Some(nbt) = nbt else { continue };
         let id = nbt.get_string("id");
         if id.is_some_and(|id| {
             GeneratedBlockEntity::kind_of(id).is_some()
