@@ -202,6 +202,8 @@ mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a
 
 The three work in a dimension world and in the host app. A packet from the host app reaches only a player who is in the world. The server counts a dropped packet in the metric `mcrs_undeliverable_packets_total` and logs it at the level `debug`. `disconnect` also ends the connection of a player who is still joining.
 
+From the host app, send only what does not depend on the world of the player: a chat line, a custom payload or a disconnect. A menu, the inventory, the health and the position belong to a dimension world, so send them from that world. If the host app sends `PacketPayload::OpenScreen`, the client shows a menu that the server does not have. During a change of dimension, a packet from the host app can also arrive before the `respawn` packet of the new world, and the client can then lose the state that it carried.
+
 A friendlier layer for this does not exist yet. We know of no issue for it, so we promise nothing.
 
 ## Set the header and the footer of the player list

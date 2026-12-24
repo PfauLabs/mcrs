@@ -296,6 +296,18 @@ an action on the connection, not a packet in its queue. The bridge ends the conn
 cause of the message, also for a player who is still joining. This rule is the same for a message
 of the host and of a dimension world.
 
+**What the host sends.** The host sends only what does not depend on the world of the player: a
+chat line, a custom payload, a disconnect, and the server-wide state that the new world sends
+again in its level packets. State that belongs to a world, such as a menu, the inventory, the
+health or the position, goes from the dimension world that owns it. The host places a player in
+the new dimension before the new world sends `respawn`, so a host packet can arrive before
+`respawn`. This is safe under the rule. Two alternatives were rejected:
+
+- `Place::Joining` until `respawn`: the player loses each broadcast of that time, chat included.
+  When the arrival fails, the host never reads the packets of that player again.
+- A queue that holds the packets until `respawn`: it needs a limit, a cleanup and an order, for
+  packets that the rule does not allow. When the arrival fails, the queue never empties.
+
 **The order of the parts.** For each `DimOutput`, the host writes `ClientOutput.packets` first,
 then the batch, then routes the departures. After the column step, columns, block changes and
 the own-client path come before the spawn bundles of the same tick, as TRK-RNG-004 asks. The batch of the old world is
