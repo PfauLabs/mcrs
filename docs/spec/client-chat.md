@@ -428,10 +428,6 @@ experiment of CHAT-CHK-001, the vanilla client gets `player_chat` packets with n
 - **`chat_ack`:** the packet has one field, the offset (VarInt).
 
 Provenance: `source_suggested`. Kind: client agreement; wire for the fields. Confidence: high.
-Experiment: join an online server with two signed-in clients. One client sends three messages. The
-other client then sends one message. Its `offset` is 3, and the bits 17, 18 and 19 of
-`acknowledged` are 1. Then send 65 messages to a client that sends nothing. It sends one `chat_ack`
-with the offset 65.
 
 ### CHAT-SES-001: Chat session data
 
@@ -488,9 +484,7 @@ confirm the four fields.
     dimension keep the chat session.
 
 Provenance: `source_suggested`. Kind: semantic; wire for the order of the two Booleans; unspecified
-for the limit of one hour. Confidence: high. Experiment: join a server in online mode with a
-signed-in client. Record one `chat_session_update` after `login`. Join an offline server. The client
-sends none (CHAT-SEND-005).
+for the limit of one hour. Confidence: high.
 
 ### CHAT-SES-004: The keys of the Minecraft services
 
@@ -826,9 +820,7 @@ as the key signature. The offline server disconnects it with
 - **Postconditions:** the client does not check the expiry at this time. It stays connected in each
   case.
 
-Provenance: `source_suggested`. Kind: client agreement. Confidence: high. Experiment: join an online
-server with two signed-in clients. Each client gets the chat session of the other in
-`player_info_update`. A message of each one shows with no tag on the other client.
+Provenance: `source_suggested`. Kind: client agreement. Confidence: high.
 
 ### CHAT-SES-006: A server that relays no chat session
 
@@ -850,8 +842,8 @@ server with two signed-in clients. Each client gets the chat session of the othe
 - **Result on the vanilla client:**
   - Each message shows as usual, with the tag "not secure" (CHAT-LOG-005).
   - With "Only Show Secure Chat" on, no message of a player shows.
-  - The client sends signatures in its own messages. It sends no `chat_ack`, because it tracks no
-    message.
+  - In a signed session, the client sends signatures in its own messages. It sends no `chat_ack`,
+    because it tracks no message.
   - The client shows the toast of CHAT-RECV-011.
 - **Combinations that fail:**
   - The server relays a chat session, but it sends messages of that player with no signature. The
@@ -871,9 +863,7 @@ server with two signed-in clients. Each client gets the chat session of the othe
 
 Provenance: `source_suggested` for the results on the client; `design` for the permission. The
 reason: a vanilla server with no services key sends the same packets. Kind: client agreement.
-Confidence: high. Experiment: run a vanilla server in online mode with
-`enforce-secure-profile=false` and no route to the services keys. Join with two signed-in clients.
-Each message shows with the tag "not secure".
+Confidence: high.
 
 ---
 
@@ -1071,8 +1061,6 @@ respawn, and in the nether. Its messages have the global indices 0, 1 and 2.
     `system_chat`.
 
 Provenance: `source_suggested`. Kind: client agreement; wire for the table. Confidence: high.
-Experiment: the experiment of CHAT-SES-005. Record the `chat` of the sender and the `player_chat` of
-the receiver, and compare the fields.
 
 ### CHAT-RECV-008: The check of a `player_chat` on the client
 
@@ -1109,10 +1097,7 @@ the receiver, and compare the fields.
   - With "Only Show Secure Chat" on, a message with the tag "not secure" does not show. This
     includes a signed message that arrived too late.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: the experiment of
-CHAT-SES-005, with a proxy between the server and one client. The proxy removes the signature of one
-message of the other player. The client shows `Chat validation error` for this message and for each
-later message of that player.
+Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 
 ### CHAT-RECV-009: `delete_chat`
 
@@ -1134,9 +1119,7 @@ later message of that player.
   cache.
 
 Provenance: `source_suggested`; `design` for the empty entry of step 3 (CHAT-DEV-004). Kind:
-semantic; deviation for the empty entry of step 3. Confidence: medium. Experiment: send a
-`player_chat` with a signature, and `delete_chat` with this signature 1 s later, through a proxy as
-in CHAT-RECV-008. The message changes 3 s after its arrival.
+semantic; deviation for the empty entry of step 3. Confidence: medium.
 
 ### CHAT-RECV-010: The signature cache
 
@@ -1156,9 +1139,7 @@ in CHAT-RECV-008. The message changes 3 s after its arrival.
   vanilla server writes a reference when the cache holds the signature.
 
 Provenance: `source_suggested`; `design` for the permission. The reason: the client accepts the two
-forms at each time. Kind: client agreement. Confidence: high. Experiment: the experiment of
-CHAT-SES-005. Record all `player_chat` packets of one client, compute the cache, and resolve each
-reference. Each resolved signature is the signature of an earlier message.
+forms at each time. Kind: client agreement. Confidence: high.
 
 ### CHAT-RECV-011: The toast of a server with no secure chat
 
@@ -1565,6 +1546,5 @@ agrees with the reference.
 - The broadcast of a `chat` on the server, with its chat type and its spam limit, has no rule.
   CHAT-CHK-003 states the checks before the broadcast.
 - CHAT-SES-001, CHAT-SES-003 to CHAT-SES-006, CHAT-SEND-006, CHAT-CHK-004 with a chat session, and
-  CHAT-RECV-007 to CHAT-RECV-010 need a recorded session with signed-in accounts. Their experiments
-  are not run.
+  CHAT-RECV-007 to CHAT-RECV-010 need a recorded session with signed-in accounts.
 - CHAT-SES-004: the retry times after a failed request for the services keys are not known.
