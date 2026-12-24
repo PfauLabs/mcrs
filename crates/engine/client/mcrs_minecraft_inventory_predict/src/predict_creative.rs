@@ -14,6 +14,7 @@ use bevy_time::Time;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
+use mcrs_minecraft_engine_inventory_click::MenuClick;
 use mcrs_minecraft_engine_inventory_click::MenuClicker;
 use mcrs_minecraft_engine_inventory_click::MenuClicks;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
@@ -290,14 +291,15 @@ fn plan_creative(
                     selected: selected.map_or(0, |selected| selected.0),
                 },
                 cursor: cursor_slot,
-                request: RequestId {
-                    source: source.0,
-                    serial: ClickPurpose::Creative.serial(),
-                },
             };
-            let Ok(request) = clicks.plan(viewer, click, clicker, shown) else {
+            let Ok(MenuClick::Operations(operations)) = clicks.plan(viewer, click, clicker, shown)
+            else {
                 return CreativePlan::Refused;
             };
+            let request = operations.request(RequestId {
+                source: source.0,
+                serial: ClickPurpose::Creative.serial(),
+            });
             note_request(&request, &holders, &mut stacks, scratch);
             CreativePlan::Request(request)
         }

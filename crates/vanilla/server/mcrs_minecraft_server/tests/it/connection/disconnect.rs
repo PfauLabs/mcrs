@@ -3,10 +3,13 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Query, ResMut};
-use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin};
+use mcrs_minecraft_engine_bridge::{
+    BridgeFrames, DimInputs, DisconnectProtocolPlugin, OutboundQueue, PendingConnections,
+};
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_edge::{disconnect_players, forget_departures};
 use mcrs_minecraft_engine_session::{Place, Session};
@@ -22,6 +25,10 @@ fn build_app(dim: Entity) -> App {
     let mut app = App::new();
     app.add_message::<InboundPlayerSpawn>();
     app.add_message::<InboundPlayerDespawn>();
+    app.add_message::<OutboundPlayerPacket>();
+    app.init_resource::<BridgeTelemetry>();
+    app.init_resource::<BridgeFrames>();
+    app.init_resource::<PendingConnections>();
     app.init_resource::<DimInputs>();
     app.init_resource::<DimDespawnQueue>();
     app.add_plugins(DisconnectProtocolPlugin);
@@ -91,7 +98,10 @@ fn a_dimension_that_closes_disconnects_its_players_and_announces_the_leave_after
         let (mut raw, mut outgoing) = mock_connection::make_mock_raw_connection();
         mock_connection::bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
         let connection = world
-            .spawn(ServerSideConnection { raw: Box::new(raw) })
+            .spawn((
+                ServerSideConnection { raw: Box::new(raw) },
+                OutboundQueue::default(),
+            ))
             .id();
         let (anchor, _) = mock_connection::register_player_at(world, connection, place);
         let id = Uuid::from_u128(1);

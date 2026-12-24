@@ -43,8 +43,8 @@ fn write_telemetry(telemetry: Option<Res<BridgeTelemetry>>, mut page: ResMut<Pag
         ),
         (
             "mcrs_undeliverable_packets_total",
-            "Packets for a session with no connection to take them.",
-            telemetry.outbound_no_queue_total,
+            "Packets that named a player and did not reach them, because the player is not in the world or left it.",
+            telemetry.outbound_undelivered_total,
         ),
         (
             "mcrs_encoded_packets_total",

@@ -13,6 +13,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use mcrs_minecraft_container_click::EntryPress;
 use mcrs_minecraft_engine_inventory_menu::EntryPressed;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
@@ -35,8 +36,8 @@ use crate::OpenShop;
 
 const SHOP_SIZE: u16 = 27;
 
-/// Opens a shop menu at [`OpenShop`]. The shop holds one icon for each offer, and pressing an
-/// offer entry gives the player the offered stack.
+/// Opens a shop menu at [`OpenShop`]. The shop holds one icon for each offer, and a click with
+/// either mouse button on an offer entry gives the player the offered stack.
 #[derive(Clone, Debug, Default)]
 pub struct ShopPlugin;
 
@@ -136,7 +137,8 @@ fn give_offers(
     mut commands: Commands,
 ) {
     for press in pressed.read() {
-        if !shop_menus.contains(press.menu) {
+        let buys = matches!(press.press, EntryPress::Primary | EntryPress::Secondary);
+        if !buys || !shop_menus.contains(press.menu) {
             continue;
         }
         let Some(offer) = shop.offers.iter().find(|offer| offer.entry == press.entry) else {

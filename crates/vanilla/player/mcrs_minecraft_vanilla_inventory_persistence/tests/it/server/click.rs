@@ -114,6 +114,14 @@ impl Packet {
         }
     }
 
+    pub(crate) fn of(kind: ClickKind, button: u8, slot: u16) -> Self {
+        Self {
+            kind,
+            button,
+            ..Self::pick_up(1, slot)
+        }
+    }
+
     pub(crate) fn drag_start(state_id: i32) -> Self {
         Self {
             slot: -999,
@@ -122,11 +130,9 @@ impl Packet {
         }
     }
 
-    pub(crate) fn pick_up_all(state_id: i32, slot: u16) -> Self {
-        Self {
-            kind: ClickKind::PickUpAll,
-            ..Self::pick_up(state_id, slot)
-        }
+    pub(crate) fn with_state(mut self, state_id: i32) -> Self {
+        self.state_id = state_id;
+        self
     }
 
     pub(crate) fn claiming(

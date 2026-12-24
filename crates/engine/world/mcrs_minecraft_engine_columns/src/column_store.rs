@@ -9,7 +9,12 @@ use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
 
 use crate::column_generation::{GenerationAnswer, GenerationPin, GenerationWant};
-use mcrs_minecraft_anvil::StoredColumn;
+use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+use mcrs_minecraft_engine_section::air_section;
+use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 
@@ -41,6 +46,10 @@ enum Generation {
     #[default]
     Off,
     World,
+    Air {
+        layout: ColumnLayout,
+        biome: u8,
+    },
 }
 
 pub(crate) struct ColumnRead {
@@ -78,12 +87,6 @@ impl ColumnRead {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ColumnOrigin {
-    DataLayer,
-    Generation,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReadFrom {
     Store,
     Generation,
@@ -103,18 +106,35 @@ pub enum Delivery {
 
 pub(crate) struct FetchedColumn {
     pub(crate) column: ColumnPos,
-    pub(crate) answer: FetchedAnswer,
+    pub(crate) found: Result<VersionedChunk<StoredColumn>, NoColumn>,
 }
 
-pub(crate) enum FetchedAnswer {
-    Stored(VersionedChunk<StoredColumn>),
-    Generated(StoredColumn),
-    Unheld,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NoColumn {
+    Abandoned,
+    Refused,
+}
+
+fn air_column(layout: ColumnLayout, biome: u8) -> StoredColumn {
+    let mut column = StoredColumn::new(
+        ChunkStatus::Full,
+        layout.min_section_y(),
+        ColumnHeightmapSet::new(layout),
+    );
+    let section = StoredSection::new(air_section(), BiomePalette::homogeneous(biome), None, None);
+    column
+        .sections
+        .extend(layout.section_ys().map(|_| section.clone()));
+    column
 }
 
 impl ColumnStoreLink {
     pub fn generate_through_world(&mut self) {
         self.generation = Generation::World;
+    }
+
+    pub fn fill_missing_with_air(&mut self, layout: ColumnLayout, biome: u8) {
+        self.generation = Generation::Air { layout, biome };
     }
 
     #[must_use]
@@ -144,12 +164,14 @@ impl ColumnStoreLink {
         true
     }
 
-    pub(crate) fn origin(&self, column: ColumnPos) -> ColumnOrigin {
-        if self.written_columns.contains_key(&column) {
-            ColumnOrigin::DataLayer
-        } else {
-            ColumnOrigin::Generation
-        }
+    fn air(&self) -> Option<VersionedChunk<StoredColumn>> {
+        let Generation::Air { layout, biome } = self.generation else {
+            return None;
+        };
+        Some(VersionedChunk {
+            version: ChunkVersion::default(),
+            chunk: air_column(layout, biome),
+        })
     }
 
     pub fn is_idle(&self) -> bool {
@@ -204,7 +226,7 @@ impl ColumnStoreLink {
             };
             self.read_recovered_region(column);
             if found.is_some() || !self.read_generated(column) {
-                return Some((column, found));
+                return Some((column, found.or_else(|| self.air())));
             }
         }
         None
@@ -348,9 +370,7 @@ impl ColumnStoreLink {
     pub(crate) fn put(&mut self, column: ColumnPos, chunk: StoredColumn) {
         self.written = self.written.next();
         self.written_columns.insert(column, self.written);
-        if self.generates() {
-            self.written_checks.push(column);
-        }
+        self.written_checks.push(column);
         self.sent.push(StoreInput::Put {
             key: column,
             chunk: VersionedChunk {
@@ -365,7 +385,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn check_written(&mut self, column: ColumnPos) {
-        if self.generates() && self.written_columns.contains_key(&column) {
+        if self.written_columns.contains_key(&column) {
             self.written_checks.push(column);
         }
     }
@@ -378,8 +398,16 @@ impl ColumnStoreLink {
         }
     }
 
-    pub(crate) fn put_lit(&mut self, column: ColumnPos, chunk: VersionedChunk<StoredColumn>) {
-        self.sent.push(StoreInput::Put { key: column, chunk });
+    pub(crate) fn put_lit(&mut self, column: ColumnPos, version: ChunkVersion, lit: &StoredColumn) {
+        if self.generates() {
+            self.sent.push(StoreInput::Put {
+                key: column,
+                chunk: VersionedChunk {
+                    version,
+                    chunk: lit.clone(),
+                },
+            });
+        }
     }
 
     pub(crate) fn refuse(&mut self, column: ColumnPos, sections: Vec<Entity>) {
@@ -400,9 +428,7 @@ impl ColumnStoreLink {
 
     #[must_use]
     pub fn can_land(&self, column: ColumnPos) -> bool {
-        !self.is_refused(column)
-            && !self.is_unreadable(column)
-            && (self.generates() || self.origin(column) == ColumnOrigin::DataLayer)
+        !self.is_refused(column) && !self.is_unreadable(column)
     }
 
     pub fn is_refused(&self, column: ColumnPos) -> bool {
@@ -415,14 +441,12 @@ impl ColumnStoreLink {
             .is_some_and(|read| read.saved != SavedColumn::Unknown)
     }
 
-    pub(crate) fn release_refused(&mut self, column: ColumnPos, section: Entity) {
+    pub(crate) fn release_refused(&mut self, column: ColumnPos, section: Entity) -> bool {
         let Some(held) = self.refused.get_mut(&column) else {
-            return;
+            return false;
         };
         held.retain(|&kept| kept != section);
-        if held.is_empty() {
-            self.refused.remove(&column);
-        }
+        held.is_empty() && self.refused.remove(&column).is_some()
     }
 
     fn read(&mut self, column: ColumnPos) -> &mut ColumnRead {
@@ -466,11 +490,17 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn take_read(&mut self, column: ColumnPos) -> Option<ColumnRead> {
-        self.reads.remove(&column)
+        let read = self.reads.remove(&column)?;
+        self.check_written(column);
+        Some(read)
     }
 
-    pub(crate) fn push_fetched(&mut self, column: ColumnPos, answer: FetchedAnswer) {
-        self.fetched.push_back(FetchedColumn { column, answer });
+    pub(crate) fn push_fetched(
+        &mut self,
+        column: ColumnPos,
+        found: Result<VersionedChunk<StoredColumn>, NoColumn>,
+    ) {
+        self.fetched.push_back(FetchedColumn { column, found });
     }
 }
 
@@ -545,7 +575,7 @@ mod tests {
 
         link.receive_generated(vec![GenerationAnswer {
             column: columns[0],
-            outcome: GenerationOutcome::Missing,
+            outcome: GenerationOutcome::Abandoned,
         }]);
         assert!(link.next_generated().is_none());
         sent.clear();

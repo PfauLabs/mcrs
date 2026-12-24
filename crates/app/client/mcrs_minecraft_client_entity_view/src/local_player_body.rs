@@ -1,6 +1,9 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_player::{LocalPlayerBody, LocalPlayerTick, PreviousPosition};
+use mcrs_minecraft_client_player::{
+    LocalMotion, LocalPlayerBody, LocalPlayerTick, PreviousPosition,
+};
 use mcrs_minecraft_client_session::{InSession, LocalPlayer};
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_entity};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -57,8 +60,8 @@ fn spawn_local_player_body(
 }
 
 #[must_use]
-fn views_of(mode: CameraMode, data: &SyncedData, game_mode: GameMode) -> EntityViews {
-    let drawn = !mode.is_first_person() || data.pose == Pose::Sleeping;
+fn views_of(mode: CameraMode, pose: Pose, data: &SyncedData, game_mode: GameMode) -> EntityViews {
+    let drawn = !mode.is_first_person() || pose == Pose::Sleeping;
     let hidden = data.is_invisible() && game_mode != GameMode::Spectator;
     if !drawn || hidden {
         EntityViews(0)
@@ -93,6 +96,8 @@ fn place_local_player_body(
         (
             &PhysicsTransform,
             &PreviousPosition,
+            &LocalMotion,
+            &Health,
             &SyncedData,
             Option<&PlayerGameMode>,
         ),
@@ -103,7 +108,7 @@ fn place_local_player_body(
         (With<LocalPlayerBody>, Without<LocalPlayer>),
     >,
 ) {
-    let (transform, previous, source, game_mode) = player.into_inner();
+    let (transform, previous, local, health, source, game_mode) = player.into_inner();
     let (mut motion, mut data, mut views) = body.into_inner();
     let yaw = transform.rotation.yaw();
     let placement = Placement::new(
@@ -116,12 +121,13 @@ fn place_local_player_body(
     }
     data.reborrow()
         .map_unchanged(|data| &mut data.pose)
-        .set_if_neq(source.pose);
+        .set_if_neq(local.0.pose);
     data.reborrow()
         .map_unchanged(|data| &mut data.health)
-        .set_if_neq(source.health);
+        .set_if_neq(health.state().health);
     views.set_if_neq(views_of(
         *mode,
+        local.0.pose,
         source,
         game_mode.map(|mode| mode.0).unwrap_or_default(),
     ));
@@ -134,8 +140,29 @@ mod tests {
     use mcrs_minecraft_client_camera::{CameraPlugin, FovOptions, PlayerCamera};
     use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_client_player::player_at;
+    use mcrs_minecraft_engine_damage::{InitialHealth, spawn_health};
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
+    use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_protocol::uuid::Uuid;
+
+    fn spawn_player(app: &mut App, position: DVec3, yaw: f32, pitch: f32) -> Entity {
+        let player = app
+            .world_mut()
+            .spawn((
+                player_at(position, yaw, pitch),
+                LocalMotion(PlayerState::default()),
+                SyncedData::default(),
+            ))
+            .id();
+        give_health(app, player, 20.0);
+        player
+    }
+
+    fn give_health(app: &mut App, player: Entity, health: f32) {
+        let world = app.world_mut();
+        spawn_health(world.commands().entity(player), InitialHealth::new(health));
+        world.flush();
+    }
 
     fn app_with_body() -> (App, Entity, Entity) {
         let mut app = App::new();
@@ -144,13 +171,7 @@ mod tests {
             .add_plugins(EntityTickPlugin::<ColumnStore>::default())
             .add_systems(FixedUpdate, feed_local_player_tick.before(ClientEntityTick))
             .add_systems(PostUpdate, place_local_player_body);
-        let player = app
-            .world_mut()
-            .spawn((
-                player_at(DVec3::new(10.0, 64.0, -3.0), 90.0, 15.0),
-                SyncedData::default(),
-            ))
-            .id();
+        let player = spawn_player(&mut app, DVec3::new(10.0, 64.0, -3.0), 90.0, 15.0);
         let body = app
             .world_mut()
             .spawn((
@@ -195,10 +216,7 @@ mod tests {
         let mut from = DVec3::new(10.0, 64.0, -3.0);
         for _ in 0..4 {
             app.world_mut().despawn(player);
-            let next = app
-                .world_mut()
-                .spawn((player_at(from, 90.0, 15.0), SyncedData::default()))
-                .id();
+            let next = spawn_player(&mut app, from, 90.0, 15.0);
             from += DVec3::X * 0.2;
             app.world_mut()
                 .get_mut::<PhysicsTransform>(next)
@@ -243,9 +261,15 @@ mod tests {
             app.world_mut()
                 .entity_mut(player)
                 .insert(PlayerGameMode(game_mode));
-            let mut data = app.world_mut().get_mut::<SyncedData>(player).unwrap();
-            data.shared_flags = flags;
-            data.pose = pose;
+            app.world_mut()
+                .get_mut::<SyncedData>(player)
+                .unwrap()
+                .shared_flags = flags;
+            app.world_mut()
+                .get_mut::<LocalMotion>(player)
+                .unwrap()
+                .0
+                .pose = pose;
             app.update();
             let expected = if drawn {
                 EntityViews::WORLD
@@ -274,13 +298,7 @@ mod tests {
                 fov: 70,
                 effect_scale: 1.0,
             });
-        let player = app
-            .world_mut()
-            .spawn((
-                player_at(DVec3::new(0.0, 64.0, 0.0), 0.0, 0.0),
-                SyncedData::default(),
-            ))
-            .id();
+        let player = spawn_player(&mut app, DVec3::new(0.0, 64.0, 0.0), 0.0, 0.0);
         app.world_mut().spawn((
             host_living_entity(EntityType::Player, Uuid::default(), Placement::default()).unwrap(),
             LocalPlayerBody,
@@ -300,10 +318,7 @@ mod tests {
         let alive = field_of_view_degrees(&mut app);
         assert!((alive - 70.0).abs() < 1e-3, "{alive}");
 
-        app.world_mut()
-            .get_mut::<SyncedData>(player)
-            .unwrap()
-            .health = 0.0;
+        give_health(&mut app, player, 0.0);
         app.update();
         for _ in 0..20 {
             app.world_mut().run_schedule(FixedUpdate);

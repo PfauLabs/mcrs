@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::{ConnectionState, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundEntityPositionSync, PositionPath,
 };
@@ -177,12 +177,14 @@ fn spawn_bots(
         .cycle()
         .take(bots_total)
         .map(|&dim| {
-            let socket = world.spawn(OutboundQueue::default()).id();
+            let socket = world
+                .spawn((OutboundQueue::default(), ConnectionState::Game))
+                .id();
             let player = world.spawn_empty().id();
             let session = world.resource_mut::<PlayerSessionCounter>().next();
             world.entity_mut(player).insert(SessionBundle::placed(
                 session,
-                SessionPlacement::new(Place::InDim(dim), 0),
+                SessionPlacement::new(Place::InDim(dim)),
             ));
             world.entity_mut(socket).insert(HostAnchorRef(player));
             (player, socket, session)
@@ -199,7 +201,7 @@ fn inject_packets(
 ) -> u64 {
     let mut injected = 0;
     if layout == Layout::Together {
-        for (index, (_player, _socket, session)) in bot_entities.iter().enumerate() {
+        for index in 0..bot_entities.len() {
             let Some(dim) = dim_entities.get(index % dim_entities.len()) else {
                 continue;
             };
@@ -221,8 +223,6 @@ fn inject_packets(
                         head_yaw: 0.0,
                         on_ground: true,
                     }),
-                    session: *session,
-                    epoch: 0,
                 });
             injected += 1;
         }
@@ -236,8 +236,6 @@ fn inject_packets(
                         block_pos: mcrs_voxel::BlockPos::new(0, 64, 0),
                         block_state_id: BlockStateNumber(1),
                     }),
-                    session: *session,
-                    epoch: 0,
                 });
             injected += 1;
         }
@@ -260,7 +258,7 @@ fn transfer_bots(
             let Some(&new_dim) = dim_entities.get((idx + 1) % dim_entities.len()) else {
                 continue;
             };
-            *placement = SessionPlacement::new(Place::InDim(new_dim), placement.epoch());
+            *placement = SessionPlacement::new(Place::InDim(new_dim));
             transfers += 1;
         }
     }

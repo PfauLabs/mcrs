@@ -1676,14 +1676,15 @@ Confidence: high.
   the game.
 - **Behavior:** the wait has no time limit. The server continues to answer the other connections
   and to run its ticks during the wait.
-- **Edge cases:** a dimension of an embedder can have no world generator. The server then does not
-  wait for a column that the save does not hold. When `Pos` is absent in such a dimension, the
-  prepared position is the bottom centre of `S` (`persistence.md`, "Default position").
+- **Edge cases:** a dimension of an embedder can have no world generator. A column that the save does
+  not hold is then a column of air (`persistence.md`, SAVE-COLUMN-002), so the wait ends. When `Pos`
+  is absent in such a dimension, the prepared position is the result of the spawn placement.
+  PLD-DEV-010 of `player-death.md` states the result when the world spawn has no block.
 
 Provenance: `source_suggested_black_box_confirmed` for the saved position, the absent `Pos` and the
 size of the square: experiments LOGIN-JOIN-E1, LOGIN-JOIN-E2 and LOGIN-JOIN-E3. `source_suggested`
 for the light and the time limit. `design` for the edge case. Reason: no later event gives a column
-to a dimension with no world generator, so a wait would not end. Kind: semantic. Confidence: high.
+to a dimension with no world generator, so a wait for a generated column would not end. Kind: semantic. Confidence: high.
 
 ### LOGIN-JOIN-003: Entry columns stay loaded
 

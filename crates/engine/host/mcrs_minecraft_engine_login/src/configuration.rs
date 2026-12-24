@@ -59,6 +59,7 @@ pub struct ConfigurationStatePlugin;
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<NetworkCompressionThreshold>();
+        app.init_resource::<ServerBrand>();
         add_pre_game_pass(app);
         app.add_systems(
             PreGamePass,
@@ -79,7 +80,7 @@ impl Plugin for ConfigurationStatePlugin {
             send_entries
                 .run_if(resource_exists::<DimensionList>)
                 .run_if(any_with_component::<EntrySnapshot>)
-                .after(crate::shutdown::shutdown_system),
+                .after(crate::login::end_slow_logins),
         );
     }
 
@@ -104,6 +105,15 @@ impl Plugin for ConfigurationStatePlugin {
 
 pub fn start_configuration() -> ScheduleConfigs<ScheduleSystem> {
     on_configuration_enter.run_if(in_state(AppState::Playing))
+}
+
+#[derive(Resource)]
+pub struct ServerBrand(pub &'static str);
+
+impl Default for ServerBrand {
+    fn default() -> Self {
+        Self(identity::BRAND)
+    }
 }
 
 #[derive(Resource)]
@@ -149,6 +159,7 @@ fn on_configuration_enter(
             Without<ConfigurationStep>,
         ),
     >,
+    brand: Res<ServerBrand>,
     offer: Option<Res<KnownPackOffer>>,
     known: Res<KnownPacks>,
     features: Res<EnabledFeatures>,
@@ -162,9 +173,7 @@ fn on_configuration_enter(
 
         let mut writer = con.raw.writer(&mut buffers);
         writer.write_packet(&ClientboundCustomPayload(ClientboundPayload::Brand(
-            Brand {
-                brand: identity::BRAND,
-            },
+            Brand { brand: brand.0 },
         )));
         writer.write_packet(&ClientboundUpdateEnabledFeatures {
             features: features
@@ -420,7 +429,6 @@ fn finish(
         .writer(buffers)
         .write_packet(&ClientboundFinishConfiguration);
     con.raw.send_written();
-    con.raw.check_play_moves();
     step.set_if_neq(ConfigurationStep::Finishing);
 }
 

@@ -1,14 +1,14 @@
 use bevy_ecs::component::Component;
 use bevy_math::DVec3;
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
-use mcrs_minecraft_player_motion_state::{Relative, Teleport};
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerLookAt, ClientboundPlayerPosition,
 };
-use mcrs_minecraft_protocol_clientbound::{KeptPlayerData, PositionFlags};
 
 use crate::saved_transform;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -34,7 +34,7 @@ pub struct Arrival {
     pub transform: Transform,
     pub position: DVec3,
     pub look: Look,
-    pub flags: PositionFlags,
+    pub flags: RelativeFlags,
     pub look_at: Option<ClientboundPlayerLookAt>,
     pub level_load: LevelLoad,
     pub kept: KeptPlayerData,
@@ -53,7 +53,7 @@ impl Arrival {
             transform,
             position: transform.translation,
             look: transform.rotation.into(),
-            flags: PositionFlags::default(),
+            flags: RelativeFlags::default(),
             look_at: None,
             level_load: LevelLoad::Kept,
             kept: KeptPlayerData::new()
@@ -155,9 +155,9 @@ impl TeleportSync {
 
 #[must_use]
 pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
-    let mut relative = Relative::VELOCITY_X | Relative::VELOCITY_Y | Relative::VELOCITY_Z;
+    let mut relative = RelativeFlags::VELOCITY;
     let (yaw, pitch) = if destination.rotation == known.rotation {
-        relative |= Relative::YAW | Relative::PITCH;
+        relative |= RelativeFlags::ROTATION;
         (0.0, 0.0)
     } else {
         (destination.rotation.yaw(), destination.rotation.pitch())
@@ -191,18 +191,17 @@ pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlay
         teleport_id: VarInt(teleport_id),
         position: teleport.position,
         velocity: teleport.velocity,
-        look: mcrs_minecraft_core::Look {
+        look: Look {
             yaw: teleport.yaw,
             pitch: teleport.pitch,
         },
-        flags: PositionFlags::from_bits_truncate(teleport.relative.bits()),
+        flags: teleport.relative,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol_clientbound::PositionFlag;
 
     fn at(x: f64) -> Transform {
         Transform::default().with_translation(DVec3::new(x, 64.0, 0.0))
@@ -213,15 +212,7 @@ mod tests {
         let known = at(0.0).with_rotation(Rotation::new(720.0, 10.0));
         let destination = at(5.0).with_rotation(known.rotation);
         let packet = position_packet(7, &teleport_to(known, destination));
-        let relative: PositionFlags = [
-            PositionFlag::YRot,
-            PositionFlag::XRot,
-            PositionFlag::DeltaX,
-            PositionFlag::DeltaY,
-            PositionFlag::DeltaZ,
-        ]
-        .into_iter()
-        .collect();
+        let relative = RelativeFlags::ROTATION | RelativeFlags::VELOCITY;
         assert_eq!(
             (packet.teleport_id.0, packet.position, packet.velocity),
             (7, DVec3::new(5.0, 64.0, 0.0), DVec3::ZERO),
@@ -241,7 +232,7 @@ mod tests {
         let teleport = teleport_to(known, destination);
         let packet = position_packet(1, &teleport);
         assert_eq!((packet.look.yaw, packet.look.pitch), (720.0, -30.0));
-        assert!(!packet.flags.contains(PositionFlag::YRot));
+        assert!(!packet.flags.contains(RelativeFlags::YAW));
         assert_eq!(landing(known, &teleport), destination, "PHY-SRV-010");
     }
 

@@ -7,7 +7,7 @@ use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::ConfigurationStep;
-use mcrs_minecraft_engine_login::configuration::start_configuration;
+use mcrs_minecraft_engine_login::configuration::{ServerBrand, start_configuration};
 use mcrs_minecraft_engine_registries::EnabledFeatures;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -29,6 +29,7 @@ fn a_connection_that_reaches_configuration_while_loading_waits_for_the_registrie
         .init_state::<AppState>()
         .insert_resource(known_packs())
         .insert_resource(enabled_features())
+        .init_resource::<ServerBrand>()
         .add_systems(Update, start_configuration());
     let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
     let connection = app
@@ -68,6 +69,7 @@ fn the_first_configuration_frame_is_the_brand() {
         .init_state::<AppState>()
         .insert_resource(known_packs())
         .insert_resource(enabled_features())
+        .init_resource::<ServerBrand>()
         .add_systems(Update, start_configuration());
     let (raw, mut outgoing) = mock_connection::make_mock_raw_connection();
     let connection = app

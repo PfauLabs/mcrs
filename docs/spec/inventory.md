@@ -35,11 +35,20 @@ id.
 - **Container id**: the number that names a menu of a player in the menu packets.
 - **Menu type**: an entry of the `minecraft:menu` registry. The vanilla client selects the screen
   of a menu by its menu type.
+- **Button entry**: an entry of a menu that the opener declares as a button (INV-MNU-012).
+- **Gesture**: an action of a player with a mouse button or with a key in a menu screen.
+- **Press**: the message that tells the plugins which gesture a player made on a button entry
+  (INV-MNU-013). The act of a mouse button is a mouse press, not a press.
+- **Mouse press**, **mouse release**, **Shift**: as `client-inventory.md`, section 0.1, defines
+  them.
+- **Primary button**, **secondary button**: the left and the right mouse button.
 - **Opener**: the block, the entity or the plugin that opens a menu for a player.
 - **State id**: a number of a menu that the server and the client use to find a lost update
   (INV-SYN-001).
 - **Client view**: what the server knows of the stack that the client holds for a slot
   (INV-SYN-002).
+- **Uncovered slot**: a slot of `P[0]` through `P[35]`, or `P[40]`, for which the open menu has no
+  entry. The inventory menu has no uncovered slot.
 - **Alike stack**: a stack in a slot that can accept more items of a given stack (INV-INS-001).
 - **Infinite materials**: the ability that a player in creative mode has.
 - **Dimension change**: as `dimension-change.md`, section 0.1, defines it.
@@ -285,6 +294,99 @@ The vanilla server sends the empty stack as the cursor and keeps the stack where
 see it. Reason: each player has one cursor slot (INV-SLT-002), and the player can see each stack
 that the player holds. See deviation D8.
 
+### 2.2 The button entries
+
+**INV-MNU-012** (`design`, deviation). The opener of a menu can declare entries of that menu as
+button entries. While that menu is open, the slot of a button entry refuses each take and each place
+of a click. This applies to each click kind:
+
+- a click on the button entry gives no operation, and clone copies no stack;
+- a quick move puts no items into the button entry (ITX-JAV-009);
+- pick up all takes no items from the button entry (ITX-JAV-011);
+- a drag puts no items into the button entry (ITX-JAV-018, ITX-JAV-020);
+- a swap neither takes from the slot `H` nor puts items into it, when `H` is the slot of a button
+  entry (ITX-JAV-010);
+- the insert of a swap skips the slot of a button entry (ITX-JAV-010, row 9).
+
+This rule applies only to clicks. A command, a pickup or a plugin can change the stack of a button
+entry.
+
+The vanilla client does not know which entries are button entries. Thus its local result can move
+the stack of a button entry. After the click, the server does ITX-JAV-004 and INV-SYN-011, and the
+client gets back the stacks that the server holds. This paragraph has the label `source_suggested`
+for the client.
+
+Reason: the stack of a button entry is a picture. The player does not own that stack. See deviation
+D9.
+
+**INV-MNU-013** (`design`, deviation). A click on a button entry gives one press when it passes the
+checks of ITX-JAV-001 and the table has a row for it. The press names the player, the menu, the
+entry and the gesture.
+
+| Click kind | Button | Gesture |
+|------------|--------|---------|
+| pick up | 0 | the primary button |
+| pick up | 1 | the secondary button |
+| quick move | 0 | the primary button with Shift |
+| quick move | 1 | the secondary button with Shift |
+| swap with a hotbar key | `0..8` | the hotbar key of the slot `P[button]` |
+| swap with a hotbar key | 40 | the off-hand key |
+| throw | 0 | the drop key, for one item |
+| throw | each other value | the drop key, for the full stack |
+| clone | each value | the pick key |
+
+A drag whose set has only one entry also gives a press when that entry is a button entry. The end
+packet gives it (ITX-JAV-018). The gesture is the primary button for the drag kind 0 and the
+secondary button for the drag kind 1. The drag kind 2 gives no press. A drag whose set has two or
+more entries gives no press.
+
+A click that gives a press makes no request. Thus it does not reach the denial point (ITX-ATM-008).
+Each other click on a button entry gives no press. INV-MNU-014 states the pick up all.
+
+Reason: the plugin decides which gestures have a result, so it must receive each gesture that the
+server can identify. A player can hold a stack and move the mouse a little during a click. The
+client then sends a drag with one entry, not a pick up (CCS-DRG-002). For the player, the two are
+the same gesture.
+
+**INV-MNU-014** (`design`, deviation). A click of the click kind pick up all on a button entry gives
+no press. The vanilla client sends this click at the release of a double click (CCS-DBL-002). The
+clicks that it sends for the second mouse press depend on the cursor stack that it shows at that
+time (`source_suggested`):
+
+| Cursor stack of the client at the second mouse press | Clicks for the second mouse press and its release |
+|------|------|
+| the empty stack | pick up, then pick up all |
+| each other stack | only pick up all |
+
+The first mouse click on a button entry puts the stack of the entry in the cursor of the client. The
+answer of the server empties that cursor again. On a slow connection, the answer arrives after the
+second mouse press. A player can also hold a stack before the double click. In these two cases, the
+second mouse click arrives only as pick up all, and it gives no press.
+
+Reason: the server cannot tell the two rows of the table apart. The packet of pick up all does not
+state which cursor stack the client showed at the second mouse press. On a slow connection, three
+mouse clicks can give pick up, pick up and pick up all. On a fast connection, two mouse clicks give
+the same three clicks. With a press for pick up all, each double click on a fast connection gives
+one press too many. An absent press is the smaller defect, because the player can click again.
+
+**INV-MNU-015** (`design`, deviation). ITX-JAV-016 states a click on a button entry while a drag is
+open. The click resets the drag and gives no press.
+
+**INV-MNU-016** (`source_suggested`, client agreement). One double click with Shift can give up to
+three presses for one button entry. It can also give a press for other button entries. The vanilla
+client sends these quick moves (CCS-DBL-003):
+
+1. one at each of the two mouse presses, for the entry at the pointer, when the cursor is empty;
+2. at the release, one for each entry of the same holder whose stack has the item and the components
+   of the remembered stack. The entry at the pointer can be one of them.
+
+With a cursor stack, step 1 sends only one quick move, at the first mouse release (CINV-GES-002).
+The remembered stack is the stack that the entry showed at the last quick move of step 1. When that
+stack is the empty stack, step 2 sends no quick move.
+
+The counts of the stacks have no effect on the equality. The server cannot tell these clicks from
+single clicks. Thus each of them gives a press by INV-MNU-013.
+
 ## 3. The selected slot and the hand actions
 
 **INV-SEL-001** (`source_suggested_black_box_confirmed`, semantic). Each player has a selected
@@ -357,7 +459,7 @@ found no room. The caller decides what these items become. This table lists the 
 |--------|------------------------------|
 | a pickup of an item entity | IEN-PCK-002, IEN-PCK-005, IEN-PCK-006 |
 | the `give` command | IEN-SPN-004 |
-| the stack of `S` in row 9 of ITX-JAV-010 | a dropped stack of the request |
+| the displaced stack in row 9 of ITX-JAV-010 | a dropped stack of the request |
 | the cursor stack and the craft grid at a menu close, a leave or a dimension change (INV-CLS-001, INV-CLS-003) | an item entity, IEN-SPN-001 |
 
 **INV-INS-003** (`design`, semantic). At each step of INV-INS-001, the insert rule does not select
@@ -425,9 +527,11 @@ The conditions and the counts are those of ITX-JAV-012 and ITX-JAV-020.
 **INV-CRE-006** (`design`, client agreement). A packet that fails a check of INV-CRE-003 with a
 slot number `i` in the range `0..45` is a claim of the client. The client view of `M[i]` becomes
 the stack of the packet. The comparison of INV-SYN-003 then sends the stack that the server holds,
-when the two differ. A packet with each other slot number changes no client view. Reason: a
-refusal has the path of each other change (INV-SYN-004), and the client must not keep a stack
-that the server does not hold. A denial of the request of INV-CRE-004 has the same result
+when the two differ. INV-SYN-006 states the time of that packet for an entry that the open menu does
+not have. A packet with each other slot number changes no client view.
+
+Reason: a refusal has the path of each other change (INV-SYN-004), and the client must not keep a
+stack that the server does not hold. A denial of the request of INV-CRE-004 has the same result
 (ITX-JAV-022). See deviation D3.
 
 ## 6. The state id and the client view
@@ -439,7 +543,8 @@ packet carries the new value. No other packet changes the state id. The `contain
 carries the last state id that the client received for the menu.
 
 **INV-SYN-002** (`source_suggested`, client agreement). For each entry of the open menu and for
-the cursor, the server keeps a client view. A client view is one of these:
+the cursor, the server keeps a client view. While another menu is open, the server also keeps the
+client view of each entry of the inventory menu. A client view is one of these:
 
 - not known;
 - a stack: the stack that the server sent last for the slot, or the stack of a
@@ -457,12 +562,15 @@ A client view that is not known matches no stack.
 number of comparisons in one tick). The server compares at least one time in each tick of the
 player. It also compares after each `container_click` packet that passes the checks of
 ITX-JAV-001 and has the state id of the server. Row 1 of ITX-JAV-004 states the other case.
+
 For each entry of the open menu that does not match its client view, the server sends the stack
 in a `container_set_slot` packet. When the cursor stack does not match its client view, the server
 sends it in a `set_cursor_item` packet. The client view of each slot that the server sends becomes
-the sent stack. ITX-JAV-004 states the same comparison after a click. The server can compare more
-than one time in a tick, and then sends more than one packet for one slot. The client view after
-the last packet of the tick is the same in each case.
+the sent stack. ITX-JAV-004 states the same comparison after a click. INV-SYN-011 states the packets
+for an uncovered slot.
+
+The server can compare more than one time in a tick, and then sends more than one packet for one
+slot. The client view after the last packet of the tick is the same in each case.
 
 Experiment: run the probe scenario `tools/mcrs_minecraft_probe/scenarios/give_shared_rules.json`.
 From the console, run `execute as @a run give A minecraft:stone 1` with three players online. `A`
@@ -481,14 +589,24 @@ does not depend on the cause of the change: a request, a pickup, a command, the 
 another plugin. Reason: one path gives the
 same result for each writer of a slot, and issue 409 decides it for a refused click.
 
-**INV-SYN-005** (`source_suggested_black_box_confirmed`, wire). A `container_set_content` packet has the container id,
-the state id, the stack of each entry of the menu and the cursor stack. The entries are in the
-order of the menu index. The server sends it for the inventory menu in each of these cases:
+**INV-SYN-005** (`source_suggested_black_box_confirmed`, wire). A `container_set_content` packet has
+the container id, the state id, the stack of each entry of the menu and the cursor stack. The
+entries are in the order of the menu index.
+
+The server sends the packet for the inventory menu in each of these cases:
 
 - when the player joins;
 - when the server sends the full state of the player again, after a respawn or a change of
-  dimension;
-- for the open menu, in the cases of ITX-JAV-001, check 2, and ITX-JAV-004, row 1.
+  dimension.
+
+The server sends the packet for the open menu in each of these cases:
+
+- when the menu opens (INV-MNU-007, step 4);
+- after a click of a spectator or of a dead player (ITX-JAV-001, check 2);
+- after a click whose state id is not the state id of the server (ITX-JAV-004, row 1).
+
+INV-SYN-006 states a full content that is due for the inventory menu while another menu is open. The
+vanilla server also sends the packet after the use of an item (deviation D11).
 
 After the packet, the client view of each entry and of the cursor is the sent stack. The first
 packet after the join has the state id 1 and 46 stacks.
@@ -505,14 +623,74 @@ a respawn after `kill @s` gives `respawn` and then `container_set_content` with 
 **INV-SYN-006** (`source_suggested_black_box_confirmed`, client agreement). The server compares
 only the open menu. While another menu is open, a change of an entry of the inventory menu that
 the open menu does not have sends no packet. Such entries are the armour slots, the off-hand slot
-and the craft grid. The first comparison after that menu closes sends each such entry that
-changed. The craft result is not in this rule. The specification of the craft states when the
-server sends it.
+and the craft grid. INV-SYN-011 states the one exception.
+
+These statements also apply while another menu is open (`design`, deviation D11):
+
+- A `set_creative_mode_slot` packet changes the client view of `M[i]` in the inventory menu
+  (INV-CRE-004, INV-CRE-006). When the open menu does not have that slot, the server sends no packet
+  for it.
+- The server does not send a full content that is due for the inventory menu. The client view of
+  each entry of the inventory menu becomes not known.
+
+The first comparison after that menu closes sends each entry of the inventory menu that does not
+match its client view. The craft result is not in this rule. The specification of the craft states
+when the server sends it.
+
+**INV-SYN-011** (`design`, deviation). The local result of the vanilla client can change an
+uncovered slot. The `container_click` packet does not list that slot, because the open menu has no
+entry for it (`source_suggested`, ITX-JAV-021). The generic menus have one uncovered slot, `P[40]`.
+These clicks can change it:
+
+- a swap with the button 40;
+- a swap with a hotbar key whose displaced stack enters `P[40]` (ITX-JAV-010, row 9);
+- a take from a craft result, when a craft remainder enters `P[40]` by the insert rule.
+
+After each `container_click` packet that names the open menu, the client view of each uncovered slot
+in the inventory menu becomes not known. This applies also to each of these clicks:
+
+- a click of a spectator or of a dead player, and a click in a menu that is not valid (ITX-JAV-001,
+  checks 2 and 3);
+- a click whose state id is not the state id of the server;
+- a click that gives a press, and a click whose request has a rejection or a denial.
+
+The exception is a click that fails check 4 of ITX-JAV-001, because its slot index is out of range.
+The server ignores that click, and no client view becomes not known.
+
+The server sends each uncovered slot whose client view is not known in each of these two cases:
+
+- A comparison sends a `container_set_slot` packet for an entry of the open menu, or a
+  `set_cursor_item` packet. It has no effect if a click listed that entry.
+- The server sends the full content of the open menu as the answer to a click (INV-SYN-005).
+
+The packet for an uncovered slot is a `container_set_slot` with the container id 0 (CINV-RCV-001).
+It goes out in the same comparison. When a comparison sends no packet for the open menu, it also
+sends no packet for these slots. The first comparison after the close sends them (INV-SYN-006).
+
+Reason: a click moves items between the slots, or drops them. Thus, when an uncovered slot of the
+client is wrong, an entry of the open menu or the cursor is wrong too. A click with a correct local
+result gets no packet, as on the vanilla server. In these rare cases, only the uncovered slot is
+wrong, and the comparison after the close corrects it:
+
+- The client puts a stack in `P[40]`, but a plugin refuses it there. No other slot has room, so the
+  server drops the stack.
+- The server denies a swap. Before the next comparison, a second click drops the wrong stack.
+- The server puts a craft remainder in `P[40]`, and the client does not know that remainder.
+- `P[40]` changes on the server while the menu is open. A swap then moves only a part of the stack
+  of `P[40]`, and each entry of the open menu matches.
+
+In one case, no comparison corrects the client. The server closes or replaces a menu while a click
+in that menu travels. The click fails check 1 of ITX-JAV-001, so the server ignores it, as the
+vanilla server does. No client view becomes not known. An uncovered slot that the client changed
+stays wrong until the server sends that slot for another cause.
+
+See deviation D10.
 
 **INV-SYN-007** (`source_suggested_black_box_confirmed`, client agreement). When a menu closes, the
 inventory menu takes the client view of each slot that the two menus share. Thus the server does
-not send the main slots again after a close. The state id of the inventory menu does not change at
-a close.
+not send the main slots again after a close. An entry that the closed menu does not have keeps its
+client view, also when that view is not known (INV-SYN-011). The state id of the inventory menu does
+not change at a close.
 
 **INV-SYN-009** (`source_suggested`, client agreement). At the close of a menu other than the
 inventory menu, in each of the two directions, the client view of the cursor becomes the empty
@@ -638,7 +816,7 @@ Reason: a file that an earlier run wrote must load, and the reference gives an i
 such a selected slot.
 
 **INV-SAV-003** (`source_suggested`, semantic). A player that joins again has the stacks and the
-selected slot that the file holds. The server sends them as INV-SEL-003 and INV-SYN-005 state. See.
+selected slot that the file holds. The server sends them as INV-SEL-003 and INV-SYN-005 state.
 
 ## 10. Intentional deviations
 
@@ -711,6 +889,49 @@ selected slot that the file holds. The server sends them as INV-SEL-003 and INV-
   stack stays with the inventory menu. The new menu has the empty stack as its cursor.
 - **Visible to the client**: yes. The stack shows on the cursor of the new screen.
 
+**D9.**
+
+- **Rule**: INV-MNU-012 to INV-MNU-016.
+- **Reference**: the reference has no button entry. Each entry of a menu is a slot, and a click
+  moves its stack when the filters permit.
+- **Reason**: a plugin can show a menu in which the player selects an entry. The server then states
+  one result for each click kind, and each plugin gets the gesture in one form.
+- **Visible to the client**: only when a plugin opens a menu with a button entry. The stacks that
+  the client moved then go back.
+- **Bug reference**: none.
+- **Test**: a differential test does not open a menu with a button entry.
+
+**D10.**
+
+- **Rule**: INV-SYN-011.
+- **Reference**: a click does not change the client view of an uncovered slot. While the menu is
+  open, the server sends no packet for the slot. After the close, the server sends the slot only
+  when its stack differs from the stack that it sent last. Thus a stack that only the client changed
+  stays wrong after the close.
+- **Reason**: the client must not keep a stack that the server does not hold. For example, a
+  spectator uses the off-hand key in a chest, and `P[40]` then shows a stack of the chest.
+- **Visible to the client**: yes. After a click that the server refuses, `P[40]` shows the stack of
+  the server again. After each other click, the comparison after the close sends `P[40]` one time
+  more than the reference. That packet carries the stack that the client already shows.
+- **Bug reference**: none.
+- **Test**: after a click in another menu, a differential test does not compare two things. They are
+  the `container_set_slot` packets of an uncovered slot, and the state id of the inventory menu.
+
+**D11.**
+
+- **Rule**: INV-SYN-004, INV-SYN-005 and INV-SYN-006.
+- **Reference**: these actions send packets for the inventory menu, also while another menu is open:
+  - A `set_creative_mode_slot` packet that passes the checks compares each entry of the inventory
+    menu. The pick of a block or of an entity does the same.
+  - The use of an item that changes the stack in the hand sends the full content of the inventory
+    menu.
+- **Reason**: each change of a slot reaches the client by one path (INV-SYN-004).
+- **Visible to the client**: no, in normal play. The vanilla client does these actions only while no
+  other menu is open, and the comparison then sends each stack that changed.
+- **Bug reference**: none.
+- **Test**: a differential test compares the last stack of each entry after these actions, not the
+  packets.
+
 ## 11. Unresolved
 
 - **U2**: INV-SYN-003. The place of the comparison in the tick of the player, relative to the
@@ -725,3 +946,10 @@ selected slot that the file holds. The server sends them as INV-SEL-003 and INV-
 - **U5**: INV-SYN-010. No capture of the protocol version 778 holds a `set_player_inventory` or a
   `set_cursor_item` packet. A capture of the vanilla server of 778 with the actions of the 772
   fixture of INV-SYN-010 can confirm the two rows.
+- **U6**: INV-SYN-011 and ITX-JAV-021. No recording shows the vanilla client that uses the off-hand
+  key in a chest. A recording of `tools/mcrs_minecraft_client_recorder` can confirm that the click
+  does not list `P[40]`. A recording as a spectator can confirm that `P[40]` stays wrong after the
+  close on the vanilla server.
+- **U7**: INV-MNU-013, INV-MNU-014 and INV-MNU-016. No recording shows a mouse click with a cursor
+  stack and a small move of the mouse. No recording shows a double click with and without Shift. The
+  double click needs one recording with a slow answer of the server and one with a fast answer.

@@ -14,6 +14,7 @@ mod slot_stack;
 mod sync_held_slot;
 mod sync_menus;
 mod sync_work;
+mod unshown_entries;
 mod wire_names;
 
 pub use inventory_sync_plugin::{InventoryServerSet, InventorySyncPlugin};

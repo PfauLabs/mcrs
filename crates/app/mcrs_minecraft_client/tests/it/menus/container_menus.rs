@@ -321,11 +321,8 @@ fn open_chest_for_player(
     }
     let chest = commands.spawn(Slots::new(usize::from(CHEST_SIZE))).id();
     for entry in CHEST {
-        let stack = entry.stack.unwrap();
-        let location = ResourceLocation::read(item_name(stack.item)).unwrap();
-        let kind = Kind(items.id(NameTable::Item, location).unwrap());
         commands
-            .spawn_stack(ItemStack::new(kind, Count::new(stack.count).unwrap()))
+            .spawn_stack(server_stack(&items, entry.stack.unwrap()))
             .put_at(chest, entry.entry);
     }
     commands.entity(player).open_titled_menu(
@@ -334,6 +331,12 @@ fn open_chest_for_player(
         MenuButtons::default(),
         MenuTitle(Text::text("Chest")),
     );
+}
+
+pub(crate) fn server_stack(items: &ItemTable, stack: Stack) -> ItemStack {
+    let location = ResourceLocation::read(item_name(stack.item)).unwrap();
+    let kind = Kind(items.id(NameTable::Item, location).unwrap());
+    ItemStack::new(kind, Count::new(stack.count).unwrap())
 }
 
 pub(crate) fn close_on_server(app: &mut App) {

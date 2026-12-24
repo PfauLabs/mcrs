@@ -1,8 +1,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::{EntityWorldMut, World};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_session::{Session, SessionPlacement};
+use mcrs_minecraft_engine_bus::{PacketPayload, to};
+use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_protocol::ConnectionState;
 use tracing::warn;
 
@@ -25,24 +25,17 @@ impl ConnectionCommandsExt for EntityCommands<'_> {
 
 #[must_use]
 pub fn send_to_connection(world: &mut World, connection: Entity, packet: PacketPayload) -> bool {
-    let Some((session, epoch)) = session_in_game(world, connection) else {
+    let Some(session) = session_in_game(world, connection) else {
         return false;
     };
-    let packet = OutboundPlayerPacket {
-        target: PacketTarget::SinglePlayer(session.0),
-        data: packet,
-        session: session.0,
-        epoch,
-    };
-    world.write_message(packet).is_some()
+    world.write_message(to(session, packet)).is_some()
 }
 
-fn session_in_game(world: &World, connection: Entity) -> Option<(Session, u32)> {
+fn session_in_game(world: &World, connection: Entity) -> Option<PlayerSession> {
     if world.get::<ConnectionState>(connection) != Some(&ConnectionState::Game) {
         return None;
     }
     let &HostAnchorRef(anchor) = world.get(connection)?;
-    let placement = world.get::<SessionPlacement>(anchor)?;
-    placement.place().attached()?;
-    Some((*world.get::<Session>(anchor)?, placement.epoch()))
+    world.get::<SessionPlacement>(anchor)?.place().attached()?;
+    world.get::<Session>(anchor).map(|session| session.0)
 }

@@ -3,14 +3,13 @@ use glam::DVec3;
 use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_entity::{Passengers, Riding, Rotation, Transform, Velocity};
+use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     BodyTicks, ClientEntity, Living, Motion, Seat, SeatBody, SeatSlot, SyncedData,
 };
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{Relative, Teleport, apply_teleport};
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundSetPassengers, ClientboundTeleportEntity,
@@ -121,26 +120,7 @@ pub(crate) fn teleport_of(packet: &ClientboundTeleportEntity) -> Teleport {
         velocity: packet.velocity,
         yaw: packet.look.yaw,
         pitch: packet.look.pitch,
-        relative: Relative::from_bits_truncate(packet.relatives.bits()),
-    }
-}
-
-pub(crate) fn teleport_local_player(
-    packet: &ClientboundTeleportEntity,
-    mut player: Query<(&mut Transform, &mut Velocity, &mut LocalMotion), With<LocalPlayer>>,
-) {
-    let Ok((mut transform, mut velocity, mut motion)) = player.single_mut() else {
-        return;
-    };
-    let mut rotation =
-        OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch());
-    apply_teleport(&mut motion.0.body, &mut rotation, &teleport_of(packet));
-    transform.set_if_neq(Transform {
-        translation: motion.0.body.position,
-        rotation: Rotation::new(rotation.yaw, rotation.pitch),
-    });
-    if velocity.0 != motion.0.body.velocity {
-        velocity.0 = motion.0.body.velocity;
+        relative: packet.relatives,
     }
 }
 

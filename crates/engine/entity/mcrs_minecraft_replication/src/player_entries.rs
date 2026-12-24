@@ -36,27 +36,27 @@ impl PartialEq for PlayerEntries {
 
 impl PlayerEntries {
     #[must_use]
-    pub fn changed_from(&self, sent: &Self) -> Vec<MetadataEntry<'static>> {
+    pub fn changed_from(&self, sent: Option<&Self>) -> Vec<MetadataEntry<'static>> {
         let mut entries = Vec::new();
-        if self.shared_flags != sent.shared_flags {
+        if sent.is_none_or(|sent| self.shared_flags != sent.shared_flags) {
             entries.push(MetadataEntry {
                 index: SHARED_FLAGS,
                 value: MetaDataValue::Byte(self.shared_flags.cast_signed()),
             });
         }
-        if self.air != sent.air {
+        if sent.is_none_or(|sent| self.air != sent.air) {
             entries.push(MetadataEntry {
                 index: AIR_SUPPLY,
                 value: MetaDataValue::VarInt(VarInt(i32::from(self.air.ticks()))),
             });
         }
-        if self.pose != sent.pose {
+        if sent.is_none_or(|sent| self.pose != sent.pose) {
             entries.push(MetadataEntry {
                 index: POSE,
                 value: MetaDataValue::Pose(self.pose),
             });
         }
-        if self.health.to_bits() != sent.health.to_bits() {
+        if sent.is_none_or(|sent| self.health.to_bits() != sent.health.to_bits()) {
             entries.push(MetadataEntry {
                 index: HEALTH,
                 value: MetaDataValue::Float(self.health),

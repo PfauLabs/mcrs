@@ -1055,7 +1055,9 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
   hop does not change the packet, because the client of 772 applies the flags itself.
 - **Value of `player_rotation`:** the down hop keeps the result that it writes.
 - **Behavior:** a relative yaw becomes the kept yaw plus the value. A relative pitch becomes the
-  kept pitch plus the value. An absolute value does not change.
+  kept pitch plus the value. An absolute yaw does not change.
+- **Pitch limit:** the hop limits the pitch of each result to the range from −90 to 90. This applies
+  also to the kept pitch and to an absolute pitch. The client does the same (`entity-physics.md`, PHY-SRV-010).
 - **Source of a relative value:** a server of 773 writes a relative value as the target rotation
   minus its own rotation of the player. A server of 772 writes the target rotation.
 - **Degradation:** the server knows each turn of the player from the serverbound moves. The kept
@@ -1273,7 +1275,8 @@ rule. Kind: wire. Confidence: high.
   time. The hop takes them from the `add_entity` and from each later packet of the server that
   moves or turns the entity: `move_entity_pos`, `move_entity_pos_rot`, `move_entity_rot`,
   `entity_position_sync`, `teleport_entity` and `rotate_head`. A relative move adds its delta to
-  the position that the hop keeps. The velocity of the new `add_entity` is zero. The other
+  the position that the hop keeps. For `teleport_entity`, the hop resolves the relative flags and
+  limits the pitch as `client-entities.md`, CENTS-MOVE-004 states. The velocity of the new `add_entity` is zero. The other
   fields are those of the source packet.
 - **Removal:** after `remove_entities` for the mannequin, the hop sends `player_info_remove` for
   the NPC. The entry of the player list stays until the entity is removed, because the client of

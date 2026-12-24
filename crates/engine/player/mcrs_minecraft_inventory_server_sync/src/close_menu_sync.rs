@@ -7,7 +7,6 @@ use mcrs_minecraft_engine_inventory_menu::MenuClosed;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
@@ -57,8 +56,7 @@ pub(crate) fn close_menu_sync(
         let Some(slot) = first_slots.slot(index) else {
             continue;
         };
-        let shared =
-            (0..closing_slots.layout.len()).find(|&other| closing_slots.slot(other) == Some(slot));
+        let shared = closing_slots.entries_of(slot).next();
         let Some(view) = shared.and_then(|other| {
             closing_sync
                 .view()
@@ -73,9 +71,7 @@ pub(crate) fn close_menu_sync(
             target.clone_from(view);
         }
     }
-    if let Some(cursor) = first_sync.view_mut().entry_mut(ViewSlot::Cursor) {
-        *cursor = SlotView::Stack(None);
-    }
+    first_sync.know(ViewSlot::Cursor, None);
     if origin == CloseOrigin::Game
         && let Some(&Owner(session)) = owner
     {

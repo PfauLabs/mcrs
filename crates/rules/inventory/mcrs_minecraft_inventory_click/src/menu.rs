@@ -14,4 +14,8 @@ pub trait Menu {
     fn permits_pick_up_all(&self, index: u16) -> bool;
 
     fn permits_drag(&self, index: u16) -> bool;
+
+    fn is_button(&self, _index: u16) -> bool {
+        false
+    }
 }

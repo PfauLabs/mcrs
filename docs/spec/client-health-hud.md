@@ -122,7 +122,9 @@ Out of scope:
 - **Inputs:** a `set_health` packet (play clientbound 107); a `set_entity_data` packet (play
   clientbound 102) for the entity id of the local player with the index 9.
 - **Behavior:**
-  1. A new local player has the health value 20 until the first of these packets.
+  1. After a `respawn` with the bit `0x02` of the data to keep set, the local player keeps its
+     health value. After each other `respawn` and after a `login`, the health value is 20 until the
+     first of these packets.
   2. The client sets the health value to the first field of `set_health`, an `f32`.
   3. The client sets the health value to the `f32` value of the index 9 of `set_entity_data`.
   4. The last packet of the two kinds gives the health value.
@@ -155,6 +157,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 - **Behavior:**
   1. The index 17 of a player is an `f32`, the absorption value. Its default is 0.
   2. The absorption `A` is the absorption value rounded up.
+  3. After a `respawn` with the bit `0x02` of the data to keep set, the local player keeps its
+     absorption value. After each other `respawn` and after a `login`, the absorption value is 0.
 - **Postconditions:** the effect `absorption` gives 4 points for each level (`status-effects.md`).
   Thus the level 1 gives `A = 4` and two absorption hearts.
 
@@ -182,8 +186,12 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
   2. The rules of this document read the effects `poison`, `wither`, `regeneration` and `hunger`.
   3. The local player is fully frozen when the index 7 is 140 or more (`client-entities.md`,
      CENTS-DATA-003, step 4).
+  4. The duration, the level and the flags of `update_mob_effect` do not change the result of
+     step 1. An effect with the duration 0 or −1 is present.
+  5. After a `respawn` with the bit `0x02` of the data to keep set, the local player keeps its
+     value of the index 7. After each other `respawn` and after a `login`, the value is 0.
 - **Postconditions:** a new local player after a `respawn` packet has no effect until the next
-  `update_mob_effect`.
+  `update_mob_effect`. The data to keep does not change this.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
@@ -455,6 +463,8 @@ shake, but not the choice for each heart.
     client ticks. Then no heart rises for 15 client ticks.
   - The level of the effect does not change the wave.
   - A heart can have a shake and a lift in the same frame.
+  - The start of the effect does not change `T`. Thus the first heart that rises can have any
+    index.
 
 Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
@@ -472,7 +482,11 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   4. The HUD draws the food bar when it draws the health bar (CHH-SHOW-001).
   5. The HUD does not draw the food bar while the local player rides a living entity whose health
      the HUD shows. The hearts of a vehicle are out of scope.
-- **Postconditions:** the effect `hunger` comes from CHH-SRC-005.
+- **Postconditions:**
+  - The effect `hunger` comes from CHH-SRC-005.
+  - Step 3 applies after a `login` and after each `respawn`. The data to keep does not change it.
+  - HNG-NET-004 of `hunger.md` gives the food level for the sprint. It does not change the food
+    bar.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 

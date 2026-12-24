@@ -4,7 +4,7 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -56,7 +55,7 @@ impl Client {
                 position: DVec3::ZERO,
                 velocity: DVec3::ZERO,
                 look: Look::default(),
-                flags: PositionFlags::default(),
+                flags: RelativeFlags::default(),
             },
         };
         let [login] = client.positions().try_into().unwrap();
@@ -201,7 +200,7 @@ fn a_move_resends_the_pending_teleport_each_21_ticks() {
         assert_eq!(resend.position, destination, "TP-CONFIRM-RES-004");
         assert_eq!(
             (resend.velocity, resend.flags),
-            (DVec3::ZERO, PositionFlags::default()),
+            (DVec3::ZERO, RelativeFlags::default()),
             "TP-CONFIRM-RES-006: zero velocity, no relative flags"
         );
     }

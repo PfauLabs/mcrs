@@ -35,8 +35,6 @@ use smallvec::SmallVec;
 pub struct OutboundPlayerPacket {
     pub target: PacketTarget,
     pub data: PacketPayload,
-    pub session: PlayerSession,
-    pub epoch: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,12 +95,7 @@ pub fn send_own_entity_state(
 }
 
 pub fn to_target(target: PacketTarget, data: PacketPayload) -> OutboundPlayerPacket {
-    OutboundPlayerPacket {
-        target,
-        data,
-        session: PlayerSession(0),
-        epoch: 0,
-    }
+    OutboundPlayerPacket { target, data }
 }
 
 #[derive(Clone, Debug)]

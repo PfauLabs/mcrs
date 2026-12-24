@@ -1,11 +1,11 @@
 use alloc::string::{String, ToString};
 
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as target;
 
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, SessionState};
+use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, RegistryEntry};
 
 use crate::body;
@@ -47,12 +47,7 @@ fn code_of_conduct(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let mut input = body;
-    let text = String::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
-    let dialog = rules_dialog(text);
+    let dialog = rules_dialog(decode_whole(body)?);
     out.edit(target::SHOW_DIALOG, &[], |e| {
         let here = e.here();
         e.insert(&here, &dialog)

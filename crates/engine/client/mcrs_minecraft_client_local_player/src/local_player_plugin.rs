@@ -1,14 +1,15 @@
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_client_connection::{ClientConnection, ClientNetworkSystems};
-use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_engine_entity::{Riding, Rotation, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, AttributeEditPlugin, Attributes};
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::{VarInt, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerInputFlags, ServerboundAcceptTeleportation, ServerboundClientTickEnd,
@@ -23,11 +24,9 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{
     LastSentInput, LastSentMovement, LocalMotion, LocalPlayerTick, LookOverride, MovePacket,
     MovementInput, PlayerLoad, PositionOverride, PreviousPosition, Sprint,
-    capture_previous_position, write_motion_inputs,
+    capture_previous_position, teleport_local_player, write_motion_inputs,
 };
-use mcrs_minecraft_client_session::{
-    ClientPhysicsTables, LocalPlayer, PendingTeleports, PlayerViewPlugin, ServerTeleport,
-};
+use mcrs_minecraft_client_session::{ClientPhysicsTables, LocalPlayer, PlayerViewPlugin};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 
@@ -46,6 +45,7 @@ impl Plugin for LocalPlayerPlugin {
             .add_observer(attribute_packets::renew_attributes)
             .add_observer(attribute_packets::reset_sprint)
             .add_observer(attribute_packets::on_update_attributes)
+            .add_observer(on_player_position)
             .add_observer(player_loading::start_load)
             .add_observer(player_loading::on_game_event)
             .add_systems(
@@ -70,46 +70,12 @@ impl Plugin for LocalPlayerPlugin {
                         .in_set(LocalPlayerTick),
                     send_movement.after(LocalPlayerTick),
                 ),
-            )
-            .add_systems(
-                Update,
-                accept_teleports
-                    .after(ClientNetworkSystems::Receive)
-                    .before(ClientNetworkSystems::Flush),
             );
     }
 }
 
-fn apply_server_teleport(
-    state: &mut PlayerState,
-    transform: &mut PhysicsTransform,
-    velocity: &mut Velocity,
-    teleport: &ServerTeleport,
-) {
-    let mut rotation =
-        OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch());
-    let packet = Teleport {
-        position: teleport.position,
-        velocity: teleport.velocity,
-        yaw: teleport.look.yaw,
-        pitch: teleport.look.pitch,
-        relative: Relative::from_bits_truncate(teleport.flags.bits()),
-    };
-    apply_teleport(&mut state.body, &mut rotation, &packet);
-    transform.translation = state.body.position;
-    transform.rotation = Rotation::new(rotation.yaw, rotation.pitch);
-    velocity.0 = state.body.velocity;
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "`apply_server_teleport` has already marked the motion and the transform changed, so a comparison saves nothing"
-    )
-)]
-fn accept_teleports(
-    mut commands: Commands,
+fn on_player_position(
+    event: On<Received<ClientboundPlayerPosition>>,
     player: Single<
         (
             &mut PhysicsTransform,
@@ -117,41 +83,57 @@ fn accept_teleports(
             &mut LastSentMovement,
             &mut LocalMotion,
             &mut PreviousPosition,
+            Has<Riding>,
         ),
         With<LocalPlayer>,
     >,
-    connection: Option<Single<(&mut ClientConnection, &mut PendingTeleports)>>,
+    mut connections: Query<&mut ClientConnection>,
     look: Option<Res<LookOverride>>,
     position: Option<Res<PositionOverride>>,
+    mut commands: Commands,
 ) {
-    let Some(connection) = connection else { return };
-    let (mut connection, mut pending) = connection.into_inner();
-    if pending.0.is_empty() {
+    let Some(packet) = event.packet() else {
         return;
-    }
-    let (mut transform, mut velocity, mut last_sent, mut motion, mut previous) =
+    };
+    let (mut transform, velocity, mut last_sent, mut motion, mut previous, rides) =
         player.into_inner();
-    let mut position = position.map(|position| position.0);
-    for teleport in pending.0.drain(..) {
-        apply_server_teleport(&mut motion.0, &mut transform, &mut velocity, &teleport);
-        if teleport.flags.is_empty() {
-            if let Some(position) = position.take() {
-                motion.0.body.position = position;
-                transform.translation = position;
+    if !rides {
+        teleport_local_player(
+            &teleport_of(&packet),
+            motion.reborrow(),
+            transform.reborrow(),
+            velocity,
+        );
+        if packet.flags.is_empty() {
+            if let Some(position) = position {
+                motion.0.body.position = position.0;
+                transform.translation = position.0;
                 commands.remove_resource::<PositionOverride>();
             }
-            if let Some(look) = look.as_deref() {
+            if let Some(look) = look {
                 transform.rotation = Rotation::new(look.yaw, look.pitch);
             }
         }
+        previous.set_if_neq(PreviousPosition::new(transform.translation));
+    }
+    if let Ok(mut connection) = connections.get_mut(event.entity) {
         connection.write_packet(&ServerboundAcceptTeleportation {
-            teleport_id: VarInt(teleport.teleport_id),
+            teleport_id: packet.teleport_id,
             position: transform.translation.into(),
             look: transform.rotation.into(),
         });
-        last_sent.place(transform.translation, transform.rotation);
     }
-    previous.set_if_neq(PreviousPosition::new(transform.translation));
+    last_sent.place(transform.translation, transform.rotation);
+}
+
+fn teleport_of(packet: &ClientboundPlayerPosition) -> Teleport {
+    Teleport {
+        position: packet.position,
+        velocity: packet.velocity,
+        yaw: packet.look.yaw,
+        pitch: packet.look.pitch,
+        relative: packet.flags,
+    }
 }
 
 fn send_movement(
@@ -240,13 +222,11 @@ fn give_sprint_modifier(
 mod tests {
     use super::*;
     use bevy::math::DVec3;
-    use mcrs_minecraft_core::Look;
     use mcrs_minecraft_engine_mob_attributes::{AttributeEditKind, spawn_attributes};
     use mcrs_minecraft_entity_attribute::{
         AttributeInstances, AttributeSnapshot, ReceivedInstance,
     };
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_protocol_clientbound::PositionFlag;
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {
@@ -323,94 +303,5 @@ mod tests {
 
         set_sprint(&mut app, false);
         assert_eq!(speed(&app), Some(base.to_bits()));
-    }
-
-    fn teleport(flags: &[PositionFlag], look: Look, velocity: DVec3) -> ServerTeleport {
-        ServerTeleport {
-            teleport_id: 1,
-            position: DVec3::new(1.0, 2.0, 3.0),
-            velocity,
-            look,
-            flags: flags.iter().copied().collect(),
-        }
-    }
-
-    fn landing(teleport: &ServerTeleport) -> (PhysicsTransform, Velocity) {
-        let mut transform = PhysicsTransform {
-            translation: DVec3::ZERO,
-            rotation: Rotation::new(45.0, 10.0),
-        };
-        let mut state = PlayerState::new(DVec3::new(10.0, 64.0, -5.0));
-        state.body.velocity = DVec3::new(1.0, 0.0, -1.0);
-        let mut velocity = Velocity(DVec3::ZERO);
-        apply_server_teleport(&mut state, &mut transform, &mut velocity, teleport);
-        (transform, velocity)
-    }
-
-    #[test]
-    fn each_relative_flag_adds_to_its_own_component() {
-        let look = Look {
-            yaw: 90.0,
-            pitch: -5.0,
-        };
-        let change = DVec3::new(0.5, 1.0, -0.5);
-        let (transform, velocity) = landing(&teleport(&[], look, change));
-        assert_eq!(transform.translation, DVec3::new(1.0, 2.0, 3.0));
-        assert_eq!(
-            (transform.rotation.yaw(), transform.rotation.pitch()),
-            (90.0, -5.0)
-        );
-        assert_eq!(velocity.0, change);
-
-        let cases = [
-            (PositionFlag::X, DVec3::new(11.0, 2.0, 3.0)),
-            (PositionFlag::Y, DVec3::new(1.0, 66.0, 3.0)),
-            (PositionFlag::Z, DVec3::new(1.0, 2.0, -2.0)),
-        ];
-        for (flag, expected) in cases {
-            let (transform, _) = landing(&teleport(&[flag], look, change));
-            assert_eq!(transform.translation, expected, "{flag:?}");
-        }
-        let (transform, _) = landing(&teleport(&[PositionFlag::YRot], look, change));
-        assert_eq!(
-            (transform.rotation.yaw(), transform.rotation.pitch()),
-            (135.0, -5.0)
-        );
-        let (transform, _) = landing(&teleport(&[PositionFlag::XRot], look, change));
-        assert_eq!(
-            (transform.rotation.yaw(), transform.rotation.pitch()),
-            (90.0, 5.0)
-        );
-        let cases = [
-            (PositionFlag::DeltaX, DVec3::new(1.5, 1.0, -0.5)),
-            (PositionFlag::DeltaY, DVec3::new(0.5, 1.0, -0.5)),
-            (PositionFlag::DeltaZ, DVec3::new(0.5, 1.0, -1.5)),
-        ];
-        for (flag, expected) in cases {
-            let (_, velocity) = landing(&teleport(&[flag], look, change));
-            assert_eq!(velocity.0, expected, "{flag:?}");
-        }
-    }
-
-    #[test]
-    fn rotate_delta_turns_the_velocity_with_the_yaw_change() {
-        let flags = [
-            PositionFlag::YRot,
-            PositionFlag::XRot,
-            PositionFlag::RotateDelta,
-            PositionFlag::DeltaX,
-            PositionFlag::DeltaY,
-            PositionFlag::DeltaZ,
-        ];
-        let look = Look {
-            yaw: 90.0,
-            pitch: 0.0,
-        };
-        let (_, velocity) = landing(&teleport(&flags, look, DVec3::ZERO));
-        assert!(
-            velocity.0.abs_diff_eq(DVec3::new(1.0, 0.0, 1.0), 1e-6),
-            "{:?}",
-            velocity.0
-        );
     }
 }
