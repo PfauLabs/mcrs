@@ -1903,7 +1903,8 @@ medium.
   - The answer never comes: the accept stays held. The next `move_player_*` packet that is not an answer
     causes a resend (TP-CONFIRM-RES-006). The resend has no relative flag, so its accept does not wait.
   - An accept with another id comes first: it replaces the held one, and the up hop adds 1 to `dropped`.
-  - The game state ends first: the up hop forgets the held accept and adds nothing.
+  - The game state ends first: the up hop forgets the held accept and the due answer, and adds nothing.
+    The ids start again after a new configuration (TP-CONFIRM-ID-001).
 - **Answer that is not finite:** the up hop passes the packet as a move when it does not hold the accept.
   For a held accept, a relative value of the answer goes into the accept. The server then does one of
   these:
@@ -1916,12 +1917,7 @@ medium.
   While the up hop holds an accept, the server applies only the rotation of such a move
   (MVC-VAN-005), and the move can cause a resend (TP-CONFIRM-RES-006).
 - **Two accepts and then two answers:** the vanilla client does not send this order. Only the first
-  answer belongs to an accept. The second one goes through as a move. When another position comes in the
-  same client tick, the server disconnects the client (`movement-checks.md`, MVC-VAN-003).
-- **Client with no answer:** the first `move_player_pos_rot` after its accepts is the answer. The number
-  of accepts does not change this limit.
-- **New configuration:** the up hop forgets the held accept and the due answer when the client
-  acknowledges a new configuration. The ids start again after it (TP-CONFIRM-ID-001).
+  answer belongs to an accept. The second one goes through as a move.
 - **Error:** a `move_player_pos_rot` that does not have 33 bytes is a protocol close (`login.md`,
   LOGIN-OTH-005).
 - **Experiment:** in the client capture, the 26.2 client sends `move_player_pos_rot` as the next
@@ -1933,8 +1929,7 @@ medium.
   two accepts with the newest id, the server disconnects the client with the translation key
   `multiplayer.disconnect.invalid_player_movement`.
 - **Experiment, two positions:** the bot sends two `move_player_pos` packets with no
-  `client_tick_end` between them. The 26.2 server applies the second one and keeps the session. The
-  26.3 server disconnects the client in each of the four states (MVC-VAN-003).
+  `client_tick_end` between them. MVC-VAN-003 (`movement-checks.md`) gives the results of both versions.
 - **Experiment, accept of 26.3:** the 26.3 server sets the rotation to the yaw −170 and the pitch
   90, and it applies the probe move. An accept 1000 blocks from the destination gives a new
   `player_position` with the destination, zero velocity and no relative flags. In the confirmation
@@ -1958,7 +1953,6 @@ server sent is thus correct for each server.
 
 Reason for the time: an accept that does not wait needs no answer, and a client can send its answer late
 or never. The `teleport` command keeps the rotation with a relative yaw and pitch, so its accept waits.
-A resend ends the wait for a client that sends no answer.
 
 ### TR776-SB-003: Sign update
 
