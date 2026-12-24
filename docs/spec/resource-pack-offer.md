@@ -20,9 +20,8 @@ of an answer on the join. `login.md`, LOGIN-JOIN-001, states the place of the of
 - **Result**: the state of a pack on the client (RPO-WIRE-004).
 - **Final result**: a result that ends the wait of the server for a pack (RPO-ANS-001).
 - **Pack step**: step 4 of `login.md`, LOGIN-JOIN-001.
-- **Pending pack**: a pushed pack of the pack step with no final result, or an awaited pack.
-- **Awaited pack**: a pack id that a plugin names at the start of the pack step, before it has the
-  pack. The push of the pack ends this state.
+- **Pending pack**: a pushed pack of the pack step with no final result.
+- **Hold**: as `login.md`, LOGIN-JOIN-010, defines it.
 - **Plugin**: code of a user of the library that runs in the server.
 
 ### 0.2 Provenance
@@ -151,7 +150,7 @@ RPO-E1 and RPO-E2.
   the order of their priority, from the lowest to the highest. Packs of one priority go in the order
   of their pack ids. The order in which the plugins run has no effect. The server does not wait for
   an answer between two pushes.
-- **Behavior:** with no push and no awaited pack, the step ends at once.
+- **Behavior:** with no push and no hold, the step ends at once.
 - **Edge cases:** when two packs of the list have the same pack id, the server sends only the one
   with the higher priority. An answer could not tell which of the two it names. With an equal
   priority, the server sends one of the two, and no rule states which.
@@ -166,8 +165,8 @@ step. Kind: semantic. Confidence: high.
 ### RPO-CFG-002: The end of the step
 
 - **Observer:** the client, through the time of `finish_configuration`.
-- **Behavior:** the pack step ends when each pack of the step has a final result. The results can
-  arrive in each order.
+- **Behavior:** the pack step ends when no pack is pending and the connection has no hold. The
+  results can arrive in each order.
 - **Behavior:** the server sends no `finish_configuration` before the end of the step. A player thus
   never enters the world with a pending pack.
 - **Behavior:** a final result ends the wait for its pack, also when it is a refusal or a failure
@@ -189,8 +188,8 @@ semantic. Confidence: medium.
 
 - **Behavior:** an answer whose pack id is not that of a pending pack does not change the step. The
   server does not close the connection. A plugin gets the answer (RPO-SRV-001).
-- **Behavior:** the same applies to an answer that names an awaited pack. The server did not push
-  the pack, so the client cannot know its result. The step continues to wait for the pack.
+- **Behavior:** the same applies to an answer that names a pack before its push. A later push of that
+  pack id is pending until a final result that comes after the push.
 - **Behavior:** this applies in each step of CONFIGURATION. It is an exception to `login.md`,
   LOGIN-JOIN-007, rows 2 and 3.
 
@@ -203,20 +202,19 @@ Kind: deviation (RPO-DEV-002). Confidence: medium.
 - **Observer:** the client, through the time of the push, and a plugin.
 - **Behavior:** a plugin can offer one more pack to one connection at each moment of the pack step.
   The server sends the push at once, after the earlier pushes. The pack is then a pending pack.
-- **Behavior:** an awaited pack keeps the step open until the plugin offers it and the client gives a
-  final result, or until the plugin states that the pack does not come.
+- **Behavior:** a plugin that does not have its pack at the start of the step puts a hold on the
+  connection. It offers the pack and ends the hold in each order in one tick. The step then waits for
+  the final result of the pack.
 - **Behavior:** a plugin can offer a pack while it reads a final result, also with the pack id of
   that result. The step then waits for the new pack.
 - **Behavior:** the step does not end while the plugins still read an event of the step. A plugin
-  that ends its wait there does not end the step for another plugin.
-- **Edge cases:** an offer that does not encode leaves an awaited pack awaited.
-- **Edge cases:** when a plugin states that a pushed pack does not come, nothing changes. Only a
-  final result ends the wait for a pushed pack.
+  that ends its hold there does not end the step for another plugin.
+- **Edge cases:** an offer that does not encode ends no hold. The end of a hold does not end the wait
+  for a pending pack.
 - **Edge cases:** when the server pushes a pack id again before a final result, the first final
   result ends the wait for the two pushes. An answer cannot tell which push it names (RPQ-05).
 - **Edge cases:** an offer to a connection that is not in the pack step and not in PLAY is not sent
   (RPO-SRV-003).
-- **Edge cases:** RPO-CFG-003 applies to an awaited pack. The server has no time limit for it.
 
 Provenance: `design`. Reason: a plugin that reads a database, or that offers a second address after
 `failed_download`, does not have the pack at the start of the step. Kind: semantic. Confidence:
