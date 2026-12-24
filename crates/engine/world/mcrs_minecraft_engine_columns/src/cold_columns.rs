@@ -1,5 +1,4 @@
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::event::{EntityEvent, EventPattern};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Component, Has, Local, On, Query, Res, ResMut, Single};
@@ -72,14 +71,8 @@ pub(crate) fn mark_block_entity<E: EventPattern<Event: EntityEvent>>(
 type SectionMarks = (
     &'static SectionStage,
     Has<TakenFromStore>,
-    Option<&'static SectionEdits>,
+    &'static SectionEdits,
 );
-
-fn unsaved(edits: Option<&SectionEdits>) -> bool {
-    edits == Some(&SectionEdits::Unsaved)
-}
-
-type ColumnMarks = (&'static ColumnSections, Has<ColumnLightFinal>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
@@ -126,7 +119,7 @@ pub(crate) fn report_cold_columns(
 pub(crate) fn write_cold_columns(
     mut coverage: MessageReader<ColumnCoverage>,
     dims: Option<Single<(&ColumnLoading, &ColumnIndex)>>,
-    columns: Query<ColumnMarks>,
+    columns: Query<(&ColumnSections, Has<ColumnLightFinal>)>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
     light_gated: Option<Res<LightGated>>,
@@ -186,7 +179,7 @@ fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) 
         reason = "runs only on a save request, and each snapshot moves into the column store"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 pub(crate) fn save_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<&ColumnSections>,
@@ -197,7 +190,7 @@ pub(crate) fn save_loaded_columns(
     mut marks: Query<(
         &'static SectionStage,
         Has<TakenFromStore>,
-        Option<&'static mut SectionEdits>,
+        &'static mut SectionEdits,
     )>,
     mut commands: Commands,
     request: Res<SaveRequest>,
@@ -218,11 +211,8 @@ pub(crate) fn save_loaded_columns(
                 .as_deref()
                 .map(|scheduled| scheduled.copy_column(column, rows, now));
             let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
-            let dirty = dirty_sections(column_sections, |section| {
-                unsaved(marks.get(section).ok().and_then(|(_, _, edits)| edits))
-            });
             let unchanged = match *request {
-                SaveRequest::Dirty => dirty.is_empty(),
+                SaveRequest::Dirty => !has_unsaved(column_sections, &marks.as_readonly()),
                 SaveRequest::All => {
                     origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
                 }
@@ -237,8 +227,10 @@ pub(crate) fn save_loaded_columns(
                 scheduled.note_recorded(column, &copied.ticks);
             }
             store.put(column, restamp(stored, copied, now));
-            for section in dirty {
-                if let Ok((_, _, Some(mut edits))) = marks.get_mut(section) {
+            for lookup in column_sections.iter() {
+                if let SectionLookup::Loaded(section) = lookup
+                    && let Ok((_, _, mut edits)) = marks.get_mut(section)
+                {
                     edits.set_if_neq(SectionEdits::Saved);
                 }
             }
@@ -247,14 +239,11 @@ pub(crate) fn save_loaded_columns(
     commands.remove_resource::<SaveRequest>();
 }
 
-fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> Vec<Entity> {
-    column
-        .iter()
-        .filter_map(|lookup| match lookup {
-            SectionLookup::Loaded(section) if unsaved(section) => Some(section),
-            _ => None,
-        })
-        .collect()
+fn has_unsaved(column: &ColumnSections, marks: &Query<SectionMarks>) -> bool {
+    column.iter().any(|lookup| {
+        matches!(lookup, SectionLookup::Loaded(section)
+            if marks.get(section).is_ok_and(|(_, _, edits)| *edits == SectionEdits::Unsaved))
+    })
 }
 
 fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin> {
@@ -271,7 +260,7 @@ fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin
         }
         any_taken |= taken;
         all_taken &= taken;
-        any_changed |= unsaved(edits);
+        any_changed |= *edits == SectionEdits::Unsaved;
     }
     Some(if all_taken && !any_changed {
         Origin::Unchanged
@@ -307,23 +296,18 @@ mod tests {
     use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
     #[derive(Resource, Default)]
-    struct Dirty(Vec<Entity>);
+    struct Dirty(bool);
 
     fn collect_dirty(
         columns: Query<&ColumnSections>,
         marks: Query<SectionMarks>,
         mut out: ResMut<Dirty>,
     ) {
-        out.0.clear();
-        for column in &columns {
-            out.0 = dirty_sections(column, |section| {
-                marks.get(section).is_ok_and(|(_, _, edits)| unsaved(edits))
-            });
-        }
+        out.0 = columns.iter().any(|column| has_unsaved(column, &marks));
     }
 
     #[test]
-    fn only_a_changed_section_is_dirty() {
+    fn only_a_changed_section_makes_its_column_dirty() {
         let mut app = App::new();
         app.init_resource::<Dirty>();
         app.add_systems(bevy_app::Update, collect_dirty);
@@ -335,13 +319,13 @@ mod tests {
         column.set_loaded(0, section);
         app.world_mut().spawn(column);
         app.update();
-        assert!(app.world().resource::<Dirty>().0.is_empty());
+        assert!(!app.world().resource::<Dirty>().0);
 
         app.world_mut()
             .entity_mut(section)
             .insert(SectionEdits::Unsaved);
         app.update();
-        assert_eq!(app.world().resource::<Dirty>().0, [section]);
+        assert!(app.world().resource::<Dirty>().0);
     }
 
     #[test]
@@ -410,6 +394,7 @@ mod tests {
                 .world_mut()
                 .spawn((
                     SectionStage::Loaded,
+                    SectionEdits::Saved,
                     section_pos,
                     InDimension(dim),
                     BiomePalette::default(),

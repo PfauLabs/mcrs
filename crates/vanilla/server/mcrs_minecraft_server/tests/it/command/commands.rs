@@ -54,6 +54,7 @@ use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection::drain_queue;
 use crate::support::{chats, player_display_name};
+use crate::world::world_server::place_block_entity;
 use mcrs_minecraft_engine_bridge::{
     BridgeFrames, OutboundFlush, OutboundQueue, PendingConnections, QueuedPacket,
     SessionConnection, bridge_outbound,
@@ -236,23 +237,6 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
         ColumnPos::new(column_x, column_z),
         ColumnSlot { entity: column },
     );
-}
-
-fn place_block_entity(server: &mut PlayServer, entry: GeneratedBlockEntity) {
-    use mcrs_minecraft_engine_dimension::InDimension;
-    use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
-    use mcrs_voxel::SectionPos;
-    let pos = entry.position();
-    let world = server.world();
-    let (dimension, index) = world
-        .query::<(Entity, &SectionIndex)>()
-        .single(world)
-        .unwrap();
-    let section = index
-        .get(SectionPos::from(pos))
-        .unwrap_or_else(|| panic!("the section of {pos:?} is loaded"));
-    spawn_block_entities(world.commands(), InDimension(dimension), section, [entry]);
-    world.flush();
 }
 
 pub(crate) fn sent_tree(packets: &[PacketPayload]) -> ClientboundCommands<'_> {
@@ -912,7 +896,7 @@ fn predicates_see_the_rain(server: &mut PlayServer, op: Entity) {
 
 fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
     place_block_entity(
-        server,
+        server.world(),
         GeneratedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),
@@ -920,7 +904,7 @@ fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
         ),
     );
     place_block_entity(
-        server,
+        server.world(),
         GeneratedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
             x: 9,
             y: 63,
@@ -1910,7 +1894,7 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
     let (op, _) = server.join(OPERATOR, "Op");
     load_stone_column(&mut server);
     place_block_entity(
-        &mut server,
+        server.world(),
         GeneratedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),

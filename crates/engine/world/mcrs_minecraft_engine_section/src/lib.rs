@@ -13,7 +13,6 @@ mod view;
 
 pub use block_entity::BlockEntities;
 pub use block_entity::BlockEntity;
-pub use block_entity::BlockEntityPos;
 pub use block_entity::InSection;
 pub use block_entity::SectionBlockEntities;
 pub use block_entity::spawn_block_entities;

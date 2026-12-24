@@ -490,7 +490,9 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn take_read(&mut self, column: ColumnPos) -> Option<ColumnRead> {
-        self.reads.remove(&column)
+        let read = self.reads.remove(&column)?;
+        self.check_written(column);
+        Some(read)
     }
 
     pub(crate) fn push_fetched(

@@ -7,7 +7,7 @@ use mcrs_engine_store::{ChunkVersion, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_engine_bus::WallClock;
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
-use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
     Ticking, spawn_block_entities,
@@ -108,7 +108,6 @@ pub(crate) fn land_stored_columns(
         let Some(read) = store.take_read(column) else {
             continue;
         };
-        store.check_written(column);
         let (kept, landed) = if !production.reads_store(column) {
             (None, Some(chunk.chunk))
         } else if read.sections.is_empty() {
@@ -155,7 +154,7 @@ fn next_read(
         give_up_column(store, production, column, stages, NoColumn::Refused);
     }
     while let Some(GenerationAnswer { column, outcome }) = store.next_generated() {
-        match outcome {
+        let reason = match outcome {
             GenerationOutcome::Generated(chunk) => {
                 let chunk = VersionedChunk {
                     version: ChunkVersion::default(),
@@ -163,13 +162,10 @@ fn next_read(
                 };
                 return Some((column, chunk));
             }
-            GenerationOutcome::Abandoned => {
-                give_up_column(store, production, column, stages, NoColumn::Abandoned);
-            }
-            GenerationOutcome::Failed => {
-                give_up_column(store, production, column, stages, NoColumn::Refused);
-            }
-        }
+            GenerationOutcome::Abandoned => NoColumn::Abandoned,
+            GenerationOutcome::Failed => NoColumn::Refused,
+        };
+        give_up_column(store, production, column, stages, reason);
     }
     None
 }
@@ -199,7 +195,6 @@ pub(crate) fn retry_unreadable_columns(
         let needed = sections > 0 || production.is_viewed(column);
         if !needed {
             store.take_read(column);
-            store.check_written(column);
             production.stop_fetching(column);
         }
         needed
@@ -236,7 +231,6 @@ fn give_up_column(
         }
         held
     });
-    store.check_written(column);
     if reason == NoColumn::Refused {
         store.refuse(column, read.sections);
     }
@@ -291,7 +285,6 @@ fn land_column(
     } = stored;
     let mut contents: Vec<Option<StoredSection>> = sections.into_iter().map(Some).collect();
     let mut landed_rows: Vec<i32> = Vec::new();
-    let dim = InDimension(landing.dim);
     for &section in landing.sections {
         if stages.get(section) != Some(SectionStage::Fetching) {
             continue;
@@ -320,7 +313,7 @@ fn land_column(
         }
         let held =
             block_entities.extract_if(.., |entry| entry.position().y >> SectionPos::BITS == pos.y);
-        spawn_block_entities(commands.reborrow(), dim, section, held);
+        spawn_block_entities(commands.reborrow(), section, held);
         let mut entity = commands.entity(section);
         entity.try_insert((content.biomes, SectionEdits::Saved));
         if landing.from == ReadFrom::Store {
@@ -377,6 +370,7 @@ fn land_column(
 pub(crate) mod tests {
     use super::*;
     use mcrs_minecraft_chunk::VoxelPalette;
+    use mcrs_minecraft_engine_dimension::InDimension;
 
     use mcrs_minecraft_resource::ResourceLocationBuf;
 
