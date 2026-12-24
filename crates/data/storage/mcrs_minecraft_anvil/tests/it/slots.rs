@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use crate::fixture::{
-    Fixture, NONE, TestRegistry, ZLIB, chunk_nbt, chunk_parser, read_one, single_slot,
+    Fixture, NONE, TestRegistry, ZLIB, chunk_nbt, chunk_parser, read_one, read_region_record,
+    single_slot,
 };
 use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_region_file::{RegionErrorKind, RegionFile};
@@ -14,13 +15,13 @@ fn an_empty_slot_reads_as_absent() {
     let region = RegionFile::open(&path).unwrap();
     assert_eq!(region.present().count(), 1);
     assert!(
-        region
-            .read_record(
-                ColumnPos::new(1, 0),
-                chunk_parser(ColumnPos::new(1, 0), &TestRegistry::default())
-            )
-            .unwrap()
-            .is_none()
+        read_region_record(
+            &region,
+            ColumnPos::new(1, 0),
+            chunk_parser(ColumnPos::new(1, 0), &TestRegistry::default())
+        )
+        .unwrap()
+        .is_none()
     );
 }
 
@@ -28,13 +29,12 @@ fn an_empty_slot_reads_as_absent() {
 fn a_chunk_outside_the_region_is_a_loud_error() {
     let fixture = Fixture::new("wrong_region");
     let path = fixture.region(0, 0, &single_slot(ZLIB, &chunk_nbt(0, 0, Vec::new())));
-    let err = RegionFile::open(&path)
-        .unwrap()
-        .read_record(
-            ColumnPos::new(32, 0),
-            chunk_parser(ColumnPos::new(32, 0), &TestRegistry::default()),
-        )
-        .unwrap_err();
+    let err = read_region_record(
+        &RegionFile::open(&path).unwrap(),
+        ColumnPos::new(32, 0),
+        chunk_parser(ColumnPos::new(32, 0), &TestRegistry::default()),
+    )
+    .unwrap_err();
     assert!(
         matches!(err.kind, RegionErrorKind::WrongRegion { .. }),
         "{err}"
@@ -81,13 +81,12 @@ fn a_sector_past_the_end_of_the_file_is_an_error() {
     let mut bytes = std::fs::read(&path).unwrap();
     bytes[..4].copy_from_slice(&(900i32 << 8 | 1).to_be_bytes());
     std::fs::write(&path, bytes).unwrap();
-    let err = RegionFile::open(&path)
-        .unwrap()
-        .read_record(
-            ColumnPos::new(0, 0),
-            chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
-        )
-        .unwrap_err();
+    let err = read_region_record(
+        &RegionFile::open(&path).unwrap(),
+        ColumnPos::new(0, 0),
+        chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
+    )
+    .unwrap_err();
     assert!(
         matches!(
             err.kind,
@@ -110,12 +109,12 @@ fn a_record_of_no_sectors_is_a_damaged_slot() {
             .damaged_slots()
             .any(|(pos, _)| pos == ColumnPos::new(0, 0))
     );
-    let err = region
-        .read_record(
-            ColumnPos::new(0, 0),
-            chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
-        )
-        .unwrap_err();
+    let err = read_region_record(
+        &region,
+        ColumnPos::new(0, 0),
+        chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
+    )
+    .unwrap_err();
     assert!(
         matches!(err.kind, RegionErrorKind::NoSectors { .. }),
         "{err}"

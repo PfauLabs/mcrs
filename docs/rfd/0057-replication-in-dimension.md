@@ -1,7 +1,7 @@
 # RFD 57: Entity replication inside the dimension world
 
 - Authors: andreypfau
-- State: discussion
+- State: published
 - Labels: engine, network, replication
 
 This RFD moves entity replication from the host into the dimension world. Replication is the
@@ -100,11 +100,19 @@ write the rule checks each rule that the step names against the game, with the t
   the same id.
 - **IEN-NET-004.** The pickup of an item comes before its removal.
 
-These statements about the game are not rules yet and are not checked: all players of the
-server are in the tab list; a client drops a player subject whose profile entry did not arrive
-first; the period of the latency update; the update interval of a player subject; join and leave
-messages go to all players; the order of the profile removal and the entity removal at a leave;
-an entity that changes dimension gets a new id.
+- **PLIST-SCP-001, PLIST-JOIN-001, PLIST-JOIN-002, PLIST-JOIN-004.** All listed players of the
+  server are in the tab list of every client. The profile entry comes before the spawn, and a client
+  drops a player subject whose profile entry did not arrive first.
+- **PLIST-LAT-001.** The latency update has a period of 600 to 601 ticks, for all players at once.
+- **PLIST-JOIN-001, PLIST-DEP-001.** Join and leave messages go to all players.
+- **PLIST-DEP-002.** At a leave, the entity removal and the profile removal can come in either
+  order. When the same UUID joins again, both removals come before the new entry and the new spawn.
+- **PLIST-UNL-001 to PLIST-UNL-007.** An extension of mcrs, not a fact about the game. A plugin
+  can mark a player as unlisted. Only its own client then lists it. A viewer gets the profile of
+  the player immediately before each spawn of the player.
+
+These statements about the game are not rules yet and are not checked: the update interval of a
+player subject; an entity that changes dimension gets a new id.
 The step that depends on each one gets a rule first.
 
 ## Proposal
@@ -127,7 +135,8 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 | `Viewers` | a subject | materialized derived state of positions, view distances, held columns and visibility | the pairing system | a sorted small vector of viewer entities; the encode system reads the session and the epoch from the viewer |
 | last-sent state | a subject | authoritative: what the clients of its viewers hold, the position base included | the encode system | one value for each subject, shared by all its viewers, as the game does |
 | entity data entries | a subject | derived state, written by the crate that knows the type | vanilla or engine systems of that type | the wire-ready entries; the encode system compares them with the last-sent entries |
-| `HiddenPlayer` | a player | authoritative | a plugin | exists today; the publisher derives the removal of a corpse from `Dying` |
+| `Hidden<R>`, `HiddenBody<R>`, `Unlisted<R>` | a player | authoritative | the plugin with the type `R` | exist today; the publisher derives the removal of a corpse from `Dying` |
+| `HiddenBy` | a player | materialized derived state of the three components above | the hooks of these components | exists today; the engine reads it, because it cannot name the type `R`; the host gets each change of the listing through `DimOutput` |
 | placement epoch | a player | authoritative copy of a host fact, set once per arrival | the arrival of the player through `DimInput` | the epoch of the placement of the session in this world |
 | `HeldColumns` | a player | authoritative: what the client holds | the system that sends columns | a set of column positions |
 | view distance | a player | authoritative | the serverbound client settings | `PlayerViewDistance`, which exists |
@@ -205,7 +214,8 @@ data.
 
 - **Encode once.** The update of a subject is encoded once and goes to all its viewers. The
   spawn bundle of a subject is encoded once in a tick, from the position base, and goes to all
-  its new viewers.
+  its new viewers. The bundle of an unlisted player starts with its profile-only entry
+  (PLIST-UNL-003).
 - **Temporal facts.** Swings, hurt, death, pickup and entity events are messages in the
   dimension world. The encode system reads them and sends each to the viewers of its subject. A
   hurt (DMG-NET-001) and a swing also go to the own player where the specification says so. A
@@ -345,18 +355,31 @@ reports the facts that only it knows through events in `DimOutput`. Each event h
 | a player entered the world | login, dimension change |
 | a player left the world | disconnect, dimension change |
 | a player changed its game mode | — |
+| a player became listed or unlisted | — |
 
 The host sends a join message only for a login, and a leave message only for a disconnect. A
 dimension change changes no entry of the tab list. A respawn in the same world is no event: no
 entity leaves the world, and the visibility trigger of the pairing system covers it. The host applies game mode
 changes to the tab list and sends them to all connections.
 
-A client is believed to drop a player subject whose profile entry did not arrive first. No rule
-states this yet. The author proposes this order on one connection: the host writes the entry of
-a new player to every connection at the login, before it forwards the first `DimOutput` that
-holds the spawn of that player. A new connection gets the full list at its login, before its
-first `DimOutput`. At a disconnect, the order of the profile removal and the entity removal waits
-for its rule. A connection is one ordered stream, so the host controls both orders.
+A client drops a player subject whose profile entry did not arrive first (PLIST-JOIN-004). On one
+connection, the host writes the entry of a new player to every connection at the login, before it
+forwards the first `DimOutput` that holds the spawn of that player (PLIST-JOIN-001). A new
+connection gets the full list at its login, before its first `DimOutput` (PLIST-JOIN-002). At a
+disconnect, the host sends the profile removal at once and does not wait for the entity removal
+(PLIST-DEP-002). A connection sends the packets of the list before the entity packets that wait,
+so an entry never arrives after its spawn.
+
+An unlisted player has two senders, because the host does not know who sees whom:
+
+- The host sends its full entry to its own client only. It sends the change of the mark and the
+  removal at the departure to the others (PLIST-UNL-002, PLIST-UNL-004, PLIST-UNL-005).
+- The sender of the entity packets sends the profile-only entry, in the same lane as the spawn
+  and immediately before it (PLIST-UNL-003). It sends no other packet of the list.
+
+The two senders need no common order. The profile-only entry changes nothing in a client that
+has the entry, and only the host removes an entry (PLIST-UNL-006). The event of a login carries
+the mark, so the host sends no entry of a player that is unlisted from its first tick.
 
 ### Held columns are a player component
 
@@ -497,11 +520,13 @@ records each difference from the list in the pull request.
    join and leave messages to all players. The events of `DimOutput`, with their causes, feed it.
    The host builds the list packets with the functions of `mcrs_minecraft_replication_codec`.
    Deletes the policy of `PlayerList` and its use in `EntityCodec`: the roster, the profile entry
-   before a spawn, the latency map and its feed through `MuxerLink`, the join and leave messages,
-   the nearest-80 policy, the linger, the period of 1200 ticks and the player count in the header.
-   Behaviour: the tab list matches the game. Rules: new rules for the scope of the list, the
-   profile entry before a spawn, the latency period, and the causes and order of join and leave,
-   written first.
+   before the spawn of a listed player, the latency map and its feed through `MuxerLink`, the
+   join and leave messages, the nearest-80 policy, the linger, the period of 1200 ticks and the
+   player count in the header.
+   `EntityCodec` keeps the profile-only entry before each spawn of an unlisted player. It keeps
+   no record of the entries of a client.
+   Behaviour: the tab list matches the game when no player is unlisted. Rules:
+   `docs/spec/player-list.md`, PLIST-SCP-001 to PLIST-UNL-007.
 3. **All entities in the dimension world.** Mobs, items, falling blocks and players move
    together, so one connection never has entity bytes in two lanes. Add `Viewers`, the last-sent
    component, the entity data entries, the placement epoch, the index, the leave queue, the
@@ -749,7 +774,7 @@ against the code. All 13 hold and are changed in the text:
    `EntityIdCounter` replaces `CellEntityIds`.
 10. The ranges start at 2 today. The counter covers `[2, 2^31)` and wraps to 2.
 11. `player_network_id` truncates. The session counter now checks the width.
-12. A respawn in the same world toggles `HiddenPlayer` and moves no entity. The cause "respawn"
+12. A respawn in the same world toggles the visibility and moves no entity. The cause "respawn"
     is gone from the events.
 13. `Viewers` now holds only viewer entities. The encode system reads the session and the epoch
     from the viewer.

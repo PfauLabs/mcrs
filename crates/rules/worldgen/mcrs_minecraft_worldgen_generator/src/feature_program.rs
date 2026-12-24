@@ -513,7 +513,7 @@ fn compile_structures(
                             .map_err(|error| error.within(&structure.id))?,
                     )))
                 }
-                StructureKind::Jigsaw { .. } => None,
+                StructureKind::Jigsaw { .. } | StructureKind::Unplaced => None,
             })
         })
         .collect()

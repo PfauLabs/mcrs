@@ -2,11 +2,11 @@ use crate::host_app::{self, PlayServer};
 use crate::mock_connection;
 
 use bevy_math::{DVec3, Vec2};
-use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
+use mcrs_minecraft_engine_bridge::{HostAnchorRef, OutboundQueue, SessionBundle, dispatch_encode};
 use mcrs_minecraft_engine_bus::to;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -34,6 +34,15 @@ fn own_properties(
         None,
     );
     snapshot.insert_profile(profile);
+    let dim = server.dim;
+    let world = server.app.world_mut();
+    let anchor = world
+        .spawn((
+            profile.clone(),
+            SessionBundle::placed(session, SessionPlacement::new(Place::Joining(dim))),
+        ))
+        .id();
+    world.spawn(HostAnchorRef(anchor));
     server.submit_to(
         server.dim,
         ToDim::Spawn(InboundPlayerSpawn {

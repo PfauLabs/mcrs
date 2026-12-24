@@ -1,53 +1,59 @@
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use bytes::Bytes;
 use glam::DVec3;
 use mcrs_engine_tile_delta::{
-    EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileDelta, ViewerBytes, ViewerId,
+    EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileDelta, ViewerId,
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
-use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{Packet, Result, VarInt};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
-use mcrs_minecraft_replication::{
-    Listing, PlayerData, PlayerEntries, PlayerSpawn, Pose, ReplicationData,
+use mcrs_minecraft_protocol::{Packet, VarInt, record_packets};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_replication_codec::{EntityCodec, LIST_INTERVAL_TICKS, LISTED_CAP};
+use mcrs_minecraft_replication::{
+    PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose, ReplicationData,
+};
+use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_wire::Decode;
 use uuid::Uuid;
 
+const VIEWER: ViewerId = ViewerId(1);
+const SUBJECT: EntityId = EntityId(2);
+
 #[derive(Debug, PartialEq, Eq)]
-struct InfoEvent {
-    uuid: Uuid,
-    added: bool,
-    listed: Option<bool>,
+enum Sent {
+    Profile { uuid: Uuid, username: String },
+    Added(Uuid),
+    Other,
 }
 
-pub(crate) fn spawn_event(raw: u64, username: &str, x: f64) -> SubjectEvent<ReplicationData> {
-    spawn_listed_as(raw, username, x, Listing::Listed)
+fn profile(username: &str) -> PlayerProfile {
+    PlayerProfile {
+        username: username.to_owned(),
+        properties: Vec::new(),
+    }
 }
 
-fn spawn_listed_as(
+fn uuid(raw: u64) -> Uuid {
+    Uuid::from_u128(u128::from(raw))
+}
+
+pub(crate) fn spawn(
     raw: u64,
-    username: &str,
-    x: f64,
-    listing: Listing,
+    spawn_profile: Option<PlayerProfile>,
 ) -> SubjectEvent<ReplicationData> {
     SubjectEvent {
         subject: EntityId(raw),
         event: EntityEvent::Spawn(
             PlayerData::Spawn(PlayerSpawn {
                 viewer: ViewerId(raw),
-                uuid: Uuid::from_u128(u128::from(raw)),
-                username: username.to_owned(),
-                properties: Vec::new(),
+                uuid: uuid(raw),
                 pose: Pose {
-                    position: DVec3::new(x, 64.0, 0.5),
+                    position: DVec3::new(raw as f64, 64.0, 0.5),
                     look: Look::default(),
                 },
-                game_mode: GameMode::Survival,
-                listing,
+                spawn_profile,
                 attributes: Vec::new(),
                 entries: PlayerEntries::default(),
             })
@@ -56,292 +62,151 @@ fn spawn_listed_as(
     }
 }
 
-fn data_event(raw: u64, data: PlayerData) -> SubjectEvent<ReplicationData> {
+fn change(spawn_profile: Option<PlayerProfile>) -> SubjectEvent<ReplicationData> {
     SubjectEvent {
-        subject: EntityId(raw),
-        event: EntityEvent::Data(data.into()),
+        subject: SUBJECT,
+        event: EntityEvent::Data(PlayerData::SpawnProfile(spawn_profile).into()),
     }
 }
 
-pub(crate) fn apply_events(
-    codec: &mut EntityCodec,
+struct Edge {
+    codec: EntityCodec,
     tick: u64,
-    events: Vec<SubjectEvent<ReplicationData>>,
-) {
-    codec.apply(
-        tick,
-        &TileDelta {
-            tile: TileKey::new(0, 0, 0),
-            events,
-        },
-    );
 }
 
-fn finish_range(
-    codec: &mut EntityCodec,
-    start_tick: u64,
-    count: u64,
-) -> BTreeMap<ViewerId, Vec<Bytes>> {
-    let mut all: BTreeMap<ViewerId, Vec<Bytes>> = BTreeMap::new();
-    for tick in start_tick..start_tick + count {
+impl Edge {
+    fn start(events: Vec<SubjectEvent<ReplicationData>>) -> Self {
+        let mut edge = Self {
+            codec: EntityCodec::default(),
+            tick: 0,
+        };
+        edge.apply(events);
+        edge
+    }
+
+    fn apply(&mut self, events: Vec<SubjectEvent<ReplicationData>>) -> BTreeSet<ViewerId> {
+        self.codec.apply(
+            self.tick,
+            &TileDelta {
+                tile: TileKey::new(0, 0, 0),
+                events,
+            },
+        );
         let mut finished = Vec::new();
-        codec.finish_tick(tick, &mut finished);
-        for ViewerBytes { viewer, chunks } in finished {
-            all.entry(viewer).or_default().extend(chunks);
-        }
+        self.codec.finish_tick(self.tick, &mut finished);
+        self.tick += 1;
+        finished
+            .into_iter()
+            .filter(|sent| !sent.chunks.is_empty())
+            .map(|sent| sent.viewer)
+            .collect()
     }
-    all
-}
 
-fn info_events(chunks: &[Bytes]) -> Result<Vec<InfoEvent>> {
-    let mut out = Vec::new();
-    for chunk in chunks {
-        let mut slice = chunk.get(4..).unwrap_or_default();
-        if VarInt::decode(&mut slice)?.0 != ClientboundPlayerInfoUpdate::ID {
-            continue;
-        }
-        let update = ClientboundPlayerInfoUpdate::decode(&mut slice)?;
-        for entry in update.entries.iter() {
-            out.push(InfoEvent {
-                uuid: entry.player_uuid,
-                added: update.actions.add_player(),
-                listed: update.actions.update_listed().then_some(entry.listed),
-            });
-        }
-    }
-    Ok(out)
-}
-
-fn viewer_info(sent: &BTreeMap<ViewerId, Vec<Bytes>>, raw: u64) -> Result<Vec<InfoEvent>> {
-    info_events(sent.get(&ViewerId(raw)).map_or(&[], Vec::as_slice))
-}
-
-#[test]
-fn unlist_and_relist_update_other_viewers_and_keep_own_entry_listed() {
-    let mut codec = EntityCodec::default();
-    let u1 = Uuid::from_u128(1);
-    let u2 = Uuid::from_u128(2);
-    apply_events(
-        &mut codec,
-        0,
-        vec![spawn_event(1, "Alice", 0.0), spawn_event(2, "Bob", 1.0)],
-    );
-    let joined = finish_range(&mut codec, 0, 1);
-    assert_eq!(
-        viewer_info(&joined, 1).unwrap(),
-        vec![
-            InfoEvent {
-                uuid: u2,
-                added: true,
-                listed: None,
-            },
-            InfoEvent {
-                uuid: u2,
-                added: false,
-                listed: Some(true),
-            },
-        ]
-    );
-    assert_eq!(
-        viewer_info(&joined, 2).unwrap(),
-        vec![
-            InfoEvent {
-                uuid: u1,
-                added: true,
-                listed: None,
-            },
-            InfoEvent {
-                uuid: u1,
-                added: false,
-                listed: Some(true),
-            },
-        ]
-    );
-
-    apply_events(
-        &mut codec,
-        1,
-        vec![data_event(2, PlayerData::Listing(Listing::Unlisted))],
-    );
-    let unlisted = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS);
-    assert_eq!(
-        viewer_info(&unlisted, 1).unwrap(),
-        vec![InfoEvent {
-            uuid: u2,
-            added: false,
-            listed: Some(false),
-        }]
-    );
-    assert_eq!(viewer_info(&unlisted, 2).unwrap(), Vec::new());
-
-    let relist_tick = 1 + LIST_INTERVAL_TICKS;
-    apply_events(
-        &mut codec,
-        relist_tick,
-        vec![data_event(2, PlayerData::Listing(Listing::Listed))],
-    );
-    let relisted = finish_range(&mut codec, relist_tick, LIST_INTERVAL_TICKS);
-    assert_eq!(
-        viewer_info(&relisted, 1).unwrap(),
-        vec![InfoEvent {
-            uuid: u2,
-            added: false,
-            listed: Some(true),
-        }]
-    );
-}
-
-#[test]
-fn visible_unlisted_player_sends_profile_unlisted_on_join_and_never_lists() {
-    let mut codec = EntityCodec::default();
-    let u1 = Uuid::from_u128(1);
-    let u2 = Uuid::from_u128(2);
-    apply_events(&mut codec, 0, vec![spawn_event(1, "Alice", 0.0)]);
-    let _ = finish_range(&mut codec, 0, 1);
-
-    apply_events(
-        &mut codec,
-        1,
-        vec![spawn_listed_as(2, "Bob", 1.0, Listing::Unlisted)],
-    );
-    let mut gained = Vec::new();
-    codec.hold(
-        ViewerId(1),
-        Hold::Gain {
-            subject: EntityId(2),
+    fn see_chunks(&mut self) -> Vec<Bytes> {
+        let mut chunks = Vec::new();
+        let gain = Hold::Gain {
+            subject: SUBJECT,
             tier: Tier::NEAREST,
+        };
+        self.codec.hold(VIEWER, gain, &mut chunks);
+        chunks
+    }
+
+    fn see(&mut self) -> Vec<Sent> {
+        sent(&self.see_chunks())
+    }
+
+    fn lose(&mut self) -> Vec<Sent> {
+        let mut chunks = Vec::new();
+        self.codec.hold(
+            VIEWER,
+            Hold::Lose {
+                subjects: &[SUBJECT],
+            },
+            &mut chunks,
+        );
+        sent(&chunks)
+    }
+}
+
+fn sent(chunks: &[Bytes]) -> Vec<Sent> {
+    chunks
+        .iter()
+        .flat_map(|chunk| record_packets(chunk))
+        .map(|packet| {
+            let mut packet = packet.unwrap();
+            let id = VarInt::decode(&mut packet).unwrap().0;
+            assert_ne!(id, ClientboundPlayerInfoRemove::ID);
+            if id == ClientboundAddEntity::ID {
+                return Sent::Added(ClientboundAddEntity::decode(&mut packet).unwrap().uuid);
+            }
+            if id != ClientboundPlayerInfoUpdate::ID {
+                return Sent::Other;
+            }
+            let update = ClientboundPlayerInfoUpdate::decode(&mut packet).unwrap();
+            assert_eq!(update.actions.into_bits(), 0x01, "only \"add player\"");
+            assert_eq!(update.entries.len(), 1);
+            Sent::Profile {
+                uuid: update.entries[0].player_uuid,
+                username: update.entries[0].username.to_string(),
+            }
+        })
+        .collect()
+}
+
+fn with_profile() -> Vec<Sent> {
+    vec![
+        Sent::Other,
+        Sent::Profile {
+            uuid: uuid(2),
+            username: "Bob".to_owned(),
         },
-        &mut gained,
-    );
-    assert_eq!(
-        info_events(&gained).unwrap(),
-        vec![InfoEvent {
-            uuid: u2,
-            added: true,
-            listed: None,
-        }]
-    );
+        Sent::Added(uuid(2)),
+        Sent::Other,
+    ]
+}
 
-    let after = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS + 1);
-    assert_eq!(viewer_info(&after, 1).unwrap(), Vec::new());
-    assert_eq!(
-        viewer_info(&after, 2).unwrap(),
-        vec![
-            InfoEvent {
-                uuid: u1,
-                added: true,
-                listed: None,
-            },
-            InfoEvent {
-                uuid: u1,
-                added: false,
-                listed: Some(true),
-            },
-        ]
-    );
+fn without_profile() -> Vec<Sent> {
+    vec![Sent::Other, Sent::Added(uuid(2)), Sent::Other]
 }
 
 #[test]
-fn an_unlisted_player_that_nobody_sees_sends_nothing_to_other_viewers() {
-    let mut codec = EntityCodec::default();
-    let u1 = Uuid::from_u128(1);
-    apply_events(&mut codec, 0, vec![spawn_event(1, "Alice", 0.0)]);
-    let _ = finish_range(&mut codec, 0, 1);
-
-    apply_events(
-        &mut codec,
-        1,
-        vec![spawn_listed_as(2, "Ghost", 1.0, Listing::Unlisted)],
-    );
-
-    let after = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS + 1);
-    assert!(!after.contains_key(&ViewerId(1)));
-
-    let late_tick = 2 + LIST_INTERVAL_TICKS;
-    apply_events(&mut codec, late_tick, vec![spawn_event(3, "Carol", 2.0)]);
-    let late_after = finish_range(&mut codec, late_tick, 1);
-    assert_eq!(
-        viewer_info(&late_after, 3).unwrap(),
-        vec![
-            InfoEvent {
-                uuid: u1,
-                added: true,
-                listed: None,
-            },
-            InfoEvent {
-                uuid: u1,
-                added: false,
-                listed: Some(true),
-            },
-        ]
-    );
-}
-
-#[test]
-fn hidden_listed_player_stays_in_the_player_list() {
-    let mut codec = EntityCodec::default();
-    let u2 = Uuid::from_u128(2);
-    apply_events(
-        &mut codec,
-        0,
-        vec![spawn_event(1, "Alice", 0.0), spawn_event(2, "Dead", 1.0)],
-    );
-    let _ = finish_range(&mut codec, 0, 1);
-
-    apply_events(
-        &mut codec,
-        1,
-        vec![SubjectEvent {
-            subject: EntityId(2),
-            event: EntityEvent::Hide,
-        }],
-    );
-    let after = finish_range(&mut codec, 1, LIST_INTERVAL_TICKS + 1);
-    assert_eq!(viewer_info(&after, 1).unwrap(), Vec::new());
-
-    let late_tick = 2 + LIST_INTERVAL_TICKS;
-    apply_events(&mut codec, late_tick, vec![spawn_event(3, "Carol", 2.0)]);
-    let late_after = finish_range(&mut codec, late_tick, 1);
-    assert!(viewer_info(&late_after, 3).unwrap().contains(&InfoEvent {
-        uuid: u2,
-        added: false,
-        listed: Some(true),
-    }));
-}
-
-#[test]
-fn unlisted_players_do_not_consume_slots_in_the_listed_cap() {
-    let mut codec = EntityCodec::default();
-    let mut events = vec![spawn_event(1, "Viewer", 0.0)];
-    for raw in [2u64, 3] {
-        events.push(spawn_listed_as(
-            raw,
-            "Ghost",
-            (raw - 1) as f64,
-            Listing::Unlisted,
-        ));
+fn each_spawn_of_an_unlisted_player_has_its_profile_directly_before_it() {
+    let mut edge = Edge::start(vec![spawn(1, None), spawn(2, Some(profile("Bob")))]);
+    for _ in 0..2 {
+        assert_eq!(edge.see(), with_profile(), "PLIST-UNL-003");
+        assert_eq!(edge.lose(), [Sent::Other], "PLIST-UNL-006");
     }
-    let mut expected_listed = Vec::new();
-    for offset in 0..LISTED_CAP {
-        let raw = (4 + offset) as u64;
-        events.push(spawn_event(raw, "Listed", (10 + offset) as f64));
-        if offset + 1 < LISTED_CAP {
-            expected_listed.push(Uuid::from_u128(u128::from(raw)));
-        }
-    }
+}
 
-    apply_events(&mut codec, 0, events);
-    let sent = finish_range(&mut codec, 0, 1);
-    let received = viewer_info(&sent, 1).unwrap();
-    let listed_uuids: Vec<Uuid> = received
-        .iter()
-        .filter_map(|event| (event.listed == Some(true)).then_some(event.uuid))
-        .collect();
-    let added_uuids: Vec<Uuid> = received
-        .iter()
-        .filter_map(|event| event.added.then_some(event.uuid))
-        .collect();
-    assert_eq!(listed_uuids, expected_listed);
-    assert!(!added_uuids.contains(&Uuid::from_u128(2)));
-    assert!(!added_uuids.contains(&Uuid::from_u128(3)));
+#[test]
+fn a_change_of_the_mark_sends_nothing_and_changes_the_next_spawn() {
+    let mut edge = Edge::start(vec![spawn(1, None), spawn(2, None)]);
+    assert_eq!(edge.see(), without_profile());
+
+    assert_eq!(
+        edge.apply(vec![change(Some(profile("Bob")))]),
+        BTreeSet::new()
+    );
+    edge.lose();
+    assert_eq!(edge.see(), with_profile());
+
+    assert_eq!(edge.apply(vec![change(None)]), BTreeSet::new());
+    edge.lose();
+    assert_eq!(edge.see(), without_profile());
+}
+
+#[test]
+fn the_spawn_of_a_player_is_one_chunk_with_its_profile_and_entity() {
+    for profile in [None, Some(profile("Bob"))] {
+        let mut edge = Edge::start(vec![spawn(1, None), spawn(2, profile.clone())]);
+        let chunks = edge.see_chunks();
+        assert_eq!(chunks.len(), 1, "PLIST-UNL-003");
+        let expected = if profile.is_some() {
+            with_profile()
+        } else {
+            without_profile()
+        };
+        assert_eq!(sent(&chunks), expected);
+    }
 }

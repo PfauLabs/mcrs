@@ -1183,9 +1183,7 @@ fn log_axis(start: BlockPos, at: BlockPos) -> Axis {
 #[cfg(test)]
 pub(crate) mod harness {
     use rustc_hash::FxHashMap as HashMap;
-    use std::sync::Arc;
 
-    use fixedbitset::FixedBitSet;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -1205,11 +1203,7 @@ pub(crate) mod harness {
     pub const DIRT: VoxelId = VoxelId(6);
 
     pub fn mask(ids: &[VoxelId]) -> StateMask {
-        let mut bits = FixedBitSet::with_capacity(16);
-        for id in ids {
-            bits.insert(id.0 as usize);
-        }
-        Arc::new(bits)
+        ids.iter().map(|id| id.0 as usize).collect()
     }
 
     pub fn uniform(min: i32, max: i32) -> String {

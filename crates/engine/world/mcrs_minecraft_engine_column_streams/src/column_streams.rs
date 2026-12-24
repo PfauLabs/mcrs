@@ -736,8 +736,8 @@ mod tests {
     use mcrs_minecraft_engine_bus::{GameTime, WallClock};
     use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
     use mcrs_minecraft_engine_columns::{
-        ColumnStorePlugin, GenerationAnswer, GenerationOutcome, PendingColumnHeightmaps,
-        StoredColumnLandSet,
+        ColumnLanding, ColumnStorePlugin, GenerationAnswer, GenerationOutcome,
+        PendingColumnHeightmaps, WantKind,
     };
     use mcrs_minecraft_engine_dimension::Dimension;
     use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot, SectionIndex, SectionStates};
@@ -758,6 +758,11 @@ mod tests {
         app.init_resource::<PendingColumnHeightmaps>();
         app.insert_resource(WallClock { unix_millis: 0 });
         app
+    }
+
+    fn run_tick(app: &mut App) {
+        app.world_mut().run_schedule(ColumnLanding);
+        app.world_mut().run_schedule(FixedUpdate);
     }
 
     fn stream_state(app: &App, dim: Entity, column: ColumnPos) -> Option<Pending> {
@@ -818,11 +823,11 @@ mod tests {
                 .resource_scope(|world, mut production: Mut<ColumnProduction>| {
                     production.want(case.column, world.resource::<ColumnStoreLink>());
                 });
-            app.world_mut().run_schedule(FixedUpdate);
+            run_tick(&mut app);
             app.world_mut()
                 .resource_mut::<ColumnStoreLink>()
                 .receive(vec![StoreOutput::Missing { key: case.column }]);
-            app.world_mut().run_schedule(FixedUpdate);
+            run_tick(&mut app);
             let unproduced = app.world().resource::<Messages<ColumnUnproduced>>();
             assert!(
                 unproduced
@@ -848,7 +853,7 @@ mod tests {
             assert!(app.world().resource::<ColumnProduction>().is_idle());
 
             app.world_mut().write_message(ColumnTicket::Raise(ticket));
-            app.world_mut().run_schedule(FixedUpdate);
+            run_tick(&mut app);
             schedule.run(app.world_mut());
 
             assert_eq!(
@@ -923,7 +928,7 @@ mod tests {
                 raise_wanted_columns.run_if(columns_queued),
             )
                 .chain()
-                .after(StoredColumnLandSet)
+                .after(TickSet::DomainInput)
                 .before(ColumnProductionSet),
         );
         let mut sent = Vec::new();
@@ -932,7 +937,7 @@ mod tests {
         let mut delivered = Vec::new();
         let mut unproduced = 0;
         for _ in 0..12 {
-            app.world_mut().run_schedule(FixedUpdate);
+            run_tick(&mut app);
             unproduced += app
                 .world_mut()
                 .resource_mut::<Messages<ColumnUnproduced>>()
@@ -952,11 +957,13 @@ mod tests {
             }
             store.take_generation_asks(&mut asks);
             for ask in asks.drain(..) {
-                *asked.entry(ask.column).or_default() += 1;
-                generated.push(GenerationAnswer {
-                    column: ask.column,
-                    outcome: GenerationOutcome::Failed,
-                });
+                if ask.kind == WantKind::IfMissing && outside.contains(&ask.column) {
+                    *asked.entry(ask.column).or_default() += 1;
+                    generated.push(GenerationAnswer {
+                        column: ask.column,
+                        outcome: GenerationOutcome::Failed,
+                    });
+                }
             }
             store.receive(answers);
             store.receive_generated(generated);
@@ -1045,7 +1052,7 @@ mod tests {
                     subscription: SubscriptionId::default(),
                 });
             for _ in 0..4 {
-                app.world_mut().run_schedule(FixedUpdate);
+                run_tick(&mut app);
                 let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
                 store.take_sent(&mut sent);
                 let answers = sent

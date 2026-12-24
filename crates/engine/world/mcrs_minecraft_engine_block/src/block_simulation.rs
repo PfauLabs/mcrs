@@ -57,7 +57,7 @@ use crate::random_tick_speed::RandomTickSpeed;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
-use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks, StoredColumnLandSet};
+use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks};
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
@@ -189,7 +189,6 @@ where
             FixedUpdate,
             BlockSimulationSet
                 .in_set(TickSet::WorldWrite)
-                .after(StoredColumnLandSet)
                 .before(DamageSet::Collect)
                 .before(ColumnSaveSet),
         );

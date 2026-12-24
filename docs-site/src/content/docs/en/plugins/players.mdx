@@ -38,7 +38,7 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/own_attributes.rs
   - issue:158
   - issue:159
-  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/health_state.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_request.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
@@ -196,7 +196,7 @@ The ban list and the whitelist of `AccessPlugin` are observers of `Auth` and `Lo
 
 mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a session. The chat plugin does this for a player who has chat hidden:
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
 
 `system_message(session, &text)` builds a chat line, `to(session, payload)` builds any other packet, and `disconnect(session, cause, reason)` ends the connection of the player. All three are functions of `mcrs_minecraft_engine_bus`. Write their result with a `MessageWriter<OutboundPlayerPacket>`: `writer.write(...)` for `to` and `disconnect`, and `writer.write_batch(...)` for `system_message`. `system_message` returns an `Option`, which is `None` when the text cannot be encoded.
 
@@ -208,12 +208,7 @@ A friendlier layer for this does not exist yet. We know of no issue for it, so w
 
 ## Set the header and the footer of the player list
 
-The engine sends no header and no footer, as the vanilla server does. A plugin sends its own text in `PacketPayload::TabList` of `mcrs_minecraft_engine_bus`, which holds a `ClientboundTabList` with a `header` and a `footer`. The client shows the last packet that it got, so two plugins that both send one overwrite each other.
-
-- To give the text to a player who joins, read the message `PlayerEnteredWorld` of `mcrs_minecraft_engine_shared` in a `FixedUpdate` system of the dimension world, and write `to(session, PacketPayload::TabList(...))` with the session from the component `Owner` of the player. The message also comes after a respawn and a change of dimension, and then the same player gets the text again.
-- To change the text for everyone, write `to_target(PacketTarget::AllPlayers, PacketPayload::TabList(...))` once.
-
-An observer of `Join` is too early for this, as [the table of the events](#observe-a-login-a-join-and-a-leave) shows.
+The engine sends no header and no footer, as the vanilla server does. A plugin puts `TabHeader` and `TabFooter` on a list or on a player, as [Control the tab list](/docs/en/plugins/tab-list/) shows.
 
 ## Save data of a player
 

@@ -3,6 +3,7 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 
 use crate::muxer_link::MuxerLink;
+use crate::tab_list_plugin;
 use mcrs_minecraft_engine_bridge::{DimInputs, run_pending_flush};
 use mcrs_minecraft_engine_bus::{DisconnectCause, PacketPayload, PacketTarget, to_target};
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened};
@@ -28,6 +29,7 @@ pub fn receive_dim_lifecycle(world: &mut World) {
         if let Some(mut muxer) = world.get_resource_mut::<MuxerLink>() {
             muxer.close_dim(dim);
         }
+        tab_list_plugin::close_dimension(world, dim);
     }
 }
 

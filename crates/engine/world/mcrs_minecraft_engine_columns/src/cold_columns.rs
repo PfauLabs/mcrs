@@ -1,12 +1,10 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::{EntityEvent, EventPattern};
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Local, On, Query, Res, ResMut, Single};
+use bevy_ecs::prelude::{Commands, Has, Local, On, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnCoverage, ColumnLightSettled, ColumnLoading, LightGated,
-};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
 };
@@ -25,23 +23,13 @@ use mcrs_minecraft_random_tick::GameTick;
 pub enum SaveRequest {
     Dirty,
     All,
+    Last,
 }
 
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub struct ColumnLightFinal;
-
-pub(crate) fn mark_final_light(
-    mut settled: MessageReader<ColumnLightSettled>,
-    indices: Query<&ColumnIndex>,
-    mut commands: Commands,
-) {
-    for &ColumnLightSettled(column) in settled.read() {
-        for index in &indices {
-            if let Some(slot) = index.get(&column) {
-                commands.entity(slot.entity).try_insert(ColumnLightFinal);
-            }
-        }
+impl SaveRequest {
+    #[must_use]
+    pub fn writes_all(self) -> bool {
+        matches!(self, Self::All | Self::Last)
     }
 }
 
@@ -119,10 +107,9 @@ pub(crate) fn report_cold_columns(
 pub(crate) fn write_cold_columns(
     mut coverage: MessageReader<ColumnCoverage>,
     dims: Option<Single<(&ColumnLoading, &ColumnIndex)>>,
-    columns: Query<(&ColumnSections, Has<ColumnLightFinal>)>,
+    columns: Query<&ColumnSections>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
-    light_gated: Option<Res<LightGated>>,
     mut store: ResMut<ColumnStoreLink>,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
@@ -139,7 +126,7 @@ pub(crate) fn write_cold_columns(
         let Some(slot) = index.get(&column) else {
             continue;
         };
-        let Ok((column_sections, light_final)) = columns.get(slot.entity) else {
+        let Ok(column_sections) = columns.get(slot.entity) else {
             continue;
         };
         let Some(rows) = section_rows(column_sections) else {
@@ -151,11 +138,9 @@ pub(crate) fn write_cold_columns(
         let Some(origin) = origin(column_sections, &marks) else {
             continue;
         };
-        let unlit = light_gated.is_some() && !light_final;
         let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
         match origin {
             Origin::Unchanged if !ticks_changed => continue,
-            Origin::Generated if unlit && !ticks_changed => continue,
             Origin::Unchanged | Origin::Generated | Origin::Kept => {}
         }
         if let Some(stored) = snapshots.take_unlit(slot.entity) {
@@ -213,7 +198,7 @@ pub(crate) fn save_loaded_columns(
             let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
             let unchanged = match *request {
                 SaveRequest::Dirty => !has_unsaved(column_sections, &marks.as_readonly()),
-                SaveRequest::All => {
+                SaveRequest::All | SaveRequest::Last => {
                     origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
                 }
             };
@@ -235,6 +220,9 @@ pub(crate) fn save_loaded_columns(
                 }
             }
         }
+    }
+    if *request == SaveRequest::Last {
+        store.put_waiting_generated();
     }
     commands.remove_resource::<SaveRequest>();
 }

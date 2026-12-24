@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 
 #[registry_value]
 #[derive(FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct InstrumentValue<M: Refs = Resolved> {
     pub sound_event: Sound<M>,
     pub use_duration: NonNegativeFloat,

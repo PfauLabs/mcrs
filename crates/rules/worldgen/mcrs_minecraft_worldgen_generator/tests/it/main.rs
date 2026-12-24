@@ -26,6 +26,7 @@ mod feature {
     mod trees;
 }
 mod structure {
+    mod reachable_templates;
     mod structure_geometry;
     mod structure_index;
     mod structure_layouts;

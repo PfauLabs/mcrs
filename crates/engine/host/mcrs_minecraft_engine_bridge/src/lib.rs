@@ -14,6 +14,6 @@ pub use bridge::{
 pub use bridge_plugin::BridgePlugin;
 pub use bridge_queue::{OutboundQueue, QueuedPacket};
 pub use dim_inputs::{DimInputs, DimInputsPlugin};
-pub use disconnect::{Departing, DisconnectProtocolPlugin};
+pub use disconnect::{Departing, DisconnectProtocolPlugin, LeaveUnreported};
 pub use latency::Latency;
 pub use session::{HostAnchorRef, SessionBundle, SessionConnection};

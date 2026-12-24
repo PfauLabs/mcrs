@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import socket
@@ -248,10 +249,10 @@ def client_information(chat_mode):
             + varint(1) + b'\x00' + b'\x01' + varint(0))
 
 
-def session_update(key_signature):
-    expiry = int(time.time() * 1000) + 24 * HOUR
-    return (os.urandom(16) + struct.pack('>q', expiry) + varint(len(SELF_MADE_KEY)) + SELF_MADE_KEY
+def session_update(expires_at, public_key, key_signature):
+    return (os.urandom(16) + struct.pack('>q', expires_at) + varint(len(public_key)) + public_key
             + varint(len(key_signature)) + key_signature)
+
 
 CASES = [
     ('valid', 8, lambda: signed_command('say c-valid')),
@@ -284,7 +285,7 @@ CASES = [
     ('chat-hidden', 9, lambda: chat('c-chat-hidden')),
     ('command-hidden', 8, lambda: signed_command('say c-command-hidden')),
     ('visibility-full', 14, lambda: client_information(0)),
-    ('session-self-made-key', 10, lambda: session_update(bytes(512))),
+    ('session-self-made-key', 10, lambda: session_update(int(time.time() * 1000) + 24 * HOUR, SELF_MADE_KEY, bytes(512))),
     ('valid-last', 8, lambda: signed_command('say c-valid-last')),
 ]
 
@@ -319,6 +320,14 @@ def main():
             print(json.dumps({'case': case, 'connected': alive, 'events': c.take()}, ensure_ascii=False), flush=True)
             if not alive:
                 c = connect(host, port, name)
+    elif mode == 'sessions':
+        for case in map(json.loads, open(sys.argv[5])):
+            c.send(10, session_update(case['expires_at'], base64.b64decode(case['public_key']),
+                                      base64.b64decode(case['key_signature'])))
+            alive = c.pump(1)
+            print(json.dumps({**case, 'connected': alive, 'events': c.take()}, ensure_ascii=False), flush=True)
+            c.s.close()
+            c = connect(host, port, name)
     else:
         for step, command in RESPAWN:
             if command is None:

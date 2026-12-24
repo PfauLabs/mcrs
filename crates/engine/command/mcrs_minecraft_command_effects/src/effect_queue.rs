@@ -1,9 +1,23 @@
 use crate::worlds::Worlds;
 use bevy_app::{App, Plugin};
 use bevy_ecs::resource::Resource;
+use bevy_ecs::world::World;
 use std::collections::VecDeque;
 
-pub type ApplyNext = fn(&mut Worlds<'_>);
+#[derive(Clone, Copy, Debug)]
+pub struct QueuedEffect {
+    pub apply: fn(&mut Worlds<'_>),
+    pub(crate) discard: fn(&mut World),
+}
+
+impl QueuedEffect {
+    pub(crate) fn of<E: Send + Sync + 'static>() -> Self {
+        Self {
+            apply: apply_next::<E>,
+            discard: discard_next::<E>,
+        }
+    }
+}
 
 #[derive(Resource)]
 pub struct EffectQueue<E: Send + Sync + 'static> {
@@ -11,7 +25,7 @@ pub struct EffectQueue<E: Send + Sync + 'static> {
     apply: fn(&mut Worlds<'_>, E),
 }
 
-pub(crate) fn apply_next<E: Send + Sync + 'static>(worlds: &mut Worlds<'_>) {
+fn apply_next<E: Send + Sync + 'static>(worlds: &mut Worlds<'_>) {
     let next = worlds
         .world_mut()
         .get_resource_mut::<EffectQueue<E>>()
@@ -20,6 +34,12 @@ pub(crate) fn apply_next<E: Send + Sync + 'static>(worlds: &mut Worlds<'_>) {
         apply(worlds, effect);
     } else {
         tracing::error!("a command effect is not in the queue of its world");
+    }
+}
+
+fn discard_next<E: Send + Sync + 'static>(world: &mut World) {
+    if let Some(mut queue) = world.get_resource_mut::<EffectQueue<E>>() {
+        queue.values.pop_front();
     }
 }
 

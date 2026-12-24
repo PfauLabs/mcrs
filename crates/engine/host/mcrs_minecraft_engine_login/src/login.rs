@@ -26,7 +26,7 @@ use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
 pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
 use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
-pub use crate::login_settings::LoginSettings;
+pub use crate::login_settings::{LoginSettings, ServicesKeysSource};
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
 use crate::online_login::{
     HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,

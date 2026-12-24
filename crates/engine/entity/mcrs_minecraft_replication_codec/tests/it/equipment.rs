@@ -1,15 +1,15 @@
 use bytes::Bytes;
 use mcrs_engine_tile_delta::{
-    EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, ViewerBytes, ViewerId,
+    EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileDelta, ViewerBytes, ViewerId,
 };
-use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_entity_kind::{
     ClientMotion, LivingKind, TrackingRange, TracksVelocity, UpdateInterval,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol::{Packet, Result, VarInt};
+use mcrs_minecraft_protocol::{Packet, Result, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEquipment;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{
@@ -19,7 +19,7 @@ use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_wire::Decode;
 use uuid::Uuid;
 
-use crate::unlisted::{apply_events, spawn_event};
+use crate::unlisted::spawn;
 
 const SUBJECT: u64 = 3;
 const FIRST: ViewerId = ViewerId(8);
@@ -60,12 +60,24 @@ fn worn(slots: Slots) -> SubjectEvent<ReplicationData> {
     }
 }
 
+fn apply_events(codec: &mut EntityCodec, tick: u64, events: Vec<SubjectEvent<ReplicationData>>) {
+    let tile = TileKey::new(0, 0, 0);
+    codec.apply(tick, &TileDelta { tile, events });
+}
+
+fn packets(chunks: &[Bytes]) -> Vec<&[u8]> {
+    chunks
+        .iter()
+        .flat_map(|chunk| record_packets(chunk))
+        .map(|packet| packet.unwrap())
+        .collect()
+}
+
 fn equipment(chunks: &[Bytes]) -> Result<Vec<Slots>> {
     let mut sent = Vec::new();
-    for chunk in chunks {
-        let mut body = chunk.get(4..).unwrap_or_default();
-        if !body.is_empty() && VarInt::decode(&mut body)?.0 == ClientboundSetEquipment::ID {
-            sent.push(ClientboundSetEquipment::decode(&mut body)?.slots);
+    for mut packet in packets(chunks) {
+        if VarInt::decode(&mut packet)?.0 == ClientboundSetEquipment::ID {
+            sent.push(ClientboundSetEquipment::decode(&mut packet)?.slots);
         }
     }
     Ok(sent)
@@ -97,13 +109,13 @@ fn finish(codec: &mut EntityCodec, tick: u64) -> Result<Vec<(ViewerId, Vec<Slots
 #[test]
 fn pld_eqp_003_004_the_bundle_holds_the_worn_slots_and_a_change_only_its_slots() {
     let (sword, helmet, boots) = (stack(5).unwrap(), stack(6).unwrap(), stack(7).unwrap());
-    for spawn in [spawn_event(SUBJECT, "Alice", 0.5), mob()] {
+    for subject in [spawn(SUBJECT, None), mob()] {
         let mut codec = EntityCodec::default();
         apply_events(
             &mut codec,
             0,
             vec![
-                spawn,
+                subject,
                 worn(vec![
                     (EquipmentSlot::Head, helmet.clone()),
                     (EquipmentSlot::MainHand, sword.clone()),
@@ -117,13 +129,13 @@ fn pld_eqp_003_004_the_bundle_holds_the_worn_slots_and_a_change_only_its_slots()
             (EquipmentSlot::Head, helmet.clone()),
         ];
         assert_eq!(equipment(&bundle).unwrap(), std::slice::from_ref(&all));
-        let [.., last, delimiter] = &bundle[..] else {
+        let [first, .., mut last, delimiter] = packets(&bundle)[..] else {
             panic!("a bundle");
         };
-        assert_eq!(delimiter, &bundle[0]);
+        assert_eq!(delimiter, first);
         assert_eq!(
-            equipment(std::slice::from_ref(last)).unwrap(),
-            std::slice::from_ref(&all),
+            VarInt::decode(&mut last).unwrap().0,
+            ClientboundSetEquipment::ID,
             "TRK-SPN-001: the equipment is the last packet of the bundle"
         );
         assert_eq!(finish(&mut codec, 1).unwrap(), []);
@@ -178,10 +190,10 @@ fn pld_eqp_003_004_the_bundle_holds_the_worn_slots_and_a_change_only_its_slots()
 
 #[test]
 fn pld_eqp_003_a_new_entity_with_the_id_of_a_removed_one_wears_nothing() {
-    for spawn in [spawn_event(SUBJECT, "Alice", 0.5), mob()] {
+    for subject in [spawn(SUBJECT, None), mob()] {
         let mut codec = EntityCodec::default();
         let helmet = vec![(EquipmentSlot::Head, stack(6).unwrap())];
-        apply_events(&mut codec, 0, vec![spawn.clone(), worn(helmet)]);
+        apply_events(&mut codec, 0, vec![subject.clone(), worn(helmet)]);
         finish(&mut codec, 0).unwrap();
         let gone = SubjectEvent {
             subject: EntityId(SUBJECT),
@@ -190,7 +202,7 @@ fn pld_eqp_003_a_new_entity_with_the_id_of_a_removed_one_wears_nothing() {
         apply_events(&mut codec, 1, vec![gone]);
         finish(&mut codec, 1).unwrap();
 
-        apply_events(&mut codec, 2, vec![spawn]);
+        apply_events(&mut codec, 2, vec![subject]);
         assert_eq!(
             equipment(&gain(&mut codec, FIRST)).unwrap(),
             Vec::<Slots>::new()

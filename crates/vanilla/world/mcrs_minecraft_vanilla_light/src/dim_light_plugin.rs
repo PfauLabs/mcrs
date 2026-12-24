@@ -1,4 +1,3 @@
-use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use bevy_app::{App, FixedUpdate, Last, Plugin};
@@ -26,7 +25,6 @@ use crate::light_plugin::{LightPlugin, LightSet};
 pub(crate) struct DimLightFeedSet;
 
 pub(crate) struct DimLightPlugin {
-    pub(crate) threads: NonZeroUsize,
     pub(crate) registry: Arc<LightRegistry>,
     pub(crate) bounds: LightBounds,
     pub(crate) sky: bool,
@@ -34,7 +32,7 @@ pub(crate) struct DimLightPlugin {
 
 impl Plugin for DimLightPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(LightBudget::with_threads(self.threads));
+        app.init_resource::<LightBudget>();
         if app.world().contains_resource::<ColumnProduction>() {
             app.add_plugins(ColdLightPlugin {
                 registry: Arc::clone(&self.registry),

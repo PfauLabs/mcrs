@@ -4,7 +4,7 @@ use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
-use mcrs_minecraft_client_session::{InSession, JoinedGame, LocalPlayer};
+use mcrs_minecraft_client_session::{AcceptedEntityData, InSession, JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_entity::{EquipmentCommandsExt, Riding};
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
@@ -28,8 +28,7 @@ use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
-    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundSwingAnimation,
-    ClientboundUpdateAttributes,
+    ClientboundSetEquipment, ClientboundSwingAnimation, ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::{Hand, SwingAnimationKind, entity_data_index};
@@ -209,7 +208,7 @@ fn on_rotate_head(
 }
 
 fn on_set_entity_data(
-    event: On<Received<ClientboundSetEntityData<'static>>>,
+    event: On<AcceptedEntityData>,
     entities: Res<NetworkEntities>,
     mut query: Query<(
         &ClientEntity,

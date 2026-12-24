@@ -114,7 +114,7 @@ The example checks the design and makes no claim about speed. It needs a nightly
 |---|---|
 | Parallel motion query with a frozen body grid, hash equal across thread counts | in the code, covered by the example above |
 | Dimensions ticking at the same time, each world on a thread of its own | in the code, covered by `tick_determinism.rs` |
-| Lighting and world generation on threads of their own, applied at a tick boundary | in the code |
+| Lighting and world generation on one background pool, applied at a tick boundary | in the code |
 | Block simulation: scheduled ticks, block updates, shards | partly: kernels exist, shards that merge and split are <Status issue={160} /> |
 | Redstone | not started: <Status issue={190} /> |
 | One dimension on many machines | goal: <Status issue={181} /> |

@@ -37,9 +37,9 @@ use mcrs_minecraft_engine_player_state::{
     SavedTransform, SentAbilities, ShiftKey, TeleportSync, player_state_keys,
 };
 use mcrs_minecraft_engine_shared::{
-    BackgroundWriter, CaptureCause, GameProfile, HiddenPlayer, OutboundPlayerReleased,
-    PersistScope, PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry,
-    PersistedSnapshot, PlayerFlying, UnlistedPlayer, WriteJob,
+    BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerReleased, PersistScope,
+    PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry, PersistedSnapshot,
+    PlayerFlying, WriteJob,
 };
 
 const POSE_KEYS: &[&str] = &["Pos", "Rotation"];
@@ -57,8 +57,6 @@ const SAVED_ATTRIBUTES_KEYS: &[&str] = &["attributes"];
 const CARRIED_ATTRIBUTES_KEYS: &[&str] = &["mcrs:attributes"];
 const SPRINTING_KEYS: &[&str] = &["mcrs:sprinting"];
 const SHIFT_KEY_KEYS: &[&str] = &["mcrs:shift_key"];
-const HIDDEN_KEYS: &[&str] = &["mcrs:hidden"];
-const UNLISTED_KEYS: &[&str] = &["mcrs:unlisted"];
 const UUID_KEYS: &[&str] = &["UUID"];
 const ON_GROUND_KEYS: &[&str] = &["OnGround"];
 const ACTIVE_EFFECTS_KEYS: &[&str] = &["active_effects"];
@@ -134,8 +132,6 @@ impl Plugin for PlayerPersistencePlugin {
             app.register_persisted::<PlayerSprinting>(SPRINTING_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ActiveEffects>(ACTIVE_EFFECTS_KEYS, PersistScope::Persisted),
             app.register_persisted::<ShiftKey>(SHIFT_KEY_KEYS, PersistScope::TravelOnly),
-            app.register_persisted::<HiddenPlayer>(HIDDEN_KEYS, PersistScope::TravelOnly),
-            app.register_persisted::<UnlistedPlayer>(UNLISTED_KEYS, PersistScope::TravelOnly),
         ] {
             if let Err(err) = registered {
                 error!("player codec not registered: {err}");
@@ -897,7 +893,7 @@ pub fn finish_player_saves(
     request: Option<Res<SaveRequest>>,
     mut released: MessageWriter<OutboundPlayerReleased>,
 ) {
-    if request.is_some_and(|request| *request == SaveRequest::All) {
+    if request.is_some_and(|request| request.writes_all()) {
         queue.flush();
     } else {
         queue.reap();

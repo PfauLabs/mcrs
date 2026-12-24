@@ -23,7 +23,10 @@ pub(crate) fn build_flat_plans(
     let mut plans = FlatPlans::default();
     let mut failed = false;
     for key in list.keys().iter() {
-        let Some(ChunkGenerator::Flat(generator)) = generators.get(&list, key) else {
+        let Some(ChunkGenerator::Flat(generator)) = generators
+            .get(&list, key)
+            .map(|generation| &generation.generator)
+        else {
             continue;
         };
         let dimension = key.location();

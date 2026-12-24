@@ -17,6 +17,7 @@ pub struct VoxelServerPlugin {
     pub asset_path: Option<String>,
     pub worlds: Placement,
     pub compute_threads: Option<NonZeroUsize>,
+    pub background_threads: Option<NonZeroUsize>,
 }
 
 impl Plugin for VoxelServerPlugin {
@@ -30,17 +31,30 @@ impl Plugin for VoxelServerPlugin {
                 .ok()
                 .map(NonZeroUsize::get),
         };
-        let task_pool_options = match compute_threads {
-            Some(threads) => TaskPoolOptions {
-                compute: TaskPoolThreadAssignmentPolicy {
-                    min_threads: threads,
-                    max_threads: threads,
-                    ..TaskPoolOptions::default().compute
+        let mut task_pool_options = TaskPoolOptions::default();
+        if self.owns_task_pools {
+            let background_threads = self.background_threads.map_or_else(
+                || {
+                    std::thread::available_parallelism()
+                        .map_or(1, NonZeroUsize::get)
+                        .saturating_sub(1)
+                        .max(1)
                 },
-                ..TaskPoolOptions::default()
-            },
-            None => TaskPoolOptions::default(),
-        };
+                NonZeroUsize::get,
+            );
+            task_pool_options.async_compute = TaskPoolThreadAssignmentPolicy {
+                min_threads: background_threads,
+                max_threads: background_threads,
+                ..TaskPoolOptions::default().async_compute
+            };
+        }
+        if let Some(threads) = compute_threads {
+            task_pool_options.compute = TaskPoolThreadAssignmentPolicy {
+                min_threads: threads,
+                max_threads: threads,
+                ..TaskPoolOptions::default().compute
+            };
+        }
         app.add_plugins(TaskPoolPlugin { task_pool_options });
 
         app.edit_schedule(Update, |schedule| {

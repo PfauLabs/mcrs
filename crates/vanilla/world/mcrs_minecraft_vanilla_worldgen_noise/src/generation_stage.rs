@@ -1,8 +1,9 @@
-use bevy_tasks::{Task, TaskPool, TaskPoolBuilder};
-use mcrs_engine_link::{InFlight, Step, TaskEnd, TaskOutcome};
+use bevy_tasks::{Task, TaskPool};
+use mcrs_engine_link::{InFlight, Step, TaskOutcome};
 use mcrs_minecraft_anvil::{ChunkStructures, StoredSection, StructureStart};
+use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::ChunkBlocks;
-use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, LOADING_RINGS};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
 use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
@@ -14,6 +15,7 @@ use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, RungMerge, Stage, StagingStore, ladder_reach,
 };
 use mcrs_minecraft_worldgen_staging::{PlaceBuffers, merge_column, run_region};
+use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
 use mcrs_minecraft_worldgen_terrain::{ColumnFillError, FillGroup, FillWorker};
@@ -22,17 +24,19 @@ use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket}
 use mcrs_minecraft_worldgen_terrain::{fill_group_climate, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::collections::BTreeSet;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, VecDeque};
 use std::future::Future;
-use std::iter;
 use std::mem;
-use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::sync::Arc;
-use tracing::{error, trace, warn};
+use std::time::{Duration, Instant};
+use tracing::{error, info_span, trace, warn};
 
+use crate::column_supply::{ColumnSupply, DispatchEnd, Gauges, TaskKind, Window};
 use crate::generated_ticks;
 use crate::generation_input::GenerationInput;
+use crate::recency::Recency;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 
 #[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
@@ -41,16 +45,86 @@ pub(crate) struct ColumnKey {
     pub(crate) col: ColumnPos,
 }
 
+#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug, Hash)]
+enum Candidate {
+    Column,
+    Shell,
+}
+
+#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
+enum Progress {
+    Pack,
+    Merge(Reverse<usize>),
+    Run(Reverse<usize>),
+    Fill,
+}
+
+#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
+struct Ready {
+    distance_sq: i32,
+    progress: Progress,
+    col: ColumnPos,
+    candidate: Candidate,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct FillTile {
+    origin: ColumnPos,
+    mask: u16,
+}
+
+impl FillTile {
+    const SIDE: i32 = 1 << FILL_GROUP_SHIFT;
+
+    fn of(col: ColumnPos) -> Self {
+        let (x, z) = fill_group(col);
+        Self {
+            origin: ColumnPos::new(x << FILL_GROUP_SHIFT, z << FILL_GROUP_SHIFT),
+            mask: 0,
+        }
+    }
+
+    fn slots(self) -> impl Iterator<Item = (u16, ColumnPos)> {
+        (0..Self::SIDE).flat_map(move |x| {
+            (0..Self::SIDE).map(move |z| {
+                let bit = 1 << (x * Self::SIDE + z);
+                (bit, ColumnPos::new(self.origin.x + x, self.origin.z + z))
+            })
+        })
+    }
+
+    pub(crate) fn columns(self) -> impl Iterator<Item = ColumnPos> {
+        self.slots()
+            .filter(move |(bit, _)| self.mask & bit != 0)
+            .map(|(_, col)| col)
+    }
+}
+
 pub(crate) enum InFlightStage {
     Column(ColumnPos),
+    Fill(FillTile),
+    Pack(ColumnPos),
     Plan(PlanTicket),
 }
 
 pub(crate) enum StageResult {
     Planned(PlanResult),
-    Filled(Box<FilledSnapshot>),
+    Filled(Vec<FilledSnapshot>),
     Ran(usize, Vec<(ColumnPos, ColumnDelta)>),
     Merged(usize, Box<FilledSnapshot>),
+    Packed(GenerationAnswer),
+}
+
+impl StageResult {
+    fn kind(&self) -> TaskKind {
+        match self {
+            StageResult::Planned(..) => TaskKind::Plan,
+            StageResult::Filled(..) => TaskKind::Fill,
+            StageResult::Ran(..) => TaskKind::Run,
+            StageResult::Merged(..) => TaskKind::Merge,
+            StageResult::Packed(..) => TaskKind::Pack,
+        }
+    }
 }
 
 pub(crate) struct StageOutput {
@@ -59,32 +133,33 @@ pub(crate) struct StageOutput {
     pub(crate) fill_worker: Option<FillWorker>,
     pub(crate) plan_buffers: Option<PlanBuffers>,
     pub(crate) place_buffers: Option<PlaceBuffers>,
+    pub(crate) work: Duration,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct SchedulerConfig {
-    pub(crate) max_in_flight: usize,
-    pub(crate) max_dispatch_per_pass: usize,
-    pub(crate) num_threads: NonZeroUsize,
+impl StageOutput {
+    fn of(result: StageResult) -> Self {
+        Self {
+            result,
+            column: None,
+            fill_worker: None,
+            plan_buffers: None,
+            place_buffers: None,
+            work: Duration::ZERO,
+        }
+    }
 }
-
-pub(crate) const IN_FLIGHT_PER_THREAD: usize = 8;
 
 pub(crate) const GENERATION_ATTEMPTS: u8 = 3;
 
-pub(crate) fn available_threads() -> NonZeroUsize {
-    std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN.saturating_add(3))
-}
+pub(crate) const RELEASABLE_COLUMNS: usize = 4096;
 
-impl Default for SchedulerConfig {
-    fn default() -> Self {
-        let parallelism = available_threads();
-        Self {
-            max_in_flight: parallelism.get().saturating_mul(IN_FLIGHT_PER_THREAD),
-            max_dispatch_per_pass: 256,
-            num_threads: parallelism,
-        }
-    }
+const KEPT_PER_STEP: usize = 64;
+
+struct PackInputs {
+    col: ColumnPos,
+    merged: Arc<FilledSnapshot>,
+    starts: Option<Vec<(ColumnPos, Start)>>,
+    block_entities: Vec<GeneratedBlockEntity>,
 }
 
 pub(crate) struct GenerationStage {
@@ -92,66 +167,104 @@ pub(crate) struct GenerationStage {
     rows: Range<i32>,
     pub(crate) priority_index: FxHashMap<ColumnPos, ColumnKey>,
     pinned: FxHashSet<ColumnPos>,
-    pub(crate) in_flight: InFlight<InFlightStage, Option<Task<()>>>,
-    pub(crate) touched: Vec<ColumnPos>,
-    pub(crate) fresh: BTreeSet<ColumnKey>,
-    pub(crate) forgotten: Vec<ColumnPos>,
-    pub(crate) climbed: Vec<ColumnPos>,
+    pub(crate) in_flight: InFlight<InFlightStage, Task<()>>,
+    ready: BinaryHeap<Reverse<Ready>>,
+    plan_jobs: VecDeque<PlanJob>,
+    jobs: Vec<PlanJob>,
     unscreened: Vec<ColumnPos>,
     views: Vec<ChunkTrackingView>,
     centres: Vec<ColumnPos>,
     pub(crate) abandoned: Vec<ColumnPos>,
     pub(crate) attempts: FxHashMap<ColumnPos, u8>,
     pub(crate) failed: Vec<ColumnPos>,
+    answers: Vec<GenerationAnswer>,
+    packing: FxHashSet<ColumnPos>,
+    covered: FxHashMap<ColumnPos, u32>,
+    cover_pins: FxHashSet<ColumnPos>,
+    pins: FxHashMap<ColumnPos, u32>,
+    pin_reach: i32,
+    releasable: Recency,
+    releasable_bound: usize,
+    forgotten: Recency,
     pub(crate) store: StagingStore,
-    pub(crate) config: SchedulerConfig,
     pub(crate) column_pool: Vec<ColumnBlocks>,
     pub(crate) fill_pool: Vec<FillWorker>,
     pub(crate) plan_pool: Vec<PlanBuffers>,
     pub(crate) place_pool: Vec<PlaceBuffers>,
     pub(crate) planner: GenerationPlanner,
     pub(crate) parked: Vec<ColumnPos>,
+    woken: Vec<ColumnPos>,
     pub(crate) prefetch: Vec<ColumnKey>,
-    pub(crate) pool: TaskPool,
+    pub(crate) pool: &'static TaskPool,
+    supply: ColumnSupply,
 }
 
 impl GenerationStage {
-    pub(crate) fn new(config: SchedulerConfig, rows: Range<i32>) -> Self {
-        let pool = TaskPoolBuilder::new()
-            .thread_name("ChunkGen".to_string())
-            .num_threads(config.num_threads.get())
-            .build();
+    pub(crate) fn new(pool: &'static TaskPool, rows: Range<i32>) -> Self {
         Self {
             ctx: None,
             rows,
             priority_index: FxHashMap::default(),
             pinned: FxHashSet::default(),
             in_flight: InFlight::default(),
-            touched: Vec::new(),
-            fresh: BTreeSet::new(),
-            forgotten: Vec::new(),
-            climbed: Vec::new(),
+            ready: BinaryHeap::new(),
+            plan_jobs: VecDeque::new(),
+            jobs: Vec::new(),
             unscreened: Vec::new(),
             views: Vec::new(),
             centres: Vec::new(),
             abandoned: Vec::new(),
             attempts: FxHashMap::default(),
             failed: Vec::new(),
+            answers: Vec::new(),
+            packing: FxHashSet::default(),
+            covered: FxHashMap::default(),
+            cover_pins: FxHashSet::default(),
+            pins: FxHashMap::default(),
+            pin_reach: ladder_reach(1),
+            releasable: Recency::default(),
+            releasable_bound: RELEASABLE_COLUMNS,
+            forgotten: Recency::default(),
             store: StagingStore::default(),
-            config,
             column_pool: Vec::new(),
             fill_pool: Vec::new(),
             plan_pool: Vec::new(),
             place_pool: Vec::new(),
             planner: GenerationPlanner::default(),
             parked: Vec::new(),
+            woken: Vec::new(),
             prefetch: Vec::new(),
             pool,
+            supply: ColumnSupply::default(),
         }
     }
 
-    pub(crate) fn occupied(&self) -> usize {
-        self.in_flight.len().saturating_add(self.parked.len())
+    pub(crate) fn bound_releasable(&mut self, columns: usize) {
+        self.releasable_bound = columns;
+    }
+
+    pub(crate) fn report_as(&mut self, dimension: String) {
+        self.supply.name(dimension);
+    }
+
+    pub(crate) fn workers(&self) -> usize {
+        self.pool.thread_num().max(1)
+    }
+
+    pub(crate) fn look_ahead(&self) -> usize {
+        self.workers()
+    }
+
+    pub(crate) fn task_bound(&self) -> usize {
+        self.workers().saturating_add(self.look_ahead())
+    }
+
+    pub(crate) fn queued(&self) -> usize {
+        self.in_flight.len().saturating_sub(self.workers())
+    }
+
+    fn has_room(&self) -> bool {
+        self.in_flight.len() < self.task_bound()
     }
 
     pub(crate) fn rungs(&self) -> usize {
@@ -181,15 +294,244 @@ impl GenerationStage {
         }
     }
 
+    fn key(&self, col: ColumnPos) -> ColumnKey {
+        ColumnKey {
+            distance_sq: min_column_distance(&col, &self.centres),
+            col,
+        }
+    }
+
+    fn enqueue(&mut self, col: ColumnPos) {
+        if let Some(owed) = owed(&self.store, col, self.rungs()) {
+            self.ready.push(Reverse(Ready {
+                distance_sq: self.key(col).distance_sq,
+                progress: owed.progress(),
+                col,
+                candidate: Candidate::Column,
+            }));
+        }
+    }
+
+    fn enqueue_around(&mut self, col: ColumnPos) {
+        for near in col.square(1) {
+            self.enqueue(near);
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn is_in_flight(&self, col: ColumnPos) -> bool {
-        self.store.stage(col).is_some_and(Stage::in_flight)
+        matches!(
+            self.store.stage(col),
+            Some(Stage::Planning | Stage::Filling | Stage::Running(_) | Stage::Merging(_))
+        )
     }
 
     #[cfg(test)]
     pub(crate) fn evict(&mut self, col: ColumnPos) {
+        self.restart(col);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stranded(&self) -> Option<ColumnPos> {
+        let rungs = self.rungs();
+        let queued: FxHashSet<(ColumnPos, Candidate)> = self
+            .ready
+            .iter()
+            .map(|Reverse(ready)| (ready.col, ready.candidate))
+            .collect();
+        let dispatched =
+            |v: ColumnPos| queued.contains(&(v, Candidate::Column)) || self.parked.contains(&v);
+        self.priority_index
+            .keys()
+            .filter(|&&wanted| {
+                !self.packing.contains(&wanted) && !queued.contains(&(wanted, Candidate::Shell))
+            })
+            .find_map(|&wanted| {
+                let climbs = self
+                    .store
+                    .stage(wanted)
+                    .is_none_or(|at| at < top_of_ladder(rungs));
+                let reach = if climbs { self.fill_reach() } else { 0 };
+                wanted.square(reach).find(|&v| {
+                    let waits = match self.store.stage(v) {
+                        Some(Stage::Planning) => true,
+                        _ => owed(&self.store, v, rungs)
+                            .is_some_and(|owed| v.chebyshev_distance(wanted) <= owed.reach(rungs)),
+                    };
+                    waits && !dispatched(v)
+                })
+            })
+    }
+
+    fn forget(&mut self, col: ColumnPos) {
+        if self
+            .store
+            .stage(col)
+            .is_some_and(|stage| stage > Stage::Filling)
+        {
+            self.forgotten.insert(col);
+            while self.forgotten.len() > self.releasable_bound {
+                self.forgotten.pop_oldest();
+            }
+        }
         self.store.forget(col);
-        self.forgotten.push(col);
+        self.releasable.remove(col);
+    }
+
+    fn enqueue_shell(&mut self, key: ColumnKey) {
+        self.ready.push(Reverse(Ready {
+            distance_sq: key.distance_sq,
+            progress: Progress::Fill,
+            col: key.col,
+            candidate: Candidate::Shell,
+        }));
+    }
+
+    fn restart(&mut self, col: ColumnPos) {
+        self.forget(col);
+        self.enqueue(col);
+        if let Some(&key) = self.priority_index.get(&col) {
+            self.enqueue_shell(key);
+        }
+    }
+
+    fn pinning(&self, col: ColumnPos) -> bool {
+        self.priority_index.contains_key(&col)
+            || self.packing.contains(&col)
+            || self.cover_pins.contains(&col)
+    }
+
+    fn repin(&mut self, col: ColumnPos, was: bool) {
+        let now = self.pinning(col);
+        if was == now {
+            return;
+        }
+        for near in col.square(self.pin_reach) {
+            if now {
+                let count = self.pins.entry(near).or_default();
+                *count = count.saturating_add(1);
+                self.releasable.remove(near);
+                continue;
+            }
+            let Some(count) = self.pins.get_mut(&near) else {
+                continue;
+            };
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                self.pins.remove(&near);
+                self.release(near);
+            }
+        }
+    }
+
+    fn release(&mut self, col: ColumnPos) {
+        if self.store.stage(col).is_some() {
+            self.releasable.insert(col);
+        }
+    }
+
+    fn rebuild_pins(&mut self) {
+        self.pin_reach = self.fill_reach();
+        self.pins.clear();
+        self.releasable.clear();
+        let pinning: FxHashSet<ColumnPos> = self
+            .priority_index
+            .keys()
+            .chain(self.packing.iter())
+            .chain(self.cover_pins.iter())
+            .copied()
+            .collect();
+        for col in pinning {
+            for near in col.square(self.pin_reach) {
+                let count = self.pins.entry(near).or_default();
+                *count = count.saturating_add(1);
+            }
+        }
+        let unpinned: Vec<ColumnPos> = self
+            .store
+            .stages()
+            .map(|(col, _)| col)
+            .filter(|col| !self.pins.contains_key(col))
+            .collect();
+        for col in unpinned {
+            self.release(col);
+        }
+    }
+
+    fn is_at_rest(&self) -> bool {
+        (self.views.is_empty() || self.covered.is_empty())
+            && self.cover_pins.is_empty()
+            && self.ready.is_empty()
+            && mcrs_engine_link::Stage::is_idle(self)
+    }
+
+    fn evict_releasable(&mut self) {
+        let bound = if self.is_at_rest() {
+            0
+        } else {
+            self.releasable_bound
+        };
+        let near_view = self.fill_reach().saturating_add(LOADING_RINGS);
+        let mut kept = 0;
+        while self.releasable.len() > bound && kept < KEPT_PER_STEP {
+            let Some(col) = self.releasable.pop_oldest() else {
+                break;
+            };
+            if self.within_views(col, near_view) {
+                self.releasable.insert(col);
+                kept += 1;
+                continue;
+            }
+            self.forget(col);
+            self.supply.evicted();
+        }
+    }
+
+    fn cover(&mut self, coverage: Vec<ColumnCoverage>) {
+        for change in coverage {
+            match change {
+                ColumnCoverage::Entered(column) => {
+                    let was = self.pinning(column);
+                    let count = self.covered.entry(column).or_default();
+                    *count = count.saturating_add(1);
+                    if *count == 1 && self.store.stage(column) != Some(Stage::Delivered) {
+                        self.cover_pins.insert(column);
+                    }
+                    self.repin(column, was);
+                }
+                ColumnCoverage::Left(column) => {
+                    let was = self.pinning(column);
+                    if let Some(count) = self.covered.get_mut(&column) {
+                        *count = count.saturating_sub(1);
+                        if *count == 0 {
+                            self.covered.remove(&column);
+                            self.cover_pins.remove(&column);
+                        }
+                    }
+                    self.repin(column, was);
+                }
+                ColumnCoverage::Unlit(_) => {}
+            }
+        }
+    }
+
+    fn bury_around(&mut self, col: ColumnPos) {
+        for near in col.square(1) {
+            if self.store.stage(near) == Some(Stage::Delivered)
+                && self.store.neighbourhood_reached(near, Stage::Delivered)
+            {
+                self.store.tombstone(near);
+            }
+        }
+    }
+
+    fn reopen_around(&mut self, col: ColumnPos) {
+        for near in col.square(1) {
+            if self.store.stage(near) == Some(Stage::Delivered) && self.store.merged(near).is_none()
+            {
+                self.restart(near);
+            }
+        }
     }
 
     pub(crate) fn want(&mut self, col: ColumnPos, pin: GenerationPin) {
@@ -199,14 +541,12 @@ impl GenerationStage {
         if self.priority_index.contains_key(&col) {
             return;
         }
-        let key = ColumnKey {
-            distance_sq: min_column_distance(&col, &self.centres),
-            col,
-        };
+        let key = self.key(col);
+        let was = self.pinning(col);
         self.priority_index.insert(col, key);
-        self.fresh.insert(key);
+        self.repin(col, was);
+        self.enqueue_shell(key);
         self.prefetch.push(key);
-        self.climbed.push(col);
         self.unscreened.push(col);
     }
 
@@ -223,15 +563,10 @@ impl GenerationStage {
                     .filter_map(|col| self.priority_index.get(col).copied())
                     .collect()
             };
-            let mut abandoned = false;
             for key in stale {
                 if !self.pinned.contains(&key.col) && !self.within_views(key.col, LOADING_RINGS) {
                     self.abandon(key);
-                    abandoned = true;
                 }
-            }
-            if views_moved || abandoned {
-                self.evict_outside_halo();
             }
         }
     }
@@ -250,55 +585,30 @@ impl GenerationStage {
     fn abandon(&mut self, key: ColumnKey) {
         trace!("Canceling stale column {:?}", key);
         let col = key.col;
-        self.fresh.remove(&key);
+        if self.packing.contains(&col) {
+            return;
+        }
         if self.unwant(col).is_some() {
             self.abandoned.push(col);
         }
     }
 
     fn unwant(&mut self, col: ColumnPos) -> Option<ColumnKey> {
+        let was = self.pinning(col);
         self.pinned.remove(&col);
-        self.priority_index.remove(&col)
+        self.cover_pins.remove(&col);
+        let key = self.priority_index.remove(&col);
+        self.repin(col, was);
+        key
     }
 
-    fn halo_reach(&self) -> i32 {
-        let halo = i32::try_from(self.rungs())
-            .unwrap_or(i32::MAX)
-            .saturating_mul(2);
-        LOADING_RINGS.saturating_add(halo)
-    }
-
-    fn outside_halo(&self, col: ColumnPos) -> bool {
-        !self.within_views(col, self.halo_reach())
-    }
-
-    fn evict_outside_halo(&mut self) {
-        let released: Vec<ColumnPos> = self
-            .store
-            .stages()
-            .filter(|&(col, stage)| !stage.in_flight() && self.releases(col, stage))
-            .map(|(col, _)| col)
-            .collect();
-        for col in released {
-            self.store.forget(col);
-        }
-    }
-
-    fn release_around(&mut self, col: ColumnPos) {
-        for near in col.square(self.fill_reach()) {
-            if let Some(stage) = self.store.stage(near)
-                && !stage.in_flight()
-                && self.releases(near, stage)
-            {
-                self.store.forget(near);
-            }
-        }
-    }
-
-    fn releases(&self, col: ColumnPos, stage: Stage) -> bool {
-        let done = top_of_ladder(self.rungs());
-        let owes_answer = stage >= done && stage != Stage::Delivered;
-        self.outside_halo(col) && !owes_answer && !self.feeds_a_wanted_column(col)
+    fn settle_answer(&mut self, col: ColumnPos) {
+        let was = self.pinning(col);
+        self.packing.remove(&col);
+        self.pinned.remove(&col);
+        self.cover_pins.remove(&col);
+        self.priority_index.remove(&col);
+        self.repin(col, was);
     }
 
     fn reprioritize(&mut self) {
@@ -309,22 +619,24 @@ impl GenerationStage {
             .filter_map(|(&col, &old)| {
                 let distance_sq = min_column_distance(&col, centres);
                 (distance_sq != old.distance_sq).then_some(KeyChange {
-                    old,
                     new: ColumnKey { distance_sq, col },
                 })
             })
             .collect();
-        for KeyChange { old, new } in updates {
+        for KeyChange { new } in updates {
             self.priority_index.insert(new.col, new);
-            if self.fresh.remove(&old) {
-                self.fresh.insert(new);
-            }
         }
+        let mut entries = mem::take(&mut self.ready).into_vec();
+        for Reverse(entry) in &mut entries {
+            entry.distance_sq = min_column_distance(&entry.col, centres);
+        }
+        self.ready = BinaryHeap::from(entries);
     }
 
     pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome {
-            let max = self.config.max_in_flight;
+            self.supply.worked(output.result.kind(), output.work);
+            let max = self.task_bound();
             if let Some(column) = output.column.take()
                 && self.column_pool.len() < max
             {
@@ -346,80 +658,85 @@ impl GenerationStage {
                 self.place_pool.push(buffers);
             }
         }
-        let col = match self.in_flight.retire(outcome.id()) {
-            Some(InFlightStage::Column(col)) => col,
-            Some(InFlightStage::Plan(ticket)) => {
-                match outcome {
-                    TaskOutcome::Finished {
-                        output:
-                            StageOutput {
-                                result: StageResult::Planned(planned),
-                                ..
-                            },
-                        ..
-                    } => self.planner.accept(planned),
-                    _ => self.planner.abandon(ticket),
-                }
+        let Some(payload) = self.in_flight.retire(outcome.id()) else {
+            return;
+        };
+        let result = match outcome {
+            TaskOutcome::Finished { output, .. } => Some(output.result),
+            TaskOutcome::Dropped { .. } => None,
+        };
+        match (payload, result) {
+            (InFlightStage::Plan(_), Some(StageResult::Planned(planned))) => {
+                self.planner.accept(planned);
                 self.wake_parked();
-                return;
             }
-            None => return,
-        };
-        let TaskOutcome::Finished {
-            output: StageOutput { result, .. },
-            ..
-        } = outcome
-        else {
-            error!(?col, "the generation of a column ended without a result");
-            self.fail(col);
-            return;
-        };
-        if let Some(stage) = self.store.stage(col)
-            && self.releases(col, stage)
-        {
-            self.store.forget(col);
-            self.forgotten.push(col);
-            return;
-        }
-        let ticket = match &result {
-            StageResult::Planned(..) => return,
-            StageResult::Filled(..) => Stage::Filling,
-            StageResult::Ran(rung, _) => Stage::Running(*rung as u8),
-            StageResult::Merged(rung, _) => Stage::Merging(*rung as u8),
-        };
-        if self.store.stage(col) != Some(ticket) {
-            return;
-        }
-        self.touched.extend(col.square(1));
-        self.climbed.push(col);
-        match result {
-            StageResult::Planned(..) => {}
-            StageResult::Filled(snapshot) => {
-                self.store.insert_filled(*snapshot);
-                self.store.set_stage(col, Stage::Filled);
+            (InFlightStage::Plan(ticket), _) => {
+                self.planner.abandon(ticket);
+                self.wake_parked();
             }
-            StageResult::Ran(rung, deltas) => {
-                for (target, delta) in deltas {
-                    self.store.push_delta(col, rung, target, delta);
+            (InFlightStage::Pack(_), Some(StageResult::Packed(answer))) => {
+                self.answers.push(answer);
+            }
+            (InFlightStage::Pack(col), _) => {
+                self.settle_answer(col);
+                error!(?col, "the pack of a column ended without a result");
+                self.failed.push(col);
+            }
+            (InFlightStage::Fill(group), result) => {
+                if let Some(StageResult::Filled(snapshots)) = result {
+                    for snapshot in snapshots {
+                        self.settle_fill(snapshot);
+                    }
                 }
-                self.store.set_stage(col, Stage::Ran(rung as u8));
+                for col in group.columns() {
+                    if self.store.stage(col) == Some(Stage::Filling) {
+                        error!(?col, "the fill of a column ended without a result");
+                        self.fail(col);
+                    }
+                }
             }
-            StageResult::Merged(rung, merged) => {
-                self.store.commit_merge(col, rung, Arc::new(*merged));
+            (InFlightStage::Column(col), Some(StageResult::Ran(rung, deltas))) => {
+                if self.admits(col, Stage::Running(rung as u8)) {
+                    for (target, delta) in deltas {
+                        self.store.push_delta(col, rung, target, delta);
+                    }
+                    self.store.set_stage(col, Stage::Ran(rung as u8));
+                    self.climbed(col);
+                }
             }
-        }
-        if self.priority_index.contains_key(&col)
-            && self
-                .store
-                .stage(col)
-                .is_some_and(|at| at >= top_of_ladder(self.rungs()))
-        {
-            self.release_around(col);
+            (InFlightStage::Column(col), Some(StageResult::Merged(rung, merged))) => {
+                if self.admits(col, Stage::Merging(rung as u8)) {
+                    self.store.commit_merge(col, rung, Arc::new(*merged));
+                    self.climbed(col);
+                }
+            }
+            (InFlightStage::Column(col), _) => {
+                error!(?col, "the generation of a column ended without a result");
+                self.fail(col);
+            }
         }
     }
 
+    fn admits(&self, col: ColumnPos, ticket: Stage) -> bool {
+        self.store.stage(col) == Some(ticket)
+    }
+
+    fn settle_fill(&mut self, snapshot: FilledSnapshot) {
+        let col = snapshot.col;
+        if !self.admits(col, Stage::Filling) {
+            return;
+        }
+        self.store.insert_filled(snapshot);
+        self.store.set_stage(col, Stage::Filled);
+        self.climbed(col);
+    }
+
+    fn climbed(&mut self, col: ColumnPos) {
+        self.enqueue_around(col);
+    }
+
     pub(crate) fn fail(&mut self, col: ColumnPos) {
-        self.store.forget(col);
+        self.forget(col);
         if !self.feeds_a_wanted_column(col) {
             self.attempts.remove(&col);
             return;
@@ -427,7 +744,7 @@ impl GenerationStage {
         let attempts = self.attempts.entry(col).or_default();
         *attempts = attempts.saturating_add(1);
         if *attempts < GENERATION_ATTEMPTS {
-            self.forgotten.push(col);
+            self.restart(col);
             return;
         }
         self.attempts.remove(&col);
@@ -436,8 +753,7 @@ impl GenerationStage {
             if self.store.stage(wanted).is_some_and(|at| at >= done) {
                 continue;
             }
-            if let Some(key) = self.unwant(wanted) {
-                self.fresh.remove(&key);
+            if self.unwant(wanted).is_some() {
                 self.failed.push(wanted);
             }
         }
@@ -453,15 +769,13 @@ impl GenerationStage {
     }
 
     pub(crate) fn wake_parked(&mut self) {
-        let done = top_of_ladder(self.rungs());
         let Self {
             ctx,
             store,
             planner,
             parked,
-            forgotten,
-            climbed,
-            touched,
+            woken,
+            releasable,
             ..
         } = self;
         let inputs = ctx
@@ -478,14 +792,16 @@ impl GenerationStage {
             }
             if stage == Some(Stage::Planning) {
                 store.forget(col);
-                forgotten.push(col);
-            } else if stage.is_some_and(|at| at >= done) {
-                climbed.push(col);
-            } else {
-                touched.push(col);
+                releasable.remove(col);
             }
+            woken.push(col);
             false
         });
+        let mut woken = mem::take(&mut self.woken);
+        for col in woken.drain(..) {
+            self.enqueue(col);
+        }
+        self.woken = woken;
     }
 
     pub(crate) fn retain_plans(&mut self) {
@@ -516,118 +832,111 @@ impl GenerationStage {
             .is_some_and(|inputs| self.planner.starts_wait(&inputs, col))
     }
 
-    pub(crate) fn emit_generated(&mut self, step: &mut Step<'_, Self>) {
-        let done = top_of_ladder(self.rungs());
-        let mut ready: Vec<ColumnKey> = self
-            .climbed
-            .drain(..)
-            .filter_map(|col| {
-                let stage = self.store.stage(col)?;
-                if stage < done {
-                    return None;
-                }
-                match self.priority_index.get(&col) {
-                    Some(key) => Some(*key),
-                    None => (stage != Stage::Delivered).then(|| ColumnKey {
-                        distance_sq: min_column_distance(&col, &self.centres),
-                        col,
-                    }),
-                }
-            })
-            .collect();
-        ready.sort_unstable();
-        ready.dedup();
-        for key in ready {
-            if self.awaits_starts(key.col) {
-                if !self.parked.contains(&key.col) {
-                    self.parked.push(key.col);
-                }
-                continue;
-            }
-            if let Some(answer) = self.take_generated(key) {
-                step.emit(answer);
-            }
+    fn dispatch_pack(
+        &mut self,
+        step: &mut Step<'_, Self>,
+        ctx: &Arc<DimensionWorldgen>,
+        col: ColumnPos,
+    ) {
+        if self.packing.contains(&col) {
+            return;
         }
-    }
-
-    fn take_generated(&mut self, key: ColumnKey) -> Option<GenerationAnswer> {
-        let ctx = self.ctx.as_ref()?;
-        let col = key.col;
-        match self.priority_index.get(&col) {
-            Some(wanted) if *wanted != key => return None,
-            None if self.store.stage(col) == Some(Stage::Delivered) => return None,
-            _ => {}
+        if self.awaits_starts(col) {
+            self.park(col);
+            return;
         }
-        let states = ctx.terrain.blocks.state_count();
-        let Some(merged) = self.store.merged(col) else {
-            self.store.forget(col);
-            self.forgotten.push(col);
-            return None;
+        let Some(merged) = self.store.merged(col).cloned() else {
+            self.restart(col);
+            return;
         };
-        let bottom = merged.layout.min_section_y();
-        let sections: Option<Vec<StoredSection>> = self
-            .rows
-            .clone()
-            .map(|y| {
-                let (blocks, biomes) = y
-                    .checked_sub(bottom)
-                    .and_then(|slot| usize::try_from(slot).ok())
-                    .and_then(|slot| merged.sections.get(slot))
-                    .and_then(Option::as_ref)?;
-                Some(StoredSection::new(
-                    ChunkBlocks::new(section_states(blocks, states)),
-                    biomes.clone(),
-                    None,
-                    None,
-                ))
-            })
-            .collect();
-        let heightmaps = merged.maps.clone();
-        let ticks = generated_ticks::column_ticks(&merged.ticks, &ctx.terrain.blocks);
-        let structures = structures_for(ctx, &self.planner, col);
-
-        self.unwant(col);
-        self.fresh.remove(&key);
-        let block_entities = self.store.deliver(col);
-        self.release_around(col);
-        let stored = if let Some(sections) = sections {
-            Some(stored_column(
-                self.rows.start,
-                sections,
-                heightmaps,
-                block_entities,
-                structures,
-                ticks,
-            ))
-        } else {
-            warn!(
-                x = col.x,
-                z = col.z,
-                "a generated column lacks the blocks of a section"
+        let inputs = ctx.terrain.plan_inputs(&ctx.structures);
+        let starts = self.planner.reaching(&inputs, col);
+        if starts.is_none() {
+            error!(
+                column = ?col,
+                "the structure starts of a delivered column were not planned"
             );
-            None
+        }
+        let block_entities = self.store.deliver(col);
+        self.bury_around(col);
+        let inputs = PackInputs {
+            col,
+            merged,
+            starts,
+            block_entities,
         };
-        Some(GenerationAnswer {
-            column: col,
-            outcome: stored.map_or(GenerationOutcome::Failed, |stored| {
-                GenerationOutcome::Generated(Box::new(stored))
-            }),
+        let ctx = Arc::clone(ctx);
+        let rows = self.rows.clone();
+        let was = self.pinning(col);
+        self.packing.insert(col);
+        self.repin(col, was);
+        self.supply.spawned(TaskKind::Pack);
+        self.spawn(step, InFlightStage::Pack(col), async move {
+            StageOutput::of(StageResult::Packed(pack(&ctx, rows, inputs)))
+        });
+    }
+}
+
+fn pack(ctx: &DimensionWorldgen, rows: Range<i32>, inputs: PackInputs) -> GenerationAnswer {
+    let PackInputs {
+        col,
+        merged,
+        starts,
+        block_entities,
+    } = inputs;
+    let states = ctx.terrain.blocks.state_count();
+    let bottom = merged.layout.min_section_y();
+    let sections: Option<Vec<StoredSection>> = rows
+        .clone()
+        .map(|y| {
+            let (blocks, biomes) = y
+                .checked_sub(bottom)
+                .and_then(|slot| usize::try_from(slot).ok())
+                .and_then(|slot| merged.sections.get(slot))
+                .and_then(Option::as_ref)?;
+            Some(StoredSection::new(
+                ChunkBlocks::new(section_states(blocks, states)),
+                biomes.clone(),
+                None,
+                None,
+            ))
         })
+        .collect();
+    let heightmaps = merged.maps.clone();
+    let ticks = generated_ticks::column_ticks(&merged.ticks, &ctx.terrain.blocks);
+    let structures = structures_for(ctx, starts, col);
+    let stored = if let Some(sections) = sections {
+        Some(stored_column(
+            rows.start,
+            sections,
+            heightmaps,
+            block_entities,
+            structures,
+            ticks,
+        ))
+    } else {
+        warn!(
+            x = col.x,
+            z = col.z,
+            "a generated column lacks the blocks of a section"
+        );
+        None
+    };
+    GenerationAnswer {
+        column: col,
+        outcome: stored.map_or(GenerationOutcome::Failed, |stored| {
+            GenerationOutcome::Generated(Box::new(stored))
+        }),
     }
 }
 
 fn structures_for(
     ctx: &DimensionWorldgen,
-    planner: &GenerationPlanner,
+    starts: Option<Vec<(ColumnPos, Start)>>,
     column: ColumnPos,
 ) -> ChunkStructures {
     let index = &*ctx.structures;
-    let inputs = ctx.terrain.plan_inputs(index);
-    let Some(starts) = planner.reaching(&inputs, column) else {
-        error!(
-            ?column,
-            "the structure starts of a delivered column were not planned"
-        );
+    let Some(starts) = starts else {
         return ChunkStructures::default();
     };
     let mut structures = ChunkStructures::default();
@@ -670,7 +979,6 @@ fn structures_for(
 }
 
 struct KeyChange {
-    old: ColumnKey,
     new: ColumnKey,
 }
 
@@ -703,6 +1011,7 @@ enum Owed {
     Fill,
     Run(usize),
     Merge(usize),
+    Pack,
 }
 
 impl Owed {
@@ -712,41 +1021,34 @@ impl Owed {
             Owed::Fill => ladder_reach(rungs),
             Owed::Run(rung) => rung_reach(rung).saturating_add(1),
             Owed::Merge(rung) => rung_reach(rung),
+            Owed::Pack => 0,
+        }
+    }
+
+    fn progress(self) -> Progress {
+        match self {
+            Owed::Fill => Progress::Fill,
+            Owed::Run(rung) => Progress::Run(Reverse(rung)),
+            Owed::Merge(rung) => Progress::Merge(Reverse(rung)),
+            Owed::Pack => Progress::Pack,
         }
     }
 }
 
 fn owed(store: &StagingStore, v: ColumnPos, rungs: usize) -> Option<Owed> {
-    let owed = match store.stage(v) {
-        None => return Some(Owed::Fill),
-        Some(Stage::Filled) if rungs > 0 => Owed::Run(0),
-        Some(Stage::Merged(rung)) if usize::from(rung) + 1 < rungs => {
-            Owed::Run(usize::from(rung) + 1)
-        }
-        Some(Stage::Ran(rung)) => Owed::Merge(usize::from(rung)),
+    let Some(stage) = store.stage(v) else {
+        return Some(Owed::Fill);
+    };
+    if stage >= top_of_ladder(rungs) {
+        return Some(Owed::Pack);
+    }
+    let owed = match stage {
+        Stage::Filled if rungs > 0 => Owed::Run(0),
+        Stage::Merged(rung) if usize::from(rung) + 1 < rungs => Owed::Run(usize::from(rung) + 1),
+        Stage::Ran(rung) => Owed::Merge(usize::from(rung)),
         _ => return None,
     };
-    let stage = store.stage(v)?;
     store.neighbourhood_reached(v, stage).then_some(owed)
-}
-
-struct GroupFill {
-    col: ColumnPos,
-    group: usize,
-    plan: ColumnPlan,
-    end: TaskEnd<StageOutput>,
-}
-
-struct DispatchBatch<'a> {
-    ctx: &'a Arc<DimensionWorldgen>,
-    fills: Vec<(ColumnPos, ColumnPlan)>,
-    jobs: Vec<PlanJob>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Pass {
-    Going,
-    Spent,
 }
 
 impl mcrs_engine_link::Stage for GenerationStage {
@@ -757,23 +1059,96 @@ impl mcrs_engine_link::Stage for GenerationStage {
     type TaskOutput = StageOutput;
 
     fn receive(&mut self, input: GenerationInput) {
+        let started = Instant::now();
+        self.receive_input(input);
+        let ended = Instant::now();
+        self.supply
+            .received(ended.saturating_duration_since(started));
+        self.supply.busy(started, ended);
+    }
+
+    fn finish(&mut self, outcome: TaskOutcome<StageOutput>) {
+        let started = Instant::now();
+        self.finish_stage(outcome);
+        let ended = Instant::now();
+        self.supply
+            .finished(ended.saturating_duration_since(started));
+        self.supply.busy(started, ended);
+    }
+
+    fn step(&mut self, step: &mut Step<'_, Self>) {
+        let started = Instant::now();
+        self.step_once(step);
+        let ended = Instant::now();
+        self.supply.busy(started, ended);
+        let window = if self.is_idle() {
+            Window::Idle
+        } else {
+            Window::Open
+        };
+        let Self {
+            supply,
+            in_flight,
+            ready,
+            plan_jobs,
+            parked,
+            store,
+            pool,
+            ..
+        } = self;
+        let workers = pool.thread_num().max(1);
+        supply.close(ended, window, || Gauges {
+            workers,
+            in_flight: in_flight.len(),
+            queued: in_flight.len().saturating_sub(workers),
+            ready: ready.len(),
+            plan_jobs: plan_jobs.len(),
+            parked: parked.len(),
+            staged: store.len(),
+            staged_bytes: store.bytes_held(),
+        });
+    }
+
+    fn has_work(&self) -> bool {
+        let dispatchable = self.ctx.is_some()
+            && self.has_room()
+            && !(self.ready.is_empty() && self.plan_jobs.is_empty());
+        dispatchable
+            || !self.abandoned.is_empty()
+            || !self.failed.is_empty()
+            || !self.answers.is_empty()
+    }
+
+    fn is_idle(&self) -> bool {
+        self.priority_index.is_empty()
+            && self.in_flight.is_empty()
+            && self.abandoned.is_empty()
+            && self.failed.is_empty()
+            && self.answers.is_empty()
+    }
+}
+
+impl GenerationStage {
+    fn receive_input(&mut self, input: GenerationInput) {
         match input {
             GenerationInput::Context(ctx) => {
                 self.ctx = Some(Arc::new(*ctx));
+                if self.fill_reach() != self.pin_reach {
+                    self.rebuild_pins();
+                }
                 self.planner.reset();
                 self.wake_parked();
             }
             GenerationInput::Want { column, pin } => self.want(column, pin),
-            GenerationInput::Views(views) => self.screen(views),
+            GenerationInput::Views { views, coverage } => {
+                self.cover(coverage);
+                self.screen(views);
+            }
             GenerationInput::Centres(centres) => self.centre(centres),
         }
     }
 
-    fn finish(&mut self, outcome: TaskOutcome<StageOutput>) {
-        self.finish_stage(outcome);
-    }
-
-    fn step(&mut self, step: &mut Step<'_, Self>) {
+    fn step_once(&mut self, step: &mut Step<'_, Self>) {
         for column in self.abandoned.drain(..) {
             step.emit(GenerationAnswer {
                 column,
@@ -786,88 +1161,116 @@ impl mcrs_engine_link::Stage for GenerationStage {
                 outcome: GenerationOutcome::Failed,
             });
         }
+        if !self.answers.is_empty() {
+            let _span = info_span!("world::column_emit").entered();
+            let mut answers = mem::take(&mut self.answers);
+            for answer in answers.drain(..) {
+                self.settle_answer(answer.column);
+                step.emit(answer);
+            }
+            self.answers = answers;
+        }
         self.dispatch(step);
-        self.emit_generated(step);
+        self.evict_releasable();
         self.retain_plans();
         self.release_attempts();
     }
 
-    fn has_work(&self) -> bool {
-        let dispatchable = self.ctx.is_some()
-            && self.occupied() < self.config.max_in_flight
-            && !(self.forgotten.is_empty() && self.touched.is_empty() && self.fresh.is_empty());
-        dispatchable
-            || !self.abandoned.is_empty()
-            || !self.failed.is_empty()
-            || !self.climbed.is_empty()
-    }
-
-    fn is_idle(&self) -> bool {
-        self.priority_index.is_empty()
-            && self.in_flight.is_empty()
-            && self.abandoned.is_empty()
-            && self.failed.is_empty()
-    }
-}
-
-impl GenerationStage {
     fn dispatch(&mut self, step: &mut Step<'_, Self>) {
         let Some(ctx) = self.ctx.clone() else {
             return;
         };
-        let budget = self
-            .config
-            .max_in_flight
-            .saturating_sub(self.occupied())
-            .min(self.config.max_dispatch_per_pass);
-        let mut remaining = budget;
-        let mut batch = DispatchBatch {
-            ctx: &ctx,
-            fills: Vec::new(),
-            jobs: Vec::new(),
+        let _span = info_span!("world::column_dispatch").entered();
+        let started = Instant::now();
+        self.prefetch_plans(&ctx);
+        let before = self.in_flight.len();
+        while self.has_room() {
+            if let Some(job) = self.plan_jobs.pop_front() {
+                self.spawn_plan(step, &ctx, job);
+                continue;
+            }
+            let Some(Reverse(ready)) = self.ready.pop() else {
+                break;
+            };
+            self.dispatch_ready(step, &ctx, ready);
+            self.plan_jobs.extend(self.jobs.drain(..));
+        }
+        let end = DispatchEnd {
+            ready: self.ready.len(),
+            queued: self.queued(),
         };
-        self.prefetch_plans(&ctx, &mut batch.jobs);
-        if self.continue_ladders(step, &mut batch, &mut remaining) == Pass::Going {
-            self.walk_fresh(step, &mut batch, &mut remaining);
-        }
-        self.spawn_fills(step, &mut batch);
-        for job in batch.jobs {
-            self.spawn_plan(step, &ctx, job);
-        }
-        if remaining < budget {
+        self.supply.dispatched(started, Instant::now(), &end);
+        if self.in_flight.len() > before {
             trace!(
-                dispatched = budget - remaining,
-                staged = self.store.len(),
                 in_flight = self.in_flight.len(),
+                staged = self.store.len(),
+                ready = self.ready.len(),
                 "dispatched column stages"
             );
         }
     }
 
-    fn prefetch_plans(&mut self, ctx: &DimensionWorldgen, jobs: &mut Vec<PlanJob>) {
+    fn prefetch_plans(&mut self, ctx: &DimensionWorldgen) {
         let inputs = ctx.terrain.plan_inputs(&ctx.structures);
         let reach = self.fill_reach();
         self.prefetch.sort_unstable();
         for key in self.prefetch.drain(..) {
             self.planner
-                .prefetch(&inputs, ColumnSpan::around(key.col, reach), jobs);
+                .prefetch(&inputs, ColumnSpan::around(key.col, reach), &mut self.jobs);
+        }
+        self.plan_jobs.extend(self.jobs.drain(..));
+    }
+
+    fn dispatch_ready(
+        &mut self,
+        step: &mut Step<'_, Self>,
+        ctx: &Arc<DimensionWorldgen>,
+        ready: Ready,
+    ) {
+        let rungs = ctx.decoration.rung_count();
+        let col = ready.col;
+        match ready.candidate {
+            Candidate::Shell => {
+                if !self.priority_index.contains_key(&col) {
+                    return;
+                }
+                for v in col.square(Owed::Fill.reach(rungs)) {
+                    if owed(&self.store, v, rungs)
+                        .is_some_and(|owed| v.chebyshev_distance(col) <= owed.reach(rungs))
+                    {
+                        self.enqueue(v);
+                    }
+                }
+            }
+            Candidate::Column => match owed(&self.store, col, rungs) {
+                Some(Owed::Pack) => {
+                    if self.priority_index.contains_key(&col)
+                        || self.store.stage(col) != Some(Stage::Delivered)
+                    {
+                        self.dispatch_pack(step, ctx, col);
+                    }
+                }
+                Some(owed) if self.wanted_within(col, owed.reach(rungs), top_of_ladder(rungs)) => {
+                    self.dispatch_owed(step, ctx, col, owed);
+                }
+                _ => {}
+            },
         }
     }
 
-    fn spawn<F>(&mut self, step: &mut Step<'_, Self>, col: ColumnPos, stage: Stage, work: F)
+    fn spawn<F>(&mut self, step: &mut Step<'_, Self>, payload: InFlightStage, work: F)
     where
-        F: Future<Output = Option<StageOutput>> + Send + 'static,
+        F: Future<Output = StageOutput> + Send + 'static,
     {
         let end = step.begin_task();
         let id = end.id();
         let task = self.pool.spawn(async move {
-            if let Some(output) = work.await {
-                end.finish(output);
-            }
+            let started = Instant::now();
+            let mut output = work.await;
+            output.work = started.elapsed();
+            end.finish(output);
         });
-        self.store.set_stage(col, stage);
-        self.in_flight
-            .push(id, InFlightStage::Column(col), Some(task));
+        self.in_flight.push(id, payload, task);
     }
 
     fn spawn_plan(
@@ -882,133 +1285,101 @@ impl GenerationStage {
         let ctx = Arc::clone(ctx);
         let mut worker = self.plan_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
+            let started = Instant::now();
             let inputs = ctx.terrain.plan_inputs(&ctx.structures);
             let planned = job.run(&inputs, &mut worker);
             end.finish(StageOutput {
-                result: StageResult::Planned(planned),
-                column: None,
-                fill_worker: None,
                 plan_buffers: Some(worker),
-                place_buffers: None,
+                work: started.elapsed(),
+                ..StageOutput::of(StageResult::Planned(planned))
             });
         });
-        self.in_flight
-            .push(id, InFlightStage::Plan(ticket), Some(task));
+        self.supply.spawned(TaskKind::Plan);
+        self.in_flight.push(id, InFlightStage::Plan(ticket), task);
     }
 
-    fn plan_fill(
-        &mut self,
-        ctx: &DimensionWorldgen,
-        col: ColumnPos,
-        jobs: &mut Vec<PlanJob>,
-    ) -> Option<ColumnPlan> {
+    fn plan_fill(&mut self, ctx: &DimensionWorldgen, col: ColumnPos) -> Option<ColumnPlan> {
         let inputs = ctx.terrain.plan_inputs(&ctx.structures);
-        self.planner.fill(&inputs, col, fill_group_span(col), jobs)
+        self.planner
+            .fill(&inputs, col, fill_group_span(col), &mut self.jobs)
     }
 
-    fn spawn_fill_groups(
+    fn dispatch_fill(
         &mut self,
         step: &mut Step<'_, Self>,
         ctx: &Arc<DimensionWorldgen>,
-        groups: Vec<Vec<(ColumnPos, ColumnPlan)>>,
+        first: ColumnPos,
     ) {
-        let mut fills = Vec::with_capacity(groups.iter().map(Vec::len).sum());
-        let mut stages = Vec::with_capacity(fills.capacity());
-        for (at, mut group) in groups.into_iter().enumerate() {
-            group.sort_unstable_by_key(|(col, _)| (col.x, col.z));
-            for (col, plan) in group {
-                let end = step.begin_task();
-                stages.push((end.id(), InFlightStage::Column(col)));
-                fills.push(GroupFill {
-                    col,
-                    group: at,
-                    plan,
-                    end,
-                });
+        let rungs = ctx.decoration.rung_count();
+        let done = top_of_ladder(rungs);
+        let mut group = FillTile::of(first);
+        let mut fills = Vec::new();
+        for (bit, col) in group.slots() {
+            if owed(&self.store, col, rungs) != Some(Owed::Fill)
+                || !self.wanted_within(col, Owed::Fill.reach(rungs), done)
+            {
+                continue;
+            }
+            if let Some(plan) = self.plan_fill(ctx, col) {
+                if self.forgotten.remove(col) {
+                    self.supply.refilled();
+                }
+                self.reopen_around(col);
+                self.store.set_stage(col, Stage::Filling);
+                group.mask |= bit;
+                fills.push((col, plan));
+            } else {
+                self.store.set_stage(col, Stage::Planning);
+                self.park(col);
             }
         }
+        if fills.is_empty() {
+            return;
+        }
+        let mut worker = self.warmest_fill_worker(group);
         let ctx = Arc::clone(ctx);
-        let mut worker = Some(self.warmest_fill_worker(&fills));
-        let mut column = Some(self.pooled_column(ctx.terrain.layout));
-        let mut task = Some(self.pool.spawn(async move {
+        let mut column = self.pooled_column(ctx.terrain.layout);
+        self.supply.spawned_fill(fills.len());
+        self.spawn(step, InFlightStage::Fill(group), async move {
+            let columns = || fills.iter().map(|(col, _)| *col);
             let mut fill_group = FillGroup::default();
-            let mut current = None;
-            let mut sampled = true;
-            let mut fills = fills.into_iter();
-            while let Some(fill) = fills.next() {
-                let (Some(pooled), Some(blocks)) = (worker.as_mut(), column.as_mut()) else {
-                    break;
-                };
-                if current != Some(fill.group) {
-                    current = Some(fill.group);
-                    let group = || {
-                        let rest = fills.as_slice().iter();
-                        let rest = rest.take_while(|next| next.group == fill.group);
-                        iter::once(fill.col).chain(rest.map(|next| next.col))
-                    };
-                    let covered =
-                        fill_group_climate(&ctx.terrain, group(), &mut pooled.buffers.climate)
-                            .and_then(|climate| {
-                                fill_group.climate = climate;
-                                fill_group.cells = AquiferCells::default();
-                                cover_fill_group(
-                                    &ctx.terrain.terrain,
-                                    group(),
-                                    &mut fill_group.cells,
-                                )
-                                .map_err(ColumnFillError::from)
-                            });
-                    sampled = match covered {
-                        Ok(()) => true,
-                        Err(err) => {
-                            error!(
-                                x = fill.col.x,
-                                z = fill.col.z,
-                                %err,
-                                "a fill group has no climate"
-                            );
-                            false
-                        }
-                    };
+            let covered = fill_group_climate(&ctx.terrain, columns(), &mut worker.buffers.climate)
+                .and_then(|climate| {
+                    fill_group.climate = climate;
+                    fill_group.cells = AquiferCells::default();
+                    cover_fill_group(&ctx.terrain.terrain, columns(), &mut fill_group.cells)
+                        .map_err(ColumnFillError::from)
+                });
+            let snapshots = match covered {
+                Ok(()) => fills
+                    .into_iter()
+                    .filter_map(|(col, plan)| {
+                        fill_pooled(
+                            &ctx.terrain,
+                            &ctx.structures,
+                            col,
+                            plan,
+                            &mut fill_group,
+                            &mut column,
+                            &mut worker,
+                        )
+                        .inspect_err(|err| {
+                            error!(x = col.x, z = col.z, %err, "a column cannot be filled");
+                        })
+                        .ok()
+                    })
+                    .collect(),
+                Err(err) => {
+                    error!(origin = ?group.origin, %err, "a fill group has no climate");
+                    Vec::new()
                 }
-                if !sampled {
-                    continue;
-                }
-                match fill_pooled(
-                    &ctx.terrain,
-                    &ctx.structures,
-                    fill.col,
-                    fill.plan,
-                    &mut fill_group,
-                    blocks,
-                    pooled,
-                ) {
-                    Ok(snapshot) => {
-                        let last = fills.len() == 0;
-                        fill.end.finish(StageOutput {
-                            result: StageResult::Filled(Box::new(snapshot)),
-                            column: if last { column.take() } else { None },
-                            fill_worker: if last { worker.take() } else { None },
-                            plan_buffers: None,
-                            place_buffers: None,
-                        });
-                    }
-                    Err(err) => {
-                        error!(
-                            x = fill.col.x,
-                            z = fill.col.z,
-                            %err,
-                            "a column cannot be filled"
-                        );
-                    }
-                }
+            };
+            StageOutput {
+                column: Some(column),
+                fill_worker: Some(worker),
+                ..StageOutput::of(StageResult::Filled(snapshots))
             }
-        }));
-        let last = stages.len().saturating_sub(1);
-        for (at, (id, stage)) in stages.into_iter().enumerate() {
-            let handle = if at == last { task.take() } else { None };
-            self.in_flight.push(id, stage, handle);
-        }
+        });
     }
 
     fn pooled_column(&mut self, layout: ColumnLayout) -> ColumnBlocks {
@@ -1017,13 +1388,13 @@ impl GenerationStage {
             .unwrap_or_else(|| ColumnBlocks::new(layout))
     }
 
-    fn warmest_fill_worker(&mut self, fills: &[GroupFill]) -> FillWorker {
+    fn warmest_fill_worker(&mut self, group: FillTile) -> FillWorker {
         let Some((last, rest)) = self.fill_pool.split_last_mut() else {
             return FillWorker::default();
         };
-        let mut best = last.cache.warm_columns(fills.iter().map(|fill| fill.col));
+        let mut best = last.cache.warm_columns(group.columns());
         for worker in rest.iter_mut().rev() {
-            let candidate = worker.cache.warm_columns(fills.iter().map(|fill| fill.col));
+            let candidate = worker.cache.warm_columns(group.columns());
             if candidate > best {
                 mem::swap(worker, last);
                 best = candidate;
@@ -1032,151 +1403,16 @@ impl GenerationStage {
         self.fill_pool.pop().unwrap_or_default()
     }
 
-    fn continue_ladders(
-        &mut self,
-        step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_>,
-        remaining: &mut usize,
-    ) -> Pass {
-        let mut worklist = std::mem::take(&mut self.forgotten);
-        let fills = worklist.len();
-        worklist.append(&mut self.touched);
-        let rungs = batch.ctx.decoration.rung_count();
-        let done = top_of_ladder(rungs);
-        let mut at = 0;
-        while let Some(&v) = worklist.get(at) {
-            at += 1;
-            let owed = owed(&self.store, v, rungs);
-            let owed = match owed {
-                Some(Owed::Fill) if at > fills => continue,
-                Some(owed) => owed,
-                None => continue,
-            };
-            if !self.wanted_within(v, owed.reach(rungs), done) {
-                continue;
-            }
-            if *remaining == 0 {
-                let rest = at - 1;
-                let split = fills.max(rest);
-                self.forgotten
-                    .extend_from_slice(worklist.get(rest..split).unwrap_or_default());
-                self.touched
-                    .extend_from_slice(worklist.get(split..).unwrap_or_default());
-                return Pass::Spent;
-            }
-            self.dispatch_owed(step, batch, remaining, v, owed);
-            worklist.append(&mut self.touched);
-        }
-        Pass::Going
-    }
-
-    fn walk_fresh(
-        &mut self,
-        step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_>,
-        remaining: &mut usize,
-    ) {
-        while let Some(&key) = self.fresh.first() {
-            if self.walk_shell(step, batch, remaining, key.col) == Pass::Spent {
-                return;
-            }
-            self.fresh.remove(&key);
-        }
-    }
-
-    fn walk_shell(
-        &mut self,
-        step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_>,
-        remaining: &mut usize,
-        u: ColumnPos,
-    ) -> Pass {
-        let rungs = batch.ctx.decoration.rung_count();
-        if self
-            .store
-            .stage(u)
-            .is_some_and(|at| at >= top_of_ladder(rungs))
-        {
-            return Pass::Going;
-        }
-        for v in u.square(Owed::Fill.reach(rungs)) {
-            let Some(owed) = owed(&self.store, v, rungs) else {
-                continue;
-            };
-            if v.chebyshev_distance(u) > owed.reach(rungs) {
-                continue;
-            }
-            if *remaining == 0 {
-                return Pass::Spent;
-            }
-            self.dispatch_owed(step, batch, remaining, v, owed);
-        }
-        Pass::Going
-    }
-
-    fn spawn_fills(&mut self, step: &mut Step<'_, Self>, batch: &mut DispatchBatch<'_>) {
-        let ctx = batch.ctx;
-        let rungs = ctx.decoration.rung_count();
-        let done = top_of_ladder(rungs);
-        let side = 1 << FILL_GROUP_SHIFT;
-        let mut fills = std::mem::take(&mut batch.fills);
-        if self.in_flight.len() + fills.len() <= self.config.num_threads.get() {
-            for fill in fills {
-                self.spawn_fill_groups(step, ctx, vec![vec![fill]]);
-            }
-            return;
-        }
-        let mut groups = Vec::new();
-        while let Some(&(nearest, _)) = fills.first() {
-            let (group_x, group_z) = fill_group(nearest);
-            let mut group: Vec<(ColumnPos, ColumnPlan)> = fills
-                .extract_if(.., |(col, _)| fill_group(*col) == (group_x, group_z))
-                .collect();
-            for x in 0..side {
-                for z in 0..side {
-                    let col = ColumnPos::new(
-                        (group_x << FILL_GROUP_SHIFT) + x,
-                        (group_z << FILL_GROUP_SHIFT) + z,
-                    );
-                    if owed(&self.store, col, rungs) == Some(Owed::Fill)
-                        && self.wanted_within(col, Owed::Fill.reach(rungs), done)
-                        && let Some(plan) = self.plan_fill(ctx, col, &mut batch.jobs)
-                    {
-                        self.store.set_stage(col, Stage::Filling);
-                        group.push((col, plan));
-                    }
-                }
-            }
-            groups.push(group);
-        }
-        let threads = self.config.num_threads;
-        let per_task = groups.len() / threads + usize::from(groups.len() % threads != 0);
-        let mut groups = groups.into_iter();
-        while groups.len() > 0 {
-            let batch: Vec<Vec<(ColumnPos, ColumnPlan)>> = groups.by_ref().take(per_task).collect();
-            self.spawn_fill_groups(step, ctx, batch);
-        }
-    }
-
     fn dispatch_owed(
         &mut self,
         step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_>,
-        remaining: &mut usize,
+        ctx: &Arc<DimensionWorldgen>,
         v: ColumnPos,
         owed: Owed,
     ) {
-        let ctx = batch.ctx;
         match owed {
-            Owed::Fill => {
-                if let Some(plan) = self.plan_fill(ctx, v, &mut batch.jobs) {
-                    self.store.set_stage(v, Stage::Filling);
-                    batch.fills.push((v, plan));
-                } else {
-                    self.store.set_stage(v, Stage::Planning);
-                    self.park(v);
-                }
-            }
+            Owed::Fill => self.dispatch_fill(step, ctx, v),
+            Owed::Pack => self.dispatch_pack(step, ctx, v),
             Owed::Run(rung) => {
                 let Some(region) = self.store.region(v, rung) else {
                     error!(
@@ -1190,7 +1426,7 @@ impl GenerationStage {
                     Some(steps) => {
                         let inputs = ctx.terrain.plan_inputs(&ctx.structures);
                         if let Some(starts) =
-                            self.planner.starts(&inputs, v, &steps, &mut batch.jobs)
+                            self.planner.starts(&inputs, v, &steps, &mut self.jobs)
                         {
                             starts
                         } else {
@@ -1203,7 +1439,9 @@ impl GenerationStage {
                 let ctx = Arc::clone(ctx);
                 let mut column = self.pooled_column(ctx.terrain.layout);
                 let mut buffers = self.place_pool.pop().unwrap_or_default();
-                self.spawn(step, v, Stage::Running(rung as u8), async move {
+                self.store.set_stage(v, Stage::Running(rung as u8));
+                self.supply.spawned(TaskKind::Run);
+                self.spawn(step, InFlightStage::Column(v), async move {
                     let inputs = ctx.terrain.region_inputs();
                     let deltas = run_region(
                         &inputs,
@@ -1213,43 +1451,35 @@ impl GenerationStage {
                         &mut buffers,
                         |region, feature| ctx.decoration.run(region, rung, &starts, feature),
                     );
-                    Some(StageOutput {
-                        result: StageResult::Ran(rung, deltas),
+                    StageOutput {
                         column: Some(column),
-                        fill_worker: None,
-                        plan_buffers: None,
                         place_buffers: Some(buffers),
-                    })
+                        ..StageOutput::of(StageResult::Ran(rung, deltas))
+                    }
                 });
             }
             Owed::Merge(rung) => {
                 let (base, deltas) = match self.store.carry_or_take_merge(v, rung) {
                     Some(RungMerge::Pending { base, deltas }) => (base, deltas),
                     Some(RungMerge::Carried) => {
-                        self.touched.extend(v.square(1));
-                        self.climbed.push(v);
+                        self.climbed(v);
                         return;
                     }
                     None => return,
                 };
                 let ctx = Arc::clone(ctx);
-                self.spawn(step, v, Stage::Merging(rung as u8), async move {
+                self.store.set_stage(v, Stage::Merging(rung as u8));
+                self.supply.spawned(TaskKind::Merge);
+                self.spawn(step, InFlightStage::Column(v), async move {
                     let merged = merge_column(
                         Arc::unwrap_or_clone(base),
                         &deltas,
                         &ctx.terrain.predicates,
                         &ctx.decoration.world_states().has_block_entity,
                     );
-                    Some(StageOutput {
-                        result: StageResult::Merged(rung, Box::new(merged)),
-                        column: None,
-                        fill_worker: None,
-                        plan_buffers: None,
-                        place_buffers: None,
-                    })
+                    StageOutput::of(StageResult::Merged(rung, Box::new(merged)))
                 });
             }
         }
-        *remaining = remaining.saturating_sub(1);
     }
 }

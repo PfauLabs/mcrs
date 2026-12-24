@@ -3609,6 +3609,8 @@ The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the re
 of a map with the value `null` is an absent field. This applies to each field that a table of
 section 8 or a `record` of the shape file lists. The reader takes the default of an optional field.
 A necessary field with the value `null` is an error. The saved form in NBT has no `null`.
+REG-FLD-011 of `registry-fields.md` states the result of a `null` in an unknown field, in a list, in
+the component map and in raw NBT data.
 
 For example, `{"type":null,"duration":3}` of `minecraft:attack_animation` gives `{"duration":3}`.
 `{"value":null}` of `minecraft:enchantable` is an error. Experiment E44 confirms this rule.

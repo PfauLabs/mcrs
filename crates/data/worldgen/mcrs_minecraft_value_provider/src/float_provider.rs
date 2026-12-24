@@ -51,7 +51,6 @@ impl DispatchedFloatProvider {
 
 #[dispatch(registry = mcrs_minecraft_value_provider_key::float_provider_type_keys::FloatProviderType)]
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum DispatchedFloatProvider {
     Constant {
         value: f32,

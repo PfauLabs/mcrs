@@ -1,7 +1,7 @@
 use crate::argument_set::ArgumentSet;
 use crate::context_view::{ContextView, Entry, SuggestionParent, contexts};
 use alloc::vec::Vec;
-use mcrs_command_graph::{Graph, NodeId, NodeKind, Requirement};
+use mcrs_command_graph::{Graph, Node, NodeId, NodeKind, Requirement, Suggests};
 use mcrs_command_syntax::{
     LibraryError, SEPARATOR, Span, Suggestion, SuggestionBuilder, SyntaxError,
     starts_with_ignore_case,
@@ -30,7 +30,7 @@ impl<E> ParseScratch<E> {
         graph: &Graph<A, R, H>,
         input: &'a str,
         start: usize,
-        source: &S,
+        source: &mut S,
     ) -> ParseResult<'a, 's, E>
     where
         A: ArgumentSet<S, Error = E>,
@@ -141,7 +141,7 @@ impl<'a, 's, E: Copy> ParseResult<'a, 's, E> {
         ))
     }
 
-    pub fn suggestion_parent_at(&self, cursor: usize) -> SuggestionParent<'s> {
+    pub fn suggestion_parent_at(&self, cursor: usize) -> SuggestionParent {
         let cursor = cursor.min(self.input.len());
         let mut contexts = self.contexts().peekable();
         while let Some(context) = contexts.next() {
@@ -168,42 +168,45 @@ impl<'a, 's, E: Copy> ParseResult<'a, 's, E> {
             ))
     }
 
-    pub fn suggest<'t, A, R, H, S>(
+    pub fn suggest<'t, A, R, H, S, T>(
         &self,
         graph: &'t Graph<A, R, H>,
-        source: &'t S,
-        out: &mut Vec<Suggestion<'t, A::Tooltip>>,
-    ) where
+        source: &S,
+        matches: fn(&str, &str) -> bool,
+        out: &mut Vec<Suggestion<'t, T>>,
+        mut argument: impl FnMut(NodeId, &'t Node<A, R, H>, &mut SuggestionBuilder<'t, '_, T>),
+    ) -> usize
+    where
         'a: 't,
-        A: ArgumentSet<S>,
         R: Requirement<S>,
+        T: PartialEq,
     {
-        let SuggestionParent {
-            node,
-            start,
-            context,
-        } = self.suggestion_parent_at(self.input().len());
+        let SuggestionParent { node, start } = self.suggestion_parent_at(self.input().len());
         let Some(parent) = graph.node(node) else {
-            return;
+            return start;
         };
         let mut builder = SuggestionBuilder::new(self.input(), start, out);
-        for &child in parent.children() {
+        for &id in parent.children() {
             let Some(child) = graph
-                .node(child)
+                .node(id)
                 .filter(|child| child.requirement().test(source))
             else {
                 continue;
             };
-            match child.kind() {
-                NodeKind::Root => {}
-                NodeKind::Literal(name) => {
+            match (child.kind(), child.suggests()) {
+                (NodeKind::Root, _) => {}
+                (NodeKind::Literal(name), _) => {
                     builder.suggest_matching([&**name], starts_with_ignore_case);
                 }
-                NodeKind::Argument { argument, .. } => {
-                    argument.suggest(source, &context, &mut builder);
+                (NodeKind::Argument { .. }, Suggests::Strings(strings)) => {
+                    builder.suggest_matching(strings.iter().map(|text| &**text), matches);
+                }
+                (NodeKind::Argument { .. }, Suggests::Type | Suggests::Source(_)) => {
+                    argument(id, child, &mut builder);
                 }
             }
         }
+        start
     }
 }
 
@@ -212,7 +215,7 @@ fn level<A, R, H, S>(
     node: NodeId,
     input: &str,
     cursor: usize,
-    source: &S,
+    source: &mut S,
     scratch: &mut ParseScratch<A::Error>,
     depth: usize,
 ) -> usize
@@ -230,7 +233,7 @@ where
     let literal = parent.children().iter().copied().find(|&child| {
         graph.node(child).is_some_and(|child| {
             matches!(child.kind(), NodeKind::Literal(name) if **name == *token)
-                && child.requirement().test(source)
+                && child.requirement().test(&*source)
         })
     });
     let only_literal = literal.as_slice();
@@ -247,7 +250,7 @@ where
         };
         if literal.is_none()
             && (matches!(child_node.kind(), NodeKind::Literal(_))
-                || !child_node.requirement().test(source))
+                || !child_node.requirement().test(&*source))
         {
             continue;
         }

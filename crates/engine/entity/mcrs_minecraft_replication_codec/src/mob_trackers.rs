@@ -161,11 +161,10 @@ impl MobTrackers {
         Ok(Some([add, extras]))
     }
 
-    pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) -> bool {
+    pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) {
         if let Some(missed) = self.missed.get_mut(&viewer) {
             missed.remove(&subject);
         }
-        self.mobs.contains_key(&subject)
     }
 
     pub(crate) fn forget(&mut self, viewer: ViewerId) {

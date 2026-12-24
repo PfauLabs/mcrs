@@ -1,36 +1,29 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::{BoolArgument, IntegerArgument};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
-const RULES: usize = GameRule::ALL.len();
+struct Queried(GameRule);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Query(GameRule),
-    Set(GameRule),
+impl Input for Queried {
+    type At<'a> = Queried;
 }
 
-#[derive(Clone, Copy, Debug)]
-enum ValueNode {
-    Bool(ArgumentHandle<BoolArgument>),
-    Int(ArgumentHandle<IntegerArgument>),
-    Absent,
+struct Assigned {
+    rule: GameRule,
+    value: i32,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct GameRuleCommand {
-    values: [[ValueNode; 2]; RULES],
+impl Input for Assigned {
+    type At<'a> = Assigned;
 }
 
 fn short_name(rule: GameRule) -> &'static str {
@@ -38,47 +31,39 @@ fn short_name(rule: GameRule) -> &'static str {
     name.split_once(':').map_or(name, |(_, path)| path)
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<GameRuleCommand, BuildError> {
-    let gamerule = registrar
-        .literal(NodeId::ROOT, "gamerule")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let mut values = [[ValueNode::Absent; 2]; RULES];
-    for (&rule, slot) in GameRule::ALL.iter().zip(values.iter_mut()) {
-        let definition = GameRuleDefinition::of(rule);
-        if !definition.required_features.is_empty() {
-            continue;
+pub(crate) fn add(app: &mut App) {
+    app.add_command("gamerule", |gamerule| {
+        let mut gamerule = gamerule.requires(CommandLevel::Gamemasters);
+        for &rule in GameRule::ALL {
+            let definition = GameRuleDefinition::of(rule);
+            if !definition.required_features.is_empty() {
+                continue;
+            }
+            for name in [short_name(rule), rule.as_static_str()] {
+                let mut named = gamerule
+                    .literal(name)
+                    .in_any_world()
+                    .runs_with(query, move |(), _| Queried(rule));
+                match definition.value {
+                    GameRuleValueType::Bool { .. } => {
+                        named.arg("value", BoolArgument).in_any_world().runs_with(
+                            set,
+                            move |(value,), _| Assigned {
+                                rule,
+                                value: i32::from(value),
+                            },
+                        );
+                    }
+                    GameRuleValueType::Int { min, max, .. } => {
+                        named
+                            .arg("value", IntegerArgument { min, max })
+                            .in_any_world()
+                            .runs_with(set, move |(value,), _| Assigned { rule, value });
+                    }
+                }
+            }
         }
-        for (name, value) in [short_name(rule), rule.as_static_str()]
-            .into_iter()
-            .zip(slot.iter_mut())
-        {
-            let named = registrar
-                .literal(gamerule, name)
-                .runs(Branch::Query(rule))
-                .in_any_world()
-                .id()?;
-            *value = match definition.value {
-                GameRuleValueType::Bool { .. } => ValueNode::Bool(
-                    registrar
-                        .arg(named, "value", BoolArgument)
-                        .runs(Branch::Set(rule))
-                        .in_any_world()
-                        .id()?,
-                ),
-                GameRuleValueType::Int { min, max, .. } => ValueNode::Int(
-                    registrar
-                        .arg(named, "value", IntegerArgument { min, max })
-                        .runs(Branch::Set(rule))
-                        .in_any_world()
-                        .id()?,
-                ),
-            };
-        }
-    }
-    Ok(GameRuleCommand { values })
+    });
 }
 
 fn value_text(rule: GameRule, value: i32) -> String {
@@ -95,69 +80,50 @@ fn result_of(rule: GameRule, value: i32) -> i32 {
     }
 }
 
-fn given_value(
-    context: &VanillaContext,
-    call: &Call<Branch, GameRuleCommand>,
-    rule: GameRule,
-) -> Result<i32, CommandFailure> {
-    let nodes = call
-        .command
-        .values
-        .get(usize::from(rule.id().number()))
-        .ok_or_else(CommandFailure::failed)?;
-    for node in nodes {
-        let value = match *node {
-            ValueNode::Bool(handle) => context.opt(&call.invocation, handle)?.map(i32::from),
-            ValueNode::Int(handle) => context.opt(&call.invocation, handle)?,
-            ValueNode::Absent => None,
-        };
-        if let Some(value) = value {
-            return Ok(value);
-        }
-    }
-    Err(CommandFailure::failed())
+fn current_value(rules: Option<Res<GameRules>>, rule: GameRule) -> i32 {
+    rules.map_or_else(|| GameRules::default().get(rule), |rules| rules.get(rule))
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, GameRuleCommand>>,
-    context: VanillaContext,
+fn query(
+    call: Call<Queried>,
+    rules: Option<Res<GameRules>>,
+    mut output: CommandOutput,
+) -> CommandResult {
+    let Queried(rule) = call.input;
+    let value = current_value(rules, rule);
+    output.success(
+        call.invocation,
+        Text::translate(
+            "commands.gamerule.query",
+            vec![
+                short_name(rule).into_text(),
+                value_text(rule, value).into_text(),
+            ],
+        ),
+        Feedback::Source,
+    );
+    Ok(result_of(rule, value))
+}
+
+fn set(
+    call: Call<Assigned>,
     rules: Option<Res<GameRules>>,
     mut output: CommandOutput,
     mut changes: ResMut<EffectQueue<ServerEdit>>,
 ) -> CommandResult {
-    let rules = rules.as_deref().cloned().unwrap_or_default();
-    match call.branch {
-        Branch::Query(rule) => {
-            let value = rules.get(rule);
-            output.success(
-                &call.invocation,
-                Text::translate(
-                    "commands.gamerule.query",
-                    vec![
-                        short_name(rule).into_text(),
-                        value_text(rule, value).into_text(),
-                    ],
-                ),
-                Feedback::Source,
-            );
-            Ok(result_of(rule, value))
-        }
-        Branch::Set(rule) => {
-            let value = given_value(&context, &call, rule)?;
-            let args = vec![
-                TranslateArg::Text(short_name(rule).into_text()),
-                TranslateArg::Text(value_text(rule, value).into_text()),
-            ];
-            if rules.get(rule) == value {
-                return Err(CommandFailure::translate("commands.gamerule.not_set", args));
-            }
-            output.effect(&mut changes, ServerEdit::GameRule { rule, value });
-            output.success(
-                &call.invocation,
-                Text::translate_args("commands.gamerule.set", args),
-                Feedback::SourceAndOperators,
-            );
-            Ok(result_of(rule, value))
-        }
+    let Assigned { rule, value } = call.input;
+    let args = vec![
+        TranslateArg::Text(short_name(rule).into_text()),
+        TranslateArg::Text(value_text(rule, value).into_text()),
+    ];
+    if current_value(rules, rule) == value {
+        return Err(CommandFailure::translate("commands.gamerule.not_set", args));
     }
+    output.effect(&mut changes, ServerEdit::GameRule { rule, value });
+    output.success(
+        call.invocation,
+        Text::translate_args("commands.gamerule.set", args),
+        Feedback::SourceAndOperators,
+    );
+    Ok(result_of(rule, value))
 }

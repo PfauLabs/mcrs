@@ -24,6 +24,7 @@ mod modifier;
 mod predicate;
 mod reach;
 mod site;
+mod state_mask;
 mod states;
 mod tree_buffers;
 
@@ -35,6 +36,7 @@ pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use reach::Reach;
 pub use site::Site;
+pub use state_mask::StateMask;
 pub use states::{BlockLayout, PropertyLayout, StateCount, WorldStates, with_digit};
 pub use tree_buffers::{
     Branch, DecoratorBuffers, FoliageAttachment, MAX_LEAF_DISTANCE, SetOrder, TreeBuffers,
@@ -113,8 +115,6 @@ pub fn scan_height_at_least<W: WorldGenVolume + ?Sized>(
             .any(|z| column_height(volume, kind, x, z) >= floor)
     })
 }
-
-pub type StateMask = Arc<FixedBitSet>;
 
 pub type BiomeMask = Arc<FixedBitSet>;
 

@@ -133,14 +133,11 @@ mod tests {
     };
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
-    use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
-    use mcrs_minecraft_replication::{
-        Listing, PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients,
-    };
+    use mcrs_minecraft_replication::{PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients};
     use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
     use mcrs_minecraft_engine_bus::{
@@ -239,14 +236,11 @@ mod tests {
                             PlayerData::Spawn(PlayerSpawn {
                                 viewer: actor_viewer,
                                 uuid: Uuid::from_u128(1),
-                                username: "Alice".to_owned(),
-                                properties: Vec::new(),
                                 pose: Pose {
                                     position: DVec3::new(0.5, 64.0, 0.5),
                                     look: <_>::default(),
                                 },
-                                game_mode: GameMode::Survival,
-                                listing: Listing::Listed,
+                                spawn_profile: None,
                                 attributes: Vec::new(),
                                 entries: PlayerEntries::default(),
                             })

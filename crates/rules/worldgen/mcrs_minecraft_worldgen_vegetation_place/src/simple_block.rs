@@ -378,7 +378,6 @@ mod carpet_tests {
     };
     use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, SHAPE_COUNT};
     use rustc_hash::FxHashMap as HashMap;
-    use std::sync::Arc;
 
     const ORIGIN: BlockPos = BlockPos::new(0, 0, 0);
     const AIR: VoxelId = VoxelId(0);
@@ -402,12 +401,7 @@ mod carpet_tests {
         MossyCarpetStates {
             by_shape,
             by_state,
-            attaches: [
-                Arc::clone(&attach),
-                Arc::clone(&attach),
-                Arc::clone(&attach),
-                attach,
-            ],
+            attaches: [attach.clone(), attach.clone(), attach.clone(), attach],
             air: AIR,
             world_seed: 42,
         }

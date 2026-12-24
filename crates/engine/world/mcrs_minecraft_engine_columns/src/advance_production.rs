@@ -136,7 +136,7 @@ mod tests {
     use crate::column_store::ColumnStoreOutput;
     use crate::heightmap::PendingColumnHeightmaps;
     use crate::stored_columns_landing::tests::{empty_chunk, empty_column};
-    use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
+    use crate::stored_columns_landing::{LandingPace, PendingColumnFacts, land_stored_columns};
 
     fn store_world() -> World {
         let mut world = World::new();
@@ -146,6 +146,7 @@ mod tests {
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
+        world.init_resource::<LandingPace>();
         world
     }
 

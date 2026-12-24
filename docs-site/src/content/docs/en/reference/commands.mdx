@@ -141,7 +141,7 @@ A player types commands in chat. The server also reads its standard input, and e
 
 ## For plugin authors
 
-A command is ordinary Bevy plugin code. A plugin calls `add_command` with a build function and a run function, and both `plugin.rs` files show the pattern. A command can write effects that other systems apply, and commands also raise a `CommandEvent` that can be cancelled. A plugin must be compiled into the server, because there is no loader for other plugins and no decision about one yet. [Commands for plugins](/docs/en/plugins/commands/) has the details.
+A command is ordinary Bevy plugin code. A plugin calls `add_command` with a closure that builds the nodes and gives each one its handler, as the files of the vanilla commands show. A command can write effects that other systems apply, and commands also raise a `CommandEvent` that can be cancelled. A plugin must be compiled into the server, because there is no loader for other plugins and no decision about one yet. [Commands for plugins](/docs/en/plugins/commands/) has the details.
 
 [^285]: <Status issue={285} /> Tracks the command tree with permission levels and the commands packet.
 [^667]: <Status issue={667} /> Tracks command dialects and the Bedrock commands packet.
