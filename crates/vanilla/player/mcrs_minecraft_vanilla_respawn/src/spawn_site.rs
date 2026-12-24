@@ -256,10 +256,11 @@ impl SpawnSite<'_, '_> {
         let (motion, surface, floor) = self.columns.get(column.entity).ok()?;
         let local_x = usize::try_from(x & 15).ok()?;
         let local_z = usize::try_from(z & 15).ok()?;
+        let highest_block = |first_free: i32| first_free.saturating_sub(1);
         Some(SpawnColumnHeights {
-            motion: motion.0.get(local_x, local_z),
-            surface: surface.0.get(local_x, local_z),
-            ocean_floor: floor.0.get(local_x, local_z),
+            motion: highest_block(motion.0.get(local_x, local_z)),
+            surface: highest_block(surface.0.get(local_x, local_z)),
+            ocean_floor: highest_block(floor.0.get(local_x, local_z)),
         })
     }
 }

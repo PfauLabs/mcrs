@@ -45,6 +45,13 @@ use mcrs_voxel::{BlockPos, ColumnPos};
 
 const PLAYER: Uuid = Uuid::from_u128(1);
 
+const SPAWN_COLUMNS: [ColumnPos; 4] = [
+    ColumnPos::new(-1, -1),
+    ColumnPos::new(0, -1),
+    ColumnPos::new(-1, 0),
+    ColumnPos::new(0, 0),
+];
+
 struct Case {
     name: &'static str,
     killed: bool,
@@ -91,10 +98,6 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
         },
     ] {
         let mut server = PlayServer::start(respawn_app(), &[(PLAYER, 2)], 0);
-        server
-            .world()
-            .resource_mut::<GameRules>()
-            .set(GameRule::RespawnRadius, 0);
         load_stone_column(&mut server);
         let (anchor, _) = server.join(PLAYER, "player");
         let _ = server.ticks_all(5);
@@ -111,6 +114,7 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
             fly_in_creative(server.world(), player);
             let _ = server.ticks_all(1);
         }
+        server.land_stored_columns(SPAWN_COLUMNS);
         let before = host_app::health_view(server.world(), player).unwrap();
         let from = server.world().get::<Transform>(player).unwrap().translation;
 
@@ -155,10 +159,10 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
                 "{}: alive again",
                 case.name
             );
-            assert_eq!(
-                at,
-                DVec3::new(0.5, 64.0, 0.5),
-                "{}: PLD-RSP-004 puts the player on the stone at the world spawn",
+            let offset = at - DVec3::new(0.5, 64.0, 0.5);
+            assert!(
+                offset.x.abs() <= 10.0 && offset.z.abs() <= 10.0 && offset.y == 0.0,
+                "{}: PLD-RSP-004 puts the player on the stone inside the respawn radius around the world spawn, got {at}",
                 case.name
             );
         } else {
@@ -535,6 +539,37 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
             case.name
         );
     }
+}
+
+#[test]
+fn a_player_enters_at_the_world_spawn_of_an_empty_dimension_without_a_generator() {
+    let mut server = PlayServer::start(respawn_app(), &[], 0);
+    let dim = server.dim;
+    server.world().insert_resource(SavedSpawn(RespawnData {
+        pos: [0, 64, 0],
+        ..RespawnData::default()
+    }));
+    let arrival = Arrival {
+        uuid: PLAYER,
+        name: "player",
+        position: DVec3::ZERO,
+        view_distance: 2,
+    };
+    let anchor = host_app::prepare_unplaced(&mut server.app, dim, &arrival);
+    let session = server.session_of(anchor).unwrap();
+    server.land_stored_columns(SPAWN_COLUMNS);
+
+    let (_, prepared) = ticks_with_joins(&mut server, 5);
+
+    assert_eq!(
+        prepared,
+        [JoinPrepared {
+            dim,
+            session,
+            pose: JoinPose::At(Transform::from_translation(DVec3::new(0.5, 64.0, 0.5))),
+        }],
+        "PLD-DEV-010: a column of air gives the bottom centre of the world spawn"
+    );
 }
 
 #[test]

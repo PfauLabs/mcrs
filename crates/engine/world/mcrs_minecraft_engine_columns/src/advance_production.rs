@@ -4,7 +4,7 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Component, Local, Query, Res, ResMut};
 use mcrs_minecraft_engine_block_update::{BlockChange, BlockPlaced};
 use mcrs_minecraft_engine_bus::PlayerView;
-use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LightGated};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading, LightGated};
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, SentChunkView};
@@ -33,11 +33,13 @@ pub(crate) fn production_has_work(
     store: Res<ColumnStoreLink>,
     sent_views: Query<&SentChunkView>,
     placed: MessageReader<BlockPlaced>,
+    coverage: MessageReader<ColumnCoverage>,
 ) -> bool {
     let views = sent_views.iter().filter_map(|view| view.0);
-    !production.is_idle()
+    production.has_due_work()
         || !store.is_idle()
         || !placed.is_empty()
+        || !coverage.is_empty()
         || !production.views_match(views)
 }
 
@@ -61,6 +63,7 @@ pub(crate) fn advance_production<H: HeldColumns>(
     snapshots: ColumnSnapshots,
     sent_views: Query<&SentChunkView>,
     mut placed: MessageReader<BlockPlaced>,
+    mut coverage: MessageReader<ColumnCoverage>,
     light_gated: Option<Res<LightGated>>,
     mut unproduced: MessageWriter<ColumnUnproduced>,
     mut pending: Local<Vec<ColumnPos>>,
@@ -86,6 +89,11 @@ pub(crate) fn advance_production<H: HeldColumns>(
         state: placed.new_state,
     });
     production.note_block_changes(changes, lit_by_data_layer, store, lights);
+    for change in coverage.read() {
+        if let ColumnCoverage::Entered(column) = *change {
+            production.recheck_ring(column);
+        }
+    }
     production.take_store_answers(store, lights);
     production.take_snapshots(dim_row, &snapshots, store, lights, &mut pending);
     production.take_light(loading, store);
@@ -135,6 +143,7 @@ mod tests {
     fn store_world() -> World {
         let mut world = World::new();
         MessageRegistry::register_message::<BlockPlaced>(&mut world);
+        MessageRegistry::register_message::<ColumnCoverage>(&mut world);
         MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
@@ -287,6 +296,12 @@ mod tests {
                 world.resource::<ColumnProduction>().wants(waiting),
                 "{order}: the column waits for the failed neighbour"
             );
+            let others = waiting.square(1).filter(|&column| column != failed);
+            step(&mut world, others.map(found).collect(), vec![]);
+            assert!(
+                !world.resource::<ColumnProduction>().has_due_work(),
+                "{order}: a column that waits is no work for a tick"
+            );
 
             world.resource_scope(|world, mut production: Mut<ColumnProduction>| {
                 production.want(failed, world.resource::<ColumnStoreLink>());
@@ -422,6 +437,7 @@ mod tests {
         let column = ColumnPos::new(0, 0);
         let mut world = World::new();
         MessageRegistry::register_message::<BlockPlaced>(&mut world);
+        MessageRegistry::register_message::<ColumnCoverage>(&mut world);
         MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
         let loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
         world.spawn((

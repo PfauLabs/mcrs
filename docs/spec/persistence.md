@@ -517,7 +517,9 @@ column is written.
 
 A saved column whose status is below `minecraft:full` reads as a missing column. The server does
 not quarantine the region for it. The world can generate the column. The server does not write over
-the saved bytes of that column until the world produces a full column at that position. A region
+the saved bytes of that column until the world produces a full column at that position. In a
+dimension with no world generator, a changed column of air is such a full column
+(SAVE-COLUMN-002). A region
 write that writes other columns of the region keeps the record of that column unchanged.
 
 The game runs a datafixer for a file of an older version. Thus the server writes the world version of this game version
@@ -1096,7 +1098,15 @@ A column that the server unloads is written when at least one of these is true:
 
 - at least one section changed since it landed;
 - some sections came from a dirty column or a region file, and the other sections did not;
-- a scheduled block or fluid tick changed since the column landed.
+- a scheduled block or fluid tick changed since the last record of the column.
+
+The scheduled ticks of a column changed when one of these is true:
+
+- a tick of the column is active, thus its delay runs;
+- the number of ticks of the column is not the number of ticks in its last record. A tick that ran
+  after a periodic write is such a change, also when it changed no block.
+
+The last record is the record that the column landed from, or a later write of the loaded column.
 
 A column that came back from the data layer unchanged is not written again. The server writes a
 generated column when the world generator answers (SAVE-COLUMN-005) and when its light is done
@@ -1113,11 +1123,14 @@ from the data layer unchanged. Such a column obeys all these conditions:
 
 - each section came from a dirty column or a region file;
 - no section changed since it landed;
-- no scheduled block or fluid tick changed since the column landed.
+- no scheduled block or fluid tick changed since the last record of the column.
 
 A dimension with no world generator uses a column of air for each column with no record. This column
 counts as a column that came back from the data layer unchanged. Thus only a change writes it.
-Reason: a later start with a world generator can then generate it. The biome of the column is
+Reason: a later start with a world generator can then generate it. A column with a status below
+`minecraft:full` reads as a column with no record (SAVE-VERSION-001), so it is also a column of air.
+A change of that column of air replaces the saved bytes of the partial column with a full column. A
+later start with a world generator then does not generate that column. The biome of the column is
 `minecraft:the_void`. When that biome has no id below 256, the biome is the biome with the id 0, and
 the server writes a warning.
 

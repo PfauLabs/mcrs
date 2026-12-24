@@ -60,7 +60,7 @@ pub(crate) fn mark_changed_sections(
 }
 
 pub(crate) fn mark_added_block_entity(
-    added: On<Insert<InSection>>,
+    added: On<Insert<(InSection, BlockEntity)>>,
     links: Query<&InSection>,
     edits: Query<&mut SectionEdits>,
 ) {
@@ -68,7 +68,7 @@ pub(crate) fn mark_added_block_entity(
 }
 
 pub(crate) fn mark_replaced_block_entity(
-    replaced: On<Discard<BlockEntity>>,
+    replaced: On<Discard<(InSection, BlockEntity)>>,
     links: Query<&InSection>,
     edits: Query<&mut SectionEdits>,
 ) {
@@ -210,7 +210,7 @@ pub(crate) fn save_dirty_loaded_columns(
     columns: Query<ColumnMarks>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    scheduled: Option<Res<ScheduledTicks>>,
+    mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
     mut edits: Query<&mut SectionEdits>,
     mut commands: Commands,
@@ -242,6 +242,9 @@ pub(crate) fn save_dirty_loaded_columns(
             let Some(stored) = snapshots.take_unlit(slot.entity) else {
                 continue;
             };
+            if let (Some(scheduled), Some(copied)) = (scheduled.as_deref_mut(), &copied) {
+                scheduled.note_recorded(column, &copied.ticks);
+            }
             store.put(column, restamp(stored, copied, now));
             for section in dirty {
                 if let Ok(mut edits) = edits.get_mut(section) {
@@ -276,7 +279,7 @@ pub(crate) fn save_all_loaded_columns(
     columns: Query<&ColumnSections>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    scheduled: Option<Res<ScheduledTicks>>,
+    mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
     mut commands: Commands,
     request: Option<Res<SaveRequest>>,
@@ -305,6 +308,9 @@ pub(crate) fn save_all_loaded_columns(
                 continue;
             }
             if let Some(stored) = snapshots.take_unlit(slot.entity) {
+                if let (Some(scheduled), Some(copied)) = (scheduled.as_deref_mut(), &copied) {
+                    scheduled.note_recorded(column, &copied.ticks);
+                }
                 store.put(column, restamp(stored, copied, now));
             }
         }
@@ -421,6 +427,15 @@ mod tests {
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it comes");
         world.entity_mut(entity).insert(chest(1));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it changes");
+        world.entity_mut(entity).remove::<BlockEntity>();
+        assert_eq!(take_mark(world), SectionEdits::Unsaved, "it loses its data");
+        world.entity_mut(entity).insert(chest(2));
+        assert_eq!(take_mark(world), SectionEdits::Unsaved, "its data returns");
+        let other = world.spawn(SectionEdits::Saved).id();
+        world.entity_mut(entity).insert(InSection(other));
+        assert_eq!(take_mark(world), SectionEdits::Unsaved, "it moves away");
+        world.entity_mut(entity).insert(InSection(section));
+        assert_eq!(take_mark(world), SectionEdits::Unsaved, "it moves in");
         world.despawn(entity);
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it leaves");
     }

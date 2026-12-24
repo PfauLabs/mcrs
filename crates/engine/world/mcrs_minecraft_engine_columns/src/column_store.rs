@@ -444,14 +444,12 @@ impl ColumnStoreLink {
             .is_some_and(|read| read.saved != SavedColumn::Unknown)
     }
 
-    pub(crate) fn release_refused(&mut self, column: ColumnPos, section: Entity) {
+    pub(crate) fn release_refused(&mut self, column: ColumnPos, section: Entity) -> bool {
         let Some(held) = self.refused.get_mut(&column) else {
-            return;
+            return false;
         };
         held.retain(|&kept| kept != section);
-        if held.is_empty() {
-            self.refused.remove(&column);
-        }
+        held.is_empty() && self.refused.remove(&column).is_some()
     }
 
     fn read(&mut self, column: ColumnPos) -> &mut ColumnRead {

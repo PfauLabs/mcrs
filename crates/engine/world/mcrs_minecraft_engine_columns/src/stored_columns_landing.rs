@@ -53,11 +53,15 @@ pub(crate) fn fetch_loading_columns(
     mut stages: ParamSet<(MessageReader<SectionStageChanged>, SectionStages)>,
     mut loading: Local<Vec<SectionStageChanged>>,
     mut store: ResMut<ColumnStoreLink>,
+    mut production: ResMut<ColumnProduction>,
 ) {
     for change in stages.p0().read() {
         match change.to {
             SectionStage::Unloading => {
-                store.release_refused(ColumnPos::from(change.pos), change.section);
+                let column = ColumnPos::from(change.pos);
+                if store.release_refused(column, change.section) {
+                    production.recheck_ring(column);
+                }
             }
             SectionStage::Loading if change.from != Some(SectionStage::Fetching) => {
                 loading.push(*change);

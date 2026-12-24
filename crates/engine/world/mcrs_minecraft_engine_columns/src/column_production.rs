@@ -20,6 +20,7 @@ use mcrs_minecraft_anvil::StoredColumn;
 #[derive(Resource, Default)]
 pub struct ColumnProduction {
     wanted: FxHashMap<ColumnPos, Wanted>,
+    due: Vec<ColumnPos>,
     fetching: FxHashMap<ColumnPos, FetchFrom>,
     lit_world: FxHashSet<ColumnPos>,
     light_edits: Vec<ColdLightEdit>,
@@ -63,6 +64,14 @@ impl ColumnProduction {
             && self.lit.is_empty()
     }
 
+    pub(crate) fn has_due_work(&self) -> bool {
+        !self.due.is_empty() || !self.fetching.is_empty() || !self.lit.is_empty()
+    }
+
+    pub(crate) fn recheck_ring(&mut self, column: ColumnPos) {
+        self.due.extend(column.square(1));
+    }
+
     #[must_use]
     pub fn pending_columns(&self) -> usize {
         self.wanted.len()
@@ -79,6 +88,7 @@ impl ColumnProduction {
 
     pub fn want(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
         self.failed.remove(&column);
+        self.due.push(column);
         self.wanted
             .entry(column)
             .or_insert_with(|| Wanted::new(Delivery::Version, store.last_written(column)))
@@ -86,6 +96,7 @@ impl ColumnProduction {
     }
 
     fn relight(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
+        self.due.push(column);
         self.wanted
             .entry(column)
             .or_insert_with(|| Wanted::new(Delivery::Light, store.last_written(column)));
@@ -127,6 +138,7 @@ impl ColumnProduction {
 
     fn arrive(&mut self, column: ColumnPos, stored: StoredColumn, source: Source, lights: Lights) {
         self.fetching.remove(&column);
+        self.recheck_ring(column);
         if lights == Lights::Yes && self.views.iter().any(|view| view.reaches(column, 1)) {
             for (y, section) in (stored.min_section_y..).zip(&stored.sections) {
                 self.light_edits.push(ColdLightEdit::Load {
@@ -232,6 +244,7 @@ impl ColumnProduction {
             wanted.ring_changed = Changed::No;
             wanted.written = store.last_written(column);
             wanted.light = Ask::NotAsked;
+            self.due.push(column);
             return;
         }
         let Some(wanted) = self.wanted.remove(&column) else {
@@ -322,6 +335,7 @@ impl ColumnProduction {
                 }
                 Err(NoColumn::Abandoned) => {
                     self.fetching.remove(&column);
+                    self.recheck_ring(column);
                 }
                 Err(NoColumn::Refused) => {
                     self.fetching.remove(&column);
@@ -383,6 +397,7 @@ impl ColumnProduction {
             if wanted.ring_changed == Changed::Yes {
                 wanted.ring_changed = Changed::No;
                 wanted.light = Ask::NotAsked;
+                self.due.push(column);
                 continue;
             }
             self.finish(column, Some(light), loading, store);
@@ -396,8 +411,9 @@ impl ColumnProduction {
         lights: Lights,
         pending: &mut Vec<ColumnPos>,
     ) {
-        pending.extend(self.wanted.keys().copied());
+        mem::swap(&mut self.due, pending);
         pending.sort_unstable();
+        pending.dedup();
         for column in pending.drain(..) {
             let Some(wanted) = self.wanted.get(&column) else {
                 continue;

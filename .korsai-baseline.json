@@ -3088,11 +3088,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_simulation_queue::tick_queue::TickQueue::collect_head",
-      "fingerprint": "28cb5b9d72df937a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_simulation_queue::tick_queue::TickQueue::due_sections",
       "fingerprint": "1b2066a283683144"
     },
