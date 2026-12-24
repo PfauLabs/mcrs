@@ -399,6 +399,7 @@ and capture the request. Its text is `/x a`.
   1. If the text starts with `/`, the parse starts at position 1. Otherwise it starts at 0.
   2. Parse the text with the source of the player (`command-parser.md`, section 4).
   3. Collect the suggestions at the end of the text (`command-parser.md`, section 6).
+     CMDP-SUG-003 states how long the server waits for data.
   4. Send `command_suggestions`.
 - **Postconditions:**
   - All positions count from the start of the text, the `/` included.
@@ -432,16 +433,26 @@ for `/gamem` as an operator on a vanilla server. The reply has the start 1 and t
 one suggestion `gamemode`. A request for `/gamemode` gets no suggestion, because the only match
 equals the text (`command-parser.md`, CMD-SUG-005).
 
-### CMDP-SUG-003: Pace
+### CMDP-SUG-003: Pace and wait
 
 - **Behavior:**
-  - The server sends a reply to the latest request of a player.
+  - The server must send a reply to the latest request of a player. The only exception is a
+    request with a text that is too long (CMDP-SUG-001).
   - The server can drop a request that a newer request of the same player replaces.
   - The server must limit the work on requests for each player in each tick.
-- **Postconditions:** a reply to an older request is allowed. The client ignores it
-  (CMDP-SUG-001).
+  - The suggestions of an argument can need data that is not ready. The reply then waits until
+    the data of all arguments of the request is ready, for a maximum of 2 seconds.
+  - After 2 seconds, the server sends the suggestions that are ready. An argument whose data is
+    not ready contributes no suggestions.
+  - A newer request of the same player ends the wait of the older request.
+  - When a player leaves the dimension during the wait, the server sends an empty reply to the
+    request.
+- **Postconditions:**
+  - A reply to an older request is allowed. The client ignores it (CMDP-SUG-001).
+  - When no suggestion is ready after 2 seconds, the reply is empty.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: send three
+Provenance: `source_suggested` for the pace, `design` for the wait. Kind: semantic, with a
+deviation for the wait (CMDP-DEV-005). Confidence: medium. Experiment: send three
 requests in one network write, before the next tick of a vanilla server. The third request
 gets a reply.
 
@@ -595,6 +606,23 @@ defect of a command. No command line of normal play triggers it in the reference
 experiment confirms it. `command-execute.md`, CMD-EX-073, also uses this feedback for a read of
 a target in another dimension.
 
+### CMDP-EXEC-006: A command line that waits for data
+
+- **Inputs:** a command line of a player whose command needs data that is not ready, for example
+  the answer of a network service.
+- **Behavior:**
+  - The command line waits until the data is ready. Then the command continues.
+  - The later command lines of the same player wait until this command line ends. Then they run in
+    the order in which the player sent them.
+  - The command lines of other players do not wait for it.
+  - A load of data ends after a maximum of 30 seconds. When the data is not ready then, the command
+    line fails. The player gets the failure message of CMDP-EXEC-003 and no context message. The
+    text of that message is unspecified.
+- **Postconditions:** a command line that fails after the wait also ends. The next command line of
+  the player then runs.
+
+Provenance: `design`. Kind: deviation (CMDP-DEV-006). Confidence: high.
+
 ---
 
 ## 6. Intentional deviations
@@ -636,9 +664,47 @@ such a redirect: each target has the check of the node that redirects to it, or 
   character outside the Basic Multilingual Plane before `p`. The probe cannot record a message
   whose cut falls inside a surrogate pair, so no scenario has a step for it.
 
+### CMDP-DEV-005: A suggestion reply waits for a maximum of 2 seconds
+
+- **Rule:** CMDP-SUG-003.
+- **Reference:** the reply waits until every suggestion source is complete, with no limit. A
+  source that does not complete leaves the request with no reply. A newer request replaces an
+  older request only before the server starts it. The server can still answer an older request
+  that it started. A change of dimension does not end a request. The provenance is
+  `source_suggested`.
+- **Reason:** one slow source must not hide the suggestions that are ready. The data of one
+  dimension is not available after the player leaves it.
+- **Visible to the client:** yes, only for an argument whose data comes later. The player sees the
+  list after a maximum of 2 seconds, and the list can lack the values that are not ready. The next
+  change of the input sends a new request, which can give these values. In the reference, the
+  list shows later or never. After a change of dimension, the client gets an empty reply and shows
+  nothing for it.
+- **Bug reference:** none.
+- **Test:** a differential test uses only arguments whose data is ready. It does not find this
+  difference.
+
+### CMDP-DEV-006: A command line can wait for data
+
+- **Rule:** CMDP-EXEC-006.
+- **Reference:** no command line of a player waits for an earlier one. A command that needs the
+  profile of an unknown player name stops the whole server until the network service answers. The
+  command `fetchprofile` ends at once and gives its result later, so a later command line can run
+  before that result. The provenance is `source_suggested`.
+- **Reason:** a slow network service or disk must not stop the game for all players. A player
+  expects that the command lines take effect in the order in which the player sent them.
+- **Visible to the client:** yes. During the wait, the results of the later command lines of that
+  player come later. After a maximum of 30 seconds for one load, the player gets a failure message.
+  The other players see no delay, and in the reference the game can stop for them.
+- **Bug reference:** none.
+- **Test:** a differential test compares the order of the results only for command lines whose data
+  is ready.
+
 ---
 
 ## 7. Unresolved
 
 - The chat specification must state the command spam limit and the chat visibility rules for
   system messages.
+- CMDP-EXEC-006: what occurs to a command line that waits, and to the later command lines, when the
+  player leaves the dimension or the server.
+- CMDP-EXEC-006: whether a later command line of the console waits for an earlier one.
