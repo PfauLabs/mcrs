@@ -1,12 +1,13 @@
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_shape_codec::ComponentPatchFile;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
 use mcrs_minecraft_loot_condition_file::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
@@ -180,7 +181,7 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_custom_data", alias = "set_custom_data")]
     SetCustomData { tag: CustomDataFile },
     #[serde(rename = "minecraft:set_components", alias = "set_components")]
-    SetComponents { components: NbtCompound },
+    SetComponents { components: ComponentPatchFile },
     #[serde(rename = "minecraft:furnace_smelt", alias = "furnace_smelt")]
     FurnaceSmelt {
         #[serde(default = "yes")]

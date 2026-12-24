@@ -2,7 +2,6 @@
 
 extern crate alloc;
 
-mod lenient_value;
 mod number_seed;
 mod page_bound;
 mod saved;
@@ -24,6 +23,7 @@ pub use saved_walk::SavedSink;
 pub use saved_walk::walk_saved;
 pub use saved_walk::walk_stack;
 pub use shaped_value::BlockPredicateFile;
+pub use shaped_value::ComponentPatchFile;
 pub use shaped_value::EntityComponentsFile;
 pub use shaped_value::EntityPredicatesFile;
 pub use shaped_value::ItemPredicateFile;

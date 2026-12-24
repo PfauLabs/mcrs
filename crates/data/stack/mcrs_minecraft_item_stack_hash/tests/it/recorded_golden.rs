@@ -11,7 +11,9 @@ use serde::Deserialize;
 
 use crate::common::ensure;
 use crate::plain_golden::hash_of;
+use crate::plain_golden::json;
 use crate::plain_golden::json_of;
+use crate::plain_golden::read_golden_input;
 use crate::plain_golden::read_json;
 use crate::plain_golden::read_saved_value;
 use crate::plain_golden::same_json;
@@ -286,8 +288,8 @@ fn check(row: &Recorded, scratch: &mut HashScratch) -> Result<(), String> {
     let component = type_of(kind);
     let recorded = network_nbt(&row.nbt);
     let value = match &row.input {
-        Some(input) => read_json(component, input)
-            .map_err(|error| format!("{case}: {kind} reads {input}: {error}"))?,
+        Some(input) => read_golden_input(component, kind, input, &json(&row.json))
+            .map_err(|error| format!("{case}: {error}"))?,
         None => read_saved_value(component, TagDeserializer(&recorded))
             .map_err(|error| format!("{case}: reads the recorded NBT: {error}"))?,
     };

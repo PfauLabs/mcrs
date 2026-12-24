@@ -1,12 +1,15 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_data_value::{DataValue, DataValueRef};
+use mcrs_minecraft_data_value::{DataValue, DataValueRef, ReadError};
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
     MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
 };
 use mcrs_minecraft_item_shape::{NameLookup, NameTable, RootId, TextTape};
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use serde::de::{self, DeserializeSeed};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -83,6 +86,43 @@ impl Canonical {
         let value = DataValue::deserialize(TextTape::binary(&tape))?;
         Ok(Self { tape, value })
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ComponentPatchFile(NbtCompound);
+
+impl ComponentPatchFile {
+    #[must_use]
+    pub fn compound(&self) -> &NbtCompound {
+        &self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for ComponentPatchFile {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let json = deserializer.is_human_readable();
+        let file = DataValue::deserialize(deserializer)?;
+        if json {
+            check_values(file.as_ref()).map_err(de::Error::custom)?;
+        }
+        file.read().map(Self)
+    }
+}
+
+fn check_values(patch: DataValueRef<'_>) -> Result<(), ReadError> {
+    let names = InternedNames::of(patch);
+    let mut bytes = Vec::new();
+    for (name, value) in patch.entries().into_iter().flatten() {
+        let Some(kind) = DataComponentType::read(name) else {
+            continue;
+        };
+        let component = ComponentType(kind.id().number());
+        bytes.clear();
+        if let Some(seed) = SavedSeed::new(SHAPES, component, &names, &mut bytes) {
+            seed.deserialize(value.into_deserializer())?;
+        }
+    }
+    Ok(())
 }
 
 struct InternedNames(Vec<ResourceLocationBuf>);

@@ -902,7 +902,9 @@ impl Baker<'_, '_> {
                 ModifierOp::Sequence(self.modifiers(Some(functions), &format!("{path}.functions")))
             }
             ModifierKind::SetBannerPattern { patterns, .. } => self.banner_patterns(patterns, path),
-            ModifierKind::SetComponents { components } => self.set_components(components, path),
+            ModifierKind::SetComponents { components } => {
+                self.set_components(components.compound(), path)
+            }
             kind => self.pending(kind, path),
         };
         self.take_problems(path);

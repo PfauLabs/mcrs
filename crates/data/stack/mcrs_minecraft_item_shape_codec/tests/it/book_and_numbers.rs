@@ -1,6 +1,9 @@
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed, read_wire, write_wire};
+use mcrs_minecraft_item_shape::RootId;
+use mcrs_minecraft_item_shape::shapes::{ITEM_PREDICATE_ROOT, MOB_EFFECTS_PREDICATE_ROOT, SHAPES};
+use mcrs_minecraft_item_shape_codec::{
+    ComponentPatchFile, Saved, SavedSeed, read_wire, write_wire,
+};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use serde::de::DeserializeSeed;
 
@@ -61,71 +64,100 @@ fn seed(number: &str) -> String {
     format!(r#"{{"loot_table":"minecraft:chests/x","seed":{number}}}"#)
 }
 
+enum Place {
+    Component(&'static str),
+    Root(RootId),
+    Patch,
+}
+
+fn read_place(place: &Place, json: &str) -> Result<String, String> {
+    match place {
+        Place::Component(kind) => read_json(kind, json).map(|value| write_json(kind, &value)),
+        Place::Root(root) => {
+            let names = report_names().unwrap();
+            let mut value = Vec::new();
+            SavedSeed::at_root(SHAPES, *root, names, &mut value)
+                .expect("the root exists")
+                .deserialize(&mut serde_json::Deserializer::from_str(json))
+                .map_err(|error| error.to_string())?;
+            let saved = Saved::at_root(SHAPES, *root, &value, names).expect("the root exists");
+            serde_json::to_string(&saved).map_err(|error| error.to_string())
+        }
+        Place::Patch => serde_json::from_str::<ComponentPatchFile>(json)
+            .map(|_| json.to_owned())
+            .map_err(|error| error.to_string()),
+    }
+}
+
 #[test]
-fn a_json_number_keeps_the_low_bits_of_its_value() {
+fn a_json_number_of_an_int_place_is_whole_and_in_the_range_of_the_place() {
+    let map_id = || Place::Component("minecraft:map_id");
+    let loot = || Place::Component("minecraft:container_loot");
+    let colour = || Place::Component("minecraft:dyed_color");
+    let fireworks = || Place::Component("minecraft:fireworks");
+    let stew = || Place::Component("minecraft:suspicious_stew_effects");
+    let effects = || Place::Root(MOB_EFFECTS_PREDICATE_ROOT);
+    let same =
+        |place, json: &str, written: &str| (place, json.to_owned(), Some(written.to_owned()));
+    let fault = |place, json: &str| (place, json.to_owned(), None);
     let cases = [
-        (
-            "minecraft:container_loot",
-            seed("1e19"),
-            seed("-8446744073709551616"),
+        same(map_id(), "1", "1"),
+        same(map_id(), "1.0", "1"),
+        same(map_id(), "1e0", "1"),
+        same(map_id(), "-0.0", "0"),
+        same(map_id(), "-2147483648", "-2147483648"),
+        fault(map_id(), "1.5"),
+        fault(map_id(), "-1.5"),
+        fault(map_id(), "2147483648"),
+        fault(map_id(), "4294967297"),
+        fault(map_id(), "1e30"),
+        same(
+            loot(),
+            &seed("9223372036854775807"),
+            &seed("9223372036854775807"),
         ),
-        (
-            "minecraft:container_loot",
-            seed("1.0e19"),
-            seed("-8446744073709551616"),
+        same(loot(), &seed("1.0e18"), &seed("1000000000000000000")),
+        fault(loot(), &seed("9223372036854775808")),
+        fault(loot(), &seed("18446744073709551617")),
+        fault(loot(), &seed("1e19")),
+        fault(loot(), &seed("1.5")),
+        same(colour(), "4294901760", "-65536"),
+        same(colour(), "-2147483648", "-2147483648"),
+        fault(colour(), "4294967296"),
+        fault(colour(), "1.5"),
+        same(
+            fireworks(),
+            r#"{"flight_duration":-1}"#,
+            r#"{"flight_duration":-1}"#,
         ),
-        (
-            "minecraft:container_loot",
-            seed("10000000000000000000"),
-            seed("-8446744073709551616"),
+        fault(fireworks(), r#"{"flight_duration":1.5}"#),
+        same(
+            stew(),
+            r#"[{"id":"minecraft:speed","duration":1.5}]"#,
+            r#"[{"id":"minecraft:speed"}]"#,
         ),
-        (
-            "minecraft:container_loot",
-            seed("1.5e19"),
-            seed("-3446744073709551616"),
+        fault(
+            Place::Component("minecraft:consumable"),
+            r#"{"on_consume_effects":[{"effects":[{"id":"minecraft:speed","duration":1.5}],"type":"minecraft:apply_effects"}]}"#,
         ),
-        (
-            "minecraft:container_loot",
-            seed("9.3e18"),
-            seed("-9146744073709551616"),
+        fault(
+            Place::Root(ITEM_PREDICATE_ROOT),
+            r#"{"count":{"min":1.5,"max":4294967297}}"#,
         ),
-        (
-            "minecraft:container_loot",
-            seed("-1e19"),
-            seed("8446744073709551616"),
+        fault(effects(), r#"{"minecraft:speed":{"amplifier":1.5}}"#),
+        fault(Place::Patch, r#"{"minecraft:damage":1.5}"#),
+        fault(Place::Patch, r#"{"minecraft:damage":4294967297}"#),
+        same(
+            Place::Patch,
+            r#"{"minecraft:damage":1.0,"!minecraft:lore":{}}"#,
+            r#"{"minecraft:damage":1.0,"!minecraft:lore":{}}"#,
         ),
-        (
-            "minecraft:container_loot",
-            seed("18446744073709551617"),
-            seed("9223372036854775807"),
-        ),
-        (
-            "minecraft:map_id",
-            "3000000000".to_owned(),
-            "-1294967296".to_owned(),
-        ),
-        (
-            "minecraft:map_id",
-            "3000000000.5".to_owned(),
-            "-1294967296".to_owned(),
-        ),
-        (
-            "minecraft:map_id",
-            "1e10".to_owned(),
-            "1410065408".to_owned(),
-        ),
-        (
-            "minecraft:map_id",
-            "-3e9".to_owned(),
-            "1294967296".to_owned(),
-        ),
-        ("minecraft:map_id", "3.5".to_owned(), "3".to_owned()),
     ];
     let mut failures = Vec::new();
-    for (kind, input, expected) in cases {
-        let written = read_json(kind, &input).map(|value| write_json(kind, &value));
-        if written.as_deref() != Ok(expected.as_str()) {
-            failures.push(format!("{kind} {input}: {written:?} != {expected}"));
+    for (place, input, expected) in cases {
+        let written = read_place(&place, &input);
+        if written.as_ref().ok() != expected.as_ref() {
+            failures.push(format!("{input}: {written:?} != {expected:?}"));
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
