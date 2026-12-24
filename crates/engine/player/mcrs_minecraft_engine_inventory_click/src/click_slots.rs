@@ -3,6 +3,7 @@ use core::iter;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_slot_gate::Gate;
@@ -26,10 +27,10 @@ use mcrs_minecraft_item_stack::MaxStackSize;
 
 const CAPACITY: usize = MenuLayout::MAX_LEN as usize + 42;
 
-const OPEN: SlotAccess = SlotAccess {
-    limit: 99,
-    take: Gate::Permits,
-    place: Gate::Permits,
+const BUTTON: SlotAccess = SlotAccess {
+    take: Gate::Refuses,
+    place: Gate::Refuses,
+    ..SlotAccess::OPEN
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +78,7 @@ impl<'w> ClickSlots<'w> {
         player: Entity,
         layout: &MenuLayout,
         parts: &MenuParts,
+        buttons: MenuButtons,
         cursor: SlotRef,
         holder_slots: &Query<(&Slots, Option<&SlotPolicy>)>,
         stacks: &mut Stacks,
@@ -88,13 +90,18 @@ impl<'w> ClickSlots<'w> {
             slots: [UNKNOWN; CAPACITY],
             len: 0,
         };
-        let entries = (0..layout.len()).filter_map(|index| parts.slot(layout.entry(index)?));
+        let slot = |index| parts.slot(layout.entry(index)?);
+        let pressed = (0..layout.len()).filter(|&index| buttons.contains(index));
+        for slot in pressed.filter_map(slot) {
+            read.add(slot, Some(BUTTON), holder_slots, stacks);
+        }
+        let entries = (0..layout.len()).filter_map(slot);
         let inventory = (0..Holder::Inventory.slot_count()).map(|index| SlotRef {
             holder: player,
             index,
         });
         for slot in entries.chain(iter::once(cursor)).chain(inventory) {
-            read.add(slot, holder_slots, stacks);
+            read.add(slot, None, holder_slots, stacks);
         }
         read
     }
@@ -102,6 +109,7 @@ impl<'w> ClickSlots<'w> {
     fn add(
         &mut self,
         slot: SlotRef,
+        fixed: Option<SlotAccess>,
         holder_slots: &Query<(&Slots, Option<&SlotPolicy>)>,
         stacks: &mut Stacks,
     ) {
@@ -119,7 +127,9 @@ impl<'w> ClickSlots<'w> {
         let stack = content
             .get(index)
             .and_then(|entity| planned(entity, self.len, known, stacks));
-        let access = policy.map_or(OPEN, |policy| policy.access(slot.index));
+        let access = (fixed)
+            .or_else(|| policy.map(|policy| policy.access(slot.index)))
+            .unwrap_or(SlotAccess::OPEN);
         let Some(free) = self.slots.get_mut(self.len) else {
             return;
         };

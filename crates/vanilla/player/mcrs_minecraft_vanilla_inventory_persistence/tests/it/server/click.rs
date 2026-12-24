@@ -130,6 +130,11 @@ impl Packet {
         }
     }
 
+    pub(crate) fn with_state(mut self, state_id: i32) -> Self {
+        self.state_id = state_id;
+        self
+    }
+
     pub(crate) fn claiming(
         mut self,
         changed: Vec<(u16, Option<HashedStack>)>,

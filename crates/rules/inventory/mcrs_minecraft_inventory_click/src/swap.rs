@@ -38,22 +38,37 @@ pub(crate) fn swap<M: Menu<Slot = S::Slot>, S: Slots>(
         left: left.slot,
         right: right.slot,
     };
+    let returns = |held: Planned<S::Stack>| held.count <= hotbar.limit && view.place(&hotbar, held);
     match (target.stack, hotbar.stack) {
         (None, None) => Ok(()),
+        (_, Some(_)) if !hotbar.takes() => Ok(()),
+        (Some(held), None) if !returns(held) => Ok(()),
         (Some(_), None) if target.takes() => ops.push(exchange(&target, &hotbar)),
         (Some(_), None) => Ok(()),
         (None, Some(keyed)) if !view.place(&target, keyed) => Ok(()),
         (None, Some(keyed)) if keyed.count <= target.cap(keyed) => {
             ops.push(exchange(&hotbar, &target))
         }
-        (None, Some(keyed)) => fill::<S>(&target, &hotbar, keyed, ops),
+        (None, Some(keyed)) => fill::<S>(&target, &hotbar, target.cap(keyed), 0, ops),
         (Some(_), Some(keyed)) if !target.takes() || !view.place(&target, keyed) => Ok(()),
-        (Some(_), Some(keyed)) if keyed.count <= target.cap(keyed) => {
-            ops.push(exchange(&target, &hotbar))
+        (Some(held), Some(keyed)) if keyed.count <= target.cap(keyed) => {
+            if returns(held) {
+                ops.push(exchange(&target, &hotbar))
+            } else {
+                Ok(())
+            }
         }
         (Some(held), Some(keyed)) => {
-            insert_held(view, &target, held, player.selected, ops)?;
-            fill::<S>(&target, &hotbar, keyed, ops)
+            let filled = target.cap(keyed);
+            let left = Seat::<S> {
+                stack: Some(Planned {
+                    count: keyed.count - filled,
+                    ..keyed
+                }),
+                ..hotbar
+            };
+            let returned = insert_held(view, &target, &left, held, player.selected, ops)?;
+            fill::<S>(&target, &hotbar, filled, returned, ops)
         }
     }
 }
@@ -61,24 +76,31 @@ pub(crate) fn swap<M: Menu<Slot = S::Slot>, S: Slots>(
 fn fill<S: Slots>(
     target: &Seat<S>,
     hotbar: &Seat<S>,
-    keyed: Planned<S::Stack>,
+    filled: u8,
+    returned: u8,
     ops: &mut Ops<S>,
 ) -> Result<(), ClickError> {
-    ops.push(Op::Split {
-        from: hotbar.slot,
-        to: target.slot,
-        count: target.cap(keyed),
-    })
+    let (from, to) = if filled >= returned {
+        (hotbar.slot, target.slot)
+    } else {
+        (target.slot, hotbar.slot)
+    };
+    match filled.abs_diff(returned) {
+        0 => Ok(()),
+        count => ops.push(Op::Split { from, to, count }),
+    }
 }
 
 fn insert_held<M: Menu<Slot = S::Slot>, S: Slots>(
     view: &View<'_, M, S>,
     target: &Seat<S>,
+    hotbar: &Seat<S>,
     held: Planned<S::Stack>,
     selected: u8,
     ops: &mut Ops<S>,
-) -> Result<(), ClickError> {
+) -> Result<u8, ClickError> {
     let mut pushed: Result<(), ClickError> = Ok(());
+    let mut returned = 0;
     let slot = |index: u16| {
         let Some(slot) = view.slots.inventory(index) else {
             return Slot::Other;
@@ -86,8 +108,13 @@ fn insert_held<M: Menu<Slot = S::Slot>, S: Slots>(
         if slot == target.slot {
             return Slot::Other;
         }
-        let Ok(seen) = view.load(slot) else {
-            return Slot::Other;
+        let seen = if slot == hotbar.slot {
+            *hotbar
+        } else {
+            let Ok(seen) = view.load(slot) else {
+                return Slot::Other;
+            };
+            seen
         };
         if !view.place(&seen, held) {
             return Slot::Other;
@@ -108,6 +135,10 @@ fn insert_held<M: Menu<Slot = S::Slot>, S: Slots>(
             return;
         }
         pushed = match view.slots.inventory(index) {
+            Some(to) if to == hotbar.slot => {
+                returned = count;
+                Ok(())
+            }
             Some(to) => ops.push(Op::Split {
                 from: target.slot,
                 to,
@@ -139,7 +170,7 @@ fn insert_held<M: Menu<Slot = S::Slot>, S: Slots>(
             count: insertion.rest,
         })?;
     }
-    Ok(())
+    Ok(returned)
 }
 
 fn swap_button_slot(button: u8) -> Option<u16> {

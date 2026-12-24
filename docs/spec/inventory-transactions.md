@@ -44,6 +44,7 @@ refers to its rules by id.
 - **Edge**: the part of the server that changes the packets of one edition into requests.
 - **Clicked slot**: the slot that a `container_click` packet names.
 - **Menu**: the ordered set of slots that a player has open. A later specification defines it.
+- **Button entry**, **press**, **uncovered slot**: as `inventory.md`, section 0, defines them.
 - **Drag**: the sequence of `container_click` packets of the click kind quick craft.
 - **Result slot**: a slot of a menu whose stack the menu makes from other slots, for example the
   slot of the craft result. A take from a result slot can give the slot a new stack.
@@ -338,9 +339,10 @@ A denial is a result of its own, not a reason of ITX-REJ-001. Reason: each reaso
 is a function of the inputs of ITX-MOD-003 and names one operation. A denial depends on other
 inputs, names no operation, and does not show a defect of the edge (ITX-JAV-003).
 
-**ITX-ATM-007** (`design`, semantic). After a rejection or a denial, the client must get the
-stack that the server holds for each slot that the client changed before the answer. The edge of
-each edition sends it (ITX-JAV-005, ITX-JAV-022, ITX-BED-004, ITX-BED-006). Reason: the client
+**ITX-ATM-007** (`design`, semantic). The client can change a slot before the answer of the server.
+After a rejection or a denial, the client must get the stack that the server holds for each such
+slot. The edge of each edition sends it (ITX-JAV-005, ITX-JAV-022, ITX-BED-004, ITX-BED-006). For an
+uncovered slot of the Java Edition, INV-SYN-011 states the time of the packet. Reason: the client
 showed its own result before the answer came.
 
 **ITX-ATM-008** (`design`, semantic). The server gives each request to the denial point one
@@ -416,13 +418,15 @@ this order. The first check that fails ends the work on the packet.
 | 3 | The menu is valid for the player. A later specification states this check. | The server does nothing and sends nothing. |
 | 4 | The slot index is smaller than the number of slots of the menu. | The server does nothing and sends nothing. |
 
-Check 4 passes for each negative slot index, not only for -1 and -999. A negative slot index
-other than -999 has the result of the slot index -1 in each click kind. In check 2, the server
-also sends the data values of the menu.
+Check 4 passes for each negative slot index, not only for -1 and -999. A negative slot index other
+than -999 has the result of the slot index -1 in each click kind. In check 2, the server also sends
+the data values of the menu. INV-SYN-011 states what the server does for an uncovered slot when the
+packet passes checks 1 and 4.
 
 **ITX-JAV-002** (`source_suggested`, semantic). After the checks, the edge makes the request of
 the click kind (ITX-JAV-006) and the server applies it. A state id that is not the state id of
-the server does not stop the click.
+the server does not stop the click. A click that gives a press makes no request (INV-MNU-013). The
+server then does ITX-JAV-004.
 
 **ITX-JAV-003** (`design`, semantic). The edge reads the slots and the server applies the request
 with no other change to those slots between the two. A request of a click that the edge makes
@@ -430,9 +434,9 @@ correctly has no rejection. A rejection of such a request shows a defect of the 
 point is between the read and the examination (ITX-ATM-010). A denial is not a defect of the
 edge.
 
-**ITX-JAV-004** (`source_suggested`, client agreement). After the request, the server compares
-the packet with the slots. A stack of the server matches a hashed stack of the packet as
-STK-HSH-003 states.
+**ITX-JAV-004** (`source_suggested`, client agreement). After the request, the server compares the
+packet with the slots of the open menu. A stack of the server matches a hashed stack of the packet
+as STK-HSH-003 states.
 
 | Condition | What the server sends |
 |-----------|-----------------------|
@@ -442,17 +446,19 @@ STK-HSH-003 states.
 | The state id is equal, and each slot and the cursor stack match. | Nothing. |
 
 For a slot that the packet lists as changed, the client holds the hashed stack of the packet. For
-each other slot, the client holds the stack that the server sent last.
+each other slot of the open menu, the client holds the stack that the server sent last. The packet
+cannot list an uncovered slot (ITX-JAV-021). INV-SYN-011 states what the server sends for it.
 
-**ITX-JAV-005** (`design`, semantic). When a request of a click has a rejection, the server
-changes no slot and then does ITX-JAV-004. The client thus gets each stack that differs from its
-own result. The server does not disconnect the player. Reason: ITX-ATM-007, and the reference
-also only corrects the client.
+**ITX-JAV-005** (`design`, semantic). When a request of a click has a rejection, the server changes
+no slot and then does ITX-JAV-004. For the open menu, the client thus gets each stack that differs
+from its own result. INV-SYN-011 states the uncovered slots. The server does not disconnect the
+player. Reason: ITX-ATM-007, and the reference also only corrects the client.
 
 ### 6.2 The click kinds
 
-**ITX-JAV-006** (`source_suggested`, semantic). Each click kind gives the operations of this
-table. A click whose condition is false gives a request with an empty list.
+**ITX-JAV-006** (`source_suggested`, semantic). Each click kind gives the operations of this table.
+A click whose condition is false gives a request with an empty list. A click on a button entry gives
+no operation (INV-MNU-012).
 
 | Click kind | Wire value | Buttons | Operations | Rule |
 |------------|------------|---------|------------|------|
@@ -530,9 +536,17 @@ slot gets a new stack after a take. Thus each pass on a result slot can move ite
 question Q2.
 
 **ITX-JAV-010** (`source_suggested`, semantic). Swap with a hotbar key uses the slot `H` of the
-player that the button names. When `S` is the slot `H`, the click gives no operation. Thus no
-slot changes, and the edge makes no `swap` that ITX-OP-011 rejects (ITX-JAV-003). In each other
-case, the click gives the operations of the first row whose condition is true.
+player that the button names. The click gives no operation when one of these conditions is true:
+
+- `S` is the slot `H`.
+- `H` holds a stack, and `take(H)` is false (deviation D7).
+- The click has the condition of row 3 or of row 8, and `place(H, S)` is false (deviation D7).
+- The click has the condition of row 3 or of row 8, and `count(S)` is larger than `limit(H)`
+  (deviation D7).
+
+Thus no slot changes, and the edge makes no operation that ITX-OP-002 or ITX-OP-011 rejects
+(ITX-JAV-003). In each other case, the click gives the operations of the first row whose condition
+is true.
 
 | # | Condition | Operations |
 |---|-----------|------------|
@@ -544,11 +558,25 @@ case, the click gives the operations of the first row whose condition is true.
 | 6 | `S` holds the empty stack. | `split(H, S, cap(S, H))` |
 | 7 | `take(S)` is false, or `place(S, H)` is false. | none |
 | 8 | `count(H)` is not larger than `cap(S, H)`. | `swap(S, H)` |
-| 9 | each other case | The stack of `S` goes to the inventory of the player, then `split(H, S, cap(S, H))`. |
+| 9 | each other case | operations that give the stacks of this list |
 
-In row 9, the stack of `S` enters the inventory of the player by the insert rule of the player
-inventory. The insert skips each slot whose place filter refuses the stack (INV-INS-003). The part
-that does not fit becomes a dropped stack. `inventory.md` states that rule (INV-INS-001).
+In row 9, the displaced stack is the stack that `S` holds before the click. These steps state the
+stacks after the click:
+
+1. `S` holds `cap(S, H)` items of the stack of `H`. `H` keeps the other items.
+2. The displaced stack enters the player inventory by the insert rule (INV-INS-001, INV-INS-003).
+   The insert rule reads the stacks of step 1. Thus the displaced stack can enter `H`.
+3. The items that find no room are one dropped stack. This applies also to a player with infinite
+   materials (deviation D6).
+
+The order and the number of the operations in row 9 are not specified. In these examples, `limit(S)`
+is 1, and no other slot of the player holds a book or a compass:
+
+| Before the click | After the click |
+|------------------|-----------------|
+| `H` holds 64 books and `S` holds 1 book. | `H` holds 64 books and `S` holds 1 book. |
+| `H` holds 64 books and `S` holds 1 compass. `P[9]` holds the empty stack, and it is the first such slot. | `H` holds 63 books, `S` holds 1 book, and `P[9]` holds the compass. |
+| As the row above, but each main slot holds a stack. | `H` holds 63 books and `S` holds 1 book. The compass is a dropped stack. |
 
 **ITX-JAV-011** (`source_suggested`, semantic). Pick up all gives operations when each of these
 conditions is true: the slot index is 0 or more, `C` holds a stack, and `S` holds the empty stack
@@ -612,13 +640,13 @@ by the first row whose condition is true. "Reset" sets the drag state to idle wi
 | 6 | Stage 2. | The edge makes the request of ITX-JAV-018. Then reset. |
 
 A click of each other click kind while the drag is open resets the drag. That click gives an
-empty list.
+empty list. On a button entry, that click also gives no press (INV-MNU-015).
 
 **ITX-JAV-017** (`source_suggested`, semantic). A slot `S` enters the set when each of these
 conditions is true:
 
 - `S` holds the empty stack, or `same(S, C)` is true and `count(S)` is not larger than `max(C)`;
-- `place(S, C)` is true;
+- `place(S, C)` is true, or `S` is the slot of a button entry (`design`, INV-MNU-013);
 - the drag kind is 2, or `count(C)` is larger than the number of slots in the set;
 - the menu permits a drag to `S`. `inventory.md` (INV-MNU-005) and `client-container-screen.md`
   (CCS-MNU-004) state this condition for their menus. A later specification states it for each
@@ -632,7 +660,8 @@ number of slots in the set.
 
 - When `z` is 0, the list is empty.
 - When `z` is 1, the result is the pick up click of ITX-JAV-008 on that slot. The button of that
-  click is the drag kind. Drag kind 2 thus gives an empty list.
+  click is the drag kind. Drag kind 2 thus gives an empty list. On a button entry, the pick up click
+  gives a press and no operation (`design`, INV-MNU-013). Drag kind 2 gives no press.
 - When `z` is 2 or more and the drag kind is 0 or 1, each slot `X` of the set gets one
   `split(C, X, n)`.
 
@@ -642,21 +671,25 @@ time, before the first `split`. A slot gets a `split` only when the conditions o
 true again, with this change: `count(C)` is `z` or more. A `split` with `n` of 0 or less is not in
 the list. The items that no slot gets stay in the cursor.
 
+When `z` is 2 or more, a button entry of the set counts in `z`. It gets no `split` and gives no
+press (`design`, INV-MNU-012). Its part stays in the cursor. Reason: the vanilla client counts the
+entry too, so each other slot gets the part that the client shows.
+
 **ITX-JAV-019** (`design`, semantic). The `split` operations of ITX-JAV-018 are in the order of
 the slot index in the menu, smallest first. Reason: the result does not depend on the order, and
 a fixed order makes the request the same in each run.
 
 **ITX-JAV-020** (`source_suggested`, semantic). A drag of drag kind 2 with 2 or more slots makes
-items. The server does this for each slot `X` of the set for which the conditions of ITX-JAV-017
-are true again:
+items. The server skips the slot of a button entry. It does this for each other slot `X` of the set
+for which the conditions of ITX-JAV-017 are true again:
 
 - `X` holds a stack with the item and the components of `C` and the count `cap(X, C)`;
 - `g(X)` is `cap(X, C)` minus the count that `X` held before.
 
-After the last slot, the count of the cursor is `count(C)` minus the sum of each `g(X)`. When
-that number is 0 or less, the cursor holds the empty stack. The click thus makes only the items
-that the cursor did not hold. No operation of this document states it (ITX-ATM-005).
-`inventory.md` states its operations (INV-CRE-005).
+After the last slot, the count of the cursor is `count(C)` minus the sum of each `g(X)`. When that
+number is 0 or less, the cursor holds the empty stack. A button entry has no `g(X)`. The click thus
+makes only the items that the cursor did not hold. No operation of this document states it
+(ITX-ATM-005). `inventory.md` states its operations (INV-CRE-005).
 
 ### 6.4 The denial
 
@@ -665,7 +698,7 @@ before the answer of the server comes. This table lists them for each packet tha
 
 | Packet of the client | What the client changes before the answer |
 |----------------------|-------------------------------------------|
-| `container_click` | each slot that the packet lists as changed, and the cursor (ITX-JAV-004) |
+| `container_click` | each slot that the packet lists as changed, and the cursor (ITX-JAV-004); each uncovered slot that the click changes, which the packet does not list (INV-SYN-011) |
 | `player_action`, status 4 | `P[n]`, the selected slot: it removes the items of the drop (INV-SEL-004) |
 | `player_action`, status 5 or 8 | as ITX-JAV-025 states |
 | `set_creative_mode_slot` | the slot of the packet (INV-CRE-004) |
@@ -686,7 +719,7 @@ server does what this table states. The comparison is that of INV-SYN-003.
 
 | Input | After the denial |
 |-------|------------------|
-| a click (ITX-JAV-002) | The server does ITX-JAV-004, as after a rejection (ITX-JAV-005). The client gets each slot and the cursor that it changed. ITX-JAV-024 states the drag. |
+| a click (ITX-JAV-002) | The server does ITX-JAV-004, as after a rejection (ITX-JAV-005). The client gets each slot of the open menu that it changed, and the cursor. INV-SYN-011 states the uncovered slots. ITX-JAV-024 states the drag. |
 | a drop, status 4 or 5 (INV-SEL-004) | The client view of `P[n]` becomes not known. The comparison sends `P[n]`. |
 | the hand swap, status 8 (INV-SEL-005) | The server does INV-SEL-006, as after a rejection. The comparison sends `P[n]` and `P[40]`. The client changed neither slot (ITX-JAV-025), so the two packets carry the stacks that it holds. The use of an item does not stop. |
 | a creative set (INV-CRE-004) | The client view of `M[i]` is the stack of the packet, as INV-CRE-006 states for a failed check. The comparison sends `M[i]` when the two stacks differ. |
@@ -800,6 +833,31 @@ reason.
 - **Visible to the client**: yes, when a plugin denies: the slots that the client changed return
   to the stacks of the server. With no such plugin, the server behaves as the reference.
 - **Test**: a differential test runs with no plugin that denies.
+
+**D6.**
+
+- **Rule**: ITX-JAV-010, row 9.
+- **Reference**: when the player has infinite materials, the reference destroys the items of the
+  displaced stack that find no room. For each other player, these items become a dropped stack, as
+  in mcrs.
+- **Reason**: a swap moves items. No operation destroys items (ITX-ATM-005). One rule for all
+  players needs no exception.
+- **Visible to the client**: yes. A creative player with a full inventory sees an item entity.
+- **Bug reference**: none.
+- **Test**: a differential test must not do a swap of row 9 as a creative player with a full
+  inventory.
+
+**D7.**
+
+- **Rule**: ITX-JAV-010, the conditions on `H`.
+- **Reference**: the reference does not read the filters and the slot limit of `H`. It exchanges the
+  two stacks.
+- **Reason**: a filter of a slot applies to each click (ITX-LIM-004, ITX-LIM-005). A `swap` that the
+  filter refuses has a rejection (ITX-OP-011).
+- **Visible to the client**: only when a plugin gives a filter or a slot limit to a hotbar slot or
+  to the off-hand slot. These slots have none by default.
+- **Bug reference**: none.
+- **Test**: a differential test runs with no plugin that gives a filter or a slot limit to `H`.
 
 ## 10. Experiments
 

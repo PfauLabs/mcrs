@@ -9,19 +9,20 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::world::World;
 use mcrs_minecraft_container_click::Click;
+use mcrs_minecraft_engine_inventory_menu::EntryPressed;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_item_request::Request;
-use mcrs_minecraft_engine_item_request::RequestId;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_click::Operations;
+use mcrs_minecraft_inventory_click::PlannedClick;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_inventory_transaction::Op;
 
+use crate::ClickOperations;
+use crate::MenuClick;
 use crate::MenuClickError;
 use crate::MenuClicker;
 use crate::MenuDrag;
@@ -54,7 +55,7 @@ impl MenuClicks<'_, '_> {
         click: Click,
         clicker: MenuClicker,
         shown: Option<Range<u16>>,
-    ) -> Result<Request, MenuClickError> {
+    ) -> Result<MenuClick<'_>, MenuClickError> {
         let menu = (self.viewers.get(viewer).ok())
             .and_then(Menus::open)
             .ok_or(MenuClickError::NoOpenMenu)?;
@@ -72,6 +73,7 @@ impl MenuClicks<'_, '_> {
             viewer,
             layout,
             parts,
+            *buttons,
             clicker.cursor,
             &self.holders,
             &mut self.stacks,
@@ -94,33 +96,14 @@ impl MenuClicks<'_, '_> {
         if let Ok(mut current) = self.world_and_drags.p1().get_mut(menu) {
             current.set_if_neq(MenuDrag(drag));
         }
-        planned?;
-        Ok(request(clicker.request, &self.ops))
-    }
-
-    pub fn cancel_drag(&mut self, menu: Entity) -> bool {
-        let mut drags = self.world_and_drags.p1();
-        let Ok(mut drag) = drags.get_mut(menu) else {
-            return false;
-        };
-        drag.set_if_neq(MenuDrag::default())
-    }
-}
-
-fn request(id: RequestId, ops: &Operations<SlotRef, StackHandle>) -> Request {
-    let mut request = Request::new(id);
-    for op in ops.iter() {
-        request = match op {
-            Op::Split { from, to, count } => request.with(Op::Split { from, to, count }),
-            Op::Merge { from, to } => request.with(Op::Merge { from, to }),
-            Op::Swap { left, right } => request.with(Op::Swap { left, right }),
-            Op::Set { slot, stack, count } => request.with(Op::Set {
-                slot,
-                stack: stack.map(|stack| stack.stack.entity),
-                count,
+        Ok(match planned? {
+            PlannedClick::Operations => MenuClick::Operations(ClickOperations(&self.ops)),
+            PlannedClick::Press { entry, press } => MenuClick::Press(EntryPressed {
+                viewer,
+                menu,
+                entry,
+                press,
             }),
-            Op::Drop { from, count } => request.with(Op::Drop { from, count }),
-        };
+        })
     }
-    request
 }

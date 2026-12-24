@@ -57,8 +57,7 @@ pub(crate) fn close_menu_sync(
         let Some(slot) = first_slots.slot(index) else {
             continue;
         };
-        let shared =
-            (0..closing_slots.layout.len()).find(|&other| closing_slots.slot(other) == Some(slot));
+        let shared = closing_slots.entries_of(slot).next();
         let Some(view) = shared.and_then(|other| {
             closing_sync
                 .view()

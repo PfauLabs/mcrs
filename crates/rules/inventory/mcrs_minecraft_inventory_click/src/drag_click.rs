@@ -1,11 +1,11 @@
-use mcrs_minecraft_container_click::{Click, Clicked};
+use mcrs_minecraft_container_click::{Click, Clicked, EntryPress};
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::{Op, Planned};
 
 use crate::drag_entry::drag_entry;
 use crate::pick_up::MouseButton;
 use crate::view::{Ops, Seat, View};
-use crate::{ClickError, ClickPlayer, Menu, Slots, pick_up};
+use crate::{ClickError, ClickPlayer, Menu, PlannedClick, Slots, pick_up};
 use mcrs_minecraft_inventory_drag::{
     Drag, DragEntry, DragKind, DragSplit, DragStage, EntryPreview,
 };
@@ -34,15 +34,15 @@ pub(crate) fn drag_click<M: Menu<Slot = S::Slot>, S: Slots>(
     player: ClickPlayer,
     drag: &mut Drag,
     ops: &mut Ops<S>,
-) -> Result<(), ClickError> {
+) -> Result<PlannedClick, ClickError> {
     let Some(step) = Step::of(click.button, drag) else {
         drag.reset();
-        return Ok(());
+        return Ok(PlannedClick::Operations);
     };
     let cursor = view.cursor()?;
     let Some(carried) = cursor.stack else {
         drag.reset();
-        return Ok(());
+        return Ok(PlannedClick::Operations);
     };
     match step {
         Step::Start => match DragKind::from_button(click.button) {
@@ -52,11 +52,11 @@ pub(crate) fn drag_click<M: Menu<Slot = S::Slot>, S: Slots>(
         },
         Step::Slot(kind) => {
             let Clicked::Entry(index) = click.clicked else {
-                return Ok(());
+                return Ok(PlannedClick::Operations);
             };
             let target = view.entry(index)?;
             let room = kind == DragKind::Full || u32::from(carried.count) > drag.len();
-            if room && admits(view, index, &target, carried) {
+            if room && joins(view, index, &target, carried) {
                 drag.insert(index);
             }
         }
@@ -64,12 +64,22 @@ pub(crate) fn drag_click<M: Menu<Slot = S::Slot>, S: Slots>(
             let ended = *drag;
             drag.reset();
             if kind == DragKind::Full && player.mode != PlayerMode::Creative {
-                return Ok(());
+                return Ok(PlannedClick::Operations);
             }
             return end(view, &ended, kind, &cursor, carried, ops);
         }
     }
-    Ok(())
+    Ok(PlannedClick::Operations)
+}
+
+fn joins<M: Menu<Slot = S::Slot>, S: Slots>(
+    view: &View<'_, M, S>,
+    index: u16,
+    target: &Seat<S>,
+    carried: Planned<S::Stack>,
+) -> bool {
+    drag_entry(view, index, target, carried).is_some()
+        && (view.menu.is_button(index) || view.place(target, carried))
 }
 
 fn admits<M: Menu<Slot = S::Slot>, S: Slots>(
@@ -88,31 +98,41 @@ fn end<M: Menu<Slot = S::Slot>, S: Slots>(
     cursor: &Seat<S>,
     carried: Planned<S::Stack>,
     ops: &mut Ops<S>,
-) -> Result<(), ClickError> {
+) -> Result<PlannedClick, ClickError> {
     let size = drag.len();
     let split = DragSplit::from_carried(kind, &carried, size);
     match (size, kind) {
-        (0, _) | (1, DragKind::Full) => Ok(()),
-        (1, DragKind::Split) => pick_up_single(view, drag, MouseButton::Primary, ops),
-        (1, DragKind::Single) => pick_up_single(view, drag, MouseButton::Secondary, ops),
-        (_, DragKind::Split | DragKind::Single) if u32::from(carried.count) < size => Ok(()),
-        (_, DragKind::Split | DragKind::Single) => spread(view, drag, split, cursor, carried, ops),
-        (_, DragKind::Full) => fill(view, drag, split, cursor, carried, ops),
+        (0, _) | (1, DragKind::Full) => {}
+        (1, DragKind::Split) => return click_single(view, drag, MouseButton::Primary, ops),
+        (1, DragKind::Single) => return click_single(view, drag, MouseButton::Secondary, ops),
+        (_, DragKind::Split | DragKind::Single) if u32::from(carried.count) < size => {}
+        (_, DragKind::Split | DragKind::Single) => {
+            spread(view, drag, split, cursor, carried, ops)?;
+        }
+        (_, DragKind::Full) => fill(view, drag, split, cursor, carried, ops)?,
     }
+    Ok(PlannedClick::Operations)
 }
 
-fn pick_up_single<M: Menu<Slot = S::Slot>, S: Slots>(
+fn click_single<M: Menu<Slot = S::Slot>, S: Slots>(
     view: &View<'_, M, S>,
     drag: &Drag,
     button: MouseButton,
     ops: &mut Ops<S>,
-) -> Result<(), ClickError> {
-    for index in drag.entries() {
-        if let Some(op) = pick_up::on_entry(view, index, button)? {
+) -> Result<PlannedClick, ClickError> {
+    for entry in drag.entries() {
+        if view.menu.is_button(entry) {
+            let press = match button {
+                MouseButton::Primary => EntryPress::Primary,
+                MouseButton::Secondary => EntryPress::Secondary,
+            };
+            return Ok(PlannedClick::Press { entry, press });
+        }
+        if let Some(op) = pick_up::on_entry(view, entry, button)? {
             ops.push(op)?;
         }
     }
-    Ok(())
+    Ok(PlannedClick::Operations)
 }
 
 fn spread<M: Menu<Slot = S::Slot>, S: Slots>(
