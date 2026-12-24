@@ -154,13 +154,13 @@ pub(crate) fn settle_strikes(
         strikes.record(damaged.hit, damaged.report.outcome);
     }
     for strike in strikes.0.drain(..) {
-        let Ok((key, mut projectile, mut orientation)) = arrows.get_mut(strike.arrow) else {
-            continue;
-        };
         let velocity = strike.velocity * BOUNCE;
         if strike.outcome == HitOutcome::Rejected
             && velocity.length_squared() >= SMALLEST_SPEED_SQUARED
         {
+            let Ok((key, mut projectile, mut orientation)) = arrows.get_mut(strike.arrow) else {
+                continue;
+            };
             projectile.deflect(velocity);
             let spread = KeyedStream::new(key, targets.clock.0).unit(0) as f32;
             orientation.step().yaw += BOUNCE_TURN + BOUNCE_TURN_SPREAD * spread;

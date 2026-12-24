@@ -75,6 +75,7 @@ impl Field {
 
     fn with(plugins: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
+        app.add_dimension_plugin(plugins);
         app.add_plugins(BirthClockPlugin);
         app.add_plugins(CommandPlugin::<VanillaCommands>::new());
         app.add_plugins((
@@ -86,7 +87,6 @@ impl Field {
             ProjectilePlugin,
         ));
         app.add_dimension_plugin(claims_plugin);
-        app.add_dimension_plugin(plugins);
         let mut server = PlayServer::start(app, &[(ALICE, 2)], 0);
         load_stone_column(&mut server);
         let (alice, _) = server.join(ALICE, "Alice");
@@ -131,23 +131,42 @@ impl Field {
     }
 
     fn shoot(&mut self, position: DVec3, velocity: DVec3) -> Entity {
-        self.server
-            .world()
-            .spawn((
-                Arrow,
-                projectile_body(
-                    EntityUuid::from_u128(5),
-                    Launch::new(Flight::ARROW, position, velocity),
-                )
-                .unwrap(),
-                LaunchedBy(self.archer),
-            ))
-            .id()
+        self.launch(Launch::new(Flight::ARROW, position, velocity))
+    }
+
+    fn launch(&mut self, launch: Launch) -> Entity {
+        let body = projectile_body(EntityUuid::from_u128(5), launch).unwrap();
+        let world = self.server.world();
+        world.spawn((Arrow, body, LaunchedBy(self.archer))).id()
+    }
+
+    fn arrow_in_the_ground(&mut self) -> Entity {
+        let above = DVec3::new(8.5, 66.0, 10.0);
+        let arrow = self.shoot(above, DVec3::NEG_Y * 3.0);
+        let _ = self.server.ticks_all(3);
+        assert_eq!(self.in_ground(arrow), Some(InGround(true)));
+        arrow
+    }
+
+    fn in_ground(&mut self, arrow: Entity) -> Option<InGround> {
+        self.server.world().get::<InGround>(arrow).copied()
+    }
+
+    fn resume(&mut self, arrow: Entity, velocity: DVec3) -> Mut<'_, Projectile> {
+        let world = self.server.world();
+        let mut projectile = world.get_mut::<Projectile>(arrow).unwrap();
+        projectile.resume(velocity);
+        projectile
     }
 
     fn position(&mut self, entity: Entity) -> DVec3 {
         let world = self.server.world();
         world.get::<Body>(entity).unwrap().state().position
+    }
+
+    fn position_of_player(&mut self, player: Entity) -> DVec3 {
+        let world = self.server.world();
+        world.get::<Transform>(player).unwrap().translation
     }
 
     fn velocity(&mut self, entity: Entity) -> DVec3 {
@@ -234,6 +253,25 @@ fn prj_ent_004_a_hit_on_a_player_pushes_it_and_tells_the_owner() {
     let before = field.health(bob);
     field.shoot(START, FORWARD);
     let packets = field.server.ticks_all(3);
+    assert_eq!(before - field.health(bob), 6.0);
+    assert!(field.hears_the_hit(packets.clone()));
+    let session = field.server.session_of(field.bob).unwrap();
+    let own = sent_to(session, packets);
+    let pushes = own_decoded::<ClientboundSetEntityMotion>(&own).count();
+    assert_eq!(pushes, 1);
+}
+
+#[test]
+fn prj_lib_004_the_last_flight_pushes_the_target_and_tells_the_owner() {
+    let mut field = Field::new();
+    let bob = field.bob_at_target(GameMode::Survival);
+    let before = field.health(bob);
+    let arrow = field.launch(Launch {
+        lifetime: 1,
+        ..Launch::new(Flight::ARROW, START, FORWARD)
+    });
+    let packets = field.server.ticks_all(3);
+    assert!(field.server.world().get_entity(arrow).is_err());
     assert_eq!(before - field.health(bob), 6.0);
     assert!(field.hears_the_hit(packets.clone()));
     let session = field.server.session_of(field.bob).unwrap();
@@ -335,6 +373,55 @@ fn prj_blk_002_an_arrow_that_something_moves_leaves_the_block() {
     let _ = field.server.ticks_all(20);
     let world = field.server.world();
     assert_eq!(world.get::<InGround>(arrow), Some(&InGround(true)));
+}
+
+#[test]
+fn prj_blk_002_an_arrow_that_a_plugin_starts_again_keeps_the_lifetime_of_the_plugin() {
+    let mut field = Field::new();
+    let arrow = field.arrow_in_the_ground();
+    field.resume(arrow, DVec3::Y).live_for(3);
+    let _ = field.server.ticks_all(2);
+    assert_eq!(field.in_ground(arrow), Some(InGround(false)));
+    let _ = field.server.ticks_all(1);
+    assert!(field.server.world().get_entity(arrow).is_err());
+}
+
+#[test]
+fn prj_blk_002_an_arrow_that_a_plugin_starts_again_stops_at_its_next_hit() {
+    for claimed in [false, true] {
+        let mut field = Field::new();
+        let arrow = field.arrow_in_the_ground();
+        let bob = field.bob_at_target(GameMode::Creative);
+        if claimed {
+            field.server.world().insert_resource(Claims);
+        }
+        field.resume(arrow, FORWARD + DVec3::Y * 0.3);
+        let _ = field.server.ticks_all(1);
+        assert_eq!(field.in_ground(arrow), Some(InGround(false)));
+        let hit = field.position(arrow);
+        assert!(hit.z < field.position_of_player(bob).z, "{hit}");
+        let _ = field.server.ticks_all(1);
+        let moved = field.position(arrow) - hit;
+        if claimed {
+            assert_eq!(moved, DVec3::ZERO, "the arrow of the claimer stays");
+        } else {
+            assert!(moved.z < -0.2, "the arrow bounces: {moved}");
+        }
+    }
+}
+
+fn cleaners(app: &mut App) {
+    app.add_observer(|claim: On<ProjectileHitClaim>, mut commands: Commands| {
+        commands.entity(claim.hit().entity).despawn();
+    });
+}
+
+#[test]
+fn prj_blk_001_another_plugin_can_remove_the_arrow_at_the_hit() {
+    let mut field = Field::with(cleaners);
+    let arrow = field.shoot(DVec3::new(8.5, 66.0, 10.0), DVec3::NEG_Y * 3.0);
+    let _ = field.server.ticks_all(3);
+    assert!(field.server.world().get_entity(arrow).is_err());
 }
 
 #[derive(Component)]

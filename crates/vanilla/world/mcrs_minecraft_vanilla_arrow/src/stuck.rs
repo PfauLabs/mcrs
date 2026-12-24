@@ -1,8 +1,8 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
-use bevy_ecs::query::With;
-use bevy_ecs::system::{Commands, If, Local, Query, Res, Single};
+use bevy_ecs::query::{Has, With};
+use bevy_ecs::system::{Commands, EntityCommands, If, Local, Query, Res, Single};
 use glam::DVec3;
 use mcrs_minecraft_collision_query::{EntityCollider, NoBodies, View, intersects};
 use mcrs_minecraft_collision_shape::Aabb;
@@ -42,15 +42,19 @@ pub(crate) struct Stuck {
 
 pub(crate) fn stick_in_block(
     hit: On<ProjectileHit>,
-    mut arrows: Query<(&mut Projectile, &Body), With<Arrow>>,
+    mut arrows: Query<(&mut Projectile, &Body, Has<Stuck>), With<Arrow>>,
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     mut commands: Commands,
 ) {
-    let (HitState::Open, Struck::Block { block, .. }) = (hit.state(), hit.struck) else {
+    let Ok((mut projectile, body, was_stuck)) = arrows.get_mut(hit.entity) else {
         return;
     };
-    let Ok((mut projectile, body)) = arrows.get_mut(hit.entity) else {
+    let mut arrow = commands.entity(hit.entity);
+    if was_stuck {
+        leave_block(&mut arrow);
+    }
+    let (HitState::Open, Struck::Block { block, .. }) = (hit.state(), hit.struck) else {
         return;
     };
     let Some(state) = world
@@ -65,7 +69,11 @@ pub(crate) fn stick_in_block(
         state,
         position: body.state().position,
     };
-    commands.entity(hit.entity).insert((InGround(true), stuck));
+    arrow.try_insert((InGround(true), stuck));
+}
+
+fn leave_block(arrow: &mut EntityCommands<'_>) {
+    arrow.try_remove::<Stuck>().try_insert(InGround(false));
 }
 
 pub(crate) fn release_arrows(
@@ -84,6 +92,10 @@ pub(crate) fn release_arrows(
         table: tables.collision(),
     };
     for (entity, &key, stuck, body, mut projectile) in &mut arrows {
+        if !projectile.is_stopped() {
+            leave_block(&mut commands.entity(entity));
+            continue;
+        }
         let position = body.state().position;
         let moved = position != stuck.position;
         if !moved && !matches!(view.block(stuck.block), Ok(state) if state != stuck.state) {
@@ -104,9 +116,6 @@ pub(crate) fn release_arrows(
         }
         projectile.live_for(STUCK_TICKS);
         projectile.resume(DVec3::ZERO);
-        commands
-            .entity(entity)
-            .remove::<Stuck>()
-            .insert(InGround(false));
+        leave_block(&mut commands.entity(entity));
     }
 }
