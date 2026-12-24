@@ -9870,6 +9870,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dispatch",
@@ -11985,6 +11986,7 @@ name = "mcrs_minecraft_structure_piece"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_dispatch",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",

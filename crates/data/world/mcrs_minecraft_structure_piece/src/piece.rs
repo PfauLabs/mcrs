@@ -1,7 +1,8 @@
 use mcrs_minecraft_core::{HeightmapName, Mirror, Rotation, mirror, rotation};
-use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer, dispatch};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_dispatch::{MapFormDeserializer, SeqFormDeserializer};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_int_array};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -237,7 +238,7 @@ fn deserialize_direction<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u
     deserializer.deserialize_any(Direction)
 }
 
-#[dispatch(registry = crate::structure_piece_keys::StructurePieceType, key = "id")]
+#[data_value(registry = crate::structure_piece_keys::StructurePieceType, key = "id")]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum SavedPiece {
@@ -262,7 +263,7 @@ pub enum SavedPiece {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         liquid_settings: Option<LiquidSettings>,
     },
-    #[dispatch(Tedp)]
+    #[data_value(Tedp)]
     DesertPyramid {
         #[serde(flatten)]
         header: GridTag,
@@ -274,16 +275,16 @@ pub enum SavedPiece {
         depth: i32,
         #[serde(rename = "HPos", default)]
         height_position: i32,
-        #[serde(rename = "hasPlacedChest0", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "hasPlacedChest0", default)]
         has_placed_chest_0: bool,
-        #[serde(rename = "hasPlacedChest1", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "hasPlacedChest1", default)]
         has_placed_chest_1: bool,
-        #[serde(rename = "hasPlacedChest2", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "hasPlacedChest2", default)]
         has_placed_chest_2: bool,
-        #[serde(rename = "hasPlacedChest3", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "hasPlacedChest3", default)]
         has_placed_chest_3: bool,
     },
-    #[dispatch(Tejp)]
+    #[data_value(Tejp)]
     JungleTemple {
         #[serde(flatten)]
         header: GridTag,
@@ -295,16 +296,16 @@ pub enum SavedPiece {
         depth: i32,
         #[serde(rename = "HPos", default)]
         height_position: i32,
-        #[serde(rename = "placedMainChest", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "placedMainChest", default)]
         placed_main_chest: bool,
-        #[serde(rename = "placedHiddenChest", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "placedHiddenChest", default)]
         placed_hidden_chest: bool,
-        #[serde(rename = "placedTrap1", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "placedTrap1", default)]
         placed_trap_1: bool,
-        #[serde(rename = "placedTrap2", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "placedTrap2", default)]
         placed_trap_2: bool,
     },
-    #[dispatch(Tesh)]
+    #[data_value(Tesh)]
     SwampHut {
         #[serde(flatten)]
         header: GridTag,
@@ -316,12 +317,12 @@ pub enum SavedPiece {
         depth: i32,
         #[serde(rename = "HPos", default)]
         height_position: i32,
-        #[serde(rename = "Witch", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Witch", default)]
         witch: bool,
-        #[serde(rename = "Cat", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Cat", default)]
         cat: bool,
     },
-    #[dispatch(Btp)]
+    #[data_value(Btp)]
     BuriedTreasure {
         #[serde(rename = "BB", serialize_with = "nbt_int_array")]
         bounds: [i32; 6],
@@ -330,29 +331,29 @@ pub enum SavedPiece {
         #[serde(rename = "GD", default)]
         gen_depth: i32,
     },
-    #[dispatch(Nestart)]
+    #[data_value(Nestart)]
     FortressStart(GridTag),
-    #[dispatch(Omcr)]
+    #[data_value(Omcr)]
     OceanMonumentCore(GridTag),
-    #[dispatch(Omdxr)]
+    #[data_value(Omdxr)]
     OceanMonumentDoubleX(GridTag),
-    #[dispatch(Omdxyr)]
+    #[data_value(Omdxyr)]
     OceanMonumentDoubleXY(GridTag),
-    #[dispatch(Omdyr)]
+    #[data_value(Omdyr)]
     OceanMonumentDoubleY(GridTag),
-    #[dispatch(Omdyzr)]
+    #[data_value(Omdyzr)]
     OceanMonumentDoubleYZ(GridTag),
-    #[dispatch(Omdzr)]
+    #[data_value(Omdzr)]
     OceanMonumentDoubleZ(GridTag),
-    #[dispatch(Omentry)]
+    #[data_value(Omentry)]
     OceanMonumentEntry(GridTag),
-    #[dispatch(Ompenthouse)]
+    #[data_value(Ompenthouse)]
     OceanMonumentPenthouse(GridTag),
-    #[dispatch(Omsimple)]
+    #[data_value(Omsimple)]
     OceanMonumentSimple(GridTag),
-    #[dispatch(Omsimplet)]
+    #[data_value(Omsimplet)]
     OceanMonumentSimpleTop(GridTag),
-    #[dispatch(Omwr)]
+    #[data_value(Omwr)]
     OceanMonumentWing(GridTag),
     Shipwreck {
         #[serde(flatten)]
@@ -365,7 +366,7 @@ pub enum SavedPiece {
         template_z: i32,
         #[serde(rename = "Template", default)]
         template: String,
-        #[serde(rename = "isBeached", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "isBeached", default)]
         is_beached: bool,
         #[serde(
             rename = "Rot",
@@ -373,58 +374,58 @@ pub enum SavedPiece {
             deserialize_with = "rotation::deserialize_legacy"
         )]
         rotation: Rotation,
-        #[serde(default, deserialize_with = "nbt_flag")]
+        #[serde(default)]
         height_adjusted: bool,
     },
-    #[dispatch(Nebcr)]
+    #[data_value(Nebcr)]
     FortressBridgeCrossing(GridTag),
-    #[dispatch(Nebef)]
+    #[data_value(Nebef)]
     FortressBridgeEndFiller {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "Seed", default)]
         seed: i32,
     },
-    #[dispatch(Nebs)]
+    #[data_value(Nebs)]
     FortressBridgeStraight(GridTag),
-    #[dispatch(Neccs)]
+    #[data_value(Neccs)]
     FortressCorridorStairs(GridTag),
-    #[dispatch(Nectb)]
+    #[data_value(Nectb)]
     FortressCorridorBalcony(GridTag),
-    #[dispatch(Nece)]
+    #[data_value(Nece)]
     FortressCastleEntrance(GridTag),
-    #[dispatch(Nescsc)]
+    #[data_value(Nescsc)]
     FortressSmallCorridorCrossing(GridTag),
-    #[dispatch(Nesclt)]
+    #[data_value(Nesclt)]
     FortressSmallCorridorLeftTurn {
         #[serde(flatten)]
         header: GridTag,
-        #[serde(rename = "Chest", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Chest", default)]
         chest: bool,
     },
-    #[dispatch(Nesc)]
+    #[data_value(Nesc)]
     FortressSmallCorridor(GridTag),
-    #[dispatch(Nescrt)]
+    #[data_value(Nescrt)]
     FortressSmallCorridorRightTurn {
         #[serde(flatten)]
         header: GridTag,
-        #[serde(rename = "Chest", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Chest", default)]
         chest: bool,
     },
-    #[dispatch(Necsr)]
+    #[data_value(Necsr)]
     FortressStalkRoom(GridTag),
-    #[dispatch(Nemt)]
+    #[data_value(Nemt)]
     FortressMonsterThrone {
         #[serde(flatten)]
         header: GridTag,
-        #[serde(rename = "Mob", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Mob", default)]
         mob: bool,
     },
-    #[dispatch(Nerc)]
+    #[data_value(Nerc)]
     FortressRoomCrossing(GridTag),
-    #[dispatch(Nesr)]
+    #[data_value(Nesr)]
     FortressStairsRoom(GridTag),
-    #[dispatch(Orp)]
+    #[data_value(Orp)]
     OceanRuin {
         #[serde(flatten)]
         header: GridTag,
@@ -446,10 +447,10 @@ pub enum SavedPiece {
         integrity: f32,
         #[serde(rename = "BiomeType", with = "biome_type")]
         biome_temp: OceanTemperature,
-        #[serde(rename = "IsLarge", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "IsLarge", default)]
         large: bool,
     },
-    #[dispatch(Rupo)]
+    #[data_value(Rupo)]
     RuinedPortal {
         #[serde(flatten)]
         header: GridTag,
@@ -478,9 +479,9 @@ pub enum SavedPiece {
         #[serde(rename = "Properties")]
         properties: PortalProperties,
     },
-    #[dispatch(Omb)]
+    #[data_value(Omb)]
     OceanMonumentBuilding(MonumentBuildingTag),
-    #[dispatch(Msroom)]
+    #[data_value(Msroom)]
     MineshaftRoom {
         #[serde(flatten)]
         header: GridTag,
@@ -489,28 +490,28 @@ pub enum SavedPiece {
         #[serde(rename = "Entrances", default, serialize_with = "nbt_int_arrays")]
         entrances: Vec<[i32; 6]>,
     },
-    #[dispatch(Mscorridor)]
+    #[data_value(Mscorridor)]
     MineshaftCorridor {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "MST", default)]
         mineshaft_type: i32,
-        #[serde(rename = "hr", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "hr", default)]
         has_rails: bool,
-        #[serde(rename = "sc", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "sc", default)]
         spider_corridor: bool,
-        #[serde(rename = "hps", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "hps", default)]
         has_placed_spider: bool,
         #[serde(rename = "Num", default)]
         num_sections: i32,
     },
-    #[dispatch(Mscrossing)]
+    #[data_value(Mscrossing)]
     MineshaftCrossing {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "MST", default)]
         mineshaft_type: i32,
-        #[serde(rename = "tf", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "tf", default)]
         two_floored: bool,
         #[serde(
             rename = "D",
@@ -520,14 +521,14 @@ pub enum SavedPiece {
         )]
         direction: u8,
     },
-    #[dispatch(Msstairs)]
+    #[data_value(Msstairs)]
     MineshaftStairs {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "MST", default)]
         mineshaft_type: i32,
     },
-    #[dispatch(Iglu)]
+    #[data_value(Iglu)]
     Igloo {
         #[serde(flatten)]
         header: GridTag,
@@ -546,7 +547,7 @@ pub enum SavedPiece {
         )]
         rotation: Rotation,
     },
-    #[dispatch(Nefos)]
+    #[data_value(Nefos)]
     NetherFossil {
         #[serde(flatten)]
         header: GridTag,
@@ -565,7 +566,7 @@ pub enum SavedPiece {
         )]
         rotation: Rotation,
     },
-    #[dispatch(Ecp)]
+    #[data_value(Ecp)]
     EndCity {
         #[serde(flatten)]
         header: GridTag,
@@ -583,31 +584,31 @@ pub enum SavedPiece {
             deserialize_with = "rotation::deserialize_legacy"
         )]
         rotation: Rotation,
-        #[serde(rename = "OW", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "OW", default)]
         overwrite: bool,
     },
-    #[dispatch(Shstart)]
+    #[data_value(Shstart)]
     StrongholdStart(StairsDownTag),
-    #[dispatch(Shsd)]
+    #[data_value(Shsd)]
     StrongholdStairsDown(StairsDownTag),
-    #[dispatch(Shs)]
+    #[data_value(Shs)]
     StrongholdStraight {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "EntryDoor")]
         entry_door: SmallDoor,
-        #[serde(rename = "Left", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Left", default)]
         left: bool,
-        #[serde(rename = "Right", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Right", default)]
         right: bool,
     },
-    #[dispatch(Shph)]
+    #[data_value(Shph)]
     StrongholdPrisonHall(DoorTag),
-    #[dispatch(Shlt)]
+    #[data_value(Shlt)]
     StrongholdLeftTurn(DoorTag),
-    #[dispatch(Shrt)]
+    #[data_value(Shrt)]
     StrongholdRightTurn(DoorTag),
-    #[dispatch(Shrc)]
+    #[data_value(Shrc)]
     StrongholdRoomCrossing {
         #[serde(flatten)]
         header: GridTag,
@@ -616,51 +617,51 @@ pub enum SavedPiece {
         #[serde(rename = "Type", default)]
         variant: i32,
     },
-    #[dispatch(Shssd)]
+    #[data_value(Shssd)]
     StrongholdStraightStairsDown(DoorTag),
-    #[dispatch(Sh5c)]
+    #[data_value(Sh5c)]
     StrongholdFiveCrossing {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "EntryDoor")]
         entry_door: SmallDoor,
-        #[serde(rename = "leftLow", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "leftLow", default)]
         left_low: bool,
-        #[serde(rename = "leftHigh", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "leftHigh", default)]
         left_high: bool,
-        #[serde(rename = "rightLow", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "rightLow", default)]
         right_low: bool,
-        #[serde(rename = "rightHigh", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "rightHigh", default)]
         right_high: bool,
     },
-    #[dispatch(Shcc)]
+    #[data_value(Shcc)]
     StrongholdChestCorridor {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "EntryDoor")]
         entry_door: SmallDoor,
-        #[serde(rename = "Chest", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Chest", default)]
         chest: bool,
     },
-    #[dispatch(Shli)]
+    #[data_value(Shli)]
     StrongholdLibrary {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "EntryDoor")]
         entry_door: SmallDoor,
-        #[serde(rename = "Tall", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Tall", default)]
         tall: bool,
     },
-    #[dispatch(Shpr)]
+    #[data_value(Shpr)]
     StrongholdPortalRoom {
         #[serde(flatten)]
         header: GridTag,
         #[serde(rename = "EntryDoor")]
         entry_door: SmallDoor,
-        #[serde(rename = "Mob", default, deserialize_with = "nbt_flag")]
+        #[serde(rename = "Mob", default)]
         mob: bool,
     },
-    #[dispatch(Shfc)]
+    #[data_value(Shfc)]
     StrongholdFillerCorridor {
         #[serde(flatten)]
         header: GridTag,
@@ -669,7 +670,7 @@ pub enum SavedPiece {
         #[serde(rename = "Steps", default)]
         steps: i32,
     },
-    #[dispatch(Wmp)]
+    #[data_value(Wmp)]
     WoodlandMansion {
         #[serde(flatten)]
         header: GridTag,
@@ -732,6 +733,7 @@ fn nbt_int_arrays<S: Serializer>(boxes: &[[i32; 6]], serializer: S) -> Result<S:
     serializer.collect_seq(boxes.iter().map(IntArray))
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DoorTag {
@@ -741,6 +743,7 @@ pub struct DoorTag {
     pub entry_door: SmallDoor,
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StairsDownTag {
@@ -748,10 +751,11 @@ pub struct StairsDownTag {
     pub header: GridTag,
     #[serde(rename = "EntryDoor")]
     pub entry_door: SmallDoor,
-    #[serde(rename = "Source", default, deserialize_with = "nbt_flag")]
+    #[serde(rename = "Source", default)]
     pub source: bool,
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MonumentBuildingTag {

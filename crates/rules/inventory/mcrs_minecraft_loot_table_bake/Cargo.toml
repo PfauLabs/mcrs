@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_dispatch.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_loot_table.workspace = true

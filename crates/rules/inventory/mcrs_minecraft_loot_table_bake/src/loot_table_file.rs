@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_dispatch::{BufferedValue, buffered};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -53,7 +54,7 @@ pub struct PoolFile {
     pub entries: Vec<EntryFile>,
 }
 
-#[buffered]
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 pub struct EntryFile {
     pub condition: Option<ConditionFile>,
@@ -74,8 +75,9 @@ fn one() -> i32 {
     1
 }
 
-#[buffered(tag = "type")]
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type")]
 pub enum EntryKind {
     #[serde(rename = "minecraft:item", alias = "item")]
     Item { name: ResourceLocationBuf },
@@ -129,6 +131,7 @@ pub enum SlotSourceFile {
 #[serde(transparent)]
 pub struct ModifierFile(pub SetFile<ElementFile<ModifierObject>>);
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 pub struct ModifierObject {
     pub condition: Option<ConditionFile>,
