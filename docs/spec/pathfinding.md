@@ -282,7 +282,8 @@ it runs. Such a change applies to the next search, not to a search that runs.
 **PATH-NOD-010** (`source_suggested`, semantic, confidence: medium). The node evaluator reads these
 inputs of the mob, at the point of the AI step in which the search runs (AIT-LAG-001):
 
-- the position, the box, the on-ground flag and the dimensions;
+- the position, the box, the on-ground flag and the dimensions. The dimensions are those of the
+  physics step, so they include the attribute `scale`;
 - the step height (PHY-STP-001);
 - the malus table (PATH-MAL-001);
 - the fall limit (PATH-NOD-008);
@@ -620,6 +621,10 @@ the other navigations. The region has the full
 height of the dimension. A read at a position outside the region, or in a column that is not
 loaded, gives air. A read above or below the build height gives air.
 
+The build height bounds the reads and not the nodes: only the lowest `y` and the columns of the region
+bound a node. Thus a mob that stands on a block at the highest `y` has its start node one above that `y`,
+which is also a target of PATH-REQ-002, step 2. No experiment covers a search at the highest `y`.
+
 **PATH-REQ-004** (`source_suggested`, semantic, confidence: medium). A navigation accepts a new path
 from a request in this way:
 
@@ -700,6 +705,9 @@ progress:
 | unreachable, column not loaded | the column of the target is not loaded |
 | stuck | a check dropped the path: PATH-FOL-003, PATH-FOL-004 or PATH-ORD-007 |
 
+An entity of the dimension is a player, a mob, or another entity with a body, for example an item on the
+ground.
+
 Each value after "running" ends the order. The value stays until the AI gives the next order or
 clears it. Thus a mob with a partial path walks to the end of that path before its AI reads
 "unreachable".
@@ -721,6 +729,10 @@ it.
 cannot update a path (PATH-REQ-001, step 2). It also waits while the node budget of the tick does not
 permit its search (PATH-ORD-006). The mob keeps its current path while the request waits, but not
 after PATH-ORD-008. PATH-DEV-011 records the difference from the reference.
+
+A recompute that waits for the 20 ticks of PATH-RCP-002, step 1, is not a request that waits. In these ticks
+the order does each step of PATH-ORD-004 and PATH-ORD-007 as if no block had changed. A new request of
+PATH-ORD-004 takes the place of the recompute.
 
 Step 3 of PATH-REQ-001 gives the current path to a new order only when that path is a reached path and
 its reach range is at most the reach range of the order. Else the order searches. Thus an order with a
@@ -1008,7 +1020,8 @@ stops it. PATH-DEV-009 records the reference.
 **PATH-RCP-003** (`design`, semantic, confidence: medium). This server checks the trigger of
 PATH-RCP-001 for the block changes of tick `T` at tick `T + 1`. The check uses the old and the new
 state of each change of `T`. It reads the guidance state at the start of `T + 1`. It tests each
-navigating mob of the dimension against each change, with no index. The recompute is a request in
+navigating mob of the dimension against each change, with no index. While the ticks are frozen, the
+changes collect, each position one time. The first tick after the freeze checks them. The recompute is a request in
 the AI step of the mob in tick `T + 1` (PATH-REQ-005). The tick of the last recompute of
 PATH-RCP-002 is `T + 1`. Section 13 records the difference from the reference as PATH-DEV-004.
 
@@ -1112,7 +1125,8 @@ a measurement shows this cost.
 **PATH-INV-001** (`design`, semantic, confidence: high). Two runs of the same search inputs give
 the same list of nodes, bit for bit in each f32 field.
 
-**PATH-INV-002** (`design`, semantic, confidence: high). Each node of a path is in the search region.
+**PATH-INV-002** (`design`, semantic, confidence: high). Each node of a path is in the columns of the
+search region, at or above the lowest `y` (PATH-REQ-003).
 Each step from one node to the next is a neighbour of PATH-NOD-004.
 
 ## 13. Intentional deviations
