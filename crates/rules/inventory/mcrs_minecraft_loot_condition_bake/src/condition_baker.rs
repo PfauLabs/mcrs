@@ -382,7 +382,7 @@ impl<'a> ConditionBaker<'a> {
     pub fn enchantment_slots(&self, enchantment: Option<Id<Enchantment>>) -> Box<[EquipmentSlot]> {
         enchantment
             .and_then(|id| self.registries.registry::<EnchantmentFile>()?.get(id))
-            .map(|file| equipment_slots(&file.slots))
+            .map(|file| SlotGroup::matched_slots(&file.slots).collect())
             .unwrap_or_default()
     }
 
@@ -961,29 +961,4 @@ fn score_target(target: &ScoreTargetFile) -> ScoreTarget {
 pub struct Reported<T> {
     pub value: T,
     pub report: BakeReport,
-}
-
-fn equipment_slots(groups: &[SlotGroup]) -> Box<[EquipmentSlot]> {
-    EquipmentSlot::ALL
-        .into_iter()
-        .filter(|&slot| groups.iter().any(|&group| holds(group, slot)))
-        .collect()
-}
-
-fn holds(group: SlotGroup, slot: EquipmentSlot) -> bool {
-    use EquipmentSlot as S;
-    use SlotGroup as G;
-    match group {
-        G::Any => true,
-        G::Mainhand => slot == S::MainHand,
-        G::Offhand => slot == S::OffHand,
-        G::Hand => matches!(slot, S::MainHand | S::OffHand),
-        G::Feet => slot == S::Feet,
-        G::Legs => slot == S::Legs,
-        G::Chest => slot == S::Chest,
-        G::Head => slot == S::Head,
-        G::Armor => matches!(slot, S::Feet | S::Legs | S::Chest | S::Head),
-        G::Body => slot == S::Body,
-        G::Saddle => slot == S::Saddle,
-    }
 }

@@ -4,7 +4,6 @@ use mcrs_minecraft_enchantment_file::AttributeEffect;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_item_equipment::{AttributeModifier, AttributeModifiers, EquipmentSlot};
 
-use crate::slot_match::holds;
 use crate::table::EnchantmentEffects;
 
 pub fn stack_modifiers(
@@ -18,7 +17,7 @@ pub fn stack_modifiers(
         out.extend(
             listed
                 .iter()
-                .filter(|modifier| holds(modifier.slot, slot))
+                .filter(|modifier| modifier.slot.contains(slot))
                 .filter_map(|modifier| component_modifier(&modifier)),
         );
     }

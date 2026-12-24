@@ -3,6 +3,7 @@ use core::fmt;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_enchantment_file::{ConditionalEffect, EnchantmentFile, ValueEffect};
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -12,7 +13,6 @@ use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::slot_match::matched_slots;
 use crate::table::{BakedEnchantment, BakedValueEffect, EnchantmentEffects};
 
 #[derive(Clone, Copy, Debug)]
@@ -61,7 +61,7 @@ pub fn bake_enchantment_effects(
                 check_requirements(baker, name, file, &mut issues);
             }
             BakedEnchantment {
-                slots: matched_slots(&file.slots),
+                slots: SlotGroup::matched_slots(&file.slots).collect(),
                 components: EnchantmentEffectComponentType::ALL
                     .iter()
                     .copied()
