@@ -108,6 +108,11 @@ detection set to error.
   can end a connection at each moment, so a deferred write to its entity uses `try_insert`.
   This is true also for a crate that does not name `ServerSideConnection`: the entity of a
   `Received` packet in the main app is the connection.
+- **The bridge is the one place that acts on an `OutboundPlayerPacket`.** `bridge_outbound` picks
+  the recipients and ends a connection for `PacketPayload::Disconnect`. Do not act on the message
+  in a step before it: a message of a host system does not pass that step.
+- **The host sends a player only what does not depend on the world of the player.** A menu, the
+  inventory, the health and the position go from the dimension world that owns them.
 - **The queue of the socket is the only queue of unread packets.** A system that cannot accept a
   packet does not read it. The full queue then holds the peer back. Hold a packet only in a state
   that ends without a packet of the peer, such as `Place::Joining`. Match on the state, not on an
