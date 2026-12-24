@@ -210,10 +210,11 @@ impl<'de, E: de::Error> VariantAccess<'de> for EntryValue<E> {
 
     fn struct_variant<V: Visitor<'de>>(
         self,
-        _fields: &'static [&'static str],
+        fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, E> {
-        BufferedDeserializer::<E>::new(self.value, self.human_readable).deserialize_any(visitor)
+        BufferedDeserializer::<E>::new(self.value, self.human_readable)
+            .deserialize_struct("", fields, visitor)
     }
 }
 
@@ -285,6 +286,20 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
                 }
             }
         }
+    }
+
+    fn deserialize_struct<V: Visitor<'de>>(
+        mut self,
+        _name: &'static str,
+        _fields: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value, E> {
+        if self.human_readable
+            && let Buffered::Map(entries) = &mut self.value
+        {
+            entries.retain(|(_, value)| !matches!(value, Buffered::Unit | Buffered::Absent));
+        }
+        self.deserialize_any(visitor)
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
@@ -388,6 +403,6 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
 
     forward_to_deserialize_any! {
         i8 i16 i32 i64 i128 u128 f32 f64 char str string unit unit_struct seq
-        tuple tuple_struct map struct identifier
+        tuple tuple_struct map identifier
     }
 }

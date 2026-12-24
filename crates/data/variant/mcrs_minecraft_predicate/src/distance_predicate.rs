@@ -1,8 +1,10 @@
 use glam::DVec3;
+use mcrs_minecraft_dispatch::BufferedFields;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(remote = "Self")]
 pub struct DistancePredicate {
     #[serde(default)]
     x: MinMaxBounds<f64>,
@@ -14,6 +16,12 @@ pub struct DistancePredicate {
     horizontal: MinMaxBounds<f64>,
     #[serde(default)]
     absolute: MinMaxBounds<f64>,
+}
+
+impl<'de> Deserialize<'de> for DistancePredicate {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Self::deserialize(BufferedFields::deserialize(d)?.into_deserializer())
+    }
 }
 
 impl DistancePredicate {

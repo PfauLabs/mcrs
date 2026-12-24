@@ -1,5 +1,7 @@
 use std::borrow::Cow;
 
+use mcrs_minecraft_dispatch::{Buffered, BufferedDeserializer};
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::error::Category;
 
@@ -72,19 +74,59 @@ pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
             message: format!("the value nests deeper than {MAX_DEPTH} levels"),
         });
     }
-    let mut json = serde_json::Deserializer::from_str(&text);
+    decode(&text).or_else(|error| match error.malformed {
+        true => Err(error),
+        false => decode_without_nulls(&text, error),
+    })
+}
+
+fn parser(text: &str) -> serde_json::Deserializer<serde_json::de::StrRead<'_>> {
+    let mut json = serde_json::Deserializer::from_str(text);
     json.disable_recursion_limit();
+    json
+}
+
+fn tracked<'de, T, D>(deserializer: D) -> Result<T, JsonError>
+where
+    T: Deserialize<'de>,
+    D: serde::Deserializer<'de, Error = serde_json::Error>,
+{
     let mut track = serde_path_to_error::Track::new();
-    let value = T::deserialize(serde_path_to_error::Deserializer::new(
-        &mut json, &mut track,
-    ));
-    let value = value.map_err(|error| {
+    T::deserialize(serde_path_to_error::Deserializer::new(
+        deserializer,
+        &mut track,
+    ))
+    .map_err(|error| {
         let path = track.path();
         let field = path.iter().next().is_some().then(|| path.to_string());
         JsonError::new(&error, field)
-    })?;
+    })
+}
+
+fn decode<T: DeserializeOwned>(text: &str) -> Result<T, JsonError> {
+    let mut json = parser(text);
+    let value = tracked(&mut json)?;
     json.end().map_err(|error| JsonError::new(&error, None))?;
     Ok(value)
+}
+
+fn decode_without_nulls<T: DeserializeOwned>(
+    text: &str,
+    strict: JsonError,
+) -> Result<T, JsonError> {
+    let mut json = parser(text);
+    let Ok(value) = Buffered::deserialize(&mut json) else {
+        return Err(strict);
+    };
+    if json.end().is_err() {
+        return Err(strict);
+    }
+    tracked(BufferedDeserializer::<serde_json::Error>::new(value, true)).map_err(|error| {
+        match strict.message.starts_with(&error.message) {
+            true => strict,
+            false => error,
+        }
+    })
 }
 
 #[cfg(test)]

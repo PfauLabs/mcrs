@@ -36,6 +36,8 @@ so it could not use `Buffered`.
    file, a synced registry entry and a text.
 3. **`NbtTag` is for raw NBT.** There, a `null` is an error (REG-FLD-011).
 4. **The registry crate keeps no re-export.** Each user names the crate of the buffer.
+5. **A `null` in a field of a JSON struct reads as an absent field (REG-FLD-011).** The buffer
+   drops the entry when it reads a struct, and it keeps the entry when it reads a map.
 
 ## Rejected options
 

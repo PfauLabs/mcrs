@@ -1,4 +1,4 @@
-use mcrs_minecraft_dispatch::BufferedValue;
+use mcrs_minecraft_dispatch::{BufferedFields, BufferedValue};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -8,7 +8,7 @@ use mcrs_minecraft_loot_condition_bake::{
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use crate::element_file::ElementFile;
 use crate::list_operation::{self, ListOperation, StandaloneList};
@@ -54,6 +54,7 @@ pub struct PoolFile {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(remote = "Self")]
 pub struct EntryFile {
     pub condition: Option<ConditionFile>,
     pub modifier: Option<ModifierFile>,
@@ -63,6 +64,12 @@ pub struct EntryFile {
     pub quality: i32,
     #[serde(flatten)]
     pub kind: EntryKind,
+}
+
+impl<'de> Deserialize<'de> for EntryFile {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Self::deserialize(BufferedFields::deserialize(d)?.into_deserializer())
+    }
 }
 
 fn generic() -> ContextKeySet {
@@ -129,10 +136,17 @@ pub enum SlotSourceFile {
 pub struct ModifierFile(pub SetFile<ElementFile<ModifierObject>>);
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(remote = "Self")]
 pub struct ModifierObject {
     pub condition: Option<ConditionFile>,
     #[serde(flatten)]
     pub kind: ModifierKind,
+}
+
+impl<'de> Deserialize<'de> for ModifierObject {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Self::deserialize(BufferedFields::deserialize(d)?.into_deserializer())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
