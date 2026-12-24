@@ -505,9 +505,9 @@ struct CubeMobPredicate {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 struct RaiderPredicate {
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "is_default")]
     has_raid: bool,
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "is_default")]
     is_captain: bool,
 }
 
@@ -613,10 +613,6 @@ impl PlayerPredicate {
 
 fn is_every_game_mode(modes: &[GameMode]) -> bool {
     modes == GameMode::ALL
-}
-
-fn is_false(flag: &bool) -> bool {
-    !flag
 }
 
 fn every_game_mode() -> Vec<GameMode> {

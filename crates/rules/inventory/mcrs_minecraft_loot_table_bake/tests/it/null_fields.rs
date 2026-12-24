@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 
 use mcrs_minecraft_datapack::read_json;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_loot_table_bake::{LootTableFile, ModifierFile};
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
@@ -43,6 +44,12 @@ fn the_examples_of_reg_fld_011_load_as_the_table_says() {
         r#"{"pools":[{"rolls":1,"entries":[{"type":"loot_table","value":{"pools":null}}]}]}"#,
         r#"{"pools":[{"rolls":1,"entries":[{"type":"loot_table","value":{}}]}]}"#,
     );
+    let enchantment = r#""description":"a","min_cost":{"base":1,"per_level_above_first":1},"max_cost":{"base":1,"per_level_above_first":1},"anvil_cost":1,"slots":[],"supported_items":"stick","weight":1,"max_level":1"#;
+    loads::<EnchantmentFile<Named>>(
+        &format!(r#"{{{enchantment},"exclusive_set":null}}"#),
+        &format!("{{{enchantment}}}"),
+    );
+
     loads::<ModifierFile>(
         r#"{"type":"set_fireworks","explosions":{"values":[],"mode":"insert","offset":null}}"#,
         r#"{"type":"set_fireworks","explosions":{"values":[],"mode":"insert"}}"#,

@@ -284,7 +284,7 @@ impl<M: Refs> EnchantmentEffects<M> {
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         !EnchantmentEffectComponentType::ALL
             .iter()
             .any(|&component| self.contains(component))
