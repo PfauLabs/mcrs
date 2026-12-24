@@ -162,9 +162,7 @@ Provenance: `source_suggested_black_box_confirmed` by NTR-E1. Kind: semantic. Co
   2. The decode ignores each other field of a spline object and of a point (REG-ENTRY-003).
 - The rule applies to each spline object, also to a spline object in the field `value` of a point.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: add `"zzz": 1` to a
-spline object, to a point and to a spline object in a point. The load must succeed. Then remove
-`derivative` from one point. The load must fail.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ---
 

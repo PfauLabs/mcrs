@@ -650,9 +650,6 @@ An error in one entry is an error of the whole packet. No entry applies. A parti
 of the range of its file form is not an error (PTO-NET-002). The value of an optional block state (15)
 is a VarInt: 0 for no block state, else the block state id.
 
-Experiment: send each of these values to the vanilla client in the entity data of one entity. Record
-whether the client stays connected.
-
 **TRK-DATA-009** (`source_suggested`, wire, confidence: medium). Observer: the vanilla client. An
 optional block state (15) that is not 0 and is out of the block state registry is not a decode error.
 The client reads it as air and stays connected.

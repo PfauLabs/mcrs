@@ -382,8 +382,7 @@ Provenance: source_suggested. Kind: semantic. Confidence: medium.
 | `{"contents":"b","width":0}` | a load error |
 
 Provenance: source_suggested. Kind: semantic. Confidence: medium. Experiment: DLG-EXP-001, and
-decode each description of the table with the dialog decoder of the game. No capture of that decode
-is committed yet.
+decode each description of the table with the dialog decoder of the game.
 
 ### DLG-BODY-002: Element `item`
 

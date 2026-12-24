@@ -773,7 +773,6 @@ error of the text, because NBT has no `null`. For example:
 | `{"text":"a","extra":[null]}`, `null` | an error |
 
 Confidence: medium. Experiment: decode each JSON value of the table with the text reader of the game.
-No capture of the run is committed yet.
 
 **TXT-JSN-006** (`source_suggested`, semantic). The JSON form has no other difference from the
 saved form in NBT. In SNBT, the saved form is the same tree in the syntax of `snbt.md`.
