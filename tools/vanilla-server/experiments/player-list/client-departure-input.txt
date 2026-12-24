@@ -1,0 +1,24 @@
+auto 200
+chat 60 mount-spawn
+chat 120 mount-entry
+chat 180 mount-entity
+chat 240 camera-spawn
+chat 300 camera-on
+chat 360 camera-entry
+chat 420 camera-entity
+chat 480 camera-off
+chat 540 seat-spawn
+chat 600 seat-entry
+chat 660 seat-entity
+chat 720 late
+chat 780 late-remove
+chat 840 relog-spawn
+chat 900 relog-entry
+chat 960 relog-entity
+chat 1020 queued
+chat 1080 brief
+chat 1140 brief-remove
+chat 1200 swap-spawn
+chat 1260 swap-add
+chat 1320 swap-remove
+1380 leave

@@ -400,6 +400,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_random_tick`: Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation
 - `mcrs_minecraft_server_ticking`: The tick rate state of a server as the server and a client hold it: the rate, the frozen flag, the steps that remain, the decision that the world runs, and the set of the world ticks
 - `mcrs_minecraft_swing`: Pure arm-swing cooldown window and status-effect duration scaling
+- `mcrs_minecraft_tab_list`: The rows that a client must hold for its tab list and the smallest changes that give them: columns, list orders with gaps, made UUIDs and the exceptions of one viewer
 - `mcrs_minecraft_widget_kernel`: The kernels of the client GUI widgets without rendering: sliders, tabs, lists, scrolling, captions, tooltip placement and key modifiers
 
 ## engine
@@ -479,6 +480,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_shared`: The vocabulary that the host and the dimensions share: the inbound player messages, the player values, the op list, the persisted component registry, the background writer, the server edits with the world difficulty, and the encoded command trees
 - `mcrs_minecraft_engine_slot_gate`: The slot gates and the slot policy of a holder: the limit and the take and place filters of each slot
 - `mcrs_minecraft_engine_slots`: The slot table of a holder: its slots, the position of a slot, the message of a change, the selected slot and the relation that fills a slot
+- `mcrs_minecraft_engine_tab_list`: The tab list as a tree of entities: the lists, their columns and rows, the look of a row, the relationship of a viewer to its list, and the report of the changes that crosses to the host
+- `mcrs_minecraft_engine_tab_tables`: The tables of the tab lists on the host: the lists of the host and of each dimension, the list of each viewer, and the packets that give a client the difference to its table
 - `mcrs_minecraft_engine_tick`: The tick sets, the tick pace, the game pause and the birth clock
 - `mcrs_minecraft_engine_world`: The dimension plugin, bundle and builders, and the server loop
 
@@ -494,7 +497,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### replication
 
 - `mcrs_minecraft_replication`: The values of Minecraft entity replication that a dimension writes for the edge: player and mob reports, signals, spawn looks, attribute states, poses and the record encoder
-- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery, motion and the player list policy, as encoded packets
+- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends
 
 ### Other
 
