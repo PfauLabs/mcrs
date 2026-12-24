@@ -10,9 +10,10 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
 use mcrs_minecraft_replication::{AttributeState, PlayerData};
 
+use crate::replicated::Replicated;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_shared::{PlayerEnteredWorld, Replicated, TileEvents};
+use mcrs_minecraft_engine_shared::{PlayerEnteredWorld, TileEvents};
 
 type OwnPlayers<'w, 's> = Query<
     'w,

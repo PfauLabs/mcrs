@@ -1,6 +1,5 @@
 use std::cmp::Ordering;
 
-use fixedbitset::FixedBitSet;
 use glam::IVec3;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
@@ -89,9 +88,12 @@ impl MineshaftBlocks {
             .location()
             .to_buf();
         let unstable = states_of(blocks, StateQuery::BlockTag(&unstable))?;
-        let mut chain_support = FixedBitSet::clone(&world.center_down);
-        chain_support.difference_with(&unstable);
-        chain_support.difference_with(&*block_mask(blocks, &FALLING_BLOCKS)?);
+        let falling = block_mask(blocks, &FALLING_BLOCKS)?;
+        let chain_support = world
+            .center_down
+            .states()
+            .filter(|&state| !unstable.contains(state) && !falling.contains(state))
+            .collect();
         Ok(MineshaftBlocks {
             cave_air: oriented(Block::CaveAir, &[])?,
             planks: oriented(planks, &[])?,
@@ -108,7 +110,7 @@ impl MineshaftBlocks {
             spawner: state(blocks, Block::Spawner, &[])?,
             timber: block_mask(blocks, &[planks, log, fence, Block::IronChain])?,
             replaceable_by_structures: replaceable_by_structures(blocks, world)?,
-            chain_support: chain_support.into(),
+            chain_support,
             blocking,
         })
     }

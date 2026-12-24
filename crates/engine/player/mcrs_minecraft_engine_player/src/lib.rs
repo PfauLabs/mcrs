@@ -1,12 +1,14 @@
 mod despawn_inbound_player;
 mod dim_player_plugin;
 mod drain_player_despawn;
+mod player_listing;
 mod player_respawned;
 mod player_signal;
 mod player_tracker;
 mod pose_systems;
 mod publish_player_tiles;
 mod publish_pose;
+mod replicated;
 mod send_own_attributes;
 
 pub use despawn_inbound_player::despawn_inbound_player;
@@ -16,3 +18,4 @@ pub use player_respawned::PlayerRespawned;
 pub use player_signal::PlayerSignal;
 pub use player_tracker::PlayerTrackerPlugin;
 pub use pose_systems::PoseSystems;
+pub use replicated::{Replicated, Visibility};

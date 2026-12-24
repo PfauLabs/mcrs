@@ -30,7 +30,7 @@ use mcrs_minecraft_vanilla_server_state::{
     ServerStateCommandsPlugin, ServerStatePlugin, VanillaDifficultyRequestsPlugin,
 };
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
-use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
+use mcrs_minecraft_vanilla_worldgen::{StructuresPlugin, WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
@@ -117,6 +117,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaArrowPlugin)
             .add(GenerationPlugin)
             .add(self.world_gen)
+            .add(StructuresPlugin)
             .add(FlatWorldgenPlugin)
             .add(GeneratorOrderPlugin)
             .add(self.lighting)

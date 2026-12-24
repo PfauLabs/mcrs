@@ -24,9 +24,7 @@ impl BuriedTreasureBlocks {
         blocks: &impl BlockResolver,
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
-        let mut open = fixedbitset::FixedBitSet::clone(&world.air_states);
-        open.union_with(&world.water_states);
-        open.union_with(&world.lava_states);
+        let open = StateMask::union([&world.air_states, &world.water_states, &world.lava_states]);
         Ok(BuriedTreasureBlocks {
             sand: state(blocks, Block::Sand, &[])?,
             resting: block_mask(
@@ -39,7 +37,7 @@ impl BuriedTreasureBlocks {
                     Block::Diorite,
                 ],
             )?,
-            open: open.into(),
+            open,
             chest: ChestStates::compile(blocks)?,
         })
     }

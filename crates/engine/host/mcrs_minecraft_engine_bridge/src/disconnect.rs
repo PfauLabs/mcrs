@@ -20,6 +20,9 @@ pub struct Departing {
     pub profile: GameProfile,
 }
 
+#[derive(Component, Debug)]
+pub struct LeaveUnreported;
+
 #[cfg_attr(
     feature = "telemetry-tracy",
     tracing::instrument(name = "disconnect::on_player_disconnect", skip_all)
@@ -51,18 +54,21 @@ fn on_player_disconnect(
         return;
     };
     if releasing {
-        commands.spawn(Departing {
-            dim,
-            session,
-            profile,
-        });
+        commands.spawn((
+            Departing {
+                dim,
+                session,
+                profile,
+            },
+            LeaveUnreported,
+        ));
     } else {
         commands.trigger(Leave { profile });
     }
 }
 
 fn report_leave(
-    removed: On<Remove<Departing>>,
+    removed: On<Remove<LeaveUnreported>>,
     departing: Query<&Departing>,
     mut commands: Commands,
 ) {

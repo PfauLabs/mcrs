@@ -38,7 +38,7 @@ use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
     DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
 };
-use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
+use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
@@ -117,6 +117,7 @@ pub fn make_host_app() -> App {
 
     app.add_plugins(DimCellsPlugin);
     app.add_plugins(DimInputsPlugin);
+    app.add_plugins(TabListPlugin);
     app.init_resource::<DimSpawnQueue>();
     app.init_resource::<DimDespawnQueue>();
     app.insert_resource(LevelEntropy(0));
@@ -674,6 +675,22 @@ pub fn kills(packets: &[PacketPayload]) -> Vec<Kill> {
                 id: packet.player_id.0,
                 message: packet.message.to_text().unwrap(),
             }),
+            _ => None,
+        })
+        .collect()
+}
+
+pub fn player_info(packets: &[PacketPayload]) -> Vec<(i32, Vec<u8>)> {
+    packets
+        .iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::PlayerInfo(bytes) => {
+                let mut body: &[u8] = bytes;
+                let id = VarInt::decode(&mut body)
+                    .expect("a packet starts with its id")
+                    .0;
+                Some((id, body.to_vec()))
+            }
             _ => None,
         })
         .collect()

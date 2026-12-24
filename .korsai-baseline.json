@@ -1378,11 +1378,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::muxer_link::MuxerLink::send_latency",
-      "fingerprint": "d02eec193cde7f7d"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_edge::muxer_stage::MuxerCall",
       "fingerprint": "5466e93807d1e5da"
     },
@@ -3128,11 +3123,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::raw_text::RawText::as_bytes",
-      "fingerprint": "8e43cb547e718efd"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_text::text::HoverEvent::map",
       "fingerprint": "d4caf55b581db659"
     },
@@ -3360,11 +3350,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_player_attack::in_attack_reach::in_attack_reach",
       "fingerprint": "6a5afa26f2817ee7"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_worldgen::template_asset::WorldgenAssetsPlugin",
-      "fingerprint": "3a528d2f47aad380"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -3930,11 +3915,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::pool",
       "fingerprint": "0861d7ad8fd8f927"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::sized_template",
-      "fingerprint": "ec06d4bfa0aabb9f"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -5658,11 +5638,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_dimensions::dimension_generators::DimensionGenerators::iter",
-      "fingerprint": "d7911c0ff8793e72"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_entity::physics::Transform::from_xyz",
       "fingerprint": "3ec5208c7afd2998"
     },
@@ -6840,16 +6815,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_wire::var_long::VarLong::written_size",
       "fingerprint": "f43bd38c7eda8d7a"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_world_preset::dimension::DimensionEntry<Resolved>::join",
-      "fingerprint": "dd2fab693a84e1af"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_world_preset::dimension::DimensionEntry<Resolved>::split",
-      "fingerprint": "81d5c483dc250ded"
     },
     {
       "rule": "unwired-code",

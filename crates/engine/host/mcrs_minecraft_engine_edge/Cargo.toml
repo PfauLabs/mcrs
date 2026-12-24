@@ -41,9 +41,11 @@ mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
+mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_tab_list.workspace = true
+mcrs_minecraft_engine_tab_tables.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 
 [features]
 world-access = []
-
-[dev-dependencies]
-mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }

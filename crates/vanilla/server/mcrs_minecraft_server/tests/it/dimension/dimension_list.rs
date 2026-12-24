@@ -13,7 +13,7 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::DimensionEntry;
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
 use crate::support::preset;
 
@@ -21,6 +21,7 @@ fn debug_dimension(dimension_type: &str) -> DimensionEntry {
     DimensionEntry {
         dimension_type: crate::support::dimension_type(dimension_type),
         generator: ChunkGenerator::Debug,
+        structures: StructureGeneration::On,
     }
 }
 
