@@ -113,6 +113,7 @@ Equal keys share one load in a dimension.
 - A handler gets only a value whose load started after its line. So a load costs a handler at least
   one tick. The part before the `?` runs again: a handler loads first and writes second.
 - The later lines of a player wait for the earlier one. A load ends after 30 s.
+- The limits count real time and not ticks, so `/tick rate` does not change them.
 - `CommandAnswer` stays for a handler that waits for the result of its own write.
 
 The table is one for each dimension. This RFD adds no channel between dimensions (RFD 6).
