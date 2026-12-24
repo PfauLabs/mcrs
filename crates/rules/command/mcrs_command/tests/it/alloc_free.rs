@@ -1,8 +1,8 @@
-use crate::{Builder, OPEN, executable_literal};
+use crate::{Builder, OPEN, executable_literal, suggest_type};
 use mcrs_command::{Chain, Executor, Failure, Limits, ParseScratch, SourceLists, execute};
 use mcrs_command_graph::{ForkMode, NodeId};
 use mcrs_command_reader::{Argument, BoolArgument, IntegerArgument, Reader, StringArgument};
-use mcrs_command_syntax::SuggestionList;
+use mcrs_command_syntax::{SuggestionList, starts_with_ignore_case};
 use mcrs_test_alloc::{CountingAllocator, allocations};
 
 #[global_allocator]
@@ -72,7 +72,7 @@ fn a_warm_parse_run_and_suggestion_pass_allocate_nothing() {
                    lists: &mut SourceLists<u32>,
                    suggested: &mut usize| {
         for input in inputs {
-            let parse = scratch.parse(&graph, input, 0, &0u8);
+            let parse = scratch.parse(&graph, input, 0, &mut 0u8);
             let checked = std::hint::black_box(parse.command(&graph));
             if checked.is_ok() {
                 chain.copy_from(&graph, &parse);
@@ -88,7 +88,7 @@ fn a_warm_parse_run_and_suggestion_pass_allocate_nothing() {
                 }
             }
             out.clear();
-            parse.suggest(&graph, &0u8, out);
+            parse.suggest(&graph, &0u8, starts_with_ignore_case, out, suggest_type);
             *suggested += out.len();
             let list = SuggestionList::build(input, out);
             std::hint::black_box(list);

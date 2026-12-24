@@ -5,7 +5,7 @@ use super::option_key::KEYS;
 use super::options::read_options;
 use super::selector::Selector;
 use super::state::{Next, SelectorResult, State, error, rewind};
-use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
+use mcrs_command_reader::{Argument, ArgumentType, Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{SuggestionBuilder, SuggestionText};
 use mcrs_minecraft_command::{
     Lookup, Source, prefixed_identifier_matches, suggest_prefixed, text_matches,
@@ -124,10 +124,12 @@ fn text_starts(remaining: &str, prefix: &str, id: &str) -> bool {
     SuggestionText::concat(prefix, id).starts_with(remaining)
 }
 
-impl<L> Argument<Source<'_, L>> for EntityArgument {
+impl ArgumentType for EntityArgument {
     type Value<'a> = Selector<'a>;
     type Error = EntityError;
+}
 
+impl<L> Argument<Source<'_, L>> for EntityArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

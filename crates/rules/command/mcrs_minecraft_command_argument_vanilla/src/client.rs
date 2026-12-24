@@ -4,7 +4,7 @@ use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
 use mcrs_command_syntax::SuggestionBuilder;
-use mcrs_minecraft_command::{Lookup, Source, identifier_matches, text_matches};
+use mcrs_minecraft_command::{Lookup, Source, SuggestType, identifier_matches, text_matches};
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_keys::command_suggestion_type;
@@ -61,13 +61,12 @@ impl ClientArgument {
 
 impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for ClientArgument {
     type Error = ArgumentError;
-    type Tooltip = &'static str;
 
     fn check(
         &self,
         input: &str,
         start: usize,
-        source: &Source<'_, L>,
+        source: &mut Source<'_, L>,
     ) -> Result<usize, CommandSyntaxError> {
         if let Some(grammar) = &self.grammar {
             grammar.check(input, start, source)
@@ -75,7 +74,9 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for ClientArgument {
             Ok(input.len())
         }
     }
+}
 
+impl<L: VanillaLookup> SuggestType<L> for ClientArgument {
     fn suggest<'t>(
         &'t self,
         source: &'t Source<'_, L>,
@@ -274,7 +275,10 @@ pub fn client_tree(
         let Some(Some(id)) = ids.get(at).copied() else {
             continue;
         };
-        if node.executable {
+        let has_command = builder
+            .node(id)
+            .is_some_and(|node| node.command().is_some());
+        if node.executable && !has_command {
             builder.executes(id, ())?;
         }
         if let Some(target) = node.redirect {

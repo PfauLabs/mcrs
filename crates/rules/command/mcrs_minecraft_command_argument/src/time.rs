@@ -3,7 +3,7 @@ use crate::time_error::TimeError;
 use crate::time_lookup::TimeLookup;
 use mcrs_command::ContextView;
 use mcrs_command_graph::NodeId;
-use mcrs_command_reader::{Argument, NumberArgument, Reader, StringArgument};
+use mcrs_command_reader::{Argument, ArgumentType, NumberArgument, Reader, StringArgument};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::{Lookup, ResourceError, Source, identifier_matches, text_matches};
 use mcrs_minecraft_resource::ResourceLocation;
@@ -33,10 +33,12 @@ fn round_ticks(product: f64) -> i64 {
     (product + 0.5).floor() as i64
 }
 
-impl<S> Argument<S> for TimeArgument {
+impl ArgumentType for TimeArgument {
     type Value<'a> = i32;
     type Error = TimeError;
+}
 
+impl<S> Argument<S> for TimeArgument {
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<i32, SyntaxError<TimeError>> {
         let value = NumberArgument::<f64>::read(reader)?;
         let unit = StringArgument::Word.read(reader)?.span;
@@ -110,10 +112,12 @@ impl TimeMarkerArgument {
     }
 }
 
-impl<S> Argument<S> for TimeMarkerArgument {
+impl ArgumentType for TimeMarkerArgument {
     type Value<'a> = ResourceLocation<'a>;
     type Error = ResourceError;
+}
 
+impl<S> Argument<S> for TimeMarkerArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,
@@ -149,10 +153,12 @@ impl TimelineArgument {
     }
 }
 
-impl<L: Lookup> Argument<Source<'_, L>> for TimelineArgument {
+impl ArgumentType for TimelineArgument {
     type Value<'a> = ResourceLocation<'a>;
     type Error = ResourceError;
+}
 
+impl<L: Lookup> Argument<Source<'_, L>> for TimelineArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

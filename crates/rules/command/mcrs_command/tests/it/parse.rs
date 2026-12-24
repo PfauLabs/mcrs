@@ -11,7 +11,7 @@ fn reported(
     level: u8,
 ) -> Result<Vec<NodeId>, SyntaxError<Infallible>> {
     let mut scratch = ParseScratch::default();
-    let parse = scratch.parse(graph, input, 0, &level);
+    let parse = scratch.parse(graph, input, 0, &mut { level });
     parse
         .command(graph)
         .map(|(context, _)| context.nodes().map(|(node, _)| node).collect())
@@ -87,7 +87,7 @@ fn a_parse_to_the_end_beats_the_earlier_sibling_that_leaves_text() {
     );
 
     let mut scratch = ParseScratch::default();
-    let parse = scratch.parse(&graph, "tp Steve 3", 0, &0);
+    let parse = scratch.parse(&graph, "tp Steve 3", 0, &mut 0);
     let (context, _) = parse.command(&graph).unwrap();
     let (_, span) = context
         .nodes()
@@ -185,10 +185,10 @@ fn an_integer_out_of_range_fails_at_its_start_with_the_bound() {
 }
 
 #[test]
-fn a_merge_replaces_the_command_and_adds_the_children_to_the_kept_node() {
+fn a_merge_refuses_a_second_command_and_adds_the_children_to_the_kept_node() {
     let command = |graph: &TestGraph, input: &str| {
         let mut scratch = ParseScratch::default();
-        let parse = scratch.parse(graph, input, 0, &0u8);
+        let parse = scratch.parse(graph, input, 0, &mut 0u8);
         parse.command(graph).map(|(_, command)| *command)
     };
     let mut b = Builder::new();
@@ -196,13 +196,16 @@ fn a_merge_replaces_the_command_and_adds_the_children_to_the_kept_node() {
     b.executes(first, 1).unwrap();
     b.literal(NodeId::ROOT, "z", OPEN).unwrap();
     let again = b.literal(NodeId::ROOT, "a", OPEN).unwrap();
-    b.executes(again, 2).unwrap();
+    assert_eq!(
+        b.executes(again, 2),
+        Err(BuildError::CommandConflict(first))
+    );
     let child = b.literal(again, "x", OPEN).unwrap();
     b.executes(child, 3).unwrap();
     let graph = b.freeze(&[]).unwrap();
 
     assert_eq!(again, first);
-    assert_eq!(command(&graph, "a"), Ok(2));
+    assert_eq!(command(&graph, "a"), Ok(1));
     assert_eq!(command(&graph, "a x"), Ok(3));
     let root = graph.node(NodeId::ROOT).unwrap();
     assert_eq!(root.children().len(), 2);
@@ -220,7 +223,7 @@ fn each_context_of_a_chain_keeps_its_own_value_of_a_name() {
 
     let input = "a 1 2";
     let mut scratch = ParseScratch::default();
-    let parse = scratch.parse(&graph, input, 0, &0u8);
+    let parse = scratch.parse(&graph, input, 0, &mut 0u8);
     parse.command(&graph).unwrap();
     let mut chain = Chain::default();
     chain.copy_from(&graph, &parse);

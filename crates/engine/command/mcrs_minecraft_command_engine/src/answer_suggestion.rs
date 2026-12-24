@@ -3,8 +3,9 @@ use crate::player_source::{PlayerLevels, PlayerSource, player_source};
 use bevy_ecs::prelude::{Local, Res, ResMut};
 use bevy_ecs::system::InRef;
 use mcrs_command::ParseScratch;
+use mcrs_command_graph::Suggests;
 use mcrs_command_syntax::{Suggestion, SuggestionList};
-use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command::{CommandLevel, SuggestType, text_matches};
 use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTree};
 use mcrs_minecraft_command_effects::CommandOutbox;
 use mcrs_minecraft_engine_bus::PacketPayload;
@@ -50,14 +51,24 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
         return;
     }
     let graph = tree.graph();
-    let Ok(source) = context.source(&state) else {
+    let Ok(mut source) = context.source(&state) else {
         return;
     };
     let scratch = &mut *scratch;
     let start = usize::from(text.starts_with('/'));
-    let parse = scratch.parse.parse(graph, text, start, &source);
+    let parse = scratch.parse.parse(graph, text, start, &mut source);
     let mut suggestions = Suggestion::recycle(std::mem::take(&mut scratch.suggestions));
-    parse.suggest(graph, &source, &mut suggestions);
+    parse.suggest(
+        graph,
+        &source,
+        text_matches,
+        &mut suggestions,
+        |node, context, builder| {
+            if let (Some(argument), Suggests::Type) = (node.argument(), node.suggests()) {
+                argument.suggest(&source, context, builder);
+            }
+        },
+    );
     let list = SuggestionList::build(text, &mut suggestions);
     let reply = mcrs_minecraft_command::suggestion_reply(text, &list);
     let packet = ClientboundCommandSuggestions {

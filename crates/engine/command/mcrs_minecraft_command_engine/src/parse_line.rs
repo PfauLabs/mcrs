@@ -47,8 +47,8 @@ pub(crate) fn parse_line<S: CommandSet>(
         ParseSource::Given(state) => state.clone(),
     };
     let graph = tree.graph();
-    let command_source = context.source(&state).ok()?;
-    let parse = scratch.parse(graph, line, 0, &command_source);
+    let mut command_source = context.source(&state).ok()?;
+    let parse = scratch.parse(graph, line, 0, &mut command_source);
     let player_run = match source {
         ParseSource::Player(LinePacket::Signed(entries)) => {
             let signed_part = || parse.contexts_before_root_redirect();

@@ -4,6 +4,7 @@ use crate::graph::Graph;
 use crate::node::Node;
 use crate::node_id::NodeId;
 use crate::node_kind::NodeKind;
+use crate::suggests::Suggests;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::marker::PhantomData;
@@ -60,8 +61,91 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
     }
 
     pub fn executes(&mut self, node: NodeId, command: H) -> Result<(), BuildError> {
-        self.node_mut(node)?.command = Some(command);
+        let entry = self.node_mut(node)?;
+        if entry.command.is_some() {
+            return Err(BuildError::CommandConflict(node));
+        }
+        entry.command = Some(command);
         Ok(())
+    }
+
+    pub fn suggests(&mut self, node: NodeId, suggests: Suggests<H>) -> Result<(), BuildError> {
+        let entry = self.node_mut(node)?;
+        if !matches!(entry.suggests, Suggests::Type) {
+            return Err(BuildError::SuggestionConflict(node));
+        }
+        entry.suggests = suggests;
+        Ok(())
+    }
+
+    pub fn update_handlers(
+        &mut self,
+        node: NodeId,
+        update: impl FnMut(&mut H),
+    ) -> Result<(), BuildError> {
+        let entry = self.node_mut(node)?;
+        entry
+            .command
+            .iter_mut()
+            .chain(&mut entry.modifier)
+            .for_each(update);
+        Ok(())
+    }
+
+    pub fn node(&self, id: NodeId) -> Option<&Node<A, R, H>> {
+        self.nodes.get(id.index())
+    }
+
+    pub fn check_lines(&self, reads_rest: impl Fn(&A) -> bool) -> Result<(), BuildError> {
+        for (index, node) in self.nodes.iter().enumerate() {
+            let id = NodeId(index as u32);
+            match &node.kind {
+                NodeKind::Literal(name) if name.is_empty() || name.contains(' ') => {
+                    return Err(BuildError::InvalidLiteral(id));
+                }
+                NodeKind::Argument { argument, .. }
+                    if !node.children.is_empty() && reads_rest(argument) =>
+                {
+                    return Err(BuildError::ChildOfGreedy(id));
+                }
+                _ => {}
+            }
+            let skipped = node.redirect.and_then(|target| {
+                self.path_up(target).find(|&above| {
+                    self.node(above).and_then(Node::argument).is_some()
+                        && !self.path_up(id).any(|own| own == above)
+                })
+            });
+            if let Some(argument) = skipped {
+                return Err(BuildError::SkippedArgument { node: id, argument });
+            }
+        }
+        Ok(())
+    }
+
+    pub fn check_reached(&self, argument: NodeId, node: NodeId) -> Result<(), BuildError> {
+        let mut open = vec![argument];
+        let mut seen = vec![false; self.nodes.len()];
+        while let Some(id) = open.pop() {
+            if id == node {
+                return Ok(());
+            }
+            let Some(seen) = seen.get_mut(id.index()) else {
+                continue;
+            };
+            if id == NodeId::ROOT || core::mem::replace(seen, true) {
+                continue;
+            }
+            if let Some(entry) = self.node(id) {
+                open.extend(&entry.children);
+                open.extend(entry.redirect);
+            }
+        }
+        Err(BuildError::UnreachedArgument { node, argument })
+    }
+
+    fn path_up(&self, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        core::iter::successors(Some(node), |&id| self.node(id)?.parent)
     }
 
     pub fn redirect(
@@ -77,7 +161,9 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         if !entry.children.is_empty() {
             return Err(BuildError::RedirectWithChildren(node));
         }
-        if entry.redirect.is_some_and(|existing| existing != target) {
+        if entry.redirect.is_some_and(|existing| {
+            existing != target || entry.modifier.is_some() || modifier.is_some()
+        }) {
             return Err(BuildError::RedirectConflict(node));
         }
         entry.redirect = Some(target);
@@ -190,6 +276,7 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
             parent: Some(parent),
             children: Vec::new(),
             requirement,
+            suggests: Suggests::Type,
             command: None,
             redirect: None,
             modifier: None,

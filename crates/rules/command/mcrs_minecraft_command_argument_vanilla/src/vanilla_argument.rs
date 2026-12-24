@@ -15,7 +15,9 @@ use mcrs_command_reader::{
 };
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
-use mcrs_minecraft_command::{Lookup, LootKind, PermissionCheck, Source, WireArgument};
+use mcrs_minecraft_command::{
+    Lookup, LootKind, PermissionCheck, Source, SuggestType, WireArgument,
+};
 use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, GameModeArgument, HeightmapArgument,
     PlayerNameArgument, ResourceArgument, ResourceLocationArgument, ResourceOrTagArgument,
@@ -27,6 +29,7 @@ use mcrs_minecraft_command_coordinate::{
 };
 use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type as parser;
+use mcrs_minecraft_keys::command_suggestion_type::ASK_SERVER;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
@@ -127,17 +130,18 @@ where
 
 impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
     type Error = ArgumentError;
-    type Tooltip = &'static str;
 
     fn check(
         &self,
         input: &str,
         start: usize,
-        source: &Source<'_, L>,
+        source: &mut Source<'_, L>,
     ) -> Result<usize, CommandSyntaxError> {
         self.check_input(input, start, source)
     }
+}
 
+impl<L: VanillaLookup> SuggestType<L> for VanillaArgument {
     fn suggest<'t>(
         &'t self,
         source: &'t Source<'_, L>,
@@ -180,8 +184,6 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
         }
     }
 }
-
-const ASK_SERVER: ResourceLocation<'static> = mcrs_minecraft_resource::rl!("minecraft:ask_server");
 
 fn range<T>((min, max): (Option<T>, Option<T>)) -> NumberRange<T> {
     NumberRange { min, max }
@@ -351,6 +353,13 @@ impl WireArgument for VanillaArgument {
 
     fn is_signed(&self) -> bool {
         matches!(self, VanillaArgument::Message(_))
+    }
+
+    fn reads_rest(&self) -> bool {
+        matches!(
+            self,
+            VanillaArgument::String(StringArgument::Greedy) | VanillaArgument::Message(_)
+        )
     }
 
     fn wire(&self) -> Result<ArgumentParser<'static>, UnknownParser> {

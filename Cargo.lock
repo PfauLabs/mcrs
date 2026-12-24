@@ -5915,11 +5915,13 @@ name = "mcrs_minecraft_command"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_command",
  "mcrs_command_graph",
  "mcrs_command_reader",
  "mcrs_command_syntax",
  "mcrs_minecraft_command_tree",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_keys",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_resource",
@@ -6046,6 +6048,7 @@ dependencies = [
  "bevy_ecs",
  "bytes",
  "mcrs_command",
+ "mcrs_command_graph",
  "mcrs_command_syntax",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_context",
