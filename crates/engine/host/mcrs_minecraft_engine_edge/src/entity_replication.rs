@@ -15,7 +15,7 @@ use crate::muxer_stage::{MuxerCall, MuxerStage};
 const VIEW_RADIUS: TileRadius = TileRadius::new(4, 0, 4);
 
 pub(crate) struct EntityReplication {
-    limits: Limits,
+    limits: Option<Limits>,
     worlds: BTreeSet<WorldId>,
     viewers: BTreeMap<ViewerId, WorldPlayer>,
     players: BTreeMap<WorldPlayer, ViewerId>,
@@ -29,7 +29,7 @@ struct WorldPlayer {
 }
 
 impl EntityReplication {
-    pub(crate) fn new(limits: Limits) -> Self {
+    pub(crate) fn new(limits: Option<Limits>) -> Self {
         Self {
             limits,
             worlds: BTreeSet::new(),

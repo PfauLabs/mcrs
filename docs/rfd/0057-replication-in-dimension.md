@@ -156,7 +156,8 @@ into the component. The encode system reads only the component.
 ### One pairing system
 
 The pairing system applies TRK-RNG-001 and TRK-RNG-002 to every subject. Players, mobs and items
-use one rule for the range. The section "A limit and bands for players" adds a limit for players. The range comes from the type table of the specification. The system clamps the
+use one rule for the range. The section "A limit and bands for players" adds an optional
+limit for players. The range comes from the type table of the specification. The system clamps the
 view distance when it reads it, because `PlayerViewDistance` keeps the request. The percentage
 is a field of the replication plugin, 100 by default, and the server settings fill it
 (determination 12).
@@ -207,17 +208,26 @@ pairing needs columns and changes only.
 
 ### A limit and bands for players
 
-A viewer does not show an unlimited crowd. The maintainer chose this deliberate difference from the
-game on 2026-12-25 (determination 4). Its reason is a measurement of a crowd lobby. With 192 shown
-players at 2,500 players, the server sent 382 Mbit/s. At 5,000 players in one place, the host
-`Muxer` of that time needed 59 to 95 ms for one tick and fell behind without a bound.
+By default, a viewer shows each player in its tracking range at the full rate, as in the game. The
+limit and the bands are an opt-in of the operator. The maintainer chose this on 2026-12-25
+(determination 4). The reason is that the default follows the game, and a server does not hide a
+player unless its operator asks for that.
+
+The reason for the option is a measurement of a crowd lobby. With 192 shown players at 2,500
+players, the server sent 382 Mbit/s. At 5,000 players in one place, the host `Muxer` of that time
+needed 59 to 95 ms for one tick and fell behind without a bound.
+
+The traffic grows with the square of the players in view. The recommendation is thus to
+turn the limits on for a hub with hundreds of players in view. With the recommended values
+of `Limits::default()`, these rules apply:
 
 - **Limit.** A viewer shows at most 300 players, the nearest ones.
 - **Bands.** When more than 128 players are in reach, the rank of a player by distance gives its
   update interval: 2 ticks for the first 32 ranks, 4 ticks for the next 64, 8 ticks for the rest.
 - **Small counts keep the full rate.** With at most 128 players in reach, each player is shown at
   the interval of 2 ticks.
-- **Settings.** `Limits` holds both numbers. A plugin field passes them in.
+- **Settings.** `Limits` holds both numbers. The plugin field `crowd_limits` is an `Option<Limits>`
+  with the default `None`. The operator sets it in code. No environment variable sets it.
 - **Scope.** The limit and the bands apply only to players. A mob, an item and a falling block
   follow TRK-RNG-001 and TRK-RNG-002 without a limit.
 
@@ -524,7 +534,7 @@ goes:
 
 - the terms viewer, subject, tile, tier, delta base and spawn bundle get their own definitions;
 - the even ids of the section on ids follow the allocation of this RFD;
-- TRK-RNG-003 loses the choice of pairing by tiles and keeps the limit of shown players;
+- TRK-RNG-003 loses the choice of pairing by tiles and keeps the optional limit of shown players;
 - the update of a player subject keeps the bands, with their own definition;
 - the row on the ground flag of a player subject names the codec of this RFD;
 - TRK-DEV-006 goes (section "A subject at rest").
@@ -610,7 +620,7 @@ needs step 4 and the column pipeline.
 ## What is dropped
 
 The maintainer dropped these behaviours from the default. The limit of shown players and the bands
-are not in this list (determination 4). Each one can come back later as an
+stay as an option (determination 4). Each dropped behaviour can come back later as an
 optional plugin, after a measurement shows the need and the maintainer chooses it by the
 procedure of RFD 2. Below the limit of such a plugin, the result must equal the game.
 
@@ -636,7 +646,8 @@ by distance, density control, edges as processes, a parallel Muxer.
   goal remains: a broadcast is encoded once and framed once. The encode system and
   `SharedFrames` meet it. The pull request of step 3 shows the counter test.
 - **#156 is reframed.** The measurement that its issue asks for exists for a crowd lobby. The answer
-  is the limit of shown players and the bands. A budget by bytes stays a possible plugin.
+  is the opt-in limit of shown players and the opt-in bands. A budget by bytes stays a possible
+  plugin.
 - **Affected:** #784 (the tracker without the engine: the packet functions are that API), #157
   (the measurement of player info), #163 (the edge as a process: the host keeps framing and
   encryption), #787 (the order of block packets with entity packets: both now come from the
@@ -667,9 +678,10 @@ by distance, density control, edges as processes, a parallel Muxer.
 - **Tick cost.** Pairing and encoding now run inside the tick of a dimension. The work follows
   change and due refreshes, but a crowd that moves at once costs time in that tick. The bench of
   step 3 measures it.
-- **Bandwidth in a crowd.** The limit and the bands bound the moves of players for each viewer. They
-  do not bound the bytes of mobs or of signals. No byte budget answers a connection that is slower
-  than that bound.
+- **Bandwidth in a crowd.** When the operator turns them on, the limit and the bands bound the moves
+  of players for each viewer. Without them, the moves grow with the square of the players in view.
+  They do not bound the bytes of mobs or of signals. No byte budget answers a connection that is
+  slower than that bound.
 - **No backpressure.** Today the deferred lane drains only when the socket has room, and the
   throttle sheds mob moves. After step 3, the queue of a slow client grows. The writer task
   ends it when the socket does not take one batch in 30 s. The bridge ends it when the unsent
@@ -693,10 +705,10 @@ The maintainer accepted these points on 2026-12-16.
    and the off-tick stage go.
 4. The defaults are those of the game: the tracking range of TRK-RNG-001, which is the range of
    the type within the view distance. No budget, square of 4 tiles, throttle, list of the 80
-   nearest or latency of 60 seconds. On 2026-12-25 the maintainer changed this point for players: a
-   viewer shows at most the 300 nearest players, and the rank sets the update interval of 2, 4 or 8
-   ticks. With at most 128 players in reach, each player keeps the interval of 2 ticks. The reason
-   is the measurement of a crowd lobby in section "A limit and bands for players".
+   nearest or latency of 60 seconds. On 2026-12-25 the maintainer added an option for players: an
+   operator can limit the shown players and slow the updates of the far ones. The option is off by
+   default, because the default follows the game. The section "A limit and bands for players" gives
+   the numbers and the measurement that is the reason for the option.
 5. The host owns the connections, the sessions, the latency and the tab list. `DimOutput`
    feeds it.
 6. The held columns of a client are a player component in its dimension world.
@@ -871,10 +883,11 @@ Rejected: none.
 ## Status
 
 2026-12-25: step 3 is not built, so the host `Muxer` still chooses what each viewer receives. It
-follows determination 4 for players: the limit, the bands and the record table are in the host
-until step 3 moves them. Two rules bound the work of the choice:
+follows determination 4 for players: the optional limit, the optional bands and the record table are
+in the host until step 3 moves them. Two rules bound the work of the choice:
 
 - In a world with more than 128 players, a viewer gets a plan at its turn, one tick in ten. A new
-  viewer, a viewer that moved more than 8 blocks and a viewer that fills its set get it earlier.
+  viewer and a viewer that moved more than 8 blocks get it earlier. With limits, a viewer that fills
+  its set also gets it earlier. Without limits, one plan gains each player in reach.
 - When no visible player changed its position, a viewer that stands still and has a full choice
   gets no plan.

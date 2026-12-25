@@ -18,13 +18,15 @@ pub const GAME_SERVERBOUND: PlayTable = PlayTable::new(
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MuxerPlugin {
-    pub limits: Limits,
+    pub limits: Option<Limits>,
 }
 
 impl Plugin for MuxerPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(BridgePlugin);
-        app.insert_resource(self.limits);
+        if let Some(limits) = self.limits {
+            app.insert_resource(limits);
+        }
         app.init_resource::<PlayerSessionCounter>();
         app.init_resource::<SessionAnchors>();
         app.add_plugins(TabListPlugin);

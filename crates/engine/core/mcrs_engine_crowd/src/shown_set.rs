@@ -94,14 +94,16 @@ impl ShownSet {
             .ok()
     }
 
-    pub(crate) fn settle(&mut self, ranks: &[Option<usize>], dropped: &mut Vec<EntityId>) {
-        let pace = self.pace;
-        let mut ranks = ranks.iter();
+    pub(crate) fn settle(
+        &mut self,
+        dropped: &mut Vec<EntityId>,
+        mut band_of: impl FnMut(&Shown) -> Option<Band>,
+    ) {
         let lost = self.subjects.extract_if(|shown| {
-            let Some(&Some(rank)) = ranks.next() else {
+            let Some(band) = band_of(shown) else {
                 return true;
             };
-            shown.band = pace.band(rank, Some(shown.band));
+            shown.band = band;
             false
         });
         dropped.extend(lost.map(|shown| shown.subject));

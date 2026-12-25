@@ -7,6 +7,15 @@ static GLOBAL: CountingAllocator = CountingAllocator;
 
 #[test]
 fn a_warm_call_and_a_warm_move_allocate_nothing() {
+    let limits = Limits {
+        shown: 300,
+        full_rate: 100,
+    };
+    check_a_warm_round(Some(limits), 64);
+    check_a_warm_round(None, 24);
+}
+
+fn check_a_warm_round(limits: Option<Limits>, reach: u32) {
     let mut grid = CrowdGrid::default();
     let mut chooser = Chooser::default();
     let mut shown = ShownSet::default();
@@ -21,13 +30,12 @@ fn a_warm_call_and_a_warm_move_allocate_nothing() {
             let viewpoint = Viewpoint {
                 position: [x, 64.0, 25.0],
                 own: Some(EntityId(0)),
-                reach: 64,
+                reach,
             };
-            let limits = Limits {
-                shown: 300,
-                full_rate: 100,
-            };
-            chooser.choose(&grid, viewpoint, limits, 300, &mut shown);
+            match limits {
+                Some(limits) => chooser.choose(&grid, viewpoint, limits, 300, &mut shown),
+                None => chooser.choose_all(&grid, viewpoint, &mut shown),
+            }
             turnover += chooser.gained().len() + chooser.dropped().len();
         }
         turnover
@@ -40,5 +48,5 @@ fn a_warm_call_and_a_warm_move_allocate_nothing() {
     let spent = allocations() - before;
 
     assert!(turnover > 0, "the warm round must gain and drop subjects");
-    assert_eq!(spent, 0);
+    assert_eq!(spent, 0, "{limits:?}");
 }

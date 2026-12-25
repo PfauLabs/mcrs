@@ -153,11 +153,19 @@ impl Scene {
     }
 
     fn crowd(players: usize, viewers: usize) -> Self {
-        Self::crowd_with(players, viewers, Placement::Inline)
+        Self::crowd_with(players, viewers, Placement::Inline, None)
     }
 
-    fn crowd_with(players: usize, viewers: usize, muxer: Placement) -> Self {
+    fn crowd_with(
+        players: usize,
+        viewers: usize,
+        muxer: Placement,
+        limits: Option<Limits>,
+    ) -> Self {
         let mut app = host_app::make_host_app();
+        if let Some(limits) = limits {
+            app.insert_resource(limits);
+        }
         app.insert_resource(MuxerPlacement(muxer));
         let mut server = PlayServer::start(app, &[], 0);
         let uuids: Vec<Uuid> = (0..players).map(|_| Uuid::new_v4()).collect();
@@ -258,7 +266,7 @@ fn a_player_that_walks_away_moves_on_the_client_and_is_removed_out_of_range() {
 }
 
 fn walk_away(muxer: Placement) {
-    let mut scene = Scene::crowd_with(2, 2, muxer);
+    let mut scene = Scene::crowd_with(2, 2, muxer, None);
     assert!(
         scene.viewers[1]
             .client
@@ -331,9 +339,10 @@ fn a_player_that_disconnects_leaves_the_player_list_of_its_viewers() {
 }
 
 fn a_crowd_past_the_limit_shows_at_most_the_limit_and_moves_each_player_it_shows() {
-    let limit = Limits::default().shown;
+    let limits = Limits::default();
+    let limit = limits.shown;
     let players = limit + 20;
-    let mut scene = Scene::crowd(players, 1);
+    let mut scene = Scene::crowd_with(players, 1, Placement::Inline, Some(limits));
     let origin = scene.position(0);
     for index in 1..players {
         let tile = (index % 7) as f64 - 3.0;

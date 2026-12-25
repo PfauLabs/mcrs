@@ -11,7 +11,7 @@ pub enum MuxerInput<C: ReplicationCodec> {
     Open {
         world: WorldId,
         tile_width: NonZeroU32,
-        limits: Limits,
+        limits: Option<Limits>,
     },
     Close {
         world: WorldId,

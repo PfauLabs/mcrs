@@ -24,7 +24,7 @@ pub struct Muxer<C> {
     viewers: BTreeMap<ViewerId, Viewer>,
     loose: Vec<ViewerOutput>,
     owed: Vec<ViewerBytes>,
-    limits: Limits,
+    limits: Option<Limits>,
     grid: CrowdGrid,
     revision: u64,
     table: CrowdTable,
@@ -106,7 +106,7 @@ impl Settled {
 
 impl<C: ReplicationCodec> Muxer<C> {
     #[must_use]
-    pub fn new(codec: C, tile_width: NonZeroU32, limits: Limits) -> Self {
+    pub fn new(codec: C, tile_width: NonZeroU32, limits: Option<Limits>) -> Self {
         Self {
             codec,
             tile_width,
@@ -706,10 +706,10 @@ mod tests {
     const FAR_CENTER: [f64; 3] = [336.0, 16.0, 16.0];
 
     fn muxer() -> Muxer<TextCodec> {
-        muxer_with(Limits::default())
+        muxer_with(None)
     }
 
-    fn muxer_with(limits: Limits) -> Muxer<TextCodec> {
+    fn muxer_with(limits: Option<Limits>) -> Muxer<TextCodec> {
         Muxer::new(TextCodec::default(), NonZeroU32::new(32).unwrap(), limits)
     }
 
@@ -881,15 +881,18 @@ mod tests {
         let positions =
             (1..=players).map(|subject| (EntityId(subject), [subject as f64, 0.0, 0.0]));
         muxer.codec_mut().positions.extend(positions);
-        let spawns = (1..=players)
+        publish(muxer, 0, at(ORIGIN, spawns(players)));
+    }
+
+    fn spawns(players: u64) -> Vec<SubjectEvent<()>> {
+        (1..=players)
             .map(|subject| event(subject, EntityEvent::Spawn(())))
-            .collect();
-        publish(muxer, 0, at(ORIGIN, spawns));
+            .collect()
     }
 
     #[test]
     fn a_viewer_in_a_dense_crowd_sees_the_nearest_players() {
-        let mut muxer = muxer_with(SMALL);
+        let mut muxer = muxer_with(Some(SMALL));
         a_row_of(60, &mut muxer);
         muxer.codec_mut().positions.insert(EntityId(100), [0.0; 3]);
         muxer.subscribe(ViewerId(1), view(ORIGIN, Some(100)));
@@ -911,15 +914,55 @@ mod tests {
 
     #[test]
     fn a_viewer_with_a_backlog_gains_no_player_until_it_is_clear() {
-        let mut muxer = muxer();
-        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
-        muxer.receive(Some(ViewerId(1)));
-        a_row_of(5, &mut muxer);
-        assert_eq!(text(&mut muxer), BTreeMap::new());
+        for (limits, players) in [(None, 400), (Some(Limits::default()), 5)] {
+            let mut muxer = muxer_with(limits);
+            muxer.subscribe(ViewerId(1), view(ORIGIN, None));
+            muxer.receive(Some(ViewerId(1)));
+            publish(&mut muxer, 0, at(ORIGIN, spawns(players)));
+            for tick in 1..6 {
+                publish(&mut muxer, 2 * tick, Vec::new());
+            }
+            assert_eq!(text(&mut muxer), BTreeMap::new());
 
-        muxer.receive(None);
-        publish(&mut muxer, 2, Vec::new());
-        assert_eq!(held_by(&text(&mut muxer)[&1], "bundle "), (1..=5).collect());
+            muxer.receive(None);
+            publish(&mut muxer, 12, Vec::new());
+            let sent = text(&mut muxer).remove(&1).unwrap();
+            assert_eq!(held_by(&sent, "bundle "), (1..=players).collect());
+        }
+    }
+
+    #[test]
+    fn a_viewer_without_limits_sees_each_player_in_reach_at_the_full_rate() {
+        const PLAYERS: u64 = 400;
+        let mut muxer = muxer();
+        publish(&mut muxer, 0, at(ORIGIN, spawns(PLAYERS)));
+        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
+        let everybody: BTreeSet<u64> = (1..=PLAYERS).collect();
+        let first = text(&mut muxer).remove(&1).unwrap();
+        assert_eq!(held_by(&first, "bundle "), everybody);
+
+        let moves = || (1..=PLAYERS).map(|subject| event(subject, EntityEvent::Move(())));
+        for tick in 1..9 {
+            publish(&mut muxer, 2 * tick, at(ORIGIN, moves().collect()));
+            let sent = text(&mut muxer).remove(&1).unwrap();
+            assert_eq!(held_by(&sent, "move "), everybody);
+            assert_eq!(sent.matches(';').count(), everybody.len());
+        }
+
+        let mut walk = |tick, past_the_reach: f64| {
+            let position = [48.0 + past_the_reach, 16.0, 16.0];
+            muxer.codec_mut().positions.insert(EntityId(7), position);
+            let step = vec![event(7, EntityEvent::Move(()))];
+            publish(&mut muxer, tick, at(ORIGIN, step));
+            for later in 1..5 {
+                publish(&mut muxer, tick + 2 * later, Vec::new());
+            }
+            text(&mut muxer).remove(&1).unwrap_or_default()
+        };
+        assert_eq!(walk(18, 7.5), "move 7;", "inside the margin");
+        assert_eq!(held_by(&walk(28, 8.5), "remove "), BTreeSet::from([7]));
+        assert_eq!(walk(38, 7.5), "", "a player in the margin does not enter");
+        assert_eq!(walk(48, -0.5), "bundle 7;");
     }
 
     #[test]
@@ -987,7 +1030,7 @@ mod tests {
     #[test]
     fn a_respawn_renews_a_shown_player_once_and_shows_no_other() {
         const NEXT: TileKey = TileKey::new(1, 0, 0);
-        let mut muxer = muxer_with(SMALL);
+        let mut muxer = muxer_with(Some(SMALL));
         a_row_of(60, &mut muxer);
         muxer.codec_mut().positions.insert(EntityId(100), [0.0; 3]);
         muxer.subscribe(ViewerId(1), view(ORIGIN, Some(100)));
@@ -1096,15 +1139,18 @@ mod tests {
 
     #[test]
     fn a_viewer_holds_each_ranged_subject_within_its_range_whatever_the_crowd() {
-        let mut muxer = muxer();
+        for (limits, shown) in [(None, 299), (Some(Limits::default()), 64)] {
+            check_ranged_subjects_in_a_crowd(limits, shown);
+        }
+    }
+
+    fn check_ranged_subjects_in_a_crowd(limits: Option<Limits>, shown: usize) {
+        let mut muxer = muxer_with(limits);
         muxer
             .codec_mut()
             .positions
             .insert(EntityId(1), [0.5, 0.0, 0.5]);
-        let players: Vec<SubjectEvent<()>> = (1..=300)
-            .map(|subject| event(subject, EntityEvent::Spawn(())))
-            .collect();
-        let mut tiles = at(ORIGIN, players);
+        let mut tiles = at(ORIGIN, spawns(300));
         let mut expected = BTreeSet::new();
         let mut near = BTreeSet::new();
         let mut subject = 1000;
@@ -1142,8 +1188,8 @@ mod tests {
         );
         assert_eq!(
             bundles.len() - ranged.len(),
-            64,
-            "the first plan of a viewer gains 64 players"
+            shown,
+            "the players of the first plan with {limits:?}"
         );
     }
 

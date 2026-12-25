@@ -37,7 +37,8 @@ Shown set
     The players in the visible set of one viewer, each with its band.
 
 Limit
-    The maximum number of players in a shown set. This document calls it K.
+    The maximum number of players in a shown set. This document calls it K. By default, there is no
+    limit.
 
 Rank
     The position of a player in the list of the players in reach, nearest first. The viewer has its
@@ -247,16 +248,19 @@ The Muxer keeps one shown set for each viewer. It is the only record of the play
 of the viewer holds. The crate `mcrs_engine_crowd` chooses the players, and it does not know
 Minecraft.
 
-The settings type `Limits` has two values. The plugin of the edge passes them in:
+A player is in reach at a horizontal distance of 128 blocks or less. A shown player stays in reach
+for 8 more blocks. By default, the viewer shows each player in reach, and each player is in band 0.
 
-| Value | Default | Meaning |
+An operator can turn on limits. The plugin of the edge takes `Option<Limits>`, and the default is
+`None`. The type `Limits` has two values:
+
+| Value | `Limits::default()` | Meaning |
 |---|---|---|
 | `shown` | 300 | the limit K of a shown set |
 | `full_rate` | 128 | the count of players in reach up to which each player is in band 0 |
 
-A player is in reach at a horizontal distance of 128 blocks or less. A shown player stays in reach
-for 8 more blocks. When at most `full_rate` players are in reach, the viewer shows all of them in
-band 0. When more are in reach, the rank gives the band:
+With limits, the count of players in reach matters. When at most `full_rate` players are in reach,
+each shown player is in band 0. When more are in reach, the rank gives the band:
 
 | Band | Rank | One move every | Updates per second |
 |---|---|---|---|
@@ -264,18 +268,30 @@ band 0. When more are in reach, the rank gives the band:
 | 1 | 32 to 95 | 4 ticks | 5 |
 | 2 | 96 and more | 8 ticks | 2.5 |
 
-Rules for the choice:
+Rules for the plans, with and without limits:
+
+- The Muxer plans one tenth of the viewers in each tick. A hash of the viewer gives its turn.
+- The Muxer plans a viewer at once when it is new, when it respawned, or when it moved more than 8
+  blocks since its last plan.
+- In a world with at most 128 players, the Muxer plans each viewer in each tick with a change. That
+  plan is cheap, because the grid is small.
+- A plan does not run when no player and no viewpoint changed since the last plan.
+- A viewer whose connection is behind gains no player.
+
+Rules for the choice without limits:
+
+- One plan gains each player in reach that the viewer does not show. A viewer whose connection was
+  behind gets such a plan within 2 ticks after the connection is clear.
+- A plan calculates no rank. It looks up each shown player in the grid. Then it visits the cells in
+  reach.
+
+Rules for the choice with limits:
 
 - The distance of a rank includes the height. The id of the player breaks a tie.
 - Each border of a rank has a hysteresis of one eighth of the border.
 - When more than K players are in reach, a new player enters only at a rank below 0.8 × K. A shown
   player leaves only when its rank is K or more.
-- The Muxer plans one tenth of the viewers in each tick. A hash of the viewer gives its turn.
-- The Muxer plans a viewer at once when it is new, when it respawned, or when it moved more than 8
-  blocks since its last plan. A viewer that still fills its set gets a plan each 2 ticks.
-- In a world with at most `full_rate` players, the Muxer plans each viewer in each tick with a
-  change. That plan is cheap, because the grid is small.
-- A plan does not run when no player and no viewpoint changed since the last plan.
+- A viewer that still fills its set gets a plan each 2 ticks.
 - The first plan of a viewer gains at most 64 players. A later plan gains at most 8 players for each
   tick since the last plan, and 2 when the set has 75% of K or more. The nearest players come first.
 
@@ -440,7 +456,8 @@ Encryption runs on the edge, in the writer of each connection:
 
 When 2,000 players or more stand in one place, the Muxer uses these controls in this order:
 
-1. **The bands.** Above `full_rate` players in reach, the ranks set the rates (section 7.4).
+1. **The bands.** This control and the limit K are opt-in (section 7.4). Above `full_rate` players
+   in reach, the ranks set the rates.
 2. **The limit K.** The viewer shows only the nearest players.
 3. **Impostors.** This control is optional and is `intentional_deviation`. One cheap entity for
    each tile shows the number of hidden players, for example a text display "+1,870". Its id comes

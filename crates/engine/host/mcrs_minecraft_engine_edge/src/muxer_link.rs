@@ -54,7 +54,7 @@ impl FromWorld for MuxerLink {
         let placement = world
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
-        let limits = world.get_resource::<Limits>().copied().unwrap_or_default();
+        let limits = world.get_resource::<Limits>().copied();
         let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
         Self {
             link: Link::new_with_wake(MuxerStage::default(), placement, wake),

@@ -27,7 +27,7 @@ enum Step {
 #[derive(Debug)]
 struct Case {
     name: &'static str,
-    limits: Limits,
+    limits: Option<Limits>,
     max_gains: usize,
     reach: u32,
     steps: &'static [Step],
@@ -35,8 +35,10 @@ struct Case {
 
 const SPAWN: [f64; 3] = [-3.0, 70.0, 5.0];
 
-const fn limits(shown: usize, full_rate: usize) -> Limits {
-    Limits { shown, full_rate }
+const EVERYBODY: usize = 2000;
+
+const fn limits(shown: usize, full_rate: usize) -> Option<Limits> {
+    Some(Limits { shown, full_rate })
 }
 
 const CASES: &[Case] = &[
@@ -214,6 +216,35 @@ const CASES: &[Case] = &[
             spread: 8.0,
         }],
     },
+    Case {
+        name: "a crowd without limits",
+        limits: None,
+        max_gains: EVERYBODY,
+        reach: 24,
+        steps: &[
+            Step::Join {
+                ids: [0, 1500],
+                center: SPAWN,
+                spread: 30.0,
+            },
+            Step::Wander {
+                ticks: 30,
+                stride: 3.0,
+            },
+            Step::Swap,
+            Step::Teleport([5000.0, 70.0, -5000.0]),
+            Step::Wander {
+                ticks: 2,
+                stride: 1.0,
+            },
+            Step::Teleport(SPAWN),
+            Step::Leave([100, 700]),
+            Step::Wander {
+                ticks: 6,
+                stride: 3.0,
+            },
+        ],
+    },
 ];
 
 struct Run<'a> {
@@ -294,15 +325,24 @@ impl Run<'_> {
             own: Some(self.own),
             reach,
         };
-        self.chooser
-            .choose(&self.grid, viewpoint, limits, max_gains, &mut self.shown);
-        let outcome = Outcome {
+        match limits {
+            Some(limits) => {
+                self.chooser
+                    .choose(&self.grid, viewpoint, limits, max_gains, &mut self.shown);
+            }
+            None => (self.chooser).choose_all(&self.grid, viewpoint, &mut self.shown),
+        }
+        let mut outcome = Outcome {
             shown: self.shown.as_slice().to_vec(),
             dropped: self.chooser.dropped().to_vec(),
             gained: self.chooser.gained().to_vec(),
         };
 
-        assert!(outcome.shown.len() <= limits.shown, "{name}, {step:?}");
+        let limit = limits.unwrap_or(Limits {
+            shown: EVERYBODY,
+            full_rate: EVERYBODY,
+        });
+        assert!(outcome.shown.len() <= limit.shown, "{name}, {step:?}");
         assert!(
             outcome.shown.iter().all(|shown| shown.subject != self.own),
             "{name}, {step:?}"
@@ -312,9 +352,13 @@ impl Run<'_> {
             !(outcome.gained.iter()).any(|gained| dropped.contains(&gained.subject)),
             "{name}, {step:?}"
         );
-        let expected = self
-            .oracle
-            .choose(&self.crowd, viewpoint, limits, max_gains);
+        let mut expected = self.oracle.choose(&self.crowd, viewpoint, limit, max_gains);
+        if limits.is_none() {
+            outcome.gained.sort_unstable_by_key(|gained| gained.subject);
+            expected
+                .gained
+                .sort_unstable_by_key(|gained| gained.subject);
+        }
         assert_eq!(outcome, expected, "{name}, {step:?}");
     }
 }

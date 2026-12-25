@@ -460,7 +460,7 @@ time. These are valid choices:
 
 - The server pairs at the granularity of tiles (REPL §7.2). A subject whose tile has a nearest
   point at `R` or less from the viewer can pair. The server must pair each subject inside `R`,
-  except when the limit of shown players of REPL §7.4 stops it.
+  except when the optional limit of shown players of REPL §7.4 stops it.
 - The server must end a pairing at the granularity of tiles when the nearest point of the tile of
   the subject is more than `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL
   §7.4.
@@ -1023,23 +1023,26 @@ an entity that its own player controls.
 - **Visible to the client:** yes, only in the difficulty `peaceful`. The server has no difficulty
   state, so `summon` of a zombified piglin always makes it. The step comes back with the difficulty.
 
-### TRK-DEV-004: Pairing by distance, with a limit of shown players
+### TRK-DEV-004: Pairing by distance, with an optional limit of shown players
 
 - **Rule:** TRK-RNG-002 to TRK-RNG-004.
 - **Provenance:** `design`, an owner decision of 2026-12-25 for the limit and the bands.
 - **Reference:** a viewer sees a subject at a horizontal distance of `R` or less, with `R` of
   TRK-RNG-001, and only after its client has the column of the subject.
 - **G1, players:** a viewer sees a player at a horizontal distance of 128 blocks or less, and keeps
-  it up to 136 blocks. A viewer shows at most 300 players, the nearest ones. When more than 128
-  players are in reach, the rank of a player gives its update interval: 2, 4 or 8 ticks (REPL §7.4).
-  With 128 players or less in reach, each player has the interval of 2 ticks.
+  it up to 136 blocks. Each player has the update interval of 2 ticks. By default, the server has no
+  limit of shown players.
+- **G1, players, with the limits that an operator can turn on:** at the recommended values, a viewer
+  shows at most 300 players, the nearest ones. When more than 128 players are in reach, the rank of a
+  player gives its update interval: 2, 4 or 8 ticks (REPL §7.4).
 - **G1, other subjects:** a viewer holds a subject inside the range of its type (REPL §7.4,
   "Subjects with a tracking range").
 - **G1, all subjects:** the server does not use the view distance of the viewer or the column of the
   subject.
-- **Visible to the client:** yes. In a crowd, a viewer does not see the far players, and a far player
-  moves in larger steps. A new player in a crowd can appear up to 10 ticks late. A client with a view
-  distance of less than 8 sees subjects in columns that it does not have (U2).
+- **Visible to the client:** yes. In a world with more than 128 players, a new player can appear up to
+  10 ticks late. With limits, a viewer in a crowd does not see the far players, and a far player moves
+  in larger steps. A client with a view distance of less than 8 sees subjects in columns that it
+  does not have (U2).
 
 ### TRK-DEV-005: Only the types of the type table
 

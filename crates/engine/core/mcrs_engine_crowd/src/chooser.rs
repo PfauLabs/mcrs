@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_key::EntityId;
 
+use crate::band::Band;
 use crate::crowd_grid::{CellKey, CrowdGrid};
 use crate::nearest::Nearest;
 use crate::shown_set::{Shown, ShownSet};
@@ -77,7 +78,16 @@ impl Chooser {
         shown: &mut ShownSet,
     ) {
         self.nearest.restart(limits.shown);
-        if !self.search(grid, viewpoint, limits.full_rate) {
+        let is_settled = search(
+            grid,
+            viewpoint,
+            &mut self.nearest,
+            Nearest::offer,
+            |nearest, squared| {
+                nearest.offered() > limits.full_rate && nearest.is_settled_within(squared)
+            },
+        );
+        if !is_settled {
             self.offer_margin(grid, viewpoint, shown);
         }
 
@@ -103,36 +113,40 @@ impl Chooser {
         }
 
         self.dropped.clear();
-        shown.settle(&self.ranks, &mut self.dropped);
+        let mut ranks = self.ranks.iter().copied();
+        shown.settle(&mut self.dropped, |held| {
+            let rank = ranks.next().flatten()?;
+            Some(pace.band(rank, Some(held.band)))
+        });
         shown.admit(&self.gained);
     }
 
-    fn search(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, full_rate: usize) -> bool {
-        let reach = f64::from(viewpoint.reach);
-        let center = CellKey::at(viewpoint.position);
-        let mut unvisited = grid.len();
-        for radius in 0..i32::MAX {
-            for entries in grid.ring(center, radius) {
-                unvisited = unvisited.saturating_sub(entries.len());
-                for entry in entries {
-                    let offset = viewpoint.offset(entry.position);
-                    if offset.horizontal <= reach * reach && Some(entry.subject) != viewpoint.own {
-                        self.nearest.offer(offset.squared, entry.subject);
-                    }
+    pub fn choose_all(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, shown: &mut ShownSet) {
+        self.keep_all(grid, viewpoint, shown);
+        search(
+            grid,
+            viewpoint,
+            &mut self.gained,
+            |gained, _, subject| {
+                if shown.slot(subject).is_none() {
+                    gained.push(Shown::new(subject, Band::Near));
                 }
-            }
-            let clearance = center.clearance(radius, viewpoint.position);
-            let searched = clearance.min(reach);
-            if self.nearest.offered() > full_rate
-                && self.nearest.is_settled_within(searched * searched)
-            {
-                return true;
-            }
-            if clearance > reach || unvisited == 0 {
-                break;
-            }
-        }
-        false
+            },
+            |_, _| false,
+        );
+        shown.admit(&self.gained);
+    }
+
+    pub fn keep_all(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, shown: &mut ShownSet) {
+        let kept = f64::from(viewpoint.reach) + REACH_MARGIN;
+        self.gained.clear();
+        self.dropped.clear();
+        shown.settle(&mut self.dropped, |held| {
+            let position = grid.position(held.subject)?;
+            let is_kept = viewpoint.offset(position).horizontal <= kept * kept
+                && Some(held.subject) != viewpoint.own;
+            is_kept.then_some(Band::Near)
+        });
     }
 
     fn offer_margin(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, shown: &ShownSet) {
@@ -150,4 +164,36 @@ impl Chooser {
             }
         }
     }
+}
+
+fn search<F>(
+    grid: &CrowdGrid,
+    viewpoint: Viewpoint,
+    found: &mut F,
+    offer: impl Fn(&mut F, f64, EntityId),
+    is_settled_within: impl Fn(&F, f64) -> bool,
+) -> bool {
+    let reach = f64::from(viewpoint.reach);
+    let center = CellKey::at(viewpoint.position);
+    let mut unvisited = grid.len();
+    for radius in 0..i32::MAX {
+        for entries in grid.ring(center, radius) {
+            unvisited = unvisited.saturating_sub(entries.len());
+            for entry in entries {
+                let offset = viewpoint.offset(entry.position);
+                if offset.horizontal <= reach * reach && Some(entry.subject) != viewpoint.own {
+                    offer(found, offset.squared, entry.subject);
+                }
+            }
+        }
+        let clearance = center.clearance(radius, viewpoint.position);
+        let searched = clearance.min(reach);
+        if is_settled_within(found, searched * searched) {
+            return true;
+        }
+        if clearance > reach || unvisited == 0 {
+            break;
+        }
+    }
+    false
 }

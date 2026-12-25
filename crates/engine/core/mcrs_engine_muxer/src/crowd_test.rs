@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use glam::DVec3;
-use mcrs_engine_crowd::Limits;
+use mcrs_engine_crowd::{Band, Limits};
 use mcrs_engine_tile_delta::{
     EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, ViewerPart, WorldOutput,
 };
@@ -133,6 +134,7 @@ struct Player {
 }
 
 struct World {
+    limits: Option<Limits>,
     muxer: Muxer<EntityCodec>,
     players: BTreeMap<EntityId, Player>,
     clients: BTreeMap<EntityId, Client>,
@@ -144,16 +146,17 @@ struct World {
 }
 
 impl World {
-    fn new() -> Self {
+    fn new(limits: Option<Limits>, tick: u64) -> Self {
         Self {
-            muxer: Muxer::new(EntityCodec::default(), TILE_WIDTH, LIMITS),
+            limits,
+            muxer: Muxer::new(EntityCodec::default(), TILE_WIDTH, limits),
             players: BTreeMap::new(),
             clients: BTreeMap::new(),
             tiles: BTreeMap::new(),
             subscribers: BTreeSet::new(),
             left: Vec::new(),
             random: LegacyRandom::new(42),
-            tick: 0,
+            tick,
         }
     }
 
@@ -296,7 +299,10 @@ impl World {
     fn assert_clients(&self, tick: u64, is_quiet: bool) {
         for (viewer, client) in &self.clients {
             let shown = self.muxer.shown(ViewerId(viewer.0)).as_slice();
-            assert!(shown.len() <= LIMITS.shown);
+            match self.limits {
+                Some(limits) => assert!(shown.len() <= limits.shown),
+                None => assert!(shown.iter().all(|shown| shown.sent == Band::Near)),
+            }
             let held: BTreeSet<i32> = shown.iter().map(|shown| wire_id(shown.subject).0).collect();
             let known: BTreeSet<i32> = client.entities.keys().copied().collect();
             assert_eq!(known, held, "tick {tick}: the entities of {viewer:?}");
@@ -317,9 +323,15 @@ impl World {
 
 #[test]
 fn each_client_of_a_wild_crowd_shows_the_players_that_the_muxer_chose_where_they_stand() {
-    let mut world = World::new();
+    for (limits, ticks) in [(None, 240..480), (Some(LIMITS), 0..480)] {
+        run_a_wild_crowd(limits, ticks);
+    }
+}
+
+fn run_a_wild_crowd(limits: Option<Limits>, ticks: Range<u64>) {
+    let mut world = World::new(limits, ticks.start);
     let mut next = 1;
-    for tick in 0..480 {
+    for tick in ticks {
         let is_quiet = tick % 120 >= 100;
         let players: Vec<EntityId> = world.players.keys().copied().collect();
         if tick == 0 || tick == 240 {

@@ -3,6 +3,8 @@ use mcrs_engine_crowd::{Chooser, CrowdGrid, Limits, ShownSet, Viewpoint};
 use mcrs_engine_tile_delta::{Body, CrowdTable, Part, ViewerId};
 use mcrs_minecraft_entity_key::{EntityId, mix};
 
+const SMALL_WORLD: usize = 128;
+
 const PLAN_INTERVAL: u64 = 10;
 
 const FILL_INTERVAL: u64 = 2;
@@ -19,7 +21,7 @@ const STEADY_GAINS: usize = 2;
 pub(crate) struct Crowd<'a> {
     pub(crate) grid: &'a CrowdGrid,
     pub(crate) table: &'a CrowdTable,
-    pub(crate) limits: Limits,
+    pub(crate) limits: Option<Limits>,
     pub(crate) revision: u64,
     pub(crate) tick: u64,
 }
@@ -124,17 +126,10 @@ impl CrowdView {
         if !self.is_due(viewer, crowd, viewpoint, pace) {
             return;
         }
-        let max_gains = match pace {
-            Pace::Behind => 0,
-            Pace::Normal => self.max_gains(crowd),
+        let rest = match crowd.limits {
+            Some(limits) => self.show_nearest(crowd, limits, viewpoint, pace, chooser),
+            None => self.show_all(crowd, viewpoint, pace, chooser),
         };
-        chooser.choose(
-            crowd.grid,
-            viewpoint,
-            crowd.limits,
-            max_gains,
-            &mut self.shown,
-        );
         for &subject in chooser.dropped() {
             match self.gained.iter().position(|&gained| gained == subject) {
                 Some(renewed) => {
@@ -145,19 +140,53 @@ impl CrowdView {
         }
         self.gained
             .extend(chooser.gained().iter().map(|shown| shown.subject));
-        let rest = if chooser.gained().len() < max_gains {
-            Rest::Nobody
-        } else if self.is_filling(crowd.limits) {
-            Rest::Many
-        } else {
-            Rest::Some
-        };
         self.last = Some(Plan {
             tick: crowd.tick,
             revision: crowd.revision,
             viewpoint,
             rest,
         });
+    }
+
+    fn show_nearest(
+        &mut self,
+        crowd: Crowd<'_>,
+        limits: Limits,
+        viewpoint: Viewpoint,
+        pace: Pace,
+        chooser: &mut Chooser,
+    ) -> Rest {
+        let max_gains = match pace {
+            Pace::Behind => 0,
+            Pace::Normal => self.max_gains(crowd.tick, limits),
+        };
+        chooser.choose(crowd.grid, viewpoint, limits, max_gains, &mut self.shown);
+        if chooser.gained().len() < max_gains {
+            Rest::Nobody
+        } else if self.is_filling(limits) {
+            Rest::Many
+        } else {
+            Rest::Some
+        }
+    }
+
+    fn show_all(
+        &mut self,
+        crowd: Crowd<'_>,
+        viewpoint: Viewpoint,
+        pace: Pace,
+        chooser: &mut Chooser,
+    ) -> Rest {
+        match pace {
+            Pace::Behind => {
+                chooser.keep_all(crowd.grid, viewpoint, &mut self.shown);
+                Rest::Many
+            }
+            Pace::Normal => {
+                chooser.choose_all(crowd.grid, viewpoint, &mut self.shown);
+                Rest::Nobody
+            }
+        }
     }
 
     fn is_due(&self, viewer: ViewerId, crowd: Crowd<'_>, viewpoint: Viewpoint, pace: Pace) -> bool {
@@ -184,21 +213,21 @@ impl CrowdView {
         let is_stale = last.rest != Rest::Nobody
             || crowd.revision != last.revision
             || viewpoint != last.viewpoint;
-        let is_small = crowd.grid.len() <= crowd.limits.full_rate;
+        let is_small = crowd.grid.len() <= SMALL_WORLD;
         let turn = crowd.tick.wrapping_add(mix(viewer.0));
         is_stale && (is_small || turn.is_multiple_of(PLAN_INTERVAL))
     }
 
-    fn max_gains(&self, crowd: Crowd<'_>) -> usize {
+    fn max_gains(&self, tick: u64, limits: Limits) -> usize {
         let Some(last) = self.last else {
             return FIRST_GAINS;
         };
-        let each_tick = if self.is_filling(crowd.limits) {
+        let each_tick = if self.is_filling(limits) {
             FILL_GAINS
         } else {
             STEADY_GAINS
         };
-        let ticks = crowd.tick.wrapping_sub(last.tick).clamp(1, PLAN_INTERVAL);
+        let ticks = tick.wrapping_sub(last.tick).clamp(1, PLAN_INTERVAL);
         each_tick.saturating_mul(ticks as usize)
     }
 

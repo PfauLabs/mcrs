@@ -70,11 +70,7 @@ fn muxer(range: Option<u32>) -> Muxer<SilentCodec> {
         position: [0.0; 3],
         movers: 0,
     };
-    Muxer::new(
-        codec,
-        NonZeroU32::new(32).expect("a tile width"),
-        Limits::default(),
-    )
+    Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"), None)
 }
 
 fn deltas(tick: u64, tiles: &[TileKey], event: fn() -> EntityEvent<()>) -> TileDeltas<()> {
@@ -228,7 +224,7 @@ fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
     );
 }
 
-fn allocations_of_a_crowd(viewers: u64) -> usize {
+fn allocations_of_a_crowd(viewers: u64, limits: Option<Limits>) -> usize {
     const PLAYERS: u64 = 64;
     let tile = TileKey::new(0, 0, 0);
     let tick_of = |tick, event: fn() -> EntityEvent<()>| {
@@ -247,10 +243,6 @@ fn allocations_of_a_crowd(viewers: u64) -> usize {
         range: None,
         position: [0.0; 3],
         movers: PLAYERS,
-    };
-    let limits = Limits {
-        shown: 48,
-        full_rate: 8,
     };
     let mut muxer = Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"), limits);
     muxer.publish(&tick_of(0, || EntityEvent::Spawn(())));
@@ -286,6 +278,12 @@ fn allocations_of_a_crowd(viewers: u64) -> usize {
 
 #[test]
 fn a_warm_tick_of_a_crowd_gives_away_as_many_buffers_for_any_number_of_viewers() {
-    let buffers = [1, 16, 48].map(allocations_of_a_crowd);
-    assert_eq!(buffers, [buffers[0]; 3]);
+    let limits = Limits {
+        shown: 48,
+        full_rate: 8,
+    };
+    for limits in [None, Some(limits)] {
+        let buffers = [1, 16, 48].map(|viewers| allocations_of_a_crowd(viewers, limits));
+        assert_eq!(buffers, [buffers[0]; 3], "{limits:?}");
+    }
 }

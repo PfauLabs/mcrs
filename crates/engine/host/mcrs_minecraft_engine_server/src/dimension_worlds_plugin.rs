@@ -39,7 +39,7 @@ pub struct DimensionWorldsPlugin {
     pub start_difficulty: Option<Difficulty>,
     pub host: Option<WorldHost>,
     pub spawn: Option<[f64; 3]>,
-    pub crowd_limits: Limits,
+    pub crowd_limits: Option<Limits>,
     pub synchronous_writes: SynchronousWrites,
     pub record_compression: RecordCompression,
 }
@@ -60,7 +60,7 @@ impl Default for DimensionWorldsPlugin {
             start_difficulty: None,
             host: None,
             spawn: None,
-            crowd_limits: Limits::default(),
+            crowd_limits: None,
             synchronous_writes: SynchronousWrites::On,
             record_compression: RecordCompression::Lz4,
         }

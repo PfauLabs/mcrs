@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_host::CoordinatorPlugin;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EnginePlugin {
-    pub limits: Limits,
+    pub limits: Option<Limits>,
 }
 
 impl Plugin for EnginePlugin {
