@@ -42,7 +42,7 @@ pub fn damage_protection<'a, R: Random>(
             &mut context,
             random,
             scratch,
-            |level, effect, random| {
+            |_, level, effect, random| {
                 protection = apply_value_effect(effect, level, protection, random);
             },
         );

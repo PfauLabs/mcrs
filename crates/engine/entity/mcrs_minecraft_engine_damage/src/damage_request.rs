@@ -11,9 +11,20 @@ use crate::crowd_count::CrowdCount;
 pub struct DamageRequest {
     pub target: HitTarget,
     pub hit: Hit,
+    pub origin: HitOrigin,
     pub key: HitKey,
     pub follows: Option<HitKey>,
     pub(crate) crowd: Option<CrowdCount>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HitOrigin {
+    Attack {
+        attacker: Entity,
+        weapon: Option<Entity>,
+    },
+    Reaction,
+    Other,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

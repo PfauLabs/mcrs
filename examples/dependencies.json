@@ -64,6 +64,19 @@
     "mcrs_minecraft_vanilla*",
     "mcrs_minecraft_inventory_server"
   ],
+  "mcrs_minecraft_life_steal": [
+    "mcrs_minecraft_client*",
+    "!mcrs_minecraft_client_jar",
+    "mcrs_minecraft_render*",
+    "mcrs_minecraft_entity_render",
+    "mcrs_minecraft_light_render",
+    "mcrs_minecraft_gui*",
+    "bevy_render",
+    "bevy_winit",
+    "bevy_window",
+    "wgpu*",
+    "winit*"
+  ],
   "mcrs_minecraft_loot_validate": [
     "bevy",
     "bevy_*",

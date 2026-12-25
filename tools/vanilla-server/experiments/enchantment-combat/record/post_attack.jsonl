@@ -1,0 +1,56 @@
+{"case": "full hit, all the roles", "got": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "want": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "same": true}
+{"case": "slot order, all the slots", "got": ["Cow: victim mainhand", "Cow: victim offhand", "Cow: victim feet", "Cow: victim legs", "Cow: victim chest", "Cow: victim head", "Cow: victim body", "Cow: victim saddle", "Cow: attacker mainhand"], "want": ["Cow: victim mainhand", "Cow: victim offhand", "Cow: victim feet", "Cow: victim legs", "Cow: victim chest", "Cow: victim head", "Cow: victim body", "Cow: victim saddle", "Cow: attacker mainhand"], "same": true}
+{"case": "slot order, no slot that matches", "got": ["Cow: attacker mainhand"], "want": ["Cow: attacker mainhand"], "same": true}
+{"case": "the condition reads the victim, cow", "got": ["Cow: attacker to victim"], "want": ["Cow: attacker to victim"], "same": true}
+{"case": "the condition reads the victim, pig", "got": [], "want": [], "same": true}
+{"case": "hit, full", "got": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "want": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "same": true}
+{"case": "hit, rejected in the cooldown", "got": [], "want": [], "same": true}
+{"case": "hit, partial", "got": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "want": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "same": true}
+{"case": "hit on an immune victim", "got": [], "want": [], "same": true}
+{"case": "hit without a loss of health, resistance", "got": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], 0.0], "want": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], 0.0], "same": true}
+{"case": "hit without a loss of health, absorption", "got": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], 0.0], "want": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], 0.0], "same": true}
+{"case": "hit that kills, the victim keeps its stack", "got": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "want": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "same": true}
+{"case": "hit that kills, the victim drops its stack", "got": ["Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "want": ["Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "same": true}
+{"case": "command damage by a player", "got": [], "want": [], "same": true}
+{"case": "hit on an entity that is not living", "got": ["Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Oak Boat: attacker to victim"], "want": ["Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Oak Boat: attacker to victim"], "same": true}
+{"case": "sweep", "got": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Pig: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Pig: attacker to victim", "Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "want": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Pig: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Pig: attacker to victim", "Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Cow: attacker to victim"], "same": true}
+{"case": "hit without an owner, Arrow", "got": ["Arrow: victim to attacker", "Arrow: victim to damaging_entity", "Cow: victim to victim"], "want": ["Arrow: victim to attacker", "Arrow: victim to damaging_entity", "Cow: victim to victim"], "same": true}
+{"case": "hit without an owner, Small Fireball", "got": ["Small Fireball: victim to attacker", "Small Fireball: victim to damaging_entity", "Cow: victim to victim"], "want": ["Small Fireball: victim to attacker", "Small Fireball: victim to damaging_entity", "Cow: victim to victim"], "same": true}
+{"case": "attack of a mob", "got": ["Zombie: victim to attacker", "Zombie: victim to damaging_entity", "Iron Golem: victim to victim", "Zombie: attacker to attacker", "Zombie: attacker to damaging_entity", "Iron Golem: attacker to victim"], "want": ["Zombie: victim to attacker", "Zombie: victim to damaging_entity", "Iron Golem: victim to victim", "Zombie: attacker to attacker", "Zombie: attacker to damaging_entity", "Iron Golem: attacker to victim"], "same": true}
+{"case": "hit that a shield stops partially", "got": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Bob: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Bob: attacker to victim"], 3.0], "want": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Bob: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Bob: attacker to victim"], 3.0], "same": true}
+{"case": "hit that a shield stops fully", "got": [[], 0.0], "want": [[], 0.0], "same": true}
+{"case": "hit that kills a player, keep inventory true", "got": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Bob: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Bob: attacker to victim"], "want": ["Alice: victim to attacker", "Alice: victim to damaging_entity", "Bob: victim to victim", "Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Bob: attacker to victim"], "same": true}
+{"case": "hit that kills a player, keep inventory false", "got": ["Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Bob: attacker to victim"], "want": ["Alice: attacker to attacker", "Alice: attacker to damaging_entity", "Bob: attacker to victim"], "same": true}
+{"case": "answer 3, loss of the attacker and wear", "got": [3.0, 2], "want": [3.0, 2], "same": true}
+{"case": "answer 3 after a hit of 10, loss of the attacker and wear", "got": [10.0, 2], "want": [10.0, 2], "same": true}
+{"case": "answer 12 after a hit of 10, loss of the attacker and wear", "got": [12.0, 2], "want": [12.0, 2], "same": true}
+{"case": "answer 3 before a hit of 2, loss of the attacker and wear", "got": [3.0, 2], "want": [3.0, 2], "same": true}
+{"case": "answer 12 on the feet and answer 3 on the head", "got": 12.0, "want": 12.0, "same": true}
+{"case": "attacker and direct attacker of the answer are the victim", "got": 0.0, "want": 0.0, "same": true}
+{"case": "the same immunity for a player", "got": 3.0, "want": 3.0, "same": true}
+{"case": "answer 3 of a cow on hard", "got": 4.5, "want": 4.5, "same": true}
+{"case": "answer against answer", "got": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim"], 3.0, 6.0, 2, 0], "want": [["Alice: victim to attacker", "Alice: victim to damaging_entity", "Cow: victim to victim"], 3.0, 6.0, 2, 0], "same": true}
+{"case": "wear, part of 2.9", "got": 2, "want": 2, "same": true}
+{"case": "wear, part of -2.9", "got": 8, "want": 8, "same": true}
+{"case": "wear, break in mainhand, stack and entity event", "got": ["no stack", [47]], "want": ["no stack", [47]], "same": true}
+{"case": "wear, break in offhand, stack and entity event", "got": ["no stack", [48]], "want": ["no stack", [48]], "same": true}
+{"case": "wear, break in head, stack and entity event", "got": ["no stack", [49]], "want": ["no stack", [49]], "same": true}
+{"case": "wear, break in chest, stack and entity event", "got": ["no stack", [50]], "want": ["no stack", [50]], "same": true}
+{"case": "wear, break in legs, stack and entity event", "got": ["no stack", [51]], "want": ["no stack", [51]], "same": true}
+{"case": "wear, break in feet, stack and entity event", "got": ["no stack", [52]], "want": ["no stack", [52]], "same": true}
+{"case": "wear, break in body, stack and entity event", "got": ["no stack", [65]], "want": ["no stack", [65]], "same": true}
+{"case": "wear, break in saddle, stack and entity event", "got": ["no stack", [68]], "want": ["no stack", [68]], "same": true}
+{"case": "wear 1000 with unbreaking 3 is near 250", "got": true, "want": true, "same": true}
+{"case": "wear of the weapon in survival", "got": 2, "want": 2, "same": true}
+{"case": "wear of the weapon in creative", "got": 0, "want": 0, "same": true}
+{"case": "effect_down", "got": [30, 2], "want": [30, 2], "same": true}
+{"case": "effect_half", "got": [31, 3], "want": [31, 3], "same": true}
+{"case": "effect_minus", "got": [100, 0], "want": [100, 0], "same": true}
+{"case": "effect_big", "got": [100, 255], "want": [100, 255], "same": true}
+{"case": "minecraft:bane_of_arthropods on a spider", "got": [30, 3], "want": [30, 3], "same": true}
+{"case": "minecraft:bane_of_arthropods on a cow gives no effect", "got": true, "want": true, "same": true}
+{"case": "effect_none on a cow gives no effect", "got": true, "want": true, "same": true}
+{"case": "one hundred answers from 2 to 10: number, range, fractions, mean near 6", "got": [100, true, true, true], "want": [100, true, true, true], "same": true}
+{"case": "one hundred effects: number, range of the ticks, amplifiers, choice near one half", "got": [100, true, [1, 2, 3, 4], true], "want": [100, true, [1, 2, 3, 4], true], "same": true}
+{"case": "damage particles without a second hit of 20", "got": [6.0, [3]], "want": [6.0, [3]], "same": true}
+{"case": "damage particles with a second hit of 20", "got": [26.0, [13]], "want": [26.0, [13]], "same": true}

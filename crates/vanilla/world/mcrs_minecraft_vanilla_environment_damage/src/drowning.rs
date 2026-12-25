@@ -8,7 +8,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::eyes_in_water;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_damage::{Air, AirStep, Breath, DamageSource, Hit, Lungs};
-use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits};
+use mcrs_minecraft_engine_damage::{Dying, HitOrigin, HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -99,6 +99,7 @@ pub(crate) fn tick_player_air(
                 },
                 WriterKey::Entity { key: *player.uuid },
                 Hit::new(DROWN_DAMAGE, DamageSource::of(damage_type)),
+                HitOrigin::Other,
                 None,
             );
         }

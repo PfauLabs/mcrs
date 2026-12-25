@@ -305,8 +305,9 @@ the attack does these steps, full hit or partial hit:
 2. if the attack is a sweep attack, do the sweep (ATK-SWP-002);
 3. send the effects of ATK-NET-001 and ATK-NET-002;
 4. set the last-hit record of the attacker (ATK-CRD-003);
-5. send the damage particles (ATK-NET-005);
-6. add the exhaustion of `hunger.md`, HNG-EXH-004.
+5. apply the effects `post_attack` of enchantments (ENCH-PST-002 of `enchantment-effects.md`);
+6. send the damage particles (ATK-NET-005);
+7. add the exhaustion of `hunger.md`, HNG-EXH-004.
 
 A partial hit thus gives the extra knockback, the sweep and the exhaustion, but no default
 knockback (DMG-HIT-005).
@@ -470,6 +471,8 @@ It does these steps:
    accepted hit, full or partial, apply the procedure of DMG-KB-001, steps 1 to 4, with the power
    `0.4` and the direction `(sin(r), -cos(r))`. This sweep knockback is not the default knockback
    of ATK-KB-001. For a partial hit on a player target, it changes no velocity (ATK-DEV-002).
+   Then apply the effects `post_attack` for this entity (ENCH-PST-002 of `enchantment-effects.md`),
+   before the hit on the next entity.
 5. Send the sweep particle (ATK-NET-006).
 
 A full sweep hit also applies the default knockback of its hit, before the sweep knockback. The
@@ -578,7 +581,7 @@ differential test allows a difference of 0.01 degree in the yaw.
 Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 **ATK-NET-005** This rule applies after an accepted hit on a living target. Let `d` be the health
-of the target before the hit minus its health after the hit, in f32. When `d > 2.0F`, the server sends
+of the target before the hit minus its health at step 6 of ATK-DMG-004, in f32. When `d > 2.0F`, the server sends
 `level_particles` (play 49) with the particle `damage_indicator`. The players within 32 blocks
 receive it. The fields are:
 
@@ -736,7 +739,8 @@ Provenance: `documentation`. Kind: semantic. Confidence: low.
 |---------|-----------------------------------|------|
 | weapons and the attribute modifiers of items; the item components `damage_type`, `minimum_attack_charge`, `piercing_weapon`, `attack_range` and `weapon`; the mace, the spear and the riptide of a trident | issue #121 | ATK-PKT-003 step 4, ATK-DMG-001, ATK-DMG-002 |
 | enchantments: the bonus of the amount and the action 2 of `animate` | `enchantment-effects.md` (ENCH-WPN-001 to ENCH-WPN-007) | ATK-DMG-002, ATK-SWP-002, ATK-NET-002 |
-| enchantments: the bonus of the knockback and the post-attack effects | `enchantment-effects.md`, section 7 | ATK-KB-002, ATK-DMG-004 |
+| enchantments: the effects after an attack | `enchantment-effects.md` (ENCH-PST-001 to ENCH-PST-007) | ATK-DMG-004, ATK-SWP-002 |
+| enchantments: the bonus of the knockback | `enchantment-effects.md`, section 7 | ATK-KB-002 |
 | the wear of the weapon | issue #118 | ATK-DMG-004 |
 | armour | issue #122 | `entity-damage.md`, DMG-RED-001 |
 | effects: `strength`, `weakness`, and the effects that act on a hit | issues #107 and #113 | ATK-DMG-002 |

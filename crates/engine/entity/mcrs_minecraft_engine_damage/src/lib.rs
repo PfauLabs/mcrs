@@ -14,10 +14,10 @@ mod respawn_request;
 mod spawn_health;
 
 pub use apply_hits::{Defences, DefendedHit, TargetDefences};
-pub use bake_damage_types::{ImmunityTable, damage_type_id};
+pub use bake_damage_types::{ImmunityTable, damage_type_id, damage_type_of};
 pub use crowd_count::{Crowd, CrowdCounts, CrowdMember, Seat};
 pub use damage_plugin::{DamagePlugin, HealthRequestPlugin, HurtTimerCountPlugin};
-pub use damage_request::{DamageRequest, HitKey, HitTarget};
+pub use damage_request::{DamageRequest, HitKey, HitOrigin, HitTarget};
 pub use damage_set::DamageSet;
 pub use damaged::Damaged;
 pub use died::Died;

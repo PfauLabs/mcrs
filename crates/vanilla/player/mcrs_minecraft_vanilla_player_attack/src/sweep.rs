@@ -46,7 +46,8 @@ impl Sweep<'_> {
                 return;
             }
             let hit = Hit::new(amount, self.swing.source);
-            if let Some(key) = pending.push_follow_up(self.primary, other.hit, hit) {
+            let origin = self.swing.origin(self.attacker);
+            if let Some(key) = pending.push_follow_up(self.primary, other.hit, hit, origin) {
                 knockbacks.0.push(AttackKnockback {
                     key,
                     knockback: Knockback {

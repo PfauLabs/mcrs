@@ -13,8 +13,9 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
-use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
+use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
@@ -27,7 +28,7 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::inventory_index;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind, Patch};
+use mcrs_minecraft_item_stack::{Count, Durability, Kind, Patch};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -49,6 +50,7 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_enchantment::EnchantmentPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 use crate::command::commands::load_stone_column;
@@ -1455,7 +1457,7 @@ fn equip_enchanted(
     slot: EquipmentSlot,
     enchantment: &str,
     level: u8,
-) {
+) -> Entity {
     let world = arena.server.world();
     let registries = world.resource::<CurrentRegistries>();
     let kind = registries
@@ -1480,6 +1482,59 @@ fn equip_enchanted(
         .id();
     world.commands().entity(stack).set(held);
     world.flush();
+    stack
+}
+
+fn add_thorns_fighters(app: &mut App) {
+    add_enchanted_fighters(app);
+    app.add_plugins(EnchantmentPlugin);
+    app.add_dimension_plugin(MobEffectPlugin);
+}
+
+#[test]
+fn ench_pst_001_and_ench_act_002_thorns_answers_an_attack_once_in_its_tick() {
+    let mut arena = Arena::start_with(add_thorns_fighters);
+    let (alice, bob) = (arena.alice_player, arena.bob_player);
+    for player in [alice, bob] {
+        arena.server.set_game_mode(player, GameMode::Survival);
+    }
+    let attacker_stack = equip_enchanted(
+        &mut arena,
+        alice,
+        Item::IronSword,
+        EquipmentSlot::OffHand,
+        "minecraft:thorns",
+        7,
+    );
+    let victim_stack = equip_enchanted(
+        &mut arena,
+        bob,
+        Item::IronChestplate,
+        EquipmentSlot::Chest,
+        "minecraft:thorns",
+        7,
+    );
+    let _ = arena.server.ticks_all(40);
+    let session = arena.server.session_of(arena.bob).unwrap();
+    let before = arena.health(alice);
+
+    arena.server.queue(
+        arena.alice,
+        &ServerboundAttack {
+            entity_id: VarInt(player_network_id(session)),
+        },
+    );
+    let _ = arena.server.ticks_all(1);
+
+    let lost = before - arena.health(alice);
+    assert!((1.0..=5.0).contains(&lost), "{lost}");
+    let world = arena.server.world();
+    let worn = [victim_stack, attacker_stack].map(|stack| {
+        Stacks::view_in(world, stack)
+            .and_then(|view| Durability::of(&view))
+            .map(Durability::damage)
+    });
+    assert_eq!(worn, [Some(2), Some(0)]);
 }
 
 #[test]

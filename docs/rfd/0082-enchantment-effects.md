@@ -58,6 +58,16 @@ The maintainer accepted these points on 2026-12-25.
 7. **A plugin does not get a hook inside the kernel.** It changes a hit in the filter sets of the
    damage. A new behaviour is an enchantment of a data pack with empty `effects`, and a system of the
    plugin that looks for it.
+8. **Each hit states its origin.** `HitOrigin` is `Attack` with the attacker and the stack of the
+   weapon, `Reaction`, or `Other`. It is a necessary argument, so no producer of a hit can forget it.
+   The weapon is the one of the moment of the attack, also when the player changes the slot later in
+   the tick. Only an attack triggers `post_attack`. Thus an answer never causes an answer.
+9. **The actions of `post_attack` go through one queue.** One system reads `Damaged` and fills
+   `PendingActions`. A plugin changes or removes an action in `EnchantmentSet::Filter`. One serial
+   system then runs the actions. All of this occurs before the hits of the tick are collected, so the
+   answer to the attack of a player applies in the same tick.
+10. **An action without a system is named one time at the start.** Damage, wear and status effects act.
+    Fire, explosions, lightning and sounds wait for their subsystems.
 
 ## Rejected options
 
@@ -71,6 +81,8 @@ The maintainer accepted these points on 2026-12-25.
   different parameters, the systems register two times.
 - **The protection computed when the hit enters the queue.** It misses the hits of `/damage`, and it
   can be old when the hit applies.
+- **One reader of `Damaged` at each point where the damage applies.** Each reader has its own cursor, so
+  one hit gets several answers.
 - **`run_function` as the hook for plugins.** It changes the meaning of vanilla data.
 
 ## Consequences
@@ -79,5 +91,10 @@ The maintainer accepted these points on 2026-12-25.
 - A plugin cannot change only the protection. It changes the hit.
 - An enchantment of a data pack whose protection depends on the weather, the place or the state of an
   entity does not protect. The server names it in the log.
+- The equipment of the victim is read when the hits of the tick are reported, and not at the attack. A
+  change of the equipment later in the same tick counts. The protection does the same.
+- The answer gives no knockback and no exhaustion yet, although ENCH-ACT-002 states both. Only the
+  attack of a player gives them now. They come with the knockback and the exhaustion of all damage.
+- The answers to the hits of a sweep apply after all its hits, and not between them.
 - With a `random_chance` in the requirements of a protection, the preview of `/damage` and the hit can
   differ, because each takes its own draw.

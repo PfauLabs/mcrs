@@ -305,6 +305,7 @@ pub(crate) fn on_attack(
         target.hit,
         WriterKey::Entity { key: *player.uuid },
         Hit::new(amount, source),
+        swing.origin(attacker),
         None,
     );
     knockbacks.0.push(AttackKnockback {

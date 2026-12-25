@@ -41,14 +41,13 @@ use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_resource_id::Id;
 
 use crate::DamageRequest;
 use crate::Damaged;
 use crate::Died;
 use crate::HitTarget;
 use crate::PendingHits;
-use crate::bake_damage_types::{ImmunityTable, switched_off};
+use crate::bake_damage_types::{ImmunityTable, damage_type_of, switched_off};
 use crate::health::{HealthParts, HealthSnapshot, follow_health};
 use crate::health::{TimerList, TimerWork};
 use crate::pending_hits::CommandHits;
@@ -186,7 +185,7 @@ impl TargetDefences<'_> {
         let effects = self.defences.effects.as_deref()?;
         let loot = self.defences.loot.as_deref()?;
         let stacks = self.defences.stacks.as_ref()?;
-        let damage_type = Id::checked(u16::try_from(hit.source.damage_type).ok()?, usize::MAX)?;
+        let damage_type = damage_type_of(&hit.source)?;
         let views = EquipmentSlot::ALL.map(|slot| {
             inventory_index(slot, wearer.selected)
                 .and_then(|index| wearer.slots.get(usize::from(index)))
@@ -391,6 +390,7 @@ impl HitApply<'_, '_> {
                 target: request.target.entity,
                 hit: request.key,
                 source,
+                origin: request.origin,
                 report,
             });
             if report.died {

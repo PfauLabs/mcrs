@@ -1,3 +1,5 @@
+use alloc::string::ToString;
+use alloc::vec::Vec;
 use bevy_app::App;
 use bevy_app::AppExit;
 use bevy_app::Plugin;
@@ -56,9 +58,17 @@ fn bake_without_fault(world: &mut World) -> bool {
         effects,
         issues,
         unsupported,
+        idle,
     } = bake_enchantment_effects(registries, sources);
     for effect in &unsupported {
         tracing::warn!("{effect}");
+    }
+    if !idle.is_empty() {
+        let idle: Vec<_> = idle.iter().map(ToString::to_string).collect();
+        tracing::warn!(
+            "these actions of enchantments after an attack do nothing: {}",
+            idle.join(", ")
+        );
     }
     let faultless = match issues {
         Ok(issues) => {

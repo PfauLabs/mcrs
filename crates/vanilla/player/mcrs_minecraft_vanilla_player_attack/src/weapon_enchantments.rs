@@ -7,6 +7,8 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::{EnchantedHit, EnchantmentEffects, attack_damage};
+use mcrs_minecraft_engine_damage::HitOrigin;
+use mcrs_minecraft_engine_damage::damage_type_of;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -14,7 +16,6 @@ use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_resource_id::Id;
 
 const ATTACK_DRAW: u64 = 3 << 32;
 
@@ -35,6 +36,15 @@ pub(crate) struct Swing<'a> {
     pub(crate) tick: u64,
 }
 
+impl Swing<'_> {
+    pub(crate) fn origin(&self, attacker: Entity) -> HitOrigin {
+        HitOrigin::Attack {
+            attacker,
+            weapon: self.weapon,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Victim {
     pub(crate) kind: EntityType,
@@ -51,7 +61,7 @@ impl WeaponEnchantments<'_, '_> {
         let loot = self.loot.as_deref()?;
         let view = swing.stacks?.view(swing.weapon?)?;
         let weapon: Enchantments<'_> = view.get()?;
-        let damage_type = Id::checked(u16::try_from(swing.source.damage_type).ok()?, usize::MAX)?;
+        let damage_type = damage_type_of(&swing.source)?;
         *self.draws = self.draws.wrapping_add(1);
         let seed = KeyedStream::new(&swing.attacker, swing.tick)
             .seed(ATTACK_DRAW.wrapping_add(*self.draws));

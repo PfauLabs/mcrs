@@ -27,6 +27,11 @@ class Bot(client.Conn):
         if pid == 3:
             eid, j = client.read_varint(body, 0)
             self.events.append({'animate': body[j], 'entity': eid})
+        elif pid == 35:
+            self.events.append({'status': body[4], 'entity': struct.unpack('>i', body[:4])[0]})
+        elif pid == 49:
+            _, j = client.read_varint(body, 0)
+            self.events.append({'particles': client.read_varint(body, j + 50)[0]})
         else:
             super().handle(pid, body)
 
@@ -38,6 +43,12 @@ class Bot(client.Conn):
         self.pose[1] = y
         self.send(30, struct.pack('>ddd', x, y, z) + bytes([1 if ground else 0]))
         self.send(13)
+
+    def use(self, hand):
+        self.send(67, client.varint(hand) + client.varint(1) + struct.pack('>ff', *self.pose[3:]))
+
+    def respawn(self):
+        self.send(12, client.varint(0))
 
 
 class Game:

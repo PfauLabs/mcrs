@@ -22,12 +22,12 @@ use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
-use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_damage::{DamagePlugin, HitOrigin};
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -321,6 +321,7 @@ fn kill(app: &mut App, entity: Entity) {
         target,
         WriterKey::Command { sequence: 0 },
         Hit::new(f32::MAX, DamageSource::of(0)),
+        HitOrigin::Other,
         None,
     );
 }

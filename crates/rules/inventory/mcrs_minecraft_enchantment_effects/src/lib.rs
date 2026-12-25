@@ -7,6 +7,7 @@ mod effect_inputs;
 mod enchanted_hit;
 mod hit_facts;
 mod item_damage;
+mod post_attack;
 mod table;
 mod value;
 
@@ -17,4 +18,5 @@ pub use damage_protection::damage_protection;
 pub use effect_inputs::EffectInputs;
 pub use enchanted_hit::EnchantedHit;
 pub use item_damage::item_damage;
-pub use table::{EnchantmentEffects, UnsupportedEffect};
+pub use post_attack::{PostAttackAction, PostAttackHolder, PostAttackStack, post_attack};
+pub use table::{EnchantmentEffects, IdleActions, UnsupportedEffect};

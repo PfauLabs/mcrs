@@ -445,8 +445,11 @@ hit of a mob `M` on a target `T` does these steps:
    entity and the direct entity. The amount is the value of the attribute `attack_damage` of `M`.
    The enchantments of the item in the main hand change the amount (ENCH-WPN-005 of
    `enchantment-effects.md`). That item can also change the type. That case is a hook.
-3. When the hit is not rejected: apply the extra knockback of `M`, set the last-hit record of `M`
-   (CGOAL-MELEE-008), and play the attack sound of the type, when the type has one.
+3. When the hit is not rejected, do these steps:
+   - apply the extra knockback of `M`;
+   - apply the effects `post_attack` of enchantments (ENCH-PST-002 of `enchantment-effects.md`);
+   - set the last-hit record of `M` (CGOAL-MELEE-008);
+   - play the attack sound of the type, when the type has one.
 
 The hit applies the default knockback of a hit with a causing entity. That knockback is a hook
 (section 0.5).

@@ -168,10 +168,17 @@ pub struct ClientboundEntityEvent {
 impl ClientboundEntityEvent {
     pub const DIED: i8 = 3;
     pub const MAIN_HAND_BROKEN: i8 = 47;
+    pub const OFF_HAND_BROKEN: i8 = 48;
+    pub const HEAD_BROKEN: i8 = 49;
+    pub const CHEST_BROKEN: i8 = 50;
+    pub const LEGS_BROKEN: i8 = 51;
+    pub const FEET_BROKEN: i8 = 52;
     pub const REMOVED: i8 = 60;
     pub const WARDEN_VIBRATION: i8 = 61;
     pub const WARDEN_SONIC_BOOM: i8 = 62;
+    pub const BODY_BROKEN: i8 = 65;
     pub const DROWN: i8 = 67;
+    pub const SADDLE_BROKEN: i8 = 68;
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
