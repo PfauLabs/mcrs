@@ -112,8 +112,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 - **Dispatch.** A dispatch has four phases, and each phase uses the compute pool.
   1. The visit phase counts the recipients of each form. Each lane has its own counts, and the main
      thread adds them to the cache.
-  2. The row phase translates the record tables of the crowds, one time for each version. See
-     "Batches of rows".
+  2. The row phase translates the record tables of the crowds, one time for each version. The
+     lanes share the rows of one table. See "Batches of rows".
   3. The frame phase makes all frames of the dispatch. A lane borrows the transform of a recipient
      for each translated form, and returns it before the write phase. The first 16 recipients of the
      forms lend in turn, thus one connection does not lend for all forms.
@@ -125,7 +125,7 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   these in the order of the lanes. It ends connections in the order of the list, after the lanes of
   a round. Thus the result does not depend on the number of threads. A round has 1024 connections.
   When the list is longer, a round has 8192 connections, because the main thread waits for the
-  slowest lane of each round. The slots of a round are on the stack, and a slot has 40 bytes.
+  slowest lane of each round. The slots of a round are on the stack, and a slot has 64 bytes.
 
   A lane holds the translated blocks of the replication until the end of the dispatch. The key is
   the address of the buffer. The codec thus gives the same buffer to all viewers that gain one
@@ -183,8 +183,14 @@ The row phase translates a table one time for each version when both conditions 
 - the sessions of that version share records, as for a shared frame;
 - the viewers of that version pick at least as many rows as the table has.
 
-One connection of the version lends its transform for this work. The phase keeps the change of the
-session counters for each row. A session that copies the row adds the same change. A table has few
+The phase cuts the rows of a version into parts, and each part has a contiguous range of each table.
+A transform has one user at a time. Thus each part borrows the transform of a different connection
+of the version, and a version has at most 16 parts. The lanes translate the parts of all versions
+together. Then the bridge appends the parts in the order of the rows, one task for each version. The
+result is the same as for one part. The bridge starts one lane for each 64 rows, and fewer than 128
+rows stay on the main thread.
+
+The phase keeps the change of the session counters for each row. A session that copies the row adds the same change. A table has few
 different changes, so a viewer counts its rows for each change and adds each change one time.
 
 The rows describe players only, so the bridge translates them with `Subjects::Players`.

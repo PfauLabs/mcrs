@@ -1147,12 +1147,16 @@ fn crowd_rows() -> RowTable {
         codec.write_removal(subject, &mut table);
     }
     let mut rows = table.take_batch(&mut vec![0]).table;
+    push_chat(&mut rows);
+    rows
+}
+
+fn push_chat(rows: &mut RowTable) {
     let chat = sprite_chat();
     rows.push(|bytes| {
         bytes.put_u32(chat.len() as u32);
         bytes.extend_from_slice(&chat);
     });
-    rows
 }
 
 fn picks_of(viewer: usize, rows: u32) -> Vec<u32> {
@@ -1168,7 +1172,7 @@ fn picks_of(viewer: usize, rows: u32) -> Vec<u32> {
     }
 }
 
-fn dispatched_crowd(is_batched: bool) -> Dispatched {
+fn dispatched_crowd(crowd: &[i32], table: RowTable, is_batched: bool) -> Dispatched {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -1176,14 +1180,14 @@ fn dispatched_crowd(is_batched: bool) -> Dispatched {
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(700).unwrap();
     let native = EndpointProfile::NATIVE.protocol();
-    let mut clients: Vec<_> = CROWD
-        .into_iter()
+    let mut clients: Vec<_> = crowd
+        .iter()
+        .copied()
         .chain([native, native, 769])
         .map(|protocol| spawn_playing_client(&mut world, &runtime, protocol))
         .collect();
     let connections: Vec<Entity> = clients.iter().map(|&(connection, _)| connection).collect();
 
-    let table = crowd_rows();
     let mut picks = Vec::new();
     let mut parts = Vec::new();
     for (viewer, &connection) in connections.iter().enumerate() {
@@ -1236,7 +1240,7 @@ fn dispatched_crowd(is_batched: bool) -> Dispatched {
 
 #[test]
 fn a_crowd_batch_gives_each_client_the_bytes_of_its_own_rows() {
-    let of_each = dispatched_crowd(false);
+    let of_each = dispatched_crowd(&CROWD, crowd_rows(), false);
     assert!(
         of_each
             .sessions
@@ -1245,9 +1249,44 @@ fn a_crowd_batch_gives_each_client_the_bytes_of_its_own_rows() {
         "{:?}",
         of_each.sessions
     );
-    let alone = dispatched_crowd(true);
+    let alone = dispatched_crowd(&CROWD, crowd_rows(), true);
     ComputeTaskPool::get_or_init(|| -> TaskPool { TaskPoolBuilder::new().num_threads(4).build() });
-    let pooled = dispatched_crowd(true);
+    let pooled = dispatched_crowd(&CROWD, crowd_rows(), true);
+
+    for (name, batched) in [("alone", alone), ("pooled", pooled)] {
+        assert_eq!(batched.sessions, of_each.sessions, "{name}");
+        assert_eq!(batched.telemetry, of_each.telemetry, "{name}");
+        assert!(batched.wires == of_each.wires, "{name}");
+    }
+}
+
+#[test]
+fn a_crowd_table_cut_between_the_lanes_gives_the_bytes_and_the_counters_of_the_whole() {
+    const LANES: usize = 4;
+    const ONE_VERSION: [i32; 12] = [769; 12];
+
+    let mut table = RowTable::default();
+    for row in crowd_rows().rows() {
+        let len = table.rows().len();
+        if len > 0 && len.is_multiple_of(16) {
+            push_chat(&mut table);
+        }
+        table.push(|bytes| bytes.extend_from_slice(row));
+    }
+    let rows = table.rows().len();
+    assert!((1..LANES).all(|lane| (rows * lane / LANES).is_multiple_of(16)));
+
+    let of_each = dispatched_crowd(&ONE_VERSION, table.clone(), false);
+    let degraded = of_each
+        .sessions
+        .iter()
+        .filter(|session| !session.contains("degraded=0 "));
+    assert_eq!(degraded.count(), ONE_VERSION.len());
+    let alone = dispatched_crowd(&ONE_VERSION, table.clone(), true);
+    ComputeTaskPool::get_or_init(|| -> TaskPool {
+        TaskPoolBuilder::new().num_threads(LANES).build()
+    });
+    let pooled = dispatched_crowd(&ONE_VERSION, table.clone(), true);
 
     for (name, batched) in [("alone", alone), ("pooled", pooled)] {
         assert_eq!(batched.sessions, of_each.sessions, "{name}");

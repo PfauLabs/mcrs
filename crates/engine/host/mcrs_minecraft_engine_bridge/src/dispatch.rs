@@ -25,7 +25,7 @@ use tracing::{trace, warn};
 
 use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, write_payload};
 use crate::bridge_queue::{EncodedPacket, OutboundQueue, QueuedPacket, payload_kind};
-use crate::crowd_batches::{CrowdBatches, RowDemand, RowDemands, RowForms, write_picks};
+use crate::crowd_batches::{CrowdBatches, Lenders, RowDemand, RowDemands, RowForms, write_picks};
 
 type Writers<'w, 's> = Query<
     'w,
@@ -302,7 +302,7 @@ fn dispatch_listed(
         frames.count(&mut lane.recipients);
         rows.count(&mut lane.demands);
     }
-    make_rows(players.reborrow(), rows, batches, pool);
+    make_rows(players.reborrow(), rows, batches, pool, lane_count);
     let made = forms.make(players.reborrow(), frames, pool, lane_count);
     telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(made);
 
@@ -486,15 +486,18 @@ fn make_rows(
     rows: &mut RowForms,
     batches: &CrowdBatches,
     pool: Option<&TaskPool>,
+    lane_count: usize,
 ) {
-    rows.plan(batches);
+    let used = rows.plan(batches, lane_count);
+    let pool = pool.filter(|_| used > 1);
     each_loan(
         players.reborrow(),
         rows.loans(),
         RawConnection::lend_transform,
     );
-    run_all(pool, rows.wanted().map(|form| move || form.run(batches)));
+    run_all(pool, rows.parts().map(|part| move || part.run(batches)));
     each_loan(players, rows.loans(), RawConnection::end_loan);
+    run_all(pool, rows.wanted().map(|form| move || form.join()));
 }
 
 fn each_loan<'a>(
@@ -538,12 +541,11 @@ fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane) {
         *turn = Turn::PeerLeft(drop_queue(queue, &mut lane.telemetry));
         return;
     }
-    let lender = entity.to_bits();
-    lane.recipients.visit(lender);
+    lane.recipients.visit(entity.to_bits());
     *work = count_recipients(
         queue,
         &conn.raw,
-        lender,
+        *entity,
         &mut lane.recipients,
         &mut lane.demands,
     )
@@ -553,7 +555,7 @@ fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane) {
 fn count_recipients(
     queue: &OutboundQueue,
     raw: &RawConnection<Transform>,
-    lender: u64,
+    lender: Entity,
     recipients: &mut Recipients<Transform>,
     demands: &mut RowDemands,
 ) -> usize {
@@ -597,7 +599,7 @@ fn count_recipients(
                         batch: *batch,
                         form,
                         picks,
-                        lender,
+                        lenders: Lenders::one(lender),
                     });
                 }
                 if translates && form.is_none() {
@@ -674,7 +676,7 @@ fn settle_written(
             let connection = commands.entity(visit.entity);
             visit.conn.kick(connection, cause, reason);
         }
-        visit.turn = send(&mut visit.conn, wakes);
+        visit.turn = send(visit.conn, wakes);
     }
     matches!(visit.turn, Turn::Unfinished)
 }
