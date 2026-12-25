@@ -1,6 +1,7 @@
 use std::fs::File;
 use std::io;
 use std::io::Write;
+use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::io::FromRawHandle;
 use std::os::windows::io::OwnedHandle;
@@ -16,10 +17,19 @@ use serde::Deserialize;
 use serde::Serialize;
 use windows_sys::Win32::Foundation::DUPLICATE_SAME_ACCESS;
 use windows_sys::Win32::Foundation::DuplicateHandle;
+use windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::Foundation::HANDLE_FLAG_INHERIT;
+use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Foundation::SetHandleInformation;
 use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
+use windows_sys::Win32::Security::Authorization::ConvertStringSecurityDescriptorToSecurityDescriptorW;
+use windows_sys::Win32::Security::Authorization::SDDL_REVISION_1;
+use windows_sys::Win32::Security::PSECURITY_DESCRIPTOR;
+use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
+use windows_sys::Win32::Storage::FileSystem::CreateDirectoryW;
+use windows_sys::Win32::System::Pipes::PIPE_NOWAIT;
+use windows_sys::Win32::System::Pipes::SetNamedPipeHandleState;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 use windows_sys::Win32::System::Threading::GetProcessTimes;
@@ -30,12 +40,15 @@ use windows_sys::Win32::System::Threading::PROCESS_SYNCHRONIZE;
 use windows_sys::Win32::System::Threading::PROCESS_TERMINATE;
 use windows_sys::Win32::System::Threading::TerminateProcess;
 use windows_sys::Win32::System::Threading::WaitForSingleObject;
+use windows_sys::core::BOOL;
+use windows_sys::core::PCWSTR;
+use windows_sys::core::w;
 
 use crate::error::McpError;
 
-pub const WATCHDOG: &str = "--watchdog";
+const FULL_ACCESS_FOR_THE_OWNER_ONLY: PCWSTR = w!("D:P(A;OICI;FA;;;OW)");
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Process {
     pub pid: u32,
     created: u64,
@@ -44,45 +57,37 @@ pub struct Process {
 
 impl Process {
     pub fn alive(&self) -> bool {
-        self.open(PROCESS_SYNCHRONIZE).is_ok_and(|process| {
+        match self.open(PROCESS_SYNCHRONIZE) {
             // SAFETY: the process handle is open for the whole call.
-            unsafe { WaitForSingleObject(process.as_raw_handle(), 0) == WAIT_TIMEOUT }
-        })
+            Ok(process) => unsafe {
+                WaitForSingleObject(process.as_raw_handle(), 0) == WAIT_TIMEOUT
+            },
+            Err(error) => error.kind() != io::ErrorKind::NotFound,
+        }
     }
 
     pub fn open_input(&self, _dir: &Path) -> io::Result<File> {
         self.input()
     }
 
-    pub fn ask_to_stop(&self, has_console: bool) {
-        if !has_console {
-            self.kill();
-            return;
-        }
-        match self.input() {
-            Ok(mut input) => {
-                std::thread::spawn(move || writeln!(input, "stop"));
-            }
-            Err(error) => eprintln!("{error}"),
+    pub fn ask_to_stop(&self, console_command: Option<&str>) -> io::Result<()> {
+        match console_command {
+            Some(line) => self.input()?.write_all(format!("{line}\n").as_bytes()),
+            None => self.kill(),
         }
     }
 
-    pub fn kill(&self) {
-        if let Ok(process) = self.open(PROCESS_TERMINATE) {
-            // SAFETY: the process handle is open for the whole call.
-            unsafe { TerminateProcess(process.as_raw_handle(), 1) };
-        }
-    }
-
-    pub fn watched(&self, id: &str, _dir: &Path) -> String {
-        id.to_owned()
+    pub fn kill(&self) -> io::Result<()> {
+        let process = self.open(PROCESS_TERMINATE)?;
+        // SAFETY: the process handle is open for the whole call.
+        succeeded(unsafe { TerminateProcess(process.as_raw_handle(), 1) })
     }
 
     fn input(&self) -> io::Result<File> {
         let process = self.open(PROCESS_DUP_HANDLE)?;
         let mut input: RawHandle = std::ptr::null_mut();
         // SAFETY: both process handles are open, and `input` outlives the call.
-        let copied = unsafe {
+        succeeded(unsafe {
             DuplicateHandle(
                 process.as_raw_handle(),
                 std::ptr::with_exposed_provenance_mut(self.input),
@@ -92,10 +97,7 @@ impl Process {
                 0,
                 DUPLICATE_SAME_ACCESS,
             )
-        };
-        if copied == 0 {
-            return Err(io::Error::last_os_error());
-        }
+        })?;
         // SAFETY: the call above made this handle for this process, and nothing else owns it.
         Ok(unsafe { File::from_raw_handle(input) })
     }
@@ -105,7 +107,14 @@ impl Process {
         // SAFETY: the call takes plain integers and touches no memory of this process.
         let process = unsafe { OpenProcess(access, 0, self.pid) };
         if process.is_null() {
-            return Err(io::Error::last_os_error());
+            let error = io::Error::last_os_error();
+            return Err(
+                if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER.cast_signed()) {
+                    io::ErrorKind::NotFound.into()
+                } else {
+                    error
+                },
+            );
         }
         // SAFETY: the call above opened this handle, and nothing else owns it.
         let process = unsafe { OwnedHandle::from_raw_handle(process) };
@@ -117,15 +126,34 @@ impl Process {
 }
 
 pub fn create_private_dir(path: &Path) -> io::Result<()> {
-    std::fs::create_dir(path)
+    let path: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+    // SAFETY: the text ends with a zero, and `descriptor` outlives the call.
+    succeeded(unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            FULL_ACCESS_FOR_THE_OWNER_ONLY,
+            SDDL_REVISION_1,
+            &raw mut descriptor,
+            std::ptr::null_mut(),
+        )
+    })?;
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor,
+        bInheritHandle: 0,
+    };
+    // SAFETY: the path ends with a zero, and the attributes and their descriptor outlive the call.
+    let created = succeeded(unsafe { CreateDirectoryW(path.as_ptr(), &raw const attributes) });
+    // SAFETY: the conversion above allocated the descriptor, and nothing uses it after this call.
+    unsafe { LocalFree(descriptor) };
+    created
 }
 
-pub fn watchdog() -> Command {
+pub fn watchdog(program: &Path, flag: &str) -> Command {
     keep_own_streams();
-    let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("mcrs_minecraft_mcp"));
     let mut command = Command::new(program);
     command
-        .arg(WATCHDOG)
+        .arg(flag)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -137,7 +165,8 @@ pub fn spawn(command: &mut Command, _dir: &Path) -> Result<(Child, Process), Mcp
     keep_own_streams();
     let (reader, writer) = io::pipe().map_err(McpError::InputPipe)?;
     set_inherited(writer.as_raw_handle(), true).map_err(McpError::InputPipe)?;
-    let child = command
+    refuse_when_full(writer.as_raw_handle()).map_err(McpError::InputPipe)?;
+    let mut child = command
         .stdin(reader)
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
@@ -145,9 +174,16 @@ pub fn spawn(command: &mut Command, _dir: &Path) -> Result<(Child, Process), Mcp
             program: PathBuf::from(command.get_program()),
             source,
         })?;
+    let created = match created(child.as_raw_handle()) {
+        Ok(created) => created,
+        Err(source) => {
+            let _ = child.kill();
+            return Err(McpError::ProcessTimes(source));
+        }
+    };
     let process = Process {
         pid: child.id(),
-        created: created(child.as_raw_handle()).map_err(McpError::InputPipe)?,
+        created,
         input: writer.as_raw_handle().expose_provenance(),
     };
     Ok((child, process))
@@ -166,7 +202,19 @@ fn keep_own_streams() {
 fn set_inherited(handle: RawHandle, inherited: bool) -> io::Result<()> {
     let flag = if inherited { HANDLE_FLAG_INHERIT } else { 0 };
     // SAFETY: the call changes a flag of the handle and touches no memory of this process.
-    match unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, flag) } {
+    succeeded(unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, flag) })
+}
+
+fn refuse_when_full(pipe: RawHandle) -> io::Result<()> {
+    let mode = PIPE_NOWAIT;
+    // SAFETY: the pipe is open, and the mode outlives the call.
+    succeeded(unsafe {
+        SetNamedPipeHandleState(pipe, &raw const mode, std::ptr::null(), std::ptr::null())
+    })
+}
+
+fn succeeded(result: BOOL) -> io::Result<()> {
+    match result {
         0 => Err(io::Error::last_os_error()),
         _ => Ok(()),
     }
@@ -179,7 +227,7 @@ fn created(process: RawHandle) -> io::Result<u64> {
     };
     let [mut created, mut exited, mut kernel, mut user] = [zero; 4];
     // SAFETY: the process handle is open, and the four times outlive the call.
-    let read = unsafe {
+    succeeded(unsafe {
         GetProcessTimes(
             process,
             &raw mut created,
@@ -187,9 +235,6 @@ fn created(process: RawHandle) -> io::Result<u64> {
             &raw mut kernel,
             &raw mut user,
         )
-    };
-    if read == 0 {
-        return Err(io::Error::last_os_error());
-    }
+    })?;
     Ok(u64::from(created.dwHighDateTime) << 32 | u64::from(created.dwLowDateTime))
 }

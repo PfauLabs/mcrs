@@ -46,11 +46,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    #[cfg(windows)]
-    if args
-        .first()
-        .is_some_and(|word| word == windows_process::WATCHDOG)
-    {
+    if args.first().is_some_and(|word| word == handle::WATCHDOG) {
         handle::stop_when_input_ends();
         return ExitCode::SUCCESS;
     }

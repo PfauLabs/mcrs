@@ -7,6 +7,10 @@ use std::os::unix::net::UnixListener;
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
 #[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
+#[cfg(windows)]
+use std::os::windows::io::AsRawHandle;
+#[cfg(windows)]
 use std::os::windows::net::UnixListener;
 #[cfg(windows)]
 use std::os::windows::net::UnixStream;
@@ -15,6 +19,20 @@ use bevy_ecs::prelude::*;
 use bevy_log::error;
 use bevy_log::info;
 use mcrs_minecraft_client_player::MovementInput;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_TAG_INFO;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FileAttributeTagInfo;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::GetFileInformationByHandleEx;
+#[cfg(windows)]
+use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_AF_UNIX;
 
 use crate::controlled_client::Button;
 use crate::controlled_client::Chat;
@@ -356,20 +374,36 @@ fn queue<'a>(request: Request<'a>, script: &mut InputScript) -> Option<Request<'
 }
 
 #[cfg(unix)]
-fn is_socket(metadata: &fs::Metadata) -> bool {
-    std::os::unix::fs::FileTypeExt::is_socket(&metadata.file_type())
+fn is_socket(address: &str) -> io::Result<bool> {
+    let file_type = fs::symlink_metadata(address)?.file_type();
+    Ok(std::os::unix::fs::FileTypeExt::is_socket(&file_type))
 }
 
 #[cfg(windows)]
-fn is_socket(metadata: &fs::Metadata) -> bool {
-    const REPARSE_POINT: u32 = 0x400;
-    let attributes = std::os::windows::fs::MetadataExt::file_attributes(metadata);
-    attributes & REPARSE_POINT != 0 && metadata.len() == 0 && !metadata.file_type().is_symlink()
+fn is_socket(address: &str) -> io::Result<bool> {
+    let file = fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+        .open(address)?;
+    let mut info = FILE_ATTRIBUTE_TAG_INFO::default();
+    // SAFETY: the file is open, and `info` has the type of the class and outlives the call.
+    let read = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileAttributeTagInfo,
+            (&raw mut info).cast(),
+            size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
+        )
+    };
+    if read == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(info.ReparseTag == IO_REPARSE_TAG_AF_UNIX)
 }
 
 fn bind_listener(address: &str) -> io::Result<UnixListener> {
-    match fs::symlink_metadata(address) {
-        Ok(metadata) if is_socket(&metadata) => {
+    match is_socket(address) {
+        Ok(true) => {
             if UnixStream::connect(address).is_ok() {
                 return Err(io::Error::new(
                     io::ErrorKind::AddrInUse,
@@ -378,7 +412,7 @@ fn bind_listener(address: &str) -> io::Result<UnixListener> {
             }
             fs::remove_file(address)?;
         }
-        Ok(_) => {
+        Ok(false) => {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 "the control path holds a file that is not a socket",

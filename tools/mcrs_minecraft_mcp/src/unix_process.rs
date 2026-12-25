@@ -16,11 +16,9 @@ use serde::Serialize;
 
 use crate::error::McpError;
 
-const WATCHDOG: &str = "trap '' INT TERM HUP; while read run; do set -- \"$@\" \"$run\"; done; \
-for run; do [ -e \"${run#* }/handle.json\" ] && kill -TERM -\"${run%% *}\"; done 2>/dev/null; sleep 5; \
-for run; do [ -e \"${run#* }/handle.json\" ] && kill -KILL -\"${run%% *}\"; done 2>/dev/null";
+const IGNORE_STOP_SIGNALS: &str = "trap '' INT TERM HUP; exec \"$0\" \"$@\"";
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Process {
     pub pid: u32,
 }
@@ -37,16 +35,12 @@ impl Process {
             .open(dir.join("stdin"))
     }
 
-    pub fn ask_to_stop(&self, _has_console: bool) {
-        signal_group(self.pid, libc::SIGTERM);
+    pub fn ask_to_stop(&self, _console_command: Option<&str>) -> io::Result<()> {
+        signal_group(self.pid, libc::SIGTERM)
     }
 
-    pub fn kill(&self) {
-        signal_group(self.pid, libc::SIGKILL);
-    }
-
-    pub fn watched(&self, _id: &str, dir: &Path) -> String {
-        format!("{} {}", self.pid, dir.display())
+    pub fn kill(&self) -> io::Result<()> {
+        signal_group(self.pid, libc::SIGKILL)
     }
 }
 
@@ -54,10 +48,12 @@ pub fn create_private_dir(path: &Path) -> io::Result<()> {
     DirBuilder::new().mode(0o700).create(path)
 }
 
-pub fn watchdog() -> Command {
+pub fn watchdog(program: &Path, flag: &str) -> Command {
     let mut command = Command::new("/bin/sh");
     command
-        .args(["-c", WATCHDOG])
+        .args(["-c", IGNORE_STOP_SIGNALS])
+        .arg(program)
+        .arg(flag)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -119,9 +115,11 @@ fn proc_stat_is_dead(stat: &str) -> bool {
         .is_some_and(|state| matches!(state, b'Z' | b'X'))
 }
 
-fn signal_group(pid: u32, number: i32) {
-    if let Ok(pid) = i32::try_from(pid) {
-        // SAFETY: kill takes plain integers and touches no memory of this process.
-        unsafe { libc::kill(-pid, number) };
+fn signal_group(pid: u32, number: i32) -> io::Result<()> {
+    let pid = i32::try_from(pid).map_err(io::Error::other)?;
+    // SAFETY: kill takes plain integers and touches no memory of this process.
+    match unsafe { libc::kill(-pid, number) } {
+        0 => Ok(()),
+        _ => Err(io::Error::last_os_error()),
     }
 }

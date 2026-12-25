@@ -48,8 +48,8 @@ gives an offline player the same UUID.
 
 `build` builds the client with the feature `control`. A build without it has no control
 socket, and `--control` makes it exit with an error. `client_start` passes
-`--control <run dir>/control.sock`. The run directory has the mode 0700, so only its user
-can reach the socket. The client refuses a path that holds a file that is not a socket, or
+`--control <run dir>/control.sock`. The run directory has the mode 0700, on Windows an access
+list with only its owner, so only its user can reach the socket. The client refuses a path that holds a file that is not a socket, or
 the socket of a live process. It removes the socket on exit, and `stop` removes it too.
 
 One request line goes in, one JSON line comes out. A line is at most 4096 bytes. The client
@@ -95,15 +95,17 @@ plugin only for `--control`.
 
 ## Behaviour
 
-- The MCP server stops all its children when it exits, also on `SIGKILL`: a watchdog
-  shell holds a pipe to it and stops each process group when the pipe closes. On Windows the
-  watchdog is a second process of this binary.
+- The MCP server stops all its children when it exits, also on `SIGKILL`: a watchdog,
+  a second process of this binary, holds a pipe to it and stops each child when the pipe closes.
+  The watchdog skips a child whose `handle.json` is gone or names another process.
 - Handles that the command line starts outlive the call.
 - `command` writes to the console of the server through a FIFO in the run directory, on
-  Windows through a pipe that the server process holds. It
+  Windows through a pipe that the server process holds. A full pipe is an error, not a wait. It
   returns the console answers that appear within `window_ms` (2000) after each command.
 - `stop` sends `SIGTERM`, then `SIGKILL` after 10 s. On Windows it sends the console command
   `stop` to a server and ends the process after 10 s; it ends a client at once.
+  A server that does not take the command ends at once, and the reply gives the cause.
+  `stop` removes `handle.json` after the process ends.
 - `client_start` starts the client off screen by default: it sets `MCRS_OFFSCREEN=1280x720`,
   opens no window and takes no keyboard or mouse. `offscreen` sets another size,
   `window: true` opens a window, and `headless: true` starts the client without a renderer.
@@ -114,6 +116,7 @@ plugin only for `--control`.
 
 - No item use, no web client.
 - `kind=vanilla` does not work on Windows: `tools/vanilla-server/run.sh` is a shell script.
+  `server_start` refuses that kind there.
 - On Windows `build` cannot replace the binary of a running server or client. Stop it first.
 - A regex `wait` matches only the lines that the log gets after the call. `server_ready` and
   `client_joined` match any line of the log. Use `logs` with `grep` for an older line.

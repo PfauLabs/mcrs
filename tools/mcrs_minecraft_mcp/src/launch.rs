@@ -13,6 +13,11 @@ use crate::handle::RunDir;
 use crate::handle::Supervisor;
 use crate::operators;
 
+#[cfg(unix)]
+pub const SERVER_KINDS: &[&str] = &["mcrs", "vanilla"];
+#[cfg(windows)]
+pub const SERVER_KINDS: &[&str] = &["mcrs"];
+
 pub fn build(workdir: &Path, targets: &[&str]) -> Result<String, McpError> {
     if !workdir.join("Cargo.toml").is_file() {
         return Ok(format!(

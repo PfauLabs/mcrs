@@ -37,8 +37,8 @@ pub fn list() -> Value {
         ),
         tool(
             "server_start",
-            "build the mcrs server, then start it on a free port in its own run directory; then wait for server_ready. kind=vanilla starts the pinned vanilla server (EULA accepted)",
-            json!({ "workdir": workdir, "kind": { "enum": ["mcrs", "vanilla"] }, "world": { "type": "string", "description": "world folder (mcrs only)" },
+            "build the mcrs server, then start it on a free port in its own run directory; then wait for server_ready. kind=vanilla (not on Windows) starts the pinned vanilla server (EULA accepted)",
+            json!({ "workdir": workdir, "kind": { "enum": launch::SERVER_KINDS }, "world": { "type": "string", "description": "world folder (mcrs only)" },
                     "seed": { "type": "string" }, "gamemode": { "type": "string" }, "env": env,
                     "ops": { "type": "array", "items": { "type": "string" }, "description": "player names made operators (vanilla only)" } }),
             &[]
@@ -147,13 +147,8 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                     .unwrap_or_default(),
                 env: launch::env_of(&args["env"]),
             };
-            let started = if let Some("vanilla") = text("kind") {
-                launch::vanilla(supervisor, &workdir, &options)?
-            } else {
-                launch::build(&workdir, &["server"])?;
-                launch::server(supervisor, &workdir, options)?
-            };
-            Ok(started_text(&started))
+            let kind = text("kind").unwrap_or("mcrs");
+            start_server(supervisor, &workdir, kind, options)
         }
         "client_start" => start_client(supervisor, &workdir, args),
         "stop" => {
@@ -176,7 +171,7 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                 .iter()
                 .map(|handle| match handle.stop() {
                     Ok(state) => format!("{} {state}", handle.id),
-                    Err(error) => format!("{} stopped, but its files stay: {error}", handle.id),
+                    Err(error) => format!("{}: {error}", handle.id),
                 })
                 .collect();
             Ok(Output::Text(report.join("\n")))
@@ -221,6 +216,26 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
             name: other.to_owned(),
         }),
     }
+}
+
+fn start_server(
+    supervisor: &mut Supervisor,
+    workdir: &Path,
+    kind: &str,
+    options: ServerOptions<'_>,
+) -> Result<Output, McpError> {
+    if !launch::SERVER_KINDS.contains(&kind) {
+        return Err(McpError::UnknownServerKind {
+            kind: kind.to_owned(),
+        });
+    }
+    let started = if kind == "vanilla" {
+        launch::vanilla(supervisor, workdir, &options)?
+    } else {
+        launch::build(workdir, &["server"])?;
+        launch::server(supervisor, workdir, options)?
+    };
+    Ok(started_text(&started))
 }
 
 fn start_client(

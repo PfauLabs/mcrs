@@ -1,4 +1,5 @@
 use std::fs::File;
+use std::io::ErrorKind;
 use std::io::Write;
 use std::net::Ipv4Addr;
 use std::net::TcpListener;
@@ -19,6 +20,8 @@ use crate::unix_process as process;
 #[cfg(windows)]
 use crate::windows_process as process;
 
+pub const WATCHDOG: &str = "--watchdog";
+
 const MAX_REFUSED_PORTS: u32 = 2000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,9 +40,16 @@ impl Kind {
             Self::Client => "c",
         }
     }
+
+    fn stop_command(self) -> Option<&'static str> {
+        match self {
+            Self::Server | Self::Vanilla => Some("stop"),
+            Self::Client => None,
+        }
+    }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Handle {
     pub id: String,
     pub kind: Kind,
@@ -92,8 +102,10 @@ impl RunDir {
         std::fs::create_dir_all(&state).map_err(McpError::StateDir)?;
         for number in 1..100_000 {
             let id = format!("{}{number}", kind.prefix());
-            if process::create_private_dir(&state.join(&id)).is_ok() {
-                return Ok(Self { id });
+            match process::create_private_dir(&state.join(&id)) {
+                Ok(()) => return Ok(Self { id }),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(McpError::StateDir(error)),
             }
         }
         Err(McpError::NoRunDir(state))
@@ -150,39 +162,44 @@ impl Handle {
                 id: self.id.clone(),
             });
         }
-        let mut stdin =
-            self.process
-                .open_input(&self.dir())
-                .map_err(|source| McpError::NoInput {
-                    id: self.id.clone(),
-                    source,
-                })?;
-        writeln!(stdin, "{line}").map_err(McpError::InputWrite)
+        self.process
+            .open_input(&self.dir())
+            .and_then(|mut input| input.write_all(format!("{line}\n").as_bytes()))
+            .map_err(|source| McpError::NoInput {
+                id: self.id.clone(),
+                source,
+            })
     }
 
-    pub fn stop(&self) -> Result<&'static str, McpError> {
-        let control = self
-            .control
-            .as_ref()
-            .map_or(Ok(()), |control| remove_if_present(control));
-        let forgotten = self.forget();
-        let outcome = self.terminate();
-        control?;
-        forgotten?;
+    pub fn stop(&self) -> Result<String, McpError> {
+        let outcome = self.terminate()?;
+        if let Some(control) = &self.control {
+            remove_if_present(control)?;
+        }
+        self.forget()?;
         Ok(outcome)
     }
 
-    fn terminate(&self) -> &'static str {
+    fn terminate(&self) -> Result<String, McpError> {
         if !self.alive() {
-            return "had exited";
+            return Ok("had exited".to_owned());
         }
-        self.process.ask_to_stop(self.kind != Kind::Client);
-        if wait_until_dead(self, Duration::from_secs(10)) {
-            return "stopped";
+        let outcome = match self.process.ask_to_stop(self.kind.stop_command()) {
+            Ok(()) if wait_until_dead(self, Duration::from_secs(10)) => {
+                return Ok("stopped".to_owned());
+            }
+            Ok(()) => "killed".to_owned(),
+            Err(error) => format!("killed, because it took no stop request: {error}"),
+        };
+        let killed = self.process.kill();
+        if wait_until_dead(self, Duration::from_secs(2)) {
+            return Ok(outcome);
         }
-        self.process.kill();
-        wait_until_dead(self, Duration::from_secs(2));
-        "killed"
+        let id = self.id.clone();
+        Err(match killed {
+            Ok(()) => McpError::StillRunning { id },
+            Err(source) => McpError::Kill { id, source },
+        })
     }
 }
 
@@ -207,12 +224,17 @@ fn wait_until_dead(handle: &Handle, timeout: Duration) -> bool {
     true
 }
 
-#[cfg(windows)]
 pub fn stop_when_input_ends() {
-    let ids: Vec<String> = std::io::stdin().lines().map_while(Result::ok).collect();
+    let watched: Vec<Handle> = std::io::stdin()
+        .lines()
+        .map_while(Result::ok)
+        .filter_map(|line| serde_json::from_str(&line).ok())
+        .collect();
     std::thread::scope(|scope| {
-        for handle in ids.iter().filter_map(|id| Handle::load(id).ok()) {
-            scope.spawn(move || handle.stop());
+        for handle in &watched {
+            if Handle::load(&handle.id).is_ok_and(|recorded| recorded == *handle) {
+                scope.spawn(|| handle.stop());
+            }
         }
     });
 }
@@ -233,8 +255,8 @@ impl Supervisor {
     }
 
     pub fn serving(workdir: PathBuf) -> Result<Self, McpError> {
-        let watchdog = process::watchdog()
-            .spawn()
+        let watchdog = std::env::current_exe()
+            .and_then(|program| process::watchdog(&program, WATCHDOG).spawn())
             .map_err(McpError::WatchdogStart)?;
         Ok(Self {
             workdir,
@@ -268,13 +290,20 @@ impl Supervisor {
             workdir: launch.workdir.to_owned(),
             control: launch.control,
         };
-        if let Some(watchdog) = &mut self.watchdog {
-            writeln!(watchdog, "{}", handle.process.watched(&handle.id, &dir))
-                .map_err(McpError::WatchdogWrite)?;
-            std::thread::spawn(move || child.wait());
+        let recorded = self.record(&handle);
+        std::thread::spawn(move || child.wait());
+        if let Err(error) = recorded {
+            handle.stop()?;
+            return Err(error);
         }
-        let text = serde_json::to_string(&handle).map_err(McpError::HandleEncode)?;
-        std::fs::write(dir.join("handle.json"), text).map_err(McpError::HandleWrite)?;
         Ok(handle)
+    }
+
+    fn record(&mut self, handle: &Handle) -> Result<(), McpError> {
+        let text = serde_json::to_string(handle).map_err(McpError::HandleEncode)?;
+        if let Some(watchdog) = &mut self.watchdog {
+            writeln!(watchdog, "{text}").map_err(McpError::WatchdogWrite)?;
+        }
+        std::fs::write(handle.dir().join("handle.json"), text).map_err(McpError::HandleWrite)
     }
 }
