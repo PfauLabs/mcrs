@@ -2,14 +2,37 @@ use std::fs;
 use std::io;
 use std::io::Read;
 use std::io::Write;
-use std::os::unix::fs::FileTypeExt;
+#[cfg(unix)]
 use std::os::unix::net::UnixListener;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
+#[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
+#[cfg(windows)]
+use std::os::windows::io::AsRawHandle;
+#[cfg(windows)]
+use std::os::windows::net::UnixListener;
+#[cfg(windows)]
+use std::os::windows::net::UnixStream;
 
 use bevy_ecs::prelude::*;
 use bevy_log::error;
 use bevy_log::info;
 use mcrs_minecraft_client_player::MovementInput;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_TAG_INFO;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FileAttributeTagInfo;
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::GetFileInformationByHandleEx;
+#[cfg(windows)]
+use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_AF_UNIX;
 
 use crate::controlled_client::Button;
 use crate::controlled_client::Chat;
@@ -350,9 +373,37 @@ fn queue<'a>(request: Request<'a>, script: &mut InputScript) -> Option<Request<'
     None
 }
 
+#[cfg(unix)]
+fn is_socket(address: &str) -> io::Result<bool> {
+    let file_type = fs::symlink_metadata(address)?.file_type();
+    Ok(std::os::unix::fs::FileTypeExt::is_socket(&file_type))
+}
+
+#[cfg(windows)]
+fn is_socket(address: &str) -> io::Result<bool> {
+    let file = fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+        .open(address)?;
+    let mut info = FILE_ATTRIBUTE_TAG_INFO::default();
+    // SAFETY: the file is open, and `info` has the type of the class and outlives the call.
+    let read = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileAttributeTagInfo,
+            (&raw mut info).cast(),
+            size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
+        )
+    };
+    if read == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(info.ReparseTag == IO_REPARSE_TAG_AF_UNIX)
+}
+
 fn bind_listener(address: &str) -> io::Result<UnixListener> {
-    match fs::symlink_metadata(address) {
-        Ok(metadata) if metadata.file_type().is_socket() => {
+    match is_socket(address) {
+        Ok(true) => {
             if UnixStream::connect(address).is_ok() {
                 return Err(io::Error::new(
                     io::ErrorKind::AddrInUse,
@@ -361,7 +412,7 @@ fn bind_listener(address: &str) -> io::Result<UnixListener> {
             }
             fs::remove_file(address)?;
         }
-        Ok(_) => {
+        Ok(false) => {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 "the control path holds a file that is not a socket",
@@ -385,6 +436,25 @@ fn remove_listener(address: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_listener_replaces_a_stale_socket_and_keeps_a_file() {
+        let path = std::env::temp_dir().join(format!("mcrs-control-{}", std::process::id()));
+        let address = path.to_str().unwrap();
+        drop(bind_listener(address).unwrap());
+        assert!(path.symlink_metadata().is_ok(), "the socket is stale");
+        let listener = bind_listener(address).unwrap();
+        let served = bind_listener(address).unwrap_err();
+        assert_eq!(served.kind(), io::ErrorKind::AddrInUse);
+        drop(listener);
+        remove_listener(address).unwrap();
+
+        fs::write(&path, "text").unwrap();
+        let file = bind_listener(address).unwrap_err();
+        assert_eq!(file.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "text");
+        fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn only_the_first_line_counts_toward_the_line_limit() {

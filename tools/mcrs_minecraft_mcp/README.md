@@ -10,7 +10,8 @@ never for a time.
 - MCP: the project `.mcp.json` registers it as `mcrs`. For another checkout, run
   `claude mcp add mcrs --scope user -- <path>/target/debug/mcrs_minecraft_mcp`, then start a new session.
 - Command line: `mcrs_minecraft_mcp <tool> '<json arguments>'`; `mcrs_minecraft_mcp help` lists the tools.
-  The result goes to stdout; an error goes to stderr with exit code 1.
+  The result goes to stdout; an error goes to stderr with exit code 1. The single quotes are for a
+  Unix shell. The Windows Command Prompt needs `mcrs_minecraft_mcp stop "{\"id\":\"all\"}"`.
 
 Each handle belongs to a session. A command-line call takes its session from
 `mcrs_minecraft_mcp --session <name> <tool> '<json>'`, else from `MCRS_MCP_SESSION`, else it
@@ -21,6 +22,9 @@ session unless `"force":true`.
 Every tool that touches a checkout takes `workdir`, the absolute path of the worktree.
 The default is the directory where the binary started.
 
+A server listens on 127.0.0.1 only, because it does not check accounts. To let another machine join,
+pass `"env":{"MCRS_BIND_ADDRESS":"0.0.0.0"}` to `server_start`. This does not apply to `kind=vanilla`.
+
 ## Tools
 
 `mcrs_minecraft_mcp help` lists the tools and what each one does. An MCP client reads their
@@ -29,7 +33,8 @@ arguments from the tool list.
 Both start tools take `env`, extra `MCRS_*` variables, for example `{"MCRS_VIEW":"8"}`.
 Each handle gets a free port and its own run directory under `$TMPDIR/mcrs_minecraft_mcp/<id>`.
 The client gets its own game directory there, so two runs do not share options or a port.
-`list` drops a handle whose process is gone; its log stays in its run directory.
+`list` drops a handle whose process is gone. The log stays in the run directory, and `logs` reads it
+also after the handle is gone.
 
 Typical run: `build`, `server_start`, `wait server_ready`, `client_start`, `wait world_ready`,
 `wait on_ground`, set up with `command`, act with `client_input`, read with `client_state` and `command`,
@@ -48,8 +53,8 @@ gives an offline player the same UUID.
 
 `build` builds the client with the feature `control`. A build without it has no control
 socket, and `--control` makes it exit with an error. `client_start` passes
-`--control <run dir>/control.sock`. The run directory has the mode 0700, so only its user
-can reach the socket. The client refuses a path that holds a file that is not a socket, or
+`--control <run dir>/control.sock`. The run directory has the mode 0700, on Windows an access
+list with only its owner, so only its user can reach the socket. The client refuses a path that holds a file that is not a socket, or
 the socket of a live process. It removes the socket on exit, and `stop` removes it too.
 
 One request line goes in, one JSON line comes out. A line is at most 4096 bytes. The client
@@ -95,11 +100,23 @@ plugin only for `--control`.
 
 ## Behaviour
 
-- The MCP server stops all its children when it exits, also on `SIGKILL`: a watchdog
-  shell holds a pipe to it and stops each process group when the pipe closes.
+- The MCP server stops all its children when it exits, also on `SIGKILL`: a watchdog,
+  a second process of this binary, holds a pipe to it and stops each child when the pipe closes.
+  The watchdog skips a child whose `handle.json` is gone or names another process.
 - Handles that the command line starts outlive the call.
-- `command` writes to the console of the server through a FIFO in the run directory. It
-  returns the console answers that appear within `window_ms` (2000) after each command.
+- On Unix a child runs while a process holds the read end of its FIFO. A process that the child
+  started and that inherited its input counts too, and `stop` ends the whole process group.
+  On Windows a child is its process id with its creation time.
+- `command` writes to the console of the server through a FIFO in the run directory, on
+  Windows through a message pipe that the server process holds. The console gets the whole line or
+  nothing: a full pipe is an error, not a wait. On Unix a line longer than `PIPE_BUF` (512 bytes on
+  macOS, 4096 on Linux) is an error too. `command` returns the console answers that appear within
+  `window_ms` (2000) after each command. An empty reply means that no answer appeared in that time.
+  The server can still answer later, and the answer is then in the log or in the next reply.
+- `stop` sends `SIGTERM`, on Windows `CTRL_BREAK`, and ends the process after 60 s.
+  A process that does not take the signal ends at once, and the reply gives the cause.
+  `id=all` stops the handles at the same time. A handle that still runs makes the call an error.
+  `stop` removes `handle.json` after the process ends.
 - `client_start` starts the client off screen by default: it sets `MCRS_OFFSCREEN=1280x720`,
   opens no window and takes no keyboard or mouse. `offscreen` sets another size,
   `window: true` opens a window, and `headless: true` starts the client without a renderer.
@@ -109,8 +126,13 @@ plugin only for `--control`.
 ## Limits
 
 - No item use, no web client.
+- `kind=vanilla` does not work on Windows: `tools/vanilla-server/run.sh` is a shell script.
+  `server_start` refuses that kind there.
+- On Windows `build` cannot replace the binary of a running server or client. Stop it first.
 - A regex `wait` matches only the lines that the log gets after the call. `server_ready` and
   `client_joined` match any line of the log. Use `logs` with `grep` for an older line.
+- `server_ready` of the mcrs server means that the console takes commands. A server that was built
+  before it logged this line never gets ready.
 - `server_ready` and `client_joined` are log lines. A change of those lines breaks them.
 - `build` builds the release profile only.
 - On a locked screen the windowed client draws nothing: `world_ready` stays false and a

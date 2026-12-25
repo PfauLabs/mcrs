@@ -391,7 +391,7 @@ pub fn run() -> AppExit {
     if !add_control(&mut app, control) {
         return AppExit::error();
     }
-    #[cfg(all(feature = "control", unix))]
+    #[cfg(all(feature = "control", not(target_family = "wasm")))]
     if control.is_some() {
         app.add_plugins(mcrs_minecraft_client::control::ControlStatePlugin);
     }
@@ -433,7 +433,7 @@ fn add_control(app: &mut App, address: Option<&str>) -> bool {
     let Some(address) = address else {
         return true;
     };
-    #[cfg(all(feature = "control", unix))]
+    #[cfg(all(feature = "control", not(target_family = "wasm")))]
     match mcrs_minecraft_client_control::Control::bind(address) {
         Ok(control) => {
             app.insert_resource(control)
@@ -445,7 +445,7 @@ fn add_control(app: &mut App, address: Option<&str>) -> bool {
             false
         }
     }
-    #[cfg(not(all(feature = "control", unix)))]
+    #[cfg(not(all(feature = "control", not(target_family = "wasm"))))]
     {
         let _ = app;
         eprintln!("--control {address}: this client is built without the feature control");

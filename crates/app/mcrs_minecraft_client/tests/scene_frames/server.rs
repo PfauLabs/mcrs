@@ -1,10 +1,11 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
+
+use mcrs_minecraft_fixtures::free_port;
 
 use crate::scene::World;
 
@@ -27,7 +28,7 @@ impl VanillaServer {
             std::fs::remove_dir_all(work).expect("the old server directory can be removed");
         }
         std::fs::create_dir_all(work).expect("the server directory can be created");
-        let port = free_port();
+        let port = free_port().expect("a loopback port is free");
         std::fs::write(work.join("eula.txt"), "eula=true\n").expect("eula.txt is written");
         std::fs::write(
             work.join("server.properties"),
@@ -126,13 +127,6 @@ fn properties(port: u16, seed: &str, generate_structures: bool) -> String {
          white-list=false\n\
          enforce-whitelist=false\n"
     )
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .expect("a loopback port is free")
-        .port()
 }
 
 fn forward_lines(output: impl std::io::Read + Send + 'static, copy: PathBuf) -> Receiver<String> {

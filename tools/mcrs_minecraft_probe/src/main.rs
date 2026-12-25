@@ -3,6 +3,7 @@ mod vanilla_server;
 
 use anyhow::Context;
 use anyhow::bail;
+use mcrs_minecraft_fixtures::free_port;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_compress;
 use mcrs_minecraft_probe_trace::Host;
@@ -14,7 +15,6 @@ use std::env;
 use std::fs;
 use std::net::Ipv4Addr;
 use std::net::SocketAddr;
-use std::net::TcpListener;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -168,10 +168,4 @@ fn work_directory(jar: &Path) -> anyhow::Result<PathBuf> {
     }
     fs::create_dir_all(&directory)?;
     Ok(directory)
-}
-
-fn free_port() -> anyhow::Result<u16> {
-    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
-        .local_addr()?
-        .port())
 }

@@ -1,3 +1,4 @@
+#![cfg_attr(windows, feature(windows_unix_domain_sockets))]
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_macros,
@@ -15,6 +16,10 @@ mod output;
 mod rpc;
 mod screenshot;
 mod tools;
+#[cfg(unix)]
+mod unix_process;
+#[cfg(windows)]
+mod windows_process;
 
 use std::process::ExitCode;
 
@@ -41,6 +46,26 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if args.first().is_some_and(|word| word == handle::WATCHDOG) {
+        handle::stop_when_input_ends();
+        return ExitCode::SUCCESS;
+    }
+    #[cfg(windows)]
+    if let [word, pid] = args.as_slice()
+        && word == windows_process::INTERRUPT
+    {
+        let sent = pid
+            .parse()
+            .map_err(std::io::Error::other)
+            .and_then(windows_process::interrupt);
+        return match sent {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let Some(tool) = args.first() else {
         let mut supervisor = match Supervisor::serving(workdir) {
             Ok(supervisor) => supervisor,

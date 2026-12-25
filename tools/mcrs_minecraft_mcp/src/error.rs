@@ -41,16 +41,35 @@ pub enum McpError {
         path: PathBuf,
         source: serde_json::Error,
     },
+    #[error("no run {id}")]
+    NoRun { id: String },
     #[error("{id} is not running")]
     NotRunning { id: String },
     #[error("{id} takes no input: {source}")]
     NoInput { id: String, source: io::Error },
+    #[error("{id} still runs: {source}")]
+    Kill { id: String, source: io::Error },
+    #[error("{id} still runs after the kill")]
+    StillRunning { id: String },
     #[error("{0}")]
-    InputWrite(io::Error),
+    Stop(String),
+    #[error("{record}; {stop}")]
+    Unrecorded {
+        record: Box<McpError>,
+        stop: Box<McpError>,
+    },
     #[error("the watchdog did not start: {0}")]
     WatchdogStart(io::Error),
+    #[cfg(windows)]
+    #[error("the input pipe: {0}")]
+    InputPipe(io::Error),
+    #[cfg(windows)]
+    #[error("the start time of the process: {0}")]
+    ProcessTimes(io::Error),
+    #[cfg(unix)]
     #[error("mkfifo {} failed", .0.display())]
     Mkfifo(PathBuf),
+    #[cfg(unix)]
     #[error("{}: {source}", path.display())]
     OpenFifo { path: PathBuf, source: io::Error },
     #[error("{0}")]
@@ -63,7 +82,7 @@ pub enum McpError {
     HandleEncode(serde_json::Error),
     #[error("{0}")]
     HandleWrite(io::Error),
-    #[error("{}: {source}", path.display())]
+    #[error("{} stays: {source}", path.display())]
     Remove { path: PathBuf, source: io::Error },
 
     #[error("unknown target {target}: use server or client")]
@@ -78,6 +97,8 @@ pub enum McpError {
     VanillaJarMissing { stderr: String },
     #[error("{0}")]
     RunFile(io::Error),
+    #[error("no server kind {kind:?} here: use {}", crate::launch::SERVER_KINDS.join(" or "))]
+    UnknownServerKind { kind: String },
     #[error("{id} is not a server")]
     NotAServer { id: String },
 

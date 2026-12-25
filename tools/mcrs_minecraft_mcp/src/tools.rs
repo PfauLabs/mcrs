@@ -12,6 +12,7 @@ use crate::control::Session;
 use crate::error::McpError;
 use crate::handle::Handle;
 use crate::handle::Kind;
+use crate::handle::RunDir;
 use crate::handle::Supervisor;
 use crate::launch;
 use crate::launch::ClientDisplay;
@@ -37,8 +38,8 @@ pub fn list() -> Value {
         ),
         tool(
             "server_start",
-            "build the mcrs server, then start it on a free port in its own run directory; then wait for server_ready. kind=vanilla starts the pinned vanilla server (EULA accepted)",
-            json!({ "workdir": workdir, "kind": { "enum": ["mcrs", "vanilla"] }, "world": { "type": "string", "description": "world folder (mcrs only)" },
+            "build the mcrs server, then start it on a free port in its own run directory; then wait for server_ready. kind=vanilla (not on Windows) starts the pinned vanilla server (EULA accepted)",
+            json!({ "workdir": workdir, "kind": { "enum": launch::SERVER_KINDS }, "world": { "type": "string", "description": "world folder (mcrs only)" },
                     "seed": { "type": "string" }, "gamemode": { "type": "string" }, "env": env,
                     "ops": { "type": "array", "items": { "type": "string" }, "description": "player names made operators (vanilla only)" } }),
             &[]
@@ -78,7 +79,7 @@ pub fn list() -> Value {
         ),
         tool(
             "logs",
-            "last lines of a handle's log, optionally filtered; at most 200",
+            "last lines of a handle's log, also after the handle ended, optionally filtered; at most 200",
             json!({ "id": id, "grep": { "type": "string", "description": "regex" }, "level": { "enum": ["error", "warn"] },
                     "limit": { "type": "integer", "description": "default 50" } }),
             &["id"]
@@ -147,13 +148,8 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                     .unwrap_or_default(),
                 env: launch::env_of(&args["env"]),
             };
-            let started = if let Some("vanilla") = text("kind") {
-                launch::vanilla(supervisor, &workdir, &options)?
-            } else {
-                launch::build(&workdir, &["server"])?;
-                launch::server(supervisor, &workdir, options)?
-            };
-            Ok(started_text(&started))
+            let kind = text("kind").unwrap_or("mcrs");
+            start_server(supervisor, &workdir, kind, options)
         }
         "client_start" => start_client(supervisor, &workdir, args),
         "stop" => {
@@ -172,18 +168,11 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                 }
                 vec![handle]
             };
-            let report: Vec<String> = handles
-                .iter()
-                .map(|handle| match handle.stop() {
-                    Ok(state) => format!("{} {state}", handle.id),
-                    Err(error) => format!("{} stopped, but its files stay: {error}", handle.id),
-                })
-                .collect();
-            Ok(Output::Text(report.join("\n")))
+            stop_all(&handles)
         }
         "list" => listed(supervisor, args["everyone"] == true),
         "logs" => {
-            let handle = handle()?;
+            let run = RunDir::open(text("id").unwrap_or_default())?;
             let pattern = match (text("level"), text("grep")) {
                 (Some("error"), _) => Some("ERROR|panicked"),
                 (Some("warn"), _) => Some("ERROR|WARN|panicked"),
@@ -191,7 +180,7 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
             };
             let filter = pattern.map(regex).transpose()?;
             let limit = usize::try_from(number("limit", 50).min(200)).unwrap_or(50);
-            let lines = log_file::lines(&handle.log(), 0);
+            let lines = log_file::lines(&run.log(), 0);
             Ok(Output::Text(
                 log_file::tail(&lines, filter.as_ref(), limit).join("\n"),
             ))
@@ -223,6 +212,57 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
     }
 }
 
+fn stop_all(handles: &[Handle]) -> Result<Output, McpError> {
+    let results: Vec<Result<String, McpError>> = std::thread::scope(|scope| {
+        let stops: Vec<_> = handles
+            .iter()
+            .map(|handle| scope.spawn(|| handle.stop()))
+            .collect();
+        stops
+            .into_iter()
+            .map(|stop| {
+                stop.join()
+                    .unwrap_or_else(|_| Err(McpError::Stop("a stop panicked".to_owned())))
+            })
+            .collect()
+    });
+    let failed = results.iter().any(Result::is_err);
+    let report: Vec<String> = handles
+        .iter()
+        .zip(results)
+        .map(|(handle, result)| match result {
+            Ok(state) => format!("{} {state}", handle.id),
+            Err(error) => error.to_string(),
+        })
+        .collect();
+    let report = report.join("\n");
+    if failed {
+        Err(McpError::Stop(report))
+    } else {
+        Ok(Output::Text(report))
+    }
+}
+
+fn start_server(
+    supervisor: &mut Supervisor,
+    workdir: &Path,
+    kind: &str,
+    options: ServerOptions<'_>,
+) -> Result<Output, McpError> {
+    if !launch::SERVER_KINDS.contains(&kind) {
+        return Err(McpError::UnknownServerKind {
+            kind: kind.to_owned(),
+        });
+    }
+    let started = if kind == "vanilla" {
+        launch::vanilla(supervisor, workdir, &options)?
+    } else {
+        launch::build(workdir, &["server"])?;
+        launch::server(supervisor, workdir, options)?
+    };
+    Ok(started_text(&started))
+}
+
 fn start_client(
     supervisor: &mut Supervisor,
     workdir: &Path,
@@ -249,7 +289,7 @@ fn listed(supervisor: &Supervisor, everyone: bool) -> Result<Output, McpError> {
             handle.forget()?;
             continue;
         }
-        let row = json!({ "id": handle.id, "kind": handle.kind, "port": handle.port, "age_s": handle.age_s(),
+        let row = json!({ "id": handle.id, "kind": handle.kind, "port": handle.port(), "age_s": handle.age_s(),
                           "workdir": handle.workdir, "session": handle.session });
         rows.push(row.to_string());
     }
@@ -330,7 +370,7 @@ fn run_actions(handle: &Handle, actions: &Value) -> Result<Output, McpError> {
 
 fn started_text(handle: &Handle) -> Output {
     Output::Text(
-        json!({ "id": handle.id, "pid": handle.pid, "port": handle.port,
+        json!({ "id": handle.id, "pid": handle.process.pid, "port": handle.port(),
                 "dir": handle.dir(), "log": handle.log() })
         .to_string(),
     )
@@ -338,7 +378,7 @@ fn started_text(handle: &Handle) -> Output {
 
 fn condition(kind: Kind, until: &str) -> Option<&'static str> {
     match (kind, until) {
-        (Kind::Server, "server_ready") => Some("entering Playing state"),
+        (Kind::Server, "server_ready") => Some("the console takes commands"),
         (Kind::Vanilla, "server_ready") => Some(r"Done \(.*\)! For help"),
         (Kind::Client, "client_joined") => Some("mcrs_minecraft_network::join: configured by"),
         _ => None,

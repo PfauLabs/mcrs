@@ -51,6 +51,7 @@ quote = "1.0.42"
 bytes = "1"
 anyhow = "1.0.100"
 libc = "0.2"
+windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
 tracing-subscriber = "0.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.145"}
