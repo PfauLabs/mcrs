@@ -1,4 +1,5 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
@@ -14,7 +15,7 @@ use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, compile_rule, state_of, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{Rule, Site, StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Rule, Site, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature::proto::{
     LinearPos, PosRuleTest, ProcessorRule, RuleBlockEntityModifier, StructureProcessor,
 };

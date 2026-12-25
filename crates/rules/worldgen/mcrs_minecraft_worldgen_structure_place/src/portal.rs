@@ -1,4 +1,5 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -10,7 +11,7 @@ use mcrs_minecraft_structure_piece::piece::{
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorRule, StructureProcessor};
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;

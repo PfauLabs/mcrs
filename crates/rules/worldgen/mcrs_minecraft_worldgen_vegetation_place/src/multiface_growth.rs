@@ -1,10 +1,11 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_random::{shuffle, shuffled};
 use rustc_hash::FxHashMap as HashMap;
 
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume, WorldStates};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::trunk::all_shuffled;

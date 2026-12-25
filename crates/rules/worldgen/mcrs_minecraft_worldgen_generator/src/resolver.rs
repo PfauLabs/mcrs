@@ -1,5 +1,6 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
@@ -24,7 +25,7 @@ use mcrs_minecraft_worldgen_feature::compile::{
     states_of,
 };
 use mcrs_minecraft_worldgen_feature::placer::{
-    BiomeMask, BlockLayout, PropertyLayout, StateCount, StateMask, WorldStates,
+    BiomeMask, BlockLayout, PropertyLayout, StateCount, WorldStates,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_template_place::block_mask;

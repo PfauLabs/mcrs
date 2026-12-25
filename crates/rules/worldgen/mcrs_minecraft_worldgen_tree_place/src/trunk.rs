@@ -1,3 +1,4 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_trig::Sine;
 use rustc_hash::FxHashMap as HashMap;
 
@@ -10,7 +11,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{
-    Branch, FoliageAttachment, Site, StateMask, TreeBuffers, TrunkFootprint, WorldGenVolume,
+    Branch, FoliageAttachment, Site, TreeBuffers, TrunkFootprint, WorldGenVolume,
 };
 use mcrs_minecraft_worldgen_feature::tree::{TrunkPlacer, UniformIntRange};
 
@@ -1187,10 +1188,11 @@ pub(crate) mod harness {
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, StateMask};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 
     use super::{TreeBuffers, TreeContext, TreeStates};
     use crate::provider::StateProvider;
+    use mcrs_minecraft_block::StateMask;
     use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_voxel::BlockPos;
 

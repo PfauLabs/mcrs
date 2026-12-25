@@ -2,10 +2,11 @@ use crate::ask::{Ask, Call, SourceRequest, Suggested};
 use crate::input::Input;
 use crate::path::{LONGEST_PATH, Path, Reading, Slot};
 use bevy_app::{App, Plugin};
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{IntoSystem, System, SystemId, SystemInput};
+use bevy_ecs::system::{IntoSystem, RegisteredSystem, System, SystemId, SystemInput};
 use bevy_ecs::world::World;
 use mcrs_command::Chain;
 use mcrs_minecraft_command_context::{
@@ -55,14 +56,19 @@ pub type CommandHandlers = Handlers<RunFn<i32>>;
 pub type ModifierHandlers = Handlers<RunFn<Modified>>;
 pub type SourceHandlers = Handlers<AskFn>;
 
-pub(crate) fn install<I, O, M>(world: &mut World, system: impl IntoSystem<I, O, M>) -> Entity
+pub(crate) fn install<I, O, M>(
+    world: &mut World,
+    system: impl IntoSystem<I, O, M>,
+    given: impl Bundle,
+) -> Entity
 where
     I: SystemInput + 'static,
     O: 'static,
 {
     let mut system = IntoSystem::into_system(system);
     system.initialize(world);
-    world.register_system(system).entity()
+    let registered = RegisteredSystem::<I, O>::new(Box::new(system));
+    world.spawn((registered, given)).id()
 }
 
 fn run_system<I: SystemInput + 'static, O: 'static>(
@@ -212,8 +218,7 @@ where
 {
     fn build(&self, app: &mut App) {
         let world = app.world_mut();
-        let system = install(world, self.system.clone());
-        world.entity_mut(system).insert(self.given.clone());
+        let system = install(world, self.system.clone(), self.given.clone());
         world.get_resource_or_init::<Handlers<F>>().insert(
             self.key,
             Installed {
@@ -237,7 +242,11 @@ mod tests {
     #[test]
     fn only_an_inserted_key_has_a_handler() {
         let mut world = World::new();
-        let system = install(&mut world, |_: In<Invocation>| -> CommandResult { Ok(0) });
+        let system = install(
+            &mut world,
+            |_: In<Invocation>| -> CommandResult { Ok(0) },
+            GivenNothing(()),
+        );
         let call: RunFn<i32> = |_, _, _, _, _| Ok(0);
         let mut handlers = CommandHandlers::default();
         handlers.insert(HandlerKey(1), Installed { system, call });

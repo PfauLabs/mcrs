@@ -4549,6 +4549,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "bitflags 2.10.0",
+ "fixedbitset",
  "glam",
  "hashbrown 0.16.1",
  "mcrs_minecraft_block_key",
@@ -13520,6 +13521,7 @@ version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
+ "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
@@ -13825,6 +13827,7 @@ name = "mcrs_minecraft_worldgen_structure_place"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
@@ -13876,6 +13879,7 @@ version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
+ "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
@@ -13983,6 +13987,7 @@ dependencies = [
  "bytes",
  "glam",
  "mcrs_minecraft_biome",
+ "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
