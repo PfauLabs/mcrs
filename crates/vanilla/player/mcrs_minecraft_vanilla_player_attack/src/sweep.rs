@@ -48,6 +48,9 @@ impl Sweep<'_> {
                 index,
             };
             let amount = enchantments.damage(self.swing, victim, self.amount) * self.strength;
+            if other.kind == EntityType::Player && amount <= 0.0 {
+                return;
+            }
             let hit = Hit::new(amount, self.swing.source);
             if let Some(key) = pending.push_follow_up(self.primary, other.hit, hit) {
                 knockbacks.0.push(AttackKnockback {

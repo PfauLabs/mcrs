@@ -179,7 +179,7 @@ fn charge(attributes: &AttributeInstances, counter: AttackCounter, now: u64) -> 
     let speed = attributes.value(Attribute::AttackSpeed)?;
     let damage = attributes.value(Attribute::AttackDamage)?;
     let strength = counter.strength(now, speed, HALF_TICK);
-    Some((strength, attack_amount(damage, strength)?))
+    Some((strength, attack_amount(damage, strength).unwrap_or(0.0)))
 }
 
 fn invalid_target(attacker: &Owner) -> OutboundPlayerPacket {
@@ -286,10 +286,15 @@ pub(crate) fn on_attack(
         index: 0,
     };
     let bonus = strength * (enchantments.damage(swing, victim, weapon_value) - weapon_value);
+    let amount = base_amount * kind.multiplier() + bonus;
+    if (base_amount <= 0.0 && bonus <= 0.0) || (target.kind == EntityType::Player && amount <= 0.0)
+    {
+        return;
+    }
     let primary = pending.push(
         target.hit,
         WriterKey::Entity { key: uuid },
-        Hit::new(base_amount * kind.multiplier() + bonus, source),
+        Hit::new(amount, source),
         None,
     );
     knockbacks.0.push(AttackKnockback {

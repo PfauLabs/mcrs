@@ -15,7 +15,8 @@ use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::table::{BakedConditional, BakedEnchantment, EnchantmentEffects};
+use crate::hit_facts::{HitFacts, KnownEntities};
+use crate::table::{BakedConditional, BakedEnchantment, EnchantmentEffects, UnsupportedEffect};
 
 #[derive(Clone, Copy, Debug)]
 pub struct LootSources<'a> {
@@ -63,6 +64,7 @@ pub fn bake_enchantment_effects(
         Some(Err(missing)) => (None, Some(missing)),
         None => (None, None),
     };
+    let mut unsupported = Vec::new();
     let by_enchantment = registry
         .iter()
         .map(|(_, name, file)| {
@@ -83,8 +85,34 @@ pub fn bake_enchantment_effects(
                     .flatten()
                     .filter_map(|conditional| bake_conditional(baker.as_mut(), conditional))
                     .collect(),
-                damage: Vec::new(),
-                damage_protection: Vec::new(),
+                damage: bake_hit_effects(
+                    baker.as_mut(),
+                    file.effects.damage.as_deref(),
+                    loot.map(|loot| HitFacts {
+                        named: loot.named,
+                        entities: KnownEntities::VictimAndAttackers,
+                    }),
+                    || {
+                        unsupported.push(UnsupportedEffect {
+                            enchantment: name.clone(),
+                            component: EnchantmentEffectComponentType::Damage,
+                        });
+                    },
+                ),
+                damage_protection: bake_hit_effects(
+                    baker.as_mut(),
+                    file.effects.damage_protection.as_deref(),
+                    loot.map(|loot| HitFacts {
+                        named: loot.named,
+                        entities: KnownEntities::Victim,
+                    }),
+                    || {
+                        unsupported.push(UnsupportedEffect {
+                            enchantment: name.clone(),
+                            component: EnchantmentEffectComponentType::DamageProtection,
+                        });
+                    },
+                ),
                 attributes: file.effects.attributes.clone().unwrap_or_default(),
             }
         })
@@ -92,7 +120,7 @@ pub fn bake_enchantment_effects(
     (
         EnchantmentEffects {
             by_enchantment,
-            unsupported: Vec::new(),
+            unsupported,
         },
         missing.map_or(Ok(issues), Err),
     )
@@ -132,6 +160,29 @@ fn bake_conditional(
         requirements,
         effect: conditional.effect.clone(),
     })
+}
+
+fn bake_hit_effects(
+    mut baker: Option<&mut ConditionBaker<'_>>,
+    conditionals: Option<&[ConditionalEffect<ValueEffect>]>,
+    facts: Option<HitFacts<'_>>,
+    mut unsupported: impl FnMut(),
+) -> Vec<BakedConditional> {
+    conditionals
+        .into_iter()
+        .flatten()
+        .filter_map(|conditional| bake_conditional(baker.as_deref_mut(), conditional))
+        .filter(|baked| {
+            let offered = baked
+                .requirements
+                .as_ref()
+                .is_none_or(|requirements| facts.is_some_and(|facts| facts.offers(requirements)));
+            if !offered {
+                unsupported();
+            }
+            offered
+        })
+        .collect()
 }
 
 fn requirements_of(

@@ -7,11 +7,11 @@ use mcrs_minecraft_random::Random;
 use crate::effect_inputs::EffectInputs;
 use crate::table::{BakedConditional, BakedEnchantment};
 
-pub(crate) fn for_each_passing<'e, W: LootWorld<()>, R: Random>(
+pub(crate) fn for_each_passing<'e, E: Copy + PartialEq, W: LootWorld<E>, R: Random>(
     inputs: &EffectInputs<'e, W>,
     enchantments: &Enchantments<'_>,
-    component: fn(&BakedEnchantment) -> &[BakedConditional],
-    context: &mut LootContext<'_, ()>,
+    component: impl Fn(&BakedEnchantment) -> &[BakedConditional],
+    context: &mut LootContext<'_, E>,
     random: &mut R,
     scratch: &mut PredicateScratch,
     mut apply: impl FnMut(i32, &'e ValueEffect, &mut R),

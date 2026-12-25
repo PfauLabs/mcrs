@@ -141,6 +141,10 @@ pub(crate) struct BakedDamageTag {
 }
 
 impl BakedDamageSourcePredicate {
+    pub fn entity_predicates(&self) -> impl Iterator<Item = &BakedEntityPredicate> {
+        self.direct_entity.iter().chain(&self.source_entity)
+    }
+
     #[must_use]
     pub fn matches<W: LocationView + EntityView>(
         &self,

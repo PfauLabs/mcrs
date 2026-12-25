@@ -5,6 +5,7 @@ mod conditional;
 mod damage_protection;
 mod effect_inputs;
 mod enchanted_hit;
+mod hit_facts;
 mod item_damage;
 mod table;
 mod value;

@@ -68,6 +68,49 @@ const MAX_NESTED_MATCHES: u32 = 1 << 16;
 
 impl BakedEntityPredicate {
     #[must_use]
+    pub fn reads_only_type(&self) -> bool {
+        let Self {
+            entity_type: _,
+            location,
+            stepping_on,
+            movement_affected_by,
+            distance,
+            movement,
+            effects,
+            nbt,
+            flags,
+            living,
+            equipment,
+            periodic_tick,
+            vehicle,
+            passenger,
+            targeted_entity,
+            team,
+            slots,
+            entity_tags,
+            deferred,
+        } = self;
+        location.is_none()
+            && stepping_on.is_none()
+            && movement_affected_by.is_none()
+            && distance.is_none()
+            && movement.is_none()
+            && effects.is_none()
+            && nbt.is_none()
+            && flags.is_none()
+            && *living == LivingTest::Any
+            && equipment.is_empty()
+            && periodic_tick.is_none()
+            && vehicle.is_none()
+            && passenger.is_none()
+            && targeted_entity.is_none()
+            && team.is_none()
+            && slots.is_empty()
+            && entity_tags.is_none()
+            && *deferred == DeferredTest::Absent
+    }
+
+    #[must_use]
     pub fn matches<W: LocationView + EntityView>(
         &self,
         world: &W,
