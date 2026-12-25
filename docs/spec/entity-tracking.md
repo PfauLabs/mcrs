@@ -26,8 +26,8 @@ architecture can make. It does not prescribe the code.
   example a zombified piglin.
 - **Entity type**: an entry of the registry `minecraft:entity_type`.
 - **Type data**: the values that an entity type gives to each entity of the type (section 1).
-- **Network id**: the id of an entity on the wire. A player keeps the id of its session. Another
-  entity gets an even id (`replication.md`, section 7.2).
+- **Network id**: the integer that names an entity on the wire (TRK-ID-001). It names the entity
+  only inside its dimension. A player keeps one network id in all dimensions (TRK-ID-003).
 - **Tracker**: the state that the server keeps for one subject to send it to viewers. A subject
   has one tracker. All viewers of the subject share it.
 - **Tracker tick**: one run of the tracker of a subject. The tracker counts its ticks from 0. The
@@ -68,6 +68,7 @@ states its kind as `docs/spec/README.md` defines the kinds.
 |--------|---------|
 | `TRK-TYPE` | type data |
 | `TRK-LIFE` | the life cycle of a mob |
+| `TRK-ID` | the network ids |
 | `TRK-SUM` | the `summon` command |
 | `TRK-RNG` | the selection of the viewers |
 | `TRK-SPN` | the spawn bundle |
@@ -84,6 +85,7 @@ This document states:
 
 - a mob in the rows of the entity pass, its type data and its attributes;
 - the add of a mob by the `summon` command, and the add and the removal of a mob by another system;
+- the network ids of all entities, players included;
 - the `summon` command with the forms that section 3 lists;
 - the replication of each entity that is not a player: tracking range, spawn bundle, entity data
   of the base entries, of the zombified piglin and of the four farm animals of `mob-animals.md`,
@@ -251,7 +253,7 @@ pass of its dimension world. The row has:
   with the base of the type (PHY-STP-001), not a value of the category;
 - the living state with the default attributes of TRK-TYPE-003;
 - the UUID of PHY-CMP-013, which is also its order key;
-- a network id from the ids of the dimension world;
+- a network id from the ids of the dimension world (TRK-ID-001);
 - the yaw of `Living`, as raw f32 degrees.
 
 The cold state of the mob holds only its entity type. In G1 each entity data value of a mob is a
@@ -295,6 +297,96 @@ sends `remove_entities` in the same tick (DMG-DTH-003). No system of G1 makes a 
 **TRK-LIFE-005** (`source_suggested`, semantic, confidence: high). A mob row in a section that is
 not loaded does not tick, as PHY-ORD-002 and the pass state now. The row stays until a removal
 request names it.
+
+### 2.1 Network ids
+
+**TRK-ID-001** (`design`, semantic, confidence: high). A network id is a positive signed 32-bit
+integer. The value 0 names no entity. These conditions apply at each moment:
+
+- Two entities in one dimension have different network ids.
+- The network id of a player differs from the network id of each other entity in all dimensions.
+  The player takes its network id into each dimension (TRK-ID-003).
+- Two entities that are not players can have the same network id when they are in two dimensions.
+
+The network id of a player is odd. The network id of each other entity is even. The order in which
+a dimension gives its network ids is unspecified. A dimension can give the network id of a removed
+entity to a new entity. A viewer then receives the removal before the spawn bundle.
+
+The reason is that a client has the entities of one dimension at a time. TRK-DEV-008 and
+TRK-DEV-009 record the differences from the reference.
+
+**TRK-ID-002** (`source_suggested_black_box_confirmed` for the command `teleport`,
+`source_suggested` for a portal; semantic, confidence: medium). An entity that is not a player gets a
+new network id when it changes dimension. It keeps its UUID (`dimension-change.md`, DIM-CHG-009).
+A portal and the command `teleport` give the same result. The rule applies to each type, for
+example a mob, an item and a falling block. It also applies to a passenger that is not a player.
+The clients receive these packets:
+
+- Each viewer in the old dimension receives `remove_entities` with the old network id
+  (TRK-REM-001).
+- Each viewer in the new dimension receives the spawn bundle (TRK-SPN-001). Its `add_entity` has the
+  new network id and the same UUID.
+
+No packet connects the old network id with the new one. A player that follows the entity sees a new
+client entity with the same UUID. An entity that comes back to its first dimension does not get its
+first network id back. The new network id can be the same number as the old one only by chance
+(TRK-DEV-008).
+
+Experiment DIM-CHG-E1 of `dimension-change.md`, part 3, shows the new network id and the same UUID
+for a pig that the command moves. Experiment for a portal: put one probe client near an `end_portal`
+block in the Overworld and one in the End. Let a pig, an item and a falling block go into the
+portal. Compare the network id and the UUID of each `add_entity` in the two dimensions.
+
+**TRK-ID-003** (`source_suggested_black_box_confirmed` for a dimension change, `source_suggested`
+for a respawn; client agreement, confidence: medium). A player keeps the network id of its `login`
+packet until it disconnects. The network id stays the same after each of these events:
+
+- a dimension change (`dimension-change.md`, DIM-CHG-001), by a portal or by a command;
+- a respawn after a death, in the same dimension or in another one (`player-death.md`, PLD-RST-001);
+- a respawn after the end credits.
+
+The packet `respawn` has no network id. The client of the player gives the network id of its old
+local player to the new one. Thus a server that changes the network id breaks each later packet
+about that player.
+
+The clients receive these packets:
+
+- The client of the player receives `respawn`. Each later packet about the player has the network
+  id of `login`.
+- Each viewer that saw the player receives `remove_entities` with that network id
+  (DIM-CHG-006, PLD-NET-005).
+- Each viewer in the new dimension receives the spawn bundle with the same network id.
+- A viewer that sees a respawn in its own dimension receives the removal first, then the spawn
+  bundle (PLD-NET-005).
+
+Experiment DIM-CHG-E1, part 1, shows the network id after a dimension change. Experiment for a
+respawn: kill a probe client and let it respawn in the same dimension, then in another one. Compare
+the network id of its `login`, of its `entity_event` after `respawn`, and of the `add_entity` that a
+second client receives.
+
+**TRK-ID-004** (`source_suggested`, semantic, confidence: medium). A network id of an entity that is
+not a player must not act on an entity of another dimension. These rules give this result for a
+player that changes dimension:
+
+- After the first spawn bundle of the new dimension, the server must not send a packet that names an
+  entity of the old dimension. DIM-CHG-007 permits a late `remove_entities` before that bundle.
+- A packet can name a second entity, for example the causing entity of `damage_event` or the owner
+  in `add_entity`. When that entity is not a player and is in another dimension, the field must
+  have its value for "no entity".
+- A serverbound packet can name an entity of the old dimension, for example `attack` or
+  `interact`. The client sent such a packet before it read `respawn`. The packet must have no
+  effect on an entity of the new dimension that is not a player.
+
+The accept of a teleport separates the two dimensions (`teleport-confirmation.md`). The client
+sends the accept of a `player_position` that follows `respawn` only after it read `respawn`. Thus
+each serverbound network id before that accept belongs to the old dimension. The use of the accept is
+`design`. The same rule applies to a respawn in another dimension.
+
+A server that breaks this rule can hit or open the wrong entity. An `attack` on an item then
+disconnects the player (`player-attack.md`, ATK-PKT-004).
+
+Experiment: let a probe client attack a pig in the tick in which a command moves the client to the
+Nether. Send the `attack` before the accept. No entity in the Nether gets a hit.
 
 ## 3. The `summon` command
 
@@ -1078,6 +1170,43 @@ an entity that its own player controls.
 - **Visible to the client:** no. The two packets change independent state of the client, so the
   result on the client is the same.
 
+### TRK-DEV-008: Network ids of one dimension
+
+- **Rule:** TRK-ID-001, TRK-ID-002 and TRK-ID-004.
+- **Reference:** all entities of the server, players included, take the next number of one 32-bit
+  sequence. Thus two entities in two dimensions have different network ids until the sequence starts
+  again. After that, only the entities of one dimension are sure to have different network ids. An
+  entity that changes dimension gets a number that differs from its old one. A packet can name an
+  owner or a causing entity that is in another dimension.
+- **Reason:** a client has the entities of one dimension at a time. A network id that is unique in
+  one dimension is sufficient for it. The network id of a player stays unique in all dimensions, also
+  after the reference would start its sequence again.
+- **Visible to the client:** no, while the server obeys TRK-ID-004. The vanilla client finds
+  no entity for the network id of another dimension, so "no entity" gives the same result. A person who
+  compares the packets of two clients in two dimensions can see one network id for two entities.
+- **Bug reference:** `none`.
+- **Test:** a differential test compares network ids only inside one dimension. It pairs the entities
+  of two dimensions by their UUID.
+
+### TRK-DEV-009: Even network ids
+
+- **Rule:** TRK-ID-001.
+- **Reference:** the network ids of entities that are not players are even or odd, as the sequence
+  gives them.
+- **Reason:** the odd network ids are free for the players, so a player never meets its own network
+  id in another dimension.
+- **Visible to the client:** yes, in two cases:
+  - The passengers fill all seats of a boat, and one of them is an animal. The client turns the
+    animal by 90 degrees from the yaw of the boat for an even network id, and by 270 degrees for an
+    odd one. Thus each animal looks to the right side of the boat. In the reference, some animals look
+    to the left side.
+  - The merge group of an experience orb is its network id modulo 40 (`experience.md`, XP-SPN-002).
+    Only 20 of the 40 groups occur. Thus two orbs of one value have equal groups two times as often
+    (XP-MRG-001). The experience points do not change.
+- **Bug reference:** `none`.
+- **Test:** a differential test ignores the side of an animal in a full boat. XP-MRG-001 already
+  excludes the selection of the orbs that merge.
+
 ### Known vanilla quirks
 
 | Rule | Quirk |
@@ -1097,6 +1226,10 @@ an entity that its own player controls.
 - **U4**: the player codec writes the on-ground flag `true` in each move of a player subject. The
   accepted state of a player has the flag, but no rule
   states yet whether a change of the flag of a player forces `entity_position_sync`.
+- **U5**: the client gives the eight parts of an ender dragon the eight network ids after that of the
+  dragon. An `attack` on a part names such an id. No rule states yet how these ids stay different
+  from the odd ids of the players and the even ids of the other entities (TRK-ID-001). The type
+  tables have no ender dragon (TRK-DEV-005).
 
 ## 13. Experiments
 
