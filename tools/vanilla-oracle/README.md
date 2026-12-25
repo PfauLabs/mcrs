@@ -177,6 +177,20 @@ The scenes of `tools/scenes-still-entities/` use these steps. They are the exper
 form of the output, with one entry, packet or entity in each line. The frames are cut and have 64 colours. The fixture
 `client_frames` does not run these scenes.
 
+These scene steps change what the client draws, and write the tint colour of each face that the
+client puts in the mesh of a section:
+
+- `{"options": {"biomeBlendRadius": "7"}}` changes options in the options file and loads the file. The keys and the values are those of the file.
+- `{"resource_packs": ["red_grass"]}` copies the packs from the directory `packs` of the scene directory, selects exactly these packs and reloads the resources. An empty list removes them.
+- `{"press_debug_key": "key.debug.reloadChunk"}` presses the key binding while the key `key.debug.modifier` is down.
+- `{"send_chunk": [1, 1], "biome": "minecraft:plains"}` puts one biome in each block of a chunk and sends the whole chunk to the client. `{"forget_chunk": [1, 1]}` makes the client remove a chunk.
+- `{"observe_tints": "<name>", "blocks": [[x, y, z], [x0, y0, z0, x1, y1, z1]]}` waits for the meshes and adds an observation to `<scene>.tints.json`. `radius` is the value of the option. `view_overlay` is the colour of the image over the view of a camera in water. `compiled_again` tells if the client made each mesh again after the last observation. A block row has the position, the block state and the faces. A face entry has the source (`block`, `fluid` or `fluid_overlay`, a fluid face with the overlay texture), the tint index, the directions of the faces, and the colour as `AARRGGBB`.
+- `{"observe_first_images": "<name>"}` adds the number of sections that the client drew, and how many of them the client drew for the first time without the eight chunks around them.
+
+The scenes of `tools/scenes-biome-tint/` use these steps. They are the experiments of
+`docs/spec/biome-tint.md`. The directory `docs/spec/fixtures/biome-tint/` holds their `tints.json`
+files. The fixture `client_frames` does not run these scenes.
+
 The game window is created hidden and stays hidden: a mixin cancels the call that shows it, and the frames render to an offscreen target. The fixture `client_frames` copies the output to
 `crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames/`.
 

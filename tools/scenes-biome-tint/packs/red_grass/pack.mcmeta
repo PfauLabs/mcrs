@@ -1,0 +1,7 @@
+{
+ "pack": {
+  "description": "The grass colormap with one colour",
+  "min_format": 100,
+  "max_format": 9999
+ }
+}
