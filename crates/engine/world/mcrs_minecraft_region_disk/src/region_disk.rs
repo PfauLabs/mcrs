@@ -438,23 +438,20 @@ impl RegionDisk {
         if damage.0.is_empty() {
             return Ok(damage);
         }
-        let copied = match (self.copies.get(&at), self.quarantine.as_deref()) {
-            (Some(QuarantineCopy::Made), _) => return Ok(damage),
-            (
-                Some(&QuarantineCopy::Failed {
-                    at: failed_at,
-                    cause,
-                }),
-                _,
-            ) if failed_at.elapsed() < COPY_RETRY => {
+        let Some(root) = self.quarantine.as_deref() else {
+            return Err(RegionDiskError::NoQuarantine { region: at, damage });
+        };
+        match self.copies.get(&at) {
+            Some(QuarantineCopy::Made) => return Ok(damage),
+            Some(&QuarantineCopy::Failed {
+                at: failed_at,
+                cause,
+            }) if failed_at.elapsed() < COPY_RETRY => {
                 return Err(RegionDiskError::CopyPaused { region: at, cause });
             }
-            (_, Some(root)) => {
-                quarantine::quarantine_region(root, region, &damage).map_err(CopyFailure::from)
-            }
-            (_, None) => Err(CopyFailure::NoDirectory),
-        };
-        match copied {
+            _ => {}
+        }
+        match quarantine::quarantine_region(root, region, &damage).map_err(CopyFailure::from) {
             Ok(copy) => {
                 tracing::error!(
                     region = ?at,

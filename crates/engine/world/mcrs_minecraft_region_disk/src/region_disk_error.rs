@@ -32,6 +32,15 @@ pub enum RegionDiskError {
     #[error("a full column lacks one of its four heightmaps")]
     MissingHeightmaps,
     #[error(
+        "region {},{} is damaged ({damage}) and the disk has no quarantine directory for a copy",
+        region.x,
+        region.z
+    )]
+    NoQuarantine {
+        region: RegionPos,
+        damage: RegionDamage,
+    },
+    #[error(
         "region {},{} is damaged ({damage}) and its copy to quarantine failed: {cause}",
         region.x,
         region.z
