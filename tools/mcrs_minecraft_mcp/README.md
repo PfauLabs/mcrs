@@ -115,6 +115,8 @@ plugin only for `--control`.
   The server can still answer later, and the answer is then in the log or in the next reply.
 - `stop` sends `SIGTERM`, on Windows `CTRL_BREAK`, and ends the process after 60 s.
   A process that does not take the signal ends at once, and the reply gives the cause.
+  A child gets the signal once: a second signal ends the server before it saves the world. A second
+  `stop`, and the watchdog after it, only wait for the end.
   `id=all` stops the handles at the same time. A handle that still runs makes the call an error.
   `stop` removes `handle.json` after the process ends.
 - `client_start` starts the client off screen by default: it sets `MCRS_OFFSCREEN=1280x720`,
