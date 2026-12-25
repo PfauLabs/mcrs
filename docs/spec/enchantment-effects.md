@@ -81,8 +81,8 @@ REG-FLD-351 states the value of each key. This table states which kind of rule a
 | Value | Effect components | Rules |
 |-------|-------------------|-------|
 | a list of conditional effects with a value effect | `damage_protection`, `damage`, `smash_damage_per_fallen_block`, `knockback`, `armor_effectiveness`, `item_damage`, `equipment_drops`, `ammo_use`, `projectile_piercing`, `projectile_spread`, `projectile_count`, `trident_return_acceleration`, `fishing_time_reduction`, `fishing_luck_bonus`, `block_experience`, `mob_experience`, `repair_with_xp` | ENCH-VAL-001 to ENCH-VAL-005, ENCH-CND-001 |
-| one value effect without conditions | `crossbow_charge_time`, `trident_spin_attack_strength` | ENCH-VAL-001, ENCH-VAL-002 |
-| a list of conditional effects with an action | `damage_immunity`, `post_attack`, `post_piercing_attack`, `hit_block`, `location_changed`, `tick`, `projectile_spawned` | ENCH-CND-001 |
+| one value effect without conditions | `crossbow_charge_time`, `trident_spin_attack_strength` | ENCH-VAL-001 to ENCH-VAL-003, ENCH-VAL-005 |
+| a list of conditional effects with an action | `damage_immunity`, `post_attack`, `post_piercing_attack`, `hit_block`, `location_changed`, `tick`, `projectile_spawned` | ENCH-VAL-003 to ENCH-VAL-005, ENCH-CND-001 |
 | a list of attribute effects without conditions | `attributes` | section 5.3 |
 | a marker, the value `{}` | `prevent_equipment_drop`, `prevent_armor_change` | section 5.4 |
 | a list of sounds without conditions | `crossbow_charging_sounds`, `trident_sound` | section 7 |
@@ -157,22 +157,40 @@ LOOT-RND-006.
 Experiment: ENCH-E2.
 
 **ENCH-VAL-003** (`source_suggested`, semantic, confidence medium). An item family reads one stack.
-The item families are `item_damage`, `block_experience`, `ammo_use`, `projectile_piercing`,
-`repair_with_xp`, `damage`, `smash_damage_per_fallen_block`, `knockback`, `armor_effectiveness`,
-`projectile_count`, `projectile_spread`, `trident_return_acceleration`, `fishing_time_reduction` and
-`fishing_luck_bonus`. The value comes from these steps:
+The item families are:
 
-1. Set `v` to the input as an f32 value.
+- with a value effect: `item_damage`, `block_experience`, `ammo_use`, `projectile_piercing`,
+  `repair_with_xp`, `damage`, `smash_damage_per_fallen_block`, `knockback`, `armor_effectiveness`,
+  `projectile_count`, `projectile_spread`, `trident_return_acceleration`, `fishing_time_reduction`,
+  `fishing_luck_bonus`, `crossbow_charge_time` and `trident_spin_attack_strength`;
+- with an action: `hit_block`, `projectile_spawned`, `post_piercing_attack`, and `post_attack` on the
+  attacker.
+
+The evaluation takes these steps:
+
+1. For a value effect, set `v` to the input as an f32 value.
 2. Take each enchantment of the stack that has the effect component.
 3. For each enchantment, take each conditional effect in the order of the list.
 4. Test the `requirements` of that conditional effect (ENCH-CND-001).
-5. When they pass, set `v` to the result of its value effect at the level of the enchantment.
+5. When they pass, apply the action, or set `v` to the result of the value effect at the level of the
+   enchantment.
 
 One `v` goes through all the enchantments. Thus the result of one enchantment is the input of the
-next one, and no step adds separate bonuses. The field `slots` has no effect on an item family. The
-rule of the point of play states how `v` becomes an integer. The empty stack keeps the input.
+next one, and no step adds separate bonuses. The rule of the point of play states how `v` becomes an
+integer. The empty stack keeps the input. `crossbow_charge_time` and `trident_spin_attack_strength`
+hold one value effect without `requirements`, which always applies.
 
-Experiment: ENCH-E1 and ENCH-E3.
+The field `slots` has no effect on these steps, except in these cases:
+
+- `post_piercing_attack` applies only when the enchantment matches the slot `mainhand`
+  (ENCH-SLT-002).
+- `post_attack` on the attacker reads the stack of the weapon. When the attacker is a living entity,
+  the enchantment must match the slot `mainhand`.
+- When the attacker is absent or is not a living entity, only a thrown trident evaluates `post_attack`
+  on the attacker. Then `slots` has no effect. An example is a trident that hits after its thrower
+  left the game.
+
+Experiment: ENCH-E1, ENCH-E3 and ENCH-E5.
 
 **ENCH-VAL-004** (`source_suggested`, semantic, confidence medium). An equipment family reads all the
 stacks that an entity wears or holds. The equipment families are `damage_protection`,
@@ -185,16 +203,22 @@ stacks that an entity wears or holds. The equipment families are `damage_protect
 3. For each such enchantment, take each conditional effect in the order of the list. Test its
    `requirements`, and apply its effect when they pass.
 
-The entity is the victim of the damage, except in these cases. `mob_experience` reads the equipment of
-the killer. `equipment_drops` reads the equipment of the victim, and then the equipment of the
-attacker. `tick`, `location_changed` and `attributes` read the equipment of the entity itself.
-`attributes` has its own rules (section 5.3).
+The entity is the victim of the damage, except in these cases. `mob_experience` and `equipment_drops`
+read the equipment of the killer. `tick`, `location_changed` and `attributes` read the equipment of
+the entity itself. `attributes` has its own rules (section 5.3).
+
+For `equipment_drops`, the killer is the causing entity of the damage source. These statements apply:
+
+- The steps occur two times on the equipment of the killer. The first time takes only the effects with
+  `enchanted` `victim`. The second time takes only the effects with `enchanted` `attacker`.
+- The equipment of the victim has no effect.
+- The parameter `this_entity` is the killer.
+- When the killer is absent or is not a living entity, no effect applies.
+
+The evaluation of `damage_immunity` stops at the first conditional effect whose `requirements` pass.
 
 For a value effect, one `v` goes through all the slots. Thus equal enchantments on two stacks both count. For example,
 `multiply` on the boots applies before `set` on the helmet.
-
-`post_piercing_attack`, and `post_attack` on the attacker, read only the stack of the weapon. The
-enchantment must match the slot `mainhand`.
 
 Experiment: ENCH-E5.
 
@@ -259,7 +283,7 @@ component (REG-FLD-351). The table states the value of each parameter:
 |---------|-----------|-------|
 | each | `enchantment_level` | the level of the enchantment |
 | `enchanted_item` | `tool` | the enchanted stack for `item_damage`, `block_experience` and `repair_with_xp`; the stack of the ammunition for `ammo_use` and `projectile_piercing` |
-| `enchanted_damage` | `this_entity` | the entity that takes the damage |
+| `enchanted_damage` | `this_entity` | the entity that takes the damage; for `equipment_drops`, the killer (ENCH-VAL-004) |
 | `enchanted_damage` | `origin` | the position of that entity |
 | `enchanted_damage` | `damage_source` | the damage source |
 | `enchanted_damage` | `attacking_entity`, `direct_attacking_entity` | the causing entity and the direct entity of the damage source; each is absent when the damage source has none |
@@ -460,7 +484,7 @@ broken chest drops it.
 Experiment: ENCH-E7.
 
 **ENCH-MRK-003** (`source_suggested`, semantic, confidence medium). A stack with
-`prevent_armor_change` stays in its slot. In the vanilla data pack, only `binding_curse` has this
+`prevent_armor_change` stays in its slot, except in the last case of the table. In the vanilla data pack, only `binding_curse` has this
 marker. It applies in these cases:
 
 | Case | Result |
@@ -469,7 +493,7 @@ marker. It applies in these cases:
 | a player uses an equippable item, and its slot holds the stack | the two stacks do not change places, unless the player is in creative mode |
 | a player uses shears on a mob that wears the stack | the shears do not remove the stack, unless the player is in creative mode |
 | a mob finds a better armor item on the ground | the mob keeps the stack. A piglin does this for each slot. |
-| a zombie villager becomes a villager | the villager keeps the stack in the slot, and the stack does not drop |
+| a zombie villager becomes a villager | the stack does not drop, and the villager does not wear it. The stack is in the inventory of the villager, the field `Inventory` of its save data. |
 
 The marker has no effect on the death of the holder, on `/item`, on `/clear` and on the break of the
 stack.
@@ -540,7 +564,7 @@ otherwise. `/give` or `/item` puts the enchantment on a stack.
 | ENCH-E2 | Add `example:bin` with `item_damage`: `add` 999, then `remove_binomial` with `chance` 0.5. Break 200 `stone` blocks, each with a new netherite pickaxe. Read the component `minecraft:damage` after each break. Expected: a mean of 500 and a standard deviation near 15.8. Repeat with `add` 99. Expected: a mean of 50 and a standard deviation near 5. | ENCH-VAL-002, ENCH-RND-001, ENCH-RND-002 |
 | ENCH-E3 | Break 1000 `stone` blocks in survival mode with a netherite pickaxe with Unbreaking 3. Expected: a damage value near 250. Repeat with Unbreaking 10. Expected: near 91. Wear a netherite helmet with Unbreaking 3, and take mob attacks for 1000 points of armor damage. Expected: near 700. Add `example:dmg` with `slots` `["head"]` and `item_damage`. Break one block with a pickaxe with the damage value 10, for each of these effects: `set` 5, `set` 0, `set` -3, `add` 0.9. Expected: 15, 10, 7, 11. Repeat in creative mode. Expected: 10 each time. | ENCH-LVL-001, ENCH-VAL-003, ENCH-DMG-001, ENCH-DMG-002, ENCH-DMG-003, ENCH-RND-001 |
 | ENCH-E4 | Add `example:cnd` with `block_experience`: `set` 8, then `set` 4 with the `requirements` `random_chance`. Its `chance` is `enchantment_level` with a `linear` amount, `base` 0 and `per_level_above_first` 1. Break `iron_ore` 50 times at each level. Expected: 8 at level 1, and 4 at level 2. Replace the `requirements` by `match_tool` for `minecraft:iron_pickaxe`. Expected: 4 with an iron pickaxe, and 8 with a diamond pickaxe. Put this effect before the `set` 8. Expected: 8 for both. | ENCH-CMP-001, ENCH-CND-001, ENCH-CND-002, ENCH-RND-002 |
-| ENCH-E5 | Add `example:set` with `mob_experience` `set` 10, and `example:mul` with `mob_experience` `multiply` 3. Wear boots with `example:mul` and a helmet with `example:set`. Kill an adult pig. Sum the orb values. Expected: 10. Exchange the enchantments of the two items. Expected: 30. | ENCH-VAL-004 |
+| ENCH-E5 | Add `example:set` with `mob_experience` `set` 10, and `example:mul` with `mob_experience` `multiply` 3. Wear boots with `example:mul` and a helmet with `example:set`. Kill an adult pig. Sum the orb values. Expected: 10. Exchange the enchantments of the two items. Expected: 30. Add `example:drop` with `equipment_drops`: `enchanted` `victim` and `set` 1. Give a zombie an iron helmet with the drop chance 0.0001. Wear boots with `example:drop`, and kill the zombie. Expected: the helmet drops. Repeat with `example:drop` on the helmet of the zombie, and not on the boots. Expected: no helmet. Add `example:hit` with `slots` `["head"]` and `hit_block`: `change_item_damage` with `amount` 1. Start to break `stone` with a pickaxe that has it. Expected: the damage value increases by 1. Replace `hit_block` by `post_attack` with `enchanted` `attacker` and `affected` `victim`. Hit a cow with a stick that has it, `max_damage` 100 and `damage` 0. Expected: the damage value stays 0. Summon a `trident` without an owner above a cow. Put the same enchantment on the stack in its field `item`. Expected: the damage value of that stack is 1 after the hit. | ENCH-VAL-003, ENCH-VAL-004 |
 | ENCH-E6 | Add one enchantment for each slot group. Its `attributes` adds 2 to `minecraft:max_health` with the id `example:hp`. Put a stack with it in each slot of a zombie, of a wolf and of a horse with `/item`. Use an item that the slot accepts. Read `example:hp/<slot>` with `/attribute` after one tick. Expected: a value only for the slots of ENCH-SLT-001. Change the level. Remove the stack. Set its damage value to the maximum damage. Break it with damage. Expected: the modifier changes, leaves, is absent and leaves. Hold a pickaxe with Efficiency 5. Expected: 26 for `minecraft:enchantment.efficiency/mainhand`. Hold an enchanted book with Efficiency 5. Expected: no modifier. Add a second element with the same id and the amount 4. Expected: 4. | ENCH-LVL-001, ENCH-SLT-001, ENCH-SLT-002, ENCH-ATT-001, ENCH-ATT-002, ENCH-ATT-003, ENCH-ATT-004 |
 | ENCH-E7 | Put `vanishing_curse` on a stack for each case of ENCH-MRK-002, and set the drop chance of the mob to 2. Kill each holder. Expected: no item entity for the stack. Put `binding_curse` on a stack for each case of ENCH-MRK-003. Do the action in survival mode, and then in creative mode. Expected: the results of the table. Repeat with the enchantment in `minecraft:stored_enchantments`. Expected: no effect. | ENCH-MRK-001, ENCH-MRK-002, ENCH-MRK-003 |
 
@@ -552,7 +576,7 @@ otherwise. `/give` or `/item` puts the enchantment on a stack.
 - **Reference**: a condition that reads a parameter out of the key set loads without a message. In
   play, it always gives the same result, which is a failure for most condition types. A number
   provider that reads such a parameter refuses the load, except in the field `chance` of
-  `random_chance`. There it loads. An empty list `inputs` gives a warning.
+  `random_chance`. There it loads. An empty list `inputs` loads without a message.
 - **Reason**: the reference checks one part of `requirements` and ignores another part. The author of a
   data pack expects one result for one kind of error.
 - **Visible to the client**: no. The author of the data pack sees a load fault.
@@ -573,4 +597,6 @@ otherwise. `/give` or `/item` puts the enchantment on a stack.
 
 ## 10. Unresolved
 
-None.
+- ENCH-VAL-004, `equipment_drops`: an effect with `enchanted` `victim` reads the equipment of the
+  killer, and `this_entity` is the killer. The names of the data suggest the victim for both. The owner
+  must decide between a quirk and a deviation.
