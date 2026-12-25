@@ -688,7 +688,10 @@ fn trk_id_004_a_hit_on_a_player_before_the_accept_of_a_dimension_change_sweeps_n
 
         let _ = arena.attack(bob, bob_id);
 
-        assert!(arena.health(bob) < before.0, "{case}: the hit on the player");
+        assert!(
+            arena.health(bob) < before.0,
+            "{case}: the hit on the player"
+        );
         assert_eq!(arena.health(pig) < before.1, accepted, "{case}: the sweep");
     }
 }

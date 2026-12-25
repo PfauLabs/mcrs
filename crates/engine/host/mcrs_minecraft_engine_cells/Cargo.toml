@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_cells"
-description = "The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the entity id ranges, the roster, join placement, the chunk write settings and the autosave cadence"
+description = "The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the chunk write settings and the autosave cadence"
 version.workspace = true
 edition.workspace = true
 
