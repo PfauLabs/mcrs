@@ -12,6 +12,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::ColumnChange;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuilders;
@@ -29,11 +30,12 @@ use crate::begin_ticks::begin_ticks;
 use crate::decide_falls::decide_falls;
 use crate::fall_request::FallRequest;
 use crate::fall_request::propose_falls;
+use crate::falling_block_rules::FallingBlockBakeError;
 use crate::falling_block_rules::FallingBlockRules;
 use crate::falling_block_rules::bake_rules;
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct FallingBlockPlugin;
+#[derive(Clone, Copy)]
+pub(crate) struct FallingBlockDimensionPlugin;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FallingBlockSet {
@@ -41,51 +43,52 @@ pub enum FallingBlockSet {
     LandingReview,
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct FallingBlockRulesPlugin {
+#[derive(Debug, Default)]
+pub struct FallingBlockPlugin {
     pub settings: Settings,
     pub concrete_pairs: Vec<PackConcretePairs>,
 }
 
-impl Plugin for FallingBlockRulesPlugin {
+impl Plugin for FallingBlockPlugin {
     fn build(&self, app: &mut App) {
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .share::<Baked<FallingBlockRules>>();
+        app.add_dimension_plugin(FallingBlockDimensionPlugin);
     }
 
     fn finish(&self, app: &mut App) {
-        if let Err(missing) = self.bake_tables(app.world_mut()) {
-            tracing::error!(
-                "the falling block rules cannot be baked because {missing} is missing; add \
-                 FallingBlockRulesPlugin after the plugin that loads the registries"
-            );
+        if let Err(error) = self.bake_tables(app.world_mut()) {
+            tracing::error!("the falling block rules cannot be baked: {error}");
             app.world_mut().write_message(AppExit::error());
         }
     }
 }
 
-impl FallingBlockRulesPlugin {
-    fn bake_tables(&self, world: &mut World) -> Result<(), &'static str> {
-        let blocks = world.get_resource::<Blocks>().ok_or("Blocks")?;
-        let items = world.get_resource::<Items>().ok_or("Items")?;
+impl FallingBlockPlugin {
+    fn bake_tables(&self, world: &mut World) -> Result<(), FallingBlockBakeError> {
+        let blocks = world
+            .get_resource::<Blocks>()
+            .ok_or(FallingBlockBakeError::Missing("Blocks"))?;
+        let items = world
+            .get_resource::<Items>()
+            .ok_or(FallingBlockBakeError::Missing("Items"))?;
         let registries = world
             .get_resource::<CurrentRegistries>()
-            .ok_or("CurrentRegistries")?;
-        if let Some(rules) = bake_rules(
+            .ok_or(FallingBlockBakeError::Missing("CurrentRegistries"))?;
+        let rules = bake_rules(
             self.settings,
             &self.concrete_pairs,
             blocks,
             items,
             registries,
-        ) {
-            world.insert_resource(Baked::new(rules));
-        }
+        )?;
+        world.insert_resource(Baked::new(rules));
         Ok(())
     }
 }
 
-impl Plugin for FallingBlockPlugin {
+impl Plugin for FallingBlockDimensionPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<FallRequest>()
             .add_message::<BlockSetRequest>()

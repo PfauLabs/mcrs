@@ -88,7 +88,8 @@ pub fn insert_registries(app: &mut App) {
         loot_registries().clone(),
         blocks.clone(),
         items.clone(),
-    );
+    )
+    .unwrap();
     app.insert_resource(test_item_table());
 }
 

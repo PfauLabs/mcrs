@@ -95,7 +95,8 @@ fn install(world: &mut World) -> Result<(), String> {
         registries,
         mcrs_minecraft_block::definition::Blocks(definitions),
         mcrs_minecraft_item::Items(std::sync::Arc::new(items)),
-    );
+    )
+    .map_err(|error| error.to_string())?;
     world.insert_resource(item_table);
     Ok(())
 }

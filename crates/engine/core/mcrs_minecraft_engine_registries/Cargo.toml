@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_registries"
-description = "The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and copies them to each dimension world"
+description = "The RegistryLoadPlugin: loads the registries and items from the pack files, bakes the collision tables, walks the app to playing, and copies all of them to each dimension world"
 version.workspace = true
 edition.workspace = true
 
@@ -15,6 +15,8 @@ workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }

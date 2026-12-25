@@ -4,9 +4,9 @@ use bevy_app::{App, Plugin, SubApp};
 use bevy_ecs::prelude::World;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_falling_block::{ConcretePairsFile, PackConcretePairs};
-use mcrs_minecraft_vanilla_falling_block::{FallingBlockPlugin, FallingBlockRulesPlugin};
+use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
 
-use crate::entity_motion::{add_entity_motion, add_physics_tables};
+use crate::entity_motion::add_entity_motion;
 
 const MCRS_CONCRETE_PAIRS: &str = include_str!(
     "../../../../../assets/mcrs/datapacks/mcrs/mcrs/falling_block/concrete_pairs.json"
@@ -33,16 +33,14 @@ impl Plugin for VanillaFallingBlockPlugin {
     fn build(&self, app: &mut App) {
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
-            .add(build_dimension_falling_blocks);
-        add_physics_tables(app);
-        app.add_plugins(FallingBlockRulesPlugin {
+            .add(build_dimension_motion);
+        app.add_plugins(FallingBlockPlugin {
             concrete_pairs: CONCRETE_PAIRS.clone(),
             ..Default::default()
         });
     }
 }
 
-fn build_dimension_falling_blocks(_: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
+fn build_dimension_motion(_: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
     add_entity_motion(sub_app);
-    sub_app.add_plugins(FallingBlockPlugin);
 }

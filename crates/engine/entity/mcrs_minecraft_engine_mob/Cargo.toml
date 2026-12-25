@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob"
-description = "The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the spawn request and the physics tables"
+description = "The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes and the spawn request"
 version.workspace = true
 edition.workspace = true
 
@@ -14,17 +14,9 @@ workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_collision_query.workspace = true
-mcrs_minecraft_collision_table.workspace = true
-mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
-mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_swing.workspace = true
 rustc-hash.workspace = true
-tracing.workspace = true

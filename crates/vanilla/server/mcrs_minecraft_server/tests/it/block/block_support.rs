@@ -62,7 +62,7 @@ impl World {
         let mut app = host_app::make_host_app();
         if let Some(blocks) = blocks {
             let items = test_corpus().1.clone();
-            install_registries(app.world_mut(), loot_registries().clone(), blocks, items);
+            install_registries(app.world_mut(), loot_registries().clone(), blocks, items).unwrap();
         }
         app.insert_resource(test_item_table());
         app.add_plugins((

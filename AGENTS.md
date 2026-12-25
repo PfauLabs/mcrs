@@ -173,8 +173,9 @@ materialization one owner. See the skill `bevy-ecs`.
 - A check that can refuse the start of the server runs in `Plugin::finish`. A system of
   `PreStartup` already opens the world.
 - The server installs its registries once. Bake a table that all dimensions share in
-  `Plugin::finish`, never in a system. Insert the resource that selects a behaviour only after its
-  bake succeeds. The client bakes in a system, because the registries of a server arrive later.
+  `Plugin::finish`, never in a system. A selection and a finished bake are two facts: record
+  the selection in `build`, and test the baked table for the result. A table that depends only on
+  the registries is baked where they are installed. The client bakes in a system, because the registries of a server arrive later.
 - Do not chain `.run_if` with `resource_exists_and_changed`: each condition runs, so the change is
   lost while another condition is false. Join the conditions with `.and_then`, the changed one last.
 - A plugin registers only the messages that it reads. A writer does not register

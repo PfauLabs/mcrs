@@ -555,16 +555,22 @@ tables.
 
 These details follow:
 
-- `BlockTablesPlugin`, `PhysicsTablesPlugin` and `FallingBlockRulesPlugin` bake in their own
-  `finish`. Thus each comes after the plugin that loads the registries.
-- A missing resource of the registries is an error, and it stops the app.
+- The collision tables depend only on the registries. `install_registries` bakes them, and
+  `copy_registries` gives them to each dimension. No plugin selects them, so a host cannot omit
+  them.
+- `BlockTablesPlugin` and `FallingBlockPlugin` bake in their own `finish`. Thus each comes after
+  the plugin that loads the registries.
+- A bake that fails stops the app. The causes are a missing resource, a registry without tags and
+  a concrete pair that does not load.
 - A baked table is a `Baked<T>`, an `Arc` without a version. It replaces `Versioned<T>`.
-- A dimension receives the tables through `DimensionBuilders::share` when it is built. It also
-  receives a copy of the registry resources. `DimInput` has no field for the registries.
+- A dimension receives the other tables through `DimensionBuilders::share` when it is built. It
+  also receives a copy of the registry resources. `DimInput` has no field for the registries.
 - The random tick table is its own `Baked<RandomTickTable>`.
-- `BlockSimulationPlugin` and `FallingBlockPlugin` are the dimension halves. They bake nothing.
+- `BlockSimulationPlugin` is the dimension half of the block rules. It bakes nothing.
+- `FallingBlockPlugin` is a host plugin and owns both halves. Its dimension half is private.
 - `BlockTablesPlugin` is the only way to select the block rules. It inserts the closed
-  `DimensionBlockRules` after a successful bake.
+  `DimensionBlockRules` in `build`. That resource states the selection, and the baked tables state
+  the result of the bake.
 - `DimCellsPlugin` takes the inert rules in `cleanup` when no plugin selected rules.
 - The host refuses to open a dimension without baked block tables (`DimSpawnError::NoBlockRules`).
 - The tables do not change after `finish`.

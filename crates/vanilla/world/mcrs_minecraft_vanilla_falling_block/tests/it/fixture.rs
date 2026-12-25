@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_block::BlockTablesPlugin;
 use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
+    CellEntityIds, Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdRange,
 };
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -48,7 +48,6 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_regist
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
-use mcrs_minecraft_vanilla_falling_block::FallingBlockRulesPlugin;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::SectionBlocksMut;
@@ -130,8 +129,7 @@ pub fn app(settings: Settings) -> App {
         ItemEntityPlugin,
         BlockTablesPlugin::INERT,
         BlockSimulationPlugin::<InertBlocks, InertBlocks>::default(),
-        FallingBlockPlugin,
-        FallingBlockRulesPlugin {
+        FallingBlockPlugin {
             settings,
             concrete_pairs: vec![PackConcretePairs {
                 pack: "mcrs".to_owned(),
@@ -140,6 +138,10 @@ pub fn app(settings: Settings) -> App {
         },
     ))
     .add_systems(FixedUpdate, advance_clock.in_set(TickSet::DomainInput));
+    app.world_mut()
+        .remove_resource::<DimensionPlugins>()
+        .unwrap()
+        .build(&"minecraft:overworld".parse().unwrap(), app.main_mut());
     app.finish();
     app.cleanup();
     let stone = state("stone");

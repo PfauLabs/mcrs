@@ -6564,6 +6564,7 @@ dependencies = [
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_profile_key",
  "mcrs_minecraft_random",
+ "mcrs_minecraft_random_tick",
  "mcrs_minecraft_region_disk",
  "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
@@ -7185,20 +7186,12 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "glam",
- "mcrs_minecraft_block",
- "mcrs_minecraft_block_key",
- "mcrs_minecraft_collision_query",
- "mcrs_minecraft_collision_table",
- "mcrs_minecraft_core",
  "mcrs_minecraft_engine_tick",
- "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_protocol_field",
- "mcrs_minecraft_registries",
  "mcrs_minecraft_swing",
  "rustc-hash 2.1.1",
- "tracing",
 ]
 
 [[package]]
@@ -7611,6 +7604,8 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_jar",
+ "mcrs_minecraft_collision_query",
+ "mcrs_minecraft_collision_table",
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
@@ -12642,6 +12637,7 @@ dependencies = [
  "mcrs_minecraft_volume",
  "mcrs_voxel",
  "serde_json",
+ "thiserror 2.0.18",
  "tracing",
 ]
 

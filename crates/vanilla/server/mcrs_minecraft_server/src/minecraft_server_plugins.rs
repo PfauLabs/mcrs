@@ -130,7 +130,6 @@ impl Plugin for VanillaEntityPhysicsPlugin {
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(crate::entity_motion::build_dimension_mobs);
-        crate::entity_motion::add_physics_tables(app);
     }
 }
 

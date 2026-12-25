@@ -167,7 +167,7 @@ To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is 
 
 ## Falling blocks: a request and two review sets
 
-`VanillaFallingBlockPlugin` adds `FallingBlockPlugin` from `mcrs_minecraft_vanilla_falling_block` to every dimension world. It also adds `FallingBlockRulesPlugin` to the app, which bakes the falling block rules once for all dimension worlds. A fall starts with the public message `FallRequest`, which names a block position and its state. The plugin turns each request into an entity with `PendingFall`, and a block that several requests name gives one falling block. Next it takes the block out of the world and makes the entity a falling block. When the falling block lands, it gets `Landed` before the plugin places the block.[^pr798]
+`VanillaFallingBlockPlugin` adds `FallingBlockPlugin` from `mcrs_minecraft_vanilla_falling_block` to the app. That plugin bakes the falling block rules once and adds the falling block systems to every dimension world. If the rules cannot be baked, for example because a concrete pair names an unknown block, the server logs an error and stops. A fall starts with the public message `FallRequest`, which names a block position and its state. The plugin turns each request into an entity with `PendingFall`, and a block that several requests name gives one falling block. Next it takes the block out of the world and makes the entity a falling block. When the falling block lands, it gets `Landed` before the plugin places the block.[^pr798]
 
 Two public sets of the `FixedUpdate` schedule sit between these steps. A system in a set changes or cancels a start or a landing:
 
@@ -180,25 +180,23 @@ A test of the plugin cancels both:
 
 <Example file="crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Cancel a start and a landing" />
 
-The maximum age is a setting of `FallingBlockRulesPlugin`. Its field `settings` takes `Settings` from `mcrs_minecraft_falling_block`, and `Settings::new(max_age)` takes the age in ticks. A falling block older than that stops and can drop its block as an item. The default is 600 ticks, and `None` turns the limit off. `FallingBlockPlugin` has no field.
+The maximum age is a setting of `FallingBlockPlugin`. Its field `settings` takes `Settings` from `mcrs_minecraft_falling_block`, and `Settings::new(max_age)` takes the age in ticks. A falling block older than that stops and can drop its block as an item. The default is 600 ticks, and `None` turns the limit off.
 
-The server's `VanillaFallingBlockPlugin` has no field and uses the default. For another age, disable it and add the two plugins yourself:
+The server's `VanillaFallingBlockPlugin` has no field and uses the default. For another age, disable it and add `FallingBlockPlugin` yourself:
 
 ```rust
 use std::num::NonZeroU32;
 
 use bevy_app::PluginGroup;
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_falling_block::Settings;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaFallingBlockPlugin};
-use mcrs_minecraft_vanilla_falling_block::{FallingBlockPlugin, FallingBlockRulesPlugin};
+use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
 
 app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaFallingBlockPlugin>())
-    .add_plugins(FallingBlockRulesPlugin {
+    .add_plugins(FallingBlockPlugin {
         settings: Settings::new(NonZeroU32::new(1200)),
         concrete_pairs,
-    })
-    .add_dimension_plugin(FallingBlockPlugin);
+    });
 ```
 
 `concrete_pairs` is a `Vec<PackConcretePairs>`, which names the concrete that each concrete powder turns into. The list of the server is private, so you pass your own. The entity motion comes from `VanillaEntityPhysicsPlugin`, which stays in the group.

@@ -25,6 +25,7 @@ mcrs_engine_store.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_key.workspace = true

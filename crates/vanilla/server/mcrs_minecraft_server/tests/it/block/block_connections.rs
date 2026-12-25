@@ -165,7 +165,7 @@ fn con_data_002_a_block_tag_of_a_pack_present_at_start_changes_the_fence_connect
     ] {
         let mut app = placing_app_with(test_item_table());
         let (blocks, items) = standalone_corpus();
-        install_registries(app.world_mut(), registries, blocks.clone(), items.clone());
+        install_registries(app.world_mut(), registries, blocks.clone(), items.clone()).unwrap();
         let (mut server, placer, ground, dimension) = fence_placer_in(app, on_the_ground);
         let blocks = server.world().resource::<Blocks>();
         let nether_fence = blocks

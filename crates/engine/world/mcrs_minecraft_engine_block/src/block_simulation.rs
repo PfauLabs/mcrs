@@ -149,13 +149,17 @@ where
         builders.share::<Baked<RandomTickTable>>();
         builders.share::<Baked<BlockDropRules<D>>>();
         builders.share::<Baked<D::Loot>>();
+        app.insert_resource(DimensionBlockRules(|sub_app| {
+            sub_app.add_plugins(BlockSimulationPlugin::<B, D>::default());
+        }));
     }
 
     fn finish(&self, app: &mut App) {
         if let Err(missing) = self.bake_tables(app.world_mut()) {
             tracing::error!(
-                "the block tables cannot be baked because {missing} is missing; add \
-                 BlockTablesPlugin after the plugin that loads the registries"
+                "the block tables cannot be baked because {missing} is missing; the \
+                 registries did not load, or BlockTablesPlugin comes before the plugin that loads \
+                 them"
             );
             app.world_mut().write_message(AppExit::error());
         }
@@ -181,9 +185,6 @@ where
         world.insert_resource(Baked::new(rules));
         world.insert_resource(Baked::new(drops.loot));
         world.insert_resource(Baked::new(BlockDropRules(drops.drops)));
-        world.insert_resource(DimensionBlockRules(|sub_app| {
-            sub_app.add_plugins(BlockSimulationPlugin::<B, D>::default());
-        }));
         Ok(())
     }
 }

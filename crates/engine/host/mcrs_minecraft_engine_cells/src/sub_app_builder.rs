@@ -30,6 +30,7 @@ use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
 use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn, Weather};
 
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
 use mcrs_minecraft_engine_block::{
@@ -48,6 +49,7 @@ use mcrs_minecraft_engine_world::{
     DimensionBuild, DimensionBuilders, DimensionBundle, DimensionHostBuilder, DimensionPlugin,
     StageHosts, WorldPlacement, run_schedules_on_one_thread,
 };
+use mcrs_minecraft_random_tick::RandomTickTable;
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -98,6 +100,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
         .world()
         .get_resource::<DimensionBlockRules>()
         .copied()
+        .filter(|_| app.world().contains_resource::<Baked<RandomTickTable>>())
         .ok_or(DimSpawnError::NoBlockRules)?;
     let disk = column_disk(app.world(), request, layout)?;
 
