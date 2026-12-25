@@ -792,7 +792,7 @@ fn append_packet(
 
 #[cfg(not(target_family = "wasm"))]
 pub struct OutboundReceiver {
-    batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
+    batches: flume::Receiver<OutboundBatch>,
     frames: FrameWriter,
     _end: tokio::sync::watch::Sender<Option<EndReason>>,
 }
@@ -800,7 +800,7 @@ pub struct OutboundReceiver {
 #[cfg(not(target_family = "wasm"))]
 impl OutboundReceiver {
     pub(crate) fn new(
-        batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
+        batches: flume::Receiver<OutboundBatch>,
         end: tokio::sync::watch::Sender<Option<EndReason>>,
     ) -> Self {
         Self {
@@ -814,7 +814,7 @@ impl OutboundReceiver {
         }
     }
 
-    pub fn try_recv(&mut self) -> Result<Bytes, tokio::sync::mpsc::error::TryRecvError> {
+    pub fn try_recv(&mut self) -> Result<Bytes, flume::TryRecvError> {
         loop {
             let batch = self.batches.try_recv()?;
             self.frames.frame(batch);

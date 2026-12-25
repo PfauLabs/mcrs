@@ -49,7 +49,7 @@ use std::sync::Arc;
 use std::task::{Poll, ready};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
-use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
+use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tracing::warn;
 
@@ -305,7 +305,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let (incoming_sender, incoming_receiver) =
             inbound::channel(inbound.capacity(), inbound.payload_budget());
         let (outgoing_sender, outgoing_receiver) =
-            mpsc::channel::<OutboundBatch>(OUTBOUND_CHANNEL_CAPACITY);
+            flume::bounded::<OutboundBatch>(OUTBOUND_CHANNEL_CAPACITY);
         let (rest_sender, rest) = oneshot::channel();
         let signal = Arc::new(Notify::new());
         let from_client = inbound == Inbound::FromClient;
@@ -314,7 +314,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let (writer_end_sender, writer_end) = watch::channel(None);
         let (end_sender, reader_end) = oneshot::channel();
         let (reader, writer) = self.stream.split_stream();
-        let (inbound_switch, switches) = mpsc::unbounded_channel();
+        let (inbound_switch, switches) = flume::unbounded();
         if let Some(cipher) = self.inbound_cipher {
             let _ = inbound_switch.send(InboundSwitch::Resume(Box::new(cipher)));
         }
@@ -408,7 +408,7 @@ pub(crate) fn decode_named<'a, T: Decode<'a>>(
 struct FrameReader<T> {
     dec: PacketDecoder,
     compression: CompressionThreshold,
-    switches: mpsc::UnboundedReceiver<InboundSwitch>,
+    switches: flume::Receiver<InboundSwitch>,
     transform: T,
     state: Option<ConnectionState>,
     answers: Option<AnswerCheck>,
@@ -636,13 +636,16 @@ impl InboundState {
 
     async fn sync<T: FrameTransform>(
         &mut self,
-        switches: &mut mpsc::UnboundedReceiver<InboundSwitch>,
+        switches: &flume::Receiver<InboundSwitch>,
         raw: &mut BytesMut,
         transform: &mut T,
     ) -> Result<(), EndReason> {
         loop {
             let message = if self.held {
-                switches.recv().await.ok_or(EndReason::Internal)?
+                switches
+                    .recv_async()
+                    .await
+                    .map_err(|_| EndReason::Internal)?
             } else {
                 let Ok(message) = switches.try_recv() else {
                     return Ok(());
@@ -724,19 +727,19 @@ impl InboundState {
 }
 
 struct Batches {
-    queued: mpsc::Receiver<OutboundBatch>,
+    queued: flume::Receiver<OutboundBatch>,
     rest: oneshot::Receiver<VecDeque<OutboundBatch>>,
     left: Option<VecDeque<OutboundBatch>>,
 }
 
 impl Batches {
-    fn next(&mut self) -> Result<OutboundBatch, TryRecvError> {
+    fn next(&mut self) -> Result<OutboundBatch, flume::TryRecvError> {
         if let Ok(left) = self.rest.try_recv() {
             self.left = Some(left);
         }
         self.queued.try_recv().or_else(|_| match &mut self.left {
-            Some(left) => left.pop_front().ok_or(TryRecvError::Disconnected),
-            None => Err(TryRecvError::Empty),
+            Some(left) => left.pop_front().ok_or(flume::TryRecvError::Disconnected),
+            None => Err(flume::TryRecvError::Empty),
         })
     }
 }
@@ -833,7 +836,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
             writer.flush().await?;
         }
         let next = batches.next();
-        idle = matches!(next, Err(TryRecvError::Empty));
+        idle = matches!(next, Err(flume::TryRecvError::Empty));
         match next {
             Ok(batch) => {
                 let started = Instant::now();
@@ -844,11 +847,11 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                     return Ok(());
                 }
             }
-            Err(TryRecvError::Empty) => {
+            Err(flume::TryRecvError::Empty) => {
                 frames.release_idle_buffers();
                 writer.flush().await?;
             }
-            Err(TryRecvError::Disconnected) => return Ok(()),
+            Err(flume::TryRecvError::Disconnected) => return Ok(()),
         }
     }
 }
@@ -964,7 +967,7 @@ impl Peer {
 }
 
 pub struct RawConnection<T = Identity> {
-    outgoing: mpsc::Sender<OutboundBatch>,
+    outgoing: flume::Sender<OutboundBatch>,
     rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
     recv: InboundReceiver,
     peer: Peer,
@@ -977,8 +980,8 @@ pub struct RawConnection<T = Identity> {
     reader_end: oneshot::Receiver<EndReason>,
     end: Option<EndReason>,
     closes: bool,
-    inbound_switch: Option<mpsc::UnboundedSender<InboundSwitch>>,
-    play_switch: Option<mpsc::UnboundedSender<InboundSwitch>>,
+    inbound_switch: Option<flume::Sender<InboundSwitch>>,
+    play_switch: Option<flume::Sender<InboundSwitch>>,
     answer: watch::Receiver<Option<Answer>>,
     traffic: watch::Receiver<Traffic>,
 }
@@ -1027,11 +1030,11 @@ impl<T> RawConnection<T> {
         while let Some(batch) = self.queue.pop() {
             match self.outgoing.try_send(batch) {
                 Ok(()) => sent = true,
-                Err(TrySendError::Full(batch)) => {
+                Err(flume::TrySendError::Full(batch)) => {
                     self.queue.push_front(batch);
                     return HandOver { sent, room: false };
                 }
-                Err(TrySendError::Closed(_)) => return HandOver { sent, room: false },
+                Err(flume::TrySendError::Disconnected(_)) => return HandOver { sent, room: false },
             }
         }
         HandOver { sent, room: true }
@@ -1054,7 +1057,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
     pub fn new_for_test_full(
         outgoing_capacity: usize,
     ) -> (Self, OutboundReceiver, mpsc::Sender<ReceivedPacket>) {
-        let (outgoing_tx, outgoing_rx) = mpsc::channel::<OutboundBatch>(outgoing_capacity);
+        let (outgoing_tx, outgoing_rx) = flume::bounded::<OutboundBatch>(outgoing_capacity);
         let (inbound_tx, inbound_rx) = mpsc::channel::<ReceivedPacket>(128);
         let addr = SocketAddr::from(([127, 0, 0, 1], 0));
         let (writer_end_sender, writer_end) = watch::channel(None);
@@ -1071,7 +1074,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             reader_end: oneshot::channel().1,
             end: None,
             closes: false,
-            inbound_switch: Some(mpsc::unbounded_channel().0),
+            inbound_switch: Some(flume::unbounded().0),
             play_switch: None,
             queue: WriterQueue::default(),
             answer: watch::channel(None).1,
@@ -1520,7 +1523,7 @@ impl<T: FrameTransform> RawConnection<T> {
     pub fn flush(&mut self) -> Result<(), SendError> {
         self.queue.close();
         let handed = self.send_unsent();
-        let closed = (!handed.sent || !handed.room) && self.outgoing.is_closed();
+        let closed = (!handed.sent || !handed.room) && self.outgoing.is_disconnected();
         if handed.sent {
             self.signal.notify_one();
         }
@@ -1652,7 +1655,7 @@ mod tests {
             encoder.append_encoded(&packet, threshold).unwrap();
         }
         let wire = encoder.take();
-        let (_switch, switches) = mpsc::unbounded_channel();
+        let (_switch, switches) = flume::unbounded();
         let inbound = Inbound::FromClient;
         let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
         let mut source = &wire[..];
@@ -1685,7 +1688,7 @@ mod tests {
 
     fn plain_reader(
         compression: CompressionThreshold,
-        switches: mpsc::UnboundedReceiver<InboundSwitch>,
+        switches: flume::Receiver<InboundSwitch>,
     ) -> FrameReader<Identity> {
         FrameReader {
             dec: PacketDecoder::new(),
@@ -1727,7 +1730,7 @@ mod tests {
             &key,
             &[plain_frame(2, b"second"), plain_frame(3, b"third")],
         ));
-        let (switch, switches) = mpsc::unbounded_channel();
+        let (switch, switches) = flume::unbounded();
         switch
             .send(InboundSwitch::CipherAfter { packet_id: 1, key })
             .unwrap();
@@ -1756,7 +1759,7 @@ mod tests {
         let key = test_key();
         let mut wire = plain_frame(1, b"key");
         wire.extend(sealed(&key, &[plain_frame(2, b"after")]));
-        let (switch, switches) = mpsc::unbounded_channel();
+        let (switch, switches) = flume::unbounded();
         switch
             .send(InboundSwitch::HoldAfter { packet_id: 1 })
             .unwrap();
