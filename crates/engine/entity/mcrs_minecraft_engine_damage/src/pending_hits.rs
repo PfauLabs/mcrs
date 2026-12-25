@@ -5,6 +5,7 @@ use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::DamageRequest;
 use crate::HitKey;
+use crate::HitOrigin;
 use crate::HitTarget;
 use crate::crowd_count::{Crowd, CrowdCount, CrowdMember};
 use crate::damage_request::HitList;
@@ -30,8 +31,14 @@ impl Default for CommandHits {
 }
 
 impl CommandHits {
-    pub fn push(&mut self, target: HitTarget, writer: WriterKey, hit: Hit) -> HitKey {
-        self.0.push(target, writer, hit, None)
+    pub fn push(
+        &mut self,
+        target: HitTarget,
+        writer: WriterKey,
+        hit: Hit,
+        origin: HitOrigin,
+    ) -> HitKey {
+        self.0.push(target, writer, hit, origin, None)
     }
 }
 
@@ -41,6 +48,7 @@ impl PendingHits {
         target: HitTarget,
         writer: WriterKey,
         hit: Hit,
+        origin: HitOrigin,
         crowd: Option<Crowd<'_>>,
     ) -> HitKey {
         let crowd = crowd.map(|crowd| {
@@ -52,7 +60,7 @@ impl PendingHits {
                 limit: crowd.limit,
             }
         });
-        self.enqueue(target, writer, hit, None, crowd)
+        self.enqueue(target, writer, hit, origin, None, crowd)
     }
 
     #[must_use]
@@ -61,10 +69,11 @@ impl PendingHits {
         primary: HitKey,
         target: HitTarget,
         hit: Hit,
+        origin: HitOrigin,
     ) -> Option<HitKey> {
         self.request(primary)
             .filter(|request| request.follows.is_none())?;
-        Some(self.enqueue(target, primary.writer, hit, Some(primary), None))
+        Some(self.enqueue(target, primary.writer, hit, origin, Some(primary), None))
     }
 
     fn enqueue(
@@ -72,6 +81,7 @@ impl PendingHits {
         target: HitTarget,
         writer: WriterKey,
         hit: Hit,
+        origin: HitOrigin,
         follows: Option<HitKey>,
         crowd: Option<CrowdCount>,
     ) -> HitKey {
@@ -84,6 +94,7 @@ impl PendingHits {
         self.requests.push(DamageRequest {
             target,
             hit,
+            origin,
             key,
             follows,
             crowd,

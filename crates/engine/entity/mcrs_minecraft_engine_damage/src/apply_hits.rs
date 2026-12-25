@@ -391,6 +391,7 @@ impl HitApply<'_, '_> {
                 target: request.target.entity,
                 hit: request.key,
                 source,
+                origin: request.origin,
                 report,
             });
             if report.died {

@@ -11,7 +11,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
-use mcrs_minecraft_engine_damage::{Dying, PendingHits, damage_type_id};
+use mcrs_minecraft_engine_damage::{Dying, HitOrigin, PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Stacks;
@@ -305,6 +305,10 @@ pub(crate) fn on_attack(
         target.hit,
         WriterKey::Entity { key: *player.uuid },
         Hit::new(amount, source),
+        HitOrigin::Attack {
+            attacker,
+            weapon: held.stack(),
+        },
         None,
     );
     knockbacks.0.push(AttackKnockback {

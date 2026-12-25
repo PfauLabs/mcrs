@@ -13,11 +13,11 @@ use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_damage::{DamageSet, HitOrigin};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
@@ -207,7 +207,13 @@ fn strike_the_first_pig_outside_the_crowd(mut pending: ResMut<PendingHits>) {
     };
     pending.retain(|request| request.target.entity != victim.entity);
     let hit = Hit::new(100.0, DamageSource::of(*CRAMMING));
-    pending.push(victim, WriterKey::Command { sequence: 0 }, hit, None);
+    pending.push(
+        victim,
+        WriterKey::Command { sequence: 0 },
+        hit,
+        HitOrigin::Other,
+        None,
+    );
 }
 
 const VICTIM: EntityUuid = EntityUuid::from_u128(2);

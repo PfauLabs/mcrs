@@ -4,6 +4,7 @@ use mcrs_minecraft_body_grid::CROWD_DAMAGE;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::Crowd;
+use mcrs_minecraft_engine_damage::HitOrigin;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
@@ -48,6 +49,7 @@ pub(crate) fn hit_crowds(
             target,
             WriterKey::Entity { key: candidate.key },
             hit,
+            HitOrigin::Other,
             Some(crowd),
         );
     }

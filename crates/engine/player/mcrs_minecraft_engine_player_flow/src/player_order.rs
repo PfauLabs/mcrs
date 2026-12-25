@@ -6,7 +6,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
+use mcrs_minecraft_engine_damage::{HitOrigin, HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
@@ -200,7 +200,13 @@ fn hit(world: &mut World, player: Entity, hit: Hit) -> Result<(), DimensionChang
     world
         .get_resource_mut::<PendingHits>()
         .ok_or(DimensionChangeError::NoHitQueue)?
-        .push(target, WriterKey::Command { sequence: 0 }, hit, None);
+        .push(
+            target,
+            WriterKey::Command { sequence: 0 },
+            hit,
+            HitOrigin::Other,
+            None,
+        );
     Ok(())
 }
 

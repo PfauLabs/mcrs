@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{Hit, Knockback};
-use mcrs_minecraft_engine_damage::{HitKey, PendingHits};
+use mcrs_minecraft_engine_damage::{HitKey, HitOrigin, PendingHits};
 use mcrs_minecraft_engine_player_state::LastMove;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -46,7 +46,11 @@ impl Sweep<'_> {
                 return;
             }
             let hit = Hit::new(amount, self.swing.source);
-            if let Some(key) = pending.push_follow_up(self.primary, other.hit, hit) {
+            let origin = HitOrigin::Attack {
+                attacker: self.attacker,
+                weapon: self.swing.weapon,
+            };
+            if let Some(key) = pending.push_follow_up(self.primary, other.hit, hit, origin) {
                 knockbacks.0.push(AttackKnockback {
                     key,
                     knockback: Knockback {

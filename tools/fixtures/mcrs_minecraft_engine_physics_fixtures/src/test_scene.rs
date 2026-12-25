@@ -18,7 +18,9 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
-use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
+use mcrs_minecraft_engine_damage::{
+    Dying, HitOrigin, HitTarget, InitialHealth, PendingHits, spawn_health,
+};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
@@ -316,6 +318,7 @@ impl TestScene {
             target,
             WriterKey::Command { sequence: 0 },
             hit,
+            HitOrigin::Other,
             None,
         );
         Some(target)
