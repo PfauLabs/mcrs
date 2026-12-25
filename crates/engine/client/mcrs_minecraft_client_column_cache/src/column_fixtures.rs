@@ -9,7 +9,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_change::ColumnChange;
 use crate::column_store::ColumnStore;
-use mcrs_minecraft_client_column::{AIR, Column};
+use mcrs_minecraft_client_column::{AIR, Column, Section};
 use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) fn state(number: u16) -> BlockStateId {
@@ -77,6 +77,13 @@ pub(crate) fn air_section() -> ChunkSection {
     ChunkSection {
         blocks: PalettedContainer::Homogeneous(VoxelId(0)),
         biomes: PalettedContainer::Homogeneous(3),
+    }
+}
+
+pub(crate) fn air_column_section(biome: u8) -> Section {
+    Section {
+        biomes: PalettedContainer::Homogeneous(biome),
+        blocks: None,
     }
 }
 

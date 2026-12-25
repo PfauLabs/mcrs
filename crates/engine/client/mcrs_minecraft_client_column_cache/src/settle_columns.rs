@@ -197,9 +197,12 @@ mod tests {
 
     use super::*;
     use crate::arrivals::BlockChange;
-    use crate::column_fixtures::{EXTENT, block, observed, one_lit_cell, state};
+    use crate::column_fixtures::{
+        EXTENT, air_column_section, block, observed, one_lit_cell, state,
+    };
+    use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_client_column::{
-        AIR, Column, Dimension, Section, SectionLightChange, UnlitColumnLight,
+        AIR, Column, Dimension, Section, SectionLightChange, StoredBlocks, UnlitColumnLight,
     };
     use mcrs_minecraft_volume::ColumnLayout;
 
@@ -229,7 +232,7 @@ mod tests {
             ColumnPos::new(0, 0),
             Column::unlit(
                 EXTENT.min_section_y(),
-                vec![None; EXTENT.sections().get() as usize],
+                vec![air_column_section(0); EXTENT.sections().get() as usize],
             ),
         );
         store.set_block(broken, stone);
@@ -271,14 +274,18 @@ mod tests {
             .add_message::<ColumnChange>()
             .add_systems(Update, settle_columns);
         let stone = corpus_state("minecraft:stone");
-        let mut ground = Section::air();
-        ground.blocks.fill(stone);
-        ground.states = vec![stone];
+        let ground = Section {
+            biomes: PalettedContainer::Homogeneous(0),
+            blocks: Some(StoredBlocks {
+                cells: Box::new([stone; LocalPos::COUNT]),
+                states: vec![stone],
+            }),
+        };
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.enter(ColumnLayout::new(0, 2).expect("a column extent"));
         store.insert(
             ColumnPos::new(0, 0),
-            Column::unlit(0, vec![Some(ground), None]),
+            Column::unlit(0, vec![ground, air_column_section(0)]),
         );
         store.set_block(BlockPos::new(5, 14, 5), AIR);
         for sy in [1, 2] {
@@ -369,12 +376,18 @@ mod tests {
     fn unlit_column(lamp: Option<BlockPos>) -> Column {
         let upper = lamp.map(|at| {
             let glow = corpus_state("minecraft:glowstone");
-            let mut section = Section::air();
-            section.blocks[LocalPos::from(at).index()] = glow;
-            section.states.push(glow);
-            section
+            let mut cells = Box::new([AIR; LocalPos::COUNT]);
+            cells[LocalPos::from(at).index()] = glow;
+            StoredBlocks {
+                cells,
+                states: vec![AIR, glow],
+            }
         });
-        Column::unlit(0, vec![None, upper])
+        let sections = [None, upper].map(|blocks| Section {
+            biomes: PalettedContainer::Homogeneous(0),
+            blocks,
+        });
+        Column::unlit(0, sections.into())
     }
 
     fn arrive(app: &mut App, column: ColumnPos, lamp: Option<BlockPos>) {
@@ -684,7 +697,7 @@ mod tests {
         let column = || {
             Column::unlit(
                 EXTENT.min_section_y(),
-                vec![None; EXTENT.sections().get() as usize],
+                vec![air_column_section(0); EXTENT.sections().get() as usize],
             )
         };
 

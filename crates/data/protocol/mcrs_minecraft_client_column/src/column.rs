@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, RowLight, un
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column_decode_error::ColumnDecodeError;
-use crate::section::{AIR, Section};
+use crate::section::{AIR, Section, StoredBlocks};
 use crate::section_light::SectionLight;
 use crate::section_light_change::SectionLightChange;
 use crate::unlit_column_light::UnlitColumnLight;
@@ -33,13 +33,13 @@ pub struct SignEntity {
 #[derive(Clone)]
 pub struct Column {
     min_section_y: i32,
-    sections: Vec<Option<Section>>,
+    sections: Vec<Section>,
     light: Vec<Option<Box<[u8; LocalPos::COUNT]>>>,
     signs: Vec<SignEntity>,
 }
 
 impl Column {
-    pub fn unlit(min_section_y: i32, sections: Vec<Option<Section>>) -> Column {
+    pub fn unlit(min_section_y: i32, sections: Vec<Section>) -> Column {
         let light = (0..sections.len() + 2).map(|_| None).collect();
         Column {
             min_section_y,
@@ -112,13 +112,17 @@ impl Column {
             .map_err(ColumnDecodeError::Sections)?
             .into_iter()
             .map(|section| {
+                let biomes = biome_ids(&section.biomes, biome_count)?;
                 if section.blocks == PalettedContainer::Homogeneous(VoxelId::from(AIR)) {
-                    return Ok(None);
+                    return Ok(Section {
+                        biomes,
+                        blocks: None,
+                    });
                 }
                 let state =
                     |id: VoxelId| BlockStateId::checked(id.0, block_state_count).unwrap_or(AIR);
-                let mut blocks = Box::new([AIR; LocalPos::COUNT]);
-                expand(&section.blocks, blocks.as_mut_slice(), state);
+                let mut cells = Box::new([AIR; LocalPos::COUNT]);
+                expand(&section.blocks, cells.as_mut_slice(), state);
                 let states = match &section.blocks {
                     PalettedContainer::Homogeneous(id) => vec![state(*id)],
                     PalettedContainer::Heterogeneous(data) => data
@@ -127,11 +131,10 @@ impl Column {
                         .map(|entry| state(entry.value))
                         .collect(),
                 };
-                Ok(Some(Section {
-                    blocks,
-                    biomes: biome_ids(&section.biomes, biome_count)?,
-                    states,
-                }))
+                Ok(Section {
+                    biomes,
+                    blocks: Some(StoredBlocks { cells, states }),
+                })
             })
             .collect::<Result<_, ColumnDecodeError>>()?;
 
@@ -164,14 +167,18 @@ impl Column {
         touched
     }
 
+    pub fn stored_blocks(&self, sy: i32) -> Option<&StoredBlocks> {
+        self.section(sy)?.blocks.as_ref()
+    }
+
     pub fn light_row(&self, sy: i32) -> Option<usize> {
         usize::try_from(sy - self.min_section_y + 1).ok()
     }
 
     pub fn block_state(&self, sy: i32, cell: usize) -> Option<BlockStateId> {
         let index = usize::try_from(sy - self.min_section_y).ok()?;
-        match self.sections.get(index)? {
-            Some(section) => section.blocks.get(cell).copied(),
+        match &self.sections.get(index)?.blocks {
+            Some(blocks) => blocks.cells.get(cell).copied(),
             None => Some(AIR),
         }
     }
@@ -183,16 +190,19 @@ impl Column {
         state: BlockStateId,
     ) -> Option<SectionSlot> {
         let index = usize::try_from(sy - self.min_section_y).ok()?;
-        let slot = self.sections.get_mut(index)?;
-        let filled = if slot.is_none() {
+        let section = self.sections.get_mut(index)?;
+        let filled = if section.blocks.is_none() {
             SectionSlot::Filled
         } else {
             SectionSlot::Held
         };
-        let section = slot.get_or_insert_with(Section::air);
-        *section.blocks.get_mut(cell)? = state;
-        if !section.states.contains(&state) {
-            section.states.push(state);
+        let blocks = section.blocks.get_or_insert_with(|| StoredBlocks {
+            cells: Box::new([AIR; LocalPos::COUNT]),
+            states: vec![AIR],
+        });
+        *blocks.cells.get_mut(cell)? = state;
+        if !blocks.states.contains(&state) {
+            blocks.states.push(state);
         }
         Some(filled)
     }
@@ -261,14 +271,14 @@ impl Column {
     #[inline]
     pub fn section(&self, sy: i32) -> Option<&Section> {
         let index = usize::try_from(sy - self.min_section_y).ok()?;
-        self.sections.get(index)?.as_ref()
+        self.sections.get(index)
     }
 
-    pub fn sections(&self) -> impl Iterator<Item = (i32, Option<&Section>)> {
+    pub fn sections(&self) -> impl Iterator<Item = (i32, &Section)> {
         self.sections
             .iter()
             .enumerate()
-            .map(|(index, section)| (self.min_section_y + index as i32, section.as_ref()))
+            .map(|(index, section)| (self.min_section_y + index as i32, section))
     }
 
     #[inline]

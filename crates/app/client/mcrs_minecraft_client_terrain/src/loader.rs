@@ -205,7 +205,7 @@ impl Loader {
     fn meshable(&self, at: [i32; 3], store: &ColumnStore) -> bool {
         !self.sections.is_meshing(at)
             && store
-                .stored_section(SectionPos::new(at[0], at[1], at[2]))
+                .stored_blocks(SectionPos::new(at[0], at[1], at[2]))
                 .is_some()
             && self.surrounded(ColumnPos::new(at[0], at[2]), store)
     }
@@ -223,7 +223,7 @@ impl Loader {
                     self.sections.work(at) == Work::Idle
                         && (self.sections.resident(at).is_some()
                             || store
-                                .stored_section(SectionPos::new(at[0], at[1], at[2]))
+                                .stored_blocks(SectionPos::new(at[0], at[1], at[2]))
                                 .is_none())
                 })
         })
@@ -246,7 +246,7 @@ impl Loader {
         self.sections.resident(at).is_some()
             || (self.sections.work(at) == Work::Idle
                 && store
-                    .stored_section(SectionPos::new(at[0], at[1], at[2]))
+                    .stored_blocks(SectionPos::new(at[0], at[1], at[2]))
                     .is_none())
     }
 
@@ -486,7 +486,10 @@ impl Loader {
                         self.enqueue_around(pos, extent, store, focus);
                     }
                 }
-                ColumnChange::Filled(_) => self.sections_total += 1,
+                &ColumnChange::Filled(at) => {
+                    self.sections_total += 1;
+                    tints.owe(ColumnPos::from(at));
+                }
                 ColumnChange::Signed(_) => {}
                 &ColumnChange::Reblocked(at, state) => {
                     catalog.owe(state.number());
@@ -504,7 +507,7 @@ impl Loader {
         drawn: &mut Messages<SectionDrawn>,
     ) {
         for (sy, section) in column.sections() {
-            if section.is_some() {
+            if section.blocks.is_some() {
                 self.sections_total -= 1;
             }
             let at = [pos.x, sy, pos.z];
@@ -515,9 +518,11 @@ impl Loader {
 
     fn count_sections(&mut self, column: &Column, catalog: &mut BlockCatalog) {
         for (_, section) in column.sections() {
-            let Some(section) = section else { continue };
+            let Some(blocks) = &section.blocks else {
+                continue;
+            };
             self.sections_total += 1;
-            for &state in &section.states {
+            for &state in &blocks.states {
                 catalog.owe(state.number());
             }
         }
@@ -1390,7 +1395,7 @@ pub(crate) mod tests {
     }
 
     fn relit_fixture(meshes: usize) -> (Loader, ColumnStore) {
-        use mcrs_minecraft_client_column::{Column, Section};
+        use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
         use mcrs_minecraft_volume::ColumnLayout;
 
         let stone = mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
@@ -1399,11 +1404,13 @@ pub(crate) mod tests {
         for x in -1..=1 {
             for z in -1..=1 {
                 let section = Section {
-                    blocks: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
                     biomes: PalettedContainer::Homogeneous(0),
-                    states: vec![stone],
+                    blocks: Some(StoredBlocks {
+                        cells: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
+                        states: vec![stone],
+                    }),
                 };
-                store.insert(ColumnPos::new(x, z), Column::unlit(0, vec![Some(section)]));
+                store.insert(ColumnPos::new(x, z), Column::unlit(0, vec![section]));
             }
         }
         let loader = Loader::new(&Budget {
@@ -1599,7 +1606,7 @@ pub(crate) mod tests {
     }
 
     fn a_column_taken_back_before_it_is_adopted_leaves_the_section_count_where_it_was() {
-        use mcrs_minecraft_client_column::{Column, Section};
+        use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
         use mcrs_minecraft_volume::ColumnLayout;
 
         let mut loader = loader();
@@ -1612,16 +1619,18 @@ pub(crate) mod tests {
             pos,
             Column::unlit(
                 0,
-                vec![Some(Section {
-                    blocks: Box::new(
-                        [mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
-                            mcrs_minecraft_mesh_format::pack::SECTION_VOLUME],
-                    ),
+                vec![Section {
                     biomes: PalettedContainer::Homogeneous(0),
-                    states: vec![
-                        mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air"),
-                    ],
-                })],
+                    blocks: Some(StoredBlocks {
+                        cells: Box::new(
+                            [mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
+                                mcrs_minecraft_mesh_format::pack::SECTION_VOLUME],
+                        ),
+                        states: vec![
+                            mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air"),
+                        ],
+                    }),
+                }],
             ),
         );
         store.remove(pos);
@@ -1674,6 +1683,15 @@ pub(crate) mod tests {
         app.update();
 
         assert_eq!(app.world().resource::<Loader>().columns, 1);
+
+        app.world_mut().resource_mut::<ColumnTints>().clear();
+        app.world_mut()
+            .write_message(ColumnChange::Filled(SectionPos::new(2, 0, 3)));
+        app.update();
+        assert!(
+            !app.world().resource::<ColumnTints>().idle(),
+            "a section that fills can raise the top of its column, so the column is tinted again"
+        );
     }
 
     #[test]
@@ -1718,15 +1736,15 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn stone_column(sections: u32) -> mcrs_minecraft_client_column::Column {
-        use mcrs_minecraft_client_column::{Column, Section};
+        use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
 
         let stone = mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
-        let section = || {
-            Some(Section {
-                blocks: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
-                biomes: PalettedContainer::Homogeneous(0),
+        let section = || Section {
+            biomes: PalettedContainer::Homogeneous(0),
+            blocks: Some(StoredBlocks {
+                cells: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
                 states: vec![stone],
-            })
+            }),
         };
         Column::unlit(0, (0..sections).map(|_| section()).collect())
     }

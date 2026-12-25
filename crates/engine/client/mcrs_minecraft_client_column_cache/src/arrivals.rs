@@ -381,7 +381,7 @@ mod tests {
     use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 
     use super::*;
-    use crate::column_fixtures::{EXTENT, drained, observed};
+    use crate::column_fixtures::{EXTENT, air_column_section, drained, observed};
     use crate::column_store::ColumnStore;
     use mcrs_minecraft_client_column::Columns;
 
@@ -390,7 +390,7 @@ mod tests {
         let column = || {
             Column::unlit(
                 EXTENT.min_section_y(),
-                vec![None; EXTENT.sections().get() as usize],
+                vec![air_column_section(0); EXTENT.sections().get() as usize],
             )
         };
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));

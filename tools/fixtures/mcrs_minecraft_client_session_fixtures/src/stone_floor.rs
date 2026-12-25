@@ -1,6 +1,6 @@
+use crate::air_section;
 use bevy::prelude::*;
-use mcrs_minecraft_chunk::PalettedContainer;
-use mcrs_minecraft_client_column::{AIR, Column, Section};
+use mcrs_minecraft_client_column::{AIR, Column, Section, StoredBlocks};
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::ClientPhysicsTables;
 use mcrs_minecraft_collision_query::Tables;
@@ -13,9 +13,8 @@ pub const FLOOR_TOP: f64 = 16.0;
 
 pub fn stone_floor(app: &mut App, extent: ColumnLayout) {
     let blocks = TestBlocks::new();
-    let ground = Section {
-        blocks: Box::new([blocks.stone; LocalPos::COUNT]),
-        biomes: PalettedContainer::Homogeneous(0),
+    let ground = StoredBlocks {
+        cells: Box::new([blocks.stone; LocalPos::COUNT]),
         states: vec![AIR, blocks.stone],
     };
     let mut columns = ColumnStore::default();
@@ -27,6 +26,10 @@ pub fn stone_floor(app: &mut App, extent: ColumnLayout) {
             iter::once(Some(ground))
                 .chain(iter::repeat_with(|| None))
                 .take(extent.sections().get() as usize)
+                .map(|blocks| Section {
+                    blocks,
+                    ..air_section(0)
+                })
                 .collect(),
         ),
     );

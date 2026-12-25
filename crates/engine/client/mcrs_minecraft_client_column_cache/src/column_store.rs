@@ -302,8 +302,9 @@ mod tests {
 
     use super::*;
     use crate::column_fixtures::{
-        BIOME_REGISTRY_LEN, BLOCK_STATE_COUNT, EXTENT, air_section, biome, block, drained, encoded,
-        light, observed, one_lit_cell, open_sky, section_of_states, state, written,
+        BIOME_REGISTRY_LEN, BLOCK_STATE_COUNT, EXTENT, air_column_section, air_section, biome,
+        block, drained, encoded, light, observed, one_lit_cell, open_sky, section_of_states, state,
+        written,
     };
     use mcrs_minecraft_client_column::{AIR, ColumnDecodeError};
 
@@ -315,7 +316,7 @@ mod tests {
             pos,
             Column::unlit(
                 EXTENT.min_section_y(),
-                vec![None; EXTENT.sections().get() as usize],
+                vec![air_column_section(0); EXTENT.sections().get() as usize],
             ),
         );
         store.drain_changes(&mut Vec::new());
@@ -402,11 +403,23 @@ mod tests {
             "above the dimension"
         );
         assert!(
-            store.stored_section(SectionPos::new(1, -1, -2)).is_none(),
-            "a section of nothing but air is not resident"
+            store.stored_blocks(SectionPos::new(1, -1, -2)).is_none(),
+            "a section of nothing but air stores no blocks"
         );
-        assert!(store.stored_section(SectionPos::new(1, 0, -2)).is_some());
+        assert!(store.stored_blocks(SectionPos::new(1, 0, -2)).is_some());
         assert_eq!(biome(&store, 1, 0, -2, (0, 0, 0)), 3);
+
+        assert_eq!(biome(&store, 1, -1, -2, (0, 0, 0)), 3);
+        assert_eq!(
+            store.set_block(BlockPos::new(x, -5, z), state(42)),
+            Some(AIR)
+        );
+        assert_eq!(block(&store, x, -5, z), state(42));
+        assert_eq!(
+            biome(&store, 1, -1, -2, (0, 0, 0)),
+            3,
+            "a block placed in a section of air leaves its biomes"
+        );
 
         store.remove(packet.pos);
         assert!(store.is_empty(), "the forget packet takes the column back");
@@ -690,7 +703,7 @@ mod tests {
                 data: Cow::Owned(NbtCompound::default()),
             },
         ];
-        let column = Column::unlit(EXTENT.min_section_y(), vec![None, None])
+        let column = Column::unlit(EXTENT.min_section_y(), vec![air_column_section(0); 2])
             .with_chunk_signs(ColumnPos::from(at), &entries);
         let signs: Vec<_> = column.signs().collect();
         assert_eq!(signs.len(), 1);
@@ -722,7 +735,7 @@ mod tests {
         let column = || {
             Column::unlit(
                 EXTENT.min_section_y(),
-                vec![None; EXTENT.sections().get() as usize],
+                vec![air_column_section(0); EXTENT.sections().get() as usize],
             )
         };
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));

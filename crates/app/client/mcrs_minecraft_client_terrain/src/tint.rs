@@ -180,7 +180,7 @@ fn surface_biome(
     for step in (0..extent.sections().get()).rev() {
         let sy = extent.min_section_y() + step as i32;
         if store
-            .stored_section(SectionPos::new(column.x, sy, column.z))
+            .stored_blocks(SectionPos::new(column.x, sy, column.z))
             .is_some()
         {
             let size = SECTION_SIZE as i32;
@@ -200,7 +200,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_chunk::section::Biomes;
     use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
-    use mcrs_minecraft_client_column::{Column, Section};
+    use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
     use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_minecraft_registry_fixtures::test_registries;
@@ -307,9 +307,11 @@ mod tests {
 
     fn section_holding(biomes: PalettedContainer<u8, { Biomes::SIZE }>) -> Section {
         Section {
-            blocks: Box::new([mcrs_minecraft_client_column::AIR; SECTION_VOLUME]),
             biomes,
-            states: vec![mcrs_minecraft_client_column::AIR],
+            blocks: Some(StoredBlocks {
+                cells: Box::new([mcrs_minecraft_client_column::AIR; SECTION_VOLUME]),
+                states: vec![mcrs_minecraft_client_column::AIR],
+            }),
         }
     }
 
@@ -327,7 +329,17 @@ mod tests {
         store.enter(extent);
         store.insert(
             column,
-            Column::unlit(0, vec![Some(lower), Some(highest), None]),
+            Column::unlit(
+                0,
+                vec![
+                    lower,
+                    highest,
+                    Section {
+                        biomes: PalettedContainer::Homogeneous(0),
+                        blocks: None,
+                    },
+                ],
+            ),
         );
 
         assert_eq!(surface_biome(&store, column, 3, 7), 1);

@@ -616,6 +616,10 @@ answer it.
 test. The fixture of `client_world` builds each value through the public API of `Column` and
 `Section`.
 
+2026-12-25: the decision on `Section::air` is superseded, and the item no longer exists. It gave a
+section of air the biome 0, although the server sends the biomes of each section. `Column` now
+holds each section with its biomes. Only the blocks of a section can be absent.
+
 2026-12-10: open question 2 is answered by RFD 49, `docs/rfd/0049-client-entity-cut.md`. The
 author of RFD 49 measured the candidate of section "`client_entity`: no cut". The half that moves
 the model of the motion down lowers no count. The half that moves the drawing inputs has a

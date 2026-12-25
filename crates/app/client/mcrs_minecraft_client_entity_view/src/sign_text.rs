@@ -125,8 +125,8 @@ fn build_column(
     column
         .signs()
         .filter_map(|sign| {
-            let section = store.stored_section(SectionPos::from(sign.pos))?;
-            let state = *section.blocks.get(LocalPos::from(sign.pos).index())?;
+            let stored = store.stored_blocks(SectionPos::from(sign.pos))?;
+            let state = *stored.cells.get(LocalPos::from(sign.pos).index())?;
             let block = sign_block(blocks, state)?;
             let light = store.light(sign.pos).unwrap_or(0);
             Some(build_sign(sign, block, light, camera, text, page))

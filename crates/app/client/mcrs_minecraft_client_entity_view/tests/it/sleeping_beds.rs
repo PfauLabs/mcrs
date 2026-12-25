@@ -2,6 +2,7 @@ use bevy::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_column::Column;
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_session_fixtures::air_section;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::SyncedData;
@@ -24,7 +25,10 @@ fn a_sleeping_player_takes_the_facing_of_its_bed() {
         .expect("the corpus has a red bed that faces east");
     let mut store = ColumnStore::default();
     store.enter(ColumnLayout::new(-4, 8).expect("a column extent"));
-    store.insert(ColumnPos::new(0, 0), Column::unlit(-4, vec![None; 8]));
+    store.insert(
+        ColumnPos::new(0, 0),
+        Column::unlit(-4, vec![air_section(0); 8]),
+    );
     store.set_block(BED, bed);
     let mut app = drawing_app();
     app.insert_resource(store)
