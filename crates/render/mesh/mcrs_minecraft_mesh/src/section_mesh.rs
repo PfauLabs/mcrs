@@ -278,14 +278,14 @@ mod tests {
     use super::*;
     use crate::biome_tint::Grass;
     use glam::Vec3;
-    use mcrs_minecraft_mesh_block::block::TintPosition;
+    use mcrs_minecraft_mesh_block::block::{TintPosition, face_axes};
     use mcrs_minecraft_mesh_block::cube_face::CubeFace;
     use mcrs_minecraft_mesh_block::model_quad::ModelQuad;
     use mcrs_minecraft_mesh_format::QuadFormat;
     use mcrs_minecraft_mesh_format::pack::{
         BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, FACE_TINT,
         Field, GROUP_QUADS, MODEL_OVERHANG, MODEL_TINT, MODEL_TINT_HIGH, QUAD_FACE, QUAD_FACE_BASE,
-        QUAD_Y,
+        QUAD_X, QUAD_Y, QUAD_Z,
     };
     use mcrs_minecraft_mesh_format::pass::Pass;
     use mcrs_minecraft_mesh_format::tint::{Tint, WHITE};
@@ -705,6 +705,71 @@ mod tests {
                 "the model quads of {tint:?}, with a plant across the border between two blocks"
             );
         }
+    }
+
+    #[test]
+    fn each_face_of_a_section_of_many_colours_finds_the_colour_of_its_own_block() {
+        const STONE: u16 = 1;
+        fn biome(x: i32, y: i32, z: i32) -> u16 {
+            ((x + 16 * z + 37 * y) % 256) as u16
+        }
+        let colour = |biome: u16| 0x10000 + u32::from(biome);
+        let biomes: Vec<BiomeTint> = (0..256)
+            .map(|index| BiomeTint {
+                grass: Grass::Color(colour(index)),
+                foliage: WHITE,
+                dry_foliage: WHITE,
+                water: WHITE,
+            })
+            .collect();
+        let mut world = one_section_world(|x, y, z| if (x + y + z) % 2 == 0 { STONE } else { 0 });
+        world.biome = |at| biome(at.x, at.y, at.z);
+        let stone = BlockInfo {
+            cube: Some(
+                [CubeFace {
+                    sprite: 1,
+                    pass: Pass::Solid as u8,
+                    tint: Tint::Grass,
+                    emission: 0,
+                    uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                }; 6],
+            ),
+            occludes: true,
+            ..BlockInfo::default()
+        };
+        let mesh = Scratch::new().mesh_section(
+            &world,
+            MeshTables {
+                blocks: &[BlockInfo::default(), stone],
+                biomes: &biomes,
+                unknown_biome: biomes[0],
+                blend_radius: BlendRadius::try_from(0).unwrap(),
+            },
+            [0, 0, 0],
+            0,
+            SmoothLight::On,
+            CardinalLight::Default,
+        );
+
+        assert_eq!(mesh.greedy.len(), 6 * SECTION_SIZE.pow(3) / 2);
+        let wrong: Vec<_> = mesh
+            .greedy
+            .iter()
+            .filter_map(|quad| {
+                let get = |field: Field| field.get(u64::from(quad[field.word as usize])) as i32;
+                let [n, n_positive, u, u_positive, v, v_positive] =
+                    face_axes(get(QUAD_FACE) as usize);
+                let mut block = [get(QUAD_X), get(QUAD_Y), get(QUAD_Z)];
+                block[usize::from(n)] -= i32::from(n_positive);
+                block[usize::from(u)] -= 1 - i32::from(u_positive);
+                block[usize::from(v)] -= 1 - i32::from(v_positive);
+                let [x, y, z] = block;
+                let expected = colour(biome(x, y, z));
+                let actual = face_color(&mesh, quad);
+                (actual != expected).then_some((block, actual, expected))
+            })
+            .collect();
+        assert_eq!(wrong, []);
     }
 
     fn face_color(mesh: &SectionMesh, quad: &[u32; QUAD_WORDS]) -> u32 {

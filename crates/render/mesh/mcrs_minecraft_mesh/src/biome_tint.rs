@@ -275,7 +275,9 @@ mod tests {
         biome: String,
     }
 
+    #[derive(Clone)]
     struct Recorded {
+        transposed: bool,
         first: u16,
         changes: Vec<(bool, i32, u16)>,
         held: Vec<(i32, i32)>,
@@ -297,14 +299,19 @@ mod tests {
     impl BiomeVolume for Recorded {
         fn biome_at(&self, at: BlockPos) -> Result<u16, mcrs_minecraft_volume::Unavailable> {
             assert!((-64..=319).contains(&at.y), "a sample outside the world");
-            if !self.held.contains(&(at.x >> 4, at.z >> 4)) {
+            let (east, south) = if self.transposed {
+                (at.z, at.x)
+            } else {
+                (at.x, at.z)
+            };
+            if !self.held.contains(&(east >> 4, south >> 4)) {
                 return Err(mcrs_minecraft_volume::Unavailable::Unloaded);
             }
             Ok(self
                 .changes
                 .iter()
                 .fold(self.first, |biome, &(x, from, to)| {
-                    if (if x { at.x } else { at.y }) >= from {
+                    if (if x { east } else { at.y }) >= from {
                         to
                     } else {
                         biome
@@ -328,6 +335,24 @@ mod tests {
 
     fn hex(text: &str) -> u32 {
         Hex::parse_u32(text).unwrap()
+    }
+
+    fn shown(
+        world: &Recorded,
+        biomes: &[BiomeTint],
+        unknown: BiomeTint,
+        radius: BlendRadius,
+        tint: Tint,
+        [x, y, z]: [i32; 3],
+    ) -> u32 {
+        let (x, z) = if world.transposed { (z, x) } else { (x, z) };
+        let sy = (y + 1) >> 4;
+        let section = SectionPos::new(x >> 4, sy, z >> 4);
+        BlockColors::new(world, biomes, unknown, radius, section).color(
+            &mut BlendLayers::new(),
+            tint,
+            [x & 15, y - sy * 16, z & 15],
+        )
     }
 
     #[test]
@@ -357,7 +382,6 @@ mod tests {
         let plains = biomes[usize::from(id("minecraft:plains"))];
 
         let mut stated = None;
-        let mut blend = BlendLayers::new();
         for row in &recorded.worlds {
             let (name, radius, y, layers) = match row {
                 WorldRow::World {
@@ -368,6 +392,7 @@ mod tests {
                     z,
                 } => {
                     let world = Recorded {
+                        transposed: false,
                         first: id(biome),
                         changes: changes
                             .iter()
@@ -399,19 +424,27 @@ mod tests {
                 ),
             };
             let (world, first_x, z) = stated.as_ref().unwrap();
-            let sy = (y + 1) >> 4;
-            for (tint, colors) in layers {
-                let expected: Vec<u32> = colors.iter().map(|color| hex(color)).collect();
-                let actual: Vec<u32> = (*first_x..)
-                    .take(expected.len())
-                    .map(|x| {
-                        let section = SectionPos::new(x >> 4, sy, z >> 4);
-                        let colors = BlockColors::new(world, &biomes, plains, radius, section);
-                        blend.clear();
-                        colors.color(&mut blend, tint, [x & 15, y - sy * 16, z & 15])
-                    })
-                    .collect();
-                assert_eq!(actual, expected, "{name} {tint:?} radius {radius:?} y {y}");
+            let turns: &[bool] = if name == "column_border" {
+                &[false, true]
+            } else {
+                &[false]
+            };
+            for &transposed in turns {
+                let world = Recorded {
+                    transposed,
+                    ..world.clone()
+                };
+                for (tint, colors) in layers {
+                    let expected: Vec<u32> = colors.iter().map(|color| hex(color)).collect();
+                    let actual: Vec<u32> = (*first_x..)
+                        .take(expected.len())
+                        .map(|x| shown(&world, &biomes, plains, radius, tint, [x, y, *z]))
+                        .collect();
+                    assert_eq!(
+                        actual, expected,
+                        "{name} {tint:?} radius {radius:?} y {y} transposed {transposed}"
+                    );
+                }
             }
         }
     }
