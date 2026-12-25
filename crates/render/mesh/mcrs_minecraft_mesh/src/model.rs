@@ -123,7 +123,11 @@ impl Scratch {
                                 uvs: quad.uvs,
                                 shade,
                                 light,
-                                tint: colors.color(quad.tint, [x as i32, y as i32, z as i32]),
+                                tint: colors.color(
+                                    &mut self.blend,
+                                    quad.tint,
+                                    [x as i32, y as i32 - info.tint_position.drop(), z as i32],
+                                ),
                                 sprite: quad.sprite,
                             },
                         );

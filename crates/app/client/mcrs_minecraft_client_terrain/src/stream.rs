@@ -23,7 +23,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_gui_debug::ReloadChunks;
-use mcrs_minecraft_mesh::MeshTables;
+use mcrs_minecraft_mesh::{BlendRadius, MeshTables};
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render_frame::TerrainShade;
 use mcrs_minecraft_render_terrain::{Budget, Uploads};
@@ -33,6 +33,11 @@ use mcrs_minecraft_resource_set::active_resource_set::ActiveResourceSet;
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LightOptions {
     pub smooth_light: SmoothLight,
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BiomeBlend {
+    pub radius: BlendRadius,
 }
 
 #[derive(Resource, Clone, Copy)]
@@ -78,6 +83,7 @@ impl Plugin for StreamPlugin {
                 limit: self.budget.sprites.upload.saturating_mul(BACKLOG_FRAMES),
             })
             .init_resource::<LightOptions>()
+            .init_resource::<BiomeBlend>()
             .init_resource::<TerrainShade>()
             .init_resource::<CameraSectionReady>()
             .add_systems(
@@ -317,11 +323,13 @@ fn apply_dimension_shade(
 fn remesh_on_light_options(
     options: Res<LightOptions>,
     shade: Res<TerrainShade>,
+    blend: Res<BiomeBlend>,
     mut loader: ResMut<Loader>,
 ) {
     let options_changed = options.is_changed() && !options.is_added();
     let shade_changed = shade.is_changed() && !shade.is_added();
-    if !options_changed && !shade_changed {
+    let blend_changed = blend.is_changed() && !blend.is_added();
+    if !options_changed && !shade_changed && !blend_changed {
         return;
     }
     loader.mark_all_stale();
@@ -355,6 +363,7 @@ fn admit_meshing(
     pacing: Res<MeshPacing>,
     options: Res<LightOptions>,
     shade: Res<TerrainShade>,
+    blend: Res<BiomeBlend>,
     focus: Res<StreamFocus>,
     uploads: Option<Res<Uploads>>,
     backlog: Res<UploadBacklog>,
@@ -382,11 +391,14 @@ fn admit_meshing(
         let tints = BiomeTints::clone(&tints);
         let smooth_light = options.smooth_light;
         let shade = shade.0;
+        let blend_radius = blend.radius;
         loader.start_meshing(at, slot, |mut scratch| {
             pool.spawn(async move {
                 let tables = MeshTables {
                     blocks: &blocks,
                     biomes: &tints,
+                    unknown_biome: tints.plains(),
+                    blend_radius,
                 };
                 let mesh = scratch.mesh_section(&world, tables, at, slot, smooth_light, shade);
                 (mesh, scratch)

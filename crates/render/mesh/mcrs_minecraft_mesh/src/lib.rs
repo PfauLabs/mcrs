@@ -10,7 +10,7 @@ mod section_mesh;
 mod sweep;
 mod tint_palette;
 
-pub use biome_tint::{BiomeTint, Grass};
+pub use biome_tint::{BiomeTint, BlendRadius, Grass};
 pub use connectivity::{CONNECT_ALL, Connectivity, OPEN, SEALED, along};
 pub use scratch::Scratch;
 pub use section_mesh::{MeshTables, SectionMesh};

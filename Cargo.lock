@@ -4652,6 +4652,7 @@ dependencies = [
  "mcrs_minecraft_resource_pack",
  "mcrs_minecraft_resource_set",
  "mcrs_minecraft_voxel_shape",
+ "mcrs_minecraft_wire",
  "mcrs_voxel",
  "serde",
  "serde_json",
@@ -5743,6 +5744,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_engine_column_lifecycle",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_gui_debug",
  "mcrs_minecraft_item_model",
@@ -5765,8 +5767,11 @@ dependencies = [
  "mcrs_minecraft_resource_pack",
  "mcrs_minecraft_resource_set",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_wire",
  "mcrs_voxel",
  "objc2-metal 0.3.2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -10050,6 +10055,7 @@ dependencies = [
  "mcrs_minecraft_mesh_block",
  "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_wire",
  "mcrs_voxel",
  "serde",
  "serde_json",

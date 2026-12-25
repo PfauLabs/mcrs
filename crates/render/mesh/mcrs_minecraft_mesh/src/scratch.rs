@@ -1,4 +1,4 @@
-use crate::biome_tint::BlockColors;
+use crate::biome_tint::{BlendLayers, BlockColors};
 use crate::cube::set_corners;
 use crate::quad_sink::{Sink, axis_mut};
 use crate::sweep::{FLUID_KEY, PASS_KEY, PASS_KEY_BITS, pack_quad};
@@ -68,6 +68,7 @@ pub struct Scratch {
     greedy_by_pass: [Vec<[u32; QUAD_WORDS]>; Pass::COUNT],
     pub(super) section_faces: Vec<[u32; FACE_WORDS]>,
     pub(super) palette: TintPalette,
+    pub(super) blend: BlendLayers,
     pub(super) models_by_pass: [[Vec<u32>; FACE_GROUPS]; Pass::COUNT],
     pub(super) smooth_light: SmoothLight,
     pub(super) shade: CardinalLight,
@@ -90,6 +91,7 @@ pub(super) struct Sloped {
 pub(super) struct Face {
     pub(super) key: u8,
     pub(super) tint: Tint,
+    pub(super) tint_at: [i32; 3],
     pub(super) words: [u32; FACE_WORDS],
 }
 
@@ -124,6 +126,7 @@ impl Scratch {
             greedy_by_pass: Default::default(),
             section_faces: Vec::new(),
             palette: TintPalette::new(),
+            blend: BlendLayers::new(),
             models_by_pass: Default::default(),
             smooth_light: SmoothLight::default(),
             shade: CardinalLight::default(),
@@ -372,6 +375,7 @@ impl Scratch {
         Some(Face {
             key: cube.pass | drop << PASS_KEY_BITS,
             tint: cube.tint,
+            tint_at: [local[0], local[1] - info.tint_position.drop(), local[2]],
             words,
         })
     }
@@ -389,9 +393,9 @@ impl Scratch {
             Columns::Fluid(_) => self.fluid_face(catalog, local, face),
         }?;
         let cell = section_cell(local[0], local[1], local[2]);
-        let tint = self
-            .palette
-            .index(found.tint, cell, || colors.color(found.tint, local));
+        let tint = self.palette.index(found.tint, cell, || {
+            colors.color(&mut self.blend, found.tint, found.tint_at)
+        });
         FACE_TINT.set(&mut found.words, u64::from(tint));
         Some(found)
     }

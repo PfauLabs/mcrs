@@ -1,4 +1,4 @@
-use crate::biome_tint::{BiomeTint, BlockColors};
+use crate::biome_tint::{BiomeTint, BlendRadius, BlockColors};
 use crate::connectivity::{self, Connectivity};
 use crate::quad_sink::{PendingGroup, Sink, WORDS_PER_QUAD};
 use crate::scratch::{OutputSizes, Scratch};
@@ -14,6 +14,8 @@ use mcrs_voxel::SectionPos;
 pub struct MeshTables<'a> {
     pub blocks: &'a [BlockInfo],
     pub biomes: &'a [BiomeTint],
+    pub unknown_biome: BiomeTint,
+    pub blend_radius: BlendRadius,
 }
 
 pub struct SectionMesh {
@@ -40,6 +42,8 @@ impl Scratch {
         MeshTables {
             blocks: catalog,
             biomes,
+            unknown_biome,
+            blend_radius,
         }: MeshTables,
         section: [i32; 3],
         slot: u32,
@@ -73,10 +77,13 @@ impl Scratch {
         let colors = BlockColors::new(
             world,
             biomes,
+            unknown_biome,
+            blend_radius,
             SectionPos::new(section[0], section[1], section[2]),
         );
         self.section_faces.clear();
         self.palette.clear();
+        self.blend.clear();
         self.fluid_surfaces();
         self.greedy_cubes(catalog, &colors, &mut sink);
         self.greedy_fluids(catalog, &colors, &mut sink);
@@ -220,6 +227,13 @@ fn blocks_only(blocks: &[BlockInfo]) -> MeshTables<'_> {
     MeshTables {
         blocks,
         biomes: &[],
+        unknown_biome: BiomeTint {
+            grass: crate::biome_tint::Grass::Color(mcrs_minecraft_mesh_format::tint::WHITE),
+            foliage: mcrs_minecraft_mesh_format::tint::WHITE,
+            dry_foliage: mcrs_minecraft_mesh_format::tint::WHITE,
+            water: mcrs_minecraft_mesh_format::tint::WHITE,
+        },
+        blend_radius: BlendRadius::default(),
     }
 }
 
@@ -263,6 +277,7 @@ mod tests {
     use super::*;
     use crate::biome_tint::Grass;
     use glam::Vec3;
+    use mcrs_minecraft_mesh_block::block::TintPosition;
     use mcrs_minecraft_mesh_block::cube_face::CubeFace;
     use mcrs_minecraft_mesh_block::model_quad::ModelQuad;
     use mcrs_minecraft_mesh_format::QuadFormat;
@@ -576,6 +591,21 @@ mod tests {
         assert_eq!(at, mesh.groups.len(), "a group belongs to no bucket");
     }
 
+    fn quad(tint: Tint) -> ModelQuad {
+        ModelQuad {
+            positions: [Vec3::ZERO, Vec3::X, Vec3::ONE, Vec3::Y],
+            uvs: [[0.0; 2]; 4],
+            cull: None,
+            facing: mcrs_minecraft_core::Direction::Up,
+            face: None,
+            sprite: 0,
+            pass: Pass::Cutout,
+            shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
+            tint,
+            emission: 0,
+        }
+    }
+
     #[test]
     fn a_face_and_a_model_take_the_colour_of_the_biome_at_their_own_block() {
         const LOW: i32 = 2;
@@ -594,8 +624,11 @@ mod tests {
                 water: 0xcba987,
             },
         ];
-        let mut world = one_section_world(|x, y, z| {
-            u16::from(x == 3 && z == 3 && (y == LOW as usize || y == HIGH as usize))
+        let mut world = one_section_world(|x, y, z| match (x, y, z) {
+            (3, 2 | 12, 3) => 1,
+            (5, 7, 5) => 2,
+            (5, 8, 5) => 3,
+            _ => 0,
         });
         world.biome = |at| u16::from(at.y >= 8);
 
@@ -617,25 +650,22 @@ mod tests {
                         uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
                     }; 6],
                 ),
-                quads: vec![ModelQuad {
-                    positions: [Vec3::ZERO, Vec3::X, Vec3::ONE, Vec3::Y],
-                    uvs: [[0.0; 2]; 4],
-                    cull: None,
-                    facing: mcrs_minecraft_core::Direction::Up,
-                    face: None,
-                    sprite: 0,
-                    pass: Pass::Cutout,
-                    shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
-                    tint,
-                    emission: 0,
-                }],
+                quads: vec![quad(tint)],
                 ..BlockInfo::default()
             };
+            let [lower, upper] =
+                [TintPosition::Own, TintPosition::Below].map(|tint_position| BlockInfo {
+                    quads: block.quads.clone(),
+                    tint_position,
+                    ..BlockInfo::default()
+                });
             let mesh = Scratch::new().mesh_section(
                 &world,
                 MeshTables {
-                    blocks: &[BlockInfo::default(), block],
+                    blocks: &[BlockInfo::default(), block, lower, upper],
                     biomes: &BIOMES,
+                    unknown_biome: BIOMES[0],
+                    blend_radius: BlendRadius::default(),
                 },
                 [0, 0, 0],
                 0,
@@ -667,7 +697,12 @@ mod tests {
                 .iter()
                 .map(model_color)
                 .collect();
-            assert_eq!(models, colors, "the model quads of {tint:?}");
+            let [low, high] = colors;
+            assert_eq!(
+                models,
+                [low, low, low, high],
+                "the model quads of {tint:?}, with a plant across the border between two blocks"
+            );
         }
     }
 

@@ -312,6 +312,7 @@ impl Scratch {
         Some(Face {
             key: pass as u8 | drop << PASS_KEY_BITS | FLUID_KEY,
             tint: fluid_tint(fluid),
+            tint_at: local,
             words,
         })
     }
@@ -340,7 +341,7 @@ impl Scratch {
             } else {
                 Pass::Translucent
             };
-            let tint = colors.color(fluid_tint(fluid), slope.cell);
+            let tint = colors.color(&mut self.blend, fluid_tint(fluid), slope.cell);
             let out = &mut pass.of_mut(&mut self.models_by_pass)[UNGROUPED];
 
             let mut corners = slope.corners;

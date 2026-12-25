@@ -21,5 +21,6 @@ mcrs_minecraft_volume.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_wire.workspace = true
 serde.workspace = true
 serde_json.workspace = true
