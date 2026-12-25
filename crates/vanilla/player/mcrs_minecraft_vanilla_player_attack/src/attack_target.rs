@@ -124,11 +124,14 @@ pub(crate) struct Targets<'w, 's> {
 impl Targets<'_, '_> {
     pub(crate) fn named_by(&self, sender: Entity, id: i32) -> Option<Target> {
         let target = self.of_entity(self.ids.as_deref()?.get(id)?)?;
-        let level = self
-            .teleports
+        (target.kind == EntityType::Player || self.client_level(sender) == ClientLevel::Current)
+            .then_some(target)
+    }
+
+    pub(crate) fn client_level(&self, sender: Entity) -> ClientLevel {
+        self.teleports
             .get(sender)
-            .map_or(ClientLevel::Current, TeleportSync::client_level);
-        (target.kind == EntityType::Player || level == ClientLevel::Current).then_some(target)
+            .map_or(ClientLevel::Current, TeleportSync::client_level)
     }
 
     fn of_entity(&self, entity: Entity) -> Option<Target> {

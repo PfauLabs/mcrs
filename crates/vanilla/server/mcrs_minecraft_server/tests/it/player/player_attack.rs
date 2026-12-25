@@ -643,6 +643,56 @@ fn trk_id_004_an_attack_before_the_accept_of_a_dimension_change_hits_no_mob() {
     assert!(!arena.alice_disconnected());
 }
 
+#[test]
+fn trk_id_004_a_hit_on_a_player_before_the_accept_of_a_dimension_change_sweeps_no_mob() {
+    use mcrs_minecraft_engine_player_state::ClientOnGround;
+
+    let mut arena = Arena::start_in(
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        add_items,
+    );
+    let overworld = arena.server.dim;
+    let end = host_app::label_of(&arena.server.app, "minecraft:the_end");
+    let (pig, _) = arena.summon_pig(DVec3::new(7.4, 64.0, 10.5), Summoned::NoAi);
+    arena.move_alice(overworld, end, "minecraft:the_end");
+    arena.move_alice(end, overworld, "minecraft:overworld");
+    for player in [arena.alice_player, arena.bob_player] {
+        arena.server.set_game_mode(player, GameMode::Survival);
+    }
+    arena.server.load(arena.alice);
+    equip_iron_sword(&mut arena);
+    let bob = arena.bob_player;
+    let bob_id = player_network_id(arena.server.session_of(arena.bob).unwrap());
+
+    for (accepted, case) in [(false, "before the accept"), (true, "after the accept")] {
+        if accepted {
+            confirm_teleport_and_move(&mut arena, DVec3::ZERO);
+        }
+        let _ = arena.server.ticks_all(30);
+        arena
+            .server
+            .world()
+            .get_mut::<Transform>(bob)
+            .unwrap()
+            .translation = DVec3::new(6.5, 64.0, 10.5);
+        arena
+            .server
+            .world()
+            .get_mut::<ClientOnGround>(arena.alice_player)
+            .unwrap()
+            .0 = true;
+        let before = (arena.health(bob), arena.health(pig));
+
+        let _ = arena.attack(bob, bob_id);
+
+        assert!(arena.health(bob) < before.0, "{case}: the hit on the player");
+        assert_eq!(arena.health(pig) < before.1, accepted, "{case}: the sweep");
+    }
+}
+
 fn the_attack_packet_that_arrives_first_hits_first() {
     let mut arena = Arena::start();
     arena
