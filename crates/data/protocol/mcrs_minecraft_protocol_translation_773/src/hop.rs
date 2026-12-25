@@ -16,9 +16,6 @@ use crate::{chunk, clientbound, configuration, entity, stack};
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_9,
     session: &[
-        source::ADD_ENTITY,
-        source::REMOVE_ENTITIES,
-        source::SET_ENTITY_DATA,
         source::OPEN_SCREEN,
         source::MOUNT_SCREEN_OPEN,
         source::CONTAINER_CLOSE,
@@ -26,6 +23,11 @@ pub static HOP: Hop<State> = Hop {
         source::CONTAINER_SET_DATA,
         source::CONTAINER_SET_SLOT,
         source::SET_TIME,
+    ],
+    entities: &[
+        source::ADD_ENTITY,
+        source::REMOVE_ENTITIES,
+        source::SET_ENTITY_DATA,
     ],
     hovers: &HOVERS,
     stacks: &stack::RULES,
@@ -72,7 +74,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::REMOVE_ENTITIES, entity::remove_entities),
     HookRow::play(source::SET_TIME, entity::set_time),
-    HookRow::play(source::ENTITY_EVENT, entity::entity_event),
+    HookRow::play_packet_only(source::ENTITY_EVENT, &[], entity::entity_event),
     HookRow::play(source::EXPLODE, |c, f| {
         explode(c, f, clientbound::explosion)
     }),

@@ -30,6 +30,7 @@ sources:
   - docs/spec/bedrock-game-packets.md
   - docs/spec/bedrock-handshake.md
   - docs/spec/bedrock-wire.md
+  - docs/spec/biome-tint.md
   - docs/spec/block-breaking.md
   - docs/spec/block-drops.md
   - docs/spec/block-entity-models.md
@@ -209,7 +210,7 @@ A rule id such as `CMD-TP-013` has a domain prefix, a topic and a number. Tests 
 | Client: titles and boss bars on the screen | `client-title.md`, `client-boss-bar.md` | `CTTL-*`, `CBAR-*` |
 | Client: health, food and air HUD | `client-health-hud.md`, `client-air-hud.md` | `CHH-*`, `CAH-*` |
 | Client: inventory, container screens, creative inventory | `client-inventory.md`, `client-container-screen.md`, `client-creative-inventory.md` | `CINV-*`, `CCS-*`, `CCI-*` |
-| Block models and light | `block-model-resolution.md`, `block-face-bake.md`, `block-entity-models.md`, `block-smooth-light.md`, `client-sign-text.md` | `BMR`, `BFB`, `BEM`, `BSL`, `SIGN` |
+| Block models and light | `block-model-resolution.md`, `block-face-bake.md`, `block-entity-models.md`, `block-smooth-light.md`, `biome-tint.md`, `client-sign-text.md` | `BMR`, `BFB`, `BEM`, `BSL`, `TINT`, `SIGN` |
 | Sound subsystem | `client-sound.md`, `server-sounds.md` | `CSND-*`, `SSND-*` |
 
 An entry here means that a specification exists, not that its behavior is implemented or ready to implement. `client-knowledge.md` and `reach.md` still have unrun experiments and rules marked `source_suggested`. `client-crosshair.md`, `dialog.md`, `block-connections.md` and `text-component.md` also have unresolved cases. Crosshair sprite names and sizes are asset-confirmed, dialog and connection fixtures confirm some rules, and text output has fixture-confirmed rules; none of these facts makes the whole specification ready. For the implementation status of reach checks, see [Parity with vanilla](/docs/en/concepts/parity/).

@@ -1,4 +1,4 @@
-use crate::client_view_distance::on_client_view_distance;
+use crate::client_view_distance::{ViewDistanceInputChanged, derive_view_distances};
 use crate::consume_inbound_player_spawn::{InboundPlayerSpawnSet, consume_inbound_player_spawn};
 use crate::departure::PlayerTransfer;
 use crate::enter_level_packets::{EnterLevel, EnterLevelSet, enter_levels};
@@ -8,9 +8,11 @@ use crate::player_dimension_change::receive_transfers;
 use crate::player_order::{OrderedPlayer, obey_orders};
 use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{
-    on_message, resource_exists, resource_exists_and_changed,
+    any_component_removed, any_match_filter, on_message, resource_exists,
+    resource_exists_and_changed,
 };
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
@@ -40,7 +42,15 @@ impl Plugin for PlayerFlowPlugin {
         app.add_message::<OrderedPlayer>();
         app.add_message::<OutboundPlayerLeft>();
         app.add_message::<OutboundPlayerReleased>();
-        app.add_observer(on_client_view_distance);
+        app.add_systems(
+            FixedUpdate,
+            derive_view_distances
+                .run_if(
+                    any_match_filter::<ViewDistanceInputChanged>
+                        .or_else(any_component_removed::<MaxViewDistance>),
+                )
+                .in_set(TickSet::ClientInput),
+        );
         app.add_systems(
             Update,
             (

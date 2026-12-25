@@ -10,6 +10,7 @@ use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
@@ -163,10 +164,7 @@ pub fn spawn_viewer(
         .spawn((
             Player,
             Transform::from_translation(position),
-            PlayerViewDistance {
-                distance: view_distance,
-                ..PlayerViewDistance::default()
-            },
+            PlayerViewDistance::new(view_distance, MaxViewDistance::default()),
             SentChunkView::default(),
             InDimension(dimension),
             Owner(session),

@@ -21,7 +21,8 @@ use crate::{block_entity, chunk, clientbound, commands, configuration, entity, s
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
-    session: &[
+    session: &[],
+    entities: &[
         newer::ADD_ENTITY,
         newer::BUNDLE_DELIMITER,
         newer::REMOVE_ENTITIES,

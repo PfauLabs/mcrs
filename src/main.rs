@@ -139,6 +139,7 @@ fn serve() -> AppExit {
             default_game_mode: settings.default_game_mode,
             start_difficulty: Some(settings.difficulty),
             spawn: settings.world.spawn,
+            max_view_distance: settings.max_view_distance,
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),

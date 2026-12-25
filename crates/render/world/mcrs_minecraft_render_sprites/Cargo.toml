@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_render_sprites"
-description = "The terrain sprite atlases, the tint map, the sprite animations, the GPU word array and the upload staging"
+description = "The terrain sprite atlases, the sprite animations, the GPU word array and the upload staging"
 version.workspace = true
 edition.workspace = true
 

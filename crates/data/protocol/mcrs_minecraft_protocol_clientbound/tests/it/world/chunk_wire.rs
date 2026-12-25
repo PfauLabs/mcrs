@@ -4,7 +4,9 @@ use mcrs_minecraft_chunk::{
     direct_bits, encode_container,
 };
 use mcrs_minecraft_protocol::{Encode, VarInt};
-use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkSection, encode_section};
+use mcrs_minecraft_protocol_clientbound::chunk::{
+    CellKind, ChunkData, ChunkSection, SectionDirectBits, encode_section,
+};
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
 use std::borrow::Cow;
 
@@ -173,8 +175,6 @@ fn a_direct_container_from_a_registry_of_one_biome_is_a_decode_error() {
 fn column(section_count: usize) -> Vec<ChunkSection> {
     (0..section_count)
         .map(|index| ChunkSection {
-            non_empty_block_count: index as u16 * 7,
-            fluid_count: 0,
             blocks: blocks(&block_ids(1 + index as u32 * 60)),
             biomes: biomes(&biome_ids(1 + index as u32 * 5)),
         })
@@ -185,12 +185,10 @@ fn write_column_the_way_the_server_does(sections: &[ChunkSection]) -> Vec<u8> {
     let mut data = Vec::new();
     for section in sections {
         encode_section(
-            section.non_empty_block_count,
-            section.fluid_count,
             &section.blocks,
             &section.biomes,
-            direct_bits(BLOCK_STATE_COUNT),
-            direct_bits(BIOME_REGISTRY_LEN),
+            SectionDirectBits::of_block_states_and_biomes(BLOCK_STATE_COUNT, BIOME_REGISTRY_LEN),
+            |_| CellKind::Block,
             &mut data,
         )
         .unwrap();

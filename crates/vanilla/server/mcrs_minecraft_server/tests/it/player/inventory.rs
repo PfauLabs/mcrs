@@ -1,26 +1,36 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use bevy_app::{FixedUpdate, Update};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
+use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_bridge::{Departing, DisconnectProtocolPlugin};
+use mcrs_minecraft_engine_bridge::Departing;
 use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest, WorldSave};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
-use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
-use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
+use mcrs_minecraft_engine_inventory_menu::{HolderMenus, MenuButtons, MenuCommandsExt, MenuParts};
+use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::{
+    InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased, PersistedRegistry,
+    PersistedSnapshot,
+};
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_entity::{ItemEntity, Start};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
+use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -32,7 +42,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };
 use mcrs_minecraft_registry_fixtures::test_item_table;
-use mcrs_minecraft_save::{PlayerDat, read_player_dat};
+use mcrs_minecraft_save::{PlayerDat, player_dat_path, read_player_dat};
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_item_launch::Form;
@@ -87,7 +97,6 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
-        DisconnectProtocolPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
@@ -300,6 +309,33 @@ fn inv_sel_002_a_pickup_in_the_tick_of_a_selection_fills_the_new_selected_slot()
         [at(0, Item::Stone, 10), at(4, Item::Stone, 13)]
     );
     assert_eq!(world.get::<Selected>(player), Some(&Selected(4)));
+
+    let moved = FEET + DVec3::new(3.0, 0.0, 0.0);
+    world.get_mut::<Transform>(player).unwrap().translation = moved;
+    server.ticks(anchor, 2);
+    let world = server.world();
+    world
+        .commands()
+        .spawn_stack(ItemStack::new(
+            Kind(Item::Stone.id().number()),
+            Count::new(2).unwrap(),
+        ))
+        .launch(Launch {
+            source: BirthSource::Block(BlockPos::new(11, 64, 8)),
+            form: Form::Fixed(Start {
+                position: moved,
+                velocity: DVec3::ZERO,
+            }),
+            values: ItemEntity::with_pickup_delay(10),
+        });
+    world.flush();
+    server.ticks(anchor, 12);
+
+    let world = server.world();
+    assert_eq!(
+        stacks(world, player),
+        [at(0, Item::Stone, 10), at(4, Item::Stone, 15)]
+    );
 }
 
 #[test]
@@ -350,6 +386,154 @@ fn inv_sav_003_a_rejoin_holds_the_inventory_of_the_leave() {
         [at(0, Item::Stone, 5), at(4, Item::Dirt, 7)]
     );
     assert_eq!(world.get::<Selected>(player), Some(&Selected(4)));
+}
+
+#[derive(Debug, PartialEq)]
+struct SavedLeave {
+    files: Vec<Vec<u8>>,
+    left: Vec<usize>,
+    released: Vec<usize>,
+    dropped: Vec<Placed>,
+    chest: Vec<Placed>,
+    chest_viewers: usize,
+}
+
+fn stone(count: u8) -> ItemStack {
+    ItemStack::new(
+        Kind(Item::Stone.id().number()),
+        Count::new(count).expect("a count above 0"),
+    )
+}
+
+fn open_chest(world: &mut World, player: Entity, chest: Entity) {
+    let parts = MenuParts::new([chest, player]).expect("two parts");
+    world.commands().entity(player).open_menu(
+        MenuLayout::of(MenuType::Generic9x3).expect("a generic menu"),
+        parts,
+        MenuButtons::default(),
+    );
+    world.flush();
+}
+
+struct LeavingPlayer {
+    uuid: Uuid,
+    inventory: Vec<Placed>,
+    crafting: Option<u8>,
+}
+
+fn leave_in_batches(leavers: &[LeavingPlayer], batch: usize) -> SavedLeave {
+    let mut server = start(&[OVERWORLD]);
+    let world = server.world();
+    let chest = world.spawn(Slots::new(27)).id();
+    world.commands().spawn_stack(stone(9)).put_at(chest, 3);
+    world.flush();
+    let stays = join(&mut server, Uuid::from_u128(u128::MAX), &file(&[]));
+    let stays = server.player(stays);
+    open_chest(server.world(), stays, chest);
+    let sessions: Vec<PlayerSession> = leavers
+        .iter()
+        .map(
+            |LeavingPlayer {
+                 uuid,
+                 inventory,
+                 crafting,
+             }| {
+                let anchor = join(&mut server, *uuid, &file(inventory));
+                send(&mut server, anchor, pick_up(36, 0));
+                server.ticks(anchor, 2);
+                let player = server.player(anchor);
+                let world = server.world();
+                assert_eq!(cursor(world, player), inventory[..1]);
+                open_chest(world, player, chest);
+                if let Some(count) = *crafting {
+                    let grid = world.get::<PlayerHolders>(player).unwrap().craft_grid;
+                    (world.commands().spawn_stack(stone(count))).put_at(grid, 1);
+                    world.flush();
+                }
+                server.session_of(anchor).unwrap()
+            },
+        )
+        .collect();
+
+    let save_dir = std::env::temp_dir().join(format!("mcrs-mass-leave-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&save_dir).unwrap();
+    let world = server.world();
+    world.insert_resource(WorldSave(save_dir.clone()));
+    for batch in sessions.chunks(batch) {
+        world.write_message_batch(
+            batch
+                .iter()
+                .map(|&session| InboundPlayerDespawn { session }),
+        );
+        world.run_schedule(Update);
+    }
+    world.insert_resource(SaveRequest::All);
+    world.run_schedule(FixedUpdate);
+
+    let place = |session| sessions.iter().position(|&known| known == session).unwrap();
+    let left = world
+        .resource_mut::<Messages<OutboundPlayerLeft>>()
+        .drain()
+        .map(|left| place(left.session))
+        .collect();
+    let mut released: Vec<usize> = world
+        .resource_mut::<Messages<OutboundPlayerReleased>>()
+        .drain()
+        .map(|released| place(released.session))
+        .collect();
+    released.sort_unstable();
+    let files = leavers
+        .iter()
+        .map(|leaver| std::fs::read(player_dat_path(&save_dir, leaver.uuid)).unwrap())
+        .collect();
+    for leaver in leavers {
+        let saved = read_player_dat(&save_dir, leaver.uuid).unwrap().unwrap();
+        assert_eq!(
+            saved.get("Inventory"),
+            file(&leaver.inventory).get("Inventory")
+        );
+    }
+    let _ = std::fs::remove_dir_all(save_dir);
+    let world = server.world();
+    SavedLeave {
+        files,
+        left,
+        released,
+        dropped: dropped(world),
+        chest: stacks(world, chest),
+        chest_viewers: world.resource::<HolderMenus>().menus_of(chest).len(),
+    }
+}
+
+#[test]
+fn inv_cls_003_players_that_leave_in_one_tick_save_the_files_of_single_leaves() {
+    ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(4).build());
+    let leavers: Vec<LeavingPlayer> = (1..=6)
+        .map(|count| {
+            let is_full = count % 3 == 0;
+            LeavingPlayer {
+                uuid: Uuid::from_u128(count.into()),
+                inventory: if is_full {
+                    (0..36).map(|slot| at(slot, Item::Dirt, 64)).collect()
+                } else {
+                    vec![at(0, Item::Stone, count), at(20, Item::Dirt, 7 + count)]
+                },
+                crafting: is_full.then_some(count),
+            }
+        })
+        .collect();
+
+    let together = leave_in_batches(&leavers, leavers.len());
+
+    assert_eq!(together.left, [0, 1, 2, 3, 4, 5]);
+    assert_eq!(together.released, [0, 1, 2, 3, 4, 5]);
+    assert_eq!(
+        together.dropped,
+        [at(0, Item::Stone, 3), at(0, Item::Stone, 6)]
+    );
+    assert_eq!(together.chest, [at(3, Item::Stone, 9)]);
+    assert_eq!(together.chest_viewers, 1);
+    assert_eq!(together, leave_in_batches(&leavers, 1));
 }
 
 #[test]

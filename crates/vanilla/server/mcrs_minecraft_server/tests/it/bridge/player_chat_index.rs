@@ -26,7 +26,7 @@ fn chat() -> PacketPayload {
 }
 
 fn chat_of(content: &str) -> PacketPayload {
-    PacketPayload::PlayerChat(UnsignedPlayerChat {
+    PacketPayload::PlayerChat(Box::new(UnsignedPlayerChat {
         sender: Uuid::from_u128(1),
         content: content.to_owned(),
         timestamp: 0,
@@ -34,7 +34,7 @@ fn chat_of(content: &str) -> PacketPayload {
         chat_type: ChatTypeId(0),
         sender_name: RawText::from_text(&Text::<ItemHover>::text("A")).unwrap(),
         target_name: None,
-    })
+    }))
 }
 
 fn login() -> PacketPayload {

@@ -57,14 +57,14 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### wire
 
-- `mcrs_minecraft_wire`: Encode and decode traits, variable-length integers, hex digits and primitive codecs for the Minecraft: Java Edition protocol
+- `mcrs_minecraft_wire`: Encode and decode traits, variable-length integers, hex digits, primitive codecs and the block state number for the Minecraft: Java Edition protocol
 - `mcrs_minecraft_wire_macros`: Derive macros for the codec traits of mcrs_minecraft_wire
 
 ### Other
 
 - `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, object-only values, values of either of two forms and the default checks
-- `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, a look and the relative flags of a teleport, heightmap names, the difficulty and its settings, codec helpers such as is_default, and the game version
+- `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, a look, the point that it starts from and the relative flags of a teleport, heightmap names, the main arm, the limit of a view distance, the difficulty and its settings, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version, and what a test or a tool needs from its machine: the workspace root and a free port
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
@@ -434,16 +434,16 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_engine_cell`: Worlds that tick in lockstep: owned input in, owned output out, each world placed inline or on a thread of its own
 - `mcrs_engine_link`: The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline, on a thread of its own or on a shared pool
-- `mcrs_engine_muxer`: Fans the changes of a world out to its viewers: tiles and tile streams for entities, version streams for chunks, and bytes encoded once and shared
+- `mcrs_engine_muxer`: Fans the changes of a world out to its viewers: the players of a crowd in reach, tile streams for the other entities, version streams for chunks, and bytes encoded once and shared
 - `mcrs_engine_store`: The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link
-- `mcrs_engine_tile_delta`: The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer
+- `mcrs_engine_tile_delta`: The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, the records of a crowd in one tick and the bytes of a viewer
 - `mcrs_minecraft_engine_access`: The ban list and the whitelist of the server, their files and the messages that edit and enforce them
 - `mcrs_minecraft_engine_block`: The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels
 - `mcrs_minecraft_engine_block_update`: The block set request, the voxel update and the block drops
 - `mcrs_minecraft_engine_bridge`: The session side of the network edge: the bridge between the connections and the host, sessions, disconnects, dimension inputs and latency
 - `mcrs_minecraft_engine_bus`: The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time
 - `mcrs_minecraft_engine_cells`: The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the entity id ranges, the roster, join placement, the chunk write settings and the autosave cadence
-- `mcrs_minecraft_engine_channel`: The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the join preparation and the player roster rows
+- `mcrs_minecraft_engine_channel`: The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the join preparation, the player roster rows and the index of the online players
 - `mcrs_minecraft_engine_column_lifecycle`: The loading, the tickets, the simulation area, the light gate and the trace of a column
 - `mcrs_minecraft_engine_column_streams`: The column streams of a dimension world: the column packets, the light codec, held light and hot tickets
 - `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column production, column light, the scheduled ticks of the loaded columns and heightmap upkeep
@@ -502,7 +502,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### replication
 
 - `mcrs_minecraft_replication`: The values of Minecraft entity replication that a dimension writes for the edge: player and mob reports, signals, spawn looks, attribute states, poses and the record encoder
-- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends
+- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for the moves of players, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends
 
 ### Other
 
@@ -583,7 +583,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_render_layout`: The generated GPU records of the world passes and the shader library that the world shaders import
 - `mcrs_minecraft_render_panorama`: The title screen panorama pass: the spinning cube map and its blur
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
-- `mcrs_minecraft_render_sprites`: The terrain sprite atlases, the tint map, the sprite animations, the GPU word array and the upload staging
+- `mcrs_minecraft_render_sprites`: The terrain sprite atlases, the sprite animations, the GPU word array and the upload staging
 - `mcrs_minecraft_render_terrain`: The terrain store: the geometry arenas, the uploads, the section cull pass and the draw list
 
 ### Other
@@ -640,6 +640,13 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_session_fixtures`: A Bevy test session of the client: the app with the plugins under test, a scripted login, packets from the server and a stone floor
 - `mcrs_minecraft_client_ticks`: The text format of the client ticks that the client recorder writes and the physics parity tests read
 
+### lobby
+
+- `mcrs_minecraft_lobby_bench`: Loads a real server process with bots over TCP like a lobby after a restart, and records every tick, queue, join stage and resource of the run
+- `mcrs_minecraft_lobby_crowd`: The bots of a lobby load run, which join a server over TCP and keep to a schedule
+- `mcrs_minecraft_lobby_scenario`: The plan of a lobby load run and the records that the server and the load generator exchange
+- `mcrs_minecraft_lobby_server`: The server process of a lobby load run, with a recorder of each tick and a control port
+
 ### mob
 
 - `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
@@ -675,5 +682,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_translation_generator`: Writes the remap tables and the Rust tables of the translation hops from the stored protocol translation schemas
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
+- `mcrs_process_usage`: CPU time, memory, threads and open files of a process, and the CPU load of the machine, on macOS and Linux, for the benchmarks
 - `mcrs_schedule_fixtures`: The check that the systems of a Bevy schedule have no unordered conflicting pair, for the tests of the server and the client
-- `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests
+- `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread and of the process, for tests and benchmarks

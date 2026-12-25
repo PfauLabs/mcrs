@@ -129,7 +129,6 @@ mod tests {
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_dimension::Dimension;
     use mcrs_minecraft_engine_section::{SectionIndex, SectionStageChanged};
-    use mcrs_voxel::SectionPos;
 
     use super::*;
     use crate::column_generation::{GenerationAnswer, GenerationOutcome};
@@ -161,7 +160,7 @@ mod tests {
         let mut world = store_world();
         world.insert_resource(LightGated);
         world.spawn((Dimension, SectionIndex::new()));
-        let view = ChunkTrackingView::new(SectionPos::new(0, 0, 0), 4, 4);
+        let view = ChunkTrackingView::new(ColumnPos::new(0, 0), 4, 1);
         let viewer = world.spawn(SentChunkView(Some(view))).id();
         world.insert_resource(production);
         world.insert_resource(store);

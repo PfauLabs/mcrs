@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
+use crate::client_view_distance::view_distance;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::DimensionChangeError;
 use crate::enter_level_packets::EnterLevel;
@@ -200,6 +201,8 @@ pub(crate) fn place(
         ))
         .id();
     carried.insert_into(world, player);
+    let view_distance = view_distance(world.get(player), world.get(player), world.get(dimension));
+    world.entity_mut(player).insert(view_distance);
     Ok(player)
 }
 

@@ -1,13 +1,15 @@
 use crate::despawn_inbound_player::despawn_inbound_player;
 use crate::pose_systems::PoseSystems;
-use crate::publish_pose::{OwnPoseEntries, publish_pose};
+use crate::publish_player_entries::{
+    EntrySourceChanged, PublishPlayerEntries, publish_player_entries,
+};
 use crate::send_own_attributes::send_own_attributes;
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
-use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
@@ -52,9 +54,6 @@ impl Plugin for DimPlayerPlugin {
         if let Err(error) = app.try_register_required_components::<Player, Pose>() {
             tracing::error!("a player does not require its pose: {error}");
         }
-        if let Err(error) = app.try_register_required_components::<Player, OwnPoseEntries>() {
-            tracing::error!("a player does not require its own pose entries: {error}");
-        }
         app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin));
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
@@ -66,7 +65,7 @@ impl Plugin for DimPlayerPlugin {
                     .in_set(TickSet::Simulate)
                     .in_set(GameTickSystems)
                     .before(MotionPass),
-                PoseSystems::Publish
+                PublishPlayerEntries
                     .in_set(TickSet::Project)
                     .after(DamageSet::Clamp)
                     .before(OwnAttributesSet),
@@ -78,7 +77,15 @@ impl Plugin for DimPlayerPlugin {
             FixedPostUpdate,
             PlayerMotionSet::Teleport.before(VoxelUpdateSet::NetworkSync),
         );
-        app.add_systems(FixedUpdate, publish_pose.in_set(PoseSystems::Publish));
+        app.add_systems(
+            FixedUpdate,
+            publish_player_entries
+                .run_if(
+                    any_match_filter::<EntrySourceChanged>
+                        .or_else(on_message::<PlayerEnteredWorld>),
+                )
+                .in_set(PublishPlayerEntries),
+        );
         app.add_systems(
             FixedPreUpdate,
             dispatch_inbound_to_dim

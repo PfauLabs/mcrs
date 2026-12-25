@@ -113,7 +113,6 @@ pub(crate) struct DimensionParts {
     seed: DimensionSeed,
     builders: DimensionBuilders,
     plugins: DimensionPlugins,
-    placement: WorldPlacement,
 }
 
 pub(crate) fn collect_dimension(
@@ -152,7 +151,6 @@ pub(crate) fn collect_dimension(
             .get_resource::<DimensionPlugins>()
             .cloned()
             .unwrap_or_default(),
-        placement: world_placement(host),
     };
     Ok(CollectedDimension { facts, disk, parts })
 }
@@ -198,7 +196,6 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
         seed,
         builders,
         plugins,
-        placement,
     } = parts;
     add_engine_parts(&mut sub_app, &roots, &layering, rules);
     builders.build(&seed, &facts.build(), &mut sub_app)?;
@@ -207,9 +204,7 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     plugins_ready(&mut sub_app, &facts.dimension).await;
     sub_app.finish();
     sub_app.cleanup();
-    if placement == WorldPlacement::Inline {
-        run_schedules_on_one_thread(sub_app.world_mut());
-    }
+    run_schedules_on_one_thread(sub_app.world_mut());
     Ok(sub_app)
 }
 

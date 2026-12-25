@@ -37,6 +37,8 @@ fn model_vertices() -> Vec<u32> {
         pack::MODEL_U.set(&mut words, uv[0]);
         pack::MODEL_V.set(&mut words, uv[1]);
         pack::MODEL_SHADE.set(&mut words, 255);
+        pack::MODEL_TINT.set(&mut words, pack::MODEL_TINT.max());
+        pack::MODEL_TINT_HIGH.set(&mut words, pack::MODEL_TINT_HIGH.max());
         vertices.extend(words);
     }
     vertices
@@ -224,14 +226,14 @@ fn quad_words() -> [u32; 2] {
     quad
 }
 
-fn full_path_bindings() -> [u32; 16] {
+fn full_path_bindings() -> [u32; 14] {
     let bindings: Vec<u32> = Terrain::draw_layout(RenderPath::Full)
         .entries
         .iter()
         .map(|entry| entry.binding)
         .collect();
-    let Ok(bindings) = <[u32; 16]>::try_from(bindings) else {
-        panic!("the terrain draw group of the full path holds 16 entries in this order");
+    let Ok(bindings) = <[u32; 14]>::try_from(bindings) else {
+        panic!("the terrain draw group of the full path holds 14 entries in this order");
     };
     bindings
 }
@@ -266,8 +268,6 @@ fn terrain_group(
         atlas2_binding,
         atlas3_binding,
         atlas_sampler_binding,
-        tints_binding,
-        tint_sampler_binding,
         animations_binding,
         sprites_binding,
         faces_binding,
@@ -305,14 +305,6 @@ fn terrain_group(
         entries.extend([
             BindGroupEntry {
                 binding: atlas_sampler_binding,
-                resource: BindingResource::Sampler(&sampler),
-            },
-            BindGroupEntry {
-                binding: tints_binding,
-                resource: BindingResource::TextureView(&view),
-            },
-            BindGroupEntry {
-                binding: tint_sampler_binding,
                 resource: BindingResource::Sampler(&sampler),
             },
             BindGroupEntry {

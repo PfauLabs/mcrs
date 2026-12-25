@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -23,8 +24,10 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -62,14 +65,14 @@ public final class SceneCapture implements FabricClientGameTest {
 				if (!filter.isEmpty() && !filter.equals(name)) {
 					continue;
 				}
-				runScene(context, scene, out);
+				runScene(context, scene, scenes, out);
 			}
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
 	}
 
-	private static void runScene(ClientGameTestContext context, JsonObject scene, Path out) throws IOException {
+	private static void runScene(ClientGameTestContext context, JsonObject scene, Path scenes, Path out) throws IOException {
 		String name = scene.get("name").getAsString();
 		JsonArray size = scene.getAsJsonArray("resolution");
 		int width = size.get(0).getAsInt();
@@ -85,6 +88,8 @@ public final class SceneCapture implements FabricClientGameTest {
 		List<Shot> shots = new ArrayList<>();
 		JsonArray frames = new JsonArray();
 		JsonArray observations = new JsonArray();
+		List<JsonObject> tints = new ArrayList<>();
+		TintLog.start();
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			settle(context, world);
 			world.getServer().runCommand("gamemode spectator " + PLAYER);
@@ -116,14 +121,7 @@ public final class SceneCapture implements FabricClientGameTest {
 					context.waitTicks(2);
 				} else if (step.has("press_key")) {
 					String binding = step.get("press_key").getAsString();
-					context.getInput().pressKey(options -> {
-						for (KeyMapping mapping : options.keyMappings) {
-							if (mapping.getName().equals(binding)) {
-								return mapping;
-							}
-						}
-						throw new IllegalArgumentException("no key binding " + binding);
-					});
+					context.getInput().pressKey(options -> keyMapping(options, binding));
 					context.waitTicks(2);
 				} else if (step.has("add_entity")) {
 					context.runOnClient(client -> EntityProbe.add(client, step.getAsJsonObject("add_entity")));
@@ -142,6 +140,29 @@ public final class SceneCapture implements FabricClientGameTest {
 					types.addProperty("version", System.getProperty("mcrs.capture.version"));
 					types.add("types", context.computeOnClient(EntityProbe::types));
 					Files.writeString(out.resolve(name + "." + step.get("entity_types").getAsString() + ".types.json"), GSON.toJson(types) + "\n");
+				} else if (step.has("options")) {
+					applyOptions(context, step.getAsJsonObject("options"));
+				} else if (step.has("resource_packs")) {
+					useResourcePacks(context, scenes.resolve("packs"), step.getAsJsonArray("resource_packs"));
+				} else if (step.has("press_debug_key")) {
+					String binding = step.get("press_debug_key").getAsString();
+					context.getInput().holdKey(options -> keyMapping(options, "key.debug.modifier"));
+					context.getInput().pressKey(options -> keyMapping(options, binding));
+					context.getInput().releaseKey(options -> keyMapping(options, "key.debug.modifier"));
+				} else if (step.has("send_chunk")) {
+					ChunkProbe.send(world, step.getAsJsonArray("send_chunk"), step.get("biome").getAsString());
+				} else if (step.has("forget_chunk")) {
+					context.runOnClient(client -> ChunkProbe.forget(client, step.getAsJsonArray("forget_chunk")));
+				} else if (step.has("observe_tints")) {
+					context.waitTicks(SETTLE_TICKS * 4);
+					world.getConnection().waitForChunksRender(false);
+					tints.add(context.computeOnClient(client ->
+						TintLog.observe(client, step.get("observe_tints").getAsString(), step.getAsJsonArray("blocks"))));
+				} else if (step.has("observe_first_images")) {
+					settle(context, world);
+					world.getConnection().waitForChunksRender();
+					tints.add(context.computeOnClient(client ->
+						TintLog.firstImages(client, step.get("observe_first_images").getAsString())));
 				} else if (step.has("camera_mode")) {
 					setCameraMode(context, step.get("camera_mode").getAsString());
 				} else if (step.has("camera")) {
@@ -180,6 +201,10 @@ public final class SceneCapture implements FabricClientGameTest {
 			Files.writeString(out.resolve(name + ".observations.json"), GSON.toJson(observed) + "\n");
 		}
 
+		if (!tints.isEmpty()) {
+			Files.writeString(out.resolve(name + ".tints.json"), tintLines(name, tints));
+		}
+
 		JsonObject packets = new JsonObject();
 		packets.addProperty("scene", name);
 		packets.addProperty("version", System.getProperty("mcrs.capture.version"));
@@ -213,6 +238,66 @@ public final class SceneCapture implements FabricClientGameTest {
 			client.options.load();
 			client.options.save();
 		});
+	}
+
+	private static KeyMapping keyMapping(Options options, String name) {
+		for (KeyMapping mapping : options.keyMappings) {
+			if (mapping.getName().equals(name)) {
+				return mapping;
+			}
+		}
+		throw new IllegalArgumentException("no key binding " + name);
+	}
+
+	private static void useResourcePacks(ClientGameTestContext context, Path packs, JsonArray names) throws IOException {
+		context.<IOException>runOnClient(client -> {
+			PackRepository repository = client.getResourcePackRepository();
+			for (JsonElement name : names) {
+				Path from = packs.resolve(name.getAsString());
+				Path to = client.getResourcePackDirectory().resolve(name.getAsString());
+				try (var files = Files.walk(from)) {
+					for (Path file : files.filter(Files::isRegularFile).toList()) {
+						Path copy = to.resolve(from.relativize(file).toString());
+						Files.createDirectories(copy.getParent());
+						Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+					}
+				}
+			}
+			repository.reload();
+			for (String id : List.copyOf(repository.getSelectedIds())) {
+				if (id.startsWith("file/")) {
+					repository.removePack(id);
+				}
+			}
+			for (JsonElement name : names) {
+				if (!repository.addPack("file/" + name.getAsString())) {
+					throw new IllegalStateException("no resource pack " + name);
+				}
+			}
+			client.options.updateResourcePacks(repository);
+		});
+		context.waitFor(client -> client.gui.overlay() == null);
+	}
+
+	private static String tintLines(String name, List<JsonObject> observations) {
+		Gson compact = new GsonBuilder().serializeNulls().disableHtmlEscaping().create();
+		List<String> rows = new ArrayList<>();
+		for (JsonObject observation : observations) {
+			JsonObject head = observation.deepCopy();
+			JsonElement blocks = head.remove("blocks");
+			String text = compact.toJson(head);
+			if (blocks == null) {
+				rows.add(text);
+				continue;
+			}
+			List<String> lines = new ArrayList<>();
+			for (JsonElement block : blocks.getAsJsonArray()) {
+				lines.add(compact.toJson(block));
+			}
+			rows.add(text.substring(0, text.length() - 1) + ",\"blocks\":[\n" + String.join(",\n", lines) + "\n]}");
+		}
+		return "{\"scene\":\"" + name + "\",\"version\":\"" + System.getProperty("mcrs.capture.version")
+			+ "\",\"observations\":[\n" + String.join(",\n", rows) + "\n]}\n";
 	}
 
 	private static void settle(ClientGameTestContext context, TestSingleplayerContext world) {

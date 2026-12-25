@@ -99,12 +99,21 @@ medium for the rest.
   2. a Short: the count of cells whose block state has a fluid;
   3. the block state container (CHD-SEC-002);
   4. the biome container (BIO-SEC-001).
+- **Air:** `air`, `cave_air` and `void_air` are air.
+- **Fluid count:** a waterlogged block and `bubble_column` also have a fluid. The server must send
+  the count of the cells of the block state container. The client does not compute the count again
+  from the cells. It adds or subtracts 1 when a block update changes whether a cell has a fluid.
+- **Postcondition:** the client draws the fluid of a section with the fluid count 0. Its player
+  touches no fluid when each section near the player has the fluid count 0 (`entity-fluids.md`,
+  FLD-DET-002).
 - **Other versions:** 775 to 778 have the same form. Before 775, a section has no fluid count
   (`translation-774.md`, TR774-CHK-001).
 
 Provenance: `source_suggested_black_box_confirmed` (the two fixtures of section 0.4) for 772 and
-778. `source_suggested` for the versions between them. Kind: wire. Confidence: high at 772 and
-778, medium between them.
+778. In the 120 sections of `778.cap`, the two counts agree with the cells. 19 of these sections have
+a fluid, and 4 have `cave_air` or `void_air`. `source_suggested` for the versions between them, and
+for the use of the fluid count by the client. Kind: wire. Confidence: high at 772 and 778, medium
+for the rest.
 
 ### CHD-SEC-002: Block state container
 

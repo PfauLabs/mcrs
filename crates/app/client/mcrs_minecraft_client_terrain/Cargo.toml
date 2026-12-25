@@ -20,6 +20,7 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_model.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_client_column.workspace = true
+mcrs_minecraft_client_options.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_column_lifecycle.workspace = true
@@ -58,7 +59,11 @@ objc2-metal = { version = "0.3", default-features = false, features = ["std", "M
 [dev-dependencies]
 mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_connection.workspace = true
+mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
+serde.workspace = true
+serde_json.workspace = true
+mcrs_minecraft_wire.workspace = true

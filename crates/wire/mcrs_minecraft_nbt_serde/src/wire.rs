@@ -4,8 +4,11 @@ use mcrs_minecraft_wire::{Error, ErrorKind, Result};
 
 use mcrs_minecraft_nbt::rest_after;
 
-pub fn encode_wire<T: serde::Serialize>(value: &T, w: impl Write) -> Result<()> {
-    crate::to_bytes_unnamed(value, w).map_err(Error::other)
+pub fn encode_wire<T: serde::Serialize>(value: &T, mut w: impl Write) -> Result<()> {
+    let mut bytes = Vec::new();
+    crate::encode_wire_bytes(value, &mut bytes).map_err(Error::other)?;
+    w.write_all(&bytes)?;
+    Ok(())
 }
 
 pub type WireDeserializer<'x, 'y> = crate::deserializer::Deserializer<&'x mut Cursor<&'y [u8]>>;

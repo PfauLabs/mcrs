@@ -1,5 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With};
+use bevy_ecs::schedule::common_conditions::any_with_component;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -16,6 +17,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
 use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
+use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_item_entity::{Collect, ItemCollector, ItemEntityPlugin, ItemEntitySet};
@@ -54,6 +56,7 @@ fn build_dimension_items(
     sub_app.add_systems(
         FixedUpdate,
         track_collectors
+            .run_if(any_with_component::<ItemEntity>)
             .in_set(TickSet::Simulate)
             .after(MotionPass)
             .before(ItemEntitySet),

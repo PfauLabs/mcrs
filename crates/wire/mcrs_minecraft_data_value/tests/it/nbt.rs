@@ -3,7 +3,7 @@ use std::io::Cursor;
 
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::{from_bytes_unnamed, to_bytes_unnamed};
+use mcrs_minecraft_nbt_serde::{encode_wire, from_bytes_unnamed};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -44,7 +44,7 @@ fn a_held_number_tag_reads_as_the_stream_reads_it() {
     for tag in &tags {
         let compound: NbtCompound = [("value".to_owned(), tag.clone())].into_iter().collect();
         let mut bytes = Vec::new();
-        to_bytes_unnamed(&compound, &mut bytes).unwrap();
+        encode_wire(&compound, &mut bytes).unwrap();
         check::<bool>(tag, &bytes);
         check::<i8>(tag, &bytes);
         check::<i16>(tag, &bytes);

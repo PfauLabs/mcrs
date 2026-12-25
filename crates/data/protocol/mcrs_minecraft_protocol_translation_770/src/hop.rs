@@ -19,7 +19,8 @@ use crate::{clientbound, commands, configuration, dialog, entity, serverbound, s
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_5,
-    session: &[
+    session: &[],
+    entities: &[
         source::ADD_ENTITY,
         source::REMOVE_ENTITIES,
         source::SET_ENTITY_DATA,

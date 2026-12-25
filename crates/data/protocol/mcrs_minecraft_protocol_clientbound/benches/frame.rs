@@ -3,12 +3,13 @@ use std::hint::black_box;
 
 use anyhow::Context;
 use criterion::{BatchSize, Criterion};
-use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder, PacketEncoder, VarInt};
-use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, encode_section};
+use mcrs_minecraft_protocol_clientbound::chunk::{
+    CellKind, LightChunk, SectionDirectBits, encode_section,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLevelChunkWithLight, ClientboundMoveEntityPosRot, VecDelta,
 };
@@ -51,12 +52,10 @@ fn column_blob() -> anyhow::Result<Vec<u8>> {
             None => (1, 1),
         };
         encode_section(
-            section as u16 * 7,
-            0,
             &blocks(block_palette),
             &biomes(biome_palette),
-            direct_bits(BLOCK_STATE_COUNT),
-            direct_bits(BIOME_REGISTRY_LEN),
+            SectionDirectBits::of_block_states_and_biomes(BLOCK_STATE_COUNT, BIOME_REGISTRY_LEN),
+            |_| CellKind::Block,
             &mut data,
         )?;
     }

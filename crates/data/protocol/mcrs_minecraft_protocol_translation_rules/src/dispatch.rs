@@ -7,13 +7,13 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
-use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
-    drop_unmapped, renumber,
+    DownScope, Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
+    TranslateError, drop_unmapped, renumber,
 };
 
 use crate::chunk::{
@@ -428,6 +428,13 @@ pub struct HookRow<S: 'static> {
     pub phase: Phase,
     pub id: i32,
     pub hook: Hook<S>,
+    pub reads: HookReads,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HookReads {
+    Session,
+    PacketOnly { adds: &'static [i32] },
 }
 
 pub struct PhaseHook<S: 'static> {
@@ -443,6 +450,7 @@ pub struct Hooks<S: 'static> {
 pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
+    pub entities: &'static [i32],
     pub hovers: &'static Hovers,
     pub stacks: &'static StackRules,
     pub down: Hooks<S>,
@@ -452,7 +460,22 @@ pub struct Hop<S: 'static> {
 impl<S> HookRow<S> {
     #[must_use]
     pub const fn new(phase: Phase, id: i32, hook: Hook<S>) -> Self {
-        Self { phase, id, hook }
+        Self {
+            phase,
+            id,
+            hook,
+            reads: HookReads::Session,
+        }
+    }
+
+    #[must_use]
+    pub const fn play_packet_only(id: i32, adds: &'static [i32], hook: Hook<S>) -> Self {
+        Self {
+            phase: Phase::Game,
+            id,
+            hook,
+            reads: HookReads::PacketOnly { adds },
+        }
     }
 
     #[must_use]
@@ -515,8 +538,42 @@ impl<S> Hooks<S> {
 
 impl<S> Hop<S> {
     #[must_use]
-    pub fn is_session(&self, phase: Phase, id: i32) -> bool {
-        phase == Phase::Game && self.session.contains(&id)
+    pub fn is_session(&self, phase: Phase, id: i32, subjects: Subjects) -> bool {
+        let is_entity = subjects == Subjects::Any && self.entities.contains(&id);
+        phase == Phase::Game && (is_entity || self.session.contains(&id))
+    }
+
+    pub fn play_scope(
+        &self,
+        hop: &HopContext,
+        id: i32,
+        subjects: Subjects,
+        written: &mut Vec<i32>,
+    ) -> DownScope {
+        if self.is_session(Phase::Game, id, subjects) {
+            return DownScope::Writer;
+        }
+        let is_play = |phase| phase == Phase::Game;
+        if self.down.phases.iter().any(|row| is_play(row.phase)) {
+            return DownScope::Queue;
+        }
+        let target = hop.plans.play_down().renumber(id).ok();
+        written.extend(target);
+        if self.entities.contains(&id) {
+            return DownScope::Version;
+        }
+        let mut rows = self.down.packets.iter();
+        match rows.find(|row| is_play(row.phase) && row.id == id) {
+            Some(HookRow {
+                reads: HookReads::PacketOnly { adds },
+                ..
+            }) => {
+                written.extend_from_slice(adds);
+                DownScope::Version
+            }
+            None if target.is_some() => DownScope::Version,
+            _ => DownScope::Queue,
+        }
     }
 
     #[must_use]

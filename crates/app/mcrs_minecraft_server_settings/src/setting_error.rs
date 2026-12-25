@@ -10,10 +10,7 @@ pub struct SettingError {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettingProblem {
-    Unreadable {
-        value: String,
-        expected: &'static str,
-    },
+    Unreadable { value: String, expected: String },
     Conflict(&'static str),
 }
 

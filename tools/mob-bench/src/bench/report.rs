@@ -10,7 +10,7 @@ use crate::bench::adapter::Target;
 use crate::bench::phase::Phase;
 use crate::bench::scene::Area;
 use crate::bench::watcher::{PigSnapshot, TimeSample};
-use crate::os::CpuReport;
+use mcrs_process_usage::CpuReport;
 
 const MOVED_BLOCKS: f64 = 0.1;
 const DISPLACED_BLOCKS: f64 = 0.5;
@@ -77,9 +77,9 @@ pub struct PhaseReport {
     pub cpu: Option<CpuReport>,
     pub server_rss_mib_mean: Option<f64>,
     pub server_rss_mib_max: Option<f64>,
-    pub load_average_start: [f64; 3],
-    pub load_average_end: [f64; 3],
-    pub load_average_1m_max: f64,
+    pub load_average_start: Option<[f64; 3]>,
+    pub load_average_end: Option<[f64; 3]>,
+    pub load_average_1m_max: Option<f64>,
     pub contended: bool,
     pub probe_rounds_skipped: usize,
 }
@@ -102,9 +102,9 @@ impl PhaseReport {
             cpu: None,
             server_rss_mib_mean: None,
             server_rss_mib_max: None,
-            load_average_start: [0.0; 3],
-            load_average_end: [0.0; 3],
-            load_average_1m_max: 0.0,
+            load_average_start: None,
+            load_average_end: None,
+            load_average_1m_max: None,
             contended: false,
             probe_rounds_skipped: 0,
         }

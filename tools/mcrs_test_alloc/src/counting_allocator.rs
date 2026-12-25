@@ -1,5 +1,9 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static PROCESS_ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
+static PROCESS_BYTES: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
     static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
@@ -17,7 +21,23 @@ pub fn allocations() -> usize {
     ALLOCATIONS.try_with(Cell::get).unwrap_or(0)
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProcessTotals {
+    pub allocations: u64,
+    pub bytes: u64,
+}
+
+#[must_use]
+pub fn process_totals() -> ProcessTotals {
+    ProcessTotals {
+        allocations: PROCESS_ALLOCATIONS.load(Ordering::Relaxed),
+        bytes: PROCESS_BYTES.load(Ordering::Relaxed),
+    }
+}
+
 fn count(size: usize) {
+    PROCESS_ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+    PROCESS_BYTES.fetch_add(size as u64, Ordering::Relaxed);
     let _ = ALLOCATIONS.try_with(|count| count.set(count.get().wrapping_add(1)));
     let _ = LARGEST_REQUEST.try_with(|largest| largest.set(largest.get().max(size)));
 }

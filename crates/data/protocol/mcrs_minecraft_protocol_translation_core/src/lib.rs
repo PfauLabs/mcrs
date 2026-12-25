@@ -55,6 +55,7 @@ pub use schema::Domain;
 pub use schema::Registry;
 pub use schema::Schema;
 pub use session::Counters;
+pub use session::DownScope;
 pub use session::HopContext;
 pub use session::Passage;
 pub use session::Phase;

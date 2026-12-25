@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, AppExit, Plugin};
+use bevy_app::{App, AppExit, Plugin, Update};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -28,8 +28,9 @@ use mcrs_minecraft_engine_section::{BlockEntity, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
-    PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
+    CaptureCause, GameProfile, InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased,
+    PersistScope, PersistedAppExt, PersistedError, PersistedRegistrationError, PersistedRegistry,
+    PersistedSnapshot,
 };
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_world::WorldPlacement;
@@ -444,7 +445,7 @@ fn a_dimension_change_and_a_leave_capture_the_player_with_their_cause() {
 }
 
 #[test]
-fn a_leave_without_a_world_save_still_captures_the_player() {
+fn a_leave_without_a_world_save_captures_nothing_and_still_ends_the_player() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CauseRecorderPlugin);
     let mut server = PlayServer::start_in(
@@ -463,13 +464,24 @@ fn a_leave_without_a_world_save_still_captures_the_player() {
     );
 
     let session = server.session_of(anchor).unwrap();
-    server.submit_to(overworld, ToDim::Despawn(InboundPlayerDespawn { session }));
-    server.ticks_all(2);
+    let player = server.player(anchor);
+    let world = server.world_in(overworld);
+    world.write_message(InboundPlayerDespawn { session });
+    world.run_schedule(Update);
 
-    assert_eq!(
-        captured_in(server.world_in(overworld)),
-        vec![CaptureCause::Leave]
-    );
+    assert_eq!(captured_in(world), []);
+    assert!(world.get_entity(player).is_err());
+    let left: Vec<PlayerSession> = world
+        .resource_mut::<Messages<OutboundPlayerLeft>>()
+        .drain()
+        .map(|left| left.session)
+        .collect();
+    let released: Vec<PlayerSession> = world
+        .resource_mut::<Messages<OutboundPlayerReleased>>()
+        .drain()
+        .map(|released| released.session)
+        .collect();
+    assert_eq!((left, released), (vec![session], vec![session]));
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -513,7 +525,7 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
     let anchor = host
         .spawn((profile.clone(), SessionBundle::new(session)))
         .id();
-    let (raw, _) = mock_connection::make_mock_raw_connection();
+    let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
     let connection = host
         .spawn((
             profile,

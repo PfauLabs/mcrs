@@ -4,12 +4,12 @@ use std::mem;
 use std::pin::pin;
 
 use bevy_app::{App, Last, MainScheduleOrder, Plugin, SubApp};
-use bevy_ecs::change_detection::DetectChanges;
+use bevy_ecs::change_detection::{DetectChanges, Mut};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::world::{Mut, World};
+use bevy_ecs::world::World;
 use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
 use bevy_tasks::block_on;
@@ -37,7 +37,7 @@ use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
 use mcrs_minecraft_engine_channel::{
-    DimClosed, DimDelivered, DimOpened, JoinPrepared, RosterRow, RoutedInput,
+    DimClosed, DimDelivered, DimOpened, JoinPrepared, OnlinePlayers, RosterRow, RoutedInput,
 };
 use mcrs_minecraft_engine_columns::{
     ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
@@ -990,20 +990,6 @@ pub fn tick_dimensions(world: &mut World) {
             split.insert(cell, CellInput { routed, commands });
         }
     }
-    let mut players: FxHashMap<CellId, Vec<RosterRow>> = world
-        .get_resource::<PlayerRoster>()
-        .map(|roster| {
-            let has_commands = |cell: &CellId| split.get(cell).is_some_and(|input| input.commands);
-            let waits = |cell: &CellId| !has_commands(cell);
-            split
-                .keys()
-                .copied()
-                .filter(has_commands)
-                .chain(roster.wanted_by().filter(waits))
-                .map(|cell| (cell, roster.others(cell)))
-                .collect()
-        })
-        .unwrap_or_default();
     let tick_timing = split
         .values()
         .any(|input| input.commands)
@@ -1014,22 +1000,25 @@ pub fn tick_dimensions(world: &mut World) {
         .is_some_and(AutosaveCadence::is_due);
     world.try_resource_scope(|host, mut cells: Mut<DimCells>| {
         let globals = Globals::read(host, cells.note_changes(host));
+        let roster = host.get_resource::<PlayerRoster>();
+        let seeing = roster.zip(host.get_resource::<OnlinePlayers>());
         cells.wake(split.keys().copied());
-        cells.wake(players.keys().copied());
+        cells.wake(roster.into_iter().flat_map(PlayerRoster::wanted_by));
         cells.wake(granted.keys().copied());
         if globals.measure == Measure::TickAndLoad {
             cells.wake_all();
         }
         cells.tick(autosave, |cell, unsent_from, save| {
             let input = split.remove(&cell);
-            let timing = input
-                .as_ref()
-                .filter(|input| input.commands)
-                .and(tick_timing);
+            let commands = input.as_ref().is_some_and(|input| input.commands);
+            let players = seeing.and_then(|(roster, online)| {
+                (commands || roster.wants_others(cell)).then(|| roster.others(cell, online))
+            });
+            let timing = commands.then_some(tick_timing).flatten();
             globals.input(
                 unsent_from,
                 input.map(|input| input.routed),
-                players.remove(&cell),
+                players,
                 granted.remove(&cell),
                 save,
                 timing,

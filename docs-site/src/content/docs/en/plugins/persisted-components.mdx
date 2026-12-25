@@ -60,7 +60,7 @@ A second registration over the same keys, in any order, replaces the first, keep
 
 The second argument is a `PersistScope`. With `PersistScope::Persisted`, the server writes the component to the player file at the moments that [Worlds and saves](/docs/en/server/worlds/) lists, and it also carries the component to another dimension. With `PersistScope::TravelOnly`, the component only moves with the player and never reaches the file. It lasts as long as the session, so after the player leaves, the next join starts without it.
 
-Use `TravelOnly` for state that belongs to the connection and not to the save. The engine registers its own session state this way, such as the client settings and the view distance. The component `ShiftKey` says whether the player is holding the shift key, and the engine carries it under the key `mcrs:shift_key`:[^pr970]
+Use `TravelOnly` for state that belongs to the connection and not to the save. The engine registers its own session state this way, such as the client settings and the view distance limit of a player. The component `ShiftKey` says whether the player is holding the shift key, and the engine carries it under the key `mcrs:shift_key`:[^pr970]
 
 <Example file="crates/engine/player/mcrs_minecraft_engine_player_flow/src/persistence.rs" from="app.register_persisted::<ShiftKey>(SHIFT_KEY_KEYS, PersistScope::TravelOnly)," title="The shift key travels and never reaches the file" />
 

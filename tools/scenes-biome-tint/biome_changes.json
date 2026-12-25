@@ -1,0 +1,213 @@
+{
+ "name": "biome_changes",
+ "description": "The tint colours of a row of grass across a chunk border after each event that can change them.",
+ "resolution": [
+  320,
+  180
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "chunkSectionFadeInTime": "0.0"
+ },
+ "script": [
+  {
+   "commands": [
+    "time set 6000",
+    "weather clear",
+    "tick freeze"
+   ]
+  },
+  {
+   "command": "fill 12 -60 24 19 -60 24 minecraft:grass_block strict"
+  },
+  {
+   "camera": {
+    "position": [
+     16.0,
+     -51.0,
+     12.0
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "observe_tints": "plains",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     19,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "command": "fillbiome 16 -64 16 31 -49 31 minecraft:cherry_grove"
+  },
+  {
+   "observe_tints": "biomes_of_a_chunk",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     19,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "send_chunk": [
+    1,
+    1
+   ],
+   "biome": "minecraft:dark_forest"
+  },
+  {
+   "observe_tints": "chunk_sent_again",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     19,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "press_debug_key": "key.debug.reloadChunk"
+  },
+  {
+   "observe_tints": "chunks_reloaded",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     19,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "forget_chunk": [
+    1,
+    1
+   ]
+  },
+  {
+   "observe_tints": "chunk_removed",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     15,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "command": "fillbiome 16 -64 16 31 -49 31 minecraft:desert"
+  },
+  {
+   "observe_tints": "biomes_of_the_removed_chunk",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     15,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "send_chunk": [
+    1,
+    1
+   ],
+   "biome": "minecraft:cherry_grove"
+  },
+  {
+   "observe_tints": "chunk_received",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     19,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "resource_packs": [
+    "red_grass"
+   ]
+  },
+  {
+   "observe_tints": "other_colormap",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     19,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "resource_packs": []
+  },
+  {
+   "observe_tints": "vanilla_colormap",
+   "blocks": [
+    [
+     12,
+     -60,
+     24,
+     19,
+     -60,
+     24
+    ]
+   ]
+  },
+  {
+   "camera": {
+    "position": [
+     1000.0,
+     -51.0,
+     1000.0
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "observe_first_images": "first_images"
+  }
+ ]
+}

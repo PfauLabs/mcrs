@@ -56,7 +56,7 @@ use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use mcrs_minecraft_worldgen_staging::{ColumnBlocks, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -668,11 +668,9 @@ fn a_column_that_left_every_view_is_abandoned() {
     want(&mut link, stale);
     link.send(GenerationInput::Views {
         views: vec![ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(0, 0, 0),
+            center: ColumnPos::new(0, 0),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         }],
         coverage: Vec::new(),
     });
@@ -696,11 +694,9 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     stage.receive(GenerationInput::Views {
         views: vec![ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(100, 0, 100),
+            center: ColumnPos::new(100, 100),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         }],
         coverage: Vec::new(),
     });
@@ -750,11 +746,9 @@ fn a_fill_that_finishes_outside_every_view_stays_staged_only_within_the_bound_of
 
         stage.receive(GenerationInput::Views {
             views: vec![ChunkTrackingView {
-                center: mcrs_voxel::SectionPos::new(100, 0, 100),
+                center: ColumnPos::new(100, 100),
                 distance: 2,
-                vert_distance: 8,
-                min_section_y: i32::MIN,
-                max_section_y: i32::MAX,
+                section_rows: 1,
             }],
             coverage,
         });
@@ -779,11 +773,9 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
         stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         let col = ColumnPos::new(0, 0);
         let view = |center: i32| ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(center, 0, center),
+            center: ColumnPos::new(center, center),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         };
         stage.receive(view_want(col));
         stage.receive(GenerationInput::Want {
@@ -868,11 +860,9 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
         let col = ColumnPos::new(i32::MAX / 16, 0);
         stage.receive(GenerationInput::Views {
             views: vec![ChunkTrackingView {
-                center: mcrs_voxel::SectionPos::new(col.x + 1, 0, col.z - 3),
+                center: ColumnPos::new(col.x + 1, col.z - 3),
                 distance: 8,
-                vert_distance: 8,
-                min_section_y: i32::MIN,
-                max_section_y: i32::MAX,
+                section_rows: 1,
             }],
             coverage: Vec::new(),
         });
@@ -984,11 +974,9 @@ fn a_stage_that_covers_nothing_is_empty_after_the_answer_of_a_column_whose_view_
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let view = |x: i32| {
         vec![ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(x, 0, dim.centre.z),
+            center: ColumnPos::new(x, dim.centre.z),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         }]
     };
     let col = dim.centre;
@@ -1109,7 +1097,7 @@ fn the_staged_columns_near_a_view_outlive_the_bound_until_the_view_leaves() {
     let mut end = InlineEnd::new();
     let near = dim.centre;
     let far = ColumnPos::new(near.x + 1_000, near.z);
-    let view = ChunkTrackingView::new(SectionPos::new(near.x, 0, near.z), 1, 1);
+    let view = ChunkTrackingView::new(near, 1, 1);
     let see = |views| GenerationInput::Views {
         views,
         coverage: Vec::new(),
@@ -1569,11 +1557,9 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
     let distance = 2;
     let origin = dim.centre;
     let view = |x: i32| ChunkTrackingView {
-        center: mcrs_voxel::SectionPos::new(origin.x + x, 0, origin.z),
+        center: ColumnPos::new(origin.x + x, origin.z),
         distance: distance as u8,
-        vert_distance: 8,
-        min_section_y: i32::MIN,
-        max_section_y: i32::MAX,
+        section_rows: 1,
     };
     let in_view = |x: i32| {
         (x - distance..=x + distance).flat_map(move |cx| {
@@ -1893,11 +1879,9 @@ impl<'a> RandomWants<'a> {
                 let centre = self.column_within(5);
                 self.stage.receive(GenerationInput::Views {
                     views: vec![ChunkTrackingView {
-                        center: mcrs_voxel::SectionPos::new(centre.x, 0, centre.z),
+                        center: ColumnPos::new(centre.x, centre.z),
                         distance: 1,
-                        vert_distance: 8,
-                        min_section_y: i32::MIN,
-                        max_section_y: i32::MAX,
+                        section_rows: 1,
                     }],
                     coverage: Vec::new(),
                 });

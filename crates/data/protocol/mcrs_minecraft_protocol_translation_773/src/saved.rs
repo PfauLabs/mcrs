@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, item_components,
+    EntryChange, HoverItem, Hovers, ObjectContent, apply_block_rules, item_components,
     substitute_entry,
 };
 
@@ -25,7 +25,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     layouts: LayoutPair::above(PROTOCOL_1_21_9),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
-    uuid: any_uuid,
+    uuid: None,
     atlases: &ATLASES,
     objects: ObjectContent::Keep,
     removed_clicks: &[],

@@ -163,7 +163,6 @@ const TERRAIN_LIMITS: TerrainLimits = TerrainLimits {
     arena_scale: 1,
     groups: 1 << 20,
     sections: 1 << 14,
-    tint_span: std::num::NonZero::new(512).unwrap(),
 };
 
 pub fn window() -> Window {

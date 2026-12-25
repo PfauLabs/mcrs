@@ -10,7 +10,8 @@ use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_nbt_serde::nbt_long_array;
 use mcrs_minecraft_nbt_serde::serializer::to_bytes;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_nbt_serde::{deserializer::from_bytes_unnamed, serializer::to_bytes_unnamed};
+use mcrs_minecraft_nbt_serde::{WireBytesError, encode_wire_bytes};
+use mcrs_minecraft_nbt_serde::{deserializer::from_bytes_unnamed, encode_wire};
 use serde::{Deserialize, Serialize};
 
 #[test]
@@ -163,7 +164,7 @@ fn a_struct_is_written_as_the_pinned_bytes_and_read_back_from_them() {
     let named = [vec![10, 0, 0], pinned_payload()].concat();
 
     let mut written = Vec::new();
-    to_bytes_unnamed(&value, &mut written).unwrap();
+    encode_wire(&value, &mut written).unwrap();
     assert_eq!(written, unnamed);
     let read: Pinned = from_bytes_unnamed(Cursor::new(&unnamed)).unwrap();
     assert_eq!(read, value);
@@ -252,7 +253,7 @@ fn a_mixed_list_writes_and_reads_like_vanilla() {
         l: ("a".to_string(), X { x: 1 }, 5),
     };
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&value, &mut bytes).unwrap();
+    encode_wire(&value, &mut bytes).unwrap();
     assert_eq!(bytes, unhex(MIXED_LIST_HEX));
 
     let mut x = NbtCompound::new();
@@ -272,7 +273,7 @@ fn a_mixed_list_writes_and_reads_like_vanilla() {
     );
 
     let mut written = Vec::new();
-    to_bytes_unnamed(&read, &mut written).unwrap();
+    encode_wire(&read, &mut written).unwrap();
     assert_eq!(written, bytes);
 }
 
@@ -285,7 +286,7 @@ fn a_wrapper_compound_survives_a_list_round_trip() {
     let list = NbtTag::List(vec![NbtTag::Compound(wrapper), NbtTag::Compound(plain)]);
 
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&list, &mut bytes).unwrap();
+    encode_wire(&list, &mut bytes).unwrap();
     assert_eq!(
         bytes,
         unhex("090a000000020a0000080000000964656570736c6174650000080002696400066c696368656e00")
@@ -300,7 +301,7 @@ fn a_wrapper_compound_survives_a_list_round_trip() {
 fn an_unnamed_root_may_be_any_tag_but_end() {
     let recipes = vec!["minecraft:a".to_string(), "minecraft:b".to_string()];
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&recipes, &mut bytes).unwrap();
+    encode_wire(&recipes, &mut bytes).unwrap();
     assert_eq!(
         bytes,
         unhex("090800000002000b6d696e6563726166743a61000b6d696e6563726166743a62")
@@ -315,7 +316,7 @@ fn an_unnamed_root_may_be_any_tag_but_end() {
     );
 
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&"{x:1b}", &mut bytes).unwrap();
+    encode_wire(&"{x:1b}", &mut bytes).unwrap();
     assert_eq!(bytes, unhex("0800067b783a31627d"));
     assert_eq!(
         from_bytes_unnamed::<String>(Cursor::new(&bytes)).unwrap(),
@@ -323,14 +324,14 @@ fn an_unnamed_root_may_be_any_tag_but_end() {
     );
 
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&-7i32, &mut bytes).unwrap();
+    encode_wire(&-7i32, &mut bytes).unwrap();
     assert_eq!(bytes, unhex("03fffffff9"));
     assert_eq!(from_bytes_unnamed::<i32>(Cursor::new(&bytes)).unwrap(), -7);
     assert!(from_bytes_unnamed::<Pinned>(Cursor::new(&bytes)).is_err());
 
     assert!(matches!(
-        to_bytes_unnamed(&None::<i32>, &mut Vec::new()),
-        Err(Error::EndRoot)
+        encode_wire_bytes(&None::<i32>, &mut Vec::new()),
+        Err(WireBytesError::EndRoot)
     ));
     assert!(matches!(
         from_bytes_unnamed::<NbtTag>(Cursor::new([0x00])),
@@ -507,7 +508,7 @@ fn a_buffered_tag_keeps_its_binary_widths() {
     };
 
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&value, &mut bytes).unwrap();
+    encode_wire(&value, &mut bytes).unwrap();
     assert_eq!(
         from_bytes_unnamed::<Tagged>(Cursor::new(&bytes)).unwrap(),
         value

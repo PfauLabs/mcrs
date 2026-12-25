@@ -30,11 +30,13 @@ impl<const N: usize> Histogram<N> {
         self.sum += value;
     }
 
-    pub(crate) fn count(&self) -> u64 {
+    #[must_use]
+    pub fn count(&self) -> u64 {
         self.count
     }
 
-    pub(crate) fn sum(&self) -> f64 {
+    #[must_use]
+    pub fn sum(&self) -> f64 {
         self.sum
     }
 

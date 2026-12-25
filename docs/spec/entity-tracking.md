@@ -20,7 +20,7 @@ architecture can make. It does not prescribe the code.
 - **Tick**, **entity**, **living entity**, **position**, **velocity**, **box**, **dimensions**,
   **on-ground flag**, **server-simulated entity**: as `entity-physics.md`, section 0.1, defines
   them.
-- **Viewer**, **subject**, **tile**, **tier**, **delta base**, **spawn bundle**: as `replication.md`,
+- **Viewer**, **subject**, **tile**, **delta base**, **spawn bundle**: as `replication.md`,
   section 1, defines them.
 - **Mob**: a server-simulated living entity that is not a player and not an armor stand, for
   example a zombified piglin.
@@ -459,14 +459,14 @@ when a player moves to another section or joins. A server can check the conditio
 time. These are valid choices:
 
 - The server pairs at the granularity of tiles (REPL §7.2). A subject whose tile has a nearest
-  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`,
-  except when the cap or the budget of REPL §7.4 stops it.
-- The server must end a pairing when the nearest point of the tile of the subject is more than
-  `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL §7.4.
+  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`.
+- The server must end a pairing at the granularity of tiles when the nearest point of the tile of
+  the subject is more than `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL
+  §7.4.
 
 Thus a client can see a subject up to one tile diagonal and 8 blocks farther than `R`. A vanilla
 client draws such a subject as any other entity. G1 does not implement this rule; it uses the
-square of TRK-DEV-004.
+ranges of TRK-DEV-004.
 
 **TRK-RNG-004** (`source_suggested_black_box_confirmed`, client agreement, confidence: medium).
 The spawn bundle of a subject goes to a viewer only after the column of the subject reached that
@@ -767,9 +767,9 @@ The packet has the head yaw of the subject at the end of the tick, so the packed
 packet equals the current packed head yaw. A subject that is not living has the head yaw 0.0.
 
 **TRK-UPD-009** (`source_suggested`, semantic, confidence: medium). A living subject that is not a
-player has one tracker, which all viewers share at every tier. The updates of section 7 go to each
-viewer that holds the subject, in the tick of the update. The tiers of `replication.md` §7.4 and
-its keyframes do not apply to such a subject. Section 7.1 states the subjects that the client
+player has one tracker, which all viewers share. The updates of section 7 go to each
+viewer that holds the subject, in the tick of the update. The update interval of a player in
+`replication.md` §7.3 does not apply to such a subject. Section 7.1 states the subjects that the client
 simulates, with the deviation TRK-DEV-006. The reason is TRK-CLI-001: the
 client plays all steps of a path in the update interval, so a slower rate makes the mob move in
 jumps.
@@ -832,7 +832,7 @@ the subject when the tracker starts. A subject that `summon` makes has the flag 
 update on a block is `entity_position_sync`.
 
 **TRK-UPD-016** (`source_suggested_black_box_confirmed`, deviation, confidence: high). A subject
-of TRK-TYPE-005 whose state did not change sends nothing, at each tier (TRK-DEV-006). At an update,
+of TRK-TYPE-005 whose state did not change sends nothing (TRK-DEV-006). At an update,
 the tracker sends no move packet when all these are true:
 
 - `P` equals `B` on each axis in f64;
@@ -1022,19 +1022,22 @@ an entity that its own player controls.
 - **Visible to the client:** yes, only in the difficulty `peaceful`. The server has no difficulty
   state, so `summon` of a zombified piglin always makes it. The step comes back with the difficulty.
 
-### TRK-DEV-004: Pairing by a square of tiles
+### TRK-DEV-004: Pairing by distance
 
 - **Rule:** TRK-RNG-002 to TRK-RNG-004.
+- **Provenance:** `design`, an owner decision of 2026-12-25.
 - **Reference:** a viewer sees a subject at a horizontal distance of `R` or less, with `R` of
   TRK-RNG-001, and only after its client has the column of the subject.
-- **G1:** `VIEW_RADIUS` is 4 tiles on X and Z (`physics-architecture.md` §15, question 57). A viewer
-  holds each subject of each tile at a tile distance of 4 or less from its own tile, subject to the
-  cap and the budget of REPL §7.4. The server does not use the view distance of the viewer, the
-  range of the type or the column of the subject.
-- **Visible to the client:** yes. A tile is 32 blocks, so each subject inside 128 blocks pairs,
-  which is `R` of a zombified piglin at a view distance of 8 or more. A subject up to 160 blocks
-  away on each axis (226 blocks on the diagonal) can also pair. A client with a view distance of
-  less than 8 sees mobs in columns that it does not have (U2).
+- **G1, players:** a viewer sees a player at a horizontal distance of 128 blocks or less, and keeps
+  it up to 136 blocks. Each player has the update interval of 2 ticks. The server has no limit of shown
+  players.
+- **G1, other subjects:** a viewer holds a subject inside the range of its type (REPL §7.4,
+  "Subjects with a tracking range").
+- **G1, all subjects:** the server does not use the view distance of the viewer or the column of the
+  subject.
+- **Visible to the client:** yes. When the product of the viewers and the players that are not hidden
+  is more than 128 × 128, a new player can appear up to 10 ticks late. A client with a view distance
+  of less than 8 sees subjects in columns that it does not have (U2).
 
 ### TRK-DEV-005: Only the types of the type table
 
@@ -1069,10 +1072,9 @@ an entity that its own player controls.
 - **Reference:** each update sends `update_attributes` before `rotate_head`, as TRK-UPD-002 orders.
 - **This server:** for a player subject, `update_attributes` comes after the `rotate_head` of the
   same tick. A mob subject follows TRK-UPD-002 as written.
-- **Reason:** the move and the head turn of a player subject go out together in the update of its
-  distance tier. That update does not occur in each tick. A change of an attribute instance goes
-  to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
-  to the next update of the tier.
+- **Reason:** the move and the head turn of a player subject go out together in its update.
+  That update does not occur in each tick. A change of an attribute instance goes to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
+  to the next update of the player.
 - **Visible to the client:** no. The two packets change independent state of the client, so the
   result on the client is the same.
 

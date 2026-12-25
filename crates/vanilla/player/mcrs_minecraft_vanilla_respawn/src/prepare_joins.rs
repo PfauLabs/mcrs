@@ -6,7 +6,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Commands, Query, Res};
+use bevy_ecs::system::{Commands, Local, Query, Res};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin};
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnAwaitsLight, ColumnLightSettled, ColumnLoading, ColumnTicket, HotTicket, LightGated,
@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, SavedSpawn};
 use mcrs_voxel::ColumnPos;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::spawn_site::SpawnSite;
 
@@ -150,6 +151,96 @@ pub(crate) fn place_preparations(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum ColumnFact {
+    CanLand,
+    Landed,
+    Lit,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Gate {
+    Waits,
+    Passes,
+    AwaitsLight,
+}
+
+#[derive(Default)]
+pub(crate) struct ColumnChecks {
+    landed: FxHashMap<ColumnPos, bool>,
+    gates: FxHashMap<ColumnPos, Gate>,
+    settled: FxHashSet<ColumnPos>,
+}
+
+impl ColumnChecks {
+    fn clear(&mut self) {
+        self.landed.clear();
+        self.gates.clear();
+        self.settled.clear();
+    }
+
+    fn pass_ready(
+        &mut self,
+        unready: &mut Vec<ColumnPos>,
+        light_gated: bool,
+        probe: &mut impl FnMut(ColumnPos, ColumnFact) -> bool,
+        mut await_light: impl FnMut(ColumnPos),
+    ) {
+        while let Some(&column) = unready.last() {
+            match self.gate(column, light_gated, probe) {
+                Gate::Waits => break,
+                Gate::Passes => {}
+                Gate::AwaitsLight => await_light(column),
+            }
+            unready.pop();
+        }
+    }
+
+    fn gate(
+        &mut self,
+        column: ColumnPos,
+        light_gated: bool,
+        probe: &mut impl FnMut(ColumnPos, ColumnFact) -> bool,
+    ) -> Gate {
+        if let Some(&gate) = self.gates.get(&column) {
+            return gate;
+        }
+        let gate = self.judge(column, light_gated, probe);
+        self.gates.insert(column, gate);
+        gate
+    }
+
+    fn judge(
+        &mut self,
+        column: ColumnPos,
+        light_gated: bool,
+        probe: &mut impl FnMut(ColumnPos, ColumnFact) -> bool,
+    ) -> Gate {
+        if !probe(column, ColumnFact::CanLand) {
+            return Gate::Passes;
+        }
+        let ground_landed = column.square(1).all(|near| {
+            !probe(near, ColumnFact::CanLand)
+                || *self
+                    .landed
+                    .entry(near)
+                    .or_insert_with(|| probe(near, ColumnFact::Landed))
+        });
+        if !ground_landed {
+            return Gate::Waits;
+        }
+        let needs_light = light_gated
+            && column
+                .square(1)
+                .all(|near| probe(near, ColumnFact::CanLand));
+        match needs_light {
+            false => Gate::Passes,
+            true if probe(column, ColumnFact::Lit) => Gate::AwaitsLight,
+            true => Gate::Waits,
+        }
+    }
+}
+
 pub(crate) fn load_preparations(
     mut preparations: Query<&mut JoinPreparation>,
     store: Option<Res<ColumnStoreLink>>,
@@ -159,33 +250,36 @@ pub(crate) fn load_preparations(
     mut settled: MessageReader<ColumnLightSettled>,
     mut awaiting_light: MessageWriter<ColumnAwaitsLight>,
     mut prepared: MessageWriter<JoinPrepared>,
+    mut checks: Local<ColumnChecks>,
 ) {
-    let can_land = |column| store.as_deref().is_some_and(|store| store.can_land(column));
-    for &ColumnLightSettled(lit) in settled.read() {
+    let light_gated = light_gated.is_some();
+    let mut probe = |column, fact| match fact {
+        ColumnFact::CanLand => store.as_deref().is_some_and(|store| store.can_land(column)),
+        ColumnFact::Landed => columns.landed(column),
+        ColumnFact::Lit => columns.lit(column),
+    };
+    checks.clear();
+    checks
+        .settled
+        .extend(settled.read().map(|&ColumnLightSettled(lit)| lit));
+    if !checks.settled.is_empty() {
         for mut preparation in &mut preparations {
-            preparation.lighting.retain(|&column| column != lit);
+            preparation
+                .lighting
+                .retain(|column| !checks.settled.contains(column));
         }
     }
     for mut preparation in &mut preparations {
         let Stage::Loading(at) = preparation.stage else {
             continue;
         };
-        while let Some(&column) = preparation.unready.last() {
-            if can_land(column) {
-                let mut around = column.square(1).filter(|&near| can_land(near));
-                if !around.all(|near| columns.landed(near)) {
-                    break;
-                }
-                if light_gated.is_some() && column.square(1).all(can_land) {
-                    if !columns.lit(column) {
-                        break;
-                    }
-                    awaiting_light.write(ColumnAwaitsLight(column));
-                    preparation.lighting.push(column);
-                }
-            }
-            preparation.unready.pop();
-        }
+        let JoinPreparation {
+            unready, lighting, ..
+        } = &mut *preparation;
+        checks.pass_ready(unready, light_gated, &mut probe, |column| {
+            awaiting_light.write(ColumnAwaitsLight(column));
+            lighting.push(column);
+        });
         if preparation.unready.is_empty() && preparation.lighting.is_empty() {
             preparation.stage = Stage::Ready;
             prepared.write(JoinPrepared {
@@ -211,6 +305,64 @@ pub(crate) fn release_entered(
             .is_some_and(|&player| holding.contains(player) || loading.is_empty());
         if player_holds {
             commands.entity(entity).despawn();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use mcrs_voxel::ColumnPos;
+    use rustc_hash::FxHashSet;
+
+    use super::{ColumnChecks, ColumnFact};
+
+    #[derive(Debug, PartialEq)]
+    struct Passed {
+        unready: Vec<ColumnPos>,
+        awaited: Vec<ColumnPos>,
+    }
+
+    fn ground(column: ColumnPos, fact: ColumnFact) -> bool {
+        let not_landed = ColumnPos::new(7, 1);
+        let unlit = ColumnPos::new(-3, 0);
+        let refused = ColumnPos::new(1, 1);
+        match fact {
+            ColumnFact::CanLand => column != refused,
+            ColumnFact::Landed => column != not_landed,
+            ColumnFact::Lit => column != unlit,
+        }
+    }
+
+    fn pass(
+        checks: &mut ColumnChecks,
+        centre: ColumnPos,
+        probe: &mut impl FnMut(ColumnPos, ColumnFact) -> bool,
+    ) -> Passed {
+        let mut unready: Vec<_> = centre.square(3).collect();
+        let mut awaited = Vec::new();
+        checks.pass_ready(&mut unready, true, probe, |column| awaited.push(column));
+        Passed { unready, awaited }
+    }
+
+    #[test]
+    fn joiners_that_share_columns_pass_as_each_alone_and_read_a_column_once() {
+        let centres = [(0, 0), (0, 0), (2, 0), (5, 0), (0, 0), (-4, 2), (20, 20)]
+            .map(|(x, z)| ColumnPos::new(x, z));
+        let mut shared = ColumnChecks::default();
+        let mut read = FxHashSet::default();
+        let mut probe = |column, fact| {
+            if fact != ColumnFact::CanLand {
+                assert!(read.insert((column, fact)), "{fact:?} of {column:?} twice");
+            }
+            ground(column, fact)
+        };
+        for centre in centres {
+            let alone = pass(&mut ColumnChecks::default(), centre, &mut |column, fact| {
+                ground(column, fact)
+            });
+            assert_eq!(pass(&mut shared, centre, &mut probe), alone, "{centre:?}");
         }
     }
 }

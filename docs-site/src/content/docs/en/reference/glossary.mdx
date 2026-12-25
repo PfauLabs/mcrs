@@ -84,8 +84,6 @@ Some of the scaling terms, such as shard and tile, come from the design in `docs
 | Stage, ladder | A stage is a step that turns chunk data into the next level outside the tick, for example generation or light. A ladder is the chain of levels that a chunk climbs, which in Minecraft are requested, generated, lit and active. | - |
 | Tile | A tile is a square of columns, and it is the unit of entity interest and of entity work. | - |
 | Tile delta, tile stream | A tile delta is the entity events of one tile in one tick. A tile stream is a snapshot followed by deltas in tick order. | Entity tracker updates, loosely. |
-| Tier | A tier is a player-update speed. Nearby players update in a fast tier and distant players in a slow tier. Mobs use type-based tracking separately. | - |
-| Cap, budget | The cap limits the players one client sees, and the budget limits bytes per second spent on players. Mobs count toward neither. | - |
 | Subject, viewer | A subject is an entity that is seen, and a viewer is a client that sees it. Both terms come from [`replication.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/replication.md). | - |
 | Section, column | A section is 16x16x16 blocks, and a column is a stack of sections. | Minestom `Chunk`, which holds `Section`s. |
 | Row | A row is one record in a particular table, such as a body-grid row. Such a table is a view for its consumer. Players and mobs are Bevy entities with components; a row does not own their health. | - |

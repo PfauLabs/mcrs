@@ -1,8 +1,9 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::frame::Subjects;
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, HopContext, Passage, RegistryFacts, SessionState,
+    DownScope, Edits, HopContext, Passage, Phase, RegistryFacts, SessionState,
 };
 
 #[derive(Debug, Default)]
@@ -34,11 +35,18 @@ impl TranslationBuffers {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PlayScopes {
+    pub(crate) any: DownScope,
+    pub(crate) players: DownScope,
+}
+
 #[derive(Clone, Debug)]
 pub struct Session {
     pub shared: SessionState,
     pub states: HopStates,
     pub hops: Vec<HopContext>,
+    pub(crate) play_scopes: Vec<PlayScopes>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -80,12 +88,30 @@ impl HopStates {
 
 impl Session {
     #[must_use]
-    pub(crate) fn new(shared: SessionState, hops: Vec<HopContext>) -> Self {
+    pub(crate) fn new(
+        shared: SessionState,
+        hops: Vec<HopContext>,
+        play_scopes: Vec<PlayScopes>,
+    ) -> Self {
         Self {
+            play_scopes,
             shared,
             states: HopStates::default(),
             hops,
         }
+    }
+
+    pub(crate) fn play_scope(&self, id: i32, subjects: Subjects) -> Option<DownScope> {
+        let row = usize::try_from(id).ok()?;
+        let PlayScopes { any, players } = *self.play_scopes.get(row)?;
+        Some(match subjects {
+            Subjects::Any => any,
+            Subjects::Players => players,
+        })
+    }
+
+    pub(crate) fn shares_versions(&self) -> bool {
+        self.shared.phase == Phase::Game && self.shared.registries.writer.is_published()
     }
 
     pub(crate) fn is_unconfigured(&self) -> bool {
