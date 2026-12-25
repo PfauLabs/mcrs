@@ -140,6 +140,10 @@ impl<T: FrameTransform> WriterQueue<T> {
         Ok(())
     }
 
+    pub(crate) fn tick(&mut self) -> Result<(), TransformFault> {
+        self.transform.tick(&mut self.records)
+    }
+
     pub(crate) fn write_headed(
         &mut self,
         head: &PacketHead,

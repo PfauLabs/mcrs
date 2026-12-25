@@ -313,7 +313,10 @@ pub fn dispatch_encode(
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
 ) {
-    every.extend(players.iter().map(|(entity, ..)| entity));
+    for (entity, _, mut conn) in &mut players {
+        conn.raw.tick();
+        every.push(entity);
+    }
     pending.connections.clear();
     leave_in_order(&mut every, &mut pending.leaving);
     dispatch_listed(

@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    FACT_RECORD, Frame, HopContext, Phase, Records, SessionState, TranslateError, put_record,
-    record_frames, renumber, split_id,
+    CLOCK_RECORD, CLOCK_TICKS, FACT_RECORD, Frame, HopContext, Phase, Records, SessionState,
+    TranslateError, put_record, record_frames, renumber, split_id,
 };
 
 use crate::session::{HopStates, Session, TranslationBuffers};
@@ -22,7 +22,7 @@ pub type Stage = fn(
     &mut Vec<u8>,
 ) -> Result<Translated, TranslateError>;
 
-pub type LevelEnd = fn(
+pub type Insertion = fn(
     &HopContext,
     &mut SessionState,
     &mut HopStates,
@@ -36,7 +36,8 @@ pub struct HopRules {
     pub down: Stage,
     pub up: Stage,
     pub session_scope: fn(Phase, i32) -> bool,
-    pub level_end: Option<LevelEnd>,
+    pub level_end: Option<Insertion>,
+    pub clock: Option<Insertion>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -90,7 +91,7 @@ pub fn down(
     let written = if scoped {
         (-1i32)
             .checked_sub(id)
-            .filter(|mark| *mark != FACT_RECORD)
+            .filter(|mark| !matches!(*mark, FACT_RECORD | CLOCK_RECORD))
             .ok_or(TranslateError::Internal)
             .and_then(|mark| put_record(records, mark, body))
             .map(|()| Translated::Written)
@@ -143,6 +144,22 @@ fn publish_facts(
     Ok(Translated::Written)
 }
 
+pub(crate) fn tick(
+    route: &[HopRules],
+    session: &mut Session,
+    records: &mut BytesMut,
+) -> Result<(), TranslateError> {
+    if session.shared.phase != Phase::Game || route.iter().all(|rules| rules.clock.is_none()) {
+        return Ok(());
+    }
+    session.clock = session.clock.saturating_add(1);
+    if session.clock < CLOCK_TICKS {
+        return Ok(());
+    }
+    session.clock = 0;
+    put_record(records, CLOCK_RECORD, &[])
+}
+
 pub fn session_down(
     route: &[HopRules],
     session: &mut Session,
@@ -155,6 +172,14 @@ pub fn session_down(
         session.shared.registries.writer.read(body)?;
         return Ok(Translated::Written);
     }
+    if id == CLOCK_RECORD {
+        let start = records.len();
+        let inserted = insert(route, |rules| rules.clock, session, records, buffers);
+        if inserted.is_err() {
+            records.truncate(start);
+        }
+        return inserted.map(|_| Translated::Written);
+    }
     let phase = session.shared.phase;
     if id >= 0 {
         let passage = session
@@ -162,7 +187,7 @@ pub fn session_down(
             .passage(session.shared.target_down, id, body)?;
         let start = records.len();
         let ended = if passage.ends_level() {
-            end_level(route, session, records, buffers)
+            insert(route, |rules| rules.level_end, session, records, buffers)
         } else {
             Ok(false)
         };
@@ -210,8 +235,9 @@ pub fn session_down(
     written.map(|()| Translated::Written)
 }
 
-fn end_level(
+fn insert(
     route: &[HopRules],
+    insertion: fn(&HopRules) -> Option<Insertion>,
     session: &mut Session,
     records: &mut BytesMut,
     buffers: &mut TranslationBuffers,
@@ -223,10 +249,11 @@ fn end_level(
         shared,
         states,
         hops,
+        ..
     } = session;
     let mut written = false;
     for (index, (rules, hop)) in route.iter().zip(&*hops).enumerate() {
-        let Some(level_end) = rules.level_end else {
+        let Some(insert) = insertion(rules) else {
             continue;
         };
         let TranslationBuffers {
@@ -236,7 +263,7 @@ fn end_level(
             ..
         } = &mut *buffers;
         out.clear();
-        level_end(hop, shared, states, Records { buf: out, edits }, rebuilt)?;
+        insert(hop, shared, states, Records { buf: out, edits }, rebuilt)?;
         if out.is_empty() {
             continue;
         }
@@ -255,9 +282,9 @@ fn end_level(
         let Ran::Records(side) = ran else {
             return Err(TranslateError::Internal);
         };
-        let ended = buffer(&buffers.hop_output, side);
-        written |= !ended.is_empty();
-        records.extend_from_slice(ended);
+        let inserted = buffer(&buffers.hop_output, side);
+        written |= !inserted.is_empty();
+        records.extend_from_slice(inserted);
     }
     Ok(written)
 }
@@ -367,6 +394,7 @@ fn chain<'f>(
         shared,
         states,
         hops,
+        ..
     } = session;
     let steps = route.iter().zip(&*hops);
     let start = Ran::Frame(frame);

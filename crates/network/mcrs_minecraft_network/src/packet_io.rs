@@ -1390,6 +1390,14 @@ impl<T: FrameTransform> RawConnection<T> {
         appended.map_err(|fault| self.end_by_transform(fault))
     }
 
+    pub fn tick(&mut self) {
+        if self.open().is_ok()
+            && let Err(fault) = self.queue.tick()
+        {
+            self.end_by_transform(fault);
+        }
+    }
+
     pub fn fence(&mut self) {
         self.queue.fence();
     }

@@ -1,13 +1,16 @@
 use alloc::collections::BTreeMap;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundTeleportEntity, MinecartStep};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as target_ids;
-use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
+use mcrs_minecraft_protocol_field::{ByteAngle, EntityDataKind, LpVec3, position_delta};
 use mcrs_minecraft_protocol_layout::registry_ids::v769::{cat_variant, frog_variant};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, EntityHead, Frame, HopContext, MALFORMED, Part, TranslateError, removed_entities,
+    CLOCK_TICKS, Editor, EntityHead, Frame, HopContext, MALFORMED, Part, TranslateError,
+    removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, Handled, Stacks, Walks, entity_ref, filter_entity_data,
@@ -17,7 +20,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
 use crate::saved::HOVERS;
 use crate::stack::RULES;
-use crate::state::{HeldOrb, Mount, State};
+use crate::state::{HeldOrb, Mount, Repeat, State};
 
 const PIG_SADDLE_INDEX: u8 = 17;
 const STRIDER_SADDLE_INDEX: u8 = 19;
@@ -36,6 +39,13 @@ const SADDLE_SLOT: u8 = 7;
 const MORE_EQUIPMENT: u8 = 0x80;
 const DEFAULT_ORB_VALUE: i16 = 1;
 const MOOSHROOMS: [&str; 2] = ["red", "brown"];
+const FAR_BLOCKS: f64 = 8.0;
+const REPEAT_CLOCKS: u8 = 3;
+
+const _: () = assert!(
+    (REPEAT_CLOCKS - 1) * CLOCK_TICKS >= 5 && REPEAT_CLOCKS * CLOCK_TICKS <= 20,
+    "a repeat comes 5 to 20 ticks after a far move"
+);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Saddle {
@@ -514,6 +524,10 @@ pub(crate) fn add_entity(
         .entity_types
         .ok_or(TranslateError::Internal)?;
     c.state.forget(entity);
+    if c.session.entities.contains_key(&entity) {
+        let place = <[f64; 3]>::decode(&mut &*rest)?;
+        c.state.places.insert(entity, place);
+    }
     if types.key(kind) == Some(EntityType::ExperienceOrb) {
         let position = *rest.first_chunk().ok_or(MALFORMED)?;
         c.state.orb = Some(HeldOrb { entity, position });
@@ -540,4 +554,111 @@ pub(crate) fn release_held_orb(
 ) -> Result<Handled, TranslateError> {
     release_orb(c, None)?;
     Ok(Handled::Pass)
+}
+
+fn move_entity(
+    state: &mut State,
+    entity: i32,
+    to: impl FnOnce([f64; 3]) -> [f64; 3],
+) -> Option<[f64; 3]> {
+    state.repeats.remove(&entity);
+    let place = state.places.get_mut(&entity)?;
+    let from = *place;
+    *place = to(from);
+    Some(from)
+}
+
+pub(crate) fn position_sync(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (VarInt(entity), [position, motion], look, on_ground) =
+        decode_whole::<(VarInt, [[f64; 3]; 2], [f32; 2], bool)>(frame.body)?;
+    let is_far = |from: [f64; 3]| {
+        let mut axes = from.iter().zip(position);
+        axes.any(|(from, to)| (to - from).abs() > FAR_BLOCKS)
+    };
+    if move_entity(c.state, entity, |_| position).is_some_and(is_far) {
+        let repeat = Repeat {
+            position,
+            motion,
+            look,
+            on_ground,
+            clocks: 0,
+        };
+        c.state.repeats.insert(entity, repeat);
+    }
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn relative_move(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (VarInt(entity), delta) = Decode::decode(&mut &*frame.body)?;
+    move_entity(c.state, entity, |from| {
+        position_delta::decode(from.into(), delta).into()
+    });
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn teleport(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let packet = decode_whole::<ClientboundTeleportEntity>(frame.body)?;
+    move_entity(c.state, packet.entity_id.0, |from| {
+        let relatives = packet.relatives;
+        relatives
+            .resolve_position(from.into(), packet.position)
+            .into()
+    });
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn minecart_move(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let mut input = frame.body;
+    let (VarInt(entity), VarInt(steps)) = Decode::decode(&mut input)?;
+    let mut last = None;
+    for _ in 0..steps {
+        last = Some(MinecartStep::decode(&mut input)?.position);
+    }
+    move_entity(c.state, entity, |from| last.map_or(from, Into::into));
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn turn(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let (VarInt(entity), look, on_ground) = decode_whole::<(VarInt, [u8; 2], bool)>(frame.body)?;
+    if let Some(repeat) = c.state.repeats.get_mut(&entity) {
+        repeat.look = look.map(|angle| ByteAngle(angle).to_degrees());
+        repeat.on_ground = on_ground;
+    }
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn motion(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let (VarInt(entity), velocity) = decode_whole::<(VarInt, [i16; 3])>(frame.body)?;
+    if let Some(repeat) = c.state.repeats.get_mut(&entity) {
+        repeat.motion = LpVec3::from_legacy_velocity(velocity).0.into();
+    }
+    release_held_orb(c, frame)
+}
+
+pub fn clock(c: &mut Ctx<'_, State>) -> Result<(), TranslateError> {
+    let due = c.state.repeats.extract_if(.., |_, repeat| {
+        repeat.clocks = repeat.clocks.saturating_add(1);
+        repeat.clocks >= REPEAT_CLOCKS
+    });
+    for (entity, repeat) in due {
+        let vectors = [repeat.position, repeat.motion];
+        let sync = (VarInt(entity), vectors, repeat.look, repeat.on_ground);
+        c.out.edit(target_ids::ENTITY_POSITION_SYNC, &[], |e| {
+            e.insert(&e.here(), &sync)
+        })?;
+        c.session.count_emulation();
+    }
+    Ok(())
 }

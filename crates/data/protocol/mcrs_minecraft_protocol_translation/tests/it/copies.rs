@@ -16,15 +16,18 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9,
-    PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
+    Decode, Encode, EndpointProfile, PROTOCOL_1_21_4, PROTOCOL_1_21_5, PROTOCOL_1_21_6,
+    PROTOCOL_1_21_7, PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundMapItemData,
-    ClientboundPlayerPosition, ClientboundSetPlayerTeam, ClientboundSetSubtitleText,
-    ClientboundSetTitleText, ClientboundSetTitlesAnimation, ClientboundSound,
-    ClientboundSoundEntity, ClientboundStopSound,
+    BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundEntityPositionSync,
+    ClientboundMapItemData, ClientboundMoveEntityPos, ClientboundMoveEntityRot,
+    ClientboundMoveMinecartAlongTrack, ClientboundPlayerPosition, ClientboundSetEntityMotion,
+    ClientboundSetPlayerTeam, ClientboundSetSubtitleText, ClientboundSetTitleText,
+    ClientboundSetTitlesAnimation, ClientboundSound, ClientboundSoundEntity, ClientboundStopSound,
+    ClientboundTeleportEntity, MinecartStep, PositionPath, VecDelta,
 };
+use mcrs_minecraft_protocol_clientbound::packet_ids::v769 as clientbound_v769;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771 as clientbound_v771;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
@@ -32,6 +35,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
@@ -894,4 +898,146 @@ fn each_sound_packet_reaches_a_1_21_6_client() {
             (old::STOP_SOUND, stop),
         ),
     ]);
+}
+
+const TRAVELLER: i32 = 12;
+const LOOK: Look = Look {
+    yaw: 30.0,
+    pitch: 10.0,
+};
+
+impl Copies {
+    fn tick(&mut self) -> Vec<Packet> {
+        let mut queued = BytesMut::new();
+        self.queue.tick(&mut queued).unwrap();
+        let mut sent = BytesMut::new();
+        for record in records_of(&queued) {
+            let written = self.writer.frame(record, &mut sent, &mut self.buffers);
+            assert_eq!(written, Ok(Translated::Written));
+        }
+        records_of(&sent).into_iter().map(owned).collect()
+    }
+
+    fn repeats(protocol: i32, position: DVec3, later: &[Vec<u8>]) -> Vec<Packet> {
+        let runs = [0, 1, 2, 3, 4].map(|start| {
+            let mut copies = Self::joined(protocol, <[u8]>::to_vec);
+            copies.send(&packet(
+                clientbound_v778::play_clientbound::ADD_ENTITY,
+                &spawn(TRAVELLER, EntityType::Zombie),
+            ));
+            for _ in 0..start {
+                assert_eq!(copies.tick(), []);
+            }
+            copies.send(&sync(position));
+            let mut repeats = Vec::new();
+            for tick in 1..=60 {
+                if tick == 3 {
+                    for packet in later {
+                        copies.send(packet);
+                    }
+                }
+                let sent = copies.tick();
+                assert!(
+                    sent.is_empty() || (5..=20).contains(&tick),
+                    "{tick} ticks after the move, {start} after the clock: {sent:?}"
+                );
+                repeats.extend(sent);
+            }
+            repeats
+        });
+        let [first, rest @ ..] = runs;
+        assert!(rest.iter().all(|run| *run == first), "{first:?}, {rest:?}");
+        first
+    }
+}
+
+fn sync(position: DVec3) -> Vec<u8> {
+    packet(
+        clientbound_v778::play_clientbound::ENTITY_POSITION_SYNC,
+        &encoded(&ClientboundEntityPositionSync {
+            entity_id: VarInt(TRAVELLER),
+            position: PositionPath::Linear(position),
+            look: LOOK,
+            head_yaw: LOOK.yaw,
+            on_ground: true,
+        }),
+    )
+}
+
+#[test]
+fn tr769_ent_007_a_1_21_4_client_gets_the_position_after_a_far_move_again() {
+    use clientbound_v778::play_clientbound as ids;
+
+    let entity_id = VarInt(TRAVELLER);
+    let turn = ClientboundMoveEntityRot {
+        entity_id,
+        on_ground: false,
+        y_rot: ByteAngle(64),
+        x_rot: ByteAngle(32),
+    };
+    let push = ClientboundSetEntityMotion {
+        entity_id,
+        velocity: LpVec3(DVec3::Y),
+    };
+    let relative_move = ClientboundMoveEntityPos {
+        entity_id,
+        delta: VecDelta::Linear([1, 0, 0]),
+        on_ground: true,
+    };
+    let teleport = ClientboundTeleportEntity {
+        entity_id,
+        position: DVec3::ZERO,
+        velocity: DVec3::ZERO,
+        look: LOOK,
+        relatives: RelativeFlags::all(),
+        on_ground: true,
+    };
+    let track = ClientboundMoveMinecartAlongTrack {
+        entity_id,
+        lerp_steps: vec![MinecartStep {
+            position: DVec3::ZERO,
+            movement: DVec3::ZERO,
+            y_rot: ByteAngle(0),
+            x_rot: ByteAngle(0),
+            weight: 1.0,
+        }],
+    };
+    let turn = packet(ids::MOVE_ENTITY_ROT, &encoded(&turn));
+    let push = packet(ids::SET_ENTITY_MOTION, &encoded(&push));
+    let relative_move = packet(ids::MOVE_ENTITY_POS, &encoded(&relative_move));
+    let teleport = packet(ids::TELEPORT_ENTITY, &encoded(&teleport));
+    let track = packet(ids::MOVE_MINECART_ALONG_TRACK, &encoded(&track));
+    let removal = packet(ids::REMOVE_ENTITIES, &[var(1), var(TRAVELLER)].concat());
+    let travel = packet(ids::RESPAWN, &respawn("minecraft:the_nether"));
+
+    let far = DVec3::new(100.0, 0.0, 0.0);
+    let near = DVec3::new(-8.0, 8.0, 0.0);
+    let turned = Look {
+        yaw: 90.0,
+        pitch: 45.0,
+    };
+    let again = |motion: DVec3, look: Look, on_ground: bool| {
+        let body = encoded(&((entity_id, far, motion), (look, on_ground)));
+        let id = clientbound_v769::play_clientbound::ENTITY_POSITION_SYNC;
+        vec![(id, body)]
+    };
+    let still = again(DVec3::ZERO, LOOK, true);
+    let pushed = again(DVec3::Y, turned, false);
+    let (old, new) = (PROTOCOL_1_21_4, PROTOCOL_1_21_5);
+    let cases = [
+        ("no other packet", old, far, vec![], still),
+        ("rotation and motion", old, far, vec![turn, push], pushed),
+        ("relative move", old, far, vec![relative_move], vec![]),
+        ("sync", old, far, vec![sync(far)], vec![]),
+        ("teleport", old, far, vec![teleport], vec![]),
+        ("minecart move", old, far, vec![track], vec![]),
+        ("removal", old, far, vec![removal], vec![]),
+        ("another level", old, far, vec![travel], vec![]),
+        ("a move of 8 blocks", old, near, vec![], vec![]),
+        ("a 1.21.5 client", new, far, vec![], vec![]),
+    ];
+    for (case, protocol, position, later, expected) in cases {
+        let repeats = Copies::repeats(protocol, position, &later);
+        assert_eq!(repeats, expected, "{case}");
+    }
 }

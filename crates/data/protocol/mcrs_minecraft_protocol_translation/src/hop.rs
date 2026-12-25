@@ -91,6 +91,7 @@ const RULES_777: HopRules = HopRules {
     },
     session_scope: |phase, id| hop777::HOP.is_session(phase, id),
     level_end: None,
+    clock: None,
 };
 
 #[cfg(feature = "oldest-776")]
@@ -114,6 +115,7 @@ const RULES_776: HopRules = HopRules {
     },
     session_scope: |phase, id| hop776::HOP.is_session(phase, id),
     level_end: None,
+    clock: None,
 };
 
 #[cfg(feature = "oldest-775")]
@@ -137,6 +139,7 @@ const RULES_775: HopRules = HopRules {
     },
     session_scope: |phase, id| hop775::HOP.is_session(phase, id),
     level_end: None,
+    clock: None,
 };
 
 #[cfg(feature = "oldest-774")]
@@ -160,6 +163,7 @@ const RULES_774: HopRules = HopRules {
     },
     session_scope: |phase, id| hop774::HOP.is_session(phase, id),
     level_end: None,
+    clock: None,
 };
 
 #[cfg(feature = "oldest-773")]
@@ -186,6 +190,7 @@ const RULES_773: HopRules = HopRules {
         states.v773.level_end();
         Ok(())
     }),
+    clock: None,
 };
 
 #[cfg(feature = "oldest-772")]
@@ -211,6 +216,7 @@ const RULES_772: HopRules = HopRules {
     level_end: Some(|hop, shared, states, out, rebuilt| {
         hop772::level_end(&mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt))
     }),
+    clock: None,
 };
 
 #[cfg(feature = "oldest-771")]
@@ -234,6 +240,7 @@ const RULES_771: HopRules = HopRules {
     },
     session_scope: |phase, id| hop771::HOP.is_session(phase, id),
     level_end: None,
+    clock: None,
 };
 
 #[cfg(feature = "oldest-770")]
@@ -260,6 +267,7 @@ const RULES_770: HopRules = HopRules {
         states.v770.forget_entities();
         Ok(())
     }),
+    clock: None,
 };
 
 #[cfg(feature = "oldest-769")]
@@ -285,6 +293,9 @@ const RULES_769: HopRules = HopRules {
     level_end: Some(|_, _, states, _, _| {
         states.v769.forget_entities();
         Ok(())
+    }),
+    clock: Some(|hop, shared, states, out, rebuilt| {
+        hop769::clock(&mut Ctx::new(hop, shared, &mut states.v769, out, rebuilt))
     }),
 };
 

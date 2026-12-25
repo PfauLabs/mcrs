@@ -577,6 +577,10 @@ pub trait FrameTransform: Clone + 'static {
         buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
 
+    fn tick(&mut self, _records: &mut BytesMut) -> Result<(), TransformFault> {
+        Ok(())
+    }
+
     fn shared_form(&self, _packet: &[u8]) -> Option<Self::SharedForm> {
         None
     }

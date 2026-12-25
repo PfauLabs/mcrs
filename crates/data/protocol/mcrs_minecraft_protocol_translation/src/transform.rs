@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, TransformFault, Translated};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, FACT_RECORD, Phase, TranslateError, split_id,
+    CLOCK_RECORD, Counters, FACT_RECORD, Phase, TranslateError, split_id,
 };
 
 use crate::chain;
@@ -163,6 +163,17 @@ impl FrameTransform for Transform {
                 chain::session_down(hop.route(), session, packet, records, buffers)
                     .map_err(|error| fault_of(packet, error))
             }
+        }
+    }
+
+    fn tick(&mut self, records: &mut BytesMut) -> Result<(), TransformFault> {
+        match self {
+            Self::Native => Ok(()),
+            Self::Translated(hop, session, _) => chain::tick(hop.route(), session, records)
+                .map_err(|error| TransformFault {
+                    id: CLOCK_RECORD,
+                    kind: error.into(),
+                }),
         }
     }
 

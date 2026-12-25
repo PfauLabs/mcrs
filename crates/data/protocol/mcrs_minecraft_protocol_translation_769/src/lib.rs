@@ -16,5 +16,6 @@ mod state;
 mod text;
 mod tooltip;
 
+pub use entity::clock;
 pub use hop::HOP;
 pub use state::State;
