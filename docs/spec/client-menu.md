@@ -748,10 +748,10 @@ Confidence: medium.
 | 2 | "GUI Scale", "Fullscreen" | 78 | 25 | (58, 80) and (218, 80) |
 | 3 | "Brightness" | 103 | 25 | (58, 105) |
 | 4 | label "Quality & Performance" | 128 | 36 | label box top 148 |
-| 5 | "Render Distance", "Simulation Distance" | 164 | 25 | (58, 166) and (218, 166) |
-| 6 | "Smooth Lighting", "Clouds" | 189 | 25 | (58, 191) and (218, 191) |
-| 7 | "Menu Background Blur", "Improved Fog" | 214 | 25 | (58, 216) and (218, 216) |
-| 8 | "Improved Transparency" | 239 | 25 | (58, 241) |
+| 5 | "Biome Blend", "Render Distance" | 164 | 25 | (58, 166) and (218, 166) |
+| 6 | "Simulation Distance", "Smooth Lighting" | 189 | 25 | (58, 191) and (218, 191) |
+| 7 | "Clouds", "Menu Background Blur" | 214 | 25 | (58, 216) and (218, 216) |
+| 8 | "Improved Fog", "Improved Transparency" | 239 | 25 | (58, 241) and (218, 241) |
 
   - The content height is 233. The list is 174 high, so it scrolls with `M` = 59
     (`client-list.md`, SCRL-AREA-001).
@@ -762,8 +762,8 @@ Confidence: medium.
   - The scrollbar shows at x = 376 (SCRL-BAR-001). Its thumb is 129 high (SCRL-BAR-002).
 
 Provenance: `design` for the set of rows, as MENU-PAUSE-006 states. `source_suggested` for the
-positions. Kind: layout. Confidence: medium. The rows 7 and 8 follow the order of 26.4: "Improved
-Fog" comes before "Improved Transparency".
+positions. Kind: layout. Confidence: medium. Row 8 follows the order of 26.4: "Improved Fog"
+comes before "Improved Transparency".
 
 ### MENU-ACC-001: Rows of the vanilla "Accessibility Settings" screen
 
@@ -830,6 +830,7 @@ The options are on these screens:
 | Improved Transparency | "Video Settings", section "Quality & Performance" | MENU-VAL-012 |
 | Menu Background Blur | "Video Settings", section "Quality & Performance", and "Accessibility Settings" | MENU-VAL-013 |
 | Improved Fog | "Video Settings", section "Quality & Performance" | MENU-VAL-014 |
+| Biome Blend | "Video Settings", section "Quality & Performance" | MENU-VAL-015 |
 
 The rules MENU-DIST-001 to MENU-DIST-005 state the effect of Render Distance and Simulation
 Distance. The rules MENU-DISP-001 to MENU-DISP-005 state the effect of Max Framerate, VSync and
@@ -1345,6 +1346,20 @@ Confidence: medium.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The sentence about the
 chunk meshes is `source_suggested` with confidence medium.
+
+### MENU-VAL-015: Biome Blend
+
+- **Behavior:**
+  1. The widget is an option slider over the integer range [0, 7] (WID-SLD-005). The value is the
+     radius of `biome-tint.md`, TINT-BLD-002, which states the default and the value texts.
+  2. The caption is `options.generic_value` with `options.biomeBlendRadius`, "Biome Blend", and
+     the value text.
+  3. Each change builds the chunk meshes again (`biome-tint.md`, TINT-CHG-001).
+- **Postconditions:** the caption of the value 0 is "Biome Blend: OFF (Fastest)". The caption of the
+  default is "Biome Blend: 5x5 (Normal)".
+
+Provenance: `source_suggested`; `black_box_confirmed` for the English texts. Kind: semantic.
+Confidence: medium.
 
 ## 5. GUI scale
 
@@ -1983,6 +1998,15 @@ high.
 - **Bug reference:** none.
 - **Test:** a differential test does not compare the debug screen after a close with the debug
   modifier down.
+
+### MENU-DEV-016: Biome Blend applies at once
+
+- **Rule:** MENU-VAL-015, and the column "Sliders that wait" of the table of screen properties.
+- **Reference:** the slider of Biome Blend waits (WID-SLD-007, step 2).
+- **mcrs:** the slider applies at once (WID-SLD-007, step 1). Each change of the value builds the
+  chunk meshes again. A section keeps its old colours until its new mesh is ready.
+- **Reason:** the player sees the effect during the drag, as with Render Distance (MENU-DEV-014).
+- **Test:** a differential test compares the frames only after the new chunk meshes are ready.
 
 ---
 

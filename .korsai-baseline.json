@@ -4803,11 +4803,6 @@
     },
     {
       "rule": "silent-error",
-      "key": "mcrs_minecraft_client_terrain::tint::surface_biome",
-      "fingerprint": "51226fee35b64899"
-    },
-    {
-      "rule": "silent-error",
       "key": "mcrs_minecraft_command_argument_vanilla::entity::entity_argument::EntityArgument::suggest",
       "fingerprint": "04c8997373b4db8e"
     },
@@ -6125,11 +6120,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY",
       "fingerprint": "a237894e536c45f9"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mesh_format::tint::fixed_colors",
-      "fingerprint": "3b7c6a26110a7804"
     },
     {
       "rule": "unwired-code",
