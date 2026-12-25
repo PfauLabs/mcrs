@@ -723,11 +723,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_block_support::block_support::BlockSupport::inert",
-      "fingerprint": "b3d735368c9ae5ff"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_chunk::container::HeterogeneousPaletteData::packed_index_words",
       "fingerprint": "c7defceeacac57a0"
     },
