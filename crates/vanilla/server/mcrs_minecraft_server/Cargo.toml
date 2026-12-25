@@ -48,6 +48,7 @@ mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_falling_block.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
@@ -197,7 +198,6 @@ mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_key.workspace = true
-mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }

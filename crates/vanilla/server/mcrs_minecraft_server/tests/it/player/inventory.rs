@@ -306,6 +306,33 @@ fn inv_sel_002_a_pickup_in_the_tick_of_a_selection_fills_the_new_selected_slot()
         [at(0, Item::Stone, 10), at(4, Item::Stone, 13)]
     );
     assert_eq!(world.get::<Selected>(player), Some(&Selected(4)));
+
+    let moved = FEET + DVec3::new(3.0, 0.0, 0.0);
+    world.get_mut::<Transform>(player).unwrap().translation = moved;
+    server.ticks(anchor, 2);
+    let world = server.world();
+    world
+        .commands()
+        .spawn_stack(ItemStack::new(
+            Kind(Item::Stone.id().number()),
+            Count::new(2).unwrap(),
+        ))
+        .launch(Launch {
+            source: BirthSource::Block(BlockPos::new(11, 64, 8)),
+            form: Form::Fixed(Start {
+                position: moved,
+                velocity: DVec3::ZERO,
+            }),
+            values: ItemEntity::with_pickup_delay(10),
+        });
+    world.flush();
+    server.ticks(anchor, 12);
+
+    let world = server.world();
+    assert_eq!(
+        stacks(world, player),
+        [at(0, Item::Stone, 10), at(4, Item::Stone, 15)]
+    );
 }
 
 #[test]

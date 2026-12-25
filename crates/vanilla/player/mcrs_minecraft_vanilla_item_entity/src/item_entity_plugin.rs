@@ -68,7 +68,7 @@ impl Plugin for ItemEntityPlugin {
                     step_items.run_if(any_with_component::<ItemEntity>.or_else(any_stepped)),
                     merge_items.run_if(any_stepped),
                     age_items,
-                    collect_items.run_if(any_with_component::<ItemCollector>),
+                    collect_items.run_if(any_with_component::<ItemCollector>.and_then(any_stepped)),
                 )
                     .chain()
                     .in_set(ItemEntitySet),
