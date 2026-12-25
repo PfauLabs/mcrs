@@ -177,7 +177,7 @@ temporal fact. A command is truth with one source.
 | `LocalInput` | `mcrs_minecraft_player_motion_state` | the tick system of the input plugin of the client, or of a bot | command |
 | `MoveRules` | same | one system of the host | command |
 | `OrbTarget` | `mcrs_minecraft_engine_entity_motion` | the receive systems of the client | command |
-| `MotionHold` | `mcrs_minecraft_engine_entity_motion_state` | the replication plugin: one insert and one remove for each body | command |
+| `MotionHold` | `mcrs_minecraft_engine_entity_motion_state` | a plugin that holds a body; no system of the server inserts it | command |
 | `AiMemory` | `mcrs_minecraft_engine_mob_ai`, private | `think_mobs` | truth of the AI |
 | `PreviousPosition` | `mcrs_minecraft_client_local_player` | the capture system, after the apply systems | materialized, until one position |
 

@@ -446,7 +446,6 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
         }
 
         let world = app.world();
-        assert!(world.get::<MotionHold>(entity).is_none(), "{order:?}: held");
         assert!(world.get::<Age>(entity).is_some(), "{order:?}: no age");
         assert!(body_y(&app, entity) < start.y, "{order:?}: it did not fall");
     }

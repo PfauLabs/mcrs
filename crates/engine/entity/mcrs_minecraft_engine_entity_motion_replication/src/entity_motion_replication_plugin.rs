@@ -10,7 +10,7 @@ use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed};
-use mcrs_minecraft_engine_entity_motion::Still;
+use mcrs_minecraft_engine_entity_motion::{Body, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawned;
@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_replication::SpawnLook;
 
 use crate::Appearance;
+use crate::PublishedTile;
 use crate::assign_ids::Assigned;
 use crate::assign_ids::assign_ids;
 use crate::departures::Departures;
@@ -37,7 +38,6 @@ use crate::publish_entity_data::{
 use crate::publish_mob_attributes::publish_mob_attributes;
 use crate::publish_motion::has_motion_work;
 use crate::publish_motion::publish_motion;
-use crate::start_unpublished::start_unpublished;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EntityMotionReplicationPlugin;
@@ -53,6 +53,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.register_required_components_with::<Still, Appearance>(|| Appearance {
             look: SpawnLook::Custom { data: 0 },
         });
+        app.register_required_components::<Body, PublishedTile>();
         app.init_resource::<Assigned>();
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
@@ -63,7 +64,6 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<TileEvents>();
         app.add_message::<AttributeChanged>();
         app.add_message::<Damaged>();
-        app.add_observer(start_unpublished);
         app.add_observer(depart);
         app.add_observer(remember_network_id);
         app.add_observer(forget_network_id);
