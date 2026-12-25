@@ -81,6 +81,11 @@ impl Slots {
         Some(previous)
     }
 
+    fn first_occupied(&self, from: usize) -> Option<(usize, Entity)> {
+        let index = self.occupied_indices().find(|&index| index >= from)?;
+        Some((index, self.get(index)?))
+    }
+
     fn occupied_indices(&self) -> impl Iterator<Item = usize> + '_ {
         (self.occupied.iter().enumerate())
             .flat_map(|(word, &bits)| set_bits(bits).map(move |bit| word * WORD.get() + bit))
@@ -100,19 +105,17 @@ fn set_bits(mut word: u64) -> impl Iterator<Item = usize> {
 
 fn despawn_stacks(mut world: DeferredWorld, context: HookContext) {
     let holder = context.entity;
-    let size = world.get::<Slots>(holder).map_or(0, Slots::len);
-    for index in 0..size {
-        let stack = world
-            .get::<Slots>(holder)
-            .and_then(|slots| slots.get(index));
-        if let Some(stack) = stack {
-            world.commands().entity(stack).try_despawn();
-            if let Ok(index) = u16::try_from(index) {
-                write_slot_changed(
-                    world.get_resource_mut::<Messages<SlotChanged>>(),
-                    SlotRef { holder, index },
-                );
-            }
+    let mut next = 0;
+    while let Some((index, stack)) =
+        (world.get::<Slots>(holder)).and_then(|slots| slots.first_occupied(next))
+    {
+        next = index + 1;
+        world.commands().entity(stack).try_despawn();
+        if let Ok(index) = u16::try_from(index) {
+            write_slot_changed(
+                world.get_resource_mut::<Messages<SlotChanged>>(),
+                SlotRef { holder, index },
+            );
         }
     }
 }
