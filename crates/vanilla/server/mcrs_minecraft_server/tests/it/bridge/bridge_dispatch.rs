@@ -6,19 +6,28 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use bevy_math::DVec3;
 use bevy_tasks::{ComputeTaskPool, TaskPool, TaskPoolBuilder};
 use bytes::{Bytes, BytesMut};
+use mcrs_engine_tile_delta::{
+    BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileDelta, ViewerId,
+};
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bridge::{OutboundQueue, QueuedPacket, bridge_outbound, dispatch_encode};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_entity_attribute::AttributeSet;
+use mcrs_minecraft_entity_key::{EntityId, TileKey};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
     FrameBuffers, Inbound, Peer, RawConnection, SharedAppend, SharedFrames,
 };
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::frame::{PacketFrame, PacketLife, TransformSelector};
+use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, PacketLife, TransformSelector};
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -31,10 +40,15 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithL
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
+use mcrs_minecraft_replication::{
+    AttributeState, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
+};
+use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_text::{RawText, Text};
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
+use std::ops::Range;
 use std::sync::mpsc;
 use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
@@ -930,5 +944,138 @@ fn forms_made_on_the_pool_give_the_same_dispatch() {
             "{lost} {:?}",
             pooled.sessions
         );
+    }
+}
+
+const GAINED: EntityId = EntityId(2);
+
+fn codec_after(events: Vec<Vec<PlayerData>>) -> EntityCodec {
+    let mut codec = EntityCodec::default();
+    for (tick, events) in (0..).zip(events) {
+        report(&mut codec, tick, events);
+    }
+    codec
+}
+
+fn report(codec: &mut EntityCodec, tick: u64, events: Vec<PlayerData>) {
+    let events = events.into_iter().map(|data| SubjectEvent {
+        subject: GAINED,
+        event: EntityEvent::Data(data.into()),
+    });
+    let delta = TileDelta {
+        tile: TileKey::new(0, 0, 0),
+        events: events.collect(),
+    };
+    codec.apply(tick, &delta);
+    codec.blob(tick, Tier::NEAREST, &[GAINED], BlobKind::Delta);
+}
+
+fn gained(codec: &mut EntityCodec, viewers: Range<u64>) -> Vec<Vec<Bytes>> {
+    let gain = Hold::Gain {
+        subject: GAINED,
+        tier: Tier::NEAREST,
+    };
+    viewers
+        .map(|viewer| {
+            let mut chunks = Vec::new();
+            codec.hold(ViewerId(viewer), gain, &mut chunks);
+            chunks
+        })
+        .collect()
+}
+
+const GAINING: [i32; 6] = [769, 769, 775, 775, PROTOCOL_26_3, PROTOCOL_26_3];
+
+fn delivered(gained: Vec<Vec<Bytes>>) -> (Vec<Vec<u8>>, Vec<String>) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let mut clients = Vec::new();
+    for (protocol, chunks) in GAINING.into_iter().zip(gained) {
+        let (connection, peer) = spawn_playing_client(&mut world, &runtime, protocol);
+        let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
+        queue.push(OutboundPlayerPacket {
+            target: PacketTarget::AllPlayers,
+            data: PacketPayload::Replication(chunks),
+        });
+        clients.push((connection, peer));
+    }
+    let mut wires = Vec::new();
+    let log = log_of(|| {
+        run_dispatch(&mut world);
+        for (connection, mut peer) in clients {
+            world.despawn(connection);
+            let mut wire = Vec::new();
+            runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+            wires.push(wire);
+        }
+    });
+    let sessions = log.lines().filter(|line| line.contains(SESSION_ENDED));
+    (wires, sessions.map(str::to_owned).collect())
+}
+
+#[test]
+fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
+    let pose = |x| Pose {
+        position: DVec3::new(x, 64.0, 0.5),
+        look: Look::default(),
+    };
+    let start = PlayerSpawn {
+        viewer: ViewerId(2),
+        uuid: Uuid::from_u128(2),
+        pose: pose(0.5),
+        spawn_profile: None,
+        attributes: Vec::new(),
+        entries: PlayerEntries::default(),
+    };
+    let entries = PlayerEntries {
+        shared_flags: 2,
+        health: 7.0,
+        ..PlayerEntries::default()
+    };
+    let mut set = AttributeSet::new();
+    let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player).unwrap();
+    assert!(set.set_base(bases, Attribute::MovementSpeed, 0.25).is_ok());
+    let speed = AttributeState {
+        attribute: Attribute::MovementSpeed,
+        instance: set.instance(Attribute::MovementSpeed).cloned(),
+    };
+    let profile = PlayerProfile {
+        username: "Bob".to_owned(),
+        properties: Vec::new(),
+    };
+    let changes = [
+        PlayerData::Entries(entries),
+        PlayerData::Attribute(speed),
+        PlayerData::SpawnProfile(Some(profile)),
+        PlayerData::Pose(pose(1.75)),
+        PlayerData::Pose(pose(1.750_01)),
+    ];
+    let shareable = [769, 775].map(|protocol| {
+        let profile = EndpointProfile::of(protocol).unwrap();
+        Selector::default().select(profile).unwrap()
+    });
+
+    let mut history = vec![vec![PlayerData::Spawn(start)]];
+    let mut codec = codec_after(history.clone());
+    for (tick, change) in (1..).zip(changes.map(Some).into_iter().chain([None])) {
+        let shared = gained(&mut codec, 10 * tick..10 * tick + 6);
+        let bundle = &shared[0][0];
+        for chunks in &shared {
+            assert_eq!(chunks.len(), 1);
+            assert_eq!(chunks[0].as_ptr(), bundle.as_ptr(), "one encode, {tick}");
+        }
+        for transform in &shareable {
+            assert!(transform.shares_records(bundle), "one translation, {tick}");
+        }
+        let fresh = (0..6).flat_map(|_| gained(&mut codec_after(history.clone()), 10..11));
+        assert_eq!(delivered(shared), delivered(fresh.collect()), "{tick}");
+
+        if let Some(change) = change {
+            report(&mut codec, tick, vec![change.clone()]);
+            history.push(vec![change]);
+        }
     }
 }

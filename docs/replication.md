@@ -227,7 +227,9 @@ pub struct TileBlob { bytes: Bytes, ranges: SmallVec<[(EntityId, Range<u32>); 4]
   `Shared` in `outbound.rs`.
 - The Muxer compresses each chunk version one time. All connections send the same compressed
   frame.
-- The Muxer caches the spawn bundle of a subject by subject and data version.
+- The Muxer keeps one spawn bundle for each subject and tier. It drops the bundle when the delta
+  base, an entry, an attribute or the profile changes. All viewers that gain the subject receive
+  the same buffer.
 
 ## 7.4 Interest: tiers, layers, the cap and the budget
 

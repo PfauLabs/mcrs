@@ -111,6 +111,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
   The cache also holds the translated blocks of the replication until the end of the dispatch.
+  The key is the address of the buffer. The codec thus gives the same buffer to all viewers that
+  gain one subject.
   RFD 59, "A broadcast on translated connections", says which results connections share.
 
 - **Prepared frames.** `append_prepared` queues a list of `PreparedPart`: a finished frame or records.

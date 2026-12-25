@@ -96,7 +96,7 @@ impl Motion {
         let Some(state) = self.tiers.get_mut(tier.index()) else {
             return Ok(());
         };
-        let start = bytes.len();
+        state.spawn = None;
         if state.fresh {
             state.base.sync(id, &latest, tick, bytes)?;
         } else if tier == Tier::NEAREST {
@@ -108,9 +108,6 @@ impl Motion {
         }
         state.fresh = false;
         state.sent_tick = tick;
-        if bytes.len() > start {
-            state.spawn = None;
-        }
         Ok(())
     }
 
@@ -122,11 +119,17 @@ impl Motion {
         let Some(state) = self.tiers.get_mut(tier.index()) else {
             return Ok(None);
         };
-        if let Some(packet) = &state.spawn {
-            return Ok(Some(packet.clone()));
+        if let Some(bundle) = &state.spawn {
+            return Ok(Some(bundle.clone()));
         }
-        let packet = make(&state.base)?;
-        Ok(Some(state.spawn.insert(packet).clone()))
+        let bundle = make(&state.base)?;
+        Ok(Some(state.spawn.insert(bundle).clone()))
+    }
+
+    pub(crate) fn drop_spawns(&mut self) {
+        for state in &mut self.tiers {
+            state.spawn = None;
+        }
     }
 
     fn path(&self, tier: Tier, tick: u64) -> Vec<Waypoint> {

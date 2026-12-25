@@ -15,7 +15,7 @@ use mcrs_engine_tile_delta::{
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
-use mcrs_minecraft_protocol::{Result, VarInt};
+use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundRemoveEntities, ClientboundSetEntityData,
 };
@@ -182,12 +182,14 @@ impl EntityCodec {
             PlayerData::Attribute(attribute) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.attributes.record(attribute);
+                    state.motion.drop_spawns();
                     self.attributed.push(subject);
                 }
             }
             PlayerData::Entries(entries) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.entries = *entries;
+                    state.motion.drop_spawns();
                     self.posed.push(subject);
                 }
             }
@@ -208,6 +210,7 @@ impl EntityCodec {
             PlayerData::SpawnProfile(profile) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.spawn_profile = SpawnProfile::new(state.uuid, profile.as_ref());
+                    state.motion.drop_spawns();
                 }
             }
         }
@@ -338,34 +341,33 @@ impl EntityCodec {
         };
         let profile = match &state.spawn_profile {
             SpawnProfile::InList => None,
-            SpawnProfile::BeforeSpawn(packet) => Some(packet.clone()),
+            SpawnProfile::BeforeSpawn(packet) => Some(packet),
             SpawnProfile::Refused => return Ok(()),
         };
-        let uuid = state.uuid;
-        let Some(add_player) = state
-            .motion
-            .spawn(tier, |base| add_player(wire_id(subject), uuid, base))?
-        else {
+        let id = wire_id(subject);
+        let bundle = state.motion.spawn(tier, |base| {
+            let mut bundle = BytesMut::new();
+            bundle.extend_from_slice(&delimiter);
+            if let Some(profile) = profile {
+                bundle.extend_from_slice(profile);
+            }
+            write_record(&mut bundle, &add_player(id, state.uuid, base))?;
+            let entries = state.entries.changed_from(Some(&PlayerEntries::default()));
+            if !entries.is_empty() {
+                let data = ClientboundSetEntityData {
+                    entity_id: id,
+                    metadata: Metadata(entries),
+                };
+                write_record(&mut bundle, &data)?;
+            }
+            state.attributes.write_spawn(id, &mut bundle)?;
+            bundle.extend_from_slice(&delimiter);
+            Ok(bundle.freeze())
+        })?;
+        let Some(bundle) = bundle else {
             return Ok(());
         };
-        let mut bundle = BytesMut::new();
-        bundle.extend_from_slice(&delimiter);
-        if let Some(profile) = profile {
-            bundle.extend_from_slice(&profile);
-        }
-        bundle.extend_from_slice(&add_player);
-        let entries = state.entries.changed_from(Some(&PlayerEntries::default()));
-        if !entries.is_empty() {
-            bundle.extend_from_slice(&record(&ClientboundSetEntityData {
-                entity_id: wire_id(subject),
-                metadata: Metadata(entries),
-            })?);
-        }
-        state
-            .attributes
-            .write_spawn(wire_id(subject), &mut bundle)?;
-        bundle.extend_from_slice(&delimiter);
-        chunks.push(bundle.freeze());
+        chunks.push(bundle);
         self.holds.insert(viewer, subject);
         Ok(())
     }
@@ -535,8 +537,8 @@ impl ReplicationCodec for EntityCodec {
     }
 }
 
-fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
-    record(&ClientboundAddEntity {
+fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> ClientboundAddEntity {
+    ClientboundAddEntity {
         id,
         uuid,
         kind: EntityType::Player,
@@ -546,7 +548,7 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
         yaw: base.yaw,
         head_yaw: base.yaw,
         data: VarInt(0),
-    })
+    }
 }
 
 #[cfg(test)]
@@ -1231,11 +1233,11 @@ mod tests {
                 .into(),
             },
         );
-        let add = add_player(
+        let add = record(&add_player(
             wire_id(PLAYER),
             Uuid::from_u128(99),
             &DeltaBase::new(&pose, 1),
-        )
+        ))
         .unwrap();
         for tier in Tier::ALL {
             let mut spawn = Vec::new();
