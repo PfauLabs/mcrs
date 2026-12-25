@@ -64,6 +64,8 @@ pub(crate) struct Report {
     pub(crate) phases: Vec<PhaseWindow>,
     pub(crate) invalid: Vec<String>,
     pub(crate) lost_bots: BTreeMap<String, usize>,
+    #[serde(default)]
+    pub(crate) failed_attempts: BTreeMap<String, usize>,
     pub(crate) metrics: Metrics,
 }
 
@@ -94,12 +96,20 @@ impl Series {
     }
 
     pub(crate) fn lost(&self) -> BTreeMap<String, usize> {
-        let mut reasons = BTreeMap::new();
-        for loss in &self.losses {
-            *reasons.entry(loss.reason.clone()).or_default() += 1;
-        }
-        reasons
+        counted(self.losses.iter().map(|loss| &loss.reason))
     }
+
+    pub(crate) fn failed_attempts(&self) -> BTreeMap<String, usize> {
+        counted(self.joins.iter().flat_map(|join| &join.failures))
+    }
+}
+
+fn counted<'a>(reasons: impl Iterator<Item = &'a String>) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    for reason in reasons {
+        *counts.entry(reason.clone()).or_default() += 1;
+    }
+    counts
 }
 
 const ROWS: [(&str, &str); 31] = [

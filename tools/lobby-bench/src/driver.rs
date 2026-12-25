@@ -64,6 +64,9 @@ pub(crate) fn run_all(plan: &RunPlan) -> anyhow::Result<()> {
         for (reason, count) in &report.lost_bots {
             println!("lost bots: {count} x {reason}");
         }
+        for (reason, count) in &report.failed_attempts {
+            println!("failed attempts: {count} x {reason}");
+        }
         reports.push(report);
     }
     if let Some(first) = reports.first().filter(|_| reports.len() > 1) {
@@ -150,6 +153,7 @@ fn run_once(plan: &RunPlan, out: &Path) -> anyhow::Result<Report> {
         load,
         phases: series.phases.clone(),
         lost_bots: series.lost(),
+        failed_attempts: series.failed_attempts(),
         metrics,
     };
     std::fs::write(
