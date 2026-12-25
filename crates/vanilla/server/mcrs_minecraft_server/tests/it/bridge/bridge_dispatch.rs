@@ -14,11 +14,15 @@ use mcrs_engine_tile_delta::{
 };
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_engine_bridge::{OutboundQueue, QueuedPacket, bridge_outbound, dispatch_encode};
+use mcrs_minecraft_engine_bridge::{
+    DimInputs, OutboundQueue, QueuedPacket, bridge_inbound, bridge_outbound, dispatch_encode,
+};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_connection::InboundPacketRate;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_entity_attribute::AttributeSet;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -828,6 +832,63 @@ fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
         assert_eq!(world.get_entity(connection).is_err(), kicked);
     }
     assert_eq!(ends(&world), [(DisconnectCause::Kicked, 1)]);
+}
+
+#[test]
+fn an_idle_connection_is_visited_once_a_second_and_ended_when_its_peer_closes() {
+    const TICKS: usize = 20;
+
+    let mut world = build_bridge_world();
+    world.init_resource::<DimInputs>();
+    world.insert_resource(PacketDispatcher::serverbound());
+    let mut spawn_in_play = || {
+        let (raw, outgoing, inbound) = mock_connection::make_mock_raw_connection_full();
+        let connection = world
+            .spawn((
+                ServerSideConnection { raw: Box::new(raw) },
+                ConnectionState::Game,
+                InboundPacketRate::default(),
+                OutboundQueue::default(),
+            ))
+            .id();
+        (connection, outgoing, inbound)
+    };
+    let (closing, _outgoing, inbound) = spawn_in_play();
+    let (stalled, outgoing, _inbound) = spawn_in_play();
+    let (written, mut frames, _inbound) = spawn_in_play();
+    let dim = Entity::from_raw_u32(700).unwrap();
+    let (_, session) = mock_connection::register_player(&mut world, written, dim);
+    let tick = |world: &mut World| {
+        world.run_system_cached(bridge_outbound).unwrap();
+        world.run_system_cached(dispatch_encode).unwrap();
+    };
+    tick(&mut world);
+
+    let visited = |world: &World| {
+        let connection = world.entity(closing);
+        let ticks = connection.get_change_ticks::<ServerSideConnection>();
+        ticks.unwrap().changed.get()
+    };
+    let mut visits = vec![visited(&world)];
+    for seq in 0..TICKS {
+        mock_connection::write_packet(&mut world, PacketTarget::SinglePlayer(session), seq as u32);
+        tick(&mut world);
+        assert_eq!(received_frames(&mut frames).len(), 1, "{seq}");
+        visits.push(visited(&world));
+    }
+    visits.dedup();
+    assert_eq!(visits.len(), 2);
+
+    drop(outgoing);
+    for _ in 0..TICKS {
+        tick(&mut world);
+    }
+    assert!(world.get_entity(stalled).is_err());
+
+    drop(inbound);
+    world.run_system_cached(bridge_inbound).unwrap();
+    assert!(world.get_entity(closing).is_err());
+    assert!(world.get_entity(written).is_ok());
 }
 
 fn chat_of(packet: &[u8]) -> PacketPayload {

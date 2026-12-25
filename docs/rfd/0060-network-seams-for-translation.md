@@ -132,6 +132,17 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   more frames with a cost of 32 KiB or more. The cost of a frame is the size of its packets plus 64
   bytes.
 
+  The dispatch of a tick visits only these connections:
+
+  - a connection with new packets in its queue;
+  - a connection whose last dispatch left unsent bytes or found an end;
+  - a connection that is not in play, or that enters play;
+  - one twentieth of all connections in each tick, by the entity index.
+
+  The last group finds an end that the writer task reports while the queue is empty. Such an end is a
+  timeout or a stalled socket, and the bridge sees it 20 ticks later at most. The reader task reports
+  a peer that closed, and the bridge sees that end in the same tick.
+
 - **Prepared frames.** `append_prepared` queues a list of `PreparedPart`: a finished frame or records.
   Each frame is one part, because the frame hook reads one frame at a time. RFD 59, "The prepared
   configuration", states who makes them.

@@ -1,8 +1,9 @@
 use std::mem;
 
-use bevy_ecs::change_detection::Mut;
+use bevy_ecs::change_detection::{DetectChanges, Mut, Ref};
 use bevy_ecs::entity::{Entity, EntityHashSet, EntityIndexSet};
-use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
+use bevy_ecs::query::With;
+use bevy_ecs::system::{Commands, Local, ParamSet, Query, Res, ResMut};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, TaskPool};
 use bytes::Bytes;
@@ -15,7 +16,7 @@ use mcrs_minecraft_network::{
     SharedBlocks, TransformLoan, WriterWakes,
 };
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::{Encode, Packet, RECORD_LENGTH_BYTES};
+use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, RECORD_LENGTH_BYTES};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
 use mcrs_minecraft_protocol_translation::Transform;
 use tracing::{trace, warn};
@@ -32,6 +33,19 @@ type Writers<'w, 's> = Query<
         &'static mut ServerSideConnection,
     ),
 >;
+
+type Connections<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        Ref<'static, OutboundQueue>,
+        Option<Ref<'static, ConnectionState>>,
+    ),
+    With<ServerSideConnection>,
+>;
+
+const TICKS_PER_SWEEP: u32 = 20;
 
 const ROUND: usize = 1024;
 
@@ -53,30 +67,38 @@ const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
     )
 )]
 pub fn dispatch_encode(
-    mut players: Writers,
+    mut players: ParamSet<(Connections, Writers)>,
     mut commands: Commands,
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
-    mut every: Local<EntityIndexSet>,
+    mut sweep: Local<u32>,
     mut frames: ResMut<BridgeFrames>,
     mut buffers: Local<DispatchBuffers>,
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
 ) {
-    every.extend(players.iter().map(|(entity, ..)| entity));
-    pending.connections.clear();
-    leave_in_order(&mut every, &mut pending.leaving);
-    dispatch_listed(
-        players.reborrow(),
-        &mut every,
-        &mut pending.connections,
+    let turn = *sweep;
+    *sweep = turn.wrapping_add(1) % TICKS_PER_SWEEP;
+    let connections = players.p0();
+    let due = connections.iter().filter(|(entity, queue, state)| {
+        queue.is_changed()
+            || is_joining(state.as_ref())
+            || entity.index_u32() % TICKS_PER_SWEEP == turn
+    });
+    pending.visiting.extend(due.map(|(entity, ..)| entity));
+    dispatch_visiting(
+        players.p1(),
+        &mut pending,
         commands.reborrow(),
         &mut telemetry,
         &mut frames,
         &mut buffers,
         wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
     );
-    every.clear();
+}
+
+fn is_joining(state: Option<&Ref<'_, ConnectionState>>) -> bool {
+    state.is_none_or(|state| **state != ConnectionState::Game || state.is_changed())
 }
 
 pub fn run_pending_flush(world: &mut World) {
@@ -105,23 +127,43 @@ pub fn dispatch_pending(
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
 ) {
-    let PendingConnections {
-        connections,
-        visiting,
-        leaving,
-    } = &mut *pending;
-    visiting.extend(connections.drain(..));
-    visiting.sort_unstable();
-    leave_in_order(visiting, leaving);
-    dispatch_listed(
+    dispatch_visiting(
         players.reborrow(),
-        visiting,
-        connections,
+        &mut pending,
         commands.reborrow(),
         &mut telemetry,
         &mut frames,
         &mut buffers,
         wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
+    );
+}
+
+fn dispatch_visiting(
+    players: Writers<'_, '_>,
+    pending: &mut PendingConnections,
+    commands: Commands<'_, '_>,
+    telemetry: &mut BridgeTelemetry,
+    frames: &mut BridgeFrames,
+    buffers: &mut DispatchBuffers,
+    wakes: &mut WriterWakes,
+) {
+    let PendingConnections {
+        connections,
+        visiting,
+        leaving,
+    } = pending;
+    visiting.extend(connections.drain(..));
+    visiting.sort_unstable();
+    leave_in_order(visiting, leaving);
+    dispatch_listed(
+        players,
+        visiting,
+        connections,
+        commands,
+        telemetry,
+        frames,
+        buffers,
+        wakes,
     );
     visiting.clear();
 }
@@ -187,7 +229,7 @@ enum Turn {
     Overflow,
     PeerLeft(Option<DisconnectCause>),
     Kicked,
-    Unsent,
+    Unfinished,
     Sent,
 }
 
@@ -436,7 +478,7 @@ fn settle_prepared(visit: &Visit<'_>, mut commands: Commands<'_, '_>) -> bool {
         Turn::Overflow => visit.conn.end(connection, DisconnectCause::Overflow),
         Turn::PeerLeft(Some(cause)) => visit.conn.end(connection, cause),
         Turn::PeerLeft(None) => {}
-        Turn::Ready | Turn::Kicked | Turn::Unsent | Turn::Sent => return true,
+        Turn::Ready | Turn::Kicked | Turn::Unfinished | Turn::Sent => return true,
     }
     false
 }
@@ -462,8 +504,8 @@ fn write(visit: &mut Visit<'_>, lane: &mut DispatchLane, frames: &BridgeFrames) 
 
 fn send(conn: &mut ServerSideConnection, wakes: &mut WriterWakes) -> Turn {
     conn.raw.send_written_deferred(wakes);
-    if conn.raw.unsent_bytes() > 0 {
-        Turn::Unsent
+    if conn.raw.unsent_bytes() > 0 || conn.raw.end().is_some() {
+        Turn::Unfinished
     } else {
         Turn::Sent
     }
@@ -483,7 +525,7 @@ fn settle_written(
         }
         visit.turn = send(&mut visit.conn, wakes);
     }
-    matches!(visit.turn, Turn::Unsent)
+    matches!(visit.turn, Turn::Unfinished)
 }
 
 fn add_telemetry(total: &mut BridgeTelemetry, lane: BridgeTelemetry) {
