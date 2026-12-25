@@ -80,8 +80,9 @@ fn bake_falling_block_rules(
         if version.is_current(current.as_deref()) {
             return;
         }
-        if let Some(rules) = bake_rules(settings, &concrete_pairs, &blocks, &items, &registries) {
-            commands.insert_resource(version.stamp(rules));
+        match bake_rules(settings, &concrete_pairs, &blocks, &items, &registries) {
+            Some(rules) => commands.insert_resource(version.stamp(rules)),
+            None => commands.remove_resource::<Versioned<FallingBlockRules>>(),
         }
     };
     bake.run_if(resource_exists::<Blocks>)

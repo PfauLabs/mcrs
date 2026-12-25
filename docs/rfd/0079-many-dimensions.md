@@ -143,11 +143,12 @@ its result here.
 
 Each step repeats the test of section "Problem" with 1000 dimensions more.
 
-| | Before | After step 1 |
-|---|---|---|
-| Heap and stacks | 9846 MiB | 7152 MiB |
-| CPU time to open all | 133 s | 27 s |
-| Time to open all | 33.1 s | 16.7 s |
+| | Before | After step 1 | After step 2 |
+|---|---|---|---|
+| Heap and stacks | 9846 MiB | 7152 MiB | 4673 MiB |
+| CPU time to open all | 133 s | 27 s | 17 s |
+| Time to open all | 33.1 s | 16.7 s | 7.1 s |
+| Heap and stacks after all closed | 268 MiB | 215 MiB | 163 MiB |
 
 ## Not in this RFD
 
