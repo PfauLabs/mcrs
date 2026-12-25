@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::mem;
 
 use bytes::Bytes;
@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol::frame::{
     DeflatedBody, FrameError, FrameTransform, Identity, PacketLife, Translated,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder, record_packets};
+use rustc_hash::FxHashMap;
 
 use crate::frame_output::packet_id;
 
@@ -14,12 +15,12 @@ const KEPT_CHECKS_PER_DISPATCH: usize = 64;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct SharedFrames<T: FrameTransform = Identity> {
-    packets: HashMap<PacketKey, SharedPacket<T>>,
+    packets: FxHashMap<PacketKey, SharedPacket<T>>,
     dispatched: Vec<PacketKey>,
     kept: VecDeque<PacketKey>,
     encoder: PacketEncoder,
     lone_bytes: usize,
-    records: HashMap<PacketKey, RecordsOfForms<T>>,
+    records: FxHashMap<PacketKey, RecordsOfForms<T>>,
 }
 
 struct RecordsOfForms<T: FrameTransform> {
@@ -138,12 +139,12 @@ pub(crate) struct SharedOutput<'a, T: FrameTransform> {
 impl<T: FrameTransform> Default for SharedFrames<T> {
     fn default() -> Self {
         Self {
-            packets: HashMap::new(),
+            packets: FxHashMap::default(),
             dispatched: Vec::new(),
             kept: VecDeque::new(),
             encoder: PacketEncoder::default(),
             lone_bytes: 0,
-            records: HashMap::new(),
+            records: FxHashMap::default(),
         }
     }
 }
@@ -306,7 +307,7 @@ impl<T: FrameTransform> SharedFrames<T> {
     }
 
     fn form_mut<'a>(
-        packets: &'a mut HashMap<PacketKey, SharedPacket<T>>,
+        packets: &'a mut FxHashMap<PacketKey, SharedPacket<T>>,
         packet: &Bytes,
         target: &FrameTarget<T::SharedForm>,
     ) -> Option<&'a mut FormFrame<T>> {

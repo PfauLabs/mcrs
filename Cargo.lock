@@ -10377,6 +10377,7 @@ dependencies = [
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "rand 0.10.0",
+ "rustc-hash 2.1.1",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
