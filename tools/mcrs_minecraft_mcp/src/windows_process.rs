@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use windows_sys::Win32::Foundation::DUPLICATE_SAME_ACCESS;
 use windows_sys::Win32::Foundation::DuplicateHandle;
+use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
 use windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::Foundation::HANDLE_FLAG_INHERIT;
@@ -46,6 +47,11 @@ use windows_sys::core::w;
 
 use crate::error::McpError;
 
+const RIGHTS_OF_A_PARENT: u32 = PROCESS_DUP_HANDLE
+    | PROCESS_QUERY_LIMITED_INFORMATION
+    | PROCESS_SYNCHRONIZE
+    | PROCESS_TERMINATE;
+
 const FULL_ACCESS_FOR_THE_OWNER_ONLY: PCWSTR = w!("D:P(A;OICI;FA;;;OW)");
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,8 +62,8 @@ pub struct Process {
 }
 
 impl Process {
-    pub fn alive(&self) -> bool {
-        match self.open(PROCESS_SYNCHRONIZE) {
+    pub fn alive(&self, _dir: &Path) -> bool {
+        match self.open() {
             // SAFETY: the process handle is open for the whole call.
             Ok(process) => unsafe {
                 WaitForSingleObject(process.as_raw_handle(), 0) == WAIT_TIMEOUT
@@ -78,13 +84,13 @@ impl Process {
     }
 
     pub fn kill(&self) -> io::Result<()> {
-        let process = self.open(PROCESS_TERMINATE)?;
+        let process = self.open()?;
         // SAFETY: the process handle is open for the whole call.
         succeeded(unsafe { TerminateProcess(process.as_raw_handle(), 1) })
     }
 
     fn input(&self) -> io::Result<File> {
-        let process = self.open(PROCESS_DUP_HANDLE)?;
+        let process = self.open()?;
         let mut input: RawHandle = std::ptr::null_mut();
         // SAFETY: both process handles are open, and `input` outlives the call.
         succeeded(unsafe {
@@ -102,19 +108,17 @@ impl Process {
         Ok(unsafe { File::from_raw_handle(input) })
     }
 
-    fn open(&self, access: u32) -> io::Result<OwnedHandle> {
-        let access = access | PROCESS_QUERY_LIMITED_INFORMATION;
+    fn open(&self) -> io::Result<OwnedHandle> {
         // SAFETY: the call takes plain integers and touches no memory of this process.
-        let process = unsafe { OpenProcess(access, 0, self.pid) };
+        let process = unsafe { OpenProcess(RIGHTS_OF_A_PARENT, 0, self.pid) };
         if process.is_null() {
             let error = io::Error::last_os_error();
-            return Err(
-                if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER.cast_signed()) {
+            return Err(match error.raw_os_error().map(i32::cast_unsigned) {
+                Some(ERROR_INVALID_PARAMETER | ERROR_ACCESS_DENIED) => {
                     io::ErrorKind::NotFound.into()
-                } else {
-                    error
-                },
-            );
+                }
+                _ => error,
+            });
         }
         // SAFETY: the call above opened this handle, and nothing else owns it.
         let process = unsafe { OwnedHandle::from_raw_handle(process) };
@@ -161,7 +165,7 @@ pub fn watchdog(program: &Path, flag: &str) -> Command {
     command
 }
 
-pub fn spawn(command: &mut Command, _dir: &Path) -> Result<(Child, Process), McpError> {
+pub fn spawn(mut command: Command, _dir: &Path) -> Result<(Child, Process), McpError> {
     keep_own_streams();
     let (reader, writer) = io::pipe().map_err(McpError::InputPipe)?;
     set_inherited(writer.as_raw_handle(), true).map_err(McpError::InputPipe)?;

@@ -12,6 +12,7 @@ use crate::control::Session;
 use crate::error::McpError;
 use crate::handle::Handle;
 use crate::handle::Kind;
+use crate::handle::RunDir;
 use crate::handle::Supervisor;
 use crate::launch;
 use crate::launch::ClientDisplay;
@@ -78,7 +79,7 @@ pub fn list() -> Value {
         ),
         tool(
             "logs",
-            "last lines of a handle's log, optionally filtered; at most 200",
+            "last lines of a handle's log, also after the handle ended, optionally filtered; at most 200",
             json!({ "id": id, "grep": { "type": "string", "description": "regex" }, "level": { "enum": ["error", "warn"] },
                     "limit": { "type": "integer", "description": "default 50" } }),
             &["id"]
@@ -171,14 +172,14 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                 .iter()
                 .map(|handle| match handle.stop() {
                     Ok(state) => format!("{} {state}", handle.id),
-                    Err(error) => format!("{}: {error}", handle.id),
+                    Err(error) => error.to_string(),
                 })
                 .collect();
             Ok(Output::Text(report.join("\n")))
         }
         "list" => listed(supervisor, args["everyone"] == true),
         "logs" => {
-            let handle = handle()?;
+            let run = RunDir::open(text("id").unwrap_or_default())?;
             let pattern = match (text("level"), text("grep")) {
                 (Some("error"), _) => Some("ERROR|panicked"),
                 (Some("warn"), _) => Some("ERROR|WARN|panicked"),
@@ -186,7 +187,7 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
             };
             let filter = pattern.map(regex).transpose()?;
             let limit = usize::try_from(number("limit", 50).min(200)).unwrap_or(50);
-            let lines = log_file::lines(&handle.log(), 0);
+            let lines = log_file::lines(&run.log(), 0);
             Ok(Output::Text(
                 log_file::tail(&lines, filter.as_ref(), limit).join("\n"),
             ))

@@ -10,7 +10,8 @@ never for a time.
 - MCP: the project `.mcp.json` registers it as `mcrs`. For another checkout, run
   `claude mcp add mcrs --scope user -- <path>/target/debug/mcrs_minecraft_mcp`, then start a new session.
 - Command line: `mcrs_minecraft_mcp <tool> '<json arguments>'`; `mcrs_minecraft_mcp help` lists the tools.
-  The result goes to stdout; an error goes to stderr with exit code 1.
+  The result goes to stdout; an error goes to stderr with exit code 1. The single quotes are for a
+  Unix shell. The Windows Command Prompt needs `mcrs_minecraft_mcp stop "{\"id\":\"all\"}"`.
 
 Each handle belongs to a session. A command-line call takes its session from
 `mcrs_minecraft_mcp --session <name> <tool> '<json>'`, else from `MCRS_MCP_SESSION`, else it
@@ -29,7 +30,8 @@ arguments from the tool list.
 Both start tools take `env`, extra `MCRS_*` variables, for example `{"MCRS_VIEW":"8"}`.
 Each handle gets a free port and its own run directory under `$TMPDIR/mcrs_minecraft_mcp/<id>`.
 The client gets its own game directory there, so two runs do not share options or a port.
-`list` drops a handle whose process is gone; its log stays in its run directory.
+`list` drops a handle whose process is gone. The log stays in the run directory, and `logs` reads it
+also after the handle is gone.
 
 Typical run: `build`, `server_start`, `wait server_ready`, `client_start`, `wait world_ready`,
 `wait on_ground`, set up with `command`, act with `client_input`, read with `client_state` and `command`,
@@ -99,6 +101,9 @@ plugin only for `--control`.
   a second process of this binary, holds a pipe to it and stops each child when the pipe closes.
   The watchdog skips a child whose `handle.json` is gone or names another process.
 - Handles that the command line starts outlive the call.
+- On Unix a child runs while a process holds the read end of its FIFO. A process that the child
+  started and that inherited its input counts too, and `stop` ends the whole process group.
+  On Windows a child is its process id with its creation time.
 - `command` writes to the console of the server through a FIFO in the run directory, on
   Windows through a pipe that the server process holds. A full pipe is an error, not a wait. It
   returns the console answers that appear within `window_ms` (2000) after each command.

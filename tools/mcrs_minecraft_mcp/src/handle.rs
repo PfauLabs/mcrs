@@ -19,6 +19,8 @@ use crate::windows_process as process;
 
 pub const WATCHDOG: &str = "--watchdog";
 
+const LOG: &str = "log.txt";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -93,8 +95,21 @@ impl RunDir {
         Err(McpError::NoRunDir(state))
     }
 
+    pub fn open(id: &str) -> Result<Self, McpError> {
+        let run = Self { id: id.to_owned() };
+        if run.log().is_file() {
+            Ok(run)
+        } else {
+            Err(McpError::NoRun { id: run.id })
+        }
+    }
+
     pub fn path(&self) -> PathBuf {
         state_dir().join(&self.id)
+    }
+
+    pub fn log(&self) -> PathBuf {
+        self.path().join(LOG)
     }
 }
 
@@ -104,7 +119,7 @@ impl Handle {
     }
 
     pub fn log(&self) -> PathBuf {
-        self.dir().join("log.txt")
+        self.dir().join(LOG)
     }
 
     pub fn load(id: &str) -> Result<Self, McpError> {
@@ -135,7 +150,7 @@ impl Handle {
     }
 
     pub fn alive(&self) -> bool {
-        self.process.alive()
+        self.process.alive(&self.dir())
     }
 
     pub fn send(&self, line: &str) -> Result<(), McpError> {
@@ -166,21 +181,23 @@ impl Handle {
         if !self.alive() {
             return Ok("had exited".to_owned());
         }
-        let outcome = match self.process.ask_to_stop(self.kind.stop_command()) {
-            Ok(()) if wait_until_dead(self, Duration::from_secs(10)) => {
-                return Ok("stopped".to_owned());
-            }
-            Ok(()) => "killed".to_owned(),
-            Err(error) => format!("killed, because it took no stop request: {error}"),
-        };
-        let killed = self.process.kill();
-        if wait_until_dead(self, Duration::from_secs(2)) {
-            return Ok(outcome);
+        let asked = self.process.ask_to_stop(self.kind.stop_command());
+        if asked.is_ok() && wait_until_dead(self, Duration::from_secs(10)) {
+            return Ok("stopped".to_owned());
         }
-        let id = self.id.clone();
-        Err(match killed {
-            Ok(()) => McpError::StillRunning { id },
-            Err(source) => McpError::Kill { id, source },
+        let killed = self.process.kill();
+        if !wait_until_dead(self, Duration::from_secs(2)) {
+            let id = self.id.clone();
+            return Err(match killed {
+                Ok(()) => McpError::StillRunning { id },
+                Err(source) => McpError::Kill { id, source },
+            });
+        }
+        Ok(match (asked, killed) {
+            (Ok(()), Ok(())) => "killed".to_owned(),
+            (Err(error), Ok(())) => format!("killed, because it took no stop request: {error}"),
+            (Ok(()), Err(_)) => "stopped".to_owned(),
+            (Err(_), Err(_)) => "had exited".to_owned(),
         })
     }
 }
@@ -253,7 +270,7 @@ impl Supervisor {
 
     pub fn spawn(&mut self, launch: Launch<'_>) -> Result<Handle, McpError> {
         let dir = launch.run.path();
-        let log = File::create(dir.join("log.txt")).map_err(McpError::RunLog)?;
+        let log = File::create(launch.run.log()).map_err(McpError::RunLog)?;
         let log_err = log.try_clone().map_err(McpError::RunLog)?;
         let mut command = Command::new(&launch.program);
         command
@@ -262,7 +279,7 @@ impl Supervisor {
             .current_dir(&dir)
             .stdout(log)
             .stderr(log_err);
-        let (mut child, process) = process::spawn(&mut command, &dir)?;
+        let (mut child, process) = process::spawn(command, &dir)?;
         let handle = Handle {
             id: launch.run.id.clone(),
             kind: launch.kind,

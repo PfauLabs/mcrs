@@ -24,8 +24,8 @@ pub struct Process {
 }
 
 impl Process {
-    pub fn alive(&self) -> bool {
-        signal(self.pid, 0) && !is_zombie(self.pid)
+    pub fn alive(&self, dir: &Path) -> bool {
+        self.open_input(dir).is_ok()
     }
 
     pub fn open_input(&self, dir: &Path) -> io::Result<File> {
@@ -61,7 +61,7 @@ pub fn watchdog(program: &Path, flag: &str) -> Command {
     command
 }
 
-pub fn spawn(command: &mut Command, dir: &Path) -> Result<(Child, Process), McpError> {
+pub fn spawn(mut command: Command, dir: &Path) -> Result<(Child, Process), McpError> {
     let stdin = dir.join("stdin");
     let made = Command::new("mkfifo").arg(&stdin).status();
     if !made.is_ok_and(|status| status.success()) {
@@ -85,34 +85,6 @@ pub fn spawn(command: &mut Command, dir: &Path) -> Result<(Child, Process), McpE
         })?;
     let pid = child.id();
     Ok((child, Process { pid }))
-}
-
-fn signal(pid: u32, signal: i32) -> bool {
-    let Ok(pid) = i32::try_from(pid) else {
-        return false;
-    };
-    // SAFETY: kill takes plain integers and touches no memory of this process.
-    unsafe { libc::kill(pid, signal) == 0 }
-}
-
-#[cfg(target_os = "linux")]
-fn is_zombie(pid: u32) -> bool {
-    match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-        Ok(stat) => proc_stat_is_dead(&stat),
-        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn is_zombie(_pid: u32) -> bool {
-    false
-}
-
-#[cfg(target_os = "linux")]
-fn proc_stat_is_dead(stat: &str) -> bool {
-    stat.rsplit_once(')')
-        .and_then(|(_, rest)| rest.trim_start().as_bytes().first().copied())
-        .is_some_and(|state| matches!(state, b'Z' | b'X'))
 }
 
 fn signal_group(pid: u32, number: i32) -> io::Result<()> {

@@ -41,6 +41,8 @@ pub enum McpError {
         path: PathBuf,
         source: serde_json::Error,
     },
+    #[error("no run {id}")]
+    NoRun { id: String },
     #[error("{id} is not running")]
     NotRunning { id: String },
     #[error("{id} takes no input: {source}")]
