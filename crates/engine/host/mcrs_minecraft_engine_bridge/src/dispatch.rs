@@ -40,7 +40,7 @@ type Connections<'w, 's> = Query<
     's,
     (
         Entity,
-        Ref<'static, OutboundQueue>,
+        &'static OutboundQueue,
         Option<Ref<'static, ConnectionState>>,
     ),
     With<ServerSideConnection>,
@@ -84,7 +84,7 @@ pub fn dispatch_encode(
     *sweep = turn.wrapping_add(1) % TICKS_PER_SWEEP;
     let connections = players.p0();
     let due = connections.iter().filter(|(entity, queue, state)| {
-        queue.is_changed()
+        !queue.is_empty()
             || is_joining(state.as_ref())
             || entity.index_u32() % TICKS_PER_SWEEP == turn
     });

@@ -17,7 +17,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bridge::{
     DimInputs, OutboundQueue, PendingConnections, QueuedPacket, bridge_inbound, bridge_outbound,
-    dispatch_encode,
+    dispatch_encode, run_pending_flush,
 };
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -891,6 +891,49 @@ fn an_idle_connection_is_visited_once_a_second_and_ended_when_its_peer_closes() 
     world.run_system_cached(bridge_inbound).unwrap();
     assert!(world.get_entity(closing).is_err());
     assert!(world.get_entity(written).is_ok());
+}
+
+#[test]
+fn a_flush_leaves_no_connection_for_the_next_ticks_to_visit() {
+    const TICKS: usize = 20;
+    const CONNECTIONS: usize = 30;
+
+    let mut world = build_bridge_world();
+    let dim = Entity::from_raw_u32(700).unwrap();
+    let mut clients: Vec<_> = (0..CONNECTIONS)
+        .map(|_| {
+            let (connection, frames) = spawn_mock_connection(&mut world);
+            world.entity_mut(connection).insert(ConnectionState::Game);
+            mock_connection::register_player(&mut world, connection, dim);
+            (connection, frames)
+        })
+        .collect();
+    let visits = |world: &World| -> Vec<u32> {
+        let ticks = clients.iter().map(|&(connection, _)| {
+            let connection = world.entity(connection);
+            let ticks = connection.get_change_ticks::<ServerSideConnection>();
+            ticks.unwrap().changed.get()
+        });
+        ticks.collect()
+    };
+    world.run_system_cached(dispatch_encode).unwrap();
+    mock_connection::write_packet(&mut world, PacketTarget::AllPlayers, 7);
+    run_pending_flush(&mut world);
+
+    let mut last = visits(&world);
+    let mut visited = [0; CONNECTIONS];
+    for _ in 0..TICKS {
+        world.run_system_cached(dispatch_encode).unwrap();
+        let now = visits(&world);
+        for ((count, now), last) in visited.iter_mut().zip(&now).zip(&last) {
+            *count += usize::from(now != last);
+        }
+        last = now;
+    }
+    assert_eq!(visited, [1; CONNECTIONS]);
+    for (_, frames) in &mut clients {
+        assert_eq!(received_frames(frames).len(), 1);
+    }
 }
 
 fn chat_of(packet: &[u8]) -> PacketPayload {

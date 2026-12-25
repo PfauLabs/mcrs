@@ -138,7 +138,7 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 
   The dispatch of a tick visits only these connections:
 
-  - a connection with new packets in its queue;
+  - a connection with packets in its queue. A write that empties the queue is not a reason for a visit;
   - a connection whose last dispatch left unsent bytes or found an end;
   - a connection that is not in play, or that enters play;
   - one twentieth of all connections in each tick, by the entity index.
