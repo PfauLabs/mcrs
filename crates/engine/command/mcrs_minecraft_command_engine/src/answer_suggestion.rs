@@ -12,7 +12,7 @@ use mcrs_minecraft_command_context::{
     CommandSet, CurrentLoads, Handler, Invocation, LoadCaller, LoadWait, Parser, SUGGESTION_WAIT,
 };
 use mcrs_minecraft_command_effects::{
-    Candidate, Installed, SourceHandlers, SourceRequest, Suggested, TextForm, discard_outbox,
+    AskFn, Candidate, Handlers, Installed, SourceRequest, Suggested, TextForm, discard_outbox,
 };
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -130,8 +130,7 @@ fn ask_sources(
         let Some(source) = *slot else {
             continue;
         };
-        let handlers = world.get_resource::<SourceHandlers>();
-        let installed = handlers.and_then(|handlers| handlers.get(source));
+        let installed = Handlers::find::<AskFn>(world, source);
         let Some(Installed { system, call }) = installed else {
             return Answer::Done;
         };

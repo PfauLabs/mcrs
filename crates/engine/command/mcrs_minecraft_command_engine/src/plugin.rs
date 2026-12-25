@@ -11,7 +11,7 @@ use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, CommandTree, NodeArgument, Parser, PluginArgument, SetGraph,
 };
 use mcrs_minecraft_command_effects::{
-    CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers, SourceHandlers,
+    CommandOutbox, CommandTreeBuilder, FrozenCommands, HandlerDefinitions, Handlers,
 };
 use mcrs_minecraft_engine_channel::{CommandHandoff, CommandWaits};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -45,8 +45,8 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
         let Some(tree) = app.world_mut().remove_resource::<CommandTreeBuilder<S>>() else {
             return;
         };
-        let graph = match tree.freeze() {
-            Ok(graph) => graph,
+        let FrozenCommands { graph, definitions } = match tree.freeze() {
+            Ok(commands) => commands,
             Err(errors) => {
                 for error in errors {
                     tracing::error!("the command tree does not freeze: {error}");
@@ -65,10 +65,12 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
             .unwrap_or_default();
         match encode_trees::<S>(&graph) {
             Ok(packets) => {
-                app.insert_resource(CommandTree::<S>::new(graph.clone()));
+                let tree = CommandTree::<S>::new(graph);
+                app.insert_resource(tree.clone());
                 app.add_dimension_plugin(DimCommandPlugin::<S> {
                     packets,
-                    graph,
+                    tree,
+                    definitions,
                     limits,
                 });
             }
@@ -89,7 +91,8 @@ fn plugin_arguments<S: CommandSet>(
 
 struct DimCommandPlugin<S: CommandSet> {
     packets: CommandTreePackets,
-    graph: SetGraph<S>,
+    tree: CommandTree<S>,
+    definitions: HandlerDefinitions,
     limits: CommandLimits,
 }
 
@@ -97,7 +100,8 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
     fn clone(&self) -> Self {
         Self {
             packets: self.packets.clone(),
-            graph: self.graph.clone(),
+            tree: self.tree.clone(),
+            definitions: self.definitions.clone(),
             limits: self.limits,
         }
     }
@@ -105,17 +109,15 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
     fn build(&self, app: &mut App) {
-        for argument in plugin_arguments(&self.graph) {
+        for argument in plugin_arguments(self.tree.graph()) {
             if !(argument.is_installed)(app.world(), argument.index) {
                 tracing::error!("a dimension misses the value of an argument type of a plugin");
             }
         }
         app.insert_resource(self.packets.clone());
-        app.insert_resource(CommandTree::<S>::new(self.graph.clone()));
+        app.insert_resource(self.tree.clone());
         app.insert_resource(self.limits);
-        app.init_resource::<CommandHandlers>();
-        app.init_resource::<ModifierHandlers>();
-        app.init_resource::<SourceHandlers>();
+        app.insert_resource(Handlers::new(self.definitions.clone()));
         app.init_resource::<CommandTargets>();
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();

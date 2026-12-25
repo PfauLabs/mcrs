@@ -8,8 +8,7 @@ use mcrs_minecraft_command_context::{
     LoadWait, Modified, PlayerMessage,
 };
 use mcrs_minecraft_command_effects::{
-    CommandHandlers, CommandOutbox, Installed, ModifierHandlers, RunFn, Worlds, deliver_outbox,
-    discard_outbox,
+    CommandOutbox, Handlers, Installed, RunFn, Worlds, deliver_outbox, discard_outbox,
 };
 use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
@@ -99,10 +98,11 @@ impl DimExecutor<'_> {
 
     fn call<O: 'static>(
         &mut self,
+        handler: Handler,
         invocation: &Invocation,
-        pick: impl FnOnce(&World) -> Option<Installed<RunFn<O>>>,
     ) -> Result<Called<O>, CommandFailure> {
-        let Installed { system, call } = pick(self.world).ok_or_else(CommandFailure::failed)?;
+        let Installed { system, call } =
+            Handlers::find::<RunFn<O>>(self.world, handler).ok_or_else(CommandFailure::failed)?;
         CurrentLoads::begin(
             self.world,
             LoadCaller::Line {
@@ -177,10 +177,7 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
             return Ok(());
         }
         let invocation = self.invocation(stage, source);
-        let modifier = *modifier;
-        let modified = self.call(&invocation, |world| {
-            world.get_resource::<ModifierHandlers>()?.get(modifier)
-        });
+        let modified = self.call(*modifier, &invocation);
         let modified = match modified {
             Ok(Called::Waits(wait)) => {
                 self.defer(ResumeWhen::Loaded(wait), stage, source);
@@ -221,11 +218,7 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
             return Ok(0);
         }
         let invocation = self.invocation(stage, source);
-        let command = *command;
-        let called = self.call(&invocation, |world| {
-            world.get_resource::<CommandHandlers>()?.get(command)
-        })?;
-        match called {
+        match self.call(*command, &invocation)? {
             Called::Ended(result) => Ok(result),
             Called::Waits(wait) => {
                 self.defer(ResumeWhen::Loaded(wait), stage, source);

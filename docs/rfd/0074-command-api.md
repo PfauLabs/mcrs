@@ -81,6 +81,10 @@ instances, so a `Local` is not shared between the branches of a command. A `Loca
 buffer. State that the branches share is a resource. This rule comes from a fault: a counter in a
 `Local` of `/summon` gave two entities one UUID in one tick.
 
+The definitions of the systems and the command tree exist once for the server, and all dimensions
+read them. A dimension makes the instance of a system when a source runs or asks it there for the
+first time.
+
 A handler gets `Call<T>`: the input, the invocation and the full command line.
 
 ### Which value counts
