@@ -28,6 +28,7 @@ mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_player_swing.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 bevy_time.workspace = true
 bytes.workspace = true

@@ -11,7 +11,7 @@ use mcrs_minecraft_entity_key::RequestRun;
 
 use crate::level_info::{LevelState, level_info_packets};
 use crate::player_sprinting::PlayerSprinting;
-use crate::teleport::{Arrival, LevelLoad, TeleportSync};
+use crate::teleport::{Arrival, ColumnLandings, LevelLoad, TeleportSync};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlayerMotionSet {
@@ -70,6 +70,7 @@ pub(crate) fn apply_player_requests(
     mut targets: Targets,
     game_time: Res<GameTime>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
+    mut landings: ColumnLandings,
     mut level_loads: MessageWriter<LevelLoadStarts>,
     mut commands: Commands,
 ) {
@@ -88,6 +89,7 @@ pub(crate) fn apply_player_requests(
             && let Some((mut transform, mut sync)) = placed
         {
             transform.set_if_neq(arrival.transform);
+            let misses_column = landings.misses_column(target, &sync, arrival.transform);
             let teleport_id = sync.sent(arrival.transform, *game_time);
             packets.write(to(
                 session,
@@ -95,6 +97,9 @@ pub(crate) fn apply_player_requests(
             ));
             if let Some(look_at) = arrival.look_at.clone() {
                 packets.write(to(session, PacketPayload::PlayerLookAt(look_at)));
+            }
+            if misses_column {
+                landings.land_with_column(session, &mut sync, arrival.transform, *game_time);
             }
         }
         let mut level_load = LevelLoad::Kept;

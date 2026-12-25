@@ -76,6 +76,7 @@ pub fn receive_dim_outputs(world: &mut World) {
                 column_changes,
                 positions,
                 block_acks,
+                landings,
             },
         departures,
     } in delivered.drain(..)
@@ -89,6 +90,7 @@ pub fn receive_dim_outputs(world: &mut World) {
                 changes: column_changes,
                 positions,
                 acks: block_acks,
+                landings,
             },
         );
         orders.extend(ordered);

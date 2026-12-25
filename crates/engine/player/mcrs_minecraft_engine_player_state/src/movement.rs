@@ -28,7 +28,8 @@ use crate::player_request::{
 };
 use crate::player_state::PlayerFileState;
 use crate::teleport::{
-    AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
+    AcceptOutcome, ColumnLandings, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet,
+    teleport_to,
 };
 use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_session::Owner;
@@ -322,23 +323,28 @@ fn position(owner: &Owner, teleport_id: i32, teleport: &Teleport) -> OutboundPla
 
 fn teleport(
     mut clients: Populated<
-        (&Owner, &mut TeleportSync, &Transform),
+        (Entity, &Owner, &mut TeleportSync, &Transform),
         (Changed<Transform>, With<Owner>),
     >,
+    mut landings: ColumnLandings,
     time: Res<GameTime>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
 ) {
-    for (owner, mut state, transform) in &mut clients {
+    for (player, owner, mut state, transform) in &mut clients {
         let Some(known) = state.diverged_from(*transform) else {
             continue;
         };
         let teleport = teleport_to(known, *transform);
         let destination = landing(known, &teleport);
+        let misses_column = landings.misses_column(player, &state, destination);
         let teleport_id = state.sent(destination, *time);
         packet_writer.write(to(
             owner.0,
             PacketPayload::PlayerPosition(position_packet(teleport_id, &teleport)),
         ));
+        if misses_column {
+            landings.land_with_column(owner.0, &mut state, destination, *time);
+        }
     }
 }
 
@@ -403,7 +409,7 @@ mod tests {
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
     use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_engine_bus::PacketTarget;
+    use mcrs_minecraft_engine_bus::{PacketTarget, PlayerLanding};
     use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_protocol_serverbound::Position;
 
@@ -411,6 +417,7 @@ mod tests {
     fn server_move_sends_one_position_with_the_next_teleport_id() {
         let mut world = World::new();
         MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
+        MessageRegistry::register_message::<PlayerLanding>(&mut world);
         world.init_resource::<GameTime>();
         let moved_session = PlayerSession(1);
         let moved = world
@@ -463,6 +470,7 @@ mod tests {
     fn movement_world() -> World {
         let mut world = World::new();
         MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
+        MessageRegistry::register_message::<PlayerLanding>(&mut world);
         world.init_resource::<GameTime>();
         world
     }
