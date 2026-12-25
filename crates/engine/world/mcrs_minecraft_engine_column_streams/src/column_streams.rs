@@ -748,6 +748,7 @@ mod tests {
     use super::*;
     use bevy_ecs::message::Messages;
     use mcrs_minecraft_engine_column_lifecycle::TicketPlugin;
+    use mcrs_minecraft_engine_session::PlayerSession;
 
     fn store_app() -> App {
         let mut app = App::new();
@@ -1085,5 +1086,66 @@ mod tests {
             );
         }
         assert_eq!(updates, [0, 1]);
+    }
+
+    #[test]
+    fn a_leave_releases_its_view_in_the_tick_that_reports_the_view_of_a_join() {
+        let mut app = store_app();
+        app.add_plugins((TicketPlugin, ColumnStreamPlugin));
+        app.init_resource::<GameTime>();
+        app.insert_resource(mcrs_minecraft_registry_fixtures::blocks().clone());
+        app.insert_resource(CurrentRegistries::new(
+            mcrs_minecraft_registry_fixtures::test_registries().clone(),
+        ));
+        let dim = app
+            .world_mut()
+            .spawn((
+                Dimension,
+                SectionIndex::new(),
+                ColumnIndex::default(),
+                DimensionTypeConfig::new(0, 16),
+                ColumnLoading::bounded(0..=0),
+            ))
+            .id();
+        let join = |app: &mut App, session: u64| {
+            app.world_mut()
+                .spawn((
+                    Owner(PlayerSession(session)),
+                    SentChunkView::default(),
+                    PlayerViewDistance::default(),
+                    Transform::default(),
+                    InDimension(dim),
+                ))
+                .id()
+        };
+        let reported = |app: &mut App| -> Vec<PlayerView> {
+            app.world_mut()
+                .resource_mut::<Messages<PlayerView>>()
+                .drain()
+                .collect()
+        };
+        let view = Some(ChunkTrackingView::with_y_bounds(
+            SectionPos::new(0, 0, 0),
+            PlayerViewDistance::default().distance + VIEW_MARGIN,
+            PlayerViewDistance::default().vert_distance + 1,
+            0,
+            0,
+        ));
+        let view_of = |session, view| PlayerView {
+            session: PlayerSession(session),
+            view,
+        };
+        let leaver = join(&mut app, 1);
+        run_tick(&mut app);
+        assert_eq!(reported(&mut app), [view_of(1, view)]);
+
+        let table = app.world().entity(leaver).archetype().table_id();
+        app.world_mut().entity_mut(leaver).remove::<SentChunkView>();
+        assert_eq!(app.world().entity(leaver).archetype().table_id(), table);
+        join(&mut app, 2);
+        run_tick(&mut app);
+        app.world_mut().despawn(leaver);
+
+        assert_eq!(reported(&mut app), [view_of(1, None), view_of(2, view)]);
     }
 }
