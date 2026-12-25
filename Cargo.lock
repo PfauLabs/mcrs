@@ -9860,7 +9860,6 @@ dependencies = [
  "mcrs_minecraft_engine_bridge",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_column_lifecycle",
- "mcrs_minecraft_engine_columns",
  "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_edge",

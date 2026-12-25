@@ -20,7 +20,6 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_bridge.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
-mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_edge.workspace = true

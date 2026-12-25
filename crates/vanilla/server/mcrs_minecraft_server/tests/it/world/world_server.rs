@@ -49,6 +49,10 @@ impl Default for WorldServer {
 
 impl WorldServer {
     pub fn start(self) -> App {
+        self.start_with(|_| {})
+    }
+
+    pub fn start_with(self, configure: impl FnOnce(&mut App)) -> App {
         let mut plugins = MinecraftServerPlugins::embedded();
         plugins.core.asset_path = Some(assets().display().to_string());
         plugins.core.worlds = self.worlds;
@@ -59,6 +63,7 @@ impl WorldServer {
         plugins.worlds.world = self.world;
         let mut app = App::new();
         app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
+        configure(&mut app);
         app.finish();
         app.cleanup();
         crate::support::update_until_playing(&mut app);

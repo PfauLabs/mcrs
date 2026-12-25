@@ -6,6 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub struct MaxViewDistance(u8);
 
 impl MaxViewDistance {
+    pub const HELD: Self = Self(1);
     pub const MIN: Self = Self(2);
     pub const DEFAULT: Self = Self(16);
     pub const MAX: Self = Self(96);
@@ -33,6 +34,9 @@ impl Default for MaxViewDistance {
 impl<'de> Deserialize<'de> for MaxViewDistance {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let columns = u8::deserialize(deserializer)?;
+        if columns == Self::HELD.0 {
+            return Ok(Self::HELD);
+        }
         Self::new(columns).ok_or_else(|| {
             D::Error::invalid_value(
                 Unexpected::Unsigned(columns.into()),

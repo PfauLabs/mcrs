@@ -1,12 +1,19 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use bevy_app::App;
+use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::Added;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::{Commands, Populated};
 use bevy_math::DVec3;
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_edge::MuxerLink;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
@@ -21,6 +28,7 @@ const PATIENCE: Duration = Duration::from_secs(20);
 struct Shift {
     loaded: Vec<(i32, i32)>,
     forgotten: Vec<(i32, i32)>,
+    radius: Vec<i32>,
 }
 
 fn settle(
@@ -50,6 +58,7 @@ fn settle(
                     shift.forgotten.push((forget.x, forget.z));
                     quiet = 0;
                 }
+                PacketPayload::SetChunkCacheRadius(cache) => shift.radius.push(cache.radius.0),
                 _ => {}
             }
         }
@@ -104,4 +113,60 @@ fn a_client_information_in_play_shrinks_and_grows_the_view() {
     sent.sort_unstable();
     let ring: Vec<(i32, i32)> = (&wide - &narrow).into_iter().collect();
     assert_eq!(sent, ring, "only the columns that entered the view go out");
+}
+
+#[derive(Clone)]
+struct HoldJoined;
+
+impl Plugin for HoldJoined {
+    fn build(&self, app: &mut App) {
+        app.add_systems(FixedUpdate, hold_joined.before(TickSet::ClientInput));
+    }
+}
+
+fn hold_joined(joined: Populated<Entity, Added<Player>>, mut commands: Commands) {
+    for player in &joined {
+        commands.entity(player).insert(MaxViewDistance::HELD);
+    }
+}
+
+#[test]
+fn a_held_player_gets_25_columns_and_the_rest_of_its_view_when_the_limit_goes_away() {
+    let app = WorldServer::default().start_with(|app| {
+        app.add_dimension_plugin(HoldJoined);
+    });
+    let label = label_of(&app, OVERWORLD);
+    let mut server = PlayServer { app, dim: label };
+    wait_for_generation(&mut server.app, label);
+    let arrival = Arrival {
+        uuid: Uuid::from_u128(1),
+        name: "Viewer",
+        position: DVec3::new(8.5, 100.0, 8.5),
+        view_distance: 3,
+    };
+    let anchor = host_app::admit(&mut server.app, label, &arrival);
+    let session = server.session_of(anchor).expect("a placed session");
+    let square = |reach: i32| -> BTreeSet<(i32, i32)> {
+        (-reach..=reach)
+            .flat_map(|x| (-reach..=reach).map(move |z| (x, z)))
+            .collect()
+    };
+    let mut held = BTreeSet::new();
+    let first = settle(&mut server.app, label, session, &mut held);
+    assert_eq!(first.radius, [1]);
+    assert_eq!(first.loaded.len(), 25);
+    assert_eq!(held, square(2));
+
+    let player = server.player(anchor);
+    server
+        .world()
+        .entity_mut(player)
+        .remove::<MaxViewDistance>();
+    let opened = settle(&mut server.app, label, session, &mut held);
+    assert_eq!(opened.radius, [3]);
+    assert_eq!(opened.forgotten, []);
+    let mut sent = opened.loaded;
+    sent.sort_unstable();
+    let rest: Vec<(i32, i32)> = (&square(4) - &square(2)).into_iter().collect();
+    assert_eq!(sent, rest, "no column goes out a second time");
 }

@@ -1153,7 +1153,7 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 - **Inputs:** the view distance `q` of the last `client_information` of the player, the server
   view distance `V` (MENU-DIST-004), and the column (`cx`, `cz`) of the player.
 - **Behavior:**
-  1. The view distance of the player is `d = clamp(q, 2, V)`.
+  1. The view distance of the player is `d = min(max(q, 2), V)`.
   2. The view of the player holds the column (`x`, `z`) when
      `max(0, |x − cx| − 2)² + max(0, |z − cz| − 2)² < d²`.
   3. When `client_information` arrives, the server stores `q`. At its next tick, the server
@@ -1699,12 +1699,15 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   Simulation Distance is 32, or 16 with a small heap.
 - **mcrs:**
   1. The range is [2, 96]. The default is 32.
-  2. The server of mcrs clamps its server view distance to [2, 96]. In a local world, the view
-     of a player can thus reach 96 columns. The load level from player tickets uses the same
-     clamp (`block-simulation.md`, B.4, DEV-10).
+  2. The server of mcrs clamps its server view distance to [2, 96]. Only the limit of a player
+     can be 1 (step 4). In a local world, the view of a player can thus reach 96 columns. The load
+     level from player tickets uses the clamp [2, 96] (`block-simulation.md`, B.4, DEV-10).
   3. The largest Simulation Distance is 32 on each client (MENU-VAL-008, step 3).
-  4. The server view distance `V` of MENU-DIST-003 is a limit in the range [2, 96]. A dimension
-     can have a limit, and a player can have a limit.
+  4. The server view distance `V` of MENU-DIST-003 is a limit. A dimension can have a limit, and
+     a player can have a limit.
+     - The range of the limit of a player is [1, 96].
+     - The range of the limit of a dimension is [2, 96]. A dimension limit of 1 counts as 2.
+     - Only the limit of a player can give `d = 1`.
      - When the player has a limit, `V` is the limit of the player. This limit can be more or less
        than the limit of the dimension.
      - When the player has no limit, `V` is the limit of the dimension.

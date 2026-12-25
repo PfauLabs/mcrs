@@ -2,16 +2,14 @@ use std::collections::VecDeque;
 use std::num::NonZeroU32;
 
 use bevy_app::{App, FixedUpdate, Plugin};
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::Added;
+use bevy_ecs::query::{Added, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::{Populated, Query, Res, ResMut};
+use bevy_ecs::system::{Commands, Populated, Query, Res, ResMut};
 use mcrs_minecraft_core::MaxViewDistance;
-use mcrs_minecraft_engine_columns::ColumnStreamSet;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_session::PlayerViewDistance;
+use mcrs_minecraft_engine_tick::TickSet;
 
 const TICKS_PER_SECOND: u32 = 20;
 
@@ -62,7 +60,7 @@ impl<T> Turns<T> {
 #[derive(Clone, Copy)]
 struct Held {
     player: Entity,
-    full: PlayerViewDistance,
+    earlier: Option<MaxViewDistance>,
 }
 
 #[derive(Resource)]
@@ -75,21 +73,22 @@ impl Plugin for ViewQueue {
             FixedUpdate,
             (hold_back, raise_in_turn.run_if(someone_waits))
                 .chain()
-                .before(ColumnStreamSet),
+                .before(TickSet::ClientInput),
         );
     }
 }
 
 fn hold_back(
-    mut joined: Populated<(Entity, &mut PlayerViewDistance), Added<Player>>,
+    joined: Populated<(Entity, Option<&MaxViewDistance>), Added<Player>>,
+    mut commands: Commands,
     mut queue: ResMut<Waiting>,
 ) {
-    let start = PlayerViewDistance::new(0, MaxViewDistance::MIN);
-    for (player, mut view) in &mut joined {
-        let full = *view;
-        if view.set_if_neq(start) {
-            queue.0.push(Held { player, full });
-        }
+    for (player, limit) in &joined {
+        let earlier = limit
+            .copied()
+            .filter(|&limit| limit != MaxViewDistance::HELD);
+        commands.entity(player).insert(MaxViewDistance::HELD);
+        queue.0.push(Held { player, earlier });
     }
 }
 
@@ -97,12 +96,20 @@ fn someone_waits(queue: Res<Waiting>) -> bool {
     !queue.0.is_empty()
 }
 
-fn raise_in_turn(mut queue: ResMut<Waiting>, mut views: Query<&mut PlayerViewDistance>) {
+fn raise_in_turn(
+    mut queue: ResMut<Waiting>,
+    players: Query<(), With<Player>>,
+    mut commands: Commands,
+) {
     queue.0.tick(|held| {
-        let Ok(mut view) = views.get_mut(held.player) else {
+        if !players.contains(held.player) {
             return false;
+        }
+        let mut player = commands.entity(held.player);
+        match held.earlier {
+            Some(limit) => player.insert(limit),
+            None => player.remove::<MaxViewDistance>(),
         };
-        view.set_if_neq(held.full);
         true
     });
 }

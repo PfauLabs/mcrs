@@ -12,8 +12,8 @@ impl PlayerViewDistance {
     pub fn new(requested: u8, limit: MaxViewDistance) -> Self {
         Self {
             distance: requested
-                .min(limit.columns())
-                .max(MaxViewDistance::MIN.columns()),
+                .max(MaxViewDistance::MIN.columns())
+                .min(limit.columns()),
         }
     }
 

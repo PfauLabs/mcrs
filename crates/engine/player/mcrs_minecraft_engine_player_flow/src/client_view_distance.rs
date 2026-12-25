@@ -45,7 +45,14 @@ pub(crate) fn view_distance(
     dimension: Option<&MaxViewDistance>,
 ) -> PlayerViewDistance {
     let requested = info.map_or(MaxViewDistance::MIN.columns(), |info| info.view_distance);
-    let limit = player.or(dimension).copied().unwrap_or_default();
+    let of_dimension = dimension.map(|&limit| {
+        if limit == MaxViewDistance::HELD {
+            MaxViewDistance::MIN
+        } else {
+            limit
+        }
+    });
+    let limit = player.copied().or(of_dimension).unwrap_or_default();
     PlayerViewDistance::new(requested, limit)
 }
 
@@ -58,6 +65,7 @@ mod tests {
     #[test]
     fn menu_dev_008_the_limit_of_the_player_replaces_the_limit_of_the_dimension() {
         let limit = |columns| Some(MaxViewDistance::new(columns).unwrap());
+        let held = Some(MaxViewDistance::HELD);
         let cases = [
             (96, limit(24), limit(8), 24),
             (96, limit(4), limit(8), 4),
@@ -67,6 +75,11 @@ mod tests {
             (12, None, None, 12),
             (0, limit(24), None, 2),
             (1, None, limit(2), 2),
+            (0, held, None, 1),
+            (1, held, None, 1),
+            (96, held, limit(8), 1),
+            (0, None, held, 2),
+            (96, None, held, 2),
         ];
         for (requested, player, dimension, expected) in cases {
             let info = ClientInfo {

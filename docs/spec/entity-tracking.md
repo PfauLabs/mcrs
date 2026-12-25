@@ -440,8 +440,9 @@ the client tracking range of the type, in columns. Let `p` be the server propert
 `entity-broadcast-range-percentage`, 100 by default. The effective range in blocks is
 `floor(p × 16 × r' / 100)`, where `r'` is the largest of `r` and the ranges of the passengers of
 the subject, each in columns. Let `d` be the view distance of the viewer: its requested view
-distance, clamped to `[2, server view distance]`. The tracking range is
-`R = min(effective range, 16 × d)`.
+distance, raised to 2 and then limited to the server view distance. The tracking range is
+`R = min(effective range, 16 × d)`. In mcrs, the limit of a player can give `d = 1`
+(`client-menu.md`, MENU-DEV-008).
 
 **TRK-RNG-002** (`source_suggested`, semantic, confidence: high). A viewer and a subject pair
 when each of these conditions is true:

@@ -83,7 +83,7 @@ write the rule checks each rule that the step names against the game, with the t
 - **TRK-RNG-001.** Let `r` be the client tracking range of the type in columns, and `r'` the
   largest of `r` and the ranges of the passengers. Let `p` be the server property
   `entity-broadcast-range-percentage`, 100 by default. Let `d` be the requested view distance of
-  the viewer, clamped to `[2, server view distance]`. The range is
+  the viewer, raised to 2 and then limited to the server view distance. The range is
   `R = min(floor(p × 16 × r' / 100), 16 × d)`.
 - **TRK-RNG-002.** A pair exists when the subject is not the own player, `Δx² + Δz² ≤ R²`, and
   the client holds the column of the subject.
