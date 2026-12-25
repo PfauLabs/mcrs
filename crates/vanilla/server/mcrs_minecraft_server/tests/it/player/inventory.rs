@@ -1,19 +1,26 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use bevy_app::{FixedUpdate, Update};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
+use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bridge::{Departing, DisconnectProtocolPlugin};
 use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, WorldSave};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
-use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::{
+    InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased, PersistedRegistry,
+    PersistedSnapshot,
+};
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_item_entity::{ItemEntity, Start};
@@ -32,7 +39,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };
 use mcrs_minecraft_registry_fixtures::test_item_table;
-use mcrs_minecraft_save::{PlayerDat, read_player_dat};
+use mcrs_minecraft_save::{PlayerDat, player_dat_path, read_player_dat};
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_item_launch::Form;
@@ -350,6 +357,87 @@ fn inv_sav_003_a_rejoin_holds_the_inventory_of_the_leave() {
         [at(0, Item::Stone, 5), at(4, Item::Dirt, 7)]
     );
     assert_eq!(world.get::<Selected>(player), Some(&Selected(4)));
+}
+
+#[derive(Debug, PartialEq)]
+struct SavedLeave {
+    files: Vec<Vec<u8>>,
+    left: Vec<usize>,
+    released: Vec<usize>,
+}
+
+fn leave_in_batches(leavers: &[(Uuid, Vec<Placed>)], batch: usize) -> SavedLeave {
+    let mut server = start(&[OVERWORLD]);
+    let sessions: Vec<PlayerSession> = leavers
+        .iter()
+        .map(|(uuid, inventory)| {
+            let anchor = join(&mut server, *uuid, &file(inventory));
+            send(&mut server, anchor, pick_up(36, 0));
+            server.ticks(anchor, 2);
+            let player = server.player(anchor);
+            assert_eq!(cursor(server.world(), player), inventory[..1]);
+            server.session_of(anchor).unwrap()
+        })
+        .collect();
+
+    let save_dir = std::env::temp_dir().join(format!("mcrs-mass-leave-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&save_dir).unwrap();
+    let world = server.world();
+    world.insert_resource(WorldSave(save_dir.clone()));
+    for batch in sessions.chunks(batch) {
+        world.write_message_batch(
+            batch
+                .iter()
+                .map(|&session| InboundPlayerDespawn { session }),
+        );
+        world.run_schedule(Update);
+    }
+    world.insert_resource(SaveRequest::All);
+    world.run_schedule(FixedUpdate);
+
+    let place = |session| sessions.iter().position(|&known| known == session).unwrap();
+    let left = world
+        .resource_mut::<Messages<OutboundPlayerLeft>>()
+        .drain()
+        .map(|left| place(left.session))
+        .collect();
+    let mut released: Vec<usize> = world
+        .resource_mut::<Messages<OutboundPlayerReleased>>()
+        .drain()
+        .map(|released| place(released.session))
+        .collect();
+    released.sort_unstable();
+    let files = leavers
+        .iter()
+        .map(|&(uuid, _)| std::fs::read(player_dat_path(&save_dir, uuid)).unwrap())
+        .collect();
+    for (uuid, inventory) in leavers {
+        let saved = read_player_dat(&save_dir, *uuid).unwrap().unwrap();
+        assert_eq!(saved.get("Inventory"), file(inventory).get("Inventory"));
+    }
+    let _ = std::fs::remove_dir_all(save_dir);
+    SavedLeave {
+        files,
+        left,
+        released,
+    }
+}
+
+#[test]
+fn inv_cls_003_players_that_leave_in_one_tick_save_the_files_of_single_leaves() {
+    ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(4).build());
+    let leavers: Vec<(Uuid, Vec<Placed>)> = (1..=6)
+        .map(|count| {
+            let inventory = vec![at(0, Item::Stone, count), at(20, Item::Dirt, 7 + count)];
+            (Uuid::from_u128(count.into()), inventory)
+        })
+        .collect();
+
+    let together = leave_in_batches(&leavers, leavers.len());
+
+    assert_eq!(together.left, [0, 1, 2, 3, 4, 5]);
+    assert_eq!(together.released, [0, 1, 2, 3, 4, 5]);
+    assert_eq!(together, leave_in_batches(&leavers, 1));
 }
 
 #[test]

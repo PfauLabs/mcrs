@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Component, Res, ResMut, Resource, With};
 use bevy_ecs::world::World;
+use bevy_tasks::{ComputeTaskPool, ParallelSlice};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_damage::Air;
@@ -37,9 +38,9 @@ use mcrs_minecraft_engine_player_state::{
     SavedTransform, SentAbilities, ShiftKey, TeleportSync, player_state_keys,
 };
 use mcrs_minecraft_engine_shared::{
-    BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerReleased, PersistScope,
-    PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry, PersistedSnapshot,
-    PlayerFlying, WriteJob,
+    BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
+    PersistScope, PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry,
+    PersistedSnapshot, PlayerFlying, WriteJob,
 };
 
 const POSE_KEYS: &[&str] = &["Pos", "Rotation"];
@@ -450,9 +451,7 @@ impl std::fmt::Debug for HandedPlayerWrite {
 }
 
 struct PendingPlayerSave {
-    world: PathBuf,
-    uuid: Uuid,
-    dat: PlayerDat,
+    file: PlayerFile,
     release: Option<PlayerSession>,
 }
 
@@ -474,43 +473,29 @@ impl WriteJob for PlayerBatch {
     fn run(self) -> Vec<SavedPlayer> {
         self.0
             .into_iter()
-            .map(|write| {
-                let saved = match write_player_dat(&write.world, write.uuid, &write.dat) {
+            .map(|PendingPlayerSave { file, release }| {
+                let saved = match write_player_dat(&file.dir, file.uuid, &file.dat) {
                     Ok(()) => true,
                     Err(err) => {
-                        error!(uuid = %write.uuid, "player data not saved: {err}");
+                        error!(uuid = %file.uuid, "player data not saved: {err}");
                         false
                     }
                 };
-                SavedPlayer {
-                    release: write.release,
-                    saved,
-                }
+                SavedPlayer { release, saved }
             })
             .collect()
     }
 }
 
 impl PlayerSaveQueue {
-    fn queue(
-        &mut self,
-        world: PathBuf,
-        uuid: Uuid,
-        dat: PlayerDat,
-        release: Option<PlayerSession>,
-    ) {
+    fn queue(&mut self, file: PlayerFile, release: Option<PlayerSession>) {
         let Self {
             writers,
             released,
             failed,
         } = self;
-        writers.entry(uuid).or_default().submit(
-            PlayerBatch(vec![PendingPlayerSave {
-                world,
-                uuid,
-                dat,
-                release,
-            }]),
+        writers.entry(file.uuid).or_default().submit(
+            PlayerBatch(vec![PendingPlayerSave { file, release }]),
             |done| Self::finish(released, failed, done),
         );
     }
@@ -787,14 +772,16 @@ pub fn save_player(
     Ok(PlayerDat::new(VERSION.world_version, root))
 }
 
-fn player_file(
-    world: &World,
-    player: Entity,
-    cause: CaptureCause,
-) -> Option<(PathBuf, Uuid, PlayerDat)> {
-    let (save, uuid) = file_target(world, player)?;
+struct PlayerFile {
+    dir: PathBuf,
+    uuid: Uuid,
+    dat: PlayerDat,
+}
+
+fn player_file(world: &World, player: Entity, cause: CaptureCause) -> Option<PlayerFile> {
+    let (dir, uuid) = file_target(world, player)?;
     match save_player(world, player, cause) {
-        Ok(dat) => Some((save, uuid, dat)),
+        Ok(dat) => Some(PlayerFile { dir, uuid, dat }),
         Err(err) => {
             error!(%uuid, "player data not encoded: {err}");
             None
@@ -811,21 +798,51 @@ fn file_target(world: &World, player: Entity) -> Option<(PathBuf, Uuid)> {
     Some((save, uuid))
 }
 
-pub fn queue_player_save(
-    world: &mut World,
-    player: Entity,
-    release: Option<PlayerSession>,
-    cause: CaptureCause,
-) {
-    let Some((dir, uuid, dat)) = player_file(world, player, cause) else {
+fn queue_player_file(world: &mut World, file: Option<PlayerFile>, release: Option<PlayerSession>) {
+    let Some(file) = file else {
         if let Some(session) = release {
             world.write_message(OutboundPlayerReleased { session });
         }
         return;
     };
     let mut queue = world.get_resource_or_init::<PlayerSaveQueue>();
-    queue.queue(dir, uuid, dat, release);
+    queue.queue(file, release);
     report_released(world);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Leaver {
+    pub session: PlayerSession,
+    pub player: Option<Entity>,
+}
+
+pub fn despawn_leavers(world: &mut World, leavers: &[Leaver]) {
+    let files = capture_leavers(world, leavers);
+    for (&Leaver { session, player }, file) in leavers.iter().zip(files) {
+        let Some(player) = player else {
+            world.write_message(OutboundPlayerReleased { session });
+            continue;
+        };
+        let file = file.filter(|_| world.get_entity(player).is_ok());
+        queue_player_file(world, file, Some(session));
+        world.despawn(player);
+        world.write_message(OutboundPlayerLeft { session });
+    }
+}
+
+fn capture_leavers(world: &World, leavers: &[Leaver]) -> Vec<Option<PlayerFile>> {
+    let capture = |leaver: &Leaver| player_file(world, leaver.player?, CaptureCause::Leave);
+    let pool = ComputeTaskPool::try_get()
+        .filter(|_| leavers.len() > 1 && world.contains_resource::<WorldSave>());
+    match pool {
+        Some(pool) => {
+            let chunks = leavers.par_splat_map(pool, None, |_, chunk| {
+                chunk.iter().map(capture).collect::<Vec<_>>()
+            });
+            chunks.into_iter().flatten().collect()
+        }
+        None => leavers.iter().map(capture).collect(),
+    }
 }
 
 fn report_released(world: &mut World) {
@@ -839,7 +856,8 @@ fn report_released(world: &mut World) {
 }
 
 pub fn write_player(world: &mut World, player: Entity, cause: CaptureCause) {
-    queue_player_save(world, player, None, cause);
+    let file = player_file(world, player, cause);
+    queue_player_file(world, file, None);
     flush_player_saves(world);
 }
 
@@ -864,10 +882,10 @@ pub fn autosave_players(world: &mut World) {
         .iter(world)
         .collect();
     for player in players {
-        if let Some((dir, uuid, dat)) = player_file(world, player, CaptureCause::Autosave) {
+        if let Some(file) = player_file(world, player, CaptureCause::Autosave) {
             world
                 .get_resource_or_init::<PlayerSaveQueue>()
-                .queue(dir, uuid, dat, None);
+                .queue(file, None);
         }
     }
 }
@@ -1384,7 +1402,8 @@ mod tests {
             .single(world)
             .unwrap();
 
-        queue_player_save(world, arrived, None, CaptureCause::Autosave);
+        let file = player_file(world, arrived, CaptureCause::Autosave);
+        queue_player_file(world, file, None);
         let mut queue = world.resource_mut::<PlayerSaveQueue>();
         queue.reap();
         assert!(
