@@ -37,15 +37,18 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use std::collections::VecDeque;
+use std::future::poll_fn;
 use std::io;
 use std::io::ErrorKind;
-use std::mem;
+use std::mem::{self, MaybeUninit};
 use std::net::{IpAddr, SocketAddr};
+use std::pin::Pin;
 #[cfg(not(target_family = "wasm"))]
 use std::pin::pin;
 use std::sync::Arc;
+use std::task::{Poll, ready};
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
 use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tracing::warn;
@@ -506,11 +509,18 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                 if T::capacity(&buffers) > KEPT_WHILE_IDLE {
                     buffers = T::Buffers::default();
                 }
-                if raw.capacity() - raw.len() < MIN_READ_SIZE {
-                    raw.reserve(READ_BUF_SIZE);
-                }
+                let idle = raw.is_empty() && dec.release_if_empty();
                 let start = raw.len();
-                match reader.read_buf(&mut raw).await {
+                let read = if idle {
+                    raw = BytesMut::new();
+                    read_idle(reader, &mut raw).await
+                } else {
+                    if raw.capacity() - raw.len() < MIN_READ_SIZE {
+                        raw.reserve(READ_BUF_SIZE);
+                    }
+                    reader.read_buf(&mut raw).await
+                };
+                match read {
                     Ok(0) => return EndReason::PeerClosed,
                     Ok(read) => {
                         count(traffic, |traffic| {
@@ -572,6 +582,17 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             }
         }
     }
+}
+
+async fn read_idle<R: AsyncRead + Unpin>(reader: &mut R, raw: &mut BytesMut) -> io::Result<usize> {
+    poll_fn(|cx| {
+        let mut chunk = [MaybeUninit::<u8>::uninit(); READ_BUF_SIZE];
+        let mut buf = ReadBuf::uninit(&mut chunk);
+        ready!(Pin::new(&mut *reader).poll_read(cx, &mut buf))?;
+        raw.extend_from_slice(buf.filled());
+        Poll::Ready(Ok(buf.filled().len()))
+    })
+    .await
 }
 
 const MAX_LENGTH_PREFIX_BYTES: usize = 3;
