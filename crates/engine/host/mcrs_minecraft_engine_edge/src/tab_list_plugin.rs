@@ -54,7 +54,7 @@ pub(crate) struct HatShown(bool);
 
 pub(crate) struct Joined {
     pub(crate) at: usize,
-    session: PlayerSession,
+    pub(crate) session: PlayerSession,
     game_mode: GameMode,
 }
 
@@ -78,17 +78,16 @@ pub(crate) fn joined(packets: &[OutboundPlayerPacket]) -> SmallVec<[Joined; 2]> 
 pub(crate) fn join(
     world: &mut World,
     dimension: Entity,
-    joined: &Joined,
+    joined: &[Joined],
     reports: &[OutboundTabPlayer],
     own: &mut Vec<OutboundPlayerPacket>,
     packets: &mut Vec<OutboundPlayerPacket>,
 ) {
     with_lists(world, |world, lists| {
-        if !lists.holds(joined.session)
-            && let Some(joiner) = new_player(world, dimension, joined, reports)
-        {
-            lists.join(joiner, &latency_in(world), own, packets);
-        }
+        let joiners = joined
+            .iter()
+            .filter_map(|joined| new_player(world, dimension, joined, reports));
+        lists.join(joiners, &latency_in(world), own, packets);
     });
 }
 

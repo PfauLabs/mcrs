@@ -7,6 +7,7 @@ use bevy_ecs::hierarchy::Children;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
+use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_entity::Player;
@@ -643,6 +644,81 @@ fn a_limit_keeps_the_first_players_that_each_viewer_can_see() {
     let others = Table::of(&["Friend", "Far", "Joiner"]);
     let of_near = Table::of(&["Friend", "Near", "Far", "Joiner"]);
     assert_eq!(watched.tables(), [others.clone(), of_near, others]);
+}
+
+fn list_packets(client: &Client, packets: &[OutboundPlayerPacket]) -> Vec<Bytes> {
+    sent_to(client.session, packets.to_vec())
+        .into_iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::PlayerInfo(bytes) => Some(bytes),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_crowd_that_joins_in_the_tick_of_a_leave_shares_its_list_packets() {
+    let mut watched = Watched::start();
+    let world = watched.lobby.server.app.world_mut();
+    let first_names = (TabPlayers::Everyone, TabLimit(4));
+    world.spawn((TabList, DefaultTabList, children![first_names]));
+    watched.tables();
+
+    let dim = watched.lobby.server.dim;
+    let names = ["zoe", "Abe", "ivy", "adam", "Bob", "Mia"];
+    let anchors = names.map(|name| {
+        let uuid = Uuid::from_u128(1000 - u128::from(name.as_bytes()[0]));
+        let uuid = Uuid::from_u128(uuid.as_u128() * 1000 + u128::from(name.as_bytes()[1]));
+        watched.lobby.server.admit(dim, uuid, name)
+    });
+    let near = watched.lobby.near;
+    let packets = watched.lobby.disconnect(near);
+
+    let mut crowd = anchors.map(|anchor| Client::new(watched.lobby.session(anchor)));
+    let old = [&mut watched.far, &mut watched.joined];
+    let sent_to_old = old.map(|client| {
+        client.read(&packets);
+        list_packets(client, &packets)
+    });
+    let greetings = crowd.each_mut().map(|client| {
+        client.read(&packets);
+        list_packets(client, &packets)[0].clone()
+    });
+
+    let mut players = vec!["Far", "Joiner"];
+    players.extend(names);
+    players.sort_unstable();
+    let clients = [&watched.far, &watched.joined].into_iter().chain(&crowd);
+    for client in clients {
+        let known = client.known();
+        assert_eq!(known.players, players);
+        assert_eq!(known.table, Table::of(&["Abe", "Bob", "Far", "adam"]));
+    }
+    let buffer = |packet: &Bytes| (packet.as_ptr(), packet.len());
+    let shared = greetings
+        .iter()
+        .all(|greeting| buffer(greeting) == buffer(&greetings[0]));
+    assert!(shared, "each joiner of a tick takes one encoded list");
+    let adds = sent_to_old.map(|packets| {
+        let of_joiners = packets.iter().filter(|packet| {
+            let packets = [PacketPayload::PlayerInfo((*packet).clone())];
+            host_app::player_info(&packets).iter().any(|(id, body)| {
+                *id == ClientboundPlayerInfoUpdate::ID
+                    && ClientboundPlayerInfoUpdate::decode(&mut &body[..])
+                        .unwrap()
+                        .actions
+                        .into_bits()
+                        & PROFILE
+                        != 0
+            })
+        });
+        of_joiners.count()
+    });
+    assert_eq!(
+        adds,
+        [2, 2],
+        "one packet adds the joiners that the list shows and one adds the others"
+    );
 }
 
 #[test]

@@ -12,7 +12,7 @@ use crate::departure_routing;
 use crate::muxer_link::{self, Answers};
 use crate::tab_list_plugin;
 use mcrs_minecraft_engine_bridge::{Departing, DimInputs, LeaveUnreported};
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{ClientOutput, CommandHandoff, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::TickWake;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
@@ -128,6 +128,15 @@ fn deliver_client_packets(
 ) {
     tab_list_plugin::change_players(world, dim, reports, &mut lists.packets);
     let joined = tab_list_plugin::joined(&packets);
+    tab_list_plugin::join(
+        world,
+        dim,
+        &joined,
+        reports,
+        &mut lists.own,
+        &mut lists.packets,
+    );
+    let mut own = lists.own.drain(..).peekable();
     let mut packets = packets.into_iter().enumerate().peekable();
     for joiner in &joined {
         world.write_message_batch(iter::from_fn(|| {
@@ -135,18 +144,12 @@ fn deliver_client_packets(
                 .next_if(|&(at, _)| at <= joiner.at)
                 .map(|(_, packet)| packet)
         }));
-        tab_list_plugin::join(
-            world,
-            dim,
-            joiner,
-            reports,
-            &mut lists.own,
-            &mut lists.packets,
-        );
-        if !lists.own.is_empty() {
-            world.write_message_batch(lists.own.drain(..));
-        }
+        let joiner = PacketTarget::SinglePlayer(joiner.session);
+        world.write_message_batch(iter::from_fn(|| {
+            own.next_if(|packet| packet.target == joiner)
+        }));
     }
+    drop(own);
     if packets.peek().is_some() {
         world.write_message_batch(packets.map(|(_, packet)| packet));
     }

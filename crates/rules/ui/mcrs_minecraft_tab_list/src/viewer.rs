@@ -63,6 +63,11 @@ pub struct TabViewer {
 
 impl TabViewer {
     #[must_use]
+    pub fn follows_table(&self) -> bool {
+        self.overrides.is_empty()
+    }
+
+    #[must_use]
     pub fn follows_table_at(&self, uuid: &Uuid) -> bool {
         find(&self.overrides, uuid).is_none()
     }
