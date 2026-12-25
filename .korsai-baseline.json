@@ -2288,11 +2288,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_loot_condition::node::ValueCheck::providers",
-      "fingerprint": "4030c9bef482694e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_mesh::scratch::Scratch::new",
       "fingerprint": "efdba3dd6ecb0f7c"
     },
