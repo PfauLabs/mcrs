@@ -3427,6 +3427,7 @@ dependencies = [
 name = "genbench"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_region_file",
  "mcrs_voxel",
  "serde",
@@ -9887,6 +9888,7 @@ dependencies = [
  "base64 0.22.1",
  "libc",
  "mcrs_minecraft_client_control",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_profile",
  "regex",
  "serde",
@@ -10468,6 +10470,7 @@ dependencies = [
  "anyhow",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",

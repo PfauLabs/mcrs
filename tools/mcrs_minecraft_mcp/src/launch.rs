@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Instant;
 
+use mcrs_minecraft_fixtures::free_port;
 use serde_json::Value;
 
 use crate::error::McpError;
@@ -90,7 +91,7 @@ pub fn server(
     options: ServerOptions<'_>,
 ) -> Result<Handle, McpError> {
     let run = RunDir::create(Kind::Server)?;
-    let port = crate::handle::free_port()?;
+    let port = free_port().map_err(McpError::PortProbe)?;
     let mut env = vec![
         asset_root(workdir),
         ("MCRS_PORT".to_owned(), port.to_string()),
@@ -135,7 +136,7 @@ pub fn vanilla(
         });
     }
     let run = RunDir::create(Kind::Vanilla)?;
-    let port = crate::handle::free_port()?;
+    let port = free_port().map_err(McpError::PortProbe)?;
     let write = |name: &str, text: &str| {
         std::fs::write(run.path().join(name), text).map_err(McpError::RunFile)
     };

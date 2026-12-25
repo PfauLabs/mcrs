@@ -55,7 +55,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers, object-only values, values of either of two forms and the default checks
 - `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, a look and the relative flags of a teleport, heightmap names, the difficulty and its settings, codec helpers such as is_default, and the game version
-- `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
+- `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version, and what a test or a tool needs from its machine: the workspace root and a free port
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_move_report`: The movement that a client reports: the values of the serverbound movement packets

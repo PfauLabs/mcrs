@@ -1,9 +1,6 @@
 use std::fs::File;
 use std::io::ErrorKind;
 use std::io::Write;
-use std::net::Ipv4Addr;
-use std::net::TcpListener;
-use std::net::UdpSocket;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ChildStdin;
@@ -21,8 +18,6 @@ use crate::unix_process as process;
 use crate::windows_process as process;
 
 pub const WATCHDOG: &str = "--watchdog";
-
-const MAX_REFUSED_PORTS: u32 = 2000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -81,19 +76,6 @@ pub struct Launch<'a> {
 
 pub fn state_dir() -> PathBuf {
     std::env::temp_dir().join("mcrs_minecraft_mcp")
-}
-
-pub fn free_port() -> Result<u16, McpError> {
-    let mut refused = 0;
-    loop {
-        let listener = TcpListener::bind("127.0.0.1:0").map_err(McpError::PortProbe)?;
-        let port = listener.local_addr().map_err(McpError::PortProbe)?.port();
-        match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)) {
-            Ok(_) => return Ok(port),
-            Err(error) if refused == MAX_REFUSED_PORTS => return Err(McpError::PortProbe(error)),
-            Err(_) => refused += 1,
-        }
-    }
 }
 
 impl RunDir {
