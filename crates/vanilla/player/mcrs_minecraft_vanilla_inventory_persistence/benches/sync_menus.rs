@@ -111,7 +111,7 @@ fn main() {
         assert_eq!(sent, 0, "an unchanged inventory sends nothing");
         ticks.sort_unstable();
         let median = ticks.get(MEASURED / 2).copied().unwrap_or_default();
-        let per_player = median.as_secs_f64() * 1e6 / players as f64;
+        let per_player = median.as_secs_f64() * 1e6 / f64::from(players);
         println!(
             "{players:>6} players: median tick {:>8.3} ms, {per_player:.3} us per player",
             median.as_secs_f64() * 1e3

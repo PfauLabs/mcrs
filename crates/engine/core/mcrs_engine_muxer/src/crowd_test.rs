@@ -533,7 +533,7 @@ fn a_warm_move_of_the_crowd_and_of_the_viewer_allocates_nothing() {
     let mut gained = Vec::with_capacity(5000);
     for id in 0..2500 {
         let (x, z) = (id % 50, id / 50);
-        grid.place(EntityId(id), [x as f64, 64.0, z as f64]);
+        grid.place(EntityId(id), [f64::from(x), 64.0, f64::from(z)]);
     }
     let mut round = || {
         let mut turnover = 0;
