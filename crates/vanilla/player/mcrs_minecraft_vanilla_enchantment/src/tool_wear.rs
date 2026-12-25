@@ -4,7 +4,7 @@ use bevy_ecs::system::{Commands, Local, Res, ResMut};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_enchantment_effects::{EnchantmentEffects, damage_amount};
+use mcrs_minecraft_enchantment_effects::{EffectInputs, EnchantmentEffects, item_damage};
 use mcrs_minecraft_engine_block_update::BlockBroken;
 use mcrs_minecraft_engine_dimension::LevelRandom;
 use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
@@ -12,7 +12,9 @@ use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_item_equipment::Tool;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Damage, Durability};
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot_table::BakedLoot;
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_replication::MobSignal;
 
 pub(crate) struct Worn {
@@ -29,6 +31,7 @@ pub(crate) fn wear_tools(
     effects: Option<Res<Baked<EnchantmentEffects>>>,
     mut random: Option<ResMut<LevelRandom>>,
     mut worn: Local<Vec<Worn>>,
+    mut scratch: Local<PredicateScratch>,
     mut signals: MessageWriter<PlayerSignal>,
     mut commands: Commands,
 ) {
@@ -74,7 +77,18 @@ pub(crate) fn wear_tools(
             && let Some(view) = stacks.view(stack)
             && let Some(held) = view.get()
         {
-            amount = damage_amount(effects, &loot.named, &value, &held, amount, &mut random.0);
+            amount = item_damage(
+                &EffectInputs {
+                    effects,
+                    named: &loot.named,
+                    world: &BlockHost::<_, ()>::new(|_| None),
+                },
+                &value,
+                &held,
+                amount,
+                &mut random.0,
+                &mut scratch,
+            );
         }
         if amount == 0 {
             continue;

@@ -4,14 +4,17 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
 use mcrs_minecraft_enchantment_effects::{
-    EnchantmentEffects, LootSources, bake_enchantment_effects, damage_amount, stack_modifiers,
+    EffectInputs, EnchantmentEffects, LootSources, bake_enchantment_effects, item_damage,
+    stack_modifiers,
 };
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_attribute::{InstanceModifier, ModifierKind};
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemStack};
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot_condition::NamedEntries;
 use mcrs_minecraft_loot_condition_bake::{add_loot_conditions, bake_named_entries};
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registry_fixtures::{
@@ -118,13 +121,17 @@ fn the_shipped_enchantments_change_damage_and_attributes() {
     let unbreaking = level_of("minecraft:unbreaking");
     let held = Enchantments::new(&unbreaking).expect("one level is sorted");
     let wear = |amount: i32, random: &mut XoroshiroRandom| {
-        damage_amount(
-            &BAKED.effects,
-            &BAKED.named,
+        item_damage(
+            &EffectInputs {
+                effects: &BAKED.effects,
+                named: &BAKED.named,
+                world: &BlockHost::<_, ()>::new(|_| None),
+            },
             &pickaxe,
             &held,
             amount,
             random,
+            &mut PredicateScratch::default(),
         )
     };
 

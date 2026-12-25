@@ -15,12 +15,12 @@ pub struct EnchantmentEffects {
 pub(crate) struct BakedEnchantment {
     pub(crate) slots: Vec<EquipmentSlot>,
     pub(crate) components: Vec<EnchantmentEffectComponentType>,
-    pub(crate) item_damage: Vec<BakedValueEffect>,
+    pub(crate) item_damage: Vec<BakedConditional>,
     pub(crate) attributes: Vec<AttributeEffect>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct BakedValueEffect {
+pub(crate) struct BakedConditional {
     pub(crate) requirements: Option<Condition>,
     pub(crate) effect: ValueEffect,
 }
