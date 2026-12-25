@@ -2,12 +2,12 @@ use std::borrow::Cow;
 
 use crate::block::block_break::{breaker_at, default_state, part_state, server};
 use crate::support::{Out, saved_block_entities, ticks, write_block};
-use crate::world::world_server::place_block_entity;
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
@@ -382,11 +382,6 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
     for (id, from, to, flags, audience, data) in cases {
         write_block(&mut server, breaker.dimension, pos, from, clients);
         ticks(&mut server, 2);
-        let saved = saved_block_entities(&saved_column(vec![positioned(id)])).unwrap();
-        for entry in saved {
-            place_block_entity(server.world(), entry);
-        }
-        ticks(&mut server, 2);
 
         write_block(&mut server, breaker.dimension, pos, to, flags);
         let sent: Vec<(ColumnAudience, Sent)> = ticks(&mut server, 2)
@@ -419,5 +414,38 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
             clients,
         );
         ticks(&mut server, 2);
+    }
+}
+
+#[test]
+fn sim_set_002_a_block_entity_comes_and_goes_with_its_block() {
+    const CHEST: &str = "minecraft:chest";
+    const STONE: &str = "minecraft:stone";
+    let pos = generated_nest().position();
+    let mut server = server();
+    let breaker = breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
+    let cases: [(&[&str], Option<BlockEntityType>); 7] = [
+        (&[STONE], None),
+        (&[CHEST], Some(BlockEntityType::Chest)),
+        (&["minecraft:copper_chest"], Some(BlockEntityType::Chest)),
+        (&["minecraft:bee_nest"], Some(BlockEntityType::Beehive)),
+        (&[CHEST, STONE], None),
+        (&[STONE, CHEST, STONE, CHEST], Some(BlockEntityType::Chest)),
+        (&["minecraft:air"], None),
+    ];
+    for (blocks, expected) in cases {
+        for block in blocks {
+            let state = default_state(&mut server, block);
+            let clients = BlockUpdateFlags::CLIENTS;
+            write_block(&mut server, breaker.dimension, pos, state, clients);
+        }
+        ticks(&mut server, 2);
+        let world = server.world();
+        let kinds: Vec<BlockEntityType> = world
+            .query::<&BlockEntity>()
+            .iter(world)
+            .map(|BlockEntity(entry)| entry.kind())
+            .collect();
+        assert_eq!(kinds, Vec::from_iter(expected), "{blocks:?}");
     }
 }

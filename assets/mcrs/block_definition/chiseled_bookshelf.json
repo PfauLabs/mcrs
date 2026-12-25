@@ -68,6 +68,7 @@
         "lava_flammable": "always"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:chiseled_bookshelf",
         "container": {
           "slot_count": 6
         }

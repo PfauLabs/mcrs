@@ -1,3 +1,4 @@
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_wire::Hex;
@@ -326,6 +327,8 @@ pub struct Replaceable {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlockEntityDef {
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<BlockEntityType>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container: Option<ContainerDef>,
 }

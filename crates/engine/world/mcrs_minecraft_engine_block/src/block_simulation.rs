@@ -53,7 +53,7 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
-use crate::block_update::{BroadcastMarks, StepBlockEntities, remove_replaced_block_entities};
+use crate::block_update::{BroadcastMarks, StepBlockEntities, follow_placed_blocks};
 use crate::cell_volume::CellVolume;
 use crate::pending_writes::PendingWritesPlugin;
 use crate::random_tick_speed::RandomTickSpeed;
@@ -233,7 +233,7 @@ where
                         .and_then(resource_exists::<Baked<BlockRules<B>>>)
                         .and_then(resource_exists::<Baked<RandomTickTable>>),
                 ),
-                remove_replaced_block_entities.run_if(on_message::<BlockPlaced>),
+                follow_placed_blocks.run_if(on_message::<BlockPlaced>),
             )
                 .chain()
                 .in_set(BlockSimulationSet),
@@ -363,10 +363,10 @@ impl DropOutlet<'_> {
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "the broadcast marks allocate only for a section whose blocks change in this tick: the block update entries, and the simulation shard steps that grow their scheduling queues in the simulation crate, and the update entries and the data of a changed block entity move into the outbound packets"
+        reason = "the broadcast marks allocate only for a section whose blocks change in this tick: the block update entries, and the simulation shard steps that grow their scheduling queues in the simulation crate, and the update entries and the data of a changed or a new block entity move into the outbound packets"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(17))]
 fn run_block_simulation<B, D>(
     mut requests: MessageReader<BlockSetRequest>,
     mut place_requests: MessageReader<BlockPlaceRequest>,

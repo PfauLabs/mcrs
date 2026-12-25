@@ -47,6 +47,7 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:brewing_stand",
         "container": {
           "slot_count": 5
         }

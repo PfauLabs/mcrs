@@ -46,7 +46,9 @@
       "minecraft:instrument_sound": {
         "down": "basedrum"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:creaking_heart"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 10
       },

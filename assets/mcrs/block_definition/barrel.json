@@ -50,6 +50,7 @@
         "lava_flammable": "always"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:barrel",
         "container": {
           "slot_count": 27
         }

@@ -30,7 +30,9 @@
       "minecraft:instrument_sound": {
         "down": "hat"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:beacon"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 3
       },

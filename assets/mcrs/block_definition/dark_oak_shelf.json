@@ -46,6 +46,7 @@
         "down": "bass"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:shelf",
         "container": {
           "slot_count": 3
         }

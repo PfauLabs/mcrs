@@ -38,7 +38,9 @@
       "minecraft:instrument_sound": {
         "down": "snare"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:brushable_block"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 0.25
       },

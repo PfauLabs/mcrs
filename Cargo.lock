@@ -6408,6 +6408,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_behaviour",
  "mcrs_minecraft_block_break",
+ "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_body_grid",
  "mcrs_minecraft_core",

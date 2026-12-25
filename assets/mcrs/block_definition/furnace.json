@@ -42,6 +42,7 @@
         "down": "basedrum"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:furnace",
         "container": {
           "slot_count": 3
         }

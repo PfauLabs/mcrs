@@ -6,6 +6,7 @@ use bevy_ecs::message::{MessageReader, Messages};
 use bevy_ecs::prelude::{ResMut, Resource};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, ColumnVersion, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{LOADING_RINGS, SimulationDistance};
@@ -83,7 +84,11 @@ fn holds_column(world: &mut World, dimension: Entity, column: ColumnPos) -> bool
 #[test]
 fn a_change_survives_the_column_going_cold_and_coming_back() {
     let (mut app, label) = server();
+    let sub_app = host_app::sub_app(&mut app, label);
+    sub_app.init_resource::<Published>();
+    sub_app.add_systems(Last, capture_published);
     let glowstone = block_state(&app, "minecraft:glowstone");
+    let chest = block_state(&app, "minecraft:chest");
     let world = dimension_world(&mut app, label);
     let dimension = dimension_of(world);
     let session = PlayerSession(1);
@@ -101,13 +106,16 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
     );
     let world = dimension_world(&mut app, label);
     assert_ne!(block_at(world, dimension, pos), Some(glowstone));
-    world
-        .resource_mut::<Messages<BlockSetRequest>>()
-        .write(BlockSetRequest {
-            flags: BlockUpdateFlags::all(),
-            recursion_left: BlockSetRequest::RECURSION_LIMIT,
-            ..BlockSetRequest::set(dimension, pos, glowstone)
-        });
+    let chest_pos = BlockPos::new(9, 120, 8);
+    for (pos, state) in [(pos, glowstone), (chest_pos, chest)] {
+        world
+            .resource_mut::<Messages<BlockSetRequest>>()
+            .write(BlockSetRequest {
+                flags: BlockUpdateFlags::all(),
+                recursion_left: BlockSetRequest::RECURSION_LIMIT,
+                ..BlockSetRequest::set(dimension, pos, state)
+            });
+    }
     tick_until(&mut app, label, "the block was placed", |world| {
         block_at(world, dimension, pos) == Some(glowstone)
     });
@@ -124,6 +132,7 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
     tick_until(&mut app, label, "the column unloaded", |world| {
         !holds_column(world, dimension, column)
     });
+    dimension_world(&mut app, label).insert_resource(Published::default());
     moved(&mut app, 8.5);
     tick_until(&mut app, label, "the column loaded again", |world| {
         block_at(world, dimension, pos).is_some()
@@ -133,6 +142,25 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
         Some(glowstone),
         "the column came back from the generator, not from the data layer"
     );
+    tick_until(&mut app, label, "the column was sent again", |world| {
+        world.resource::<Published>().0.iter().any(|entry| {
+            matches!(entry, PublishedColumn::Version(version)
+                    if version.column == column
+                        && names_a_block_entity(version, chest_pos, BlockEntityType::Chest))
+        })
+    });
+}
+
+fn names_a_block_entity(version: &ColumnVersion, pos: BlockPos, kind: BlockEntityType) -> bool {
+    let mut packet = &version.packet[..];
+    VarInt::decode(&mut packet).expect("the version starts with its packet id");
+    let chunk =
+        ClientboundLevelChunkWithLight::decode(&mut packet).expect("the version is a chunk packet");
+    chunk.chunk_data.block_entities.iter().any(|entry| {
+        entry.kind == kind
+            && i32::from(entry.y) == pos.y
+            && entry.packed_xz == (((pos.x & 15) << 4) | (pos.z & 15)) as i8
+    })
 }
 
 #[derive(Resource, Default)]

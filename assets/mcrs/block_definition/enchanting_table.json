@@ -30,7 +30,9 @@
       "minecraft:instrument_sound": {
         "down": "basedrum"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:enchanting_table"
+      },
       "minecraft:destructible_by_mining": {
         "item_specific_speeds": [
           {

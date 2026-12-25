@@ -3,10 +3,13 @@ use std::borrow::Cow;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Res};
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::Local;
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_entity::{GeneratedBlockEntity, JigsawFront};
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut};
+use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut, spawn_block_entities};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
@@ -84,16 +87,15 @@ pub(crate) struct StepBlockEntities<'a> {
 
 impl StepBlockEntities<'_> {
     pub(crate) fn update(&self, pos: BlockPos, state: BlockStateId) -> Option<PacketPayload> {
-        let section = self.view.section_entity(SectionPos::from(pos))?;
-        let (_, block_entity) = self.block_entities.at(section, pos)?;
-        let replaced = self
-            .writes
-            .iter()
-            .any(|write| write.pos == pos && replaces_block(self.blocks, write.old, write.new));
-        if replaced {
+        if !has_block_entity(self.blocks, state) {
             return None;
         }
-        match block_entity_update(block_entity, state, self.blocks) {
+        let section = self.view.section_entity(SectionPos::from(pos))?;
+        let block_entity = match self.block_entities.at(section, pos) {
+            Some((_, kept)) if !self.replaces(pos) => Cow::Borrowed(kept),
+            _ => Cow::Owned(fresh_block_entity(self.blocks, state, pos)?),
+        };
+        match block_entity_update(&block_entity, state, self.blocks) {
             Ok(update) => update.map(PacketPayload::BlockEntityData),
             Err(error) => {
                 tracing::warn!(%error, %pos, "encoding a block entity update");
@@ -101,10 +103,42 @@ impl StepBlockEntities<'_> {
             }
         }
     }
+
+    fn replaces(&self, pos: BlockPos) -> bool {
+        self.writes
+            .iter()
+            .any(|write| write.pos == pos && replaces_block(self.blocks, write.old, write.new))
+    }
+}
+
+fn has_block_entity(blocks: &Blocks, state: BlockStateId) -> bool {
+    blocks
+        .owner(state)
+        .is_some_and(|block| block.block_entity.is_some())
 }
 
 fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
     blocks.block_index(old) != blocks.block_index(new)
+}
+
+fn fresh_block_entity(
+    blocks: &Blocks,
+    state: BlockStateId,
+    pos: BlockPos,
+) -> Option<GeneratedBlockEntity> {
+    let block = blocks.owner(state)?;
+    let kind = block.block_entity?;
+    let front = match block.value_of(state, "orientation") {
+        Some(PropertyValue::Str(orientation)) => JigsawFront::of_orientation(orientation),
+        _ => JigsawFront::default(),
+    };
+    match GeneratedBlockEntity::placed(kind, pos, front) {
+        Ok(block_entity) => block_entity,
+        Err(error) => {
+            tracing::error!(%error, %pos, ?kind, "a block entity has no default form");
+            None
+        }
+    }
 }
 
 fn block_payload<S: SectionBlocks>(
@@ -136,10 +170,11 @@ fn block_payload<S: SectionBlocks>(
     })
 }
 
-pub fn remove_replaced_block_entities(
+pub fn follow_placed_blocks(
     mut placed: MessageReader<BlockPlaced>,
     block_entities: BlockEntities,
     blocks: Option<Res<Blocks>>,
+    mut missing: Local<FxHashMap<BlockPos, BlockPlaced>>,
     mut commands: Commands,
 ) {
     let Some(blocks) = blocks else {
@@ -147,11 +182,26 @@ pub fn remove_replaced_block_entities(
         return;
     };
     for placed in placed.read() {
-        if !replaces_block(&blocks, placed.old_state, placed.new_state) {
+        let replaced = replaces_block(&blocks, placed.old_state, placed.new_state);
+        let needs_one = has_block_entity(&blocks, placed.new_state);
+        if !replaced && !needs_one {
             continue;
         }
-        if let Some((entity, _)) = block_entities.at(placed.chunk, placed.block_pos) {
+        let existing = block_entities.at(placed.chunk, placed.block_pos);
+        if replaced && let Some((entity, _)) = existing {
             commands.entity(entity).try_despawn();
         }
+        if !needs_one {
+            missing.remove(&placed.block_pos);
+        } else if replaced || existing.is_none() {
+            missing.insert(placed.block_pos, *placed);
+        }
+    }
+    for (pos, placed) in missing.drain() {
+        spawn_block_entities(
+            commands.reborrow(),
+            placed.chunk,
+            fresh_block_entity(&blocks, placed.new_state, pos),
+        );
     }
 }

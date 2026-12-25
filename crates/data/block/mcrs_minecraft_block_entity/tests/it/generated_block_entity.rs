@@ -677,3 +677,14 @@ fn a_saved_item_list_is_kept_as_written() {
         "the reader keeps the slot first, the unknown key and the count 100"
     );
 }
+
+#[test]
+fn a_placed_block_gets_a_block_entity_of_each_typed_kind() {
+    let pos = BlockPos::new(35, 71, -14);
+    for &kind in GeneratedBlockEntity::KINDS {
+        let placed = GeneratedBlockEntity::placed(kind, pos, JigsawFront::default())
+            .unwrap_or_else(|error| panic!("{kind:?}: {error}"))
+            .expect("a typed kind");
+        assert_eq!((placed.kind(), placed.position()), (kind, pos));
+    }
+}
