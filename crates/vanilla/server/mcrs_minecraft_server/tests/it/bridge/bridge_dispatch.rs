@@ -1,19 +1,21 @@
-use crate::mock_connection::{self, build_bridge_world, spawn_mock_connection};
+use crate::mock_connection::{self, build_bridge_world, received_frames, spawn_mock_connection};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundBlockEvent, ClientboundBlockUpdate,
+};
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
+use mcrs_minecraft_engine_bridge::{OutboundQueue, QueuedPacket, bridge_outbound, dispatch_encode};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_protocol::frame::{PacketFrame, PacketLife};
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
+use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
@@ -83,6 +85,80 @@ fn deep_queue_is_not_kicked() {
     assert!(
         world.get::<ServerSideConnection>(socket).is_some(),
         "the connection must survive a deep queue"
+    );
+}
+
+#[test]
+fn adjacent_broadcasts_are_one_queue_entry_and_keep_their_order() {
+    let mut world = build_bridge_world();
+    let dim = Entity::from_raw_u32(700).expect("nonzero");
+    let mut players = Vec::new();
+    for _ in 0..3 {
+        let (socket, rx) = spawn_mock_connection(&mut world);
+        world.entity_mut(socket).insert(ConnectionState::Game);
+        let (_, session) = mock_connection::register_player(&mut world, socket, dim);
+        players.push((socket, session, rx));
+    }
+    let all = PacketTarget::AllPlayers;
+    let writes = [
+        (all.clone(), 0),
+        (all.clone(), 1),
+        (all.clone(), 2),
+        (PacketTarget::SinglePlayer(players[1].1), 3),
+        (all.clone(), 4),
+        (all.clone(), 5),
+        (PacketTarget::AllInDim(dim), 6),
+        (all.clone(), 7),
+    ];
+    for (target, seq) in writes {
+        mock_connection::write_packet(&mut world, target, seq);
+    }
+
+    mock_connection::run_system(&mut world, bridge_outbound);
+
+    let entries: Vec<Vec<u32>> = players
+        .iter()
+        .map(|&(socket, _, _)| {
+            let queue = world.get::<OutboundQueue>(socket).unwrap();
+            queue
+                .iter()
+                .map(|queued| match queued {
+                    QueuedPacket::Run(run) => run.count,
+                    _ => 1,
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        entries,
+        [vec![3, 2, 1, 1], vec![3, 1, 2, 1, 1], vec![3, 2, 1, 1]]
+    );
+
+    run_dispatch(&mut world);
+
+    let received: Vec<Vec<i32>> = players
+        .iter_mut()
+        .map(|(_, _, rx)| {
+            received_frames(rx)
+                .iter()
+                .map(|frame| {
+                    let packet = ClientboundBlockEvent::decode(&mut &frame.body[..]).unwrap();
+                    packet.block.0
+                })
+                .collect()
+        })
+        .collect();
+    let broadcast = vec![0, 1, 2, 4, 5, 6, 7];
+    assert_eq!(received, [broadcast.clone(), (0..8).collect(), broadcast]);
+    let telemetry = world.resource::<BridgeTelemetry>();
+    assert_eq!(
+        [
+            telemetry.outbound_messages_consumed_total,
+            telemetry.encode_calls_total,
+            telemetry.packets.get(PacketKind::Other),
+            telemetry.shared_appends_total,
+        ],
+        [8, 8, 22, 21]
     );
 }
 

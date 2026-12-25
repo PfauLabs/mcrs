@@ -50,7 +50,7 @@ pub fn run_pending_flush(world: &mut World) {
     }
 }
 
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, ServerSideConnection};
@@ -62,18 +62,21 @@ use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::{Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket};
+use mcrs_minecraft_protocol::{
+    Bounded, Encode, ErrorKind, Packet, RECORD_LENGTH_BYTES, RawBytes, WritePacket, write_record,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCustomPayload, ClientboundPlayerChat,
 };
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
+use std::iter::Peekable;
 use std::mem;
 use std::slice;
 use tracing::{debug, trace, warn};
 
-use crate::bridge_queue::{EncodedPacket, OutboundQueue, QueuedPacket, payload_kind};
+use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
 use crate::dim_inputs::DimInputs;
 use crate::player_chat_index::encode_body;
 use crate::session::{HostAnchorRef, SessionConnection};
@@ -86,10 +89,13 @@ use mcrs_minecraft_move_validate::Verdict;
 
 const PACKETS_PER_PASS: usize = 256;
 
+const MAX_RUN_BYTES: usize = 64 * 1024;
+
 #[derive(Default)]
 pub struct OutboundScratch {
     recipients: Vec<Entity>,
     buffer: PacketBuffer,
+    run: RunBuffer,
 }
 
 type PlacedSessions<'w, 's> = Query<
@@ -112,8 +118,13 @@ pub fn bridge_outbound(
     mut pending: ResMut<PendingConnections>,
     mut scratch: Local<OutboundScratch>,
 ) {
-    let OutboundScratch { recipients, buffer } = &mut *scratch;
-    for msg in messages.drain() {
+    let OutboundScratch {
+        recipients,
+        buffer,
+        run,
+    } = &mut *scratch;
+    let mut messages = messages.drain().peekable();
+    while let Some(msg) = messages.next() {
         telemetry.outbound_messages_consumed_total += 1;
         recipients.clear();
         resolve_recipients(
@@ -127,8 +138,16 @@ pub fn bridge_outbound(
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
+        let continues = !rest.is_empty()
+            && messages
+                .peek()
+                .is_some_and(|next| continues_run(&msg, next));
         let packet = match msg.data {
             payload if rest.is_empty() => Ok(QueuedPacket::from(payload)),
+            _ if continues => match run.encode(msg, &mut messages, &mut telemetry) {
+                Some(run) => Ok(QueuedPacket::Run(run)),
+                None => continue,
+            },
             payload => encode_once(buffer, payload, &mut telemetry),
         };
         let packet = match packet {
@@ -220,6 +239,75 @@ fn resolve_recipients(
     }
 }
 
+fn continues_run(first: &OutboundPlayerPacket, next: &OutboundPlayerPacket) -> bool {
+    matches!(
+        first.target,
+        PacketTarget::AllPlayers | PacketTarget::AllInDim(_)
+    ) && mem::discriminant(&first.data) == mem::discriminant(&next.data)
+        && first.target == next.target
+        && !matches!(
+            first.data,
+            PacketPayload::Disconnect { .. }
+                | PacketPayload::ChunkLoad { .. }
+                | PacketPayload::Commands { .. }
+                | PacketPayload::PlayerInfo(_)
+                | PacketPayload::Replication(_)
+                | PacketPayload::OwnEntityState(_)
+                | PacketPayload::PlayerChat(_)
+        )
+}
+
+#[derive(Default)]
+struct RunBuffer(BytesMut);
+
+impl RunBuffer {
+    fn encode(
+        &mut self,
+        first: OutboundPlayerPacket,
+        messages: &mut Peekable<impl Iterator<Item = OutboundPlayerPacket>>,
+        telemetry: &mut BridgeTelemetry,
+    ) -> Option<PacketRun> {
+        let kind = payload_kind(&first.data);
+        let mut count = 0u32;
+        let mut next = Some(first);
+        while let Some(message) = next {
+            next = if self.0.len() < MAX_RUN_BYTES {
+                messages.next_if(|next| continues_run(&message, next))
+            } else {
+                None
+            };
+            telemetry.outbound_messages_consumed_total = telemetry
+                .outbound_messages_consumed_total
+                .saturating_add(u64::from(next.is_some()));
+            match write_payload(self, message.data) {
+                Ok(()) => {
+                    count = count.saturating_add(1);
+                    telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+                }
+                Err(error) => warn!("an outbound packet did not encode: {error:#}"),
+            }
+        }
+        let records = Bytes::copy_from_slice(&self.0);
+        self.0.clear();
+        (count > 0).then_some(PacketRun {
+            kind,
+            count,
+            records,
+        })
+    }
+}
+
+impl WritePacket for RunBuffer {
+    type Error = mcrs_minecraft_protocol::Error;
+
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> mcrs_minecraft_protocol::Result<()>
+    where
+        P: Encode + Packet,
+    {
+        write_record(&mut self.0, packet)
+    }
+}
+
 fn encode_once(
     buffer: &mut PacketBuffer,
     payload: PacketPayload,
@@ -267,10 +355,12 @@ fn push_to_connection(
     packet: QueuedPacket,
 ) {
     let Ok(mut queue) = queues.get_mut(connection) else {
-        telemetry.outbound_undelivered_total += 1;
+        telemetry.outbound_undelivered_total = telemetry
+            .outbound_undelivered_total
+            .saturating_add(packet.count() as u64);
         return;
     };
-    if queue.total_len() == 0 {
+    if queue.is_empty() {
         pending.connections.push(connection);
     }
     if matches!(packet, QueuedPacket::Disconnect { .. }) {
@@ -407,7 +497,7 @@ fn dispatch_listed(
         let Ok((entity, mut queue, mut conn)) = players.get_mut(entity) else {
             continue;
         };
-        if queue.total_len() > 0 {
+        if !queue.is_empty() {
             let started = Instant::now();
             write_queue(
                 commands.entity(entity),
@@ -446,6 +536,7 @@ fn count_recipients(
                     frames,
                 );
             }
+            QueuedPacket::Run(run) => raw.add_run_recipient(&run.records, frames),
             QueuedPacket::Disconnect { .. } => return,
             QueuedPacket::Payload(_) | QueuedPacket::Records(_) => {}
         }
@@ -512,7 +603,7 @@ fn write_queue(
                 match raw.append_headed(head, &body, frames, buffers) {
                     Ok(append) => {
                         chat_index.advance();
-                        count_append(append, body.len() as u64, telemetry);
+                        count_append(append, 1, body.len() as u64, telemetry);
                     }
                     Err(error) => {
                         warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
@@ -553,6 +644,18 @@ fn write_queue(
             QueuedPacket::Encoded(encoded) => {
                 telemetry.packets.count(encoded.kind);
                 append_encoded(entity, raw, encoded.packet, telemetry, frames, buffers);
+            }
+            QueuedPacket::Run(run) => {
+                let packets = u64::from(run.count);
+                telemetry.packets.add(run.kind, packets);
+                let headers = packets.saturating_mul(RECORD_LENGTH_BYTES as u64);
+                let bytes = (run.records.len() as u64).saturating_sub(headers);
+                match raw.append_run(run.records, frames, buffers) {
+                    Ok(append) => count_append(append, packets, bytes, telemetry),
+                    Err(error) => {
+                        warn!(conn = ?entity, "a shared run could not be queued: {error}");
+                    }
+                }
             }
             QueuedPacket::Records(chunks) => {
                 for records in chunks {
@@ -604,24 +707,25 @@ fn append_encoded(
             return;
         }
     };
-    count_append(append, bytes, telemetry);
+    count_append(append, 1, bytes, telemetry);
 }
 
-fn count_append(append: SharedAppend, bytes: u64, telemetry: &mut BridgeTelemetry) {
-    telemetry.shared_appends_total = telemetry.shared_appends_total.saturating_add(1);
+fn count_append(append: SharedAppend, packets: u64, bytes: u64, telemetry: &mut BridgeTelemetry) {
+    telemetry.shared_appends_total = telemetry.shared_appends_total.saturating_add(packets);
     telemetry.shared_bytes_total = telemetry.shared_bytes_total.saturating_add(bytes);
     match append {
         SharedAppend::Unframed => {}
         SharedAppend::FrameFailed => {
-            telemetry.shared_frame_failures_total =
-                telemetry.shared_frame_failures_total.saturating_add(1);
+            telemetry.shared_frame_failures_total = telemetry
+                .shared_frame_failures_total
+                .saturating_add(packets);
         }
         SharedAppend::FrameMade => {
-            telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(1);
-            telemetry.framed_appends_total = telemetry.framed_appends_total.saturating_add(1);
+            telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(packets);
+            telemetry.framed_appends_total = telemetry.framed_appends_total.saturating_add(packets);
         }
         SharedAppend::FrameReused => {
-            telemetry.framed_appends_total = telemetry.framed_appends_total.saturating_add(1);
+            telemetry.framed_appends_total = telemetry.framed_appends_total.saturating_add(packets);
         }
     }
 }

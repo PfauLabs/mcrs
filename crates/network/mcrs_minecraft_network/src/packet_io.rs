@@ -11,7 +11,9 @@ use crate::outbound::{
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
-use crate::shared_frames::{FrameTarget, SharedAppend, SharedFrame, SharedFrames, SharedOutput};
+use crate::shared_frames::{
+    FrameTarget, Packets, SharedAppend, SharedFrame, SharedFrames, SharedOutput, common_id,
+};
 use crate::traffic::count;
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
@@ -33,7 +35,7 @@ use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Context as _, Decode, Encode, Packet, PacketDecoder,
-    PacketEncoder, PacketError, PacketSide, VarInt, WritePacket,
+    PacketEncoder, PacketError, PacketSide, VarInt, WritePacket, record_packets,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use std::collections::VecDeque;
@@ -1114,6 +1116,12 @@ impl<T: FrameTransform + Default> RawConnection<T> {
     }
 }
 
+enum Reuse<Form> {
+    Appended,
+    Wanted(FrameTarget<Form>),
+    Alone,
+}
+
 impl<T: FrameTransform> RawConnection<T> {
     pub fn send_written(&mut self) {
         self.queue.close();
@@ -1420,19 +1428,12 @@ impl<T: FrameTransform> RawConnection<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let mut wanted = None;
-        if let Some(target) = self.frame_target(&packet) {
-            match frames.find(&packet, &target) {
-                Some(SharedFrame::Made(found)) => {
-                    self.queue.add_tally(&found.change);
-                    self.forward_inbound_fact();
-                    self.queue.append_framed(found.frame, found.id);
-                    return Ok(SharedAppend::FrameReused);
-                }
-                Some(SharedFrame::Wanted) => wanted = Some(target),
-                None => {}
-            }
-        }
+        let target = self.frame_target(&packet);
+        let wanted = match self.reuse(&packet, target, frames) {
+            Reuse::Appended => return Ok(SharedAppend::FrameReused),
+            Reuse::Wanted(target) => Some(target),
+            Reuse::Alone => None,
+        };
         let before = self.queue.tally();
         let translation = self.queue.translate_shared(&packet, buffers);
         self.forward_inbound_fact();
@@ -1446,7 +1447,7 @@ impl<T: FrameTransform> RawConnection<T> {
                 &packet,
                 &target,
                 SharedOutput {
-                    packet: only,
+                    packets: Packets::One(only),
                     translated,
                     change: self.queue.tally_since(&before),
                 },
@@ -1454,13 +1455,88 @@ impl<T: FrameTransform> RawConnection<T> {
             None => Ok(None),
         };
         if let Ok(Some(found)) = made {
-            self.queue.append_framed(found.frame, found.id);
+            self.queue.append_framed(found);
             return Ok(SharedAppend::FrameMade);
         }
         match translated {
             Translated::Unchanged => self.queue.append_shared(packet),
             Translated::Written => self.queue.append_translated(output),
         }
+        Ok(match made {
+            Ok(_) => SharedAppend::Unframed,
+            Err(_) => SharedAppend::FrameFailed,
+        })
+    }
+
+    fn reuse(
+        &mut self,
+        source: &Bytes,
+        target: Option<FrameTarget<T::SharedForm>>,
+        frames: &SharedFrames<T>,
+    ) -> Reuse<T::SharedForm> {
+        let Some(target) = target else {
+            return Reuse::Alone;
+        };
+        match frames.find(source, &target) {
+            Some(SharedFrame::Made(found)) => {
+                self.queue.add_tally(&found.change);
+                self.forward_inbound_fact();
+                self.queue.append_framed(found);
+                Reuse::Appended
+            }
+            Some(SharedFrame::Wanted) => Reuse::Wanted(target),
+            None => Reuse::Alone,
+        }
+    }
+
+    fn run_target(&self, run: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
+        self.frame_target(record_packets(run).next()?.ok()?)
+    }
+
+    pub fn add_run_recipient(&self, run: &Bytes, frames: &mut SharedFrames<T>) {
+        if let Some(target) = self.run_target(run) {
+            frames.add_recipient(run, PacketLife::Dispatch, target);
+        }
+    }
+
+    pub fn append_run(
+        &mut self,
+        run: Bytes,
+        frames: &mut SharedFrames<T>,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<SharedAppend, SendError> {
+        self.open()?;
+        let target = self.run_target(&run);
+        let wanted = match self.reuse(&run, target, frames) {
+            Reuse::Appended => return Ok(SharedAppend::FrameReused),
+            Reuse::Wanted(target) => common_id(Packets::Records(&run).iter()).map(|_| target),
+            Reuse::Alone => None,
+        };
+        let before = self.queue.tally();
+        let translation = self.queue.translate(run.clone(), buffers);
+        self.forward_inbound_fact();
+        let records = translation.map_err(|fault| self.end_by_transform(fault))?;
+        let made = match wanted {
+            Some(target) => frames.make(
+                &run,
+                &target,
+                SharedOutput {
+                    packets: Packets::Records(&records),
+                    translated: if records == run {
+                        Translated::Unchanged
+                    } else {
+                        Translated::Written
+                    },
+                    change: self.queue.tally_since(&before),
+                },
+            ),
+            None => Ok(None),
+        };
+        if let Ok(Some(found)) = made {
+            self.queue.append_framed(found);
+            return Ok(SharedAppend::FrameMade);
+        }
+        self.queue.append_translated_records(records);
         Ok(match made {
             Ok(_) => SharedAppend::Unframed,
             Err(_) => SharedAppend::FrameFailed,
@@ -1588,6 +1664,7 @@ impl<T: FrameTransform> WritePacket for ConnectionWriter<'_, T> {
 mod tests {
     use super::*;
     use crate::DisconnectBodies;
+    use crate::{CompressedFrame, FrameBody};
     use mcrs_minecraft_protocol::configuration;
     use mcrs_minecraft_protocol::frame::{FrameError, MAX_FRAME_BODY, PacketFrame, TransformFault};
     use mcrs_minecraft_protocol::login::{ClientboundLoginDisconnect, LoginCompression};
@@ -1665,6 +1742,107 @@ mod tests {
     fn a_shared_packet_reaches_the_frame_stage_of_a_transform_that_has_one() {
         assert_eq!(shared_append::<Identity>(), SharedAppend::FrameMade);
         assert_eq!(shared_append::<FrameStage>(), SharedAppend::Unframed);
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Sent {
+        wire: Vec<Vec<Bytes>>,
+        sent_frames: Vec<u64>,
+    }
+
+    async fn sent_to_two(
+        packets: &[Bytes],
+        hook: Option<FrameHook>,
+        as_run: bool,
+    ) -> (Sent, Vec<SharedAppend>) {
+        let mut connections = Vec::new();
+        for _ in 0..2 {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let peer = tokio::net::TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (stream, remote) = listener.accept().await.unwrap();
+            let mut connection = PacketIo::new(stream).into_raw_connection(
+                Peer::Known(remote),
+                v26_3(),
+                Inbound::FromClient,
+                Identity,
+                None,
+                hook,
+            );
+            connection.announce_compression(CompressionThreshold(64));
+            connections.push((connection, peer));
+        }
+        let mut frames = SharedFrames::<Identity>::default();
+        let mut buffers = FrameBuffers::default();
+        let mut run = BytesMut::new();
+        for packet in packets {
+            run.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
+            run.extend_from_slice(packet);
+        }
+        let run = run.freeze();
+        for (connection, _) in &connections {
+            if as_run {
+                connection.add_run_recipient(&run, &mut frames);
+            } else {
+                for packet in packets {
+                    connection.add_shared_recipient(packet, PacketLife::Dispatch, &mut frames);
+                }
+            }
+        }
+        let mut appends = Vec::new();
+        let mut sent = Sent {
+            wire: Vec::new(),
+            sent_frames: Vec::new(),
+        };
+        for (connection, peer) in &mut connections {
+            if as_run {
+                let append = connection.append_run(run.clone(), &mut frames, &mut buffers);
+                appends.push(append.unwrap());
+            } else {
+                for packet in packets {
+                    let append =
+                        connection.append_shared(packet.clone(), &mut frames, &mut buffers);
+                    appends.push(append.unwrap());
+                }
+            }
+            connection.flush().unwrap();
+            let mut wire = BytesMut::new();
+            let mut received = Vec::new();
+            for _ in 0..=packets.len() {
+                received.push(next_frame(peer, &mut wire).await);
+            }
+            sent.wire.push(received);
+            sent.sent_frames
+                .push(connection.traffic().read().sent_frames);
+        }
+        (sent, appends)
+    }
+
+    #[test]
+    fn a_shared_run_is_sent_as_its_packets_one_at_a_time() {
+        fn id_first(frame: &CompressedFrame<'_>, body: &mut FrameBody) {
+            body.var_int(frame.data_length);
+            body.var_int(frame.id);
+            body.stream();
+        }
+        let packets = [8, 300, 70].map(|len| {
+            let mut packet = vec![7; len];
+            packet[0] = 5;
+            Bytes::from(packet)
+        });
+        let hooks: [Option<FrameHook>; 2] = [None, Some(id_first)];
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            for hook in hooks {
+                let (alone, _) = sent_to_two(&packets, hook, false).await;
+                let (run, appends) = sent_to_two(&packets, hook, true).await;
+                assert_eq!(run, alone, "hooked: {}", hook.is_some());
+                assert_eq!(
+                    appends,
+                    [SharedAppend::FrameMade, SharedAppend::FrameReused]
+                );
+            }
+        });
     }
 
     #[test]

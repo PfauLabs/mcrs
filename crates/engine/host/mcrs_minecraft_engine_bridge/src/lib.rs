@@ -12,7 +12,7 @@ pub use bridge::{
     dispatch_encode, run_pending_flush,
 };
 pub use bridge_plugin::BridgePlugin;
-pub use bridge_queue::{OutboundQueue, QueuedPacket};
+pub use bridge_queue::{OutboundQueue, PacketRun, QueuedPacket};
 pub use dim_inputs::{DimInputs, DimInputsPlugin};
 pub use disconnect::{Departing, DisconnectProtocolPlugin, LeaveUnreported};
 pub use latency::Latency;

@@ -5,7 +5,7 @@ use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
     DeflatedBody, FrameError, FrameTransform, Identity, PacketLife, Translated,
 };
-use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
+use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder, record_packets};
 
 use crate::frame_output::packet_id;
 
@@ -102,8 +102,9 @@ pub(crate) struct FrameTarget<Form> {
 
 #[derive(Clone)]
 pub(crate) struct FoundFrame<Tally> {
-    pub(crate) frame: Bytes,
+    pub(crate) frames: Bytes,
     pub(crate) id: i32,
+    pub(crate) count: u32,
     pub(crate) change: Tally,
 }
 
@@ -112,8 +113,24 @@ pub(crate) enum SharedFrame<Found> {
     Wanted,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Packets<'a> {
+    One(&'a [u8]),
+    Records(&'a [u8]),
+}
+
+impl<'a> Packets<'a> {
+    pub(crate) fn iter(self) -> impl Iterator<Item = &'a [u8]> {
+        let (one, records) = match self {
+            Self::One(packet) => (Some(packet), &[][..]),
+            Self::Records(records) => (None, records),
+        };
+        one.into_iter().chain(record_packets(records).flatten())
+    }
+}
+
 pub(crate) struct SharedOutput<'a, T: FrameTransform> {
-    pub(crate) packet: &'a [u8],
+    pub(crate) packets: Packets<'a>,
     pub(crate) translated: Translated,
     pub(crate) change: T::Tally,
 }
@@ -175,7 +192,7 @@ impl<T: FrameTransform> SharedFrames<T> {
             size.packet_bytes = size.packet_bytes.saturating_add(entry.packet.len());
             for made in entry.forms.iter().filter_map(|form| form.made.as_ref()) {
                 size.frames = size.frames.saturating_add(1);
-                size.frame_bytes = size.frame_bytes.saturating_add(made.frame.len());
+                size.frame_bytes = size.frame_bytes.saturating_add(made.frames.len());
             }
         }
         size
@@ -322,7 +339,7 @@ impl<T: FrameTransform> SharedFrames<T> {
         let Some(form) = Self::form_mut(&mut self.packets, packet, target) else {
             return Ok(None);
         };
-        let Some(id) = packet_id(output.packet).filter(|id| *id >= 0) else {
+        let Some(id) = common_id(output.packets.iter()) else {
             return Ok(None);
         };
         let recipients = usize::try_from(form.recipients_in_dispatch).unwrap_or(usize::MAX);
@@ -334,17 +351,30 @@ impl<T: FrameTransform> SharedFrames<T> {
             }
             self.lone_bytes = lone_bytes;
         }
-        self.encoder
-            .append_encoded(output.packet, target.compression)?;
+        let mut count = 0u32;
+        let encoded = output.packets.iter().try_for_each(|packet| {
+            count = count.saturating_add(1);
+            self.encoder.append_encoded(packet, target.compression)
+        });
+        let frames = Bytes::copy_from_slice(self.encoder.framed());
+        self.encoder.clear();
+        encoded?;
         let found = FoundFrame {
-            frame: Bytes::copy_from_slice(self.encoder.framed()),
+            frames,
             id,
+            count,
             change: output.change,
         };
-        self.encoder.clear();
         form.made = Some(found.clone());
         Ok(Some(found))
     }
+}
+
+pub(crate) fn common_id<'a>(mut packets: impl Iterator<Item = &'a [u8]>) -> Option<i32> {
+    let id = packet_id(packets.next()?).filter(|id| *id >= 0)?;
+    packets
+        .all(|packet| packet_id(packet) == Some(id))
+        .then_some(id)
 }
 
 #[cfg(test)]
@@ -363,7 +393,7 @@ mod tests {
 
     fn unchanged(packet: &[u8]) -> SharedOutput<'_, Identity> {
         SharedOutput {
-            packet,
+            packets: Packets::One(packet),
             translated: Translated::Unchanged,
             change: (),
         }

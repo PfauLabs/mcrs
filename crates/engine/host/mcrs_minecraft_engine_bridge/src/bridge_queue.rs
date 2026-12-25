@@ -27,7 +27,11 @@ impl OutboundQueue {
     }
 
     pub fn total_len(&self) -> usize {
-        self.packets.len()
+        self.packets.iter().map(QueuedPacket::count).sum()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.packets.is_empty()
     }
 
     pub(crate) fn count_write(&mut self, spent: Duration) {
@@ -48,6 +52,7 @@ impl OutboundQueue {
 pub enum QueuedPacket {
     Payload(PacketPayload),
     Encoded(EncodedPacket),
+    Run(PacketRun),
     Records(Vec<Bytes>),
     PlayerChat(Bytes),
     Disconnect {
@@ -61,6 +66,13 @@ pub struct EncodedPacket {
     pub kind: PacketKind,
     pub life: PacketLife,
     pub packet: Bytes,
+}
+
+#[derive(Clone, Debug)]
+pub struct PacketRun {
+    pub kind: PacketKind,
+    pub count: u32,
+    pub records: Bytes,
 }
 
 pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
@@ -78,10 +90,18 @@ pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
 }
 
 impl QueuedPacket {
+    pub(crate) fn count(&self) -> usize {
+        match self {
+            Self::Run(run) => usize::try_from(run.count).unwrap_or(usize::MAX),
+            _ => 1,
+        }
+    }
+
     pub fn kind(&self) -> PacketKind {
         match self {
             Self::Payload(payload) => payload_kind(payload),
             Self::Encoded(encoded) => encoded.kind,
+            Self::Run(run) => run.kind,
             Self::Records(_) => PacketKind::Replication,
             Self::PlayerChat(_) | Self::Disconnect { .. } => PacketKind::Other,
         }
