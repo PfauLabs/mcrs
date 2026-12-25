@@ -1,3 +1,4 @@
+mod kit_command;
 mod life_steal_plugin;
 
 use bevy_app::{App, AppExit};

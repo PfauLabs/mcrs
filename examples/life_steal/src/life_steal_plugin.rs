@@ -20,10 +20,13 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 use mcrs_minecraft_vanilla_enchantment::{EnchantmentSet, PendingActions};
 
-const LIFE_STEAL: ResourceLocation<'static> = rl!("life_steal:life_steal");
-const THORNS: ResourceLocation<'static> = rl!("minecraft:thorns");
+use crate::kit_command::give_kit;
+
+pub(crate) const LIFE_STEAL: ResourceLocation<'static> = rl!("life_steal:life_steal");
+pub(crate) const THORNS: ResourceLocation<'static> = rl!("minecraft:thorns");
 const PACK: &str = "life_steal";
 /// The part of the dealt damage that one level gives back.
 const HEALED_PER_LEVEL: f32 = 0.2;
@@ -45,6 +48,9 @@ pub(crate) struct LifeStealPlugin;
 impl Plugin for LifeStealPlugin {
     fn build(&self, app: &mut App) {
         register_enchantment(app);
+        app.add_command("lifesteal", |kit| {
+            kit.runs(give_kit);
+        });
         // Hits and actions live in the dimension worlds.
         app.add_dimension_plugin(|app: &mut App| {
             app.add_message::<Damaged>().add_systems(
@@ -77,7 +83,7 @@ fn register_enchantment(app: &mut App) {
 }
 
 // The id of an enchantment is a property of the loaded registries, not a constant.
-fn enchantment_id(
+pub(crate) fn enchantment_id(
     registries: &CurrentRegistries,
     name: ResourceLocation<'static>,
 ) -> Option<Id<Enchantment>> {

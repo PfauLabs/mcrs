@@ -12,13 +12,12 @@ cargo run -p mcrs_minecraft_life_steal -- 25565
 
 ## In the game
 
-This server cannot give you the enchanted items yet. It has no `/give` or `/enchant`, and its
-`/summon` does not read enchantments on an item. You can join and hit mobs, but the plugin does
-nothing until a weapon carries `life_steal:life_steal`.
-
-With such a weapon, each hit on a living target gives the attacker a part of the dealt damage as
-health. Against a player in Thorns armour, Thorns still damages the attacker, but its own wear of
-the armour does not occur.
+1. Run `/lifesteal`. You get a sword with Life Steal III and a chestplate with Thorns III.
+2. Run `/summon cow`, then `/damage @s 10` to lose some health.
+3. Hit the cow with the sword. You get back 60 % of the damage that the cow takes, up to your full
+   health.
+4. With a second player, let one wear the chestplate and the other hit. Thorns still damages the
+   attacker at times, but the chestplate loses no durability for it.
 
 `src/life_steal_plugin.rs` shows:
 
@@ -28,3 +27,6 @@ the armour does not occur.
   heals the attacker with a `HealthRequest`;
 - a system in `EnchantmentSet::Filter` that removes an action of an enchantment after an attack
   from `PendingActions`.
+
+`src/kit_command.rs` shows a command that makes a stack with an enchantment and puts it into the
+inventory of the player.
