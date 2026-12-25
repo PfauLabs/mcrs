@@ -36,6 +36,7 @@ use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
@@ -46,7 +47,7 @@ use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, MainArm, ParticleStatus};
+use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;

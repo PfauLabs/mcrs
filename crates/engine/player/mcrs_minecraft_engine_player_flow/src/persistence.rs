@@ -914,13 +914,14 @@ pub(crate) fn flush_player_saves(world: &mut World) {
 mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
+    use mcrs_minecraft_core::MainArm;
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
-    use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, MainArm};
+    use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts};
 
     #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
     struct Marker(u32);

@@ -1,7 +1,8 @@
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, MainArm};
+use mcrs_minecraft_protocol::client_information::DisplayedSkinParts;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{
     AIR_SUPPLY, HEALTH, PLAYER_MAIN_ARM, PLAYER_SKIN_PARTS, POSE, SHARED_FLAGS,

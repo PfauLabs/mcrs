@@ -1,18 +1,14 @@
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::prelude::{On, Query};
-use mcrs_minecraft_engine_packet_events::Received;
+use bevy_ecs::prelude::{Changed, Query};
+use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_session::PlayerViewDistance;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
 
-pub(crate) fn on_client_view_distance(
-    on: On<Received<ServerboundClientInformation<'static>>>,
-    mut players: Query<&mut PlayerViewDistance>,
+pub(crate) fn follow_client_view_distance(
+    mut players: Query<(&ClientInfo, &mut PlayerViewDistance), Changed<ClientInfo>>,
 ) {
-    if let Some(packet) = on.packet()
-        && let Ok(view) = players.get_mut(on.entity)
-    {
+    for (info, view) in &mut players {
         view.map_unchanged(|view| &mut view.distance)
-            .set_if_neq(clamp_view_distance(packet.0.view_distance));
+            .set_if_neq(clamp_view_distance(info.view_distance));
     }
 }
 

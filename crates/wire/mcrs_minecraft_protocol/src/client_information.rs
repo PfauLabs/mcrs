@@ -1,4 +1,5 @@
 use bitfield_struct::bitfield;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_wire::{Decode, Encode};
 
 #[derive(
@@ -23,16 +24,6 @@ pub struct DisplayedSkinParts {
     pub right_pants_leg: bool,
     pub hat: bool,
     _pad: bool,
-}
-
-#[derive(
-    Copy, Clone, PartialEq, Eq, Debug, Default, Encode, Decode, serde::Serialize, serde::Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum MainArm {
-    Left,
-    #[default]
-    Right,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]

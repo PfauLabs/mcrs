@@ -1,17 +1,16 @@
 use bevy_app::{App, Plugin, Update};
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageWriter, Messages};
 use bevy_ecs::observer::On;
-use bevy_ecs::prelude::{Commands, Component, Local, Query, Res, ResMut};
+use bevy_ecs::prelude::{Changed, Local, Query, Res, ResMut};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_bridge::{Latency, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
-use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors};
 use mcrs_minecraft_engine_shared::{GameProfile, RowSight};
 use mcrs_minecraft_engine_tab_list::{
@@ -19,8 +18,6 @@ use mcrs_minecraft_engine_tab_list::{
 };
 use mcrs_minecraft_engine_tab_tables::{NewTabPlayer, TabLists, TabWorld};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::configuration::ServerboundClientInformation as ConfigurationInformation;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation as GameInformation;
 use mcrs_minecraft_replication_codec::ListedProfile;
 use smallvec::SmallVec;
 
@@ -32,14 +29,16 @@ impl Plugin for TabListPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(TabTreePlugin);
         app.init_resource::<TabLists>();
+        if !app.is_plugin_added::<ClientInfoPlugin>() {
+            app.add_plugins(ClientInfoPlugin);
+        }
         app.add_observer(leave);
-        app.add_observer(configure_hat);
-        app.add_observer(play_hat);
         app.add_systems(
             Update,
             (
                 receive_nodes.run_if(on_message::<OutboundTabNode>),
                 receive_views.run_if(views_changed),
+                show_hats.run_if(any_match_filter::<Changed<ClientInfo>>),
                 send_changes.run_if(lists_changed),
                 send_latency.run_if(latency_due),
             )
@@ -48,9 +47,6 @@ impl Plugin for TabListPlugin {
         );
     }
 }
-
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct HatShown(bool);
 
 pub(crate) struct Joined {
     pub(crate) at: usize,
@@ -123,7 +119,9 @@ fn new_player(
         username: username.clone(),
         dimension,
         session_list: world.get::<ViewsList>(anchor).map(|views| views.0),
-        hat: world.get::<HatShown>(connection).is_some_and(|hat| hat.0),
+        hat: world
+            .get::<ClientInfo>(connection)
+            .is_some_and(|info| info.displayed_skin_parts.hat()),
         report: report.unwrap_or(OutboundTabPlayer {
             session: joined.session,
             game_mode: joined.game_mode,
@@ -200,59 +198,6 @@ fn leave(leave: On<Leave>, mut lists: ResMut<TabLists>) {
     lists.leave(leave.profile.id);
 }
 
-fn configure_hat(
-    on: On<Received<ConfigurationInformation<'static>>>,
-    hats: Query<&mut HatShown>,
-    lists: ResMut<TabLists>,
-    commands: Commands,
-) {
-    if let Some(packet) = on.packet() {
-        record_hat(
-            on.entity,
-            packet.0.displayed_skin_parts.hat(),
-            hats,
-            lists,
-            commands,
-        );
-    }
-}
-
-fn play_hat(
-    on: On<Received<GameInformation<'static>>>,
-    hats: Query<&mut HatShown>,
-    lists: ResMut<TabLists>,
-    commands: Commands,
-) {
-    if let Some(packet) = on.packet() {
-        record_hat(
-            on.entity,
-            packet.0.displayed_skin_parts.hat(),
-            hats,
-            lists,
-            commands,
-        );
-    }
-}
-
-fn record_hat(
-    connection: Entity,
-    hat: bool,
-    mut hats: Query<&mut HatShown>,
-    mut lists: ResMut<TabLists>,
-    mut commands: Commands,
-) {
-    lists.show_hat(connection, hat);
-    match hats.get_mut(connection) {
-        Ok(mut held) => {
-            held.set_if_neq(HatShown(hat));
-        }
-        Err(_) if hat => {
-            commands.entity(connection).try_insert(HatShown(hat));
-        }
-        Err(_) => {}
-    }
-}
-
 fn receive_nodes(mut nodes: ResMut<Messages<OutboundTabNode>>, mut lists: ResMut<TabLists>) {
     for node in nodes.drain() {
         lists.change_node(TabWorld::Host, node);
@@ -273,6 +218,15 @@ fn receive_views(
         if let Ok((session, views)) = sessions.get(viewer) {
             lists.view_from_session(session.0, views.map(|views| views.0));
         }
+    }
+}
+
+fn show_hats(
+    changed: Query<(Entity, &ClientInfo), Changed<ClientInfo>>,
+    mut lists: ResMut<TabLists>,
+) {
+    for (connection, info) in &changed {
+        lists.show_hat(connection, info.displayed_skin_parts.hat());
     }
 }
 

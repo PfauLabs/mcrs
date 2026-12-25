@@ -7,6 +7,7 @@ use mcrs_minecraft_codec::{
 };
 
 use crate::item_model_error::ClientItemError;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::{DyeColor, ScratchNames};
@@ -412,7 +413,7 @@ pub enum SelectSwitch {
         cases: Vec<Case<String>>,
     },
     #[serde(rename = "minecraft:main_hand", alias = "main_hand")]
-    MainHand { cases: Vec<Case<HumanoidArm>> },
+    MainHand { cases: Vec<Case<MainArm>> },
     #[serde(rename = "minecraft:local_time", alias = "local_time")]
     LocalTime {
         pattern: String,
@@ -751,13 +752,6 @@ pub enum ChargeType {
     None,
     Arrow,
     Rocket,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum HumanoidArm {
-    Left,
-    Right,
 }
 
 #[cfg(test)]

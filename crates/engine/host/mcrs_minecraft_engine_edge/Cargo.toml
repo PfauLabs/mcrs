@@ -39,6 +39,7 @@ tracing.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_host.workspace = true
