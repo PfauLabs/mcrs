@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    AIR_SUPPLY, HEALTH, PLAYER_MAIN_ARM, PLAYER_SKIN_PARTS, POSE, SHARED_FLAGS,
+    AIR_SUPPLY, HEALTH, PLAYER_MAIN_ARM, PLAYER_SKIN_PARTS, SHARED_FLAGS,
 };
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -143,7 +143,6 @@ fn the_change_packets_carry_the_player(
         [
             SHARED_FLAGS,
             AIR_SUPPLY,
-            POSE,
             HEALTH,
             PLAYER_MAIN_ARM,
             PLAYER_SKIN_PARTS

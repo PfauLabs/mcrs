@@ -1,6 +1,6 @@
 use crate::despawn_inbound_player::despawn_inbound_player;
 use crate::pose_systems::PoseSystems;
-use crate::publish_pose::{OwnPoseEntries, forget_own_pose_entries, publish_pose};
+use crate::publish_player_entries::{publish_changed_entries, send_entered_entries};
 use crate::send_own_attributes::send_own_attributes;
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::message::MessageReader;
@@ -52,9 +52,6 @@ impl Plugin for DimPlayerPlugin {
         if let Err(error) = app.try_register_required_components::<Player, Pose>() {
             tracing::error!("a player does not require its pose: {error}");
         }
-        if let Err(error) = app.try_register_required_components::<Player, OwnPoseEntries>() {
-            tracing::error!("a player does not require its own pose entries: {error}");
-        }
         app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin));
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
@@ -81,8 +78,8 @@ impl Plugin for DimPlayerPlugin {
         app.add_systems(
             FixedUpdate,
             (
-                forget_own_pose_entries.run_if(on_message::<PlayerEnteredWorld>),
-                publish_pose,
+                send_entered_entries.run_if(on_message::<PlayerEnteredWorld>),
+                publish_changed_entries,
             )
                 .chain()
                 .in_set(PoseSystems::Publish),

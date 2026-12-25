@@ -354,7 +354,7 @@ impl EntityCodec {
             bundle.extend_from_slice(&profile);
         }
         bundle.extend_from_slice(&add_player);
-        let entries = state.entries.changed_from(Some(&PlayerEntries::default()));
+        let entries = state.entries.changed_for_viewers(&PlayerEntries::default());
         if !entries.is_empty() {
             bundle.extend_from_slice(&record(&ClientboundSetEntityData {
                 entity_id: wire_id(subject),
@@ -410,7 +410,7 @@ impl EntityCodec {
             let Some(state) = subjects.get_mut(&subject) else {
                 continue;
             };
-            let changed = state.entries.changed_from(Some(&state.sent_entries));
+            let changed = state.entries.changed_for_viewers(&state.sent_entries);
             state.sent_entries = state.entries;
             if changed.is_empty() {
                 continue;

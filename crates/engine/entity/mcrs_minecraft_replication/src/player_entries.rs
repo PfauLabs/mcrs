@@ -46,44 +46,54 @@ impl PartialEq for PlayerEntries {
 
 impl PlayerEntries {
     #[must_use]
-    pub fn changed_from(&self, sent: Option<&Self>) -> Vec<MetadataEntry<'static>> {
-        let mut entries = Vec::new();
-        if sent.is_none_or(|sent| self.shared_flags != sent.shared_flags) {
-            entries.push(MetadataEntry {
+    pub fn for_own_player(&self) -> [MetadataEntry<'static>; 5] {
+        let [shared_flags, air, _pose, health, main_arm, skin_parts] = self.all();
+        [shared_flags, air, health, main_arm, skin_parts]
+    }
+
+    fn all(&self) -> [MetadataEntry<'static>; 6] {
+        let &Self {
+            shared_flags,
+            air,
+            pose,
+            health,
+            main_arm,
+            skin_parts,
+        } = self;
+        [
+            MetadataEntry {
                 index: SHARED_FLAGS,
-                value: MetaDataValue::Byte(self.shared_flags.cast_signed()),
-            });
-        }
-        if sent.is_none_or(|sent| self.air != sent.air) {
-            entries.push(MetadataEntry {
+                value: MetaDataValue::Byte(shared_flags.cast_signed()),
+            },
+            MetadataEntry {
                 index: AIR_SUPPLY,
-                value: MetaDataValue::VarInt(VarInt(i32::from(self.air.ticks()))),
-            });
-        }
-        if sent.is_none_or(|sent| self.pose != sent.pose) {
-            entries.push(MetadataEntry {
+                value: MetaDataValue::VarInt(VarInt(i32::from(air.ticks()))),
+            },
+            MetadataEntry {
                 index: POSE,
-                value: MetaDataValue::Pose(self.pose),
-            });
-        }
-        if sent.is_none_or(|sent| self.health.to_bits() != sent.health.to_bits()) {
-            entries.push(MetadataEntry {
+                value: MetaDataValue::Pose(pose),
+            },
+            MetadataEntry {
                 index: HEALTH,
-                value: MetaDataValue::Float(self.health),
-            });
-        }
-        if sent.is_none_or(|sent| self.main_arm != sent.main_arm) {
-            entries.push(MetadataEntry {
+                value: MetaDataValue::Float(health),
+            },
+            MetadataEntry {
                 index: PLAYER_MAIN_ARM,
-                value: MetaDataValue::HumanoidArm(self.main_arm),
-            });
-        }
-        if sent.is_none_or(|sent| self.skin_parts != sent.skin_parts) {
-            entries.push(MetadataEntry {
+                value: MetaDataValue::HumanoidArm(main_arm),
+            },
+            MetadataEntry {
                 index: PLAYER_SKIN_PARTS,
-                value: MetaDataValue::Byte(self.skin_parts.into_bits().cast_signed()),
-            });
-        }
-        entries
+                value: MetaDataValue::Byte(skin_parts.into_bits().cast_signed()),
+            },
+        ]
+    }
+
+    #[must_use]
+    pub fn changed_for_viewers(&self, sent: &Self) -> Vec<MetadataEntry<'static>> {
+        self.all()
+            .into_iter()
+            .zip(sent.all())
+            .filter_map(|(current, sent)| (current != sent).then_some(current))
+            .collect()
     }
 }

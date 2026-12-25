@@ -1021,10 +1021,14 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
         id,
         health: Some(0.0),
     };
+    let health = Seen::Data {
+        id,
+        health: Some(0.0),
+    };
     assert_eq!(
         round.data,
-        [vec![dying()], vec![dying()]],
-        "the death sends the dying pose and the health in one entity data packet"
+        [vec![health], vec![dying()]],
+        "the death sends one entity data packet: the health to the dying player, the pose too to its viewer"
     );
     assert_eq!(
         round.deaths,
