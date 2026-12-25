@@ -192,7 +192,9 @@ fn shift_up(quads: &mut [GuiQuad], shift: i32) {
                 rect.min = rect.min.saturating_sub(offset);
                 rect.max = rect.max.saturating_sub(offset);
             }
-            GuiQuad::Glyph { pen, .. } => *pen -= offset.as_vec2(),
+            GuiQuad::Glyph { pen, .. } | GuiQuad::ObjectGlyph { pen, .. } => {
+                *pen -= offset.as_vec2();
+            }
             GuiQuad::Icon { origin, .. } => {
                 *origin = origin.saturating_sub(offset);
             }
@@ -380,5 +382,25 @@ pub(crate) mod tests {
             assert!(run_at(&focused, &outline(0xFFFF_FFFF)).is_some());
             assert!(run_at(&unfocused, &outline(0xFF80_8080)).is_some());
         }
+    }
+
+    #[test]
+    fn shift_up_moves_object_glyph_pen_vertically() {
+        let mut quads = [GuiQuad::ObjectGlyph {
+            pen: bevy::math::Vec2::new(4.0, 20.0),
+            index: 1,
+            color: 0xFFFF_FFFF,
+            scale: 2.0,
+        }];
+        shift_up(&mut quads, 8);
+        assert_eq!(
+            quads,
+            [GuiQuad::ObjectGlyph {
+                pen: bevy::math::Vec2::new(4.0, 12.0),
+                index: 1,
+                color: 0xFFFF_FFFF,
+                scale: 2.0,
+            }]
+        );
     }
 }

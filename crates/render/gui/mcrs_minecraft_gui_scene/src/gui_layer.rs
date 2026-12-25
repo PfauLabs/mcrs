@@ -2,6 +2,7 @@ use crate::gui_quad::GuiQuad;
 use crate::quad_sink::QuadWriter;
 use crate::scene_icon::SceneIcon;
 use bevy::prelude::*;
+use mcrs_minecraft_font::AtlasObject;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GuiBand {
@@ -18,6 +19,7 @@ pub struct GuiLayer {
     pub part: u8,
     quads: Vec<GuiQuad>,
     icons: Vec<SceneIcon>,
+    objects: Vec<AtlasObject>,
     redraw_at_ms: Option<u64>,
 }
 
@@ -29,6 +31,7 @@ impl GuiLayer {
             part,
             quads: Vec::new(),
             icons: Vec::new(),
+            objects: Vec::new(),
             redraw_at_ms: None,
         }
     }
@@ -63,11 +66,17 @@ impl GuiLayer {
         &self.icons
     }
 
+    #[must_use]
+    pub fn object(&self, index: usize) -> Option<&AtlasObject> {
+        self.objects.get(index)
+    }
+
     pub fn redraw(&mut self) -> QuadWriter<'_> {
         self.quads.clear();
         self.icons.clear();
+        self.objects.clear();
         self.redraw_at_ms = None;
-        QuadWriter::new(&mut self.quads)
+        QuadWriter::new(&mut self.quads, &mut self.objects)
     }
 
     pub fn push(&mut self, quad: GuiQuad) {

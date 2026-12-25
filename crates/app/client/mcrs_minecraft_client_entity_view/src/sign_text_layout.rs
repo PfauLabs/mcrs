@@ -7,9 +7,10 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::IntoText;
 use mcrs_voxel::BlockPos;
 
-use mcrs_minecraft_font::{Font, Span};
-
-use mcrs_minecraft_font::{ClientLanguage, ImageSource, Wrap, text_spans, wrap};
+use mcrs_minecraft_font::{
+    ClientLanguage, Font, ImageSource, Span, Weight, Wrap, missing_glyph, object_advance,
+    text_spans, wrap,
+};
 use mcrs_minecraft_gui_primitives::{Shadow, draw_glyphs};
 use mcrs_minecraft_gui_scene::GuiQuad;
 
@@ -297,8 +298,40 @@ pub fn span_quads(
     let mut glyphs = Vec::new();
     let mut x = start.x;
     for span in spans {
-        let chars = span.text.chars().map(|ch| (ch, span.style));
         let color = forced.unwrap_or(span.color);
+        if let Some(object) = &span.object {
+            if object.is_known_atlas() {
+                x += object_advance(span.style.weight) * span.text.chars().count() as f32;
+                continue;
+            }
+            let glyph = missing_glyph();
+            let strikes = match span.style.weight {
+                Weight::Bold => 2,
+                Weight::Regular => 1,
+            };
+            let step = glyph.advance
+                + match span.style.weight {
+                    Weight::Bold => glyph.offset,
+                    Weight::Regular => 0.0,
+                };
+            for ch in span.text.chars() {
+                if let Some(image) = glyph.image {
+                    for strike in 0..strikes {
+                        glyphs.push(GuiQuad::Glyph {
+                            pen: Vec2::new(x + strike as f32 * glyph.offset, start.y),
+                            glyph: ch,
+                            image,
+                            color,
+                            style: span.style,
+                            scale: 1.0,
+                        });
+                    }
+                }
+                x += step;
+            }
+            continue;
+        }
+        let chars = span.text.chars().map(|ch| (ch, span.style));
         x = draw_glyphs(
             font,
             Vec2::new(x, start.y),
@@ -825,5 +858,106 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn span_quads_advances_known_atlas_and_draws_missing_for_unknown_atlas() {
+        use mcrs_minecraft_font::AtlasObject;
+
+        let font = Font::default();
+        let object = |atlas: &str| Span {
+            object: Some(AtlasObject {
+                atlas: atlas.parse().unwrap(),
+                sprite: "minecraft:block/stone".parse().unwrap(),
+            }),
+            ..Span::new("\u{fffc}", 0xFF00_0000)
+        };
+        let quad = |corners: [(f32, f32); 4], glyph, color, lift: f32, light| SignQuad {
+            corners: corners.map(|(x, y)| Vec3::new(x, y, lift)),
+            glyph,
+            source: ImageSource::Missing,
+            color,
+            light,
+        };
+        let mut known_out = Vec::new();
+        span_quads(
+            &font,
+            &[
+                object("minecraft:blocks"),
+                object("minecraft:items").bold(),
+                Span::new("a", 0xFF00_0000),
+            ],
+            Vec2::ZERO,
+            None,
+            0.0,
+            (&DMat4::IDENTITY, 0),
+            &mut known_out,
+        );
+        assert_eq!(
+            known_out,
+            [quad(
+                [(17.0, 0.0), (17.0, 8.0), (22.0, 8.0), (22.0, 0.0)],
+                'a',
+                0xFF00_0000,
+                0.0,
+                0,
+            )]
+        );
+
+        let mut unknown_out = Vec::new();
+        span_quads(
+            &font,
+            &[
+                object("minecraft:no_such_atlas"),
+                object("minecraft:no_such_atlas").bold(),
+                object("minecraft:no_such_atlas").italic(),
+                Span::new("b", 0xFF00_0000),
+            ],
+            Vec2::ZERO,
+            Some(0xFFAA_BBCC),
+            0.25,
+            (&DMat4::IDENTITY, 77),
+            &mut unknown_out,
+        );
+        assert_eq!(
+            unknown_out,
+            [
+                quad(
+                    [(0.0, 0.0), (0.0, 8.0), (5.0, 8.0), (5.0, 0.0)],
+                    '\u{fffc}',
+                    0xFFAA_BBCC,
+                    0.25,
+                    77,
+                ),
+                quad(
+                    [(5.9, -0.1), (5.9, 8.1), (11.1, 8.1), (11.1, -0.1)],
+                    '\u{fffc}',
+                    0xFFAA_BBCC,
+                    0.25,
+                    77,
+                ),
+                quad(
+                    [(6.9, -0.1), (6.9, 8.1), (12.1, 8.1), (12.1, -0.1)],
+                    '\u{fffc}',
+                    0xFFAA_BBCC,
+                    0.25,
+                    77,
+                ),
+                quad(
+                    [(14.0, 0.0), (12.0, 8.0), (17.0, 8.0), (19.0, 0.0)],
+                    '\u{fffc}',
+                    0xFFAA_BBCC,
+                    0.25,
+                    77,
+                ),
+                quad(
+                    [(19.0, 0.0), (19.0, 8.0), (24.0, 8.0), (24.0, 0.0)],
+                    'b',
+                    0xFFAA_BBCC,
+                    0.25,
+                    77,
+                ),
+            ]
+        );
     }
 }

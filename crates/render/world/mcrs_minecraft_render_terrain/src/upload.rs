@@ -41,6 +41,7 @@ impl Upload {
 
 #[derive(Default)]
 struct Queue {
+    sprites: VecDeque<Upload>,
     entries: VecDeque<Upload>,
     bytes: usize,
 }
@@ -52,22 +53,25 @@ impl Uploads {
     pub fn push(&self, upload: Upload) {
         let mut queue = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         queue.bytes = queue.bytes.saturating_add(upload.bytes());
-        queue.entries.push_back(upload);
+        match upload {
+            upload @ Upload::Sprites(_) => queue.sprites.push_back(upload),
+            upload => queue.entries.push_back(upload),
+        }
     }
 
     pub fn pop(&self) -> Option<Upload> {
         let mut queue = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let upload = queue.entries.pop_front()?;
+        let upload = queue
+            .sprites
+            .pop_front()
+            .or_else(|| queue.entries.pop_front())?;
         queue.bytes = queue.bytes.saturating_sub(upload.bytes());
         Some(upload)
     }
 
     pub fn waiting(&self) -> usize {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entries
-            .len()
+        let queue = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        queue.sprites.len() + queue.entries.len()
     }
 
     #[must_use]
@@ -241,4 +245,44 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
     );
     let _flushing = info_span!("upload flush params").entered();
     terrain.list.flush(&terrain.frame.params, queue);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sprites(table_from: u32) -> Upload {
+        Upload::Sprites(SpriteUpload {
+            atlases: Vec::new(),
+            table_from,
+            table: Vec::new(),
+            animations: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn sprite_uploads_pop_ahead_of_tints_and_geometry_in_fifo_order() {
+        let uploads = Uploads::default();
+        uploads.push(Upload::Tints {
+            origin: [0, 0],
+            size: NonZero::new(1).unwrap(),
+            data: vec![1, 2, 3, 4],
+        });
+        uploads.push(Upload::Geometry(Placement::default()));
+        uploads.push(sprites(1));
+        uploads.push(sprites(2));
+        assert_eq!(uploads.waiting(), 4);
+        assert!(matches!(
+            uploads.pop(),
+            Some(Upload::Sprites(SpriteUpload { table_from: 1, .. }))
+        ));
+        assert!(matches!(
+            uploads.pop(),
+            Some(Upload::Sprites(SpriteUpload { table_from: 2, .. }))
+        ));
+        assert!(matches!(uploads.pop(), Some(Upload::Tints { .. })));
+        assert!(matches!(uploads.pop(), Some(Upload::Geometry(_))));
+        assert_eq!(uploads.waiting(), 0);
+        assert!(uploads.pop().is_none());
+    }
 }

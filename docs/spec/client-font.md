@@ -3,10 +3,11 @@
 Version: see `assets/minecraft/version.json`.
 
 This document states how the vanilla client turns a code point into a glyph. It states the font
-definition files, the providers that make glyphs, the order in which the client searches them,
-the advance and the box of a glyph, the missing glyph, the bold and shadow offsets, and the width
-of a text. It does not state the shapes of the glyphs: these are the pixels of the texture files
-and of the Unifont data. The document does not prescribe an architecture.
+definition files, the providers that make glyphs, the search order, the advance and the box of a
+glyph, the missing glyph, the bold and shadow offsets, and the width of a text. Section 8 states
+the resolution, layout and draw of an atlas object glyph (`text-component.md`, TXT-DSP-011). It
+does not state the shapes of the glyphs: these are the pixels of the texture files and of the
+Unifont data. The document does not prescribe an architecture.
 
 ## 0. Conventions
 
@@ -39,6 +40,16 @@ and of the Unifont data. The document does not prescribe an architecture.
   switches that are on.
 - **Cell**: a rectangle of a texture file that holds one glyph of a `bitmap` provider.
 - **Ink**: a pixel of a cell whose alpha value is not 0.
+- **Atlas**: a named texture sheet that holds named sprites. Its identifier has the form
+  `<namespace>:<path>`, for example `minecraft:blocks`.
+- **Atlas object glyph**: the glyph that an `atlas` object content draws (`text-component.md`,
+  TXT-CNT-010, TXT-DSP-011).
+- **Missing texture**: the 16 × 16 magenta and black pattern of an atlas (`client-gui-sprite.md`,
+  GSPR-MISS-001).
+- **Outer colour**: the 32-bit ARGB colour that the caller gives when it draws a text. Examples are
+  white with the fade alpha of a chat line (`client-chat.md`, CHAT-LOG-002, CHAT-LOG-003) and black on an undyed
+  sign.
+- **Drop shadow**: the offset copy of a glyph that draws behind the glyph.
 - **Dump**: the file `crates/render/gui/mcrs_minecraft_font/tests/fixtures/vanilla/font.json`. The
   task `dumpFont` of `tools/vanilla-oracle` writes it from the game. The sections below name its
   parts. `configs[0]` is the font `minecraft:default` with no option. `configs[1]` is the same
@@ -69,20 +80,23 @@ in this document are exact.
 | `FONT-DRAW` | the offsets of bold, shadow and italic |
 | `FONT-WID` | the width of a text |
 | `FONT-SET` | the code points of the vanilla default font |
+| `FONT-OBJ` | atlas object glyphs: resolution, box, advance and draw |
 | `FONT-DEV` | intentional deviations |
 
 ### 0.5 Scope
 
-In scope: the loading of font definition files, the glyph sources that the vanilla fonts use,
-the choice of a glyph, the advance and the box of a glyph, and the width of a text.
+In scope: font definition files, vanilla glyph sources, glyph choice, advance, box, text width, and
+atlas object glyphs.
 
 Out of scope:
 
 - The pixels of the glyphs. They are data of the texture files and of the Unifont archives.
-- The obfuscated style, which draws a random glyph of the same width.
+- The obfuscated style for ordinary text glyphs, which draws a random glyph of the same width.
 - The right-to-left shaping of text.
 - The wrap of a text component. `client-chat.md`, section 7, lists it.
-- The colour of a shadow and the lines of underline and strikethrough.
+- The lines of underline and strikethrough, and the colour of a shadow for ordinary text glyphs.
+  FONT-OBJ-003 states tint, the colour of the shadow and alpha cutoff for an atlas object glyph.
+- `player` object glyphs (`text-component.md`, TXT-DSP-011 and TXT-DSP-024).
 
 ---
 
@@ -568,7 +582,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   1. Split the text into code points. In a plain string, a `§` and the formatting character
      after it change the style. They are not code points of the width. A lone surrogate
      counts as U+FFFD.
-  2. For each code point, take the glyph in the font of its style (FONT-ORD-002).
+  2. For each code point, take the glyph in the font of its style (FONT-ORD-002). An `atlas` object
+     content contributes one glyph with the advance of FONT-OBJ-001 and FONT-OBJ-002.
   3. The advance of a code point is the advance of the glyph, or the bold advance when the
      style is bold.
   4. The exact width is the sum of the advances, in text order, as a 32-bit floating point
@@ -648,20 +663,173 @@ the dump `configs[1..3]`.
 
 ---
 
-## 8. Intentional deviations
+## 8. Atlas object glyphs
+
+### FONT-OBJ-001: Resolution of an atlas object
+
+- **Observer:** a player who sees an `atlas` object content in a drawn text (`text-component.md`,
+  TXT-DSP-011).
+- **Inputs:** an `atlas` object content (`text-component.md`, TXT-CNT-010) with an `atlas`
+  identifier (default `minecraft:blocks`) and a `sprite` identifier; the effective style
+  (`text-component.md`, TXT-DSP-013).
+- **Behavior:**
+  1. The object replaces the `font` field of the effective style. The `font` field has no effect on
+     the glyph.
+  2. The client looks up the `atlas` identifier in its loaded atlases. The vanilla client loads
+     these 12 atlases:
+     - `minecraft:banner_patterns`
+     - `minecraft:blocks`
+     - `minecraft:celestials`
+     - `minecraft:chests`
+     - `minecraft:decorated_pot`
+     - `minecraft:gui`
+     - `minecraft:items`
+     - `minecraft:map_decorations`
+     - `minecraft:paintings`
+     - `minecraft:particles`
+     - `minecraft:shield_patterns`
+     - `minecraft:shulker_boxes`
+  3. When the atlas exists and holds the `sprite` identifier, the client selects that sprite as an
+     atlas object glyph (FONT-OBJ-002 and FONT-OBJ-003).
+  4. When the atlas exists and does not hold the `sprite` identifier, the client selects the
+     missing texture of that atlas (FONT-OBJ-002 and FONT-OBJ-003).
+  5. When no loaded atlas has that `atlas` identifier, the client does not draw an atlas object
+     glyph. Instead, it draws the missing glyph (FONT-GLY-001) with FONT-DRAW-001 and
+     FONT-DRAW-002.
+- **Postconditions:**
+  - An absent `atlas` field resolves in `minecraft:blocks` (TXT-CNT-010).
+  - The client ignores `fallback` when it draws an `atlas` object content (TXT-DSP-011).
+  - A sprite that a loaded atlas does not hold draws the missing texture (`client-gui-sprite.md`,
+    GSPR-MISS-001). It uses the box and advance of FONT-OBJ-002.
+  - An unknown atlas draws the 5 × 8 hollow rectangle of FONT-GLY-001. Its advance is 6 (7 when
+    bold), with bold copies and italic shear.
+- **Scope boundary:** `player` object glyphs (`text-component.md`, TXT-DSP-011 and TXT-DSP-024) are
+  out of scope of this document.
+
+Provenance: `source_suggested_black_box_confirmed` for `minecraft:blocks`, `minecraft:items`, an
+absent sprite in `minecraft:blocks`, ignored `font` and `fallback`, and the 12 vanilla atlases.
+Evidence: `docs/spec/fixtures/text-component/e6-objects.png` and `e6-chat-display.txt` (`OBJ-a`,
+`OBJ-b`, `OBJ-e`, `OBJ-g`, `OBJ-h`), and `assets/minecraft/atlases/*.json` of the client jar.
+`source_suggested` for the other 10 atlases and for step 5. Kind: client agreement. Confidence:
+high for the confirmed parts, medium for the rest. Experiment: send `tellraw` messages with an
+omitted `atlas`, `minecraft:gui`, `minecraft:particles` and `minecraft:paintings`. Send an unknown
+atlas in plain, bold and italic styles. Check each glyph in a screenshot.
+
+### FONT-OBJ-002: Box, advance and style flags of an atlas object glyph
+
+- **Observer:** a player who sees an atlas object glyph beside ordinary text glyphs at a known GUI
+  scale.
+- **Inputs:** an atlas object glyph (a sprite or the missing texture of a loaded atlas), the pen
+  position (`gx`, `gy`), and the effective style.
+- **Behavior:**
+  1. The glyph has the width 8, the height 8 and the ascent 8, in GUI units.
+  2. Its box relative to (`gx`, `gy`) is `left` 0, `right` 8, `top` −1 and `bottom` 7.
+  3. Its advance is 8. Its bold offset is 1. Its shadow offset is 1.
+  4. When `bold` is true in the effective style, the advance is 9 (`8 + 1`). Unlike FONT-DRAW-001
+     step 2, the client draws only one foreground image at (`gx`, `gy`). It does not expand the
+     box by 0.1.
+  5. When `italic` is true in the effective style, the client does not shear the box (unlike
+     FONT-DRAW-002). The glyph stays upright and keeps the box of step 2.
+  6. When `obfuscated` is true in the effective style, the client keeps the same sprite. It does
+     not replace the sprite with a random glyph.
+  7. The full sprite stretches across the 8 × 8 box with the nearest pixel, whatever its pixel
+     size is. The `scaling` metadata of a GUI sprite (`client-gui-sprite.md`, GSPR-META-001) does
+     not apply.
+- **Postconditions:**
+  - An atlas object glyph sits 1 GUI unit higher than an `ascii.png` bitmap glyph (box 0, 8, 0, 8,
+    FONT-GLY-002). Its bottom edge meets the baseline at `gy + 7`, and its top edge is at `gy − 1`.
+  - When `bold` is true, a 1 GUI unit gap separates the foreground image (`gx + 8`) from the next
+    pen position (`gx + 9`).
+  - The glyph adds its advance (8 plain, 9 bold) to the width of a text (FONT-WID-001).
+  - When `underlined` or `strikethrough` is true, those lines cover the advance of the glyph (8
+    plain, 9 bold).
+- **Edge cases:** the missing texture of a loaded atlas obeys every step of this rule identically
+  to a found sprite.
+
+Provenance: `source_suggested_black_box_confirmed` for steps 1 and 2, the plain advance 8, step 5
+(`italic`) and the vertical offset. Evidence: `docs/spec/fixtures/text-component/e6-objects.png`
+(`OBJ-a`, `OBJ-b`, `OBJ-g`, `OBJ-h`), `e2-sign.png` and `e3-hotbar.png`. `source_suggested` for
+step 4 (`bold`), step 6 (`obfuscated`), step 7 and the underline and strikethrough width. Kind:
+layout. Confidence: high for the confirmed parts, medium for the rest. Experiment: send `tellraw`
+messages with `[<sprite>]` in plain, bold, italic, obfuscated, underlined and strikethrough styles.
+Also test `minecraft:widget/button` in `minecraft:gui` and `minecraft:courbet` in
+`minecraft:paintings`. Measure the boxes and gaps in a screenshot.
+
+### FONT-OBJ-003: Tint, shadow and alpha cutoff of an atlas object glyph
+
+- **Observer:** a player who sees a tinted, shadowed, translucent or faded atlas object glyph at a
+  known GUI scale.
+- **Inputs:** an atlas object glyph, the pen position (`gx`, `gy`), `color`, `shadow_color`, the
+  outer colour `C` (alpha byte `A_out`), and the drop shadow state.
+- **Behavior:**
+  1. Foreground colour `F`:
+     - When `color` is present in the effective style, `F` has the RGB channels of `color` and the
+       alpha byte `A_out`.
+     - When `color` is absent, `F` equals `C`.
+  2. Colour of the shadow `S`:
+     - When `shadow_color` is present in the effective style (`text-component.md`, TXT-STY-003)
+       with alpha byte `A_sh`:
+       - When `A_out` equals 255, `S` equals `shadow_color`.
+       - When `A_out` is less than 255, `S` keeps the RGB channels of `shadow_color` and gets the
+         alpha byte `floor((A_out / 255) · (A_sh / 255) · 255)`.
+     - When `shadow_color` is absent and drop shadow is on, `S` keeps the alpha byte of `F`. Each
+       RGB channel of `S` becomes `floor(channel · 0.25)`.
+     - When `shadow_color` is absent and drop shadow is off, `S` is `00000000`.
+  3. Order of the draw:
+     - When `S` is not `00000000`, the client first draws one shadow image of the sprite with tint
+       `S`. Its box is `left` 1, `right` 9, `top` 0 and `bottom` 8 from (`gx`, `gy`). Even when
+       `bold` is true, the client draws only one shadow image.
+     - Then the client draws one foreground image of the sprite with tint `F`. Its box is the box
+       of FONT-OBJ-002 (`left` 0, `right` 8, `top` −1, `bottom` 7).
+  4. Texel multiplication and alpha cutoff:
+     - For each texel `(tr, tg, tb, ta)` and tint `(vr, vg, vb, va)` in `[0, 1]`, the client
+       computes `(tr · vr, tg · vg, tb · vb, ta · va)`.
+     - The client discards each pixel whose `ta · va` is less than 0.1. That pixel writes nothing.
+     - Each other pixel over-blends onto the target with alpha `ta · va` (`client-fog.md`, section
+       0.1, "Over blend").
+- **Postconditions:**
+  - With absent `color` and opaque white `C` (`FFFFFFFF`), the sprite keeps its colours. Its
+    default shadow scales the sprite RGB by `63 / 255` (`3F3F3F`).
+  - With absent `color` on an undyed sign (`C` is opaque black `FF000000`), every opaque texel of
+    the sprite draws black.
+  - When `shadow_color` is `00000000`, no shadow image draws, even when drop shadow is on.
+  - Because `25 / 255 < 0.1 ≤ 26 / 255`, an opaque texel (`ta = 1`) disappears when the 8-bit alpha
+    of the tint is 25 or less.
+  - In a closed chat line (`client-chat.md`, CHAT-LOG-003), an opaque atlas object glyph and its
+    default shadow vanish with ordinary text glyphs. The chat background stays until its alpha
+    reaches 0.
+  - A translucent sprite texel (`ta < 1`), or a translucent `shadow_color` (`A_sh < 255`), drops
+    below 0.1 earlier during a fade than an opaque texel.
+  - The missing texture of a loaded atlas obeys every step of this rule. `color` tints its magenta
+    quarters, `F` and `S` apply to its shadow, and `ta · va < 0.1` discards its pixels.
+
+Provenance: `source_suggested_black_box_confirmed` for step 1, the default shadow at (+1, +1) with
+0.25 RGB scale, step 4, and the missing texture tint and shadow. Evidence:
+`docs/spec/fixtures/text-component/e6-objects.png` (`OBJ-a`, `OBJ-b`, `OBJ-e`, `OBJ-g`, `OBJ-h`),
+`e2-sign.png`, and `assets/minecraft/shaders/core/text.fsh` of the client jar. `source_suggested`
+for explicit `shadow_color`, its alpha scale when `A_out < 255`, and the single bold shadow. Kind:
+layout. Confidence: high for the confirmed parts, medium for the rest. Experiment: send `tellraw`
+messages with `shadow_color` `0`, `-65536`, `-2147418368`, `436142080` (alpha 25) and `452919296`
+(alpha 26). Also observe a translucent block sprite during chat fade over an opaque black
+background.
+
+---
+
+## 9. Intentional deviations
 
 None.
 
 ---
 
-## 9. Unresolved
+## 10. Unresolved
 
 - FONT-ORD-002, step 3: the client has a second way to read a font that skips a glyph with an
   advance outside 0 to 32. This document does not say which texts use it. The vanilla fonts
   are not affected.
 - FONT-PROV-009: the coverage of each pixel of a `ttf` glyph, and the glyphs when `size` or
   `oversample` is not more than 0.
-- The colour of the shadow: its value for each channel, and how the client rounds it.
+- The colour of the shadow for ordinary text glyphs: its value for each channel, and how the client
+  rounds it. FONT-OBJ-003 states it for an atlas object glyph.
 - The rules for the lines of underline and strikethrough.
 - The obfuscated style. It replaces a glyph with a random glyph of the same width, and uses a
   random number source of the client. A parity test cannot compare it.

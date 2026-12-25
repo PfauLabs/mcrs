@@ -1057,7 +1057,8 @@ gives these pieces:
   client does not draw the `fallback`, also when the text has one. A sprite that the atlas does not
   hold draws as the missing texture. An empty `fallback` does not change the glyph. The glyph of an
   atlas sprite takes the colour of the effective style as a tint (TXT-DSP-024 states the string of
-  the piece).
+  the piece). `client-font.md`, FONT-OBJ-001 to FONT-OBJ-003, states the resolution, box, advance,
+  tint, shadow and alpha cutoff of an `atlas` object glyph.
 - In the plain string: the expansion of the `fallback` when the text has one. Otherwise one piece
   with a default string (the table below).
 

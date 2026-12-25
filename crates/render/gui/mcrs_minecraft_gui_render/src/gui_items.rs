@@ -90,11 +90,17 @@ impl Plugin for GuiItemsPlugin {
             )
             .add_systems(
                 Core3d,
-                draw_gui
-                    .after(WorldPass::Forward)
-                    .after(mcrs_minecraft_render_panorama::PanoramaPass)
-                    .after(FigureViewSystems)
-                    .before(main_transparent_pass_3d)
+                (
+                    prepare_gui_pass
+                        .run_if(gui_pass_stale)
+                        .after(WorldPass::Upload)
+                        .before(draw_gui),
+                    draw_gui
+                        .after(WorldPass::Forward)
+                        .after(mcrs_minecraft_render_panorama::PanoramaPass)
+                        .after(FigureViewSystems)
+                        .before(main_transparent_pass_3d),
+                )
                     .in_set(Core3dSystems::MainPass),
             );
     }

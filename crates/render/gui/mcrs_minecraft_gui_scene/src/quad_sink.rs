@@ -1,7 +1,11 @@
+use mcrs_minecraft_font::AtlasObject;
+
 use crate::gui_quad::GuiQuad;
 
 pub trait QuadSink: Extend<GuiQuad> {
     fn push(&mut self, quad: GuiQuad);
+
+    fn push_object(&mut self, object: AtlasObject) -> usize;
 
     fn written(&self) -> usize;
 
@@ -11,6 +15,10 @@ pub trait QuadSink: Extend<GuiQuad> {
 impl QuadSink for Vec<GuiQuad> {
     fn push(&mut self, quad: GuiQuad) {
         Vec::push(self, quad);
+    }
+
+    fn push_object(&mut self, _object: AtlasObject) -> usize {
+        0
     }
 
     fn written(&self) -> usize {
@@ -24,11 +32,12 @@ impl QuadSink for Vec<GuiQuad> {
 
 pub struct QuadWriter<'a> {
     quads: &'a mut Vec<GuiQuad>,
+    objects: &'a mut Vec<AtlasObject>,
 }
 
 impl<'a> QuadWriter<'a> {
-    pub(crate) fn new(quads: &'a mut Vec<GuiQuad>) -> Self {
-        Self { quads }
+    pub(crate) fn new(quads: &'a mut Vec<GuiQuad>, objects: &'a mut Vec<AtlasObject>) -> Self {
+        Self { quads, objects }
     }
 }
 
@@ -41,6 +50,12 @@ impl Extend<GuiQuad> for QuadWriter<'_> {
 impl QuadSink for QuadWriter<'_> {
     fn push(&mut self, quad: GuiQuad) {
         Vec::push(self.quads, quad);
+    }
+
+    fn push_object(&mut self, object: AtlasObject) -> usize {
+        let index = self.objects.len();
+        self.objects.push(object);
+        index
     }
 
     fn written(&self) -> usize {

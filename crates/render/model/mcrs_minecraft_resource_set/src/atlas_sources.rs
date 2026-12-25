@@ -28,11 +28,29 @@ const MODEL_ATLASES: [(&str, &str, SpriteAtlas); 2] = [
     ),
 ];
 
+const OBJECT_ATLASES: [&str; 12] = [
+    "banner_patterns",
+    "blocks",
+    "celestials",
+    "chests",
+    "decorated_pot",
+    "gui",
+    "items",
+    "map_decorations",
+    "paintings",
+    "particles",
+    "shield_patterns",
+    "shulker_boxes",
+];
+
 #[derive(Default)]
-pub(crate) struct Atlases(Vec<Atlas>);
+pub(crate) struct Atlases {
+    model: Vec<Atlas>,
+    extra: HashMap<&'static str, Atlas>,
+}
 
 struct Atlas {
-    id: &'static str,
+    id: String,
     sprites: SpriteAtlas,
     sources: Vec<SpriteSource>,
 }
@@ -118,49 +136,75 @@ pub(crate) enum Listing<'a> {
     Unlisted,
 }
 
+fn object_atlas(location: ResourceLocation<'_>) -> Option<&'static str> {
+    if location.namespace() != DEFAULT_NAMESPACE {
+        return None;
+    }
+    OBJECT_ATLASES
+        .into_iter()
+        .find(|&name| name == location.path())
+}
+
+fn load_atlas(
+    id: String,
+    path: &str,
+    sprites: SpriteAtlas,
+    pack: &ResourceSet,
+    notices: &mut Vec<AtlasNotice>,
+) -> Atlas {
+    let files = pack.files();
+    let reserved = ResourceLocation::read(MISSING_SPRITE).ok();
+    let mut sources = Vec::new();
+    for file in files.stack(path) {
+        let pack_id = files.pack_id(file);
+        let ObjectOnly(definition) =
+            match serde_json::from_slice::<ObjectOnly<Definition>>(&file.bytes) {
+                Ok(definition) => definition,
+                Err(error) => {
+                    notices.push(AtlasNotice::IgnoredFile {
+                        atlas: id.clone(),
+                        pack: pack_id.to_owned(),
+                        reason: error.to_string(),
+                    });
+                    continue;
+                }
+            };
+        let origin = Definer {
+            atlas: &id,
+            pack: pack_id,
+        };
+        for ObjectOnly(source) in definition.sources {
+            let source = SpriteSource::load(source, pack, &origin, notices);
+            if reserved.is_some_and(|name| source.origin(pack, name).is_some()) {
+                notices.push(AtlasNotice::ReservedName {
+                    atlas: id.clone(),
+                    pack: pack_id.to_owned(),
+                });
+            }
+            sources.push(source);
+        }
+    }
+    Atlas {
+        id,
+        sprites,
+        sources,
+    }
+}
+
 impl Atlases {
     pub(crate) fn load(pack: &ResourceSet, notices: &mut Vec<AtlasNotice>) -> Self {
-        let files = pack.files();
-        let reserved = ResourceLocation::read(MISSING_SPRITE).ok();
-        let mut atlases = Vec::new();
-        for (id, path, sprites) in MODEL_ATLASES {
-            let mut sources = Vec::new();
-            for file in files.stack(path) {
-                let pack_id = files.pack_id(file);
-                let ObjectOnly(definition) =
-                    match serde_json::from_slice::<ObjectOnly<Definition>>(&file.bytes) {
-                        Ok(definition) => definition,
-                        Err(error) => {
-                            notices.push(AtlasNotice::IgnoredFile {
-                                atlas: id.to_owned(),
-                                pack: pack_id.to_owned(),
-                                reason: error.to_string(),
-                            });
-                            continue;
-                        }
-                    };
-                let origin = Definer {
-                    atlas: id,
-                    pack: pack_id,
-                };
-                for ObjectOnly(source) in definition.sources {
-                    let source = SpriteSource::load(source, pack, &origin, notices);
-                    if reserved.is_some_and(|name| source.origin(pack, name).is_some()) {
-                        notices.push(AtlasNotice::ReservedName {
-                            atlas: id.to_owned(),
-                            pack: pack_id.to_owned(),
-                        });
-                    }
-                    sources.push(source);
-                }
-            }
-            atlases.push(Atlas {
-                id,
-                sprites,
-                sources,
-            });
+        let model = MODEL_ATLASES
+            .into_iter()
+            .map(|(id, path, sprites)| load_atlas(id.to_owned(), path, sprites, pack, notices))
+            .collect();
+        Self {
+            model,
+            extra: HashMap::new(),
         }
-        Self(atlases)
+    }
+
+    pub(crate) fn is_object_atlas(location: ResourceLocation<'_>) -> bool {
+        object_atlas(location).is_some()
     }
 
     pub(crate) fn find(
@@ -170,7 +214,7 @@ impl Atlases {
         notices: &mut Vec<AtlasNotice>,
     ) -> Listing<'_> {
         let mut found = Listing::Unlisted;
-        for atlas in &mut self.0 {
+        for atlas in &mut self.model {
             match atlas.find(pack, name, notices) {
                 listed @ Listing::Listed { .. } => return listed,
                 Listing::Removed => found = Listing::Removed,
@@ -180,8 +224,39 @@ impl Atlases {
         found
     }
 
+    pub(crate) fn find_in(
+        &mut self,
+        pack: &ResourceSet,
+        atlas: ResourceLocation<'_>,
+        sprite: ResourceLocation<'_>,
+        notices: &mut Vec<AtlasNotice>,
+    ) -> Option<Listing<'_>> {
+        let name = object_atlas(atlas)?;
+        let id = format!("{DEFAULT_NAMESPACE}:{name}");
+        if let Some(index) = self.model.iter().position(|entry| entry.id == id)
+            && let Some(entry) = self.model.get_mut(index)
+        {
+            return Some(entry.find(pack, sprite, notices));
+        }
+        let sprites = if name == "items" {
+            SpriteAtlas::Item
+        } else {
+            SpriteAtlas::Block
+        };
+        let entry = self.extra.entry(name).or_insert_with(|| {
+            load_atlas(
+                id,
+                &format!("{DEFAULT_NAMESPACE}/atlases/{name}.json"),
+                sprites,
+                pack,
+                notices,
+            )
+        });
+        Some(entry.find(pack, sprite, notices))
+    }
+
     pub(crate) fn sprites(&self, pack: &ResourceSet) -> BTreeMap<String, Origin<'_>> {
-        let sources = self.0.iter().flat_map(|atlas| &atlas.sources);
+        let sources = self.model.iter().flat_map(|atlas| &atlas.sources);
         sources.flat_map(|source| source.sprites(pack)).collect()
     }
 }
@@ -209,7 +284,7 @@ impl Atlas {
                     Err(error) if !*reported => {
                         *reported = true;
                         notices.push(AtlasNotice::FilterNotEvaluated {
-                            atlas: self.id.to_owned(),
+                            atlas: self.id.clone(),
                             pack: pack.clone(),
                             error,
                         });
@@ -559,7 +634,7 @@ impl PaletteMapping {
 
 #[cfg(test)]
 pub(crate) fn permutation_count(pack: &ResourceSet) -> usize {
-    let atlases = Atlases::load(pack, &mut Vec::new()).0;
+    let atlases = Atlases::load(pack, &mut Vec::new()).model;
     let sources = atlases.iter().flat_map(|atlas| &atlas.sources);
     sources
         .map(|source| match source {
@@ -843,7 +918,7 @@ mod tests {
         ] {
             let mut notices = Vec::new();
             let atlases = Atlases::load(&stacked(&definitions), &mut notices);
-            assert_eq!(atlases.0[1].sources.len(), 2);
+            assert_eq!(atlases.model[1].sources.len(), 2);
             assert_eq!(
                 notices,
                 [AtlasNotice::BrokenPalette {

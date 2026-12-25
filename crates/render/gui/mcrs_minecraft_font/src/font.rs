@@ -6,7 +6,9 @@ use bevy_math::IVec2;
 use crate::event_index::EventIndex;
 use crate::font_definition::{BitmapPage, FontOptions, Kind, Loading, Source};
 use crate::font_error::FontError;
-use crate::font_glyph::{Glyph, GlyphStyle, ImageSource, MISSING, Slant, Weight};
+use crate::font_glyph::{
+    AtlasObject, Glyph, GlyphStyle, ImageSource, MISSING, Slant, Weight, object_advance,
+};
 use crate::font_notice::FontNotice;
 use crate::font_unihex::{CELL_BYTES, InflatedFile};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
@@ -98,14 +100,24 @@ impl Font {
             }
     }
 
+    pub(crate) fn span_advance(&self, span: &Span, ch: char) -> f32 {
+        match &span.object {
+            Some(object) if object.is_known_atlas() => object_advance(span.style.weight),
+            Some(_) => {
+                MISSING.advance
+                    + match span.style.weight {
+                        Weight::Regular => 0.0,
+                        Weight::Bold => MISSING.offset,
+                    }
+            }
+            None => self.advance(ch, span.style.weight),
+        }
+    }
+
     pub fn exact_width(&self, spans: &[Span]) -> f32 {
         spans
             .iter()
-            .flat_map(|span| {
-                span.text
-                    .chars()
-                    .map(|ch| self.advance(ch, span.style.weight))
-            })
+            .flat_map(|span| span.text.chars().map(|ch| self.span_advance(span, ch)))
             .sum()
     }
 
@@ -161,7 +173,9 @@ pub type Hover = mcrs_minecraft_text::HoverEvent<
 pub struct Span {
     pub text: String,
     pub color: u32,
+    pub shadow_color: Option<u32>,
     pub style: GlyphStyle,
+    pub object: Option<AtlasObject>,
     pub hover: Option<EventIndex>,
     pub click: Option<EventIndex>,
     pub insertion: Option<Box<str>>,
@@ -172,7 +186,9 @@ impl Span {
         Self {
             text: text.into(),
             color,
+            shadow_color: None,
             style: GlyphStyle::default(),
+            object: None,
             hover: None,
             click: None,
             insertion: None,
@@ -202,7 +218,7 @@ pub fn span_at<'s>(
     let mut x = origin.x as f32;
     for span in spans {
         for ch in span.text.chars() {
-            let right = x + font.advance(ch, span.style.weight);
+            let right = x + font.span_advance(span, ch);
             if x <= point.x as f32 && (point.x as f32) < right {
                 return Some(span);
             }

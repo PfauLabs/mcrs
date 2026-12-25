@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use core::num::NonZero;
 use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 use mcrs_minecraft_mesh_format::pass::Pass;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_pack::{RgbaImage, common_side, pack_path};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::LazyLock;
@@ -67,10 +67,55 @@ pub struct ArrayDelta {
     pub mips: Vec<Vec<u8>>,
 }
 
+#[derive(Resource, Default)]
+pub struct ObjectSprites {
+    resolved: bevy::platform::collections::HashMap<
+        ResourceLocationBuf,
+        bevy::platform::collections::HashMap<ResourceLocationBuf, u16>,
+    >,
+    pending: Vec<(ResourceLocationBuf, ResourceLocationBuf)>,
+}
+
+impl ObjectSprites {
+    pub fn resolve_or_queue(
+        &mut self,
+        atlas: ResourceLocation<'_>,
+        sprite: ResourceLocation<'_>,
+    ) -> Option<u16> {
+        if let Some(&id) = self.resolved.get(&atlas).and_then(|map| map.get(&sprite)) {
+            return Some(id);
+        }
+        if !self
+            .pending
+            .iter()
+            .any(|(a, s)| a.as_location() == atlas && s.as_location() == sprite)
+        {
+            self.pending.push((atlas.to_buf(), sprite.to_buf()));
+        }
+        None
+    }
+
+    pub fn drain_pending(&mut self, into: &mut Vec<(ResourceLocationBuf, ResourceLocationBuf)>) {
+        into.append(&mut self.pending);
+    }
+
+    pub fn insert(&mut self, atlas: ResourceLocationBuf, sprite: ResourceLocationBuf, id: u16) {
+        self.pending.retain(|(a, s)| a != &atlas || s != &sprite);
+        self.resolved.entry(atlas).or_default().insert(sprite, id);
+    }
+}
+
+#[derive(Clone, Copy)]
+enum SpritePlacement {
+    Model,
+    Object,
+}
+
 pub struct SpriteRegistry {
     arrays: Vec<SpriteArray>,
     model_sprites: HashMap<String, Result<u16, SpriteError>>,
     block_entity_sprites: HashMap<String, Result<u16, SpriteError>>,
+    object_sprites: HashMap<(ResourceLocationBuf, ResourceLocationBuf), u16>,
     table: Vec<Sprite>,
     animations: Vec<Animation>,
     atlases: Atlases,
@@ -89,6 +134,7 @@ impl Default for SpriteRegistry {
             }],
             model_sprites: HashMap::new(),
             block_entity_sprites: HashMap::new(),
+            object_sprites: HashMap::new(),
             table: vec![Sprite {
                 array: 0,
                 layer: 0,
@@ -190,10 +236,16 @@ impl SpriteRegistry {
         let listed = sprites.iter().filter_map(|(id, origin)| match origin {
             Origin::Texture(texture) => {
                 let animation = anim::read(pack, texture).ok()?;
-                Steps::of(id, image_size(pack, texture)?, animation.as_ref()).ok()
+                Steps::of(
+                    id,
+                    image_size(pack, texture)?,
+                    animation.as_ref(),
+                    SpritePlacement::Model,
+                )
+                .ok()
             }
             Origin::Permuted { texture, .. } => {
-                Steps::of(id, image_size(pack, texture)?, None).ok()
+                Steps::of(id, image_size(pack, texture)?, None, SpritePlacement::Model).ok()
             }
             Origin::Region {
                 texture,
@@ -201,7 +253,13 @@ impl SpriteRegistry {
                 divisor,
             } => {
                 let rectangle = region.rectangle(*divisor, image_size(pack, texture)?)?;
-                Steps::of(id, (rectangle.width, rectangle.height), None).ok()
+                Steps::of(
+                    id,
+                    (rectangle.width, rectangle.height),
+                    None,
+                    SpritePlacement::Model,
+                )
+                .ok()
             }
             Origin::Missing => None,
         });
@@ -210,7 +268,7 @@ impl SpriteRegistry {
             let path = pack_path(ResourceLocation::read(id).ok()?, "textures", "png");
             let (width, height) = image_size(pack, &path)?;
             let side = width.max(height);
-            Steps::of(id, (side, side), None).ok()
+            Steps::of(id, (side, side), None, SpritePlacement::Model).ok()
         });
         let mut layers = BTreeMap::new();
         for steps in listed.chain(block_entities) {
@@ -231,41 +289,7 @@ impl SpriteRegistry {
     ) -> Result<Source, SpriteError> {
         let path = pack_path(location, "textures", "png");
         match self.atlases.find(pack, location, &mut self.notices) {
-            Listing::Listed {
-                atlas,
-                origin: Origin::Texture(texture),
-            } => Source::read(pack, &texture, atlas),
-            Listing::Listed {
-                atlas,
-                origin: Origin::Permuted { texture, mapping },
-            } => {
-                let mut source = Source::image(pack, texture, atlas)?;
-                for pixel in source.data.as_chunks_mut::<4>().0 {
-                    *pixel = rgba(mapping.apply(argb(pixel)));
-                }
-                Ok(source)
-            }
-            Listing::Listed {
-                atlas,
-                origin:
-                    Origin::Region {
-                        texture,
-                        region,
-                        divisor,
-                    },
-            } => {
-                let image = Source::image(pack, texture, atlas)?;
-                Ok(region
-                    .rectangle(divisor, (image.width, image.height))
-                    .map_or_else(
-                        || Source::missing(atlas),
-                        |rectangle| image.crop(&rectangle),
-                    ))
-            }
-            Listing::Listed {
-                atlas,
-                origin: Origin::Missing,
-            } => Ok(Source::missing(atlas)),
+            Listing::Listed { atlas, origin } => listed_source(pack, atlas, origin),
             Listing::Unlisted if pack.get(&path).is_some() => {
                 Source::read(pack, &path, SpriteAtlas::Block)
             }
@@ -295,6 +319,7 @@ impl SpriteRegistry {
         id: &str,
         side: u32,
         layers: usize,
+        placement: SpritePlacement,
     ) -> Result<(usize, &mut SpriteArray), SpriteError> {
         let side = side.min(self.limits.side);
         let nearest = self
@@ -306,13 +331,22 @@ impl SpriteRegistry {
             })
             .min_by_key(|(_, array)| (array.size < side, array.size.abs_diff(side)))
             .map(|(index, array)| (index, array.size));
-        let index = match nearest {
-            Some((index, size)) if size == side => Some(index),
-            _ if self.arrays.len() < MAX_SPRITE_ARRAYS && layers <= self.limits.layers => {
+        let index = match (placement, nearest) {
+            (SpritePlacement::Object, Some((index, _))) => Some(index),
+            (SpritePlacement::Object, None)
+                if self.arrays.len() < MAX_SPRITE_ARRAYS && layers <= self.limits.layers =>
+            {
+                self.arrays.push(SpriteArray::new(side.min(256)));
+                Some(self.arrays.len() - 1)
+            }
+            (_, Some((index, size))) if size == side => Some(index),
+            (SpritePlacement::Model, _)
+                if self.arrays.len() < MAX_SPRITE_ARRAYS && layers <= self.limits.layers =>
+            {
                 self.arrays.push(SpriteArray::new(side));
                 Some(self.arrays.len() - 1)
             }
-            _ => nearest.map(|(index, _)| index),
+            (_, nearest) => nearest.map(|(index, _)| index),
         };
         index
             .and_then(|index| Some((index, self.arrays.get_mut(index)?)))
@@ -334,7 +368,7 @@ impl SpriteRegistry {
                     return Ok(MISSING_SPRITE_INDEX);
                 }
                 let source = self.source(pack, location)?;
-                self.add(id, source)
+                self.add(id, source, SpritePlacement::Model)
             });
         self.model_sprites.insert(id.to_owned(), sprite.clone());
         sprite
@@ -353,21 +387,72 @@ impl SpriteRegistry {
             .and_then(|location| {
                 let path = pack_path(location, "textures", "png");
                 let source = Source::read(pack, &path, SpriteAtlas::Block)?;
-                self.add(id, source.padded_square())
+                self.add(id, source.padded_square(), SpritePlacement::Model)
             });
         self.block_entity_sprites
             .insert(id.to_owned(), sprite.clone());
         sprite
     }
 
-    fn add(&mut self, id: &str, source: Source) -> Result<u16, SpriteError> {
+    pub fn intern_object(
+        &mut self,
+        pack: &ResourceSet,
+        atlas: ResourceLocation<'_>,
+        sprite: ResourceLocation<'_>,
+    ) -> Option<u16> {
+        if !Atlases::is_object_atlas(atlas) {
+            return None;
+        }
+        let key = (atlas.to_buf(), sprite.to_buf());
+        if let Some(&id) = self.object_sprites.get(&key) {
+            return Some(id);
+        }
+        let id = if sprite == MISSING_SPRITE {
+            MISSING_SPRITE_INDEX
+        } else {
+            match self
+                .atlases
+                .find_in(pack, atlas, sprite, &mut self.notices)?
+            {
+                Listing::Listed {
+                    atlas: kind,
+                    origin,
+                } => {
+                    let label = sprite.to_string();
+                    listed_source(pack, kind, origin)
+                        .and_then(|source| self.add(&label, source, SpritePlacement::Object))
+                        .unwrap_or_else(|error| {
+                            warn!(
+                                "object sprite {sprite} in {atlas} uses the missing texture: {error}"
+                            );
+                            MISSING_SPRITE_INDEX
+                        })
+                }
+                Listing::Removed | Listing::Unlisted => MISSING_SPRITE_INDEX,
+            }
+        };
+        self.object_sprites.insert(key, id);
+        Some(id)
+    }
+
+    fn add(
+        &mut self,
+        id: &str,
+        source: Source,
+        placement: SpritePlacement,
+    ) -> Result<u16, SpriteError> {
         if self.table.len() >= MAX_SPRITES {
             return Err(SpriteError::TooManySprites {
                 id: id.to_owned(),
                 limit: MAX_SPRITES,
             });
         }
-        let steps = Steps::of(id, (source.width, source.height), source.animation.as_ref())?;
+        let steps = Steps::of(
+            id,
+            (source.width, source.height),
+            source.animation.as_ref(),
+            placement,
+        )?;
         let (frame, side, frames) = (steps.frame, steps.side, steps.frames());
         let mut pixels = Vec::new();
         for row in frames.iter().flat_map(|&index| source.frame(frame, index)) {
@@ -375,7 +460,7 @@ impl SpriteRegistry {
         }
         let opacity = opacity_of(&pixels);
 
-        let (index, array) = self.array_with_room(id, side, frames.len())?;
+        let (index, array) = self.array_with_room(id, side, frames.len(), placement)?;
         let layer = array.layers.len() as u16;
         array
             .layers
@@ -419,6 +504,37 @@ impl SpriteRegistry {
     }
 }
 
+fn listed_source(
+    pack: &ResourceSet,
+    atlas: SpriteAtlas,
+    origin: Origin<'_>,
+) -> Result<Source, SpriteError> {
+    match origin {
+        Origin::Texture(texture) => Source::read(pack, &texture, atlas),
+        Origin::Permuted { texture, mapping } => {
+            let mut source = Source::image(pack, texture, atlas)?;
+            for pixel in source.data.as_chunks_mut::<4>().0 {
+                *pixel = rgba(mapping.apply(argb(pixel)));
+            }
+            Ok(source)
+        }
+        Origin::Region {
+            texture,
+            region,
+            divisor,
+        } => {
+            let image = Source::image(pack, texture, atlas)?;
+            Ok(region
+                .rectangle(divisor, (image.width, image.height))
+                .map_or_else(
+                    || Source::missing(atlas),
+                    |rectangle| image.crop(&rectangle),
+                ))
+        }
+        Origin::Missing => Ok(Source::missing(atlas)),
+    }
+}
+
 struct Steps {
     frame: (u32, u32),
     side: u32,
@@ -430,6 +546,7 @@ impl Steps {
         id: &str,
         image: (u32, u32),
         animation: Option<&anim::Animation>,
+        placement: SpritePlacement,
     ) -> Result<Self, SpriteError> {
         let (frame, sequence) = match animation {
             Some(animation) => {
@@ -447,11 +564,16 @@ impl Steps {
             None => (image, anim::Unrolled::default()),
         };
         let frames = sequence.frames.len().max(1);
-        let side = sprite_side(frame, frames).ok_or_else(|| SpriteError::TooLarge {
-            id: id.to_owned(),
-            frame,
-            frames,
-        })?;
+        let side = match placement {
+            SpritePlacement::Model => {
+                sprite_side(frame, frames).ok_or_else(|| SpriteError::TooLarge {
+                    id: id.to_owned(),
+                    frame,
+                    frames,
+                })?
+            }
+            SpritePlacement::Object => frame.0.max(frame.1),
+        };
         Ok(Self {
             frame,
             side,
@@ -707,14 +829,73 @@ mod tests {
         registry.arrays.extend([256, 48, 32].map(SpriteArray::new));
         let full = || vec![Opacity::Solid; SpriteLimits::default().layers];
         registry.arrays[0].layers = full();
-        assert_eq!(registry.array_with_room("a", 16, 1).unwrap().0, 3);
+        assert_eq!(
+            registry
+                .array_with_room("a", 16, 1, SpritePlacement::Model)
+                .unwrap()
+                .0,
+            3
+        );
         registry.arrays[3].layers = full();
-        assert_eq!(registry.array_with_room("b", 16, 1).unwrap().0, 2);
-        assert_eq!(registry.array_with_room("c", 512, 1).unwrap().0, 1);
+        assert_eq!(
+            registry
+                .array_with_room("b", 16, 1, SpritePlacement::Model)
+                .unwrap()
+                .0,
+            2
+        );
+        assert_eq!(
+            registry
+                .array_with_room("c", 512, 1, SpritePlacement::Model)
+                .unwrap()
+                .0,
+            1
+        );
         registry.arrays[1].layers = full();
-        assert_eq!(registry.array_with_room("d", 512, 1).unwrap().0, 2);
+        assert_eq!(
+            registry
+                .array_with_room("d", 512, 1, SpritePlacement::Model)
+                .unwrap()
+                .0,
+            2
+        );
         registry.arrays[2].layers = full();
-        assert!(registry.array_with_room("e", 16, 1).is_err());
+        assert!(
+            registry
+                .array_with_room("e", 16, 1, SpritePlacement::Model)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn object_sprites_deduplicate_pending_and_clear_on_insert() {
+        let mut objects = ObjectSprites::default();
+        let atlas = ResourceLocationBuf::read("minecraft:blocks").unwrap();
+        let sprite = ResourceLocationBuf::read("minecraft:block/stone").unwrap();
+        assert_eq!(
+            objects.resolve_or_queue(atlas.as_location(), sprite.as_location()),
+            None
+        );
+        assert_eq!(
+            objects.resolve_or_queue(atlas.as_location(), sprite.as_location()),
+            None
+        );
+        let mut drained = Vec::new();
+        objects.drain_pending(&mut drained);
+        assert_eq!(drained, [(atlas.clone(), sprite.clone())]);
+
+        assert_eq!(
+            objects.resolve_or_queue(atlas.as_location(), sprite.as_location()),
+            None
+        );
+        objects.insert(atlas.clone(), sprite.clone(), 7);
+        assert_eq!(
+            objects.resolve_or_queue(atlas.as_location(), sprite.as_location()),
+            Some(7)
+        );
+        drained.clear();
+        objects.drain_pending(&mut drained);
+        assert_eq!(drained, []);
     }
 
     #[test]
@@ -762,7 +943,73 @@ mod tests {
             a_sprite_is_interned_once();
             every_atlas_parses_and_the_item_trims_permute_into_sprites();
             the_missing_sprite_is_a_generated_checker();
+            object_sprites_resolve_across_all_twelve_atlases_and_reject_unknowns();
         }
+    }
+
+    fn object_sprites_resolve_across_all_twelve_atlases_and_reject_unknowns() {
+        let pack = ResourceSet::corpus().unwrap();
+        let mut registry = SpriteRegistry::default();
+        registry.load_atlases(pack, SpriteLimits::default());
+        assert_eq!(registry.take_notices(), []);
+        let rl = |text| ResourceLocation::read(text).unwrap();
+        let arrays_before = registry.arrays.len();
+        let cases = [
+            ("minecraft:banner_patterns", "minecraft:entity/banner/base"),
+            ("minecraft:blocks", "minecraft:block/stone"),
+            ("minecraft:celestials", "minecraft:sun"),
+            ("minecraft:chests", "minecraft:entity/chest/normal"),
+            (
+                "minecraft:decorated_pot",
+                "minecraft:entity/decorated_pot/angler_pottery_pattern",
+            ),
+            ("minecraft:gui", "minecraft:widget/button"),
+            ("minecraft:gui", "minecraft:hud/hotbar"),
+            ("minecraft:items", "minecraft:item/diamond"),
+            ("minecraft:map_decorations", "minecraft:target_x"),
+            ("minecraft:paintings", "minecraft:courbet"),
+            ("minecraft:particles", "minecraft:flame"),
+            ("minecraft:shield_patterns", "minecraft:entity/shield/base"),
+            (
+                "minecraft:shulker_boxes",
+                "minecraft:entity/shulker/shulker",
+            ),
+        ];
+        for (atlas, sprite) in cases {
+            let id = registry.intern_object(pack, rl(atlas), rl(sprite));
+            assert!(
+                matches!(id, Some(id) if id != MISSING_SPRITE_INDEX),
+                "{atlas} {sprite}: {id:?}"
+            );
+            assert_eq!(registry.intern_object(pack, rl(atlas), rl(sprite)), id);
+        }
+        assert_eq!(registry.arrays.len(), arrays_before);
+        assert!(registry.arrays.iter().all(|array| array.size <= 256));
+        assert_eq!(registry.take_notices(), []);
+        assert_eq!(
+            registry.intern_object(pack, rl("minecraft:blocks"), rl("minecraft:no/such")),
+            Some(MISSING_SPRITE_INDEX)
+        );
+        assert_eq!(
+            registry.intern_object(pack, rl("minecraft:blocks"), rl("minecraft:item/diamond")),
+            Some(MISSING_SPRITE_INDEX)
+        );
+        assert_eq!(
+            registry.intern_object(pack, rl("minecraft:blocks"), rl(MISSING_SPRITE)),
+            Some(MISSING_SPRITE_INDEX)
+        );
+        assert_eq!(
+            registry.intern_object(
+                pack,
+                rl("minecraft:no_such_atlas"),
+                rl("minecraft:block/stone"),
+            ),
+            None
+        );
+        assert_eq!(
+            registry.intern_object(pack, rl("my:blocks"), rl("minecraft:block/stone")),
+            None
+        );
     }
 
     fn the_mips_of_a_tail_of_stills_match_the_whole_chain() {

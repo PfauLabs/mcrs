@@ -37,6 +37,12 @@ pub enum GuiQuad {
         style: GlyphStyle,
         scale: f32,
     },
+    ObjectGlyph {
+        pen: Vec2,
+        index: usize,
+        color: u32,
+        scale: f32,
+    },
     Icon {
         origin: IVec2,
         index: usize,

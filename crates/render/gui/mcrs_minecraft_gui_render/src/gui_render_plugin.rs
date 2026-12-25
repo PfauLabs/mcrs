@@ -27,6 +27,7 @@ use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_item_icon::{IconLayer, IconMeshes, ItemIcon, models_over_caps};
 use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_render_panorama::PanoramaView;
+use mcrs_minecraft_resource_set::atlas::ObjectSprites;
 
 pub struct GuiRenderPlugin;
 
@@ -41,6 +42,7 @@ impl Plugin for GuiRenderPlugin {
             .init_resource::<BatchGlint>()
             .init_resource::<GuiGlint>()
             .init_resource::<GlyphCache>()
+            .init_resource::<ObjectSprites>()
             .add_plugins(ExtractResourcePlugin::<GuiImages, GuiRenderPlugin>::default())
             .add_plugins(ExtractResourcePlugin::<GuiGlint>::default())
             .add_systems(
@@ -66,6 +68,7 @@ impl Plugin for GuiRenderPlugin {
                             .or_else(gui_frame_changed())
                             .or_else(resource_exists_and_changed::<ItemModels>)
                             .or_else(resource_exists_and_changed::<IconMeshes>)
+                            .or_else(resource_exists_and_changed::<ObjectSprites>)
                             .or_else(resource_exists_and_changed::<ScreenStack>),
                     ),
                     write_gui_glint

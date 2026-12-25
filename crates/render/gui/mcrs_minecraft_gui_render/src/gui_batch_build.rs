@@ -3,7 +3,7 @@ use crate::batch_glint::BatchGlint;
 use crate::gui_batch::{GLINT_BIT, GUI_ATLAS_BIT, GuiBatch, GuiDraw, GuiDrawKind};
 use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
-use mcrs_minecraft_font::{Font, GlyphCache};
+use mcrs_minecraft_font::{AtlasObject, Font, GlyphCache};
 use mcrs_minecraft_gui_atlas::BLANK;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
@@ -17,6 +17,7 @@ use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::GuiFade;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, IconMeshes, ItemIcon, Overlays};
+use mcrs_minecraft_resource_set::atlas::ObjectSprites;
 use mcrs_minecraft_resource_set::sprite_image::rgba;
 
 fn push_polygon(vertices: &mut Vec<GuiVertex>, poly: &[ClipVertex], sprite: u32) {
@@ -49,6 +50,7 @@ pub(crate) fn build_gui_batch(
     font: Option<Res<Font>>,
     icons: ItemIcons,
     fade: Res<GuiFade>,
+    mut objects: Option<ResMut<ObjectSprites>>,
     mut cache: ResMut<GlyphCache>,
     mut batch: ResMut<GuiBatch>,
     mut glint: ResMut<BatchGlint>,
@@ -79,6 +81,9 @@ pub(crate) fn build_gui_batch(
         batch,
         clips: &mut clips,
         cache: &mut cache,
+        objects: objects
+            .as_mut()
+            .map(DetectChangesMut::bypass_change_detection),
         atlas,
         blank,
         meshes: icons.meshes(),
@@ -91,7 +96,11 @@ pub(crate) fn build_gui_batch(
             continue;
         };
         for (quad, icon) in layer.drawn() {
-            emitter.emit(quad, icon);
+            let object = match quad {
+                GuiQuad::ObjectGlyph { index, .. } => layer.object(index),
+                _ => None,
+            };
+            emitter.emit(quad, icon, object);
             let GuiQuad::Icon { origin, .. } = quad else {
                 continue;
             };
@@ -110,7 +119,7 @@ pub(crate) fn build_gui_batch(
             decorations_buffer.clear();
             decorated.draw(origin, font, &mut *decorations_buffer);
             for &decoration in &decorations_buffer {
-                emitter.emit(decoration, None);
+                emitter.emit(decoration, None, None);
             }
         }
     }
@@ -181,7 +190,8 @@ fn apply_fade(fade: GuiFade, quad: &mut GuiQuad) {
         GuiQuad::Sprite { color, .. }
         | GuiQuad::Fill { color, .. }
         | GuiQuad::Texels { color, .. }
-        | GuiQuad::Glyph { color, .. } => scale(color),
+        | GuiQuad::Glyph { color, .. }
+        | GuiQuad::ObjectGlyph { color, .. } => scale(color),
         GuiQuad::FillGradient { top, bottom, .. } => {
             scale(top);
             scale(bottom);
@@ -199,6 +209,7 @@ struct BatchEmitter<'a> {
     batch: &'a mut GuiBatch,
     clips: &'a mut Vec<IRect>,
     cache: &'a mut GlyphCache,
+    objects: Option<&'a mut ObjectSprites>,
     atlas: &'a GuiAtlasLayout,
     blank: [[f32; 2]; 4],
     meshes: Option<&'a IconMeshes>,
@@ -213,33 +224,70 @@ impl BatchEmitter<'_> {
         close_flat(&mut self.flat_start, end, &mut self.batch.draws);
     }
 
-    fn emit(&mut self, mut quad: GuiQuad, icon: Option<&SceneIcon>) {
-        apply_fade(self.fade, &mut quad);
+    fn emit_object_glyph(
+        &mut self,
+        pen: Vec2,
+        color: u32,
+        scale: f32,
+        object: Option<&AtlasObject>,
+    ) {
+        let Some(sprite_id) = object.and_then(|object| {
+            self.objects
+                .as_deref_mut()?
+                .resolve_or_queue(object.atlas.as_location(), object.sprite.as_location())
+        }) else {
+            return;
+        };
         let vertices = &mut self.batch.vertices;
+        if self.flat_start.is_none() {
+            self.flat_start = Some(vertices.len() as u32);
+        }
+        let flat = AtlasQuad::from_rect(
+            Rect::new(
+                pen.x,
+                pen.y - scale,
+                pen.x + 8.0 * scale,
+                pen.y + 7.0 * scale,
+            ),
+            [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            [color; 4],
+        );
+        push_polygon(
+            vertices,
+            flat.clip(self.clips.last().copied()).as_slice(),
+            u32::from(sprite_id),
+        );
+    }
+
+    fn push_flat(&mut self, quad: GuiQuad) {
+        push_flat_quad(
+            &mut self.batch.vertices,
+            self.atlas,
+            self.blank,
+            self.cache,
+            quad,
+            self.clips.last().copied(),
+        );
+    }
+
+    fn emit(&mut self, mut quad: GuiQuad, icon: Option<&SceneIcon>, object: Option<&AtlasObject>) {
+        apply_fade(self.fade, &mut quad);
         match quad {
             GuiQuad::Icon { origin, .. } => {
-                let end = vertices.len() as u32;
+                let end = self.batch.vertices.len() as u32;
                 close_flat(&mut self.flat_start, end, &mut self.batch.draws);
                 let (Some(entry), Some(meshes)) = (icon, self.meshes) else {
                     return;
                 };
                 self.has_glint |= entry.icon.foil();
-                push_icon(vertices, &entry.icon, meshes, origin);
-                push_item_draw(end, vertices, &mut self.batch.draws);
+                push_icon(&mut self.batch.vertices, &entry.icon, meshes, origin);
+                push_item_draw(end, &self.batch.vertices, &mut self.batch.draws);
             }
             GuiQuad::Highlight { rect, invert } => {
-                let end = vertices.len() as u32;
+                let end = self.batch.vertices.len() as u32;
                 close_flat(&mut self.flat_start, end, &mut self.batch.draws);
-                let white = GuiQuad::Fill { rect, color: WHITE };
-                push_flat_quad(
-                    vertices,
-                    self.atlas,
-                    self.blank,
-                    self.cache,
-                    white,
-                    self.clips.last().copied(),
-                );
-                let range = end..vertices.len() as u32;
+                self.push_flat(GuiQuad::Fill { rect, color: WHITE });
+                let range = end..self.batch.vertices.len() as u32;
                 if range.is_empty() {
                     return;
                 }
@@ -255,22 +303,14 @@ impl BatchEmitter<'_> {
                 });
             }
             GuiQuad::InvertedSprite { rect, region } => {
-                let end = vertices.len() as u32;
+                let end = self.batch.vertices.len() as u32;
                 close_flat(&mut self.flat_start, end, &mut self.batch.draws);
-                let sprite = GuiQuad::Sprite {
+                self.push_flat(GuiQuad::Sprite {
                     rect,
                     region,
                     color: WHITE,
-                };
-                push_flat_quad(
-                    vertices,
-                    self.atlas,
-                    self.blank,
-                    self.cache,
-                    sprite,
-                    self.clips.last().copied(),
-                );
-                let range = end..vertices.len() as u32;
+                });
+                let range = end..self.batch.vertices.len() as u32;
                 if !range.is_empty() {
                     self.batch.draws.push(GuiDraw {
                         range,
@@ -293,25 +333,21 @@ impl BatchEmitter<'_> {
                 if rect.is_empty() {
                     return;
                 }
-                let end = vertices.len() as u32;
+                let end = self.batch.vertices.len() as u32;
                 close_flat(&mut self.flat_start, end, &mut self.batch.draws);
                 self.batch.draws.push(GuiDraw {
                     range: end..end,
                     kind: GuiDrawKind::Figure { rect },
                 });
             }
+            GuiQuad::ObjectGlyph {
+                pen, color, scale, ..
+            } => self.emit_object_glyph(pen, color, scale, object),
             flat => {
                 if self.flat_start.is_none() {
-                    self.flat_start = Some(vertices.len() as u32);
+                    self.flat_start = Some(self.batch.vertices.len() as u32);
                 }
-                push_flat_quad(
-                    vertices,
-                    self.atlas,
-                    self.blank,
-                    self.cache,
-                    flat,
-                    self.clips.last().copied(),
-                );
+                self.push_flat(flat);
             }
         }
     }
@@ -409,6 +445,7 @@ pub(crate) fn push_flat_quad(
             }
         }
         GuiQuad::Icon { .. }
+        | GuiQuad::ObjectGlyph { .. }
         | GuiQuad::Highlight { .. }
         | GuiQuad::InvertedSprite { .. }
         | GuiQuad::Clip { .. }
@@ -647,5 +684,129 @@ mod tests {
             .collect();
         let [a, b, c, d] = image.corners(pen, style);
         assert_eq!(positions, [a, b, c, a, c, d]);
+    }
+
+    fn object_quad([x0, y0, x1, y1]: [f32; 4], u0: f32, color: u32, sprite: u32) -> [GuiVertex; 6] {
+        let v = |x, y, u, vv| GuiVertex {
+            pos: [x, y, 0.0],
+            uv: [u, vv],
+            color: rgba(color),
+            sprite,
+        };
+        let [a, b, c, d] = [
+            v(x0, y0, u0, 0.0),
+            v(x1, y0, 1.0, 0.0),
+            v(x1, y1, 1.0, 1.0),
+            v(x0, y1, u0, 1.0),
+        ];
+        [a, b, c, a, c, d]
+    }
+
+    #[test]
+    fn an_object_glyph_queues_without_marking_changed_then_draws_faded_and_clipped() {
+        use mcrs_minecraft_font::{Span, Weight};
+        use mcrs_minecraft_gui_primitives::{Shadow, draw_text};
+        use mcrs_minecraft_gui_scene::QuadSink;
+        use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+
+        let [blocks, stone, items, diamond] = [
+            rl!("minecraft:blocks"),
+            rl!("minecraft:block/stone"),
+            rl!("minecraft:items"),
+            rl!("minecraft:item/diamond"),
+        ]
+        .map(ResourceLocation::to_buf);
+        let obj = |atlas: &ResourceLocationBuf, sprite: &ResourceLocationBuf, color| Span {
+            object: Some(AtlasObject {
+                atlas: atlas.clone(),
+                sprite: sprite.clone(),
+            }),
+            ..Span::new("\u{fffc}", color)
+        };
+        let mut layer = GuiLayer::new(GuiBand::Hud, 0);
+        let mut sink = layer.redraw();
+        sink.push(GuiQuad::Clip {
+            rect: IRect::new(12, 0, 40, 30),
+        });
+        draw_text(
+            corpus_font(),
+            IVec2::new(10, 20),
+            &[
+                obj(&blocks, &stone, 0xFFFF_8040),
+                Span::new("A", 0xFFFF_FFFF),
+                obj(&items, &diamond, 0xFF80_FF40),
+            ],
+            Shadow::Drawn,
+            &mut sink,
+        );
+        sink.push(GuiQuad::EndClip);
+
+        let mut world = World::new();
+        world.spawn(layer);
+        insert_batch_inputs(&mut world);
+        world.insert_resource(ObjectSprites::default());
+        world.clear_trackers();
+        world.run_system_once(build_gui_batch).unwrap();
+        assert!(!world.resource_ref::<ObjectSprites>().is_changed());
+        let batch = world.resource::<GuiBatch>();
+        assert_eq!(
+            batch.draws,
+            [GuiDraw {
+                kind: GuiDrawKind::Flat,
+                range: 0..12,
+            }]
+        );
+        assert!(batch.vertices.iter().all(|v| v.sprite == GUI_ATLAS_BIT));
+
+        let mut pending = Vec::new();
+        world
+            .resource_mut::<ObjectSprites>()
+            .bypass_change_detection()
+            .drain_pending(&mut pending);
+        assert_eq!(
+            pending,
+            [
+                (blocks.clone(), stone.clone()),
+                (items.clone(), diamond.clone()),
+            ]
+        );
+
+        let mut objects = world.resource_mut::<ObjectSprites>();
+        objects.insert(blocks, stone, 42);
+        objects.insert(items, diamond, 77);
+        assert!(world.resource_ref::<ObjectSprites>().is_changed());
+
+        *world.resource_mut::<GuiFade>() = GuiFade::new(128);
+        world.run_system_once(build_gui_batch).unwrap();
+        let batch = world.resource::<GuiBatch>();
+        assert_eq!(
+            batch.draws,
+            [GuiDraw {
+                kind: GuiDrawKind::Flat,
+                range: 0..36,
+            }]
+        );
+        assert_eq!(
+            &batch.vertices[0..12],
+            [
+                object_quad([12.0, 20.0, 19.0, 28.0], 0.125, 0x803F_2010, 42),
+                object_quad([12.0, 19.0, 18.0, 27.0], 0.25, 0x80FF_8040, 42),
+            ]
+            .concat()
+        );
+        assert!(
+            batch.vertices[12..24]
+                .iter()
+                .all(|v| v.sprite == GUI_ATLAS_BIT)
+        );
+        let dx = 18.0 + corpus_font().advance('A', Weight::Regular);
+        assert_eq!(
+            &batch.vertices[24..36],
+            [
+                object_quad([dx + 1.0, 20.0, dx + 9.0, 28.0], 0.0, 0x8020_3F10, 77),
+                object_quad([dx, 19.0, dx + 8.0, 27.0], 0.0, 0x8080_FF40, 77),
+            ]
+            .concat()
+        );
     }
 }

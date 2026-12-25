@@ -1,8 +1,44 @@
 use bevy_math::{Rect, Vec2};
+use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocationBuf};
 
 const BOLD_GROWTH: f32 = 0.1;
 const ITALIC_TOP_SHIFT: f32 = 1.0;
 const ITALIC_SHEAR_SLOPE: f32 = 0.25;
+const OBJECT_ATLASES: [&str; 12] = [
+    "banner_patterns",
+    "blocks",
+    "celestials",
+    "chests",
+    "decorated_pot",
+    "gui",
+    "items",
+    "map_decorations",
+    "paintings",
+    "particles",
+    "shield_patterns",
+    "shulker_boxes",
+];
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AtlasObject {
+    pub atlas: ResourceLocationBuf,
+    pub sprite: ResourceLocationBuf,
+}
+
+impl AtlasObject {
+    #[must_use]
+    pub fn is_known_atlas(&self) -> bool {
+        self.atlas.namespace() == DEFAULT_NAMESPACE && OBJECT_ATLASES.contains(&self.atlas.path())
+    }
+}
+
+#[must_use]
+pub const fn object_advance(weight: Weight) -> f32 {
+    match weight {
+        Weight::Regular => 8.0,
+        Weight::Bold => 9.0,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Glyph {
@@ -95,6 +131,11 @@ pub(crate) const MISSING: Glyph = Glyph {
         bottom: 8.0,
     }),
 };
+
+#[must_use]
+pub const fn missing_glyph() -> Glyph {
+    MISSING
+}
 
 pub fn missing_glyph_pixels() -> Vec<u8> {
     MISSING_ROWS
