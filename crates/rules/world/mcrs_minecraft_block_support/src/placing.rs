@@ -5,7 +5,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{Axis, Direction, Rotation};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockStateId, StateTable};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
@@ -108,7 +108,7 @@ const WATER: [&str; 2] = ["false", "true"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockPlacing {
-    states: Box<[StateRow]>,
+    states: StateTable<StateRow>,
     blocks: Box<[Option<BlockRow>]>,
     placed: Box<[BlockStateId]>,
 }
@@ -116,14 +116,19 @@ pub struct BlockPlacing {
 impl BlockPlacing {
     #[must_use]
     pub fn bake(definitions: &BlockDefinitions) -> Self {
-        let states = definitions
-            .states()
-            .map(|state| StateRow {
-                block: definitions.block_index(state),
-                replace: replace_of(definitions, state),
-                water_source: water_source(definitions, state),
-            })
-            .collect();
+        let rows = definitions.states().map(|state| StateRow {
+            block: definitions.block_index(state),
+            replace: replace_of(definitions, state),
+            water_source: water_source(definitions, state),
+        });
+        let states = StateTable::from_rows(rows, |row| {
+            (
+                row.block.map(Id::number),
+                row.replace as u8,
+                row.water_source,
+            )
+        })
+        .unwrap_or_default();
         let mut placed = Vec::new();
         let blocks = definitions
             .blocks()
@@ -152,7 +157,7 @@ impl BlockPlacing {
     }
 
     fn row(&self, state: BlockStateId) -> Option<StateRow> {
-        self.states.get(usize::from(state.number())).copied()
+        self.states.get(state).copied()
     }
 
     pub(crate) fn held_block(&self, held: BlockStateId) -> Option<Id<Block>> {
