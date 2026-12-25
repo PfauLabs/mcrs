@@ -26,6 +26,8 @@ public documentation of Bedrock Edition, and from the decisions in issue 623.
 - **Vehicle**: an entity that carries passengers. A **riding stack** is an entity, its passengers,
   their passengers, and so on.
 - **Seat position**: the position of a passenger that its vehicle sets.
+- **View**: the columns of blocks that the server sends to a client, as a square around the player.
+- **Landing**: the second teleport of TP-CONFIRM-DST-001.
 
 ### 0.2 Provenance
 
@@ -189,6 +191,8 @@ the end credits (MVC-VAN-004 in `movement-checks.md`). This packet then does not
 does not set the tick. A
 `move_vehicle` packet has the effects of this rule also before the client has loaded.
 
+This rule does not apply to a landing (TP-CONFIRM-DST-002).
+
 **TP-CONFIRM-ID-003** (`source_suggested`, semantic). When the next `teleport_id` is the largest
 value of a signed 32-bit integer, the server uses 0 in its place. Thus the ids go from
 2147483646 to 0.
@@ -324,6 +328,38 @@ shapes are the shapes of the data model of Java Edition. Reason: issue 623. The 
 documentation of the Bedrock command states that it teleports the target "only if the target(s)
 would not collide with a block", and that a failed check makes the command fail. It does not state
 whether the test uses the box of the entity or one block (U9).
+
+### 3.8 A destination that the client does not have
+
+A client confirms a teleport at once, also when it does not have the column of the destination. Until
+the column comes, the client finds no block below the player, so the player falls. The rules of
+this section keep the player at the destination.
+
+**TP-CONFIRM-DST-001** (`design`, semantic). When the column of the destination is outside the view
+of the client, the server sends two teleports to the destination:
+
+1. The first teleport, as the other rules state it. The server sends it at once.
+2. The landing. It has the next `teleport_id`. The server sends it after the column of the
+   destination.
+
+The landing is a pending teleport from the time of the first teleport. Thus the server does not
+apply a move before the client has the column and confirms the landing (TP-CONFIRM-MOV-001). An
+accept of the first teleport confirms nothing (TP-CONFIRM-ACC-002). The landing has the position of the
+destination, zero velocity and a relative rotation of 0. Thus the client stops its fall and keeps
+its rotation. Reason: a server without the checks of `movement-checks.md` accepts each position
+of the fall, and the player stays in the ground or leaves the world.
+
+**TP-CONFIRM-DST-002** (`design`, semantic). A move does not cause a resend of a landing. Reason: a
+resend before the column has the same result as the first teleport.
+
+**TP-CONFIRM-DST-003** (`design`, semantic). When the server teleports a player whose landing is
+pending, a new landing at the new destination replaces it. This applies also when the new
+destination is inside the view. Reason: a column of the view can be on its way to the client.
+
+**TP-CONFIRM-DST-004** (`design`, semantic). The server does not send a landing to a client that has
+not loaded, because it does not apply its moves (MVC-VAN-004). When the 60 ticks of BRK-REQ-005
+end and the client did not send `player_loaded`, the server sends a landing at the position of
+the player. Reason: the client can still wait for its column at that time.
 
 ## 4. Edition differences
 

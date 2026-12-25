@@ -6,9 +6,12 @@ use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
+use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -18,8 +21,11 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
 };
 
-use crate::host_app::{self, PlayServer};
+use mcrs_voxel::ColumnPos;
+
+use crate::host_app::{self, PlayServer, label_of, sent_to};
 use crate::support::{row, rows_hold};
+use crate::world::world_server::{OVERWORLD, WorldServer, lockstep_tick, wait_for_generation};
 
 #[derive(Resource, Default)]
 struct Captured(Vec<OutboundPlayerPacket>);
@@ -291,4 +297,128 @@ fn a_teleport_is_confirmed_resent_and_corrected_by_the_ids_the_client_accepts() 
         row(&mut failed, name, case);
     }
     rows_hold(failed);
+}
+
+struct FallingClient {
+    server: PlayServer,
+    anchor: Entity,
+    session: PlayerSession,
+    columns: Vec<ColumnPos>,
+    position: DVec3,
+}
+
+impl FallingClient {
+    fn join(position: DVec3) -> Self {
+        let app = WorldServer::default().start();
+        let dim = label_of(&app, OVERWORLD);
+        let mut server = PlayServer { app, dim };
+        wait_for_generation(&mut server.app, dim);
+        let anchor = host_app::admit(
+            &mut server.app,
+            dim,
+            &host_app::Arrival {
+                uuid: Uuid::from_u128(1),
+                name: "Falling",
+                position,
+                view_distance: 2,
+            },
+        );
+        let session = server.session_of(anchor).unwrap();
+        Self {
+            server,
+            anchor,
+            session,
+            columns: Vec::new(),
+            position,
+        }
+    }
+
+    fn has_ground(&self) -> bool {
+        let block = self.position.floor().as_ivec3();
+        self.columns
+            .contains(&ColumnPos::new(block.x >> 4, block.z >> 4))
+    }
+
+    fn tick(&mut self) {
+        self.server
+            .app
+            .world_mut()
+            .resource_mut::<MuxerLink>()
+            .acknowledge_batch(self.session, 64.0);
+        let packets = lockstep_tick(&mut self.server.app, self.server.dim);
+        for packet in sent_to(self.session, packets) {
+            match packet {
+                PacketPayload::ChunkLoad { column, .. } => self.columns.push(column),
+                PacketPayload::ChunkUnload(gone) => self
+                    .columns
+                    .retain(|column| *column != ColumnPos::new(gone.x, gone.z)),
+                PacketPayload::PlayerPosition(teleport) => {
+                    self.position = teleport.position;
+                    self.server.queue(
+                        self.anchor,
+                        &ServerboundAcceptTeleportation {
+                            teleport_id: teleport.teleport_id,
+                            position: teleport.position.into(),
+                            look: Look::default(),
+                        },
+                    );
+                }
+                _ => {}
+            }
+        }
+        if !self.has_ground() {
+            self.position.y -= 1.0;
+        }
+        self.server.queue(
+            self.anchor,
+            &ServerboundMovePlayerPos {
+                position: self.position.into(),
+                flags: MoveFlags::new(),
+            },
+        );
+    }
+
+    fn teleport(&mut self, to: DVec3) {
+        let player = self.server.player(self.anchor);
+        self.server.world().write_message(PlayerRequest::place(
+            player,
+            Arrival::absolute(Transform::from_translation(to)),
+        ));
+        self.tick();
+    }
+
+    fn land(&mut self) -> [DVec3; 2] {
+        for _ in 0..200 {
+            self.tick();
+            if self.has_ground() {
+                break;
+            }
+        }
+        assert!(self.has_ground(), "the column never came");
+        for _ in 0..5 {
+            self.tick();
+        }
+        let player = self.server.player(self.anchor);
+        let on_the_server = self.server.world().get::<Transform>(player).unwrap();
+        [on_the_server.translation, self.position]
+    }
+}
+
+#[test]
+fn a_client_without_the_column_of_the_destination_does_not_fall_through_it() {
+    let start = DVec3::new(8.5, 100.0, 8.5);
+    let mut client = FallingClient::join(start);
+    client.land();
+    client.server.load(client.anchor);
+    client.tick();
+
+    let far = DVec3::new(3000.5, 100.0, 200.5);
+    client.teleport(far);
+    assert_eq!(client.land(), [far; 2], "TP-CONFIRM-DST-001");
+
+    let farther = far + DVec3::X * 3000.0;
+    let next_to_it = farther + DVec3::X * 20.0;
+    client.teleport(farther);
+    client.teleport(next_to_it);
+    assert_eq!(client.land(), [next_to_it; 2], "TP-CONFIRM-DST-003");
 }

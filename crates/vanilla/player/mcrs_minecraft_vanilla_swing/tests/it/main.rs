@@ -8,6 +8,7 @@ use bevy_ecs::world::World;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use bytes::Bytes;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_bus::PlayerLanding;
 use mcrs_minecraft_engine_damage::{InitialHealth, spawn_health};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -55,6 +56,7 @@ fn test_app() -> App {
     world.insert_resource(CurrentRegistries::new(test_registries().clone()));
     world.insert_resource(table);
     world.insert_resource(BirthClock(100));
+    app.add_message::<PlayerLanding>();
     app.add_plugins((
         TimePlugin,
         ItemPlugin,

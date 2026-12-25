@@ -13,7 +13,8 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
-    ClientboundChunkCacheRadius, ClientboundForgetLevelChunk, ClientboundSetChunkCacheCenter,
+    ClientboundChunkCacheRadius, ClientboundForgetLevelChunk, ClientboundPlayerPosition,
+    ClientboundSetChunkCacheCenter,
 };
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -23,7 +24,7 @@ use crate::batch_pacing::BatchPacing;
 use crate::edge_stats::EdgeStats;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
-    PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition, to,
+    PacketPayload, PacketTarget, PlayerLanding, PlayerView, SubscriptionId, ViewerPosition, to,
 };
 
 const COLUMNS_KEPT_WHILE_EMPTY: usize = 32;
@@ -37,6 +38,7 @@ const MAX_VERSION_BYTES: usize = 64 * 1024 * 1024;
 #[derive(Default)]
 pub struct ColumnViews {
     players: FxHashMap<PlayerSession, PlayerColumns>,
+    landings: FxHashMap<PlayerSession, DimLanding>,
     feeds: Feeds,
     requests: FxHashMap<Entity, Vec<ColumnRequest>>,
     sessions: Vec<PlayerSession>,
@@ -58,6 +60,11 @@ fn viewer(session: PlayerSession) -> ViewerId {
 struct DimColumn {
     dim: Entity,
     column: ColumnPos,
+}
+
+struct DimLanding {
+    dim: Entity,
+    position: ClientboundPlayerPosition,
 }
 
 #[derive(Default)]
@@ -367,6 +374,7 @@ impl ColumnViews {
 
     pub fn close_dim(&mut self, dim: Entity) {
         self.players.retain(|_, player| player.dim != dim);
+        self.landings.retain(|_, waiting| waiting.dim != dim);
         self.feeds.remove_dim(dim);
         self.requests.remove(&dim);
     }
@@ -383,6 +391,8 @@ impl ColumnViews {
             if current == Some(dim) {
                 self.close(session);
             }
+            self.landings
+                .retain(|waits, waiting| *waits != session || waiting.dim != dim);
             return;
         };
         if current.is_some_and(|current| current != dim) {
@@ -487,6 +497,7 @@ impl ColumnViews {
             changes,
             positions,
             acks,
+            landings,
         } = published;
         for view in views {
             self.apply_view(dim, view, views_out);
@@ -495,6 +506,9 @@ impl ColumnViews {
             if let Some(player) = self.players.get_mut(&session) {
                 player.position = Some(position);
             }
+        }
+        for PlayerLanding { session, position } in landings {
+            self.landings.insert(session, DimLanding { dim, position });
         }
         for version in versions {
             self.take_version(dim, version);
@@ -533,6 +547,7 @@ impl ColumnViews {
             self.pick(session, &mut nearest, &mut picked);
         }
         self.send_batches(&picked, out);
+        self.send_landings(blocked, out);
         sessions.clear();
         picked.clear();
         self.sessions = sessions;
@@ -635,6 +650,24 @@ impl ColumnViews {
             }
         }
     }
+
+    fn send_landings(
+        &mut self,
+        blocked: &FxHashSet<PlayerSession>,
+        out: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let players = &self.players;
+        let landed = self.landings.extract_if(|session, waiting| {
+            let column = ColumnPos::from(waiting.position.position);
+            !blocked.contains(session)
+                && players.get(session).is_some_and(|player| {
+                    player.dim == waiting.dim && player.state(column) == Some(ColumnState::Sent)
+                })
+        });
+        out.extend(landed.map(|(session, waiting)| {
+            to(session, PacketPayload::PlayerPosition(waiting.position))
+        }));
+    }
 }
 
 fn logged_bytes(change: &ColumnChange) -> usize {
@@ -713,6 +746,7 @@ pub struct DimColumns {
     pub changes: Vec<ColumnChange>,
     pub positions: Vec<ViewerPosition>,
     pub acks: Vec<BlockActionAck>,
+    pub landings: Vec<PlayerLanding>,
 }
 
 impl DimColumns {
@@ -723,6 +757,7 @@ impl DimColumns {
             && self.changes.is_empty()
             && self.positions.is_empty()
             && self.acks.is_empty()
+            && self.landings.is_empty()
     }
 }
 

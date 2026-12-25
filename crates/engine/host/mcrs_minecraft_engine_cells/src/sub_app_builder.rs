@@ -17,7 +17,7 @@ use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::own_players::{OwnPlayers, report_own_players};
 use mcrs_minecraft_engine_block_update::{BlockPlaced, BlockSetRequest};
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PlayerLanding};
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, DimMail, DimOpened, ForeignPlayers, JoinPrepared, ShutdownRequest,
 };
@@ -370,6 +370,7 @@ fn land_cell_sub_app(
 
 fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<OutboundPlayerPacket>();
+    sub_app.add_message::<PlayerLanding>();
     sub_app.add_message::<JoinPrepared>();
     sub_app.add_message::<InboundPlayerSpawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerDespawn>();

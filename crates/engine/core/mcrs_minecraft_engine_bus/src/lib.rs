@@ -10,6 +10,7 @@ mod column_version;
 mod disconnect_cause;
 mod outbound;
 mod player_chat;
+mod player_landing;
 mod player_view;
 mod system_message;
 
@@ -24,5 +25,6 @@ pub use outbound::{
     send_own_entity_state, to, to_target, unexpected_last_seen,
 };
 pub use player_chat::UnsignedPlayerChat;
+pub use player_landing::PlayerLanding;
 pub use player_view::{PlayerView, ViewerPosition};
 pub use system_message::{announce_to, system_message};

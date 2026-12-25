@@ -1,4 +1,8 @@
 use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::query::Has;
+use bevy_ecs::system::{Query, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
@@ -10,8 +14,11 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerLookAt, ClientboundPlayerPosition,
 };
 
+use crate::loaded_client::UnloadedClient;
 use crate::saved_transform;
-use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_bus::{GameTime, PlayerLanding};
+use mcrs_minecraft_engine_session::{PlayerSession, SentChunkView};
+use mcrs_voxel::ColumnPos;
 
 pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
 pub const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
@@ -87,6 +94,7 @@ pub struct PendingTeleport {
     #[serde(with = "saved_transform")]
     pub destination: Transform,
     pub sent_at: GameTime,
+    pub awaits_column: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,14 +119,29 @@ impl TeleportSync {
             id,
             destination,
             sent_at: now,
+            awaits_column: false,
         });
         self.synced_transform = destination;
         id
     }
 
+    pub(crate) fn sent_with_column(&mut self, destination: Transform, now: GameTime) -> i32 {
+        let id = self.sent(destination, now);
+        if let Some(pending) = &mut self.pending {
+            pending.awaits_column = true;
+        }
+        id
+    }
+
+    pub(crate) fn awaits_column(&self) -> bool {
+        self.pending.is_some_and(|pending| pending.awaits_column)
+    }
+
     pub fn resend_due(&self, now: GameTime) -> Option<Transform> {
         self.pending
-            .filter(|pending| now.0.saturating_sub(pending.sent_at.0) > RESEND_INTERVAL)
+            .filter(|pending| {
+                !pending.awaits_column && now.0.saturating_sub(pending.sent_at.0) > RESEND_INTERVAL
+            })
             .map(|pending| pending.destination)
     }
 
@@ -196,6 +219,48 @@ pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlay
             pitch: teleport.pitch,
         },
         flags: teleport.relative,
+    }
+}
+
+#[derive(SystemParam)]
+pub(crate) struct ColumnLandings<'w, 's> {
+    clients: Query<'w, 's, (&'static SentChunkView, Has<UnloadedClient>)>,
+    landings: MessageWriter<'w, PlayerLanding>,
+}
+
+impl ColumnLandings<'_, '_> {
+    pub(crate) fn misses_column(
+        &self,
+        player: Entity,
+        sync: &TeleportSync,
+        destination: Transform,
+    ) -> bool {
+        let column = ColumnPos::from(destination.translation);
+        sync.awaits_column()
+            || self.clients.get(player).is_ok_and(|(sent, is_loading)| {
+                !is_loading && sent.0.is_some_and(|view| !view.reaches(column, 0))
+            })
+    }
+
+    pub(crate) fn land_with_column(
+        &mut self,
+        session: PlayerSession,
+        sync: &mut TeleportSync,
+        destination: Transform,
+        now: GameTime,
+    ) {
+        let teleport = Teleport {
+            position: destination.translation,
+            velocity: DVec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            relative: RelativeFlags::ROTATION,
+        };
+        let teleport_id = sync.sent_with_column(destination, now);
+        self.landings.write(PlayerLanding {
+            session,
+            position: position_packet(teleport_id, &teleport),
+        });
     }
 }
 

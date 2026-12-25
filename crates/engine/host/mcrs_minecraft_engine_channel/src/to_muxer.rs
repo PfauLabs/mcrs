@@ -7,7 +7,8 @@ use mcrs_minecraft_replication::ReplicationData;
 
 use crate::command_handoff::CommandHandoff;
 use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnChange, ColumnVersion, OutboundPlayerPacket, PlayerView, ViewerPosition,
+    BlockActionAck, ColumnChange, ColumnVersion, OutboundPlayerPacket, PlayerLanding, PlayerView,
+    ViewerPosition,
 };
 use mcrs_minecraft_engine_player_flow::Departure;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
@@ -44,6 +45,7 @@ pub struct ClientOutput {
     pub column_changes: Vec<ColumnChange>,
     pub positions: Vec<ViewerPosition>,
     pub block_acks: Vec<BlockActionAck>,
+    pub landings: Vec<PlayerLanding>,
 }
 
 impl ClientOutput {
@@ -60,6 +62,7 @@ impl ClientOutput {
         self.column_changes.extend(other.column_changes);
         self.positions.extend(other.positions);
         self.block_acks.extend(other.block_acks);
+        self.landings.extend(other.landings);
     }
 }
 
