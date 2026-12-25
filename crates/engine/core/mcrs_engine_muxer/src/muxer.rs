@@ -654,10 +654,7 @@ impl<C: ReplicationCodec> Muxer<C> {
         let Some(state) = self.viewers.get_mut(&viewer) else {
             return;
         };
-        let tiles = &self.tiles;
-        let changes = state.plan(self.tile_width, position, &mut self.headers, |tile| {
-            tiles.get(&tile).map_or(0, |stream| stream.subjects.len())
-        });
+        let changes = state.plan(self.tile_width, position, &mut self.headers, &self.tiles);
         let mut lost = Vec::new();
         for change in changes {
             self.resubscribe(viewer, change, &mut lost);

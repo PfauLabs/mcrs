@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
 
@@ -30,12 +32,15 @@ impl View {
             && within(self.center.z, tile.z, self.radius.z)
     }
 
-    pub fn tiles(&self) -> impl Iterator<Item = TileKey> + use<> {
+    pub(crate) fn rows(&self) -> impl Iterator<Item = RangeInclusive<TileKey>> + use<> {
         let center = self.center;
         let radius = self.radius;
+        let depth = i32::from(radius.z);
+        let first = center.z.saturating_sub(depth);
+        let last = center.z.saturating_add(depth);
         span(center.x, radius.x).flat_map(move |x| {
             span(center.y, radius.y)
-                .flat_map(move |y| span(center.z, radius.z).map(move |z| TileKey::new(x, y, z)))
+                .map(move |y| TileKey::new(x, y, first)..=TileKey::new(x, y, last))
         })
     }
 }

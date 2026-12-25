@@ -265,13 +265,19 @@ impl Viewer {
         tile_width: NonZeroU32,
         position: Point,
         headers: &mut Vec<TileHeader>,
-        count: impl Fn(TileKey) -> usize,
+        tiles: &BTreeMap<TileKey, TileStream>,
     ) -> Vec<SubscriptionChange> {
         headers.clear();
-        headers.extend(self.view.tiles().map(|tile| TileHeader {
-            tile,
-            count: count(tile),
-        }));
+        headers.extend(
+            self.view
+                .rows()
+                .flat_map(|row| tiles.range(row))
+                .map(|(&tile, stream)| TileHeader {
+                    tile,
+                    count: stream.subjects.len(),
+                })
+                .filter(|header| header.count > 0),
+        );
         let changes = planner::plan(
             tile_width,
             position,

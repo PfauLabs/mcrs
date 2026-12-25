@@ -183,3 +183,33 @@ fn a_hidden_subject_that_crosses_tiles_costs_the_same_for_any_number_of_viewers(
         allocations_of_hidden_crossings(1)
     );
 }
+
+#[test]
+fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
+    let mut muxer = muxer(None);
+    muxer.subscribe(
+        ViewerId(1),
+        View {
+            center: TileKey::new(0, 0, 0),
+            radius: TileRadius::new(4, 0, 4),
+            subject: Some(EntityId(1)),
+        },
+    );
+    let mut walk = |ticks: std::ops::Range<u64>| {
+        for tick in ticks {
+            muxer.receive([tick as f64, 0.0, 0.0]);
+            muxer.publish(&deltas(tick, &[], || EntityEvent::Move(())));
+            muxer.take_output().for_each(drop);
+        }
+    };
+    walk(1..4);
+
+    let before = allocations();
+    walk(4..8);
+
+    assert_eq!(
+        allocations() - before,
+        0,
+        "no tile of the view has a subject"
+    );
+}
