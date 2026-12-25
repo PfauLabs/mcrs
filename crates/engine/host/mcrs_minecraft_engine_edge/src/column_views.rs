@@ -9,6 +9,7 @@ use mcrs_engine_muxer::{ChunkStream, StreamNeed, StreamVersion};
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_column_lifecycle::MAX_SPAWNS_PER_TICK;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, VIEW_MARGIN};
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -42,6 +43,8 @@ pub struct ColumnViews {
     sessions: Vec<PlayerSession>,
     nearest: Vec<ColumnPos>,
     picked: Vec<Picked>,
+    closed: SortedVec<ViewerId, Itself>,
+    left: FxHashSet<DimColumn>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -360,9 +363,22 @@ impl ColumnViews {
         let dim = player.dim;
         player.view.each_column(|column| {
             if player.state(column) != Some(ColumnState::Queued) {
-                self.leave(session, DimColumn { dim, column });
+                self.left.insert(DimColumn { dim, column });
             }
         });
+        self.closed.insert(viewer(session), OnEqual::Keep);
+    }
+
+    fn leave_closed(&mut self) {
+        if self.closed.is_empty() {
+            return;
+        }
+        let closed = mem::take(&mut self.closed);
+        let mut left = mem::take(&mut self.left);
+        for at in left.drain() {
+            self.change_stream(at, |stream| stream.leave_all(&closed));
+        }
+        self.left = left;
     }
 
     pub fn close_dim(&mut self, dim: Entity) {
@@ -491,6 +507,7 @@ impl ColumnViews {
         for view in views {
             self.apply_view(dim, view, views_out);
         }
+        self.leave_closed();
         for ViewerPosition { session, position } in positions {
             if let Some(player) = self.players.get_mut(&session) {
                 player.position = Some(position);
@@ -728,6 +745,8 @@ impl DimColumns {
 
 #[cfg(test)]
 mod tests {
+    use std::hash::BuildHasher;
+
     use super::*;
     use bevy_ecs::world::World as EcsWorld;
     use mcrs_minecraft_engine_bus::ColumnAudience;
@@ -735,6 +754,7 @@ mod tests {
         ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundLevelEvent,
     };
     use mcrs_voxel::{BlockPos, SectionPos};
+    use rustc_hash::FxBuildHasher;
 
     fn dim() -> Entity {
         EcsWorld::new().spawn_empty().id()
@@ -744,22 +764,32 @@ mod tests {
         ChunkTrackingView::with_y_bounds(SectionPos::new(x, 0, 0), 1, 1, 0, 0)
     }
 
+    fn report(
+        views: &mut ColumnViews,
+        dim: Entity,
+        reported: Vec<PlayerView>,
+    ) -> Vec<OutboundPlayerPacket> {
+        let mut out = Vec::new();
+        views.take_dim(
+            dim,
+            DimColumns {
+                views: reported,
+                ..DimColumns::default()
+            },
+            &mut out,
+            &mut Vec::new(),
+        );
+        out
+    }
+
     fn look(
         views: &mut ColumnViews,
         dim: Entity,
         session: PlayerSession,
         x: i32,
     ) -> Vec<OutboundPlayerPacket> {
-        let mut out = Vec::new();
-        views.apply_view(
-            dim,
-            PlayerView {
-                session,
-                view: Some(view_at(x)),
-            },
-            &mut out,
-        );
-        out
+        let view = Some(view_at(x));
+        report(views, dim, vec![PlayerView { session, view }])
     }
 
     fn stand(views: &mut ColumnViews, dim: Entity, session: PlayerSession, position: DVec3) {
@@ -1253,5 +1283,67 @@ mod tests {
             !views.holds(session, column),
             "the respawn drops what the client held"
         );
+    }
+
+    fn sorted_requests(views: &mut ColumnViews) -> Vec<String> {
+        let mut requests: Vec<String> = views
+            .take_requests()
+            .flat_map(|DimRequests { dim, requests }| {
+                requests
+                    .into_iter()
+                    .map(move |request| format!("{dim} {request:?}"))
+            })
+            .collect();
+        requests.sort_unstable();
+        requests
+    }
+
+    #[test]
+    fn views_that_arrive_together_act_as_views_that_arrive_one_by_one() {
+        let mut world = EcsWorld::new();
+        let dims = [world.spawn_empty().id(), world.spawn_empty().id()];
+        let roll = |tick: u64, session: u64, salt: u64| {
+            FxBuildHasher.hash_one((tick, session, salt)) >> 32
+        };
+        let mut together = ColumnViews::default();
+        let mut one_by_one = ColumnViews::default();
+        let mut dropped = 0;
+        for tick in 0..300 {
+            let dim = dims[usize::from(roll(tick, 0, 0) % 4 == 0)];
+            let everyone_leaves = tick % 40 == 39;
+            let reported: Vec<PlayerView> = (0..12)
+                .filter(|&session| everyone_leaves || roll(tick, session, 1) % 3 == 0)
+                .map(|session| PlayerView {
+                    session: PlayerSession(session),
+                    view: (!everyone_leaves && roll(tick, session, 2) % 3 != 0)
+                        .then(|| view_at((roll(tick, session, 3) % 4) as i32)),
+                })
+                .collect();
+            let batched = report(&mut together, dim, reported.clone());
+            let single: Vec<OutboundPlayerPacket> = reported
+                .into_iter()
+                .flat_map(|view| report(&mut one_by_one, dim, vec![view]))
+                .collect();
+            assert_eq!(format!("{batched:?}"), format!("{single:?}"), "tick {tick}");
+            let requests = sorted_requests(&mut together);
+            assert_eq!(requests, sorted_requests(&mut one_by_one), "tick {tick}");
+            dropped += requests.len();
+
+            for views in [&mut together, &mut one_by_one] {
+                send(views);
+                for x in -3..8 {
+                    let column = ColumnPos::new(x, 0);
+                    if views.feeds.get(DimColumn { dim, column }).is_some() {
+                        publish(views, dim, column, b"column");
+                    }
+                }
+            }
+            assert_eq!(
+                format!("{:?}", send(&mut together)),
+                format!("{:?}", send(&mut one_by_one)),
+                "tick {tick}"
+            );
+        }
+        assert!(dropped > 0, "the views drop columns");
     }
 }

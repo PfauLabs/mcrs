@@ -107,6 +107,16 @@ impl<C> ChunkStream<C> {
         self.settle()
     }
 
+    pub fn leave_all(&mut self, viewers: &SortedVec<ViewerId, Itself>) -> StreamNeed {
+        if let [viewer] = **viewers {
+            return self.leave(viewer);
+        }
+        let stays = |viewer: &ViewerId| viewers.binary_search(viewer).is_err();
+        self.waiting.retain(stays);
+        self.holders.retain(stays);
+        self.settle()
+    }
+
     pub fn hold(&mut self, viewer: ViewerId) {
         self.waiting.remove(&viewer);
         self.holders.insert(viewer, OnEqual::Keep);
