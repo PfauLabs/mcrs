@@ -29,6 +29,7 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Damage, Durability, ItemStack, Kind};
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundEntityEvent;
@@ -1787,12 +1788,13 @@ struct Worn {
 
 fn worn(mode: GameMode, block: &str, damage: i32, select_after_stop: Option<u16>) -> Worn {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins((
         VanillaBlocksPlugin::default(),
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         EnchantmentPlugin,
+        EnchantmentEffectsPlugin,
     ));
     let mut server = start(app);
     let state = default_state(&mut server, block);

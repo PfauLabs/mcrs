@@ -3,6 +3,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
@@ -39,7 +40,7 @@ const EQUIPMENT_ORDER: [u16; 5] = [
 pub(crate) fn drop_inventory(
     mut deaths: MessageReader<Died>,
     rules: Option<Res<GameRules>>,
-    effects: Res<EnchantmentEffects>,
+    effects: Option<Res<Baked<EnchantmentEffects>>>,
     players: Query<
         (
             &Slots,
@@ -78,10 +79,12 @@ pub(crate) fn drop_inventory(
             let view = stacks.view(stack);
             let held: Option<Enchantments<'_>> = view.as_ref().and_then(Holds::get);
             let vanishes = held.is_some_and(|enchantments| {
-                effects.any_has(
-                    &enchantments,
-                    EnchantmentEffectComponentType::PreventEquipmentDrop,
-                )
+                effects.as_ref().is_some_and(|effects| {
+                    effects.any_has(
+                        &enchantments,
+                        EnchantmentEffectComponentType::PreventEquipmentDrop,
+                    )
+                })
             });
             if vanishes {
                 commands.entity(stack).despawn();

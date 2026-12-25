@@ -40,6 +40,7 @@ use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -127,6 +128,7 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
         EnchantmentPlugin,
+        EnchantmentEffectsPlugin,
     ));
     app.add_dimension_plugin(EmptiesHandLatePlugin);
     let mut server = PlayServer::start_in(app, dimensions, &[], 0);

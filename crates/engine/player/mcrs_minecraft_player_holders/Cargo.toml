@@ -15,9 +15,11 @@ workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_enchantment.workspace = true
-mcrs_minecraft_enchantment_effects = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_enchantment_effects.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_loot_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_loot_table.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true

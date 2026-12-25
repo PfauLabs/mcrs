@@ -2,6 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::system::{Commands, Local, Res, ResMut};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::{EnchantmentEffects, damage_amount};
 use mcrs_minecraft_engine_block_update::BlockBroken;
@@ -24,8 +25,8 @@ pub(crate) fn wear_tools(
     mut broken: MessageReader<BlockBroken>,
     mut stacks: Stacks,
     blocks: Option<Res<Blocks>>,
-    loot: Option<Res<BakedLoot>>,
-    effects: Res<EnchantmentEffects>,
+    loot: Option<Res<Baked<BakedLoot>>>,
+    effects: Option<Res<Baked<EnchantmentEffects>>>,
     mut random: Option<ResMut<LevelRandom>>,
     mut worn: Local<Vec<Worn>>,
     mut signals: MessageWriter<PlayerSignal>,
@@ -67,12 +68,13 @@ pub(crate) fn wear_tools(
         let mut amount = tool.damage_per_block();
         let held: Option<Enchantments<'_>> = view.get();
         if held.is_some_and(|held| !held.is_empty())
-            && let (Some(loot), Some(random)) = (loot.as_deref(), random.as_deref_mut())
+            && let (Some(effects), Some(loot), Some(random)) =
+                (effects.as_deref(), loot.as_deref(), random.as_deref_mut())
             && let Some(value) = stacks.to_value(stack)
             && let Some(view) = stacks.view(stack)
             && let Some(held) = view.get()
         {
-            amount = damage_amount(&effects, &loot.named, &value, &held, amount, &mut random.0);
+            amount = damage_amount(effects, &loot.named, &value, &held, amount, &mut random.0);
         }
         if amount == 0 {
             continue;

@@ -15,8 +15,10 @@ use mcrs_minecraft_client_connection::{
     ClientNetworkSystems, ConnectionEnd, ConnectionEnded, RegistriesReceived,
     close_connection_later, finish_configuration,
 };
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_datapack::{DirectoryPacks, PackSource, read_vanilla};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
+use mcrs_minecraft_enchantment_effects::{EnchantmentEffects, bake_enchantment_effects};
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_registries::{
     BlockLoadError, WorldClockPlugin, load_block_definitions, load_item_definitions, load_items,
@@ -112,7 +114,11 @@ impl Plugin for ClientRegistriesPlugin {
                     clear_derived_tables
                         .in_set(SessionSet::Clear)
                         .run_if(session_boundary),
-                    (derive_clock_markers, build_collision_tables)
+                    (
+                        derive_clock_markers,
+                        derive_enchantment_effects,
+                        build_collision_tables,
+                    )
                         .in_set(SessionSet::Derive)
                         .run_if(resource_exists_and_changed::<CurrentRegistries>),
                 ),
@@ -344,6 +350,7 @@ fn clear_derived_tables(
     commands.remove_resource::<ItemTable>();
     commands.remove_resource::<ClockTimeMarkers>();
     commands.remove_resource::<ClientPhysicsTables>();
+    commands.remove_resource::<Baked<EnchantmentEffects>>();
     if !clocks.is_empty() {
         *clocks = WorldClocks::default();
     }
@@ -361,6 +368,11 @@ fn derive_clock_markers(registries: Res<CurrentRegistries>, mut commands: Comman
         return;
     };
     commands.insert_resource(ClockTimeMarkers::new(timelines.values()));
+}
+
+fn derive_enchantment_effects(registries: Res<CurrentRegistries>, mut commands: Commands) {
+    let (effects, _) = bake_enchantment_effects(&registries, None);
+    commands.insert_resource(Baked::new(effects));
 }
 
 #[cfg(test)]

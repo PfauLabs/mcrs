@@ -6,7 +6,6 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_loot_condition::Condition;
 use mcrs_minecraft_resource_id::Id;
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EnchantmentEffects {
     pub(crate) by_enchantment: Vec<BakedEnchantment>,

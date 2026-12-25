@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::PlayerInventoryAction;
-use crate::enchantment_effects::EnchantmentEffectsPlugin;
 use crate::player_entity_type::PlayerEntityType;
 use crate::player_entity_type::derive_player_entity_type;
 use crate::player_policy::{ArmourGates, armour_place, armour_take};
@@ -23,9 +22,6 @@ impl Plugin for PlayerHoldersPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<MenuPlugin>() {
             app.add_plugins(MenuPlugin);
-        }
-        if !app.is_plugin_added::<EnchantmentEffectsPlugin>() {
-            app.add_plugins(EnchantmentEffectsPlugin);
         }
         let place = match app.register_slot_gate(armour_place) {
             Ok(id) => Gate::Ask(id),
