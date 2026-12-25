@@ -275,24 +275,13 @@ fn hit_by(victim: EntityType, direct: EntityType, damage_type: &str) -> Enchante
 
 #[test]
 fn the_shipped_enchantments_change_a_hit_on_a_matching_victim_or_type() {
-    let unanswered = |enchantment: &str, component| UnsupportedEffect {
-        enchantment: enchantment.parse().expect("an identifier"),
-        component,
-        position: 0,
-    };
     assert_eq!(
         BAKED.unsupported,
-        [
-            unanswered(
-                "minecraft:channeling",
-                EnchantmentEffectComponentType::PostAttack
-            ),
-            unanswered("t:key_set", EnchantmentEffectComponentType::Damage),
-            unanswered(
-                "minecraft:wind_burst",
-                EnchantmentEffectComponentType::PostAttack
-            ),
-        ]
+        [UnsupportedEffect {
+            enchantment: "t:key_set".parse().expect("an identifier"),
+            component: EnchantmentEffectComponentType::Damage,
+            position: 0,
+        }]
     );
     let weapon = |enchantment, victim, direct, added| Weapon {
         enchantment,

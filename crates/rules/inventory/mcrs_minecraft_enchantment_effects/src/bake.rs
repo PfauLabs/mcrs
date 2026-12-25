@@ -89,83 +89,13 @@ pub fn bake_enchantment_effects(
             if let Some(baker) = baker.as_mut() {
                 check_requirements(baker, name, file, &mut issues);
             }
-            let mut kinds = Vec::new();
-            let mut targeted = |holder| {
-                bake_post_attack(
-                    baker.as_mut(),
-                    registries,
-                    file.effects.post_attack.as_deref(),
-                    holder,
-                    loot.map(|loot| HitFacts {
-                        named: loot.named,
-                        entities: KnownEntities::VictimAndAttackers,
-                    }),
-                    &mut kinds,
-                    |position| {
-                        unsupported.push(UnsupportedEffect {
-                            enchantment: name.clone(),
-                            component: EnchantmentEffectComponentType::PostAttack,
-                            position,
-                        });
-                    },
-                )
-            };
-            let post_attack_of_victim = targeted(EffectSide::Victim);
-            let post_attack_of_attacker = targeted(EffectSide::Attacker);
-            if !kinds.is_empty() {
-                idle.push(IdleActions {
-                    enchantment: name.clone(),
-                    kinds,
-                });
+            OneEnchantment {
+                name,
+                baker: baker.as_mut(),
+                named: loot.map(|loot| loot.named),
+                unsupported: &mut unsupported,
             }
-            BakedEnchantment {
-                post_attack_of_victim,
-                post_attack_of_attacker,
-                slots: SlotGroup::matched_slots(&file.slots).collect(),
-                components: EnchantmentEffectComponentType::ALL
-                    .iter()
-                    .copied()
-                    .filter(|&component| file.effects.contains(component))
-                    .collect(),
-                item_damage: file
-                    .effects
-                    .item_damage
-                    .iter()
-                    .flatten()
-                    .filter_map(|conditional| bake_value(baker.as_mut(), conditional))
-                    .collect(),
-                damage: bake_hit_effects(
-                    baker.as_mut(),
-                    file.effects.damage.as_deref(),
-                    loot.map(|loot| HitFacts {
-                        named: loot.named,
-                        entities: KnownEntities::VictimAndAttackers,
-                    }),
-                    |position| {
-                        unsupported.push(UnsupportedEffect {
-                            enchantment: name.clone(),
-                            component: EnchantmentEffectComponentType::Damage,
-                            position,
-                        });
-                    },
-                ),
-                damage_protection: bake_hit_effects(
-                    baker.as_mut(),
-                    file.effects.damage_protection.as_deref(),
-                    loot.map(|loot| HitFacts {
-                        named: loot.named,
-                        entities: KnownEntities::Victim,
-                    }),
-                    |position| {
-                        unsupported.push(UnsupportedEffect {
-                            enchantment: name.clone(),
-                            component: EnchantmentEffectComponentType::DamageProtection,
-                            position,
-                        });
-                    },
-                ),
-                attributes: file.effects.attributes.clone().unwrap_or_default(),
-            }
+            .bake(registries, file, &mut idle)
         })
         .collect();
     EnchantmentBake {
@@ -224,71 +154,135 @@ fn bake_value(
     )
 }
 
-fn offered<E>(
-    baked: BakedConditional<E>,
-    facts: Option<HitFacts<'_>>,
-    position: usize,
-    unsupported: &mut impl FnMut(usize),
-) -> Option<BakedConditional<E>> {
-    let offered = baked
-        .requirements
-        .as_ref()
-        .is_none_or(|requirements| facts.is_some_and(|facts| facts.offers(requirements)));
-    if !offered {
-        unsupported(position);
+struct OneEnchantment<'a, 'r> {
+    name: &'a ResourceLocationBuf,
+    baker: Option<&'a mut ConditionBaker<'r>>,
+    named: Option<&'a NamedEntries>,
+    unsupported: &'a mut Vec<UnsupportedEffect>,
+}
+
+impl OneEnchantment<'_, '_> {
+    fn bake(
+        mut self,
+        registries: &Registries,
+        file: &EnchantmentFile,
+        idle: &mut Vec<IdleActions>,
+    ) -> BakedEnchantment {
+        let mut kinds = Vec::new();
+        let targeted = file.effects.post_attack.as_deref();
+        let post_attack_of_victim =
+            self.post_attack(registries, targeted, EffectSide::Victim, &mut kinds);
+        let post_attack_of_attacker =
+            self.post_attack(registries, targeted, EffectSide::Attacker, &mut kinds);
+        if !kinds.is_empty() {
+            idle.push(IdleActions {
+                enchantment: self.name.clone(),
+                kinds,
+            });
+        }
+        BakedEnchantment {
+            post_attack_of_victim,
+            post_attack_of_attacker,
+            slots: SlotGroup::matched_slots(&file.slots).collect(),
+            components: EnchantmentEffectComponentType::ALL
+                .iter()
+                .copied()
+                .filter(|&component| file.effects.contains(component))
+                .collect(),
+            item_damage: file
+                .effects
+                .item_damage
+                .iter()
+                .flatten()
+                .filter_map(|conditional| bake_value(self.baker.as_deref_mut(), conditional))
+                .collect(),
+            damage: self.hit_effects(
+                file.effects.damage.as_deref(),
+                EnchantmentEffectComponentType::Damage,
+                KnownEntities::VictimAndAttackers,
+            ),
+            damage_protection: self.hit_effects(
+                file.effects.damage_protection.as_deref(),
+                EnchantmentEffectComponentType::DamageProtection,
+                KnownEntities::Victim,
+            ),
+            attributes: file.effects.attributes.clone().unwrap_or_default(),
+        }
     }
-    offered.then_some(baked)
-}
 
-fn bake_hit_effects(
-    mut baker: Option<&mut ConditionBaker<'_>>,
-    conditionals: Option<&[ConditionalEffect<ValueEffect>]>,
-    facts: Option<HitFacts<'_>>,
-    mut unsupported: impl FnMut(usize),
-) -> Vec<BakedConditional> {
-    conditionals
-        .into_iter()
-        .flatten()
-        .enumerate()
-        .filter_map(|(position, conditional)| {
-            let baked = bake_value(baker.as_deref_mut(), conditional)?;
-            offered(baked, facts, position, &mut unsupported)
-        })
-        .collect()
-}
+    fn offered<E>(
+        &mut self,
+        baked: BakedConditional<E>,
+        component: EnchantmentEffectComponentType,
+        entities: KnownEntities,
+        position: usize,
+    ) -> Option<BakedConditional<E>> {
+        let offered = baked.requirements.as_ref().is_none_or(|requirements| {
+            self.named
+                .is_some_and(|named| HitFacts { named, entities }.offers(requirements))
+        });
+        if !offered {
+            self.unsupported.push(UnsupportedEffect {
+                enchantment: self.name.clone(),
+                component,
+                position,
+            });
+        }
+        offered.then_some(baked)
+    }
 
-fn bake_post_attack(
-    mut baker: Option<&mut ConditionBaker<'_>>,
-    registries: &Registries,
-    targeted: Option<&[TargetedEffect]>,
-    holder: EffectSide,
-    facts: Option<HitFacts<'_>>,
-    idle: &mut Vec<EnchantmentEntityEffectType>,
-    mut unsupported: impl FnMut(usize),
-) -> Vec<BakedConditional<BakedTargeted>> {
-    targeted
-        .into_iter()
-        .flatten()
-        .enumerate()
-        .filter(|(_, targeted)| targeted.enchanted == holder)
-        .filter_map(|(position, targeted)| {
-            let baked = bake_conditional(
-                baker.as_deref_mut(),
-                targeted.requirements.as_ref(),
-                targeted.affected,
-            )?;
-            let baked = offered(baked, facts, position, &mut unsupported)?;
-            let mut actions = Vec::new();
-            bake_actions(&targeted.effect, registries, &mut actions, idle);
-            (!actions.is_empty()).then(|| BakedConditional {
-                requirements: baked.requirements,
-                effect: BakedTargeted {
-                    affected: baked.effect,
-                    actions,
-                },
+    fn hit_effects(
+        &mut self,
+        conditionals: Option<&[ConditionalEffect<ValueEffect>]>,
+        component: EnchantmentEffectComponentType,
+        entities: KnownEntities,
+    ) -> Vec<BakedConditional> {
+        conditionals
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .filter_map(|(position, conditional)| {
+                let baked = bake_value(self.baker.as_deref_mut(), conditional)?;
+                self.offered(baked, component, entities, position)
             })
-        })
-        .collect()
+            .collect()
+    }
+
+    fn post_attack(
+        &mut self,
+        registries: &Registries,
+        targeted: Option<&[TargetedEffect]>,
+        holder: EffectSide,
+        idle: &mut Vec<EnchantmentEntityEffectType>,
+    ) -> Vec<BakedConditional<BakedTargeted>> {
+        targeted
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .filter(|(_, targeted)| targeted.enchanted == holder)
+            .filter_map(|(position, targeted)| {
+                let mut actions = Vec::new();
+                bake_actions(&targeted.effect, registries, &mut actions, idle);
+                if actions.is_empty() {
+                    return None;
+                }
+                let baked = bake_conditional(
+                    self.baker.as_deref_mut(),
+                    targeted.requirements.as_ref(),
+                    BakedTargeted {
+                        affected: targeted.affected,
+                        actions,
+                    },
+                )?;
+                self.offered(
+                    baked,
+                    EnchantmentEffectComponentType::PostAttack,
+                    KnownEntities::VictimAndAttackers,
+                    position,
+                )
+            })
+            .collect()
+    }
 }
 
 fn bake_actions(

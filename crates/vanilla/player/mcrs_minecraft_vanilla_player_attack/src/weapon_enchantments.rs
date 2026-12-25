@@ -7,6 +7,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::{EnchantedHit, EnchantmentEffects, attack_damage};
+use mcrs_minecraft_engine_damage::HitOrigin;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -33,6 +34,15 @@ pub(crate) struct Swing<'a> {
     pub(crate) attacker: EntityUuid,
     pub(crate) source: DamageSource,
     pub(crate) tick: u64,
+}
+
+impl Swing<'_> {
+    pub(crate) fn origin(&self, attacker: Entity) -> HitOrigin {
+        HitOrigin::Attack {
+            attacker,
+            weapon: self.weapon,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
