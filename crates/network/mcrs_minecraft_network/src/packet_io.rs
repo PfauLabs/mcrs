@@ -316,7 +316,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let (reader, writer) = self.stream.split_stream();
         let (inbound_switch, switches) = flume::unbounded();
         if let Some(cipher) = self.inbound_cipher {
-            let _ = inbound_switch.send(InboundSwitch::Resume(Box::new(cipher)));
+            let _ = inbound_switch.try_send(InboundSwitch::Resume(Box::new(cipher)));
         }
         let (answer_sender, answer) = watch::channel(None);
         let (traffic_sender, traffic) = watch::channel(Traffic::default());
@@ -515,27 +515,8 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                 if T::capacity(&buffers) > 0 {
                     buffers = T::Buffers::default();
                 }
-                let idle = raw.is_empty() && dec.release_if_empty();
-                let start = raw.len();
-                let read = if idle {
-                    raw = BytesMut::new();
-                    read_idle(reader, &mut raw).await
-                } else {
-                    if raw.capacity() - raw.len() < MIN_READ_SIZE {
-                        raw.reserve(READ_BUF_SIZE);
-                    }
-                    reader.read_buf(&mut raw).await
-                };
-                match read {
-                    Ok(0) => return EndReason::PeerClosed,
-                    Ok(read) => {
-                        count(traffic, |traffic| {
-                            traffic.received_bytes =
-                                traffic.received_bytes.saturating_add(read as u64);
-                        });
-                        state.decrypt_from(&mut raw, start);
-                    }
-                    Err(error) => return EndReason::Io(error.kind()),
+                if let Err(reason) = read_more(reader, &mut raw, dec, &mut state, traffic).await {
+                    return reason;
                 }
                 continue;
             }
@@ -587,6 +568,37 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                 let _ = wake.try_send(());
             }
         }
+    }
+}
+
+async fn read_more<R: AsyncRead + Unpin>(
+    reader: &mut R,
+    raw: &mut BytesMut,
+    dec: &mut PacketDecoder,
+    state: &mut InboundState,
+    traffic: &watch::Sender<Traffic>,
+) -> Result<(), EndReason> {
+    let idle = raw.is_empty() && dec.release_if_empty();
+    let start = raw.len();
+    let read = if idle {
+        *raw = BytesMut::new();
+        read_idle(reader, raw).await
+    } else {
+        if raw.capacity() - raw.len() < MIN_READ_SIZE {
+            raw.reserve(READ_BUF_SIZE);
+        }
+        reader.read_buf(raw).await
+    };
+    match read {
+        Ok(0) => Err(EndReason::PeerClosed),
+        Ok(read) => {
+            count(traffic, |traffic| {
+                traffic.received_bytes = traffic.received_bytes.saturating_add(read as u64);
+            });
+            state.decrypt_from(raw, start);
+            Ok(())
+        }
+        Err(error) => Err(EndReason::Io(error.kind())),
     }
 }
 
@@ -1160,7 +1172,7 @@ impl<T: FrameTransform> RawConnection<T> {
             return;
         };
         if self.profile.switch_mode() == SwitchMode::Immediate {
-            let _ = switches.send(InboundSwitch::Now(threshold));
+            let _ = switches.try_send(InboundSwitch::Now(threshold));
         }
         self.writer(&mut FrameBuffers::default())
             .write_packet(&LoginCompression {
@@ -1193,7 +1205,7 @@ impl<T: FrameTransform> RawConnection<T> {
             warn!("inbound switch requested after login_finished; ignored");
             return;
         };
-        let _ = switches.send(switch);
+        let _ = switches.try_send(switch);
     }
 
     pub fn finish_login(&mut self, profile: GameProfile<'_>, session_id: Uuid) {
@@ -1220,7 +1232,7 @@ impl<T: FrameTransform> RawConnection<T> {
                 if let Some(threshold) = self.announced_compression {
                     self.queue.switch_compression(threshold);
                     if let Some(switches) = switches {
-                        let _ = switches.send(InboundSwitch::After {
+                        let _ = switches.try_send(InboundSwitch::After {
                             packet_id: ServerboundLoginAcknowledged::ID,
                             threshold,
                         });
@@ -1313,7 +1325,7 @@ impl<T: FrameTransform> RawConnection<T> {
         };
         let switches = self.inbound_switch.as_ref().or(self.play_switch.as_ref());
         if let Some(switches) = switches {
-            let _ = switches.send(InboundSwitch::Fact(fact));
+            let _ = switches.try_send(InboundSwitch::Fact(fact));
         }
     }
 
