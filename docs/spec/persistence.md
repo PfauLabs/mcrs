@@ -306,12 +306,14 @@ and the kind of lock; semantic for the rest. Confidence: medium.
 ## SAVE-LOCK-002: The lock of a save directory in mcrs
 
 1. The server takes the lock of SAVE-LOCK-001 when it opens a save directory, before it reads or
-   writes another file of it. It writes the content of SAVE-LOCK-001 and tries the lock with no
-   wait. When the host gives the server a lock that the host holds on that save directory, the
-   server keeps that lock and takes no second lock. Steps 4 and 5 then apply to the given lock.
-2. When another process holds the lock, the server does not start. It writes no other file of the
-   save directory. The start returns an error of its own type. A caller can tell this error from
-   another I/O error, and the error names the save directory.
+   writes another file of it. It tries the lock with no wait. When it holds the lock, it writes the
+   content of SAVE-LOCK-001. When the host gives the server a lock that the host holds on that save
+   directory, the server keeps that lock and takes no second lock. Steps 4 and 5 then apply to the
+   given lock.
+2. When another process holds the lock, the server does not start. It changes no file of the save
+   directory, and `session.lock` keeps its content and its modification time. The start returns an
+   error of its own type. A caller can tell this error from another I/O error, and the error names
+   the save directory.
 3. The lock is an exclusive lock on the whole of `session.lock`, which the game sees as locked,
    and which sees the lock of the game. The kind for each system is:
    - Linux: an open file description lock (`F_OFD_SETLK`). It conflicts with the POSIX record
@@ -349,6 +351,8 @@ hand-over of steps 1 and 10: no other process can take a new world between the c
 start. `source_suggested` for the claim that the vanilla client does the same: it takes the lock
 when it makes the folder and gives the same lock to its local server (SAVE-NEW-001, step 1). No
 tool can drive the create of the vanilla client yet, so no experiment confirms it (issue #973).
+`design` for the order of step 1: the game writes the content before it tries the lock, and a
+refused writer must not change a world that a reader holds.
 `source_suggested` for the content of step 1 and for the lock of the game that step 3 must meet.
 `design` for the kind of lock of mcrs in steps 3 and 4. On macOS, two processes show that a
 `flock` lock and a POSIX record lock conflict in both directions. In one process, a second handle
@@ -520,8 +524,9 @@ server does:
    the server renames a file.
 2. When the check and the read succeed, the server opens the world from that level, as
    SAVE-NEW-003, rows 1 and 2, state. When the world opens, the server renames `level.dat_old` to
-   `level.dat` before it writes another file. When the world does not open, `level.dat_old` keeps
-   its name.
+   `level.dat` before it writes another file. When the read or the check of the generation
+   settings fails, `level.dat_old` keeps its name. A failure after the rename does not restore the
+   name.
 3. When the read fails, the server does not start. The start returns an error that names
    `level.dat_old`. The server changes no file of the save directory.
 4. When the check fails, the server does not start. The start returns the error of
