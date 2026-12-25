@@ -83,6 +83,7 @@ mod tests {
     use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
     use bevy::input::touch::TouchPhase;
     use bevy::window::PrimaryWindow;
+    use mcrs_minecraft_client_options::BlendRadius;
     use mcrs_minecraft_client_widget::{Widget, WidgetValue};
     use mcrs_minecraft_gui_fixtures::gui_test_app::{
         caption, click, key_down, menu_app, shown_menu, tap_escape,
@@ -281,7 +282,7 @@ mod tests {
         (
             VIDEO,
             &[(58, 171)],
-            |o| o.biome_blend_radius = 0,
+            |o| o.biome_blend_radius = BlendRadius::try_from(0).unwrap(),
             video_settings_screen::BIOME_BLEND,
             "Biome Blend: OFF (Fastest)",
         ),

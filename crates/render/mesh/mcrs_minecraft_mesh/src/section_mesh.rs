@@ -1,7 +1,8 @@
-use crate::biome_tint::{BiomeTint, BlendRadius, BlockColors};
+use crate::biome_tint::{BiomeTint, BlockColors};
 use crate::connectivity::{self, Connectivity};
 use crate::quad_sink::{PendingGroup, Sink, WORDS_PER_QUAD};
 use crate::scratch::{OutputSizes, Scratch};
+use mcrs_minecraft_client_options::BlendRadius;
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_block::block::BlockInfo;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;

@@ -7,7 +7,6 @@ use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_gui_options::MenuOptionsSystems;
 use mcrs_minecraft_gui_scene::GuiConfig;
-use mcrs_minecraft_mesh::BlendRadius;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render_frame::{Brightness, ImprovedFog, ImprovedTransparency};
 
@@ -117,10 +116,10 @@ fn project_options(
             },
         });
     }
-    if let Some(mut blend) = blend
-        && let Some(radius) = BlendRadius::new(options.biome_blend_radius)
-    {
-        blend.set_if_neq(BiomeBlend { radius });
+    if let Some(mut blend) = blend {
+        blend.set_if_neq(BiomeBlend {
+            radius: options.biome_blend_radius,
+        });
     }
     if let Some(mut clouds) = clouds {
         clouds.set_if_neq(options.clouds.into());

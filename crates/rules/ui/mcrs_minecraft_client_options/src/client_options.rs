@@ -2,7 +2,7 @@ use core::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
-use crate::OptionsError;
+use crate::{BlendRadius, OptionsError};
 
 pub const FOV_RANGE: RangeInclusive<u8> = 30..=110;
 pub const VIEW_DISTANCE_RANGE: RangeInclusive<u8> = 2..=96;
@@ -13,8 +13,6 @@ pub const SIMULATION_DISTANCE_RANGE: RangeInclusive<u8> = 5..=96;
 pub const SIMULATION_DISTANCE_DEFAULT: u8 = 12;
 pub const MENU_BACKGROUND_BLUR_RANGE: RangeInclusive<u8> = 0..=10;
 pub const MENU_BACKGROUND_BLUR_DEFAULT: u8 = 5;
-pub const BIOME_BLEND_RADIUS_RANGE: RangeInclusive<u8> = 0..=7;
-pub const BIOME_BLEND_RADIUS_DEFAULT: u8 = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -42,7 +40,7 @@ pub struct ClientOptions {
     pub max_framerate: u16,
     pub improved_transparency: bool,
     pub improved_fog: bool,
-    pub biome_blend_radius: u8,
+    pub biome_blend_radius: BlendRadius,
     pub simulation_distance: u8,
     pub menu_background_blur: u8,
     pub operator_items_tab: bool,
@@ -70,7 +68,7 @@ impl Default for ClientOptions {
             max_framerate: 120,
             improved_transparency: false,
             improved_fog: true,
-            biome_blend_radius: BIOME_BLEND_RADIUS_DEFAULT,
+            biome_blend_radius: BlendRadius::default(),
             simulation_distance: SIMULATION_DISTANCE_DEFAULT,
             menu_background_blur: MENU_BACKGROUND_BLUR_DEFAULT,
             operator_items_tab: false,
@@ -113,9 +111,6 @@ impl ClientOptions {
         }
         if !MENU_BACKGROUND_BLUR_RANGE.contains(&self.menu_background_blur) {
             return Err(OptionsError::MenuBackgroundBlur(self.menu_background_blur));
-        }
-        if !BIOME_BLEND_RADIUS_RANGE.contains(&self.biome_blend_radius) {
-            return Err(OptionsError::BiomeBlendRadius(self.biome_blend_radius));
         }
         if !(0.0..=1.0).contains(&self.text_background_opacity) {
             return Err(OptionsError::TextBackgroundOpacity(

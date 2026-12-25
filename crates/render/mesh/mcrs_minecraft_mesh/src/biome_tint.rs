@@ -1,5 +1,5 @@
 use mcrs_minecraft_biome::biome_climate;
-use mcrs_minecraft_client_options::{BIOME_BLEND_RADIUS_DEFAULT, BIOME_BLEND_RADIUS_RANGE};
+use mcrs_minecraft_client_options::BlendRadius;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::tint::{Tint, WHITE, fixed_color};
 use mcrs_minecraft_volume::BiomeVolume;
@@ -10,28 +10,6 @@ const LAYER: usize = SECTION_SIZE * SECTION_SIZE;
 const HEIGHTS: usize = SECTION_SIZE + 1;
 const BIOME_LAYERS: usize = 4;
 const SAMPLES: usize = SECTION_SIZE + 2 * BlendRadius::MAX as usize + 1;
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub struct BlendRadius(u8);
-
-impl BlendRadius {
-    const MAX: u8 = *BIOME_BLEND_RADIUS_RANGE.end();
-
-    #[must_use]
-    pub const fn new(radius: u8) -> Option<Self> {
-        if radius <= Self::MAX {
-            Some(Self(radius))
-        } else {
-            None
-        }
-    }
-}
-
-impl Default for BlendRadius {
-    fn default() -> Self {
-        Self(BIOME_BLEND_RADIUS_DEFAULT)
-    }
-}
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct BiomeTint {
@@ -114,7 +92,7 @@ impl<'a, W: BiomeVolume> BlockColors<'a, W> {
         radius: BlendRadius,
         section: SectionPos,
     ) -> Self {
-        let reach = i32::from(radius.0 > 0);
+        let reach = i32::from(u8::from(radius) > 0);
         let uniform = [section.y - 1, section.y].map(|y| {
             let biome = world.uniform_biome(SectionPos::new(section.x, y, section.z))?;
             let same = (-reach..=reach).all(|dz| {
@@ -185,8 +163,8 @@ impl<'a, W: BiomeVolume> BlockColors<'a, W> {
     }
 
     fn blend(&self, tint: Tint, y: i32, out: &mut [u32; LAYER]) {
-        let radius = i32::from(self.radius.0);
-        let width = 2 * usize::from(self.radius.0) + 1;
+        let width = 2 * usize::from(u8::from(self.radius)) + 1;
+        let radius = i32::from(u8::from(self.radius));
         let base = self.section.min_block();
         let mut rows = [[0u64; SECTION_SIZE]; SAMPLES];
         for (row, z) in rows.iter_mut().zip(base.z - radius..base.z + SIDE + radius) {
@@ -410,7 +388,7 @@ mod tests {
                     water,
                 } => (
                     world,
-                    BlendRadius::new(*radius).unwrap(),
+                    BlendRadius::try_from(*radius).unwrap(),
                     *y,
                     [
                         (Tint::Grass, grass),

@@ -1,7 +1,7 @@
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{
-    BIOME_BLEND_RADIUS_RANGE, ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP,
+    BlendRadius, ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP,
     MENU_BACKGROUND_BLUR_RANGE, SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT,
     VIEW_DISTANCE_RANGE,
 };
@@ -212,9 +212,9 @@ fn quality_widgets(
 ) -> Option<[Widget; 9]> {
     let view_distance = options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT);
     let biome_blend_slider = Slider::range(
-        i32::from(*BIOME_BLEND_RADIUS_RANGE.start()),
-        i32::from(*BIOME_BLEND_RADIUS_RANGE.end()),
-        i32::from(options.biome_blend_radius),
+        0,
+        i32::from(BlendRadius::MAX),
+        i32::from(u8::from(options.biome_blend_radius)),
     )?;
     let render_distance_slider = Slider::range(
         i32::from(*VIEW_DISTANCE_RANGE.start()),
@@ -381,8 +381,8 @@ fn max_framerate_caption(language: &ClientLanguage, max_framerate: u16) -> Strin
     )
 }
 
-fn biome_blend_caption(language: &ClientLanguage, radius: u8) -> String {
-    let side = u16::from(radius) * 2 + 1;
+fn biome_blend_caption(language: &ClientLanguage, radius: BlendRadius) -> String {
+    let side = u16::from(u8::from(radius)) * 2 + 1;
     let key = format!("options.biomeBlendRadius.{side}");
     let value = language.get(&key);
     option_caption(
@@ -459,7 +459,10 @@ impl OptionScreen for VideoSettingsScreen {
                 }
             }
             (BIOME_BLEND, Some(WidgetValue::Int(radius))) => {
-                if let Ok(radius) = u8::try_from(radius) {
+                if let Some(radius) = u8::try_from(radius)
+                    .ok()
+                    .and_then(|radius| BlendRadius::try_from(radius).ok())
+                {
                     options.biome_blend_radius = radius;
                 }
             }
