@@ -1039,8 +1039,8 @@ an entity that its own player controls.
   "Subjects with a tracking range").
 - **G1, all subjects:** the server does not use the view distance of the viewer or the column of the
   subject.
-- **Visible to the client:** yes. In a world with more than 128 players, a new player can appear up to
-  10 ticks late. With limits, a viewer in a crowd does not see the far players, and a far player moves
+- **Visible to the client:** yes. When the product of the viewers and the players that are not hidden
+  is more than 128 × 128, a new player can appear up to 10 ticks late. With limits, a viewer in a crowd does not see the far players, and a far player moves
   in larger steps. A client with a view distance of less than 8 sees subjects in columns that it
   does not have (U2).
 
