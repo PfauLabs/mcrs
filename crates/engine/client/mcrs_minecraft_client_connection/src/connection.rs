@@ -87,7 +87,7 @@ const MAX_BUNDLE_PACKETS: usize = 4096;
         reason = "the allocations happen only on a bundle start, on a malformed packet or when the connection ends"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(19))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
 pub(crate) fn receive_packets(
     mut connections: Populated<(Entity, &mut ClientConnection, &ConnectionState)>,
     mut commands: Commands,

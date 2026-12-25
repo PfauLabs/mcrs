@@ -1579,6 +1579,11 @@ impl<T: FrameTransform> RawConnection<T> {
         Ok(append)
     }
 
+    #[must_use]
+    pub fn has_input(&self) -> bool {
+        self.recv.has_input()
+    }
+
     pub fn reader_end(&mut self) -> Option<EndReason> {
         self.recv.is_closed().then(|| self.end_of_reader())
     }

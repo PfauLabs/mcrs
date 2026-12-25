@@ -11957,6 +11957,7 @@ dependencies = [
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_move_validate",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",

@@ -2,10 +2,9 @@ use bevy_ecs::schedule::ScheduleLabel;
 
 use bevy_ecs::entity::{Entity, EntityIndexSet};
 use bevy_ecs::message::Messages;
-use bevy_ecs::prelude::Commands;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Local, Populated, Query, Res, ResMut};
+use bevy_ecs::system::{Local, Query, Res, ResMut};
 use bevy_ecs::world::World;
 
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
@@ -39,10 +38,7 @@ pub fn run_outbound_flush(world: &mut World) {
 }
 
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_engine_bus::DisconnectCause;
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
-use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
-use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_network::SharedFrames;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::{
@@ -54,7 +50,6 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCustomPayload;
 use mcrs_minecraft_protocol_translation::Transform;
-use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
 use std::iter::Peekable;
 use std::mem;
@@ -62,17 +57,12 @@ use std::slice;
 use tracing::{debug, warn};
 
 use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
-use crate::dim_inputs::DimInputs;
 use crate::player_chat_index::encode_body;
-use crate::session::{HostAnchorRef, SessionConnection};
+use crate::session::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
 };
-use mcrs_minecraft_engine_shared::InboundPlayerPacket;
-use mcrs_minecraft_move_validate::Verdict;
-
-const PACKETS_PER_PASS: usize = 256;
 
 const MAX_RUN_BYTES: usize = 64 * 1024;
 
@@ -435,99 +425,6 @@ where
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when a client is disconnected or a packet is rejected: the translated disconnect text, the malformed packet cause and the connection calls into the network crate that build the refusal"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(20))]
-pub fn bridge_inbound(
-    mut conns: Populated<(
-        Entity,
-        &mut ServerSideConnection,
-        &mut InboundPacketRate,
-        Option<&HostAnchorRef>,
-        &ConnectionState,
-    )>,
-    rate_limit: Option<Res<InboundRateLimit>>,
-    mut commands: Commands,
-    sessions: Query<(&Session, &SessionPlacement)>,
-    mut dim_inputs: ResMut<DimInputs>,
-    mut dispatcher: ResMut<PacketDispatcher>,
-) {
-    let rate_limit = rate_limit.as_deref().copied().unwrap_or_default();
-    for (entity, mut conn, mut rate, anchor_ref, state) in conns.iter_mut() {
-        if *state != ConnectionState::Game {
-            continue;
-        }
-        let placed = anchor_ref
-            .and_then(|&HostAnchorRef(anchor)| sessions.get(anchor).ok())
-            .map(|(&Session(session), placement)| (session, placement.place()));
-        if let Some((_, Place::Preparing(_) | Place::Joining(_))) = placed {
-            if let Some(end) = conn.raw.reader_end() {
-                conn.close(commands.entity(entity), end);
-            }
-            continue;
-        }
-
-        for _ in 0..PACKETS_PER_PASS {
-            let Some(pkt) = conn.receive(commands.entity(entity), &mut rate, rate_limit) else {
-                break;
-            };
-
-            let trigger = match dispatcher.dispatch(ConnectionState::Game, pkt.id, &pkt.payload) {
-                Ok(trigger) => trigger,
-                Err(malformed) => {
-                    conn.reject(commands.entity(entity), &malformed);
-                    break;
-                }
-            };
-            if pkt.verdict == Some(Verdict::Drop) {
-                continue;
-            }
-            if let Some(Verdict::Disconnect(refused)) = pkt.verdict {
-                match refused.translation_key() {
-                    Some(key) => {
-                        conn.kick(
-                            commands.entity(entity),
-                            DisconnectCause::IllegalMove,
-                            Text::translate(key, []),
-                        );
-                    }
-                    None => conn.reject(
-                        commands.entity(entity),
-                        &Malformed {
-                            cause: refused.to_string(),
-                            log: None,
-                        },
-                    ),
-                }
-                break;
-            }
-            if let Some(trigger) = trigger {
-                trigger.raise(commands.reborrow(), entity, pkt.payload.clone());
-                if let Some((session, Place::InDim(dim))) = placed {
-                    dim_inputs.send_serverbound(
-                        dim,
-                        InboundPlayerPacket {
-                            session,
-                            id: pkt.id,
-                            data: pkt.payload,
-                            trigger,
-                            arrival: pkt.timestamp,
-                        },
-                    );
-                }
-            }
-            if dispatcher.ends_state(ConnectionState::Game, pkt.id) {
-                break;
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -536,7 +433,7 @@ mod tests {
     use bevy_ecs::system::{IntoSystem, System};
     use bevy_ecs::world::World;
 
-    use crate::session::SessionBundle;
+    use crate::session::{HostAnchorRef, SessionBundle};
     use mcrs_minecraft_engine_bus::to_target;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
 

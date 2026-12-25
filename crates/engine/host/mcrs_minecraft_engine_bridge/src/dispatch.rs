@@ -245,7 +245,7 @@ fn dispatch_listed(
 ) {
     let DispatchBuffers { lanes, forms, gone } = buffers;
     let pool = ComputeTaskPool::try_get().map(|pool| &**pool);
-    let lane_count = pool.map_or(1, |pool| pool.thread_num().max(2));
+    let lane_count = lane_count(pool);
     lanes.resize_with(lane_count, DispatchLane::default);
 
     visit_rounds(
@@ -306,12 +306,22 @@ fn visit_rounds(
     mut settle: impl FnMut(&mut Visit<'_>),
 ) {
     let connections = players.iter_many_unique_mut(listed).flatten();
-    let mut visits = connections.map(|(entity, queue, conn)| Visit {
+    let visits = connections.map(|(entity, queue, conn)| Visit {
         entity,
         queue,
         conn,
         turn: Turn::Ready,
     });
+    in_rounds(visits, |round| {
+        turn(round);
+        round.iter_mut().flatten().for_each(&mut settle);
+    });
+}
+
+pub(crate) fn in_rounds<Visited>(
+    mut visits: impl Iterator<Item = Visited>,
+    mut turn: impl FnMut(&mut [Option<Visited>]),
+) {
     let mut slots = [const { None }; ROUND];
     loop {
         let mut filled = 0usize;
@@ -324,16 +334,19 @@ fn visit_rounds(
             return;
         }
         turn(round);
-        round.iter_mut().flatten().for_each(&mut settle);
     }
 }
 
-fn share(
+pub(crate) fn lane_count(pool: Option<&TaskPool>) -> usize {
+    pool.map_or(1, |pool| pool.thread_num().max(2))
+}
+
+pub(crate) fn share<Visited: Send, Lane: Send>(
     pool: Option<&TaskPool>,
-    round: &mut [Option<Visit<'_>>],
-    lanes: &mut [DispatchLane],
+    round: &mut [Option<Visited>],
+    lanes: &mut [Lane],
     work: usize,
-    turn: impl Fn(&mut Visit<'_>, &mut DispatchLane) + Sync,
+    turn: impl Fn(&mut Visited, &mut Lane) + Sync,
 ) {
     let used = (work / MIN_LANE_WORK).clamp(1, lanes.len().max(1));
     let turn = &turn;

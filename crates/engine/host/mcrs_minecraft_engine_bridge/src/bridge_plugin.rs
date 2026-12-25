@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_tick::messages_pending;
 use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputsPlugin;
 use crate::disconnect::DisconnectProtocolPlugin;
+use crate::inbound::bridge_inbound;
 use crate::latency::measure_latency;
 use crate::{bridge, dispatch};
 use mcrs_minecraft_protocol::{configuration, game};
@@ -55,7 +56,7 @@ impl Plugin for BridgePlugin {
             FixedPostUpdate,
             (
                 bridge::run_outbound_flush.after(signal_message_update_system),
-                bridge::bridge_inbound,
+                bridge_inbound,
             )
                 .chain(),
         );

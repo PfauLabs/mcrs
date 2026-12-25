@@ -16,6 +16,12 @@ use tracing::warn;
 
 pub type ConnectionBuffers = FrameBuffers<Transform>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadStop {
+    Flood,
+    Ended(EndReason),
+}
+
 #[derive(Component)]
 #[require(InboundPacketRate, PreGame)]
 #[component(on_remove = count_end)]
@@ -40,27 +46,41 @@ impl ServerSideConnection {
             .try_despawn();
     }
 
-    pub fn receive(
+    pub(crate) fn receive(
         &mut self,
         connection: EntityCommands,
         rate: &mut InboundPacketRate,
         limit: InboundRateLimit,
     ) -> Option<ReceivedPacket> {
+        match self.read(rate, limit) {
+            Ok(packet) => packet,
+            Err(stop) => {
+                self.stop(connection, stop);
+                None
+            }
+        }
+    }
+
+    pub fn read(
+        &mut self,
+        rate: &mut InboundPacketRate,
+        limit: InboundRateLimit,
+    ) -> Result<Option<ReceivedPacket>, ReadStop> {
         match self.raw.try_recv() {
-            Ok(Some(packet)) if rate.count(packet.timestamp, limit) => Some(packet),
-            Ok(Some(_)) => {
-                self.kick(
-                    connection,
-                    DisconnectCause::Flood,
-                    InboundRateLimit::reason(),
-                );
-                None
-            }
-            Ok(None) => None,
-            Err(end) => {
-                self.close(connection, end);
-                None
-            }
+            Ok(Some(packet)) if !rate.count(packet.timestamp, limit) => Err(ReadStop::Flood),
+            Ok(packet) => Ok(packet),
+            Err(end) => Err(ReadStop::Ended(end)),
+        }
+    }
+
+    pub fn stop(&mut self, connection: EntityCommands, stop: ReadStop) {
+        match stop {
+            ReadStop::Flood => self.kick(
+                connection,
+                DisconnectCause::Flood,
+                InboundRateLimit::reason(),
+            ),
+            ReadStop::Ended(end) => self.close(connection, end),
         }
     }
 
