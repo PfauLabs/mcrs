@@ -93,6 +93,7 @@ impl LoginModeSetting {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ServerSettings {
+    pub bind_address: Option<IpAddr>,
     pub port: Option<u16>,
     pub compute_threads: Option<NonZeroUsize>,
     pub default_game_mode: Option<GameMode>,
@@ -116,6 +117,7 @@ pub struct ServerSettings {
 impl Default for ServerSettings {
     fn default() -> Self {
         Self {
+            bind_address: None,
             port: None,
             compute_threads: None,
             default_game_mode: None,
@@ -153,6 +155,8 @@ impl ServerSettings {
             )
             .unwrap_or(defaults.forwarding_proxies);
         let settings = Self {
+            bind_address: reader
+                .read_or_stop("BIND_ADDRESS", "an IP address", |raw| raw.parse().ok()),
             port: reader.read("PORT", "a port from 1 to 65535", positive),
             compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
                 raw.parse().ok()
@@ -281,6 +285,7 @@ mod tests {
     #[test]
     fn each_setting_reads_its_spellings_and_a_bad_value_keeps_the_default() {
         let (settings, rejected) = read(&[
+            ("BIND_ADDRESS", " 127.0.0.1 "),
             ("PORT", " 25570 "),
             ("COMPUTE_THREADS", "8"),
             ("WORLD_SEED", "-1"),
@@ -309,6 +314,7 @@ mod tests {
         assert_eq!(
             settings,
             Some(ServerSettings {
+                bind_address: Some([127, 0, 0, 1].into()),
                 port: Some(25570),
                 compute_threads: NonZeroUsize::new(8),
                 default_game_mode: Some(GameMode::Survival),
@@ -493,8 +499,9 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_proxy_setting_gives_no_settings() {
+    fn an_unreadable_address_or_proxy_setting_gives_no_settings() {
         for (name, value) in [
+            ("BIND_ADDRESS", "localhost"),
             ("FORWARDING", "enabled"),
             ("FORWARDING_PROXIES", "velocity"),
             ("PROXY_UPSTREAMS", "192.0.2.1,localhost"),

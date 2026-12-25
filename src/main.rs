@@ -279,6 +279,9 @@ fn upstreams(settings: &ServerSettings) -> Vec<Upstream> {
 fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetworkPlugin, String> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
+    if let Some(ip) = settings.bind_address {
+        bind_address.set_ip(ip);
+    }
     if let Some(port) = settings.port {
         bind_address.set_port(port);
     }
