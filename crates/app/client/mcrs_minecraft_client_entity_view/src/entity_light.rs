@@ -71,7 +71,10 @@ pub(crate) fn resample_relit_entities(
         ColumnChange::Arrived(pos, _)
         | ColumnChange::Departed(pos, _)
         | ColumnChange::Relit(pos, _) => Some(*pos),
-        ColumnChange::Filled(_) | ColumnChange::Reblocked(..) | ColumnChange::Signed(_) => None,
+        ColumnChange::Rebiomed(_)
+        | ColumnChange::Filled(_)
+        | ColumnChange::Reblocked(..)
+        | ColumnChange::Signed(_) => None,
     }));
     if touched.is_empty() {
         return;

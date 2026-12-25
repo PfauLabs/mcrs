@@ -391,7 +391,8 @@ impl LightVolumeFeed {
                 }
             }
             ColumnChange::Departed(at, _) => self.depart(*at, scope),
-            ColumnChange::Relit(..)
+            ColumnChange::Rebiomed(_)
+            | ColumnChange::Relit(..)
             | ColumnChange::Filled(_)
             | ColumnChange::Reblocked(..)
             | ColumnChange::Signed(_) => {}

@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use bevy::ecs::prelude::Resource;
 use mcrs_minecraft_block_entity::SignUpdate;
+use mcrs_minecraft_chunk::section::Biomes;
+use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
 use mcrs_minecraft_engine_entity_visual::TickingArea;
 use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
@@ -93,6 +95,17 @@ impl ColumnStore {
             self.changes.push(ColumnChange::Departed(pos, old));
         }
         self.changes.push(ColumnChange::Arrived(pos, column));
+    }
+
+    pub fn set_biomes(
+        &mut self,
+        pos: ColumnPos,
+        biomes: Vec<PalettedContainer<u8, { Biomes::SIZE }>>,
+    ) {
+        if let Some(column) = self.columns.get_mut(&pos) {
+            Arc::make_mut(column).set_biomes(biomes);
+            self.changes.push(ColumnChange::Rebiomed(pos));
+        }
     }
 
     pub fn relight(&mut self, pos: ColumnPos, update: &ColumnLight) {
@@ -289,11 +302,10 @@ mod tests {
 
     use mcrs_minecraft_block_entity::SignUpdate;
     use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-    use mcrs_minecraft_chunk::section::Biomes;
-    use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
+    use mcrs_minecraft_chunk::{VoxelId, direct_bits, encode_container};
     use mcrs_minecraft_protocol::{Decode, VarInt};
     use mcrs_minecraft_protocol_clientbound::chunk::{
-        ChunkData, ChunkDataBlockEntity, ChunkSection, LightData,
+        ChunkData, ChunkDataBlockEntity, ChunkSection, ColumnBiomesData, LightData,
     };
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundLevelChunkWithLight, ClientboundLightUpdate,
@@ -504,6 +516,41 @@ mod tests {
     fn a_column_is_refused_when_the_session_has_no_biomes() {
         let held = stone_with(PalettedContainer::Homogeneous(0));
         assert!(decoded(&[held.clone(), held], 0).is_err());
+    }
+
+    #[test]
+    fn a_biome_packet_replaces_the_biomes_and_keeps_the_blocks_and_the_light() {
+        let (mut store, pos) = lit_store();
+        store.set_block(BlockPos::new(19, 5, -25), state(42));
+        drained(&mut store);
+
+        let mut data = Vec::new();
+        for biome in [5, 9] {
+            encode_container(
+                &PalettedContainer::<u8, { Biomes::SIZE }>::Homogeneous(biome),
+                direct_bits(BIOME_REGISTRY_LEN),
+                &mut data,
+            )
+            .expect("write biomes");
+        }
+        let column = ColumnBiomesData {
+            z: pos.z,
+            x: pos.x,
+            data: &data,
+        };
+        let sections = Column::decode_biomes(&column, EXTENT, BIOME_REGISTRY_LEN).expect("decode");
+        store.set_biomes(ColumnPos::new(9, 9), sections.clone());
+        assert!(drained(&mut store).is_empty(), "a column nobody holds");
+        store.set_biomes(pos, sections);
+
+        assert_eq!(biome(&store, 1, -1, -2, (0, 0, 0)), 5);
+        assert_eq!(biome(&store, 1, 0, -2, (0, 0, 0)), 9);
+        assert_eq!(block(&store, 19, 5, -25), state(42));
+        assert_eq!(light(&store, 19, 5, -25), 0x27);
+        assert_eq!(
+            drained(&mut store).iter().map(observed).collect::<Vec<_>>(),
+            vec![("rebiomed", pos, Vec::new())]
+        );
     }
 
     fn lit_store() -> (ColumnStore, ColumnPos) {

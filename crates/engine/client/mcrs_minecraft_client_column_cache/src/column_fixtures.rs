@@ -101,6 +101,7 @@ pub(crate) fn observed(change: &ColumnChange) -> (&'static str, ColumnPos, Vec<i
     match change {
         ColumnChange::Arrived(pos, _) => ("arrived", *pos, Vec::new()),
         ColumnChange::Departed(pos, _) => ("departed", *pos, Vec::new()),
+        ColumnChange::Rebiomed(pos) => ("rebiomed", *pos, Vec::new()),
         ColumnChange::Relit(pos, rows) => ("relit", *pos, rows.clone()),
         ColumnChange::Filled(at) => ("filled", ColumnPos::from(*at), Vec::new()),
         ColumnChange::Reblocked(at, _) => ("reblocked", ColumnPos::from(*at), Vec::new()),

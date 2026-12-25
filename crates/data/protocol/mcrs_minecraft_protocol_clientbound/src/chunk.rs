@@ -344,6 +344,37 @@ impl ChunkSection {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Debug, Encode, Decode)]
+pub struct ColumnBiomesData<'a> {
+    pub z: i32,
+    pub x: i32,
+    pub data: &'a [u8],
+}
+
+impl ColumnBiomesData<'_> {
+    pub fn sections(
+        &self,
+        section_count: usize,
+        biome_registry_len: usize,
+    ) -> Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>> {
+        let direct_bits = direct_bits(biome_registry_len);
+        let mut r = self.data;
+        let sections = (0..section_count)
+            .map(|index| {
+                decode_container(&mut r, direct_bits)
+                    .map_err(mcrs_minecraft_protocol::Error::from)
+                    .with_context(|| format!("biomes of chunk section {index}"))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        ensure!(
+            r.is_empty(),
+            "{} bytes left over after the biomes of {section_count} chunk sections",
+            r.len()
+        );
+        Ok(sections)
+    }
+}
+
 impl ChunkData<'_> {
     pub fn sections(
         &self,

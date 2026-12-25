@@ -6,12 +6,14 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_connection::{ClientConnection, ConnectionEnd, close_connection_later};
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_protocol::{Packet, WritePacket};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundChunksBiomes, ClientboundLevelChunkWithLight,
+};
 use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChunkBatchReceived;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
-use crate::arrivals::{Arrival, Arrivals};
+use crate::arrivals::{Arrival, Arrivals, RefusedChunk};
 use crate::block_prediction::BlockPredictions;
 use crate::client_light;
 use crate::column_change::ColumnChange;
@@ -76,6 +78,24 @@ impl LightStep<'_> {
         for server in self.server.drain(..) {
             store.relight(server.pos, &server.update);
         }
+    }
+}
+
+fn refuse(
+    commands: Commands,
+    connection: Option<Entity>,
+    packet: &'static str,
+    error: &RefusedChunk,
+) {
+    if let Some(entity) = connection {
+        close_connection_later(
+            commands,
+            entity,
+            ConnectionEnd::PacketError {
+                packet,
+                cause: error.to_string(),
+            },
+        );
     }
 }
 
@@ -161,20 +181,31 @@ pub(crate) fn settle_columns(
                 }
                 Some(Ok(None)) => {}
                 Some(Err(error)) => {
-                    if let Some((entity, _)) = &connection {
-                        close_connection_later(
-                            commands.reborrow(),
-                            *entity,
-                            ConnectionEnd::PacketError {
-                                packet: ClientboundLevelChunkWithLight::NAME,
-                                cause: error.to_string(),
-                            },
-                        );
-                    }
+                    refuse(
+                        commands.reborrow(),
+                        connection.as_ref().map(|(entity, _)| *entity),
+                        ClientboundLevelChunkWithLight::NAME,
+                        &error,
+                    );
                     arrivals.drop_pending();
                     break;
                 }
             },
+            Arrival::Biomes(Ok(columns)) => {
+                for column in columns {
+                    store.set_biomes(column.pos, column.sections);
+                }
+            }
+            Arrival::Biomes(Err(error)) => {
+                refuse(
+                    commands.reborrow(),
+                    connection.as_ref().map(|(entity, _)| *entity),
+                    ClientboundChunksBiomes::NAME,
+                    &error,
+                );
+                arrivals.drop_pending();
+                break;
+            }
         }
     }
     light.settle(store.reborrow(), Settling::FrameEnd);

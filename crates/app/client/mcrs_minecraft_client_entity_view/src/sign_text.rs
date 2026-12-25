@@ -178,6 +178,7 @@ fn sync_signs(
             | ColumnChange::Departed(pos, _)
             | ColumnChange::Relit(pos, _) => *pos,
             ColumnChange::Filled(at) => ColumnPos::from(*at),
+            ColumnChange::Rebiomed(_) => continue,
             ColumnChange::Reblocked(at, _) | ColumnChange::Signed(at) => ColumnPos::from(*at),
         };
         if holds_signs(&store, scene, at) {

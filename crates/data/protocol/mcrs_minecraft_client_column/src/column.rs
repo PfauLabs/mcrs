@@ -4,7 +4,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol_clientbound::chunk::{
-    ChunkData, ChunkDataBlockEntity, LightChunk, LightData,
+    ChunkData, ChunkDataBlockEntity, ColumnBiomesData, LightChunk, LightData,
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, RowLight, unpack_light_data};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
@@ -143,6 +143,24 @@ impl Column {
             .map_err(ColumnDecodeError::Light)?;
         column.relight(&light);
         Ok(column)
+    }
+
+    pub fn decode_biomes(
+        data: &ColumnBiomesData<'_>,
+        layout: ColumnLayout,
+        biome_count: usize,
+    ) -> Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>, ColumnDecodeError> {
+        data.sections(layout.sections().get() as usize, biome_count)
+            .map_err(ColumnDecodeError::Sections)?
+            .into_iter()
+            .map(|biomes| biome_ids(biomes, biome_count))
+            .collect()
+    }
+
+    pub fn set_biomes(&mut self, biomes: Vec<PalettedContainer<u8, { Biomes::SIZE }>>) {
+        for (section, biomes) in self.sections.iter_mut().zip(biomes) {
+            section.biomes = biomes;
+        }
     }
 
     pub fn relight(&mut self, update: &ColumnLight) -> Vec<i32> {

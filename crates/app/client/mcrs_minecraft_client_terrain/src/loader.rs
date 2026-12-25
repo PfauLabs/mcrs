@@ -116,7 +116,11 @@ impl Loader {
                 self.trace
                     .push(TraceEvent::mark(pos, ColumnStage::Received, at));
             }
-            _ => {}
+            ColumnChange::Rebiomed(_)
+            | ColumnChange::Relit(..)
+            | ColumnChange::Filled(_)
+            | ColumnChange::Reblocked(..)
+            | ColumnChange::Signed(_) => {}
         }
     }
 
@@ -280,6 +284,23 @@ impl Loader {
                     if self.sections.resident(at).is_none() && self.meshable(at, store) {
                         self.enqueue(at, focus);
                     }
+                }
+            }
+        }
+    }
+
+    fn stale_columns_around(&mut self, pos: ColumnPos, store: &ColumnStore) {
+        let Some(extent) = store.extent() else {
+            return;
+        };
+        for column in pos.square(1) {
+            if !self.surrounded(column, store) {
+                continue;
+            }
+            for step in 0..extent.sections().get() {
+                let at = [column.x, extent.min_section_y() + step as i32, column.z];
+                if self.sections.resident(at).is_some() || self.sections.is_meshing(at) {
+                    self.stale.insert(at);
                 }
             }
         }
@@ -482,6 +503,7 @@ impl Loader {
                         self.enqueue_around(pos, extent, store, focus);
                     }
                 }
+                &ColumnChange::Rebiomed(pos) => self.stale_columns_around(pos, store),
                 ColumnChange::Filled(_) => self.sections_total += 1,
                 ColumnChange::Signed(_) => {}
                 &ColumnChange::Reblocked(at, state) => {

@@ -10,14 +10,17 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::SignUpdate;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_chunk::section::Biomes;
+use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::{Decode, Error};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockEntityData, ClientboundBlockUpdate,
-    ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundForgetLevelChunk,
-    ClientboundLevelChunkWithLight, ClientboundLightUpdate, ClientboundSectionBlocksUpdate,
+    ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundChunksBiomes,
+    ClientboundForgetLevelChunk, ClientboundLevelChunkWithLight, ClientboundLightUpdate,
+    ClientboundSectionBlocksUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, unpack_light_data};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
@@ -71,6 +74,7 @@ pub(crate) enum Arrival {
     Enter(Dimension),
     Column(Task<Result<Option<(ColumnPos, Column)>, RefusedChunk>>),
     Light(ColumnPos, ColumnLight),
+    Biomes(Result<Vec<ColumnBiomes>, RefusedChunk>),
     Blocks(Vec<BlockChange>),
     Sign(BlockPos, SignUpdate),
     Acknowledge(i32),
@@ -79,6 +83,11 @@ pub(crate) enum Arrival {
         size: u32,
         elapsed: Option<Duration>,
     },
+}
+
+pub(crate) struct ColumnBiomes {
+    pub(crate) pos: ColumnPos,
+    pub(crate) sections: Vec<PalettedContainer<u8, { Biomes::SIZE }>>,
 }
 
 pub(crate) struct BlockChange {
@@ -144,6 +153,12 @@ impl Arrivals {
     }
 }
 
+fn biome_count_of(registries: Option<&CurrentRegistries>) -> Option<usize> {
+    registries?
+        .registry::<BiomeFile>()
+        .map(mcrs_minecraft_registries::Registry::len)
+}
+
 fn dimension_type_of<'a>(
     registries: &'a Registries,
     current: &CurrentDimension,
@@ -206,10 +221,7 @@ pub(crate) fn on_level_chunk(
     mut arrivals: ResMut<Arrivals>,
 ) {
     let extent = current_extent(registries.as_deref(), &current);
-    let biome_count = registries
-        .as_deref()
-        .and_then(|registries| registries.registry::<BiomeFile>())
-        .map(mcrs_minecraft_registries::Registry::len);
+    let biome_count = biome_count_of(registries.as_deref());
     let data = event.data().clone();
     let block_state_count = blocks.state_count();
     let task = AsyncComputeTaskPool::get().spawn(async move {
@@ -241,6 +253,46 @@ pub(crate) fn on_level_chunk(
         Ok(Some((packet.pos, column)))
     });
     arrivals.push(Arrival::Column(task));
+}
+
+fn decode_biomes(
+    mut bytes: &[u8],
+    extent: ColumnLayout,
+    biome_count: usize,
+) -> Result<Vec<ColumnBiomes>, RefusedChunk> {
+    let packet = ClientboundChunksBiomes::decode(&mut bytes).map_err(RefusedChunk::Packet)?;
+    if !bytes.is_empty() {
+        return Err(RefusedChunk::TrailingBytes(bytes.len()));
+    }
+    packet
+        .columns
+        .iter()
+        .map(|column| {
+            let pos = ColumnPos::new(column.x, column.z);
+            let sections = Column::decode_biomes(column, extent, biome_count)
+                .map_err(|error| RefusedChunk::Column { pos, error })?;
+            Ok(ColumnBiomes { pos, sections })
+        })
+        .collect()
+}
+
+pub(crate) fn on_chunks_biomes(
+    event: On<Received<ClientboundChunksBiomes<'static>>>,
+    registries: Option<Res<CurrentRegistries>>,
+    current: Query<&CurrentDimension>,
+    mut arrivals: ResMut<Arrivals>,
+) {
+    let (Some(extent), Some(biome_count)) = (
+        current_extent(registries.as_deref(), &current),
+        biome_count_of(registries.as_deref()),
+    ) else {
+        return;
+    };
+    arrivals.push(Arrival::Biomes(decode_biomes(
+        event.data(),
+        extent,
+        biome_count,
+    )));
 }
 
 pub(crate) fn on_light_update(

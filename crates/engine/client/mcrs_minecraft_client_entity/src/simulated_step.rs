@@ -26,7 +26,11 @@ pub(crate) fn stir_changed_blocks(
                 f64::from(corner.z),
             )))
         }
-        _ => None,
+        ColumnChange::Departed(..)
+        | ColumnChange::Rebiomed(_)
+        | ColumnChange::Relit(..)
+        | ColumnChange::Filled(_)
+        | ColumnChange::Signed(_) => None,
     });
     stirred.replace(tiles);
 }
