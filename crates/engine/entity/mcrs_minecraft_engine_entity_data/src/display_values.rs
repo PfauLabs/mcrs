@@ -4,7 +4,7 @@ use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_text::RgbColor;
-use mcrs_minecraft_wire::BlockStateNumber;
+use mcrs_voxel::BlockStateId;
 
 use crate::entry_value::{EntryValue, byte, entry_value, var_int};
 
@@ -21,10 +21,14 @@ entry_value!(ShadowStrength(f32) = 1.0 => MetaDataValue::Float);
 entry_value!(CullingWidth(f32) = 0.0 => MetaDataValue::Float);
 entry_value!(CullingHeight(f32) = 0.0 => MetaDataValue::Float);
 entry_value!(OutlineColor(Option<RgbColor>) = None => outline);
-entry_value!(ShownBlock(BlockStateNumber) = BlockStateNumber(0) => MetaDataValue::BlockState);
+entry_value!(ShownBlock(BlockStateId) = BlockStateId::AIR => block_state);
 
 fn quaternion(rotation: Quat) -> MetaDataValue<'static> {
     MetaDataValue::Quaternion(Vec4::from(rotation))
+}
+
+fn block_state(state: BlockStateId) -> MetaDataValue<'static> {
+    MetaDataValue::BlockState(state.into())
 }
 
 fn outline(color: Option<RgbColor>) -> MetaDataValue<'static> {

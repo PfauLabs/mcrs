@@ -13,7 +13,6 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::PendingFall;
-use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -60,7 +59,7 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
     assert_eq!(
         *look,
         SpawnLook::FallingBlock {
-            state: BlockStateNumber(sand.number()),
+            state: sand,
             start: START,
         }
     );

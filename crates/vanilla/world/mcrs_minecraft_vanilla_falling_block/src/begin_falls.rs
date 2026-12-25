@@ -15,7 +15,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_replication::SpawnLook;
-use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_voxel::BlockPos;
 
 use crate::Falling;
@@ -45,7 +44,7 @@ pub(crate) fn begin_falls(
             Falling(falling_block),
             Appearance {
                 look: SpawnLook::FallingBlock {
-                    state: BlockStateNumber(falling_block.carried.number()),
+                    state: falling_block.carried,
                     start: pos,
                 },
             },

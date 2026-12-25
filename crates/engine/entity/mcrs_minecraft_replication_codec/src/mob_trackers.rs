@@ -61,7 +61,7 @@ impl MobTrackers {
             SpawnLook::FallingBlock { state, start } => (
                 MobLooks::default(),
                 Entries::FallingBlock(*start),
-                VarInt(i32::from(state.0)),
+                VarInt(i32::from(state.number())),
             ),
             SpawnLook::Custom { data } => (
                 MobLooks::default(),
@@ -265,8 +265,7 @@ mod tests {
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
     use mcrs_minecraft_resource::ResourceLocation;
-    use mcrs_minecraft_wire::BlockStateNumber;
-    use mcrs_voxel::BlockPos;
+    use mcrs_voxel::{BlockPos, BlockStateId};
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
@@ -395,7 +394,7 @@ mod tests {
         let start = BlockPos::new(0, -59, 0);
         let spawn = MobSpawn {
             look: SpawnLook::FallingBlock {
-                state: BlockStateNumber(118),
+                state: BlockStateId::checked(118, 119).unwrap(),
                 start,
             },
             ..mob_spawn(EntityType::FallingBlock, state)

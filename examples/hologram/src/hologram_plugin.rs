@@ -40,7 +40,6 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
-use mcrs_minecraft_wire::BlockStateNumber;
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
@@ -144,7 +143,7 @@ fn spawn_holograms(
         BlockDisplay,
         still_body(uuid(), place(-1.5, 1.0, 5.0), OrientationState::default()),
         Age::default(),
-        ShownBlock(BlockStateNumber(grass.number())),
+        ShownBlock(grass),
         DisplayScale(Vec3::splat(0.5)),
         centred(0.5),
         InterpolationDuration(SECOND.cast_signed()),
