@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use bytes::Bytes;
-use mcrs_engine_muxer::{Muxer, TileRadius, View};
+use mcrs_engine_muxer::{Muxer, View};
 use mcrs_engine_tile_delta::{
     CrowdTable, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta, TileDeltas,
     ViewerBytes, ViewerId, is_update_due,
@@ -99,7 +99,7 @@ fn a_warm_tick_of_moves_allocates_nothing_in_the_muxer() {
         ViewerId(1),
         View {
             center: tiles[0],
-            radius: TileRadius::new(2, 0, 2),
+            radius: 2,
             subject: None,
         },
     );
@@ -148,7 +148,7 @@ fn allocations_of_hidden_crossings(viewers: u64) -> usize {
     for viewer in 0..viewers {
         let view = View {
             center: tiles[0],
-            radius: TileRadius::new(4, 0, 4),
+            radius: 4,
             subject: Some(EntityId(viewer)),
         };
         muxer.subscribe(ViewerId(viewer), view);
@@ -203,7 +203,7 @@ fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
         ViewerId(1),
         View {
             center: TileKey::new(0, 0, 0),
-            radius: TileRadius::new(4, 0, 4),
+            radius: 4,
             subject: Some(EntityId(1)),
         },
     );
@@ -251,7 +251,7 @@ fn allocations_of_a_crowd(viewers: u64) -> usize {
     for viewer in 0..viewers {
         let view = View {
             center: tile,
-            radius: TileRadius::new(4, 0, 4),
+            radius: 4,
             subject: Some(EntityId(viewer)),
         };
         muxer.subscribe(ViewerId(viewer), view);

@@ -621,8 +621,6 @@ mod tests {
     use bytes::Bytes;
     use mcrs_engine_tile_delta::{Part, is_update_due};
 
-    use crate::view::TileRadius;
-
     #[derive(Default)]
     struct TextCodec {
         moved: BTreeSet<EntityId>,
@@ -723,7 +721,7 @@ mod tests {
     fn view(center: TileKey, subject: Option<u64>) -> View {
         View {
             center,
-            radius: TileRadius::new(1, 0, 1),
+            radius: 1,
             subject: subject.map(EntityId),
         }
     }

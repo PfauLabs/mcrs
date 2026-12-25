@@ -25,9 +25,9 @@ use uuid::Uuid;
 use crate::crowd_grid::CrowdGrid;
 use crate::muxer::Muxer;
 use crate::shown_set::{ShownSet, Viewpoint};
-use crate::view::{TileRadius, View};
+use crate::view::View;
 
-const RADIUS: TileRadius = TileRadius::new(2, 0, 2);
+const RADIUS: u16 = 2;
 
 const UPDATE_INTERVAL: u64 = 2;
 

@@ -1,6 +1,6 @@
 use bytes::{BufMut, BytesMut};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_protocol::table::PacketNames;
+use mcrs_minecraft_protocol::table::{PacketNames, row_of};
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, Encode, PROTOCOL_1_21_4, PROTOCOL_1_21_11, PROTOCOL_26_1,
     PROTOCOL_26_2, Packet, VarInt,
@@ -26,14 +26,9 @@ fn names(tables: &'static [PacketNames], state: ConnectionState) -> Names {
     Some(table.names)
 }
 
-fn row(table: Names, name: &str) -> Option<i32> {
-    let row = table?.iter().position(|&other| other == name)?;
-    i32::try_from(row).ok()
-}
-
 fn renumber(id: i32, from: Names, to: Names) -> Option<i32> {
     let name = from?.get(usize::try_from(id).ok()?)?;
-    row(to, name)
+    row_of(to?, name)
 }
 
 impl Speech {
@@ -73,7 +68,7 @@ impl Speech {
             .flatten()
             .map(|&name| {
                 let swings = name == ServerboundPunch::NAME && self.protocol <= PROTOCOL_26_2;
-                row(theirs, if swings { "swing" } else { name })
+                row_of(theirs?, if swings { "swing" } else { name })
             })
             .collect();
     }

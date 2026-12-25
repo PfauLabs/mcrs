@@ -96,17 +96,11 @@ pub(crate) fn region(
         let last = ((value + limit) / width).floor() as i32;
         first..=last
     };
-    let layers = i32::from(view.radius.y);
-    let first_y = view.center.y.saturating_sub(layers);
-    let last_y = view.center.y.saturating_add(layers);
     for x in span(point.x) {
         for z in span(point.z) {
             let reach = TileReach::new(point, TileKey::new(x, 0, z), width);
-            if reach.near > limit {
-                continue;
-            }
-            for y in first_y..=last_y {
-                tiles.insert(TileKey::new(x, y, z), reach);
+            if reach.near <= limit {
+                tiles.insert(TileKey::new(x, view.center.y, z), reach);
             }
         }
     }

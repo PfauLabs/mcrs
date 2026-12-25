@@ -57,7 +57,7 @@ impl FromWorld for MuxerLink {
         Self {
             link: Link::new_with_wake(MuxerStage::default(), placement, wake),
             view_dims: FxHashMap::default(),
-            entities: EntityReplication::new(),
+            entities: EntityReplication::default(),
             lag_ticks: 0,
         }
     }

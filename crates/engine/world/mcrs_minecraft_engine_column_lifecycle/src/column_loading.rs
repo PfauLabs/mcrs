@@ -53,14 +53,9 @@ impl ColumnLoading {
         new: Option<HotTicket>,
         mut coverage: impl FnMut(ColumnCoverage),
     ) {
-        let mut emptied = None;
-        self.held.lower(
-            old,
-            |area| emptied = Some(area),
-            |area| tracing::error!(?area, "released a hot area that was never held"),
-        );
-        let mut entered = None;
-        self.held.raise(new, |area| entered = Some(area));
+        let (emptied, entered) = self.held.shift(old, new, |area| {
+            tracing::error!(?area, "released a hot area that was never held");
+        });
         if let Some(entered) = entered {
             let added = entered
                 .columns()

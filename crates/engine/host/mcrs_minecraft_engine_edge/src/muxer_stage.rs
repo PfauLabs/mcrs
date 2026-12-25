@@ -75,7 +75,10 @@ impl MuxerStage {
                 self.waiting_ticks = self.waiting_ticks.saturating_sub(1);
                 self.send(&blocked, 1, step);
             }
-            MuxerCall::Flush => self.flush_outputs(step),
+            MuxerCall::Flush => {
+                self.views.take_changes(&mut self.changes_out);
+                self.flush_outputs(step);
+            }
             MuxerCall::Measure => step.emit(MuxerOutput::Stats(self.views.stats())),
             MuxerCall::Entities(input) => self.entities.apply(input),
         }
@@ -110,7 +113,6 @@ impl MuxerStage {
     }
 
     fn flush_outputs(&mut self, step: &mut Step<'_, Self>) {
-        self.views.take_changes(&mut self.changes_out);
         if !self.views_out.is_empty() {
             step.emit(MuxerOutput::Packets(mem::take(&mut self.views_out)));
         }
@@ -167,7 +169,7 @@ mod tests {
     use bevy_tasks::block_on;
     use bytes::Bytes;
     use mcrs_engine_link::{InlineEnd, Link, Placement};
-    use mcrs_engine_muxer::{TileRadius, View};
+    use mcrs_engine_muxer::View;
     use mcrs_engine_tile_delta::{
         EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, ViewerPart, WorldId,
     };
@@ -254,7 +256,7 @@ mod tests {
             viewer: observer_viewer,
             view: View {
                 center: TileKey::new(0, 0, 0),
-                radius: TileRadius { x: 2, y: 2, z: 2 },
+                radius: 2,
                 subject: None,
             },
         }));

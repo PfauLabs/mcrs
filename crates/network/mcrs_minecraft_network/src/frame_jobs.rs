@@ -1,12 +1,12 @@
 use bytes::Bytes;
 use mcrs_minecraft_protocol::PacketEncoder;
-use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Subjects, Translated};
+use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Subjects};
 use mcrs_minecraft_protocol::record_packets;
 
 use crate::outbound::{FrameBuffers, TransformLoan, only_packet};
 use crate::shared_frames::{
-    FrameTarget, LoneBudget, MadeForm, Packets, SharedFrames, SharedOutput, SharedShape,
-    WantedFrame, common_id, frame_output,
+    FoundFrame, FrameTarget, LoneBudget, MadeForm, Packets, SharedFrames, SharedShape, WantedFrame,
+    common_id,
 };
 
 const MIN_PARALLEL_COST: usize = 32 * 1024;
@@ -112,9 +112,21 @@ impl<T: FrameTransform> FrameJob<T> {
         change: T::Tally,
     ) -> Option<Result<MadeForm<T::Tally>, FrameError>> {
         let id = common_id(packets.iter())?;
-        let output = SharedOutput::<T> { packets, change };
-        let framed = frame_output(encoder, self.target.compression, id, &output);
-        Some(framed.map(MadeForm::Frames))
+        let mut count = 0u32;
+        let encoded = packets.iter().try_for_each(|packet| {
+            count = count.saturating_add(1);
+            encoder.append_encoded(packet, self.target.compression)
+        });
+        let frames = Bytes::copy_from_slice(encoder.framed());
+        encoder.clear();
+        Some(encoded.map(|()| {
+            MadeForm::Frames(FoundFrame {
+                frames,
+                id,
+                count,
+                change,
+            })
+        }))
     }
 }
 
@@ -213,12 +225,10 @@ impl<T: FrameTransform + Default> FrameJobs<T> {
         let mut lone = LoneBudget::default();
         self.waiting.extend(frames.wanted().filter_map(|wanted| {
             let job = FrameJob::of(&wanted);
-            let expected = match job.lender {
-                Some(_) => Translated::Written,
-                None => Translated::Unchanged,
-            };
+            let is_shared = job.lender.is_none() && wanted.recipients >= 2;
             (matches!(wanted.shape, SharedShape::Body)
-                || lone.admits(wanted.source, wanted.recipients, expected))
+                || is_shared
+                || lone.admits(wanted.source, wanted.recipients))
             .then_some(job)
         }));
         let cost = self

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy_ecs::entity::Entity;
 use mcrs_engine_link::Link;
-use mcrs_engine_muxer::{MuxerInput, TileRadius, View};
+use mcrs_engine_muxer::{MuxerInput, View};
 use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent, TileDeltas, ViewerId, WorldId};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::{EntityId, TILE_WIDTH, TileKey};
@@ -11,8 +11,9 @@ use mcrs_minecraft_replication_codec::{Backlog, EntityCodec, PlayerInput};
 
 use crate::muxer_stage::{MuxerCall, MuxerStage};
 
-const VIEW_RADIUS: TileRadius = TileRadius::new(4, 0, 4);
+const VIEW_RADIUS: u16 = 4;
 
+#[derive(Default)]
 pub(crate) struct EntityReplication {
     worlds: BTreeSet<WorldId>,
     viewers: BTreeMap<ViewerId, WorldPlayer>,
@@ -27,15 +28,6 @@ struct WorldPlayer {
 }
 
 impl EntityReplication {
-    pub(crate) fn new() -> Self {
-        Self {
-            worlds: BTreeSet::new(),
-            viewers: BTreeMap::new(),
-            players: BTreeMap::new(),
-            inputs: Vec::new(),
-        }
-    }
-
     pub(crate) fn publish(
         &mut self,
         link: &mut Link<MuxerStage>,

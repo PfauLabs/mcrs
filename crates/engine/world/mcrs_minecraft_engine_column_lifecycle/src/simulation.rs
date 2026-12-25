@@ -157,15 +157,9 @@ impl SectionSimulation {
         if old == new {
             return;
         }
-        let mut emptied = None;
-        self.held.lower(
-            old,
-            |area| emptied = Some(area),
-            |area| tracing::error!(?area, "lowered a simulated area that was never raised"),
-        );
-        let mut entered = None;
-        self.held.raise(new, |area| entered = Some(area));
-        let (old, new) = (emptied, entered);
+        let (old, new) = self.held.shift(old, new, |area| {
+            tracing::error!(?area, "lowered a simulated area that was never raised");
+        });
         shift_coverage(
             &mut self.block_ticking,
             old.map(|area| area.widened().within(section_y)),

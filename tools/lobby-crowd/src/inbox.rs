@@ -35,7 +35,7 @@ impl Inbox {
     pub fn new(threshold: CompressionThreshold) -> Self {
         Self {
             bytes: BytesMut::new(),
-            is_compressed: threshold.0 >= 0,
+            is_compressed: threshold.is_on(),
             inflater: Decompress::new(true),
             packet: Vec::new(),
         }

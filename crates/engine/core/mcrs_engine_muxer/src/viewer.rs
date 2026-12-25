@@ -92,7 +92,7 @@ impl Viewer {
         Viewpoint {
             position,
             own,
-            reach: u32::from(self.view.radius.x).saturating_mul(tile_width.get()),
+            reach: u32::from(self.view.radius).saturating_mul(tile_width.get()),
         }
     }
 

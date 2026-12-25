@@ -3,9 +3,9 @@ use std::mem;
 
 use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
-    DeflatedBody, FrameError, FrameTransform, Identity, PacketLife, Translated,
+    DeflatedBody, FrameError, FrameTransform, Identity, PacketLife,
 };
-use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder, record_packets};
+use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
 use rustc_hash::FxHashMap;
 
 use crate::frame_output::packet_id;
@@ -29,15 +29,7 @@ pub struct SharedFrames<T: FrameTransform = Identity> {
 pub(crate) struct LoneBudget(usize);
 
 impl LoneBudget {
-    pub(crate) fn admits(
-        &mut self,
-        source: &Bytes,
-        recipients: usize,
-        translated: Translated,
-    ) -> bool {
-        if translated == Translated::Unchanged && recipients >= 2 {
-            return true;
-        }
+    pub(crate) fn admits(&mut self, source: &Bytes, recipients: usize) -> bool {
         let bytes = self.0.saturating_add(source.len() / recipients.max(1));
         let admitted = bytes <= LONE_BYTES_PER_DISPATCH;
         if admitted {
@@ -154,11 +146,6 @@ impl<'a> Packets<'a> {
         };
         one.into_iter().chain(record_packets(records).flatten())
     }
-}
-
-pub(crate) struct SharedOutput<'a, T: FrameTransform> {
-    pub(crate) packets: Packets<'a>,
-    pub(crate) change: T::Tally,
 }
 
 impl<T: FrameTransform> Default for SharedFrames<T> {
@@ -465,28 +452,6 @@ impl<T: FrameTransform> SharedBlocks<T> {
             });
         held.forms.push((form, shared));
     }
-}
-
-pub(crate) fn frame_output<T: FrameTransform>(
-    encoder: &mut PacketEncoder,
-    compression: CompressionThreshold,
-    id: i32,
-    output: &SharedOutput<'_, T>,
-) -> Result<FoundFrame<T::Tally>, FrameError> {
-    let mut count = 0u32;
-    let encoded = output.packets.iter().try_for_each(|packet| {
-        count = count.saturating_add(1);
-        encoder.append_encoded(packet, compression)
-    });
-    let frames = Bytes::copy_from_slice(encoder.framed());
-    encoder.clear();
-    encoded?;
-    Ok(FoundFrame {
-        frames,
-        id,
-        count,
-        change: output.change,
-    })
 }
 
 pub(crate) fn common_id<'a>(mut packets: impl Iterator<Item = &'a [u8]>) -> Option<i32> {
