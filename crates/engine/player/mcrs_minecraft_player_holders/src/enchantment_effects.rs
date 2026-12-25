@@ -35,23 +35,22 @@ fn bake_without_fault(world: &mut World) -> bool {
         tracing::error!("the enchantment effects cannot be baked without the registries");
         return false;
     };
-    let sources = match (
+    let sources = if let (Some(blocks), Some(items), Some(loot)) = (
         world.get_resource::<Blocks>(),
         world.get_resource::<ItemTable>(),
         world.get_resource::<Baked<BakedLoot>>(),
     ) {
-        (Some(blocks), Some(items), Some(loot)) => Some(LootSources {
+        Some(LootSources {
             definitions: blocks,
             items,
             named: &loot.named,
-        }),
-        _ => {
-            tracing::warn!(
-                "the blocks, the item table or the loot tables are missing; the effects with \
-                 requirements, and the damage and protection of enchantments, do not act"
-            );
-            None
-        }
+        })
+    } else {
+        tracing::warn!(
+            "the blocks, the item table or the loot tables are missing; the effects with \
+             requirements, and the damage and protection of enchantments, do not act"
+        );
+        None
     };
     let EnchantmentBake {
         effects,

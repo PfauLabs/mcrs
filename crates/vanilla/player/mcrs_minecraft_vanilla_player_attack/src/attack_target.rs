@@ -18,6 +18,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_replication::wire_id;
 
+use crate::weapon_enchantments::Victim;
+
 const STALE_ROW_MARGIN: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +40,13 @@ pub(crate) struct Target {
 }
 
 impl Target {
+    pub(crate) fn victim(&self) -> Victim {
+        Victim {
+            kind: self.kind,
+            position: self.hit.position,
+        }
+    }
+
     pub(crate) fn class(&self) -> TargetClass {
         match self.kind {
             EntityType::Item

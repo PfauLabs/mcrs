@@ -15,8 +15,10 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_damage::Defence;
+use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitGate;
 use mcrs_minecraft_damage::HitOutcome;
+use mcrs_minecraft_damage::HitReport;
 use mcrs_minecraft_damage::HitResult;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::{EnchantedHit, EnchantmentEffects, damage_protection};
@@ -41,6 +43,7 @@ use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource_id::Id;
 
+use crate::DamageRequest;
 use crate::Damaged;
 use crate::Died;
 use crate::HitTarget;
@@ -132,6 +135,17 @@ pub struct DefendedHit {
     pub source: DamageSource,
     pub tick: u64,
     pub sequence: u64,
+}
+
+impl DefendedHit {
+    fn of(request: &DamageRequest, tick: u64) -> Self {
+        Self {
+            target: request.target,
+            source: request.hit.source,
+            tick,
+            sequence: request.key.sequence,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -278,6 +292,32 @@ pub(crate) fn apply_command_hits(mut hits: ResMut<CommandHits>, apply: HitApply)
     apply.apply(&mut hits.0, ApplyOrder::Queue);
 }
 
+fn strike(
+    next: &mut HealthSnapshot,
+    gate: HitGate,
+    defence: impl FnOnce() -> Defence,
+    types: &DamageTypeRules,
+    hit: Hit,
+    tick: u64,
+) -> HitReport {
+    let result = mcrs_minecraft_damage::hurt(
+        &mut next.health,
+        &mut next.timers,
+        gate,
+        defence,
+        types,
+        hit,
+    );
+    let report = result.report();
+    if let HitResult::Struck(_) = result {
+        next.record.strike();
+        if report.outcome != HitOutcome::Rejected {
+            next.record.accept(tick, hit.source.damage_type);
+        }
+    }
+    report
+}
+
 impl HitApply<'_, '_> {
     fn apply(self, pending: &mut PendingHits, apply_order: ApplyOrder) {
         let HitApply {
@@ -320,42 +360,17 @@ impl HitApply<'_, '_> {
             let Ok(mut parts) = targets.get_mut(target) else {
                 continue;
             };
-            let HealthSnapshot {
-                health: mut next_health,
-                timers: mut next_timers,
-                record: mut next_record,
-            } = parts.load();
+            let mut next = parts.load();
             let target_defences = defences.of(target);
-            let result = mcrs_minecraft_damage::hurt(
-                &mut next_health,
-                &mut next_timers,
+            let report = strike(
+                &mut next,
                 target_defences.gate,
-                || {
-                    target_defences.defence(
-                        DefendedHit {
-                            target: request.target,
-                            source: request.hit.source,
-                            tick,
-                            sequence: request.key.sequence,
-                        },
-                        predicate,
-                    )
-                },
+                || target_defences.defence(DefendedHit::of(request, tick), predicate),
                 &types,
                 request.hit,
+                tick,
             );
-            let report = result.report();
-            if let HitResult::Struck(_) = result {
-                next_record.strike();
-                if report.outcome != HitOutcome::Rejected {
-                    next_record.accept(tick, request.hit.source.damage_type);
-                }
-            }
-            parts.store(&HealthSnapshot {
-                health: next_health,
-                timers: next_timers,
-                record: next_record,
-            });
+            parts.store(&next);
             if report.outcome == HitOutcome::Rejected {
                 continue;
             }
@@ -367,8 +382,8 @@ impl HitApply<'_, '_> {
                 &mut work,
                 request.target.entity,
                 TimerList::of(parts.player),
-                &next_health,
-                &next_timers,
+                &next.health,
+                &next.timers,
                 parts.dying,
             );
             let source = request.hit.source;

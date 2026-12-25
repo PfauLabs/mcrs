@@ -68,7 +68,7 @@ impl EntityView for HitWorld {
             Role::Attacker => self.0.attacker,
             Role::Direct => self.0.direct_attacker,
         };
-        kind.map(|kind| kind.id())
+        kind.map(EntityType::id)
     }
 }
 

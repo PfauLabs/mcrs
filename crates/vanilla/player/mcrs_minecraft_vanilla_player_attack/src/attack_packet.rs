@@ -41,7 +41,7 @@ use crate::held_kind::{HeldStack, is_sword};
 use crate::ignores_attacks::ignores_attacks;
 use crate::surroundings::Surroundings;
 use crate::sweep::{Sweep, slow_enough, sweep_amount};
-use crate::weapon_enchantments::{Swing, Victim, WeaponEnchantments};
+use crate::weapon_enchantments::{Swing, WeaponEnchantments};
 use crate::{attack_amount, in_attack_reach};
 
 const FULL_STRENGTH: f32 = 0.9;
@@ -50,24 +50,40 @@ const SPRINT_KNOCKBACK: f32 = 0.5;
 const CRITICAL_MULTIPLIER: f32 = 1.5;
 const ATTACK_EXHAUSTION: f32 = 0.1;
 
-type Attackers<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static EntityUuid,
-        &'static Owner,
-        &'static PlayerGameMode,
-        &'static Attributes,
-        &'static mut AttackCounter,
-        &'static Transform,
-        PlayerBody,
-        Ref<'static, PlayerSprinting>,
-        Motion,
-        HeldStack,
-        Has<Dying>,
-        Has<UnloadedClient>,
-    ),
->;
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct Attacker {
+    uuid: &'static EntityUuid,
+    owner: &'static Owner,
+    mode: &'static PlayerGameMode,
+    attributes: &'static Attributes,
+    counter: &'static mut AttackCounter,
+    transform: &'static Transform,
+    body: PlayerBody,
+    sprinting: Ref<'static, PlayerSprinting>,
+    motion: Motion,
+    held: HeldStack,
+    dying: Has<Dying>,
+    unloaded: Has<UnloadedClient>,
+}
+
+impl AttackerItem<'_, '_> {
+    fn reaches(&self, target: &Target) -> bool {
+        let eye = self.body.dimensions().eye(self.transform.translation);
+        self.attributes
+            .instances()
+            .value(Attribute::EntityInteractionRange)
+            .is_some_and(|range| in_attack_reach(eye, target.bounds, range))
+    }
+
+    fn knockback(&self, kind: AttackKind) -> Knockback {
+        Knockback {
+            strength: attack_knockback(self.attributes.instances(), kind == AttackKind::Sprint),
+            yaw: self.transform.rotation.yaw(),
+            position: self.transform.translation,
+        }
+    }
+}
 
 #[derive(QueryData)]
 pub(crate) struct Motion {
@@ -169,16 +185,20 @@ fn attack_source(
     Some(source)
 }
 
-fn reaches(attributes: &AttributeInstances, eye: DVec3, target: &Target) -> bool {
-    attributes
-        .value(Attribute::EntityInteractionRange)
-        .is_some_and(|range| in_attack_reach(eye, target.bounds, range))
-}
-
 struct Charge {
     strength: f32,
     attack_damage: f32,
     base_amount: f32,
+}
+
+impl Charge {
+    fn amount(&self, kind: AttackKind, enchanted: f32, victim: EntityType) -> Option<f32> {
+        let bonus = self.strength * (enchanted - self.attack_damage);
+        let amount = self.base_amount * kind.multiplier() + bonus;
+        let spent = self.base_amount <= 0.0 && bonus <= 0.0;
+        let harmless = victim == EntityType::Player && amount <= 0.0;
+        (!spent && !harmless).then_some(amount)
+    }
 }
 
 fn charge(attributes: &AttributeInstances, counter: AttackCounter, now: u64) -> Option<Charge> {
@@ -202,7 +222,7 @@ fn invalid_target(attacker: &Owner) -> OutboundPlayerPacket {
 
 pub(crate) fn on_attack(
     received: On<Received<ServerboundAttack>>,
-    mut attackers: Attackers,
+    mut attackers: Query<Attacker>,
     targets: Targets,
     stacks: Option<Stacks>,
     surroundings: Surroundings,
@@ -221,106 +241,79 @@ pub(crate) fn on_attack(
     let Some(target) = targets.with_id(packet.entity_id.0) else {
         return;
     };
-    let Ok((
-        &uuid,
-        owner,
-        mode,
-        attributes,
-        mut counter,
-        transform,
-        body,
-        sprinting,
-        motion,
-        held,
-        dying,
-        unloaded,
-    )) = attackers.get_mut(attacker)
-    else {
+    let Ok(mut player) = attackers.get_mut(attacker) else {
         return;
     };
-    if ignores_attacks(unloaded, mode, dying) {
+    if ignores_attacks(player.unloaded, player.mode, player.dying) {
         return;
     }
-    let attributes = attributes.instances();
-    let dimensions = body.dimensions();
-    let eye = dimensions.eye(transform.translation);
-    if !reaches(attributes, eye, &target) || held.is_piercing(stacks.as_ref()) {
+    if !player.reaches(&target) || player.held.is_piercing(stacks.as_ref()) {
         return;
     }
     let class = target.class();
     if target.hit.entity == attacker || class == TargetClass::Invalid {
-        packets.write(invalid_target(owner));
+        packets.write(invalid_target(player.owner));
         return;
     }
     if class == TargetClass::Ignored || !target.alive {
         return;
     }
     let now = clock.0;
-    let previous = *counter;
-    counter.set_if_neq(AttackCounter { reset_at: now });
+    let previous = *player.counter;
+    player.counter.set_if_neq(AttackCounter { reset_at: now });
     let pvp = rules
         .as_deref()
         .is_none_or(|rules| rules.is_on(GameRule::Pvp));
     if target.kind == EntityType::Player && !pvp {
         return;
     }
-    let Some(Charge {
-        strength,
-        attack_damage,
-        base_amount,
-    }) = charge(attributes, previous, now)
-    else {
+    let attributes = player.attributes.instances();
+    let Some(charge) = charge(attributes, previous, now) else {
         return;
     };
     let registries = registries.as_deref();
-    let Some(source) = attack_source(registries, uuid, mode.0) else {
+    let Some(source) = attack_source(registries, *player.uuid, player.mode.0) else {
         return;
     };
     let kind = attack_kind(
-        strength > FULL_STRENGTH,
-        sprinting.is_sprinting(),
-        &motion,
+        charge.strength > FULL_STRENGTH,
+        player.sprinting.is_sprinting(),
+        &player.motion,
         attributes,
         || {
             target.living
-                && motion.allows_critical(&surroundings, transform.translation, dimensions)
+                && player.motion.allows_critical(
+                    &surroundings,
+                    player.transform.translation,
+                    player.body.dimensions(),
+                )
         },
-        || is_sword(registries, held.kind(stacks.as_ref())),
+        || is_sword(registries, player.held.kind(stacks.as_ref())),
     );
     let swing = Swing {
         stacks: stacks.as_ref(),
-        weapon: held.stack(),
-        attacker: uuid,
+        weapon: player.held.stack(),
+        attacker: *player.uuid,
         source,
         tick: now,
     };
-    let victim = Victim {
-        kind: target.kind,
-        position: target.hit.position,
-    };
-    let bonus = strength * (enchantments.damage(swing, victim, attack_damage) - attack_damage);
-    let amount = base_amount * kind.multiplier() + bonus;
-    if (base_amount <= 0.0 && bonus <= 0.0) || (target.kind == EntityType::Player && amount <= 0.0)
-    {
+    let enchanted = enchantments.damage(swing, target.victim(), charge.attack_damage);
+    let Some(amount) = charge.amount(kind, enchanted, target.kind) else {
         return;
-    }
+    };
     let primary = pending.push(
         target.hit,
-        WriterKey::Entity { key: uuid },
+        WriterKey::Entity { key: *player.uuid },
         Hit::new(amount, source),
         None,
     );
     knockbacks.0.push(AttackKnockback {
         key: primary,
-        knockback: Knockback {
-            strength: attack_knockback(attributes, kind == AttackKind::Sprint),
-            yaw: transform.rotation.yaw(),
-            position: transform.translation,
-        },
+        knockback: player.knockback(kind),
         hit: AttackHit::Primary {
             attacker,
-            sprint_changed: sprinting.last_changed(),
-            exhaustion: attack_exhaustion(mode.0),
+            sprint_changed: player.sprinting.last_changed(),
+            exhaustion: attack_exhaustion(player.mode.0),
         },
     });
     if kind != AttackKind::Sweep {
@@ -330,11 +323,11 @@ pub(crate) fn on_attack(
         attacker,
         target: &target,
         primary,
-        amount: sweep_amount(attributes, base_amount),
-        strength,
+        amount: sweep_amount(attributes, charge.base_amount),
+        strength: charge.strength,
         swing,
-        yaw: transform.rotation.yaw(),
-        from: transform.translation,
+        yaw: player.transform.rotation.yaw(),
+        from: player.transform.translation,
         pvp,
     }
     .queue(&targets, &mut enchantments, &mut pending, &mut knockbacks);

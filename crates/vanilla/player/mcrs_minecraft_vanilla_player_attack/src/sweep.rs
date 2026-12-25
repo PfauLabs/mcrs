@@ -9,7 +9,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::attack_knockback::{AttackHit, AttackKnockback, AttackKnockbacks};
 use crate::attack_target::{Target, Targets};
-use crate::weapon_enchantments::{Swing, Victim, WeaponEnchantments};
+use crate::weapon_enchantments::{Swing, WeaponEnchantments};
 
 const SWEEP_KNOCKBACK: f32 = 0.4;
 const SPEED_SCALE: f32 = 2.5;
@@ -40,11 +40,8 @@ impl Sweep<'_> {
             if !self.takes(&other) {
                 return;
             }
-            let victim = Victim {
-                kind: other.kind,
-                position: other.hit.position,
-            };
-            let amount = enchantments.damage(self.swing, victim, self.amount) * self.strength;
+            let amount =
+                enchantments.damage(self.swing, other.victim(), self.amount) * self.strength;
             if other.kind == EntityType::Player && amount <= 0.0 {
                 return;
             }
