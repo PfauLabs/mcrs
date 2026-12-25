@@ -6,7 +6,7 @@ use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, DeflatedBody, FrameError, FrameTransform, Identity, PacketHead,
-    PreparedPart, TransformFault, Translated,
+    PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
@@ -104,13 +104,15 @@ impl<T: FrameTransform> FrameBuffers<T> {
         &'a mut self,
         transform: &mut T,
         packet: &'a [u8],
+        subjects: Subjects,
     ) -> Result<(Translated, &'a [u8]), TransformFault> {
         let Self {
             translated,
             translation,
         } = self;
         translated.clear();
-        Ok(match transform.outbound(packet, translated, translation)? {
+        let written = transform.outbound(packet, subjects, translated, translation)?;
+        Ok(match written {
             Translated::Unchanged => (Translated::Unchanged, packet),
             Translated::Written => (Translated::Written, translated),
         })
@@ -120,13 +122,14 @@ impl<T: FrameTransform> FrameBuffers<T> {
         &mut self,
         transform: &mut T,
         records: Bytes,
+        subjects: Subjects,
     ) -> Result<Bytes, TransformFault> {
         let Self {
             translated,
             translation,
         } = self;
         translate_records(records, translated, |packet, out| {
-            transform.outbound(packet, out, translation)
+            transform.outbound(packet, subjects, out, translation)
         })
     }
 
@@ -134,13 +137,14 @@ impl<T: FrameTransform> FrameBuffers<T> {
         &mut self,
         transform: &mut T,
         row: &[u8],
+        subjects: Subjects,
         out: &mut BytesMut,
     ) -> Result<(), TransformFault> {
         let start = out.len();
         for packet in record_packets(row) {
             let written = packet
                 .map_err(TransformFault::from)
-                .and_then(|packet| self.translate_packet(transform, packet));
+                .and_then(|packet| self.translate_packet(transform, packet, subjects));
             let (translated, output) = match written {
                 Ok(written) => written,
                 Err(fault) => {
@@ -230,7 +234,10 @@ impl<T: FrameTransform> WriterQueue<T> {
             .records
             .get(start + RECORD_LENGTH_BYTES..)
             .unwrap_or_default();
-        match self.transform.outbound(encoded, translated, translation) {
+        let written = self
+            .transform
+            .outbound(encoded, Subjects::Any, translated, translation);
+        match written {
             Ok(Translated::Unchanged) => Ok(Translated::Unchanged),
             Ok(Translated::Written) => {
                 self.records.truncate(start);
@@ -255,7 +262,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         packet: &'a [u8],
         buffers: &'a mut FrameBuffers<T>,
     ) -> Result<(Translated, &'a [u8]), TransformFault> {
-        buffers.translate_packet(&mut self.transform, packet)
+        buffers.translate_packet(&mut self.transform, packet, Subjects::Any)
     }
 
     pub(crate) fn append_translated(&mut self, records: &[u8]) {
@@ -373,18 +380,18 @@ impl<T: FrameTransform> WriterQueue<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<Bytes, TransformFault> {
         let Some(form) = self.transform.records_form() else {
-            return self.translate(source, buffers);
+            return self.translate_block(source, buffers);
         };
         match blocks.find(&source, &form) {
             FoundRecords::Shared(SharedRecords { records, change }) => {
                 self.transform.add_tally(&change);
                 Ok(records)
             }
-            FoundRecords::OfSession => self.translate(source, buffers),
+            FoundRecords::OfSession => self.translate_block(source, buffers),
             FoundRecords::Unknown => {
-                let is_shared = self.transform.shares_records(&source);
+                let is_shared = self.transform.shares_records(&source, T::subjects(&source));
                 let before = self.transform.tally();
-                let records = self.translate(source.clone(), buffers)?;
+                let records = self.translate_block(source.clone(), buffers)?;
                 let shared = is_shared.then(|| SharedRecords {
                     records: records.clone(),
                     change: self.transform.tally_since(&before),
@@ -393,6 +400,15 @@ impl<T: FrameTransform> WriterQueue<T> {
                 Ok(records)
             }
         }
+    }
+
+    fn translate_block(
+        &mut self,
+        block: Bytes,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<Bytes, TransformFault> {
+        let subjects = T::subjects(&block);
+        buffers.translate_records(&mut self.transform, block, subjects)
     }
 
     pub(crate) fn end(&mut self, class: CloseClass) {
@@ -406,7 +422,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         records: Bytes,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<Bytes, TransformFault> {
-        buffers.translate_records(&mut self.transform, records)
+        buffers.translate_records(&mut self.transform, records, Subjects::Any)
     }
 }
 
@@ -1019,6 +1035,7 @@ mod tests {
         fn outbound(
             &mut self,
             packet: &[u8],
+            _subjects: Subjects,
             records: &mut BytesMut,
             (): &mut (),
         ) -> Result<Translated, TransformFault> {

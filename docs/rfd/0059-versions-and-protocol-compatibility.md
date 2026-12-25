@@ -222,7 +222,8 @@ A packet has the scope of the version when each hop of its route meets these con
 - The hop has a hook that reads only the packet, or it has no hook and only renumbers the id.
 
 The session follows the reconfiguration, login, respawn, add entity and remove entities packets.
-These packets never have this scope. A hook reads the session unless its
+These packets never have this scope, except the last two for the records of players, as stated
+below. A hook reads the session unless its
 row declares that it reads only the packet. The row names each further packet id that the hook
 writes, so the route checks that id at the next hop. A new hook without a declaration is thus
 safe.
@@ -231,8 +232,25 @@ The form of such a packet is the protocol of the client. The form of the chunk p
 the level facts that its translation reads. A frame is shared only when the output is one packet,
 or when all packets of a run have one id.
 
+A hop can claim a packet only to know the entity that the packet names. Hop 772 must find each
+mannequin, and hop 773 must know each angry mob. The state of these entities is in the writer copy,
+so the thread that shares a result cannot read it. The producer of the records states the subjects
+instead. `Subjects::Players` says that each entity of the records is a player.
+`Subjects::Any` makes no statement.
+
+A hop has two lists of packets with session state. `session` names the packets that always need it.
+`entities` names the packets that need it only to know the entity. For `Subjects::Players` the route
+does not apply `entities`, each rule gets the player type, and no copy keeps the type of the entity.
+A producer that states `Players` for a spawn thus states it for each later record of that player.
+Hop 769 drops the entity data of an entity whose type it does not know.
+A player bundle opens and closes in the same records, so the bundle state of a hop does not change.
+
+A player has an odd entity id and each other entity has an even one. Thus a player never has the id
+of an entity that a session tracks, also when an id is used again.
+
 The translated blocks of the replication are shared in the same way, for one dispatch. A block is
-shared when the queue copy translates no packet of it with session state.
+shared when the queue copy translates no packet of it with session state. A block has the subjects
+`Players` when it holds the whole bundles of players, and `Any` in each other case.
 
 The loss counters stay exact. The cache keeps the change of the counters with each shared result.
 Each connection that reuses the result adds that change to its own counters.

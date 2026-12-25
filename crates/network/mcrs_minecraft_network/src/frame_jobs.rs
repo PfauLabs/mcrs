@@ -1,6 +1,6 @@
 use bytes::Bytes;
 use mcrs_minecraft_protocol::PacketEncoder;
-use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Translated};
+use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Subjects, Translated};
 use mcrs_minecraft_protocol::record_packets;
 
 use crate::outbound::{FrameBuffers, TransformLoan, only_packet};
@@ -88,14 +88,15 @@ impl<T: FrameTransform> FrameJob<T> {
         let records;
         let packets = match self.shape {
             SharedShape::Packet => {
-                let (translated, output) =
-                    buffers.translate_packet(transform, &self.source).ok()?;
+                let (translated, output) = buffers
+                    .translate_packet(transform, &self.source, Subjects::Any)
+                    .ok()?;
                 Packets::One(only_packet(translated, output)?)
             }
             SharedShape::Run => {
                 common_id(Packets::Records(&self.source).iter())?;
                 records = buffers
-                    .translate_records(transform, self.source.clone())
+                    .translate_records(transform, self.source.clone(), Subjects::Any)
                     .ok()?;
                 Packets::Records(&records)
             }

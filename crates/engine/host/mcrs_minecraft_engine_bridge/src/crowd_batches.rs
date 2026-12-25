@@ -5,7 +5,7 @@ use mcrs_engine_tile_delta::{RowBatch, RowTable};
 use mcrs_minecraft_engine_bus::BatchNumber;
 use mcrs_minecraft_engine_connection::ConnectionBuffers;
 use mcrs_minecraft_network::TransformLoan;
-use mcrs_minecraft_protocol::frame::{FrameTransform, TransformFault};
+use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, TransformFault};
 use mcrs_minecraft_protocol_translation::{SharedForm, Transform};
 
 type Tally = <Transform as FrameTransform>::Tally;
@@ -182,9 +182,12 @@ impl MadeRows {
     ) -> bool {
         let before = transform.tally();
         for row in source.rows() {
-            let mut is_shared = transform.shares_records(row);
+            let mut is_shared = transform.shares_records(row, Subjects::Players);
             let pushed = self.table.push(|out| {
-                is_shared = is_shared && buffers.translate_row(transform, row, out).is_ok();
+                is_shared = is_shared
+                    && buffers
+                        .translate_row(transform, row, Subjects::Players, out)
+                        .is_ok();
             });
             let change = transform.tally_since(&before);
             transform.set_tally(&before);
@@ -229,7 +232,7 @@ impl MadeRows {
                 }
                 _ => {
                     run.end(&self.table, out);
-                    buffers.translate_row(transform, source.row(pick), out)?;
+                    buffers.translate_row(transform, source.row(pick), Subjects::Players, out)?;
                 }
             }
         }
@@ -284,7 +287,7 @@ pub(crate) fn write_picks(
         return Ok(());
     }
     for &pick in picks {
-        buffers.translate_row(transform, source.row(pick), out)?;
+        buffers.translate_row(transform, source.row(pick), Subjects::Players, out)?;
     }
     Ok(())
 }

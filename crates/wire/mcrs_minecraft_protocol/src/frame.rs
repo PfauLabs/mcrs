@@ -501,6 +501,12 @@ pub enum PacketLife {
     Held,
 }
 
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Subjects {
+    Any,
+    Players,
+}
+
 #[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CloseClass {
@@ -566,6 +572,7 @@ pub trait FrameTransform: Clone + 'static {
     fn outbound(
         &mut self,
         packet: &[u8],
+        subjects: Subjects,
         records: &mut BytesMut,
         buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
@@ -581,7 +588,11 @@ pub trait FrameTransform: Clone + 'static {
         None
     }
 
-    fn shares_records(&self, _records: &[u8]) -> bool {
+    fn subjects(_records: &[u8]) -> Subjects {
+        Subjects::Any
+    }
+
+    fn shares_records(&self, _records: &[u8], _subjects: Subjects) -> bool {
         false
     }
 
@@ -650,6 +661,7 @@ impl FrameTransform for Identity {
     fn outbound(
         &mut self,
         _packet: &[u8],
+        _subjects: Subjects,
         _records: &mut BytesMut,
         (): &mut (),
     ) -> Result<Translated, TransformFault> {

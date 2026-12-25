@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::bytes::BytesMut;
-use mcrs_minecraft_protocol::frame::{FrameTransform, TransformSelector, Translated};
+use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, TransformSelector, Translated};
 use mcrs_minecraft_protocol::{Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, SharedForm, Transform, TranslationBuffers};
@@ -23,7 +23,12 @@ fn chunk() -> &'static [u8] {
 fn outbound(transform: &mut Transform, packet: &[u8]) -> Vec<u8> {
     let mut records = BytesMut::new();
     let translated = transform
-        .outbound(packet, &mut records, &mut TranslationBuffers::default())
+        .outbound(
+            packet,
+            Subjects::Any,
+            &mut records,
+            &mut TranslationBuffers::default(),
+        )
         .unwrap();
     match translated {
         Translated::Unchanged => packet.to_vec(),
@@ -119,7 +124,7 @@ fn a_shared_packet_has_the_same_bytes_for_each_session_of_a_version() {
         for packet in &play {
             let mut record = BytesMut::new();
             put_raw(&mut record, packet).unwrap();
-            if !first.shares_records(&record) {
+            if !first.shares_records(&record, Subjects::Any) {
                 continue;
             }
             let id = split(packet).0;

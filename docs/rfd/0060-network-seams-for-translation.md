@@ -71,7 +71,9 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   translating transform renumbers only the packet id of the native body. `shared_form` gives the
   client form of a shared packet, or none. A form says that the output of `outbound`, and of
   `frame` for that output, depends only on the packet and the form. `tally_since` and `add_tally`
-  keep the counters of a session that reuses the output.
+  keep the counters of a session that reuses the output. `outbound` and `shares_records` take the
+  `Subjects` of the records, and `subjects` gives those of an encoded block (RFD 59, "A broadcast on
+  translated connections").
 - `TransformSelector` gives the transform for an endpoint profile, or none. `oldest` gives the
   oldest profile that it admits. The refusal text uses it to name the supported range.
 
@@ -170,6 +172,8 @@ The row phase translates a table one time for each version when both conditions 
 One connection of the version lends its transform for this work. The phase keeps the change of the
 session counters for each row. A session that copies the row adds the same change. A table has few
 different changes, so a viewer counts its rows for each change and adds each change one time.
+
+The rows describe players only, so the bridge translates them with `Subjects::Players`.
 
 A row stays with its connection when a hook of the version reads the session. The write phase then
 translates that row with the transform of the connection, in the order of the picks. The same

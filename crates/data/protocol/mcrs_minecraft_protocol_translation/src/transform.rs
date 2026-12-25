@@ -1,12 +1,15 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
-use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, TransformFault, Translated};
+use mcrs_minecraft_protocol::frame::{
+    FrameTransform, PacketFrame, Subjects, TransformFault, Translated,
+};
 use mcrs_minecraft_protocol::{ConnectionState, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, DownScope, FACT_RECORD, TranslateError, split_id,
+    Counters, DownScope, EntityHead, FACT_RECORD, TranslateError, split_id,
 };
 
 use crate::chain;
@@ -140,6 +143,7 @@ impl FrameTransform for Transform {
     fn outbound(
         &mut self,
         packet: &[u8],
+        subjects: Subjects,
         records: &mut BytesMut,
         buffers: &mut TranslationBuffers,
     ) -> Result<Translated, TransformFault> {
@@ -147,7 +151,10 @@ impl FrameTransform for Transform {
             Self::Native => Ok(Translated::Unchanged),
             Self::Translated(hop, session, role) => {
                 *role = Some(Role::Queue);
-                queued(*hop, session, packet, records, buffers)
+                session.shared.subjects = subjects;
+                let written = queued(*hop, session, packet, records, buffers);
+                session.shared.subjects = Subjects::Any;
+                written
             }
         }
     }
@@ -179,13 +186,39 @@ impl FrameTransform for Transform {
             .then_some(SharedForm::Packet { protocol })
     }
 
-    fn shares_records(&self, records: &[u8]) -> bool {
+    fn subjects(records: &[u8]) -> Subjects {
+        let mut added = false;
+        let mut in_bundle = false;
+        for packet in record_packets(records) {
+            let Some(frame) = packet.ok().and_then(|packet| split_id(packet).ok()) else {
+                return Subjects::Any;
+            };
+            match frame.id {
+                play_clientbound::BUNDLE_DELIMITER => in_bundle = !in_bundle,
+                play_clientbound::ADD_ENTITY => {
+                    let head = EntityHead::read(frame.body);
+                    if !head.is_ok_and(|head| head.kind == EntityType::Player as u32) {
+                        return Subjects::Any;
+                    }
+                    added = true;
+                }
+                _ => {}
+            }
+        }
+        if added && !in_bundle {
+            Subjects::Players
+        } else {
+            Subjects::Any
+        }
+    }
+
+    fn shares_records(&self, records: &[u8], subjects: Subjects) -> bool {
         let Self::Translated(_, session, _) = self else {
             return false;
         };
         record_packets(records).all(|packet| {
             let id = packet.ok().and_then(|packet| split_id(packet).ok());
-            let scope = id.and_then(|frame| session.play_scope(frame.id));
+            let scope = id.and_then(|frame| session.play_scope(frame.id, subjects));
             matches!(scope, Some(DownScope::Version | DownScope::Writer))
         })
     }
@@ -199,7 +232,7 @@ impl FrameTransform for Transform {
         }
         let id = split_id(packet).ok()?.id;
         let protocol = hop.profile()?.protocol();
-        if session.play_scope(id) == Some(DownScope::Version) {
+        if session.play_scope(id, Subjects::Any) == Some(DownScope::Version) {
             return Some(SharedForm::Packet { protocol });
         }
         if id != play_clientbound::LEVEL_CHUNK_WITH_LIGHT {

@@ -17,7 +17,8 @@ use crate::{body, chunk, clientbound, configuration, entity, npc, serverbound, s
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_7,
-    session: &[
+    session: &[],
+    entities: &[
         source::ADD_ENTITY,
         source::REMOVE_ENTITIES,
         source::SET_ENTITY_DATA,
@@ -84,7 +85,7 @@ const DOWN: &[HookRow<State>] = &[
         source::SET_DEFAULT_SPAWN_POSITION,
         clientbound::default_spawn_position,
     ),
-    HookRow::play(source::SET_ENTITY_MOTION, clientbound::entity_motion),
+    HookRow::play_packet_only(source::SET_ENTITY_MOTION, &[], clientbound::entity_motion),
     HookRow::play(source::ADD_ENTITY, npc::session_packet),
     HookRow::play(source::REMOVE_ENTITIES, npc::session_packet),
     HookRow::play(source::SET_ENTITY_DATA, npc::session_packet),

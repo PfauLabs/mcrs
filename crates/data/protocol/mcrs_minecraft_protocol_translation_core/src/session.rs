@@ -4,7 +4,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
-use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide};
 
@@ -277,15 +277,10 @@ impl Transitions {
     }
 
     #[must_use]
-    pub fn changes_play(&self, id: i32) -> bool {
-        let rows = [
-            Some(self.reconfiguration),
-            self.login,
-            self.respawn,
-            self.add_entity,
-            self.remove_entities,
-        ];
-        rows.contains(&Some(id))
+    pub fn changes_play(&self, id: i32, subjects: Subjects) -> bool {
+        let level = [Some(self.reconfiguration), self.login, self.respawn];
+        let entities = [self.add_entity, self.remove_entities];
+        level.contains(&Some(id)) || subjects == Subjects::Any && entities.contains(&Some(id))
     }
 
     fn next(self, phase: Phase, id: i32) -> Phase {
@@ -342,6 +337,7 @@ pub struct SessionState {
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
+    pub subjects: Subjects,
     pub counters: Counters,
 }
 
@@ -363,6 +359,7 @@ impl SessionState {
             player: None,
             level: None,
             entities: HashMap::new(),
+            subjects: Subjects::Any,
             counters: Counters::default(),
         })
     }
@@ -412,7 +409,7 @@ impl SessionState {
         id: i32,
         body: &[u8],
     ) -> Result<(), TranslateError> {
-        if phase != Phase::Game {
+        if phase != Phase::Game || self.subjects == Subjects::Players {
             return Ok(());
         }
         if self.source_down.add_entity == Some(id) {

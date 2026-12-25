@@ -16,6 +16,7 @@ use crate::{chunk, clientbound, commands, configuration, entity, particle, serve
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_2,
     session: SESSION,
+    entities: &[],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {
@@ -60,10 +61,10 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play_packet_only(source::MOVE_ENTITY_ROT, &[], |c, f| {
         entity::relative_move(entity::Move::Rot, f.body, &mut c.out)
     }),
-    HookRow::play(source::ADD_ENTITY, |c, f| {
+    HookRow::play_packet_only(source::ADD_ENTITY, &[target::SET_ENTITY_DATA], |c, f| {
         entity::add_entity(&c.hop.down, f.body, &mut c.out)
     }),
-    HookRow::play(source::SET_ENTITY_DATA, |c, f| {
+    HookRow::play_packet_only(source::SET_ENTITY_DATA, &[], |c, f| {
         entity::entity_data(c.hop, c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {

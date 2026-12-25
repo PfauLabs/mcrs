@@ -1162,24 +1162,23 @@ fn dispatched_crowd(is_batched: bool) -> Dispatched {
         let crowd = |number| {
             if is_batched {
                 let picks = picks.clone();
-                return PacketPayload::Crowd(CrowdPicks {
+                let crowd = CrowdPicks {
                     batch: number,
                     picks,
-                });
+                };
+                return vec![
+                    PacketPayload::Replication(vec![bundle.clone()]),
+                    PacketPayload::Crowd(crowd),
+                ];
             }
             let rows = batch.picks(&picks).iter();
-            let bytes: Vec<u8> = rows
-                .flat_map(|&row| batch.table.row(row))
-                .copied()
-                .collect();
-            PacketPayload::Replication(vec![bytes.into()])
+            let rows = rows.flat_map(|&row| batch.table.row(row));
+            let bytes: Vec<u8> = bundle.iter().chain(rows).copied().collect();
+            [vec![bytes.into()], Vec::new()]
+                .map(PacketPayload::Replication)
+                .into()
         };
-        let [first, last] = numbers.map(crowd);
-        for data in [
-            first,
-            PacketPayload::Replication(vec![bundle.clone()]),
-            last,
-        ] {
+        for data in numbers.map(crowd).into_iter().flatten() {
             world.write_message(OutboundPlayerPacket {
                 target: PacketTarget::SinglePlayer(session),
                 data,
@@ -1360,7 +1359,9 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
     for (tick, change) in (1..).zip(changes.map(Some).into_iter().chain([None])) {
         let bundle = gained(&mut codec);
         for transform in &shareable {
-            assert!(transform.shares_records(&bundle), "one translation, {tick}");
+            let subjects = Transform::subjects(&bundle);
+            let is_shared = transform.shares_records(&bundle, subjects);
+            assert!(is_shared, "one translation, {tick}");
         }
         let fresh = GAINING.map(|_| gained(&mut codec_after(history.clone())));
         assert_eq!(

@@ -89,8 +89,8 @@ const RULES_777: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop777::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop777::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop777::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop777::HOP.play_scope(hop, id, subjects, written),
     level_end: None,
 };
 
@@ -113,8 +113,8 @@ const RULES_776: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop776::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop776::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop776::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop776::HOP.play_scope(hop, id, subjects, written),
     level_end: None,
 };
 
@@ -137,8 +137,8 @@ const RULES_775: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop775::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop775::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop775::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop775::HOP.play_scope(hop, id, subjects, written),
     level_end: None,
 };
 
@@ -161,8 +161,8 @@ const RULES_774: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop774::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop774::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop774::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop774::HOP.play_scope(hop, id, subjects, written),
     level_end: None,
 };
 
@@ -185,8 +185,8 @@ const RULES_773: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop773::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop773::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop773::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop773::HOP.play_scope(hop, id, subjects, written),
     level_end: Some(|_, _, states, _, _| {
         states.v773.level_end();
         Ok(())
@@ -212,8 +212,8 @@ const RULES_772: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop772::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop772::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop772::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop772::HOP.play_scope(hop, id, subjects, written),
     level_end: Some(|hop, shared, states, out, rebuilt| {
         hop772::level_end(&mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt))
     }),
@@ -238,8 +238,8 @@ const RULES_771: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop771::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop771::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop771::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop771::HOP.play_scope(hop, id, subjects, written),
     level_end: None,
 };
 
@@ -262,8 +262,8 @@ const RULES_770: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop770::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop770::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop770::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop770::HOP.play_scope(hop, id, subjects, written),
     level_end: Some(|_, _, states, _, _| {
         states.v770.forget_entities();
         Ok(())
@@ -289,8 +289,8 @@ const RULES_769: HopRules = HopRules {
             frame,
         )
     },
-    session_scope: |phase, id| hop769::HOP.is_session(phase, id),
-    play_scope: |hop, id, written| hop769::HOP.play_scope(hop, id, written),
+    session_scope: |phase, id, subjects| hop769::HOP.is_session(phase, id, subjects),
+    play_scope: |hop, id, subjects, written| hop769::HOP.play_scope(hop, id, subjects, written),
     level_end: Some(|_, _, states, _, _| {
         states.v769.forget_entities();
         Ok(())

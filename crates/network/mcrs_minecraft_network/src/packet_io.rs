@@ -1667,7 +1667,9 @@ mod tests {
     use crate::frame_jobs::{FrameJobs, FrameLane};
     use crate::{CompressedFrame, FrameBody};
     use mcrs_minecraft_protocol::configuration;
-    use mcrs_minecraft_protocol::frame::{FrameError, MAX_FRAME_BODY, PacketFrame, TransformFault};
+    use mcrs_minecraft_protocol::frame::{
+        FrameError, MAX_FRAME_BODY, PacketFrame, Subjects, TransformFault,
+    };
     use mcrs_minecraft_protocol::login::{ClientboundLoginDisconnect, LoginCompression};
     use mcrs_minecraft_protocol::status::PingRequest;
     use mcrs_minecraft_protocol::status::StatusResponse;
@@ -1704,6 +1706,7 @@ mod tests {
         fn outbound(
             &mut self,
             _packet: &[u8],
+            _subjects: Subjects,
             _records: &mut BytesMut,
             (): &mut (),
         ) -> Result<Translated, TransformFault> {
@@ -2396,6 +2399,7 @@ mod tests {
         fn outbound(
             &mut self,
             _packet: &[u8],
+            _subjects: Subjects,
             _records: &mut BytesMut,
             (): &mut (),
         ) -> Result<Translated, TransformFault> {

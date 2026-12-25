@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::bytes::BytesMut;
-use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
@@ -34,7 +34,7 @@ fn split(
     Ok(Translated::Written)
 }
 
-fn never(_: Phase, _: i32) -> bool {
+fn never(_: Phase, _: i32, _: Subjects) -> bool {
     false
 }
 
@@ -55,7 +55,7 @@ fn emulate(
     Ok(Translated::Unchanged)
 }
 
-fn older_keep_alive(phase: Phase, id: i32) -> bool {
+fn older_keep_alive(phase: Phase, id: i32, _: Subjects) -> bool {
     phase == Phase::Game && id == clientbound_v777::play_clientbound::KEEP_ALIVE
 }
 
@@ -64,7 +64,7 @@ const SPLIT: HopRules = HopRules {
     down: split,
     up: split,
     session_scope: never,
-    play_scope: |_, _, _| DownScope::Queue,
+    play_scope: |_, _, _, _| DownScope::Queue,
     level_end: None,
 };
 
@@ -101,12 +101,12 @@ fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_on
         down: emulate,
         up: emulate,
         session_scope: never,
-        play_scope: |_, _, _| DownScope::Queue,
+        play_scope: |_, _, _, _| DownScope::Queue,
         level_end: None,
     };
     let second = HopRules {
         session_scope: older_keep_alive,
-        play_scope: |_, _, _| DownScope::Queue,
+        play_scope: |_, _, _, _| DownScope::Queue,
         ..Hop::V776.route()[1]
     };
     let body = [0; 8];

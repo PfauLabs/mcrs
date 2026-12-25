@@ -18,7 +18,8 @@ use crate::{chunk, clientbound, configuration, entity, login, particle, serverbo
 
 pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_26_1,
-    session: &[source::ENTITY_EVENT],
+    session: &[],
+    entities: &[source::SET_ENTITY_DATA, source::ENTITY_EVENT],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {
@@ -94,7 +95,7 @@ const DOWN: &[HookRow<()>] = &[
     }),
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::COMMANDS, commands),
-    HookRow::play(source::ADD_ENTITY, clientbound::add_entity_packet),
+    HookRow::play_packet_only(source::ADD_ENTITY, &[], clientbound::add_entity_packet),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::ENTITY_EVENT, entity::entity_event),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
