@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use bevy_app::{App, PluginGroup};
@@ -36,7 +35,7 @@ const PATIENCE: Duration = Duration::from_secs(120);
 pub struct WorldServer {
     pub worlds: Placement,
     pub rules: DimensionBlockRules,
-    pub save: Option<PathBuf>,
+    pub world: Option<WorldFolder>,
 }
 
 impl Default for WorldServer {
@@ -44,7 +43,7 @@ impl Default for WorldServer {
         Self {
             worlds: Placement::Inline,
             rules: DimensionBlockRules::default(),
-            save: None,
+            world: None,
         }
     }
 }
@@ -58,7 +57,7 @@ impl WorldServer {
         plugins.network.announce_on_lan = false;
         plugins.worlds.seed = 4;
         plugins.worlds.preset = "beta".to_owned();
-        plugins.worlds.world = self.save.map(WorldFolder::Save);
+        plugins.worlds.world = self.world;
         let mut app = App::new();
         app.add_plugins(plugins.build());
         app.insert_resource(self.rules);

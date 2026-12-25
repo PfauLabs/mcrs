@@ -103,6 +103,7 @@ mod world {
     mod light_engine_e2e;
     pub(crate) mod persistence;
     mod player_file;
+    mod read_only;
     mod view_distance;
     pub(crate) mod world_server;
     mod worldgen_y_range_clamp;

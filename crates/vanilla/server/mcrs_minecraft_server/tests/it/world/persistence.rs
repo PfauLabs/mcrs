@@ -27,6 +27,7 @@ use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_section::{BlockEntity, SectionIndex, SectionStage};
+use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
@@ -66,7 +67,7 @@ const MONUMENT: BlockPos = BlockPos::new(24, 64, 8);
 const SEED: i64 = 4;
 const PATIENCE: Duration = Duration::from_secs(120);
 
-fn scratch_world(name: &str) -> PathBuf {
+pub(crate) fn scratch_world(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mcrs-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -105,17 +106,17 @@ fn viewed(app: &mut App, label: Entity) {
     spawn_viewer(world, PlayerSession(1), DVec3::new(8.5, 100.0, 8.5), 2);
 }
 
-fn landed(app: &mut App, label: Entity, pos: BlockPos) {
+pub(crate) fn landed(app: &mut App, label: Entity, pos: BlockPos) {
     tick_until(app, label, "the edited column landed", |world| {
         let dimension = dimension_of(world);
         block_at(world, dimension, pos).is_some()
     });
 }
 
-fn started(save_dir: &Path) -> (App, Entity) {
+pub(crate) fn started(folder: WorldFolder) -> (App, Entity) {
     let mut app = WorldServer {
         worlds: Placement::Thread,
-        save: Some(save_dir.to_path_buf()),
+        world: Some(folder),
         ..WorldServer::default()
     }
     .start();
@@ -125,7 +126,7 @@ fn started(save_dir: &Path) -> (App, Entity) {
     (app, label)
 }
 
-fn save(app: &mut App, expected: AppExit) {
+pub(crate) fn save(app: &mut App, expected: AppExit) {
     app.world_mut().write_message(ShutdownRequest);
     let deadline = Instant::now() + PATIENCE;
     while app.should_exit().is_none() {
@@ -158,7 +159,7 @@ fn a_restart_brings_the_world_back_and_a_failed_player_write_fails_the_shutdown(
     let column = ColumnPos::new(MONUMENT.x >> 4, MONUMENT.z >> 4);
     let generated = ocean_monument::rebuild(SEED, column).expect("a monument builds at the column");
 
-    let (mut first, label) = started(&save_dir);
+    let (mut first, label) = started(WorldFolder::Save(save_dir.clone()));
     landed(&mut first, label, MONUMENT);
     let glowstone = block_state(&first, "minecraft:glowstone");
     let chest = block_state(&first, "minecraft:chest");
@@ -183,7 +184,7 @@ fn a_restart_brings_the_world_back_and_a_failed_player_write_fails_the_shutdown(
     assert!(region.is_some(), "the overworld holds no region file");
     save_monument_without_rooms(disk, column, &generated);
 
-    let (mut second, label) = started(&save_dir);
+    let (mut second, label) = started(WorldFolder::Save(save_dir.clone()));
     landed(&mut second, label, MONUMENT);
     let world = dimension_world(&mut second, label);
     let dimension = dimension_of(world);
@@ -272,7 +273,7 @@ enum Reopen {
 #[test]
 fn a_dimension_closed_at_run_time_keeps_its_edits_when_it_opens_again() {
     let save_dir = scratch_world("reopen");
-    let (mut app, mut label) = started(&save_dir);
+    let (mut app, mut label) = started(WorldFolder::Save(save_dir.clone()));
     let glowstone = block_state(&app, "minecraft:glowstone");
 
     for (reopen, pos) in [(Reopen::NextFrame, EDITED), (Reopen::SameFrame, CHEST)] {
