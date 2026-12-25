@@ -978,6 +978,10 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     let sessions = [target_session, watcher_session];
     let run = |server: &mut PlayServer, command| run_command(server, target, sessions, command);
     let _ = run(&mut server, "gamemode survival");
+    let health_entry = |health| Seen::Data {
+        id,
+        health: Some(health),
+    };
 
     for (command, hurt_animations, health) in [
         ("damage @s 4 minecraft:mob_attack", vec![id], 16.0),
@@ -985,13 +989,9 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     ] {
         let _ = server.ticks_all(20);
         let round = run(&mut server, command);
-        let health = || Seen::Data {
-            id,
-            health: Some(health),
-        };
         assert_eq!(
             round.data,
-            [vec![health()], vec![health()]],
+            [vec![health_entry(health)], vec![health_entry(health)]],
             "{command}: the hit player and its viewer get the health entry"
         );
         assert_eq!(
@@ -1017,17 +1017,13 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
 
     let _ = server.ticks_all(20);
     let round = run(&mut server, "kill @s");
-    let dying = || Seen::Dying {
-        id,
-        health: Some(0.0),
-    };
-    let health = Seen::Data {
+    let dying = Seen::Dying {
         id,
         health: Some(0.0),
     };
     assert_eq!(
         round.data,
-        [vec![health], vec![dying()]],
+        [vec![health_entry(0.0)], vec![dying]],
         "the death sends one entity data packet: the health to the dying player, the pose too to its viewer"
     );
     assert_eq!(
