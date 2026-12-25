@@ -364,6 +364,7 @@ fn entry(identifier: &str, properties: Vec<BlockProperty>, base: u16) -> BlockEn
         state_count: count,
         properties: BlockProperties(properties),
         container_slots: None,
+        block_entity: None,
     }
 }
 

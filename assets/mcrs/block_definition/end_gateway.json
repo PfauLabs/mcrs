@@ -28,7 +28,9 @@
       "minecraft:instrument_sound": {
         "down": "harp"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:end_gateway"
+      },
       "minecraft:destructible_by_mining": false,
       "mcrs:use_shape_for_light_occlusion": false,
       "mcrs:occlusion_shape": [],

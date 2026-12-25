@@ -14,6 +14,7 @@ use crate::material::PushReaction;
 use crate::material::map::MapColor;
 use crate::side_height::SideHeight;
 use crate::state_condition::{ConditionError, StateCondition, StateInputs};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{Direction, DirectionSet};
@@ -125,6 +126,7 @@ pub struct BlockEntry {
     pub state_count: u16,
     pub properties: BlockProperties,
     pub container_slots: Option<u8>,
+    pub block_entity: Option<BlockEntityType>,
 }
 
 impl BlockEntry {
@@ -761,6 +763,7 @@ impl Builder {
                 .as_ref()
                 .and_then(|block_entity| block_entity.container)
                 .map(|container| container.slot_count),
+            block_entity: components.block_entity.and_then(|def| def.kind),
         });
         Ok(())
     }

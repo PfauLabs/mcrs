@@ -54,7 +54,9 @@
       "minecraft:instrument_sound": {
         "up": "creeper"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:skull"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 1
       },

@@ -48,7 +48,7 @@ protocol names a block by.
 | `minecraft:instrument_sound` | the instrument of a note block next to the state, under `up` when the instrument sounds from a note block above it and `down` otherwise |
 | `minecraft:replaceable` | present when placing a block can replace the state |
 | `minecraft:flammable` | `catch_chance_modifier` the ignite odds and `destroy_chance_modifier` the burn odds of the state, both always written; `lava_flammable` when lava can set the state on fire; absent when both odds are 0 and lava cannot set the state on fire |
-| `minecraft:block_entity` | present when the state has a block entity, with `container.slot_count` when the block entity is a container |
+| `minecraft:block_entity` | present when the state has a block entity, with its `type` when the block creates one, and with `container.slot_count` when the block entity is a container |
 | `minecraft:loot` | the loot table of the block, absent when the block has none |
 | `minecraft:placement_filter` | where the neighbours must be for the block to stay, see below |
 | `minecraft:support` | the support shape, when it is not the collision shape, see below |

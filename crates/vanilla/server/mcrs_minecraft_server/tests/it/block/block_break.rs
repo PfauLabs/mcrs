@@ -913,6 +913,16 @@ fn block_entity_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) ->
         .id()
 }
 
+fn created_block_entity(server: &mut PlayServer, pos: BlockPos) -> Entity {
+    let world = server.world();
+    world
+        .query::<(Entity, &BlockEntity)>()
+        .iter(world)
+        .find(|(_, BlockEntity(entry))| entry.position() == pos)
+        .map(|(entity, _)| entity)
+        .expect("the block came with its block entity")
+}
+
 fn exists(server: &mut PlayServer, entity: Entity) -> bool {
     server.world().get_entity(entity).is_ok()
 }
@@ -923,8 +933,8 @@ fn a_broken_block_takes_only_its_own_block_entity() {
     let breaker = breaker_at(&mut server, GameMode::Creative, chest, NEAR);
     let other = NEAR + IVec3::X;
     place(&mut server, &breaker, other, chest);
-    let broken = block_entity_at(&mut server, &breaker, NEAR);
-    let kept = block_entity_at(&mut server, &breaker, other);
+    let broken = created_block_entity(&mut server, NEAR);
+    let kept = created_block_entity(&mut server, other);
 
     send(&mut server, &breaker, &start_action(NEAR, 5));
 
@@ -961,7 +971,7 @@ fn a_new_state_of_the_same_block_keeps_the_block_entity() {
     let north = part_state(&mut server, "minecraft:chest", &[("facing", "north")]);
     let east = part_state(&mut server, "minecraft:chest", &[("facing", "east")]);
     let breaker = breaker_at(&mut server, GameMode::Creative, north, NEAR);
-    let block_entity = block_entity_at(&mut server, &breaker, NEAR);
+    let block_entity = created_block_entity(&mut server, NEAR);
 
     place(&mut server, &breaker, NEAR, east);
 

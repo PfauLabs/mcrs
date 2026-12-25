@@ -55,6 +55,7 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:crafter",
         "container": {
           "slot_count": 9
         }

@@ -38,6 +38,7 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:hopper",
         "container": {
           "slot_count": 5
         }

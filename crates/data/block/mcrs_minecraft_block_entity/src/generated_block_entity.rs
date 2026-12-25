@@ -40,6 +40,7 @@ pub enum GeneratedBlockEntity {
         x: i32,
         y: i32,
         z: i32,
+        #[serde(default)]
         bees: Vec<BeeOccupant>,
     },
     Chest(ContainerData),
@@ -470,6 +471,16 @@ impl GeneratedBlockEntity {
             }
         }
         Ok(Some(entity))
+    }
+
+    pub fn placed(
+        kind: BlockEntityType,
+        pos: BlockPos,
+        front: JigsawFront,
+    ) -> Result<Option<Self>, mcrs_minecraft_nbt::Error> {
+        let mut nbt = NbtCompound::new();
+        nbt.put_string("id", kind.as_static_str().to_owned());
+        Self::from_template(&nbt, pos, None, front)
     }
 
     pub fn chest(pos: BlockPos, loot_table: String, loot_table_seed: i64) -> Self {

@@ -39,7 +39,9 @@
       "minecraft:instrument_sound": {
         "down": "basedrum"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:potent_sulfur"
+      },
       "minecraft:destructible_by_mining": {
         "item_specific_speeds": [
           {
