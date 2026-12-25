@@ -29,6 +29,12 @@ impl KeyedStream {
     #[inline]
     #[must_use]
     pub fn unit(&self, draw: u64) -> f64 {
-        (mix(self.seed ^ mix(draw)) >> 11) as f64 / (1_u64 << 53) as f64
+        (self.seed(draw) >> 11) as f64 / (1_u64 << 53) as f64
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn seed(&self, draw: u64) -> u64 {
+        mix(self.seed ^ mix(draw))
     }
 }

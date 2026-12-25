@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use crate::equipment_attributes::{
     CarriedEquipmentModifiers, EquipmentModifiers, apply_equipment_attributes,
 };
-use crate::tool_wear::wear_tools;
+use crate::tool_wear::{PendingWear, apply_wear, has_pending_wear, wear_tools};
 
 const EQUIPMENT_MODIFIERS_KEYS: &[&str] = &["mcrs:equipment_modifiers"];
 
@@ -44,6 +44,7 @@ impl Plugin for DimensionEnchantmentPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<SlotChanged>()
             .add_message::<BlockBroken>()
+            .init_resource::<PendingWear>()
             .add_systems(
                 FixedUpdate,
                 (
@@ -56,8 +57,11 @@ impl Plugin for DimensionEnchantmentPlugin {
                         .run_if(resource_exists::<Baked<EnchantmentEffects>>)
                         .in_set(TickSet::Project)
                         .before(OwnAttributesSet),
-                    wear_tools
-                        .run_if(on_message::<BlockBroken>)
+                    (
+                        wear_tools.run_if(on_message::<BlockBroken>),
+                        apply_wear.run_if(has_pending_wear),
+                    )
+                        .chain()
                         .in_set(TickSet::WorldWrite)
                         .after(BlockSimulationSet)
                         .before(DamageSet::PlayerTick),

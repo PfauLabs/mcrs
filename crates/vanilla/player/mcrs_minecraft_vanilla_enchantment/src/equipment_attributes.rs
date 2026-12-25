@@ -1,9 +1,8 @@
-use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::query::{Changed, With};
-use bevy_ecs::system::{Commands, Local, Query, Res};
+use bevy_ecs::query::{Added, Changed, With};
+use bevy_ecs::system::{Commands, Local, ParamSet, Query, Res};
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Baked;
@@ -83,7 +82,10 @@ impl PersistedForm<EquipmentModifiers> for CarriedEquipmentModifiers {
 pub(crate) fn apply_equipment_attributes(
     mut changes: MessageReader<SlotChanged>,
     reselected: Query<Entity, (With<Player>, Changed<Selected>)>,
-    mut players: Query<(Entity, &Slots, &Selected, Option<&mut EquipmentModifiers>), With<Player>>,
+    mut players: ParamSet<(
+        Query<Entity, (With<Player>, Added<EquipmentModifiers>)>,
+        Query<(&Slots, &Selected, Option<&mut EquipmentModifiers>), With<Player>>,
+    )>,
     stacks: Stacks,
     effects: Res<Baked<EnchantmentEffects>>,
     mut dirty: Local<Vec<(Entity, EquipmentSlot)>>,
@@ -91,9 +93,13 @@ pub(crate) fn apply_equipment_attributes(
     mut commands: Commands,
 ) {
     dirty.clear();
+    for player in &players.p0() {
+        dirty.extend(EquipmentSlot::ALL.map(|slot| (player, slot)));
+    }
+    let mut holders = players.p1();
     for change in changes.read() {
         let holder = change.slot.holder;
-        let Ok((_, _, &selected, _)) = players.get(holder) else {
+        let Ok((_, &selected, _)) = holders.get(holder) else {
             continue;
         };
         dirty.extend(
@@ -108,18 +114,13 @@ pub(crate) fn apply_equipment_attributes(
             .iter()
             .map(|player| (player, EquipmentSlot::MainHand)),
     );
-    for (player, .., modifiers) in players.iter_mut() {
-        if modifiers.is_some_and(|modifiers| modifiers.is_added()) {
-            dirty.extend(EquipmentSlot::ALL.map(|slot| (player, slot)));
-        }
-    }
     dirty.sort_unstable_by_key(|&(player, slot)| (player, slot as u8));
     dirty.dedup();
     for changed in dirty.chunk_by(|left, right| left.0 == right.0) {
         let Some(&(player, _)) = changed.first() else {
             continue;
         };
-        let Ok((_, slots, &selected, modifiers)) = players.get_mut(player) else {
+        let Ok((slots, &selected, modifiers)) = holders.get_mut(player) else {
             continue;
         };
         let mut fresh = None;
