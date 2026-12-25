@@ -64,6 +64,7 @@ pub use configuration::translate_registry;
 pub use configuration::update_tags;
 pub use dispatch::Ctx;
 pub use dispatch::Handled;
+pub use dispatch::HookReads;
 pub use dispatch::HookRow;
 pub use dispatch::Hooks;
 pub use dispatch::Hop;

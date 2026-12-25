@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, HopRules, HopStates, down};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
+    DownScope, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
 
 use crate::pipeline::{PLAYER, Pipeline, ZOMBIE, packet, var_int};
@@ -64,6 +64,7 @@ const SPLIT: HopRules = HopRules {
     down: split,
     up: split,
     session_scope: never,
+    play_scope: |_, _, _| DownScope::Queue,
     level_end: None,
 };
 
@@ -100,10 +101,12 @@ fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_on
         down: emulate,
         up: emulate,
         session_scope: never,
+        play_scope: |_, _, _| DownScope::Queue,
         level_end: None,
     };
     let second = HopRules {
         session_scope: older_keep_alive,
+        play_scope: |_, _, _| DownScope::Queue,
         ..Hop::V776.route()[1]
     };
     let body = [0; 8];

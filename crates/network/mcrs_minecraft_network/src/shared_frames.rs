@@ -19,6 +19,24 @@ pub struct SharedFrames<T: FrameTransform = Identity> {
     kept: VecDeque<PacketKey>,
     encoder: PacketEncoder,
     lone_bytes: usize,
+    records: HashMap<PacketKey, RecordsOfForms<T>>,
+}
+
+struct RecordsOfForms<T: FrameTransform> {
+    _source: Bytes,
+    forms: Vec<(T::SharedForm, Option<SharedRecords<T::Tally>>)>,
+}
+
+#[derive(Clone)]
+pub(crate) struct SharedRecords<Tally> {
+    pub(crate) records: Bytes,
+    pub(crate) change: Tally,
+}
+
+pub(crate) enum FoundRecords<Tally> {
+    Shared(SharedRecords<Tally>),
+    OfSession,
+    Unknown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,6 +126,7 @@ impl<T: FrameTransform> Default for SharedFrames<T> {
             kept: VecDeque::new(),
             encoder: PacketEncoder::default(),
             lone_bytes: 0,
+            records: HashMap::new(),
         }
     }
 }
@@ -164,10 +183,41 @@ impl<T: FrameTransform> SharedFrames<T> {
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.packets.is_empty()
+        self.packets.is_empty() && self.records.is_empty()
+    }
+
+    pub(crate) fn find_records(
+        &self,
+        source: &Bytes,
+        form: &T::SharedForm,
+    ) -> FoundRecords<T::Tally> {
+        let forms = self.records.get(&PacketKey::of(source));
+        let found = forms.and_then(|held| held.forms.iter().find(|(held, _)| held == form));
+        match found {
+            Some((_, Some(shared))) => FoundRecords::Shared(shared.clone()),
+            Some((_, None)) => FoundRecords::OfSession,
+            None => FoundRecords::Unknown,
+        }
+    }
+
+    pub(crate) fn hold_records(
+        &mut self,
+        source: Bytes,
+        form: T::SharedForm,
+        shared: Option<SharedRecords<T::Tally>>,
+    ) {
+        let held = self
+            .records
+            .entry(PacketKey::of(&source))
+            .or_insert_with(|| RecordsOfForms {
+                _source: source,
+                forms: Vec::new(),
+            });
+        held.forms.push((form, shared));
     }
 
     pub fn end_dispatch(&mut self) {
+        self.records.clear();
         self.lone_bytes = 0;
         let checks = self
             .dispatched
@@ -275,9 +325,10 @@ impl<T: FrameTransform> SharedFrames<T> {
         let Some(id) = packet_id(output.packet).filter(|id| *id >= 0) else {
             return Ok(None);
         };
-        let lone = output.translated == Translated::Written || form.recipients_in_dispatch < 2;
-        if lone {
-            let lone_bytes = self.lone_bytes.saturating_add(packet.len());
+        let recipients = usize::try_from(form.recipients_in_dispatch).unwrap_or(usize::MAX);
+        if output.translated == Translated::Written || recipients < 2 {
+            let share = packet.len() / recipients.max(1);
+            let lone_bytes = self.lone_bytes.saturating_add(share);
             if lone_bytes > LONE_BYTES_PER_DISPATCH {
                 return Ok(None);
             }

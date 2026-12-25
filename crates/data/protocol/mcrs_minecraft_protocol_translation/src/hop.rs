@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol_translation_core::{HopContext, Schema, SessionState, Settings};
 
-use crate::chain::HopRules;
+use crate::chain::{HopRules, play_scopes};
 use crate::session::Session;
 #[cfg(feature = "oldest-769")]
 use mcrs_minecraft_protocol_translation_769 as hop769;
@@ -90,6 +90,7 @@ const RULES_777: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop777::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop777::HOP.play_scope(hop, id, written),
     level_end: None,
 };
 
@@ -113,6 +114,7 @@ const RULES_776: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop776::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop776::HOP.play_scope(hop, id, written),
     level_end: None,
 };
 
@@ -136,6 +138,7 @@ const RULES_775: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop775::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop775::HOP.play_scope(hop, id, written),
     level_end: None,
 };
 
@@ -159,6 +162,7 @@ const RULES_774: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop774::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop774::HOP.play_scope(hop, id, written),
     level_end: None,
 };
 
@@ -182,6 +186,7 @@ const RULES_773: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop773::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop773::HOP.play_scope(hop, id, written),
     level_end: Some(|_, _, states, _, _| {
         states.v773.level_end();
         Ok(())
@@ -208,6 +213,7 @@ const RULES_772: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop772::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop772::HOP.play_scope(hop, id, written),
     level_end: Some(|hop, shared, states, out, rebuilt| {
         hop772::level_end(&mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt))
     }),
@@ -233,6 +239,7 @@ const RULES_771: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop771::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop771::HOP.play_scope(hop, id, written),
     level_end: None,
 };
 
@@ -256,6 +263,7 @@ const RULES_770: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop770::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop770::HOP.play_scope(hop, id, written),
     level_end: Some(|_, _, states, _, _| {
         states.v770.forget_entities();
         Ok(())
@@ -282,6 +290,7 @@ const RULES_769: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop769::HOP.is_session(phase, id),
+    play_scope: |hop, id, written| hop769::HOP.play_scope(hop, id, written),
     level_end: Some(|_, _, states, _, _| {
         states.v769.forget_entities();
         Ok(())
@@ -342,6 +351,10 @@ impl Hop {
         let target = Schema::of(self.profile()?.protocol())?;
         let hops = HopContext::route(Schema::native(), target)?;
         let state = SessionState::new(settings, Schema::native(), target)?;
-        (hops.len() == self.route().len()).then(|| Session::new(state, hops))
+        let route = self.route();
+        (hops.len() == route.len()).then(|| {
+            let scopes = play_scopes(route, &hops, state.source_down);
+            Session::new(state, hops, scopes)
+        })
     }
 }

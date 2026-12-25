@@ -559,7 +559,7 @@ fn write_queue(
                     telemetry.replication_bytes_total = telemetry
                         .replication_bytes_total
                         .saturating_add(records.len() as u64);
-                    let Ok(packets) = raw.append_deferred(records, buffers) else {
+                    let Ok(packets) = raw.append_deferred(records, frames, buffers) else {
                         break;
                     };
                     telemetry

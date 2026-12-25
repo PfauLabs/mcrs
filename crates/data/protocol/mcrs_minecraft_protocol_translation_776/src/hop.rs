@@ -1,4 +1,5 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as upward;
@@ -47,16 +48,16 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity_data),
     HookRow::play(source::LOGIN, clientbound::login),
     HookRow::play(source::RESPAWN, clientbound::respawn),
-    HookRow::play(source::ENTITY_POSITION_SYNC, |c, f| {
+    HookRow::play_packet_only(source::ENTITY_POSITION_SYNC, &[], |c, f| {
         entity::position_sync(c.session, f.body, &mut c.out)
     }),
-    HookRow::play(source::MOVE_ENTITY_POS, |c, f| {
+    HookRow::play_packet_only(source::MOVE_ENTITY_POS, &[], |c, f| {
         entity::relative_move(entity::Move::Pos, f.body, &mut c.out)
     }),
-    HookRow::play(source::MOVE_ENTITY_POS_ROT, |c, f| {
+    HookRow::play_packet_only(source::MOVE_ENTITY_POS_ROT, &[], |c, f| {
         entity::relative_move(entity::Move::PosRot, f.body, &mut c.out)
     }),
-    HookRow::play(source::MOVE_ENTITY_ROT, |c, f| {
+    HookRow::play_packet_only(source::MOVE_ENTITY_ROT, &[], |c, f| {
         entity::relative_move(entity::Move::Rot, f.body, &mut c.out)
     }),
     HookRow::play(source::ADD_ENTITY, |c, f| {
@@ -70,10 +71,10 @@ const DOWN: &[HookRow<State>] = &[
     }),
     HookRow::play(source::PLAYER_POSITION, clientbound::player_position),
     HookRow::play(source::EXPLODE, clientbound::explode),
-    HookRow::play(source::SWING_ANIMATION, |c, f| {
+    HookRow::play_packet_only(source::SWING_ANIMATION, &[target::ANIMATE], |c, f| {
         clientbound::swing(c.session, f.body, &mut c.out)
     }),
-    HookRow::play(source::ANIMATE, |c, f| {
+    HookRow::play_packet_only(source::ANIMATE, &[], |c, f| {
         clientbound::animate(c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::LEVEL_EVENT, clientbound::level_event),

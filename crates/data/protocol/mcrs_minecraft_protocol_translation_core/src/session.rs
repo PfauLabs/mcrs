@@ -263,6 +263,18 @@ impl Transitions {
         })
     }
 
+    #[must_use]
+    pub fn changes_play(&self, id: i32) -> bool {
+        let rows = [
+            Some(self.reconfiguration),
+            self.login,
+            self.respawn,
+            self.add_entity,
+            self.remove_entities,
+        ];
+        rows.contains(&Some(id))
+    }
+
     fn next(self, phase: Phase, id: i32) -> Phase {
         match phase {
             Phase::Login if id == self.configuration => Phase::Configuration,
@@ -271,6 +283,13 @@ impl Transitions {
             phase => phase,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DownScope {
+    Version,
+    Queue,
+    Writer,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

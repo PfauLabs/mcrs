@@ -18,6 +18,7 @@ use tracing::warn;
 
 use crate::frame_output::{FrameChunks, FrameHook, Hooked, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
+use crate::shared_frames::{FoundRecords, SharedFrames, SharedRecords};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 
@@ -283,9 +284,10 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_deferred(
         &mut self,
         records: Bytes,
+        frames: &mut SharedFrames<T>,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, TransformFault> {
-        let records = self.translate(records, buffers)?;
+        let records = self.translate_deferred(records, frames, buffers)?;
         if records.is_empty() {
             return Ok(0);
         }
@@ -293,6 +295,35 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.deferred_bytes = self.deferred_bytes.saturating_add(records.len());
         self.deferred.push_back(OutboundPart::Packets(records));
         Ok(count)
+    }
+
+    fn translate_deferred(
+        &mut self,
+        source: Bytes,
+        frames: &mut SharedFrames<T>,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<Bytes, TransformFault> {
+        let Some(form) = self.transform.records_form() else {
+            return self.translate(source, buffers);
+        };
+        match frames.find_records(&source, &form) {
+            FoundRecords::Shared(SharedRecords { records, change }) => {
+                self.transform.add_tally(&change);
+                Ok(records)
+            }
+            FoundRecords::OfSession => self.translate(source, buffers),
+            FoundRecords::Unknown => {
+                let is_shared = self.transform.shares_records(&source);
+                let before = self.transform.tally();
+                let records = self.translate(source.clone(), buffers)?;
+                let shared = is_shared.then(|| SharedRecords {
+                    records: records.clone(),
+                    change: self.transform.tally_since(&before),
+                });
+                frames.hold_records(source, form, shared);
+                Ok(records)
+            }
+        }
     }
 
     pub(crate) fn end(&mut self, class: CloseClass) {
@@ -1060,7 +1091,11 @@ mod tests {
         let mut queue = WriterQueue::<Identity>::default();
         let entities = entity_records(0, 1000);
         queue
-            .append_deferred(entities.clone(), &mut FrameBuffers::default())
+            .append_deferred(
+                entities.clone(),
+                &mut SharedFrames::default(),
+                &mut FrameBuffers::default(),
+            )
             .unwrap();
         queue
             .append(&keep_alive(-1), &mut FrameBuffers::default())
@@ -1078,7 +1113,11 @@ mod tests {
         let records = entity_records(0, 2000);
         for _ in 0..64 {
             queue
-                .append_deferred(records.clone(), &mut FrameBuffers::default())
+                .append_deferred(
+                    records.clone(),
+                    &mut SharedFrames::default(),
+                    &mut FrameBuffers::default(),
+                )
                 .unwrap();
         }
         let first = queue.pop().unwrap();
@@ -1093,7 +1132,11 @@ mod tests {
         let mut queue = WriterQueue::<Identity>::default();
         let entities = entity_records(0, 10);
         queue
-            .append_deferred(entities.clone(), &mut FrameBuffers::default())
+            .append_deferred(
+                entities.clone(),
+                &mut SharedFrames::default(),
+                &mut FrameBuffers::default(),
+            )
             .unwrap();
         queue.fence();
         queue
@@ -1124,7 +1167,11 @@ mod tests {
         );
         assert_eq!(
             queue
-                .append_deferred(entity_records(4, 1), &mut FrameBuffers::default())
+                .append_deferred(
+                    entity_records(4, 1),
+                    &mut SharedFrames::default(),
+                    &mut FrameBuffers::default()
+                )
                 .unwrap(),
             2
         );

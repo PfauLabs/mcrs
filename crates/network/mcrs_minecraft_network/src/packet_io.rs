@@ -1382,10 +1382,11 @@ impl<T: FrameTransform> RawConnection<T> {
     pub fn append_deferred(
         &mut self,
         records: Bytes,
+        frames: &mut SharedFrames<T>,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, SendError> {
         self.open()?;
-        let appended = self.queue.append_deferred(records, buffers);
+        let appended = self.queue.append_deferred(records, frames, buffers);
         self.forward_inbound_fact();
         appended.map_err(|fault| self.end_by_transform(fault))
     }

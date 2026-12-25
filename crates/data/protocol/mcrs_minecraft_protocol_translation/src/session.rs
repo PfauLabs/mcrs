@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, HopContext, Passage, RegistryFacts, SessionState,
+    DownScope, Edits, HopContext, Passage, Phase, RegistryFacts, SessionState,
 };
 
 #[derive(Debug, Default)]
@@ -39,6 +39,7 @@ pub struct Session {
     pub shared: SessionState,
     pub states: HopStates,
     pub hops: Vec<HopContext>,
+    pub(crate) play_scopes: Vec<DownScope>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -80,12 +81,26 @@ impl HopStates {
 
 impl Session {
     #[must_use]
-    pub(crate) fn new(shared: SessionState, hops: Vec<HopContext>) -> Self {
+    pub(crate) fn new(
+        shared: SessionState,
+        hops: Vec<HopContext>,
+        play_scopes: Vec<DownScope>,
+    ) -> Self {
         Self {
+            play_scopes,
             shared,
             states: HopStates::default(),
             hops,
         }
+    }
+
+    pub(crate) fn play_scope(&self, id: i32) -> Option<DownScope> {
+        let row = usize::try_from(id).ok()?;
+        self.play_scopes.get(row).copied()
+    }
+
+    pub(crate) fn shares_versions(&self) -> bool {
+        self.shared.phase == Phase::Game && self.shared.registries.writer.is_published()
     }
 
     pub(crate) fn is_unconfigured(&self) -> bool {

@@ -1,9 +1,9 @@
-use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{FrameTransform, TransformSelector, Translated};
+use mcrs_minecraft_protocol::{Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, SharedForm, Transform, TranslationBuffers};
-use mcrs_minecraft_protocol_translation_core::Counters;
+use mcrs_minecraft_protocol_translation_core::{Counters, put_raw};
 
 use crate::capture::{CAPTURE, split};
 use crate::copies::{CONFIGURATION, LOGIN, PLAY};
@@ -101,5 +101,54 @@ fn a_form_covers_each_input_of_a_shared_chunk_frame() {
         reusing.add_tally(&change);
         assert_eq!(reusing.counters(), second.counters(), "{protocol:?}");
         assert_ne!(change, Counters::default(), "{protocol:?}");
+    }
+}
+
+#[test]
+fn a_shared_packet_has_the_same_bytes_for_each_session_of_a_version() {
+    let play: Vec<&[u8]> = CAPTURE
+        .iter()
+        .filter(|record| record.clientbound && record.state == PLAY)
+        .map(|record| record.packet.as_slice())
+        .collect();
+    for profile in older_profiles() {
+        let protocol = profile.protocol();
+        let mut first = joined(profile, 1);
+        let mut second = joined(profile, usize::MAX);
+        let mut shared = 0;
+        for packet in &play {
+            let mut record = BytesMut::new();
+            put_raw(&mut record, packet).unwrap();
+            if !first.shares_records(&record) {
+                continue;
+            }
+            let id = split(packet).0;
+            let form = first.shared_form(packet);
+            shared += 1;
+            assert_eq!(second.shared_form(packet), form, "{protocol} {id}");
+            let before = [first.tally(), second.tally()];
+            assert_eq!(
+                outbound(&mut first, packet),
+                outbound(&mut second, packet),
+                "{protocol} {id}"
+            );
+            assert_eq!(
+                first.tally_since(&before[0]),
+                second.tally_since(&before[1]),
+                "{protocol} {id}"
+            );
+        }
+        assert!(shared > 0, "{protocol}");
+        let broadcasts = [
+            play_clientbound::PLAYER_INFO_UPDATE,
+            play_clientbound::PLAYER_INFO_REMOVE,
+            play_clientbound::SYSTEM_CHAT,
+        ];
+        for id in broadcasts {
+            let mut packet = Vec::new();
+            VarInt(id).encode(&mut packet).unwrap();
+            let form = first.shared_form(&packet);
+            assert_eq!(form, Some(SharedForm::Packet { protocol }), "{id}");
+        }
     }
 }

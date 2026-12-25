@@ -1,11 +1,12 @@
 use alloc::vec::Vec;
+use core::mem;
 
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, PacketSide, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    FACT_RECORD, Frame, HopContext, Phase, Records, SessionState, TranslateError, put_record,
-    record_frames, renumber, split_id,
+    Domain, DownScope, FACT_RECORD, Frame, HopContext, Phase, Records, Schema, SessionState,
+    Transitions, TranslateError, put_record, record_frames, renumber, split_id,
 };
 
 use crate::session::{HopStates, Session, TranslationBuffers};
@@ -30,12 +31,15 @@ pub type LevelEnd = fn(
     &mut Vec<u8>,
 ) -> Result<(), TranslateError>;
 
+pub type PlayScope = fn(&HopContext, i32, &mut Vec<i32>) -> DownScope;
+
 #[derive(Clone, Copy, Debug)]
 pub struct HopRules {
     pub profile: fn() -> Option<&'static EndpointProfile>,
     pub down: Stage,
     pub up: Stage,
     pub session_scope: fn(Phase, i32) -> bool,
+    pub play_scope: PlayScope,
     pub level_end: Option<LevelEnd>,
 }
 
@@ -223,6 +227,7 @@ fn end_level(
         shared,
         states,
         hops,
+        ..
     } = session;
     let mut written = false;
     for (index, (rules, hop)) in route.iter().zip(&*hops).enumerate() {
@@ -352,6 +357,42 @@ fn session_scope(route: &[HopRules], hops: &[HopContext], phase: Phase, id: i32)
     false
 }
 
+pub(crate) fn play_scopes(
+    route: &[HopRules],
+    hops: &[HopContext],
+    source: Transitions,
+) -> Vec<DownScope> {
+    let domain = Domain::Packets(ConnectionState::Game, PacketSide::Clientbound);
+    let count = Schema::native().domain_len(domain).unwrap_or_default();
+    let mut ids = Vec::new();
+    let mut written = Vec::new();
+    let mut scope_of = |native: i32| {
+        ids.clear();
+        ids.push(native);
+        let mut scope = if source.changes_play(native) {
+            DownScope::Queue
+        } else {
+            DownScope::Version
+        };
+        for (rules, hop) in route.iter().zip(hops) {
+            written.clear();
+            for &id in &ids {
+                match (rules.play_scope)(hop, id, &mut written) {
+                    DownScope::Version => {}
+                    DownScope::Queue => scope = DownScope::Queue,
+                    DownScope::Writer => return DownScope::Writer,
+                }
+            }
+            mem::swap(&mut ids, &mut written);
+        }
+        scope
+    };
+    (0..count)
+        .filter_map(|native| i32::try_from(native).ok())
+        .map(&mut scope_of)
+        .collect()
+}
+
 fn chain<'f>(
     route: &[HopRules],
     session: &mut Session,
@@ -367,6 +408,7 @@ fn chain<'f>(
         shared,
         states,
         hops,
+        ..
     } = session;
     let steps = route.iter().zip(&*hops);
     let start = Ran::Frame(frame);

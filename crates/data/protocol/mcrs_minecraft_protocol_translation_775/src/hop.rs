@@ -70,7 +70,7 @@ const DOWN: &[HookRow<()>] = &[
             &mut c.out,
         )
     }),
-    HookRow::play(source::BLOCK_UPDATE, |c, f| {
+    HookRow::play_packet_only(source::BLOCK_UPDATE, &[], |c, f| {
         chunk::block_update(c.hop, f.body, &mut c.out).map(|()| Handled::Done)
     }),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, chunk::section_blocks_update),
@@ -89,7 +89,7 @@ const DOWN: &[HookRow<()>] = &[
         explode(c, f, clientbound::explosion)
     }),
     HookRow::play(source::SET_PLAYER_TEAM, clientbound::player_team),
-    HookRow::play(source::UPDATE_ATTRIBUTES, |c, f| {
+    HookRow::play_packet_only(source::UPDATE_ATTRIBUTES, &[], |c, f| {
         update_attributes(c, f, |_, _, _, _| Ok(()))
     }),
     HookRow::play(source::AWARD_STATS, award_stats_merged),
