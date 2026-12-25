@@ -85,7 +85,12 @@ pub static INVALID_EVENT_CONDITION: &Lint = &lint(
     "`mcrs::event_condition` marks an item that is not a run condition",
 );
 
-pub static LINTS: [&Lint; 17] = [
+pub static SERDE_BUFFER: &Lint = &lint(
+    "mcrs::serde_buffer",
+    "a type reads through the private buffer of serde",
+);
+
+pub static LINTS: [&Lint; 18] = [
     EXCLUSIVE_SYSTEM,
     EXCLUSIVE_OBSERVER,
     UNGATED_SYSTEM,
@@ -103,6 +108,7 @@ pub static LINTS: [&Lint; 17] = [
     UNIT_IN_BUNDLE,
     ALWAYS_CHANGED_FILTER,
     INVALID_EVENT_CONDITION,
+    SERDE_BUFFER,
 ];
 
 pub fn emit(
