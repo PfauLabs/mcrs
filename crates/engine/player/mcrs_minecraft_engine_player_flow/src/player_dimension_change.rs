@@ -1,4 +1,3 @@
-use crate::MinecraftEntity;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -193,7 +192,6 @@ pub(crate) fn place(
     let player = world
         .spawn(PlayerBundle::new(
             EntityBundle {
-                minecraft_entity: MinecraftEntity,
                 dimension: InDimension(dimension),
                 transform,
                 uuid,

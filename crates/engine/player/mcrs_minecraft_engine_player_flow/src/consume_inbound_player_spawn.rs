@@ -1,4 +1,3 @@
-use crate::MinecraftEntity;
 use crate::client_view_distance::view_distance;
 use crate::enter_level_packets::LevelResources;
 use crate::minecraft_entity::EntityBundle;
@@ -220,7 +219,6 @@ fn spawn_player_entity(
         .spawn((
             PlayerBundle::new(
                 EntityBundle {
-                    minecraft_entity: MinecraftEntity,
                     dimension: InDimension(dim),
                     transform,
                     uuid: EntityUuid(profile.id),
