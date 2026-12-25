@@ -1,4 +1,5 @@
 mod logging;
+mod queue;
 mod recorder;
 mod server;
 mod sight;

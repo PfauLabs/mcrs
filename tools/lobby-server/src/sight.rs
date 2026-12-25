@@ -1,8 +1,5 @@
-use std::collections::VecDeque;
-
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
@@ -12,6 +9,8 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_shared::{HiddenBody, Unlisted};
 
 use mcrs_minecraft_lobby_scenario::ServerSetup;
+
+use crate::queue::Queue;
 
 const TICKS_PER_SECOND: f64 = 20.0;
 
@@ -30,8 +29,8 @@ pub(crate) struct CrowdSight {
 
 #[derive(Resource, Default)]
 struct Crowd {
-    shown: VecDeque<Entity>,
-    waiting: VecDeque<Entity>,
+    shown: Queue,
+    waiting: Queue,
     shown_limit: usize,
     turn_ticks: u64,
     ticks: u64,
@@ -84,10 +83,8 @@ fn show_or_hide(add: On<Add<Player>>, mut crowd: ResMut<Crowd>, mut commands: Co
 }
 
 fn forget(gone: On<Remove<Player>>, mut crowd: ResMut<Crowd>, mut commands: Commands) {
-    crowd.waiting.retain(|&player| player != gone.entity);
-    let before = crowd.shown.len();
-    crowd.shown.retain(|&player| player != gone.entity);
-    if crowd.shown.len() < before
+    crowd.waiting.remove(gone.entity);
+    if crowd.shown.remove(gone.entity)
         && let Some(next) = crowd.waiting.pop_back()
     {
         crowd.shown.push_back(next);
