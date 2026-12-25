@@ -118,8 +118,12 @@ pub fn lockstep_tick(app: &mut App, label: Entity) -> Vec<OutboundPlayerPacket> 
 }
 
 pub fn tick_until(app: &mut App, label: Entity, what: &str, done: impl Fn(&mut World) -> bool) {
+    tick_host_until(app, what, |app| done(crate::host_app::world(app, label)));
+}
+
+pub fn tick_host_until(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool) {
     let deadline = Instant::now() + PATIENCE;
-    while !done(crate::host_app::world(app, label)) {
+    while !done(app) {
         assert!(Instant::now() < deadline, "{what} never happened");
         crate::host_app::tick(app);
     }

@@ -26,7 +26,8 @@ use crate::host_app::{self, label_of, world as dimension_world};
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection, received_frames};
 use crate::world::persistence::{block_at, landed, save, scratch_world, started};
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, dimension_of, place, tick_until, wait_for_generation,
+    OVERWORLD, WorldServer, block_state, dimension_of, place, tick_host_until, tick_until,
+    wait_for_generation,
 };
 
 const EDITED: BlockPos = BlockPos::new(8, 64, 8);
@@ -98,17 +99,6 @@ fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joined {
         connection,
         session,
         _outgoing: outgoing,
-    }
-}
-
-fn tick_host_until(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
-    while !done(app) {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "{what} never happened"
-        );
-        host_app::tick(app);
     }
 }
 
