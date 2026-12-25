@@ -202,10 +202,14 @@ true, the hit is rejected and the procedure stops.
 6. The entity is in the dying state (section 8). This includes an entity with the health 0 that
    no hit killed (DMG-DTH-006).
 7. The damage type has the tag `is_fire` and the entity has the effect `fire_resistance`.
+8. An enchantment makes the entity immune to the damage source (ENCH-IMM-001 of
+   `enchantment-effects.md`).
 
 Provenance: `source_suggested_black_box_confirmed`; step 5 as DMG-PLR-001. Kind: semantic.
 Confidence: high; step 5 as DMG-PLR-001. Experiment for step 2: ATK-E4 of `player-attack.md`;
-`tools/mcrs_minecraft_probe/traces/player_attack.json`.
+`tools/mcrs_minecraft_probe/traces/player_attack.json`. Experiment for step 8: ENCH-E10 of
+`enchantment-effects.md`;
+`tools/vanilla-server/experiments/enchantment-combat/record/combat.jsonl`.
 
 **DMG-HIT-002** (`source_suggested_black_box_confirmed`, semantic, confidence: high). After the
 tests of DMG-HIT-001, the hit does these steps before the cooldown:
@@ -433,9 +437,11 @@ The reduction is:
 
 Thus the amplifier 4 and more gives 0.
 
-**DMG-RED-003** (`source_suggested`, semantic, confidence: medium). The order of the reductions is
-armor (DMG-RED-001), then `resistance` (DMG-RED-002), then the protection of enchantments. The
-enchantments are items, so section 12 lists them. An entity without items has no protection.
+**DMG-RED-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The order of the
+reductions is armor (DMG-RED-001), then `resistance` (DMG-RED-002), then the protection of enchantments
+(ENCH-PRT-001 of `enchantment-effects.md`). An entity without items has no protection. Experiment:
+ENCH-E9 of `enchantment-effects.md`;
+`tools/vanilla-server/experiments/enchantment-combat/record/combat.jsonl`.
 
 **DMG-RED-004** (`black_box_confirmed`, semantic, confidence: high). Absorption applies after the
 reductions (DMG-HIT-004 step 2). It applies to mobs and to players. The value stays in the range
@@ -1006,7 +1012,8 @@ Kind: semantic. Confidence: medium.
 | Subject | Where it is stated, or the reason | Hook |
 |---------|-----------------------------------|------|
 | the shield step | DMG-SHD-001 to DMG-SHD-005. The disable of a shield by an attack is out of scope. | DMG-HIT-002 |
-| items: helmets with `damages_helmet` (the amount × 0.75), the wear of armor, the protection of enchantments, the immunity of enchantments, the totem of undying | Out of scope. | DMG-HIT-002, DMG-RED-003, DMG-DTH-001 |
+| items: helmets with `damages_helmet` (the amount × 0.75), the wear of armor, the totem of undying | Out of scope. | DMG-HIT-002, DMG-DTH-001 |
+| the protection and the immunity of enchantments | `enchantment-effects.md` (ENCH-PRT-001 to ENCH-PRT-005, ENCH-IMM-001 to ENCH-IMM-004) | DMG-HIT-001, DMG-RED-003 |
 | the attack of a player, the knockback of an attack, the kill credit, the sweep | `player-attack.md` (ATK-DMG-001 to ATK-DMG-005, ATK-KB-001 to ATK-KB-005, ATK-SWP-001, ATK-SWP-002, ATK-CRD-001 to ATK-CRD-004) | DMG-SRC-002, DMG-HIT-005 |
 | the experience of a death | `experience.md` (XP-DRP-001 to XP-DRP-003) | DMG-DTH-001 step 4 |
 | loot and the drop of equipment | item entities are out of scope; `player-death.md` states the drop of a player (PLD-DRP-001 to PLD-DRP-006) | DMG-DTH-001 step 4 |

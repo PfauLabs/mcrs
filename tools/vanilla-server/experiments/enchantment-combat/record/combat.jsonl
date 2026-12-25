@@ -1,0 +1,74 @@
+{"case": "full hit, no enchantment", "got": [[6.0], []], "want": [[6.0], []], "same": true}
+{"case": "full hit, plus_three", "got": [[9.0], [2]], "want": [[9.0], [2]], "same": true}
+{"case": "full hit, double", "got": [[12.0], [2]], "want": [[12.0], [2]], "same": true}
+{"case": "full hit, minus_four", "got": [[2.0], []], "want": [[2.0], []], "same": true}
+{"case": "full hit, player as attacker and direct attacker", "got": [[16.0], [2]], "want": [[16.0], [2]], "same": true}
+{"case": "weak hit, plus_three, 9 ticks of 40", "got": [2.1832, [2]], "want": [2.18325, [2]], "same": true}
+{"case": "weak hit, plus_three, 19 ticks of 40", "got": [3.8032, [2]], "want": [3.80325, [2]], "same": true}
+{"case": "weak hit, plus_three, 29 ticks of 40", "got": [6.0232, [2]], "want": [6.023250000000001, [2]], "same": true}
+{"case": "weak hit, double, 9 ticks of 40", "got": [2.8958, [2]], "want": [2.8957499999999996, [2]], "same": true}
+{"case": "weak hit, double, 19 ticks of 40", "got": [5.2658, [2]], "want": [5.26575, [2]], "same": true}
+{"case": "weak hit, double, 29 ticks of 40", "got": [8.2358, [2]], "want": [8.235750000000001, [2]], "same": true}
+{"case": "critical hit, no enchantment", "got": [9.0, [1]], "want": [9.0, [1]], "same": true}
+{"case": "critical hit, no enchantment, actions that another player receives", "got": [1], "want": [1], "same": true}
+{"case": "critical hit, plus_three", "got": [12.0, [1, 2]], "want": [12.0, [1, 2]], "same": true}
+{"case": "critical hit, plus_three, actions that another player receives", "got": [1, 2], "want": [1, 2], "same": true}
+{"case": "sweep, ratio 0.0, None, pig beside cow", "got": [[6.0, 1.0], []], "want": [[6.0, 1.0], []], "same": true}
+{"case": "sweep, ratio 0.0, plus_three, pig beside cow", "got": [[9.0, 4.0], [2]], "want": [[9.0, 4.0], [2]], "same": true}
+{"case": "sweep, ratio 0.0, double, pig beside cow", "got": [[12.0, 2.0], [2]], "want": [[12.0, 2.0], [2]], "same": true}
+{"case": "sweep, ratio 0.0, minus_four, pig beside cow", "got": [[2.0, 0.0], []], "want": [[2.0, 0.0], []], "same": true}
+{"case": "sweep, ratio 0.0, double_zombie, pig beside zombie", "got": [[12.0, 1.0], [2]], "want": [[12.0, 1.0], [2]], "same": true}
+{"case": "sweep, ratio 0.0, double_zombie, zombie beside cow", "got": [[6.0, 2.0], []], "want": [[6.0, 2.0], []], "same": true}
+{"case": "sweep, ratio 0.5, None, pig beside cow", "got": [[6.0, 4.0], []], "want": [[6.0, 4.0], []], "same": true}
+{"case": "sweep, ratio 0.5, plus_three, pig beside cow", "got": [[9.0, 7.0], [2]], "want": [[9.0, 7.0], [2]], "same": true}
+{"case": "sweep, ratio 0.5, double, pig beside cow", "got": [[12.0, 8.0], [2]], "want": [[12.0, 8.0], [2]], "same": true}
+{"case": "sweep, ratio 0.5, minus_four, pig beside cow", "got": [[2.0, 0.0], []], "want": [[2.0, 0.0], []], "same": true}
+{"case": "sweep, ratio 0.5, double_zombie, pig beside zombie", "got": [[12.0, 4.0], [2]], "want": [[12.0, 4.0], [2]], "same": true}
+{"case": "sweep, ratio 0.5, double_zombie, zombie beside cow", "got": [[6.0, 8.0], []], "want": [[6.0, 8.0], []], "same": true}
+{"case": "attack damage 0, None", "got": [[[0.0], []], false], "want": [[[0.0], []], false], "same": true}
+{"case": "attack damage 0, plus_three", "got": [[[3.0], [2]], true], "want": [[[3.0], [2]], true], "same": true}
+{"case": "attack damage 2, minus_four", "got": [[[0.0], []], true], "want": [[[0.0], []], true], "same": true}
+{"case": "attack damage 4 on a player, minus_four", "got": false, "want": false, "same": true}
+{"case": "attack damage 4 on a player, plus_three", "got": true, "want": true, "same": true}
+{"case": "attack on an immune target", "got": [[[0.0], []], 0.0], "want": [[[0.0], []], 0.0], "same": true}
+{"case": "zombie attack, None", "got": [3.0, 3.0], "want": [3.0, 3.0], "same": true}
+{"case": "zombie attack, double", "got": [6.0, 6.0], "want": [6.0, 6.0], "same": true}
+{"case": "protection 1", "got": [96.0], "want": [96.0], "same": true}
+{"case": "protection 10", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 19", "got": [24.0], "want": [24.0], "same": true}
+{"case": "protection 20", "got": [20.0], "want": [19.999999999999996], "same": true}
+{"case": "protection 21", "got": [20.0], "want": [19.999999999999996], "same": true}
+{"case": "protection 100", "got": [20.0], "want": [19.999999999999996], "same": true}
+{"case": "protection 255", "got": [20.0], "want": [19.999999999999996], "same": true}
+{"case": "protection, one half", "got": [98.0], "want": [98.0], "same": true}
+{"case": "protection, negative", "got": [100.0], "want": [100.0], "same": true}
+{"case": "protection, sum over two slots", "got": [52.0], "want": [52.0], "same": true}
+{"case": "protection, limit of the sum", "got": [20.0], "want": [20.0], "same": true}
+{"case": "protection, negative in the sum", "got": [80.0], "want": [80.0], "same": true}
+{"case": "protection, both hands and saddle", "got": [76.0], "want": [76.0], "same": true}
+{"case": "protection, slot that does not match", "got": [100.0], "want": [100.0], "same": true}
+{"case": "protection, slot that matches", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 10 against starve", "got": [100.0], "want": [100.0], "same": true}
+{"case": "protection 10 against sonic_boom", "got": [100.0], "want": [100.0], "same": true}
+{"case": "protection 10 against out_of_world", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 10 against generic_kill", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 10 against magic", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 10 against on_fire", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 10 and resistance 2 against generic", "got": [36.0], "want": [36.0], "same": true}
+{"case": "protection 10 and resistance 2 against starve", "got": [100.0], "want": [100.0], "same": true}
+{"case": "protection 10 and resistance 2 against sonic_boom", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 10 and resistance 2 against out_of_world", "got": [60.0], "want": [60.0], "same": true}
+{"case": "protection 10 after armor 10", "got": [4.8], "want": [4.8], "same": true}
+{"case": "protection 10 before absorption", "got": [20.0], "want": [20.0], "same": true}
+{"case": "protection 10 in a partial hit", "got": [60.0, 30.0], "want": [60.0, 30.0], "same": true}
+{"case": "protection, the victim does not burn", "got": [100.0], "want": [100.0], "same": true}
+{"case": "protection, the victim burns", "got": [60.0], "want": [60.0], "same": true}
+{"case": "immunity, type of the condition", "got": ["rejected", 100.0], "want": ["rejected", 100.0], "same": true}
+{"case": "immunity, last amount stays", "got": [50.0, "rejected", 30.0], "want": [50.0, "rejected", 30.0], "same": true}
+{"case": "immunity, slot that does not match", "got": [100.0], "want": [100.0], "same": true}
+{"case": "immunity, slot that matches", "got": ["rejected"], "want": ["rejected"], "same": true}
+{"case": "immunity, types that bypass other steps", "got": ["rejected", "rejected", "rejected", "rejected"], "want": ["rejected", "rejected", "rejected", "rejected"], "same": true}
+{"case": "immunity, frost walker on the feet", "got": ["rejected", "rejected", 100.0], "want": ["rejected", "rejected", 100.0], "same": true}
+{"case": "immunity, frost walker in the hand", "got": [100.0], "want": [100.0], "same": true}
+{"case": "immunity, no armor wear and no hurt time", "got": [["rejected"], false, 0.0], "want": [["rejected"], false, 0.0], "same": true}
+{"case": "immunity, health after the command kill", "got": 1000.0, "want": 1000.0, "same": true}
