@@ -160,7 +160,6 @@ pub use text::Mapped;
 pub use text::ObjectContent;
 pub use text::SoundIdKey;
 pub use text::SoundRule;
-pub use text::any_uuid;
 pub use text::direct_sound;
 pub use text::filter_debug_stick;
 pub use text::full_key;

@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule, any_uuid,
+    HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, substitute_entry, substitute_key,
 };
 use mcrs_minecraft_text::field_name::COMPONENTS;
@@ -34,7 +34,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     layouts: PAIR,
     keys: &KEY_SUBSTITUTES,
     item: item_down,
-    uuid: any_uuid,
+    uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],

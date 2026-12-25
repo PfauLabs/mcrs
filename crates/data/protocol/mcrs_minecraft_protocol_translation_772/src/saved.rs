@@ -24,7 +24,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     layouts: LayoutPair::above(PROTOCOL_1_21_7),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
-    uuid: int_or_hyphenated_uuid,
+    uuid: Some(int_or_hyphenated_uuid),
     atlases: &[],
     objects: ObjectContent::Literal,
     removed_clicks: &[],
