@@ -8,6 +8,7 @@ use mcrs_minecraft_datapack::{
     KnownPack, PackFiles, PackSource, RootPacks, SelectedStack, read_vanilla,
 };
 use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{
     ClientPacks, Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
 };
@@ -298,4 +299,20 @@ pub fn registry_id<R>(registry: &str, name: &str) -> Id<R> {
         .id_of(&location(registry), &location(name))
         .unwrap_or_else(|| panic!("{registry} has no {name}"));
     Id::checked(number, usize::MAX).expect("a registry id")
+}
+
+pub fn sorted(tag: NbtTag) -> NbtTag {
+    match tag {
+        NbtTag::Compound(mut compound) => {
+            compound.child_tags = compound
+                .child_tags
+                .into_iter()
+                .map(|(key, value)| (key, sorted(value)))
+                .collect();
+            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
+            NbtTag::Compound(compound)
+        }
+        NbtTag::List(list) => NbtTag::List(list.into_iter().map(sorted).collect()),
+        other => other,
+    }
 }
