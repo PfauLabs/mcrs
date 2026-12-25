@@ -104,6 +104,8 @@ write the rule checks each rule that the step names against the game, with the t
   server are in the tab list of every client. The profile entry comes before the spawn, and a client
   drops a player subject whose profile entry did not arrive first.
 - **PLIST-LAT-001.** The latency update has a period of 600 to 601 ticks, for all players at once.
+  mcrs deviates (PLIST-DEV-001 of `docs/spec/player-list.md`). Each player has its own turn one time
+  in 600 ticks. At the turn, the server sends the latency of that player only if it changed.
 - **PLIST-JOIN-001, PLIST-DEP-001.** Join and leave messages go to all players.
 - **PLIST-DEP-002.** At a leave, the entity removal and the profile removal can come in either
   order. When the same UUID joins again, both removals come before the new entry and the new spawn.

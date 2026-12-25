@@ -13,8 +13,9 @@ sources:
   - docs/minecraft-bevy-sharding-architecture.md
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_core_plugin.rs
   - crates/engine/world/mcrs_minecraft_region_disk/src/lib.rs
-  - crates/engine/core/mcrs_engine_tile_delta/src/tier.rs
-  - crates/engine/core/mcrs_engine_muxer/src/planner.rs
+  - crates/engine/core/mcrs_engine_crowd/src/chooser.rs
+  - crates/engine/core/mcrs_engine_crowd/src/band.rs
+  - crates/engine/core/mcrs_engine_muxer/src/crowd_view.rs
   - crates/engine/core/mcrs_engine_muxer/src/muxer.rs
   - crates/engine/entity/mcrs_minecraft_replication_codec/src/entity_codec.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
@@ -50,7 +51,7 @@ The design rests on four ideas, and each is a small crate in the `mcrs_engine_*`
 |---|---|---|
 | World cell | `mcrs_engine_cell` | Ticks the worlds in lockstep. A dimension is one world in one cell, and only that world changes its chunks. |
 | Link | `mcrs_engine_link` | Connects two parts. Messages go in and messages come out, and no part reads the state of another part. |
-| Muxer | `mcrs_engine_muxer` | The gateway for clients. It owns the connections, decides what each client gets, and encodes a change once for all viewers of a tile. |
+| Muxer | `mcrs_engine_muxer` | The gateway for clients. It owns the connections, decides what each client gets, and encodes a change once for all viewers that get it. |
 | Data layer | `mcrs_engine_store` | Holds the versioned chunks of cold space. |
 
 Where the far end of a link runs is called its placement, and the placement is `Inline` or `Thread`.
@@ -64,7 +65,10 @@ Work inside a dimension can already run in parallel, as [How a tick runs in para
 - Each dimension is one world. The worlds tick in lockstep, either inline or each on a thread. The fields `worlds` and `muxer` of `ServerCorePlugin` choose the placement, in `crates/engine/host/mcrs_minecraft_engine_server/src/server_core_plugin.rs`.
 - A muxer stage runs on a link from the host. The host talks to each dimension over a link, with one input and one output per tick.
 - The data layer serves cold columns, with generation and light stages on a thread. A world with a save keeps its cold columns in the Anvil region files of each dimension, and a world without one keeps them in memory.
-- The muxer sends player moves in four tiers, from every 2 ticks for the nearest to every 20 ticks for the farthest. It picks a tier by distance and moves a viewer to slower tiers when the viewer goes over its player byte budget. It encodes a tile once for each tier, and every viewer of that tier gets the same bytes. Mobs use their type's tracking range and a separate update path; they count toward neither the player cap nor that budget.
+- Each viewer sees at most the 300 nearest players. The `crowd_limits` field of `DimensionWorldsPlugin` changes this limit. In a dimension with more than 128 players, the muxer makes the choice again every 10 ticks, and at once after a large move or a respawn.
+- When 128 or fewer players are in reach, the viewer gets the moves of all of them at the full rate, every 2 ticks. Above that, the 32 nearest update every 2 ticks, the next 64 every 4 ticks and the rest every 8 ticks. After that, the full rate for all comes back when fewer than 112 players are in reach.
+- Changes of pose, equipment and other metadata go to all viewers of a player at once, at any distance. The muxer encodes each of these records once for all the viewers that get it.
+- Mobs have their own path. It uses the tracking range of their type, and they do not count toward the limit of shown players.
 
 Inside a dimension, mobs are Bevy entities. Their publisher derives tile crossings from their positions; crossing a tile does not transfer a mob to another Bevy world. Players are Bevy entities too, and their separate publisher reads components to emit tile events. A tile projection is not the owner of a player's state.
 
