@@ -11,7 +11,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication_codec::remove_packet;
 use mcrs_minecraft_tab_list::{
-    Packet, TabContent, TabDiff, TabPatch, TabRows, TabScratch, TabTable, Viewer,
+    LatencyIcon, Packet, TabContent, TabDiff, TabPatch, TabRows, TabScratch, TabTable, Viewer,
 };
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
@@ -25,6 +25,7 @@ use crate::tab_texts::{Frame, TabTexts};
 
 type Takers = SmallVec<[PlayerSession; 8]>;
 
+const MAX_EXACT_LATENCIES: usize = 256;
 const IN_DIMENSION: TabSource = TabSource::Set(TabPlayers::Dimension);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -375,6 +376,7 @@ impl TabLists {
     }
 
     pub fn measure(&mut self, latency: &impl Fn(Entity) -> i32) {
+        let exact = self.players.len() <= MAX_EXACT_LATENCIES;
         for uuid in self.turns.advance() {
             let at = self
                 .players
@@ -382,7 +384,9 @@ impl TabLists {
             let player = at.ok().and_then(|at| self.players.get_mut(at));
             let Some(player) = player else { continue };
             let latency = latency(player.connection);
-            if player.shown_latency != latency {
+            let shown = player.shown_latency;
+            let looks_new = exact || LatencyIcon::of(shown) != LatencyIcon::of(latency);
+            if shown != latency && looks_new {
                 player.shown_latency = latency;
                 self.measured.push(uuid);
             }

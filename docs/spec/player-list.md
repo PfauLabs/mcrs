@@ -478,7 +478,8 @@ entry (`client-chat.md`, CHAT-RECV-002, step 2). Kind: semantic. Confidence: hig
 ## 8. Plugin changes to the list
 
 The rules of this section are an extension of mcrs. A plugin gives lists, looks, headers and
-reasons. With no such input, the server sends exactly the packets of sections 1 to 7.
+reasons. With no such input, the server sends exactly the packets of sections 1 to 7, with the
+deviations of section 10.
 
 The terms of this section are these:
 
@@ -682,16 +683,21 @@ offline mode, with the inputs of `tools/vanilla-server/experiments/player-list/`
     the turn. The time of the join has no effect on it.
   - At the turn, the server compares the latency with the shown latency. When they are different,
     the latency becomes the shown latency, and the server sends the entry of that player.
+  - With more than 256 online players, the turn compares only the latency icons of the two values
+    (CPL-ROW-003 of `client-player-list.md`). The entry still has the latency in milliseconds.
   - The first answer of a player gives that player one more turn. One tick has at most 16 such
     turns, and the other turns wait for the next ticks.
 - **Reason**: the packet of the reference has `N` entries and goes to `N` clients in one tick. The
   size of that tick grows with the square of the count of players. A turn that starts at the join
   does not prevent this, because a mass join gives the same turn to all its players.
+  The vanilla client shows only the icon, so a large server does not send a change of the
+  milliseconds alone.
 - **Visible to the client**: yes. The latency icons change at different times. The client gets no
-  entry for a latency that did not change.
+  entry for a latency that did not change. With more than 256 online players, a client that shows
+  the milliseconds can show an old value with the same icon.
 - **Bug reference**: none.
 - **Test**: a differential test compares the last latency of each player after 600 ticks with a
-  constant latency. It does not compare the ticks or the count of the packets.
+  constant latency, and at most 256 online players. It does not compare the ticks or the count of the packets.
 
 ---
 

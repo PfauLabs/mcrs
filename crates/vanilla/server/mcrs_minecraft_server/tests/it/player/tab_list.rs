@@ -825,56 +825,76 @@ fn a_change_of_the_tree_moves_each_viewer_to_its_table() {
 
 #[test]
 fn the_latencies_of_a_crowd_go_out_over_the_period_and_a_late_client_gets_what_the_others_show() {
-    let mut watched = Watched::start();
-    let dim = watched.lobby.server.dim;
-    let first_measured = 0..20;
-    let unchanged = 80..100;
-    let crowd: Vec<(Uuid, Entity)> = (0..100)
-        .map(|number| {
-            let uuid = Uuid::from_u128(1000 + number);
-            let name = format!("Player{number}");
-            let anchor = watched.lobby.server.admit(dim, uuid, &name);
-            if !first_measured.contains(&number) {
-                watched.lobby.server.measure(anchor, 20);
-            }
-            (uuid, anchor)
-        })
-        .collect();
-    watched.tables();
-    for (number, &(_, anchor)) in (0..).zip(&crowd) {
-        let latency = if unchanged.contains(&number) { 20 } else { 40 };
-        watched.lobby.server.measure(anchor, latency);
+    struct Case {
+        crowd: u128,
+        measured: fn(u128) -> i32,
+        sent: fn(u128) -> bool,
     }
 
-    let mut sent: Vec<(Uuid, i32)> = Vec::new();
-    for tick in 0..600 {
-        let packets = watched.lobby.server.ticks_all(1);
-        let client = &mut watched.joined;
-        client.read(&packets);
-        let rows = client
-            .touched
-            .iter()
-            .map(|uuid| (*uuid, client.entries[uuid].ping));
-        assert!(rows.len() <= 20, "{} rows in the tick {tick}", rows.len());
-        sent.extend(rows);
-    }
-    sent.sort_unstable();
-    let changed = crowd.iter().take(80);
-    let changed: Vec<(Uuid, i32)> = changed.map(|&(uuid, _)| (uuid, 40)).collect();
-    assert_eq!(sent, changed);
+    let cases = [
+        Case {
+            crowd: 100,
+            measured: |number| if number < 80 { 40 } else { 20 },
+            sent: |number| number < 80,
+        },
+        Case {
+            crowd: 260,
+            measured: |number| if number % 2 == 0 { 150 } else { 149 },
+            sent: |number| number % 2 == 0,
+        },
+    ];
+    for Case {
+        crowd,
+        measured,
+        sent,
+    } in cases
+    {
+        let mut watched = Watched::start();
+        let dim = watched.lobby.server.dim;
+        let uuid = |number| Uuid::from_u128(1000 + number);
+        let anchors: Vec<Entity> = (0..crowd)
+            .map(|number| {
+                let server = &mut watched.lobby.server;
+                let anchor = server.admit(dim, uuid(number), &format!("Player{number}"));
+                if number >= 20 {
+                    server.measure(anchor, 20);
+                }
+                anchor
+            })
+            .collect();
+        watched.tables();
+        for (number, &anchor) in (0..).zip(&anchors) {
+            watched.lobby.server.measure(anchor, measured(number));
+        }
 
-    for &(_, anchor) in &crowd {
-        watched.lobby.server.measure(anchor, 900);
+        let mut rows: Vec<(Uuid, i32)> = Vec::new();
+        for tick in 0..600 {
+            let packets = watched.lobby.server.ticks_all(1);
+            let client = &mut watched.joined;
+            client.read(&packets);
+            let touched = client.touched.len();
+            assert!(touched <= 20, "{touched} rows in the tick {tick}");
+            let sent = client.touched.iter();
+            rows.extend(sent.map(|uuid| (*uuid, client.entries[uuid].ping)));
+        }
+        rows.sort_unstable();
+        let changed = (0..crowd).filter(|&number| sent(number));
+        let changed: Vec<(Uuid, i32)> = changed
+            .map(|number| (uuid(number), measured(number)))
+            .collect();
+        assert_eq!(rows, changed, "{crowd} players");
+
+        for &anchor in &anchors {
+            watched.lobby.server.measure(anchor, 900);
+        }
+        let late = Uuid::from_u128(5000);
+        let late = watched.lobby.server.admit(dim, late, "Late");
+        let mut late = Client::new(watched.lobby.session(late));
+        let packets = watched.lobby.server.ticks_all(3);
+        late.read(&packets);
+        watched.joined.read(&packets);
+        assert_eq!(late.entries, watched.joined.entries, "{crowd} players");
+        let live = late.entries.values().filter(|entry| entry.ping == 900);
+        assert!(live.count() < 20, "the joiner gets the shown latencies");
     }
-    let late = watched
-        .lobby
-        .server
-        .admit(dim, Uuid::from_u128(5000), "Late");
-    let mut late = Client::new(watched.lobby.session(late));
-    let packets = watched.lobby.server.ticks_all(3);
-    late.read(&packets);
-    watched.joined.read(&packets);
-    assert_eq!(late.entries, watched.joined.entries);
-    let live = late.entries.values().filter(|entry| entry.ping == 900);
-    assert!(live.count() < 20, "the joiner gets the shown latencies");
 }
