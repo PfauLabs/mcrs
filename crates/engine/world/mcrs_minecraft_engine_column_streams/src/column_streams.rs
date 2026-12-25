@@ -299,13 +299,10 @@ pub(crate) fn report_player_views(
         let Ok(type_config) = dims.get(in_dim.0) else {
             continue;
         };
-        let min_section_y = type_config.min_y >> SectionPos::BITS;
-        let view = ChunkTrackingView::with_y_bounds(
-            SectionPos::from(transform.translation),
-            distance.distance.saturating_add(VIEW_MARGIN),
-            distance.vert_distance + 1,
-            min_section_y,
-            min_section_y + type_config.section_count as i32 - 1,
+        let view = ChunkTrackingView::new(
+            ColumnPos::from(SectionPos::from(transform.translation)),
+            distance.distance().saturating_add(VIEW_MARGIN),
+            type_config.section_count,
         );
         if !sent_view
             .map_unchanged(|sent| &mut sent.0)
@@ -732,6 +729,7 @@ mod tests {
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
     use mcrs_minecraft_chunk::{ChunkBlocks, LightStorage};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+    use mcrs_minecraft_core::MaxViewDistance;
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_bus::{GameTime, WallClock};
     use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
@@ -894,9 +892,9 @@ mod tests {
             .id();
         app.world_mut()
             .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                SectionPos::new(LOADING_RINGS, 0, 0),
+                ColumnPos::new(LOADING_RINGS, 0),
                 4,
-                4,
+                16,
             ))));
         dim
     }
@@ -1037,9 +1035,9 @@ mod tests {
         ));
         app.world_mut()
             .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                SectionPos::new(40, 0, 0),
+                ColumnPos::new(40, 0),
                 2,
-                2,
+                16,
             ))));
 
         let mut sent = Vec::new();
@@ -1107,12 +1105,13 @@ mod tests {
                 ColumnLoading::bounded(0..=0),
             ))
             .id();
+        let distance = PlayerViewDistance::new(12, MaxViewDistance::default());
         let join = |app: &mut App, session: u64| {
             app.world_mut()
                 .spawn((
                     Owner(PlayerSession(session)),
                     SentChunkView::default(),
-                    PlayerViewDistance::default(),
+                    distance,
                     Transform::default(),
                     InDimension(dim),
                 ))
@@ -1124,12 +1123,10 @@ mod tests {
                 .drain()
                 .collect()
         };
-        let view = Some(ChunkTrackingView::with_y_bounds(
-            SectionPos::new(0, 0, 0),
-            PlayerViewDistance::default().distance + VIEW_MARGIN,
-            PlayerViewDistance::default().vert_distance + 1,
-            0,
-            0,
+        let view = Some(ChunkTrackingView::new(
+            ColumnPos::new(0, 0),
+            distance.distance() + VIEW_MARGIN,
+            1,
         ));
         let view_of = |session, view| PlayerView {
             session: PlayerSession(session),

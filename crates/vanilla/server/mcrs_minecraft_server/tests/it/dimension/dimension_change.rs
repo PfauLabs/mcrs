@@ -27,7 +27,9 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundSetEntityData,
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
-use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, HEALTH, POSE, SHARED_FLAGS};
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    AIR_SUPPLY, HEALTH, PLAYER_MAIN_ARM, PLAYER_SKIN_PARTS, SHARED_FLAGS,
+};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
@@ -132,11 +134,20 @@ fn the_change_packets_carry_the_player(
         respawn < event && event < moved && moved < loading,
         "respawn {respawn}, level {event}, position {moved}, chunk load start {loading}"
     );
-    let first = own_decoded::<ClientboundSetEntityData>(&packets[respawn..])
-        .next()
-        .expect("the client keeps its old entries, so the server states them again");
-    let told: Vec<u8> = first.metadata.0.iter().map(|entry| entry.index).collect();
-    assert_eq!(told, [SHARED_FLAGS, AIR_SUPPLY, POSE, HEALTH]);
+    let told: Vec<Vec<u8>> = own_decoded::<ClientboundSetEntityData>(&packets[respawn..])
+        .map(|packet| packet.metadata.0.iter().map(|entry| entry.index).collect())
+        .collect();
+    assert_eq!(
+        told,
+        [[
+            SHARED_FLAGS,
+            AIR_SUPPLY,
+            HEALTH,
+            PLAYER_MAIN_ARM,
+            PLAYER_SKIN_PARTS
+        ]],
+        "the client keeps its old entries, so the server states them again, one time"
+    );
 }
 
 fn the_level_packets_are_in_the_order_of_the_spec(

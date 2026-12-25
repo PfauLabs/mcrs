@@ -11,7 +11,7 @@ use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf, ResourceLocation, Res
 #[cfg(feature = "resource")]
 use mcrs_minecraft_resource_id::Id;
 #[cfg(feature = "voxel")]
-use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 #[cfg(feature = "uuid")]
 use uuid::Uuid;
 
@@ -628,6 +628,35 @@ impl Decode<'_> for ColumnPos {
             x: i32::decode(r)?,
             z: i32::decode(r)?,
         })
+    }
+}
+
+#[cfg(feature = "voxel")]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct BlockStateNumber(pub u16);
+
+#[cfg(feature = "voxel")]
+impl From<BlockStateId> for BlockStateNumber {
+    fn from(id: BlockStateId) -> Self {
+        Self(id.number())
+    }
+}
+
+#[cfg(feature = "voxel")]
+impl Encode for BlockStateNumber {
+    fn encode(&self, w: impl Write) -> Result<()> {
+        VarInt(i32::from(self.0)).encode(w)
+    }
+}
+
+#[cfg(feature = "voxel")]
+impl Decode<'_> for BlockStateNumber {
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        let VarInt(raw) = VarInt::decode(r)?;
+        u16::try_from(raw)
+            .map(BlockStateNumber)
+            .ok()
+            .with_context(|| format!("block state {raw} is outside 0..=65535"))
     }
 }
 

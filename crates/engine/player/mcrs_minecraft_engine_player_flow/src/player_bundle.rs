@@ -3,7 +3,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerFileState, SentAbilities, TeleportSync,
 };
-use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
+use mcrs_minecraft_engine_session::{Owner, PlayerSession, SentChunkView};
 use mcrs_minecraft_engine_shared::{PlayerFlying, PlayerOpLevel};
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 
@@ -17,7 +17,6 @@ pub(crate) struct PlayerBundle {
     marker: Player,
     chunk_view: SentChunkView,
     teleport_state: TeleportSync,
-    view_distance: PlayerViewDistance,
     game_mode: PlayerGameMode,
     listed_game_mode: ListedGameMode,
     ability_speeds: AbilitySpeeds,
@@ -41,7 +40,6 @@ impl PlayerBundle {
             marker: Player,
             chunk_view: SentChunkView::default(),
             teleport_state: TeleportSync::default(),
-            view_distance: PlayerViewDistance::default(),
             game_mode: PlayerGameMode(game_mode),
             listed_game_mode: ListedGameMode(game_mode),
             ability_speeds: AbilitySpeeds::default(),

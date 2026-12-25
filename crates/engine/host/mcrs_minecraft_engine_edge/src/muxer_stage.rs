@@ -178,7 +178,7 @@ mod tests {
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
     use mcrs_minecraft_replication::{PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients};
-    use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
+    use mcrs_voxel::{BlockPos, ColumnPos};
 
     use mcrs_minecraft_engine_bus::{
         ColumnAudience, ColumnChange, ColumnRequest, ColumnVersion, PacketPayload, PlayerView,
@@ -214,13 +214,7 @@ mod tests {
         let observer_viewer = ViewerId(2);
         let actor_viewer = ViewerId(1);
         let column = ColumnPos::new(0, 0);
-        let view = Some(ChunkTrackingView::with_y_bounds(
-            SectionPos::new(0, 0, 0),
-            1,
-            1,
-            0,
-            0,
-        ));
+        let view = Some(ChunkTrackingView::new(ColumnPos::new(0, 0), 1, 1));
         let mut link = Link::new(MuxerStage::default(), placement);
 
         link.send(MuxerCall::Entities(MuxerInput::Open {
@@ -330,7 +324,7 @@ mod tests {
                     column,
                     payload: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
                         block_pos: BlockPos::new(1, 64, 1),
-                        block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
+                        block_state_id: mcrs_minecraft_wire::BlockStateNumber(1),
                     }),
                     audience: ColumnAudience::Everyone,
                 }],
@@ -339,19 +333,13 @@ mod tests {
         }
     }
 
-    fn look_at(dim: Entity, section: i32) -> MuxerCall {
+    fn look_at(dim: Entity, column: i32) -> MuxerCall {
         MuxerCall::Dim {
             dim,
             columns: DimColumns {
                 views: vec![PlayerView {
                     session: PlayerSession(2),
-                    view: Some(ChunkTrackingView::with_y_bounds(
-                        SectionPos::new(section, 0, 0),
-                        1,
-                        1,
-                        0,
-                        0,
-                    )),
+                    view: Some(ChunkTrackingView::new(ColumnPos::new(column, 0), 1, 1)),
                 }],
                 ..DimColumns::default()
             },
@@ -527,19 +515,13 @@ mod tests {
             columns: DimColumns {
                 views: vec![PlayerView {
                     session: PlayerSession(2),
-                    view: Some(ChunkTrackingView::with_y_bounds(
-                        SectionPos::new(1, 0, 0),
-                        1,
-                        1,
-                        0,
-                        0,
-                    )),
+                    view: Some(ChunkTrackingView::new(ColumnPos::new(1, 0), 1, 1)),
                 }],
                 changes: vec![ColumnChange {
                     column,
                     payload: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
                         block_pos: BlockPos::new(1, 64, 1),
-                        block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
+                        block_state_id: mcrs_minecraft_wire::BlockStateNumber(1),
                     }),
                     audience: ColumnAudience::Everyone,
                 }],

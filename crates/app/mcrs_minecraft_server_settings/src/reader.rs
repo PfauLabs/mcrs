@@ -1,3 +1,4 @@
+use alloc::borrow::ToOwned;
 use alloc::string::String;
 
 use crate::setting_error::{SettingError, SettingOutcome, SettingProblem};
@@ -20,7 +21,7 @@ impl<'a, L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'a, L, R>
     pub(crate) fn read<T>(
         &mut self,
         name: &'static str,
-        expected: &'static str,
+        expected: &str,
         parse: impl FnOnce(&str) -> Option<T>,
     ) -> Option<T> {
         self.read_with(name, expected, SettingOutcome::KeepsDefault, parse)
@@ -29,7 +30,7 @@ impl<'a, L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'a, L, R>
     pub(crate) fn read_or_stop<T>(
         &mut self,
         name: &'static str,
-        expected: &'static str,
+        expected: &str,
         parse: impl FnOnce(&str) -> Option<T>,
     ) -> Option<T> {
         self.read_with(name, expected, SettingOutcome::StopsStart, parse)
@@ -38,7 +39,7 @@ impl<'a, L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'a, L, R>
     fn read_with<T>(
         &mut self,
         name: &'static str,
-        expected: &'static str,
+        expected: &str,
         outcome: SettingOutcome,
         parse: impl FnOnce(&str) -> Option<T>,
     ) -> Option<T> {
@@ -47,7 +48,10 @@ impl<'a, L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'a, L, R>
         if parsed.is_none() {
             self.report(
                 name,
-                SettingProblem::Unreadable { value, expected },
+                SettingProblem::Unreadable {
+                    value,
+                    expected: expected.to_owned(),
+                },
                 outcome,
             );
         }

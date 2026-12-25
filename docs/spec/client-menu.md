@@ -1678,7 +1678,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ### MENU-DEV-008: The range and the default of Render Distance
 
-- **Rule:** MENU-VAL-007, step 3; MENU-VAL-008, step 3; the edge case of MENU-DIST-004.
+- **Rule:** MENU-VAL-007, step 3; MENU-VAL-008, step 3; MENU-DIST-003, step 8; MENU-DIST-004.
 - **Reference:** the range is [2, 32], or [2, 16] with a small heap of the Java runtime. The
   default is 12. Each vanilla server clamps its server view distance to [2, 32]. The largest
   Simulation Distance is 32, or 16 with a small heap.
@@ -1688,6 +1688,23 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
      of a player can thus reach 96 columns. The load level from player tickets uses the same
      clamp (`block-simulation.md`, B.4, DEV-10).
   3. The largest Simulation Distance is 32 on each client (MENU-VAL-008, step 3).
+  4. The server view distance `V` of MENU-DIST-003 is a limit in the range [2, 96]. A dimension
+     can have a limit, and a player can have a limit.
+     - When the player has a limit, `V` is the limit of the player. This limit can be more or less
+       than the limit of the dimension.
+     - When the player has no limit, `V` is the limit of the dimension.
+     - When neither has a limit, `V` is 16. In a local world, the limit of each dimension is 96.
+  5. When a limit starts, changes or ends, the server computes `d` again at its next tick, as for
+     a `client_information`.
+  6. The limit of a player stays with the player across a respawn and a change of dimension. It
+     ends when the player leaves the server. After a change of dimension, the server computes `d`
+     with the limit of the new dimension when the player has no limit.
+  7. When `d` changes, the server sends `set_chunk_cache_radius` with the new `d` to that player.
+     The `login` carries `d` as its chunk radius. MENU-DIST-003, step 8, does not apply to a
+     server of mcrs.
+  8. MENU-DIST-004 does not apply to the server of a local world of mcrs. That server does not
+     read Render Distance of the host. The host lowers and raises its own view with its
+     `client_information`, as each other player does.
 - **Reason:** mcrs sets the range, the default and the largest Simulation Distance itself. mcrs does not run in a Java runtime, so no condition on a heap applies.
 - **Visible to the client:** yes. The slider of mcrs goes to 96, and a new client starts with
   32. A vanilla server clamps the request of 96 to its own server view distance
@@ -1789,7 +1806,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   - A press of a cycle button sends nothing. No option of a cycle button is in the client
     information.
   - In a local world, when the host raises `o`, the client sends the new value in the frame of
-    the change. The new columns arrive after the next tick of the server (MENU-DIST-004).
+    the change. The new columns arrive after the next tick of the server (MENU-DIST-003 and
+    MENU-DEV-008, steps 5 and 8).
   - After a change of Render Distance while the connection is not in the play state, a larger
     stored value goes in the first frame of the play state. A smaller stored value goes in the
     first frame of the play state at least 600 ms after its last change. When the stored value
@@ -1951,10 +1969,8 @@ Confidence: high.
     a moment of MENU-SAVE-001.
   - A server gets a value below `s` 600 ms after the last change of `o`, also after the close of
     the screen.
-  - In a local world, the server takes the stored `o` at the end of each tick (MENU-DIST-004).
-    Thus each player of that world gets `set_chunk_cache_radius` for the values that `o` has at
-    the ends of the ticks of a drag. A smaller `o` lowers `V`, and thus the view of the host, at
-    the next tick. Section 10, item 1, asks if this is correct.
+  - In a local world, a drag of the host changes only the view of the host (MENU-DEV-008,
+    step 8). The other players of that world get no packet for it.
 - **Test:** a differential test does not compare the images or the packets during a drag of
   Render Distance, and in the 600 ms after the last change of `o`. It compares the image and the
   view distance of the last `client_information` after that time. A conformance test of mcrs

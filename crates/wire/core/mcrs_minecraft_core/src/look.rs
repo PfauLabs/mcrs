@@ -24,6 +24,13 @@ impl Look {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum LookAnchor {
+    #[default]
+    Feet,
+    Eyes,
+}
+
 bitflags::bitflags! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
     pub struct RelativeFlags: i32 {

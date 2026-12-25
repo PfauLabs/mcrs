@@ -572,7 +572,7 @@ fn write_entries(
     known: PlayerEntries,
     bytes: &mut BytesMut,
 ) -> Result<()> {
-    let changed = entries.changed_from(Some(&known));
+    let changed = entries.changed_for_viewers(&known);
     if changed.is_empty() {
         return Ok(());
     }

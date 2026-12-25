@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::ClientInfo;
-use mcrs_minecraft_engine_session::{Place, PlayerViewDistance, Session, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerSpawn, PersistedError, PersistedRegistry, PersistedSnapshot,
     SavedSpawn, SpawnOverride,
@@ -252,10 +252,6 @@ pub(crate) fn enter_world(
             entry.write_pose(prepared);
             if let Some(info) = info {
                 entry.0.insert_client_info(info);
-                entry.0.insert_view_distance(PlayerViewDistance {
-                    distance: info.view_distance,
-                    vert_distance: PlayerViewDistance::default().vert_distance,
-                });
             }
             commands.entity(anchor).try_insert(entry);
             state.set_if_neq(ConnectionState::Game);

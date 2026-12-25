@@ -6,7 +6,6 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::{
     ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, text_entries,
 };
-use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
@@ -14,6 +13,7 @@ use mcrs_minecraft_registries::{
     FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
     registry_value,
 };
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_voxel::BlockPos;
 use serde::de::Error as _;

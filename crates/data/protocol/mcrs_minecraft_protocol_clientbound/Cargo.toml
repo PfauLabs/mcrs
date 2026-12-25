@@ -39,7 +39,7 @@ mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_wire = { workspace = true, features = ["glam", "uuid", "serde"] }
+mcrs_minecraft_wire = { workspace = true, features = ["glam", "uuid", "serde", "voxel"] }
 serde = { workspace = true, features = ["derive"] }
 uuid = { workspace = true, features = ["serde"] }
 bitfield-struct.workspace = true

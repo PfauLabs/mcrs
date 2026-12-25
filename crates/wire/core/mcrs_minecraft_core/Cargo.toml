@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_core"
-description = "Directions and axes, cave surfaces, rotation and mirror, a look and the relative flags of a teleport, heightmap names, the difficulty and its settings, codec helpers such as is_default, and the game version"
+description = "Directions and axes, cave surfaces, rotation and mirror, a look, the point that it starts from and the relative flags of a teleport, heightmap names, the main arm, the limit of a view distance, the difficulty and its settings, codec helpers such as is_default, and the game version"
 version.workspace = true
 edition.workspace = true
 
@@ -16,13 +16,12 @@ bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
-mcrs_minecraft_wire = { workspace = true, features = ["serde", "voxel", "resource"] }
+mcrs_minecraft_wire = { workspace = true, features = ["serde", "resource"] }
 mcrs_minecraft_resource.workspace = true
-mcrs_voxel.workspace = true
 
 [features]
 default = []
-bevy = ["dep:bevy_ecs", "mcrs_minecraft_resource/bevy", "mcrs_voxel/bevy"]
+bevy = ["dep:bevy_ecs", "mcrs_minecraft_resource/bevy"]
 
 [dev-dependencies]
 mcrs_minecraft_resource.workspace = true

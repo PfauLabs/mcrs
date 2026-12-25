@@ -8,12 +8,11 @@ use bevy_ecs::query::Added;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Populated, Query, Res, ResMut};
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_columns::ColumnStreamSet;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_session::PlayerViewDistance;
 
-const START_DISTANCE: u8 = 2;
 const TICKS_PER_SECOND: u32 = 20;
 
 #[derive(Clone, Copy, Debug)]
@@ -63,7 +62,7 @@ impl<T> Turns<T> {
 #[derive(Clone, Copy)]
 struct Held {
     player: Entity,
-    full: u8,
+    full: PlayerViewDistance,
 }
 
 #[derive(Resource)]
@@ -82,16 +81,15 @@ impl Plugin for ViewQueue {
 }
 
 fn hold_back(
-    mut joined: Populated<(Entity, &mut PlayerViewDistance, Option<&ClientInfo>), Added<Player>>,
+    mut joined: Populated<(Entity, &mut PlayerViewDistance), Added<Player>>,
     mut queue: ResMut<Waiting>,
 ) {
-    for (player, mut view, client) in &mut joined {
-        let full = client.map_or(view.distance, |client| client.view_distance);
-        if full <= START_DISTANCE {
-            continue;
+    let start = PlayerViewDistance::new(0, MaxViewDistance::MIN);
+    for (player, mut view) in &mut joined {
+        let full = *view;
+        if view.set_if_neq(start) {
+            queue.0.push(Held { player, full });
         }
-        view.distance = START_DISTANCE;
-        queue.0.push(Held { player, full });
     }
 }
 
@@ -101,11 +99,10 @@ fn someone_waits(queue: Res<Waiting>) -> bool {
 
 fn raise_in_turn(mut queue: ResMut<Waiting>, mut views: Query<&mut PlayerViewDistance>) {
     queue.0.tick(|held| {
-        let Ok(view) = views.get_mut(held.player) else {
+        let Ok(mut view) = views.get_mut(held.player) else {
             return false;
         };
-        view.map_unchanged(|view| &mut view.distance)
-            .set_if_neq(held.full);
+        view.set_if_neq(held.full);
         true
     });
 }

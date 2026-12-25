@@ -495,6 +495,10 @@ Placement, before the cut:
 The files `block.rs`, `text.rs`, `item.rs`, `difficulty.rs` and `minecart.rs` end. The crate has
 24 entries after the placement.
 
+**Superseded in part.** `BlockStateNumber` is in `mcrs_minecraft_wire`, behind the feature
+`voxel`. Each user names `wire`, not `core`. [RFD 23](0023-core-numeric-voxel-interfaces.md)
+gives the reason.
+
 | Pair | Witness | State |
 |---|---|---|
 | `protocol_field`, `protocol_clientbound` | `engine_mob`, `engine_physics` and `chat_client` build the fields without the packets | names measured before the cut; tree predicted |

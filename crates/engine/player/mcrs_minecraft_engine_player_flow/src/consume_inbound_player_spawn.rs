@@ -1,5 +1,5 @@
 use crate::MinecraftEntity;
-use crate::client_view_distance::clamp_view_distance;
+use crate::client_view_distance::view_distance;
 use crate::enter_level_packets::LevelResources;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence;
@@ -11,6 +11,7 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
@@ -36,15 +37,21 @@ use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, info};
 
-const VIEW_DISTANCE_FALLBACK: u8 = 2;
-
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct InboundPlayerSpawnSet;
 
 pub(crate) fn consume_inbound_player_spawn(
     mut reader: MessageReader<InboundPlayerSpawn>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
-    dims: Query<(Entity, &ResourceKeyBuf<DimensionKey>, &DimensionTypeId), With<Dimension>>,
+    dims: Query<
+        (
+            Entity,
+            &ResourceKeyBuf<DimensionKey>,
+            &DimensionTypeId,
+            Option<&MaxViewDistance>,
+        ),
+        With<Dimension>,
+    >,
     mut commands: Commands,
     simulation_distance: Res<SimulationDistance>,
     default_game_mode: Res<DefaultGameMode>,
@@ -59,7 +66,7 @@ pub(crate) fn consume_inbound_player_spawn(
     online: Option<Res<OnlineMode>>,
 ) {
     for spawn in reader.read() {
-        let Some((dim, dim_key, dimension_type)) = dims.iter().next() else {
+        let Some((dim, dim_key, dimension_type, view_limit)) = dims.iter().next() else {
             continue;
         };
         let Some(profile) = spawn.snapshot.profile() else {
@@ -68,20 +75,7 @@ pub(crate) fn consume_inbound_player_spawn(
         };
         let transform = join_transform(&spawn.snapshot, saved_spawn.as_deref());
         let client_info = spawn.snapshot.client_info();
-        let view_distance = spawn.snapshot.view_distance().map_or_else(
-            || PlayerViewDistance {
-                distance: clamp_view_distance(
-                    client_info
-                        .as_ref()
-                        .map_or(VIEW_DISTANCE_FALLBACK, |info| info.view_distance),
-                ),
-                ..Default::default()
-            },
-            |view| PlayerViewDistance {
-                distance: clamp_view_distance(view.distance),
-                ..view
-            },
-        );
+        let view_distance = view_distance(client_info.as_ref(), None, view_limit);
         let op_level = ops.level_of(&profile.id, *default_op_level);
         let arrival = Arrival::absolute(transform);
         let mut teleport_state = TeleportSync::default();
@@ -120,7 +114,7 @@ pub(crate) fn consume_inbound_player_spawn(
                 spawn,
                 wire_id,
                 PlayerSpawnInfo::new(dimension_type.0, dim_key.clone(), default_game_mode.0),
-                view_distance.distance,
+                view_distance.distance(),
                 simulation_distance.horizontal,
                 game_rules
                     .as_deref()
@@ -235,9 +229,9 @@ fn spawn_player_entity(
                 game_mode,
                 op_level,
             ),
+            view_distance,
             profile,
         ))
-        .insert(view_distance)
         .id()
 }
 

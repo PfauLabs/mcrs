@@ -202,7 +202,7 @@ fn adjacent_broadcasts_are_one_queue_entry_and_keep_their_order() {
 
 #[test]
 fn coalesce_single_write_per_tick() {
-    use mcrs_minecraft_core::BlockStateNumber;
+    use mcrs_minecraft_wire::BlockStateNumber;
     use mcrs_voxel::BlockPos;
 
     let mut world = build_bridge_world();
@@ -352,10 +352,10 @@ enum Wire {
 }
 
 fn payload_of(wire: &Wire) -> PacketPayload {
-    use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundPlayerPosition, ClientboundUpdateAttributes,
     };
+    use mcrs_minecraft_wire::BlockStateNumber;
     use mcrs_voxel::BlockPos;
 
     match *wire {
