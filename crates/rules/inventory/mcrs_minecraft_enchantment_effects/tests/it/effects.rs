@@ -189,7 +189,7 @@ fn only_the_requirements_with_a_fault_are_issues_of_the_bake() {
              predicate.entity_type: unknown tag #minecraft:nope of minecraft:entity_type",
             "enchantment t:unknown_item, ItemDamage: \
              the shape of the item predicate rejects its saved form: \
-             the value of Named(4) names an unknown entry of Item: minecraft:nope",
+             items: the value of Named(4) names an unknown entry of Item: minecraft:nope",
         ]
     );
 }
