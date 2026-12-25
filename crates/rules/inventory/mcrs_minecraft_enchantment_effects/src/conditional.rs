@@ -1,5 +1,4 @@
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_enchantment_file::ValueEffect;
 use mcrs_minecraft_loot_condition::{ConditionEvaluation, LootContext, LootInputs, LootWorld};
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
@@ -7,14 +6,14 @@ use mcrs_minecraft_random::Random;
 use crate::effect_inputs::EffectInputs;
 use crate::table::{BakedConditional, BakedEnchantment};
 
-pub(crate) fn for_each_passing<'e, E: Copy + PartialEq, W: LootWorld<E>, R: Random>(
+pub(crate) fn for_each_passing<'e, E: Copy + PartialEq, W: LootWorld<E>, R: Random, A: 'e>(
     inputs: &EffectInputs<'e, W>,
     enchantments: &Enchantments<'_>,
-    component: impl Fn(&BakedEnchantment) -> &[BakedConditional],
+    component: impl Fn(&BakedEnchantment) -> &[BakedConditional<A>],
     context: &mut LootContext<'_, E>,
     random: &mut R,
     scratch: &mut PredicateScratch,
-    mut apply: impl FnMut(i32, &'e ValueEffect, &mut R),
+    mut apply: impl FnMut(i32, &'e A, &mut R),
 ) {
     for entry in enchantments.iter() {
         let Some(baked) = inputs.effects.of(entry.enchantment) else {

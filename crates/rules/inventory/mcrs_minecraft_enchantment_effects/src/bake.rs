@@ -1,8 +1,11 @@
 use core::fmt;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_enchantment_file::{ConditionalEffect, EnchantmentFile, ValueEffect};
+use mcrs_minecraft_enchantment_file::{
+    ConditionalEffect, EffectSide, EnchantmentFile, EntityEffect, TargetedEffect, ValueEffect,
+};
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_enchantment_key::enchantment_entity_effect_type_keys::EnchantmentEntityEffectType;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
@@ -12,11 +15,15 @@ use mcrs_minecraft_loot_condition_bake::{
     ConditionBaker, ConditionRejection, LootRegistriesMissing,
 };
 use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::hit_facts::{HitFacts, KnownEntities};
-use crate::table::{BakedConditional, BakedEnchantment, EnchantmentEffects, UnsupportedEffect};
+use crate::table::{
+    BakedAction, BakedConditional, BakedEnchantment, BakedTargeted, EnchantmentEffects,
+    IdleActions, UnsupportedEffect,
+};
 
 #[derive(Clone, Copy, Debug)]
 pub struct LootSources<'a> {
@@ -49,6 +56,7 @@ pub struct EnchantmentBake {
     pub effects: EnchantmentEffects,
     pub issues: Result<Vec<EnchantmentIssue>, LootRegistriesMissing>,
     pub unsupported: Vec<UnsupportedEffect>,
+    pub idle: Vec<IdleActions>,
 }
 
 pub fn bake_enchantment_effects(
@@ -61,6 +69,7 @@ pub fn bake_enchantment_effects(
             effects: EnchantmentEffects::default(),
             issues: Ok(issues),
             unsupported: Vec::new(),
+            idle: Vec::new(),
         };
     };
     let names = loot.map(|loot| RegistryNames::new(registries, loot.items));
@@ -73,13 +82,45 @@ pub fn bake_enchantment_effects(
         None => (None, None),
     };
     let mut unsupported = Vec::new();
+    let mut idle = Vec::new();
     let by_enchantment = registry
         .iter()
         .map(|(_, name, file)| {
             if let Some(baker) = baker.as_mut() {
                 check_requirements(baker, name, file, &mut issues);
             }
+            let mut kinds = Vec::new();
+            let mut targeted = |holder| {
+                bake_post_attack(
+                    baker.as_mut(),
+                    registries,
+                    file.effects.post_attack.as_deref(),
+                    holder,
+                    loot.map(|loot| HitFacts {
+                        named: loot.named,
+                        entities: KnownEntities::VictimAndAttackers,
+                    }),
+                    &mut kinds,
+                    |position| {
+                        unsupported.push(UnsupportedEffect {
+                            enchantment: name.clone(),
+                            component: EnchantmentEffectComponentType::PostAttack,
+                            position,
+                        });
+                    },
+                )
+            };
+            let post_attack_of_victim = targeted(EffectSide::Victim);
+            let post_attack_of_attacker = targeted(EffectSide::Attacker);
+            if !kinds.is_empty() {
+                idle.push(IdleActions {
+                    enchantment: name.clone(),
+                    kinds,
+                });
+            }
             BakedEnchantment {
+                post_attack_of_victim,
+                post_attack_of_attacker,
                 slots: SlotGroup::matched_slots(&file.slots).collect(),
                 components: EnchantmentEffectComponentType::ALL
                     .iter()
@@ -91,7 +132,7 @@ pub fn bake_enchantment_effects(
                     .item_damage
                     .iter()
                     .flatten()
-                    .filter_map(|conditional| bake_conditional(baker.as_mut(), conditional))
+                    .filter_map(|conditional| bake_value(baker.as_mut(), conditional))
                     .collect(),
                 damage: bake_hit_effects(
                     baker.as_mut(),
@@ -131,6 +172,7 @@ pub fn bake_enchantment_effects(
         effects: EnchantmentEffects { by_enchantment },
         issues: missing.map_or(Ok(issues), Err),
         unsupported,
+        idle,
     }
 }
 
@@ -156,18 +198,46 @@ fn check_requirements(
     }
 }
 
-fn bake_conditional(
+fn bake_conditional<E>(
     baker: Option<&mut ConditionBaker<'_>>,
-    conditional: &ConditionalEffect<ValueEffect>,
-) -> Option<BakedConditional> {
-    let requirements = match &conditional.requirements {
+    requirements: Option<&ConditionFile<NoReference>>,
+    effect: E,
+) -> Option<BakedConditional<E>> {
+    let requirements = match requirements {
         None => None,
         Some(file) => Some(baker?.condition(file).value),
     };
     Some(BakedConditional {
         requirements,
-        effect: conditional.effect.clone(),
+        effect,
     })
+}
+
+fn bake_value(
+    baker: Option<&mut ConditionBaker<'_>>,
+    conditional: &ConditionalEffect<ValueEffect>,
+) -> Option<BakedConditional> {
+    bake_conditional(
+        baker,
+        conditional.requirements.as_ref(),
+        conditional.effect.clone(),
+    )
+}
+
+fn offered<E>(
+    baked: BakedConditional<E>,
+    facts: Option<HitFacts<'_>>,
+    position: usize,
+    unsupported: &mut impl FnMut(usize),
+) -> Option<BakedConditional<E>> {
+    let offered = baked
+        .requirements
+        .as_ref()
+        .is_none_or(|requirements| facts.is_some_and(|facts| facts.offers(requirements)));
+    if !offered {
+        unsupported(position);
+    }
+    offered.then_some(baked)
 }
 
 fn bake_hit_effects(
@@ -181,17 +251,86 @@ fn bake_hit_effects(
         .flatten()
         .enumerate()
         .filter_map(|(position, conditional)| {
-            let baked = bake_conditional(baker.as_deref_mut(), conditional)?;
-            let offered = baked
-                .requirements
-                .as_ref()
-                .is_none_or(|requirements| facts.is_some_and(|facts| facts.offers(requirements)));
-            if !offered {
-                unsupported(position);
-            }
-            offered.then_some(baked)
+            let baked = bake_value(baker.as_deref_mut(), conditional)?;
+            offered(baked, facts, position, &mut unsupported)
         })
         .collect()
+}
+
+fn bake_post_attack(
+    mut baker: Option<&mut ConditionBaker<'_>>,
+    registries: &Registries,
+    targeted: Option<&[TargetedEffect]>,
+    holder: EffectSide,
+    facts: Option<HitFacts<'_>>,
+    idle: &mut Vec<EnchantmentEntityEffectType>,
+    mut unsupported: impl FnMut(usize),
+) -> Vec<BakedConditional<BakedTargeted>> {
+    targeted
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(_, targeted)| targeted.enchanted == holder)
+        .filter_map(|(position, targeted)| {
+            let baked = bake_conditional(
+                baker.as_deref_mut(),
+                targeted.requirements.as_ref(),
+                targeted.affected,
+            )?;
+            let baked = offered(baked, facts, position, &mut unsupported)?;
+            let mut actions = Vec::new();
+            bake_actions(&targeted.effect, registries, &mut actions, idle);
+            (!actions.is_empty()).then(|| BakedConditional {
+                requirements: baked.requirements,
+                effect: BakedTargeted {
+                    affected: baked.effect,
+                    actions,
+                },
+            })
+        })
+        .collect()
+}
+
+fn bake_actions(
+    effect: &EntityEffect,
+    registries: &Registries,
+    actions: &mut Vec<BakedAction>,
+    idle: &mut Vec<EnchantmentEntityEffectType>,
+) {
+    match effect {
+        EntityEffect::AllOf { effects } => {
+            for effect in effects {
+                bake_actions(effect, registries, actions, idle);
+            }
+        }
+        EntityEffect::DamageEntity(damage) => actions.push(BakedAction::Damage {
+            damage_type: damage.damage_type,
+            min: damage.min_damage.clone(),
+            max: damage.max_damage.clone(),
+        }),
+        EntityEffect::ChangeItemDamage(change) => actions.push(BakedAction::Wear {
+            amount: change.amount.clone(),
+        }),
+        EntityEffect::ApplyMobEffect(apply) => actions.push(BakedAction::Status {
+            kinds: apply
+                .to_apply
+                .members(registries.tags::<MobEffect>())
+                .into_iter()
+                .flatten()
+                .filter_map(MobEffect::from_id)
+                .collect(),
+            min_duration: apply.min_duration.clone(),
+            max_duration: apply.max_duration.clone(),
+            min_amplifier: apply.min_amplifier.clone(),
+            max_amplifier: apply.max_amplifier.clone(),
+        }),
+        other => {
+            let kind = other.kind();
+            if !idle.contains(&kind) {
+                idle.push(kind);
+            }
+        }
+    }
 }
 
 fn requirements_of(

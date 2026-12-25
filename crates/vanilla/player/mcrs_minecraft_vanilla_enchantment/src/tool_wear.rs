@@ -11,7 +11,8 @@ use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
-use mcrs_minecraft_item_equipment::Tool;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_item_equipment::{EquipmentSlot, Tool};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Damage, Durability};
 use mcrs_minecraft_location_predicate::BlockHost;
@@ -28,7 +29,19 @@ pub(crate) struct PendingWear(Vec<WearRequest>);
 struct WearRequest {
     stack: Entity,
     wearer: Entity,
+    slot: EquipmentSlot,
     amount: i32,
+}
+
+impl PendingWear {
+    pub(crate) fn push(&mut self, stack: Entity, wearer: Entity, slot: EquipmentSlot, amount: i32) {
+        self.0.push(WearRequest {
+            stack,
+            wearer,
+            slot,
+            amount,
+        });
+    }
 }
 
 pub(crate) struct Worn {
@@ -57,11 +70,12 @@ pub(crate) fn wear_tools(
         let Some(tool): Option<Tool> = stacks.view(stack).and_then(|view| view.get()) else {
             continue;
         };
-        pending.0.push(WearRequest {
+        pending.push(
             stack,
-            wearer: harvest.breaker,
-            amount: tool.damage_per_block(),
-        });
+            harvest.breaker,
+            EquipmentSlot::MainHand,
+            tool.damage_per_block(),
+        );
     }
 }
 
@@ -76,7 +90,7 @@ pub(crate) fn apply_wear(
     loot: Option<Res<Baked<BakedLoot>>>,
     effects: Option<Res<Baked<EnchantmentEffects>>>,
     clock: Res<BirthClock>,
-    wearers: Query<&EntityUuid>,
+    wearers: Query<(&EntityUuid, Option<&PlayerGameMode>)>,
     mut worn: Local<Vec<Worn>>,
     mut scratch: Local<PredicateScratch>,
     mut signals: MessageWriter<PlayerSignal>,
@@ -84,6 +98,10 @@ pub(crate) fn apply_wear(
 ) {
     for (index, request) in (0_u64..).zip(pending.0.drain(..)) {
         let stack = request.stack;
+        let wearer = wearers.get(request.wearer).ok();
+        if wearer.is_some_and(|(_, mode)| mode.is_some_and(|mode| mode.0 == GameMode::Creative)) {
+            continue;
+        }
         let Some(view) = stacks.view(stack) else {
             continue;
         };
@@ -112,7 +130,7 @@ pub(crate) fn apply_wear(
             && let Some(value) = stacks.to_value(stack)
             && let Some(view) = stacks.view(stack)
             && let Some(held) = view.get()
-            && let Ok(wearer) = wearers.get(request.wearer)
+            && let Some((wearer, _)) = wearer
         {
             let seed = KeyedStream::new(wearer, clock.0).seed(WEAR_DRAW.wrapping_add(index));
             amount = item_damage(
@@ -134,7 +152,10 @@ pub(crate) fn apply_wear(
         next.durability = next.durability.damaged_by(amount);
         if next.durability.is_broken() {
             next.breaks = next.breaks.saturating_add(1);
-            signals.write(PlayerSignal::new(request.wearer, MobSignal::MainHandBroken));
+            signals.write(PlayerSignal::new(
+                request.wearer,
+                MobSignal::EquipmentBroken(request.slot),
+            ));
         }
         match pending.and_then(|index| worn.get_mut(index)) {
             Some(worn) => *worn = next,

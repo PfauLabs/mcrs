@@ -5,10 +5,11 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
 use mcrs_minecraft_enchantment_effects::{
-    EffectInputs, EnchantedHit, EnchantmentBake, EnchantmentEffects, LootSources,
-    UnsupportedEffect, attack_damage, bake_enchantment_effects, damage_protection, item_damage,
-    stack_modifiers,
+    EffectInputs, EnchantedHit, EnchantmentBake, EnchantmentEffects, LootSources, PostAttackAction,
+    PostAttackHolder, PostAttackStack, UnsupportedEffect, attack_damage, bake_enchantment_effects,
+    damage_protection, item_damage, post_attack, stack_modifiers,
 };
+use mcrs_minecraft_enchantment_file::EffectSide;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_attribute::{InstanceModifier, ModifierKind};
@@ -19,6 +20,7 @@ use mcrs_minecraft_item_stack::{Count, ItemStack};
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot_condition::NamedEntries;
 use mcrs_minecraft_loot_condition_bake::{add_loot_conditions, bake_named_entries};
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -89,6 +91,7 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
         effects,
         issues,
         unsupported,
+        ..
     } = bake_enchantment_effects(
         &registries,
         Some(LootSources {
@@ -110,6 +113,7 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
         ("minecraft:blast_protection", 4),
         ("minecraft:projectile_protection", 4),
         ("minecraft:feather_falling", 4),
+        ("minecraft:thorns", 7),
     ]
     .map(|(name, level)| {
         let enchantment = registries
@@ -127,6 +131,7 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
         "minecraft:explosion",
         "minecraft:fall",
         "minecraft:out_of_world",
+        "minecraft:thorns",
     ]
     .map(|name| {
         let damage_type = registries
@@ -270,13 +275,24 @@ fn hit_by(victim: EntityType, direct: EntityType, damage_type: &str) -> Enchante
 
 #[test]
 fn the_shipped_enchantments_change_a_hit_on_a_matching_victim_or_type() {
+    let unanswered = |enchantment: &str, component| UnsupportedEffect {
+        enchantment: enchantment.parse().expect("an identifier"),
+        component,
+        position: 0,
+    };
     assert_eq!(
         BAKED.unsupported,
-        [UnsupportedEffect {
-            enchantment: "t:key_set".parse().expect("an identifier"),
-            component: EnchantmentEffectComponentType::Damage,
-            position: 0,
-        }]
+        [
+            unanswered(
+                "minecraft:channeling",
+                EnchantmentEffectComponentType::PostAttack
+            ),
+            unanswered("t:key_set", EnchantmentEffectComponentType::Damage),
+            unanswered(
+                "minecraft:wind_burst",
+                EnchantmentEffectComponentType::PostAttack
+            ),
+        ]
     );
     let weapon = |enchantment, victim, direct, added| Weapon {
         enchantment,
@@ -366,5 +382,114 @@ fn the_shipped_enchantments_change_a_hit_on_a_matching_victim_or_type() {
             &mut PredicateScratch::default(),
         );
         assert_eq!(protection, case.protection, "{case:?}");
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Answer {
+    Thorns,
+    Slowness,
+    Nothing,
+}
+
+#[derive(Debug)]
+struct Attacked {
+    enchantment: &'static str,
+    slot: EquipmentSlot,
+    holder: PostAttackHolder,
+    victim: EntityType,
+    direct: EntityType,
+    answer: Answer,
+}
+
+#[test]
+fn ench_pst_007_the_shipped_enchantments_act_after_an_attack() {
+    let thorns = |holder, answer| Attacked {
+        enchantment: "minecraft:thorns",
+        slot: EquipmentSlot::Chest,
+        holder,
+        victim: EntityType::Player,
+        direct: EntityType::Player,
+        answer,
+    };
+    let bane = |slot, holder, victim, direct, answer| Attacked {
+        enchantment: "minecraft:bane_of_arthropods",
+        slot,
+        holder,
+        victim,
+        direct,
+        answer,
+    };
+    let (player, spider) = (EntityType::Player, EntityType::Spider);
+    let (hand, attacker) = (EquipmentSlot::MainHand, PostAttackHolder::Attacker);
+    for case in [
+        thorns(PostAttackHolder::Victim, Answer::Thorns),
+        thorns(PostAttackHolder::Attacker, Answer::Nothing),
+        bane(hand, attacker, spider, player, Answer::Slowness),
+        bane(hand, attacker, EntityType::Zombie, player, Answer::Nothing),
+        bane(hand, attacker, spider, EntityType::Arrow, Answer::Nothing),
+        bane(
+            EquipmentSlot::OffHand,
+            attacker,
+            spider,
+            player,
+            Answer::Nothing,
+        ),
+        bane(
+            hand,
+            PostAttackHolder::Victim,
+            spider,
+            player,
+            Answer::Nothing,
+        ),
+    ] {
+        let level = level_of(case.enchantment);
+        let held = Enchantments::new(&level).expect("one level is sorted");
+        let thorns_type = hit_by(case.victim, case.direct, "minecraft:thorns").damage_type;
+        for seed in 0..64 {
+            let mut actions = Vec::new();
+            post_attack(
+                &BAKED.effects,
+                &BAKED.named,
+                PostAttackStack {
+                    enchantments: &held,
+                    slot: case.slot,
+                    holder: case.holder,
+                },
+                hit_by(case.victim, case.direct, "minecraft:player_attack"),
+                &mut XoroshiroRandom::new(seed),
+                &mut PredicateScratch::default(),
+                |affected, action| actions.push((affected, action)),
+            );
+            let expected = match (case.answer, actions.first()) {
+                (Answer::Nothing, _) => Vec::new(),
+                (Answer::Thorns, Some(&(_, PostAttackAction::Damage { amount, .. }))) => {
+                    assert!((1.0..=5.0).contains(&amount), "{case:?}: {amount}");
+                    vec![
+                        (
+                            EffectSide::Attacker,
+                            PostAttackAction::Damage {
+                                amount,
+                                damage_type: thorns_type,
+                            },
+                        ),
+                        (EffectSide::Attacker, PostAttackAction::Wear { amount: 2 }),
+                    ]
+                }
+                (Answer::Slowness, Some(&(_, PostAttackAction::Status { duration, .. }))) => {
+                    assert!((30..=70).contains(&duration), "{case:?}: {duration}");
+                    vec![(
+                        EffectSide::Victim,
+                        PostAttackAction::Status {
+                            kind: MobEffect::Slowness,
+                            duration,
+                            amplifier: 3,
+                        },
+                    )]
+                }
+                _ => panic!("{case:?}: {actions:?}"),
+            };
+            assert_eq!(actions, expected, "{case:?}");
+        }
     }
 }

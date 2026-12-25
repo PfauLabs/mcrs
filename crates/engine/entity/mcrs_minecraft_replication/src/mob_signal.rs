@@ -1,6 +1,7 @@
 use bytes::Bytes;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSetEntityMotion,
@@ -23,7 +24,7 @@ pub enum MobSignal {
     Died,
     Removed,
     Drown,
-    MainHandBroken,
+    EquipmentBroken(EquipmentSlot),
     Taken {
         collector: EntityId,
         amount: i32,
@@ -42,7 +43,9 @@ impl MobSignal {
     #[must_use]
     pub const fn recipients(self) -> Recipients {
         match self {
-            Self::Hurt { .. } | Self::Drown | Self::MainHandBroken => Recipients::SelfAndObservers,
+            Self::Hurt { .. } | Self::Drown | Self::EquipmentBroken(_) => {
+                Recipients::SelfAndObservers
+            }
             Self::Died
             | Self::Removed
             | Self::Taken { .. }
@@ -81,7 +84,7 @@ impl MobSignal {
             Self::Died => event(ClientboundEntityEvent::DIED)?,
             Self::Removed => event(ClientboundEntityEvent::REMOVED)?,
             Self::Drown => event(ClientboundEntityEvent::DROWN)?,
-            Self::MainHandBroken => event(ClientboundEntityEvent::MAIN_HAND_BROKEN)?,
+            Self::EquipmentBroken(slot) => event(broken_status(slot))?,
             Self::Taken { collector, amount } => record(&ClientboundTakeItemEntity {
                 item_id: entity_id,
                 player_id: wire_id(collector),
@@ -103,5 +106,18 @@ impl MobSignal {
             })?,
         };
         Ok(Some(packet))
+    }
+}
+
+const fn broken_status(slot: EquipmentSlot) -> i8 {
+    match slot {
+        EquipmentSlot::MainHand => ClientboundEntityEvent::MAIN_HAND_BROKEN,
+        EquipmentSlot::OffHand => ClientboundEntityEvent::OFF_HAND_BROKEN,
+        EquipmentSlot::Feet => ClientboundEntityEvent::FEET_BROKEN,
+        EquipmentSlot::Legs => ClientboundEntityEvent::LEGS_BROKEN,
+        EquipmentSlot::Chest => ClientboundEntityEvent::CHEST_BROKEN,
+        EquipmentSlot::Head => ClientboundEntityEvent::HEAD_BROKEN,
+        EquipmentSlot::Body => ClientboundEntityEvent::BODY_BROKEN,
+        EquipmentSlot::Saddle => ClientboundEntityEvent::SADDLE_BROKEN,
     }
 }
