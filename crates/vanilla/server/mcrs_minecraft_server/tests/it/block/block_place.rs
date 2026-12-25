@@ -3,7 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_math::{DVec3, IVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::SupportAndConnections;
-use mcrs_minecraft_core::{Direction, Look};
+use mcrs_minecraft_core::{Direction, Look, Versioned};
 use mcrs_minecraft_engine_block::BlockRules;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
@@ -358,7 +358,7 @@ fn plc_tck_005_a_place_that_no_block_rules_write_is_answered_as_refused() {
     let stone = stone(&mut server).number();
     host_app::sub_app(&mut server.app, server.dim)
         .world_mut()
-        .remove_resource::<BlockRules<SupportAndConnections>>();
+        .remove_resource::<Versioned<BlockRules<SupportAndConnections>>>();
 
     let answer = send(&mut server, &placer, &use_on(ground, Direction::Up, 5));
 

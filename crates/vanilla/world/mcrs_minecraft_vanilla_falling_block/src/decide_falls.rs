@@ -10,6 +10,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::replaceable_beside;
 use mcrs_minecraft_collision_world::block_at;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
@@ -51,7 +52,7 @@ pub(crate) fn decide_falls(
     falls: Query<(Entity, &Falling, &EntityUuid, &Body, Ref<Age>, &StepOutcome)>,
     dimension: Single<(Entity, &DimensionTypeConfig), With<Dimension>>,
     world: WorldView,
-    rules: Res<FallingBlockRules>,
+    rules: Res<Versioned<FallingBlockRules>>,
     definitions: Res<Blocks>,
     game_rules: Option<Res<GameRules>>,
 ) {
@@ -66,7 +67,7 @@ pub(crate) fn decide_falls(
         Err(_) => None,
     };
     let tick = Tick {
-        rules: &rules,
+        rules: rules.value(),
         definitions: &definitions,
         state_at,
         height: WorldHeight {

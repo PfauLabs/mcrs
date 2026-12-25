@@ -1,5 +1,3 @@
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::Commands;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -10,10 +8,10 @@ use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_falling_block::Settings;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::BlockStateId;
 
-#[derive(Resource, Debug)]
+#[derive(Debug)]
 pub(crate) struct FallingBlockRules {
     pub(crate) table: FallingBlockTable,
     pub(crate) settings: Settings,
@@ -31,25 +29,24 @@ impl FallingBlockRules {
     }
 }
 
-pub(crate) fn build_rules(
+pub(crate) fn bake_rules(
     settings: Settings,
     concrete_pairs: &[PackConcretePairs],
-    mut commands: Commands<'_, '_>,
     blocks: &Blocks,
     items: &Items,
-    registries: &CurrentRegistries,
-) {
+    registries: &Registries,
+) -> Option<FallingBlockRules> {
     let (Some(block_tags), Some(fluid_tags)) =
         (registries.tags::<Block>(), registries.tags::<Fluid>())
     else {
         tracing::error!("the registries declare no block or fluid tags; nothing falls");
-        return;
+        return None;
     };
     let concrete = match ConcreteTable::load(concrete_pairs, blocks) {
         Ok(concrete) => concrete,
         Err(error) => {
             tracing::error!("the concrete pairs do not load, so nothing falls: {error}");
-            return;
+            return None;
         }
     };
     let mut block_items: Box<[Option<Kind>]> = vec![None; blocks.blocks().len()].into_boxed_slice();
@@ -64,9 +61,9 @@ pub(crate) fn build_rules(
             *slot = Some(Kind(item.id.number()));
         }
     }
-    commands.insert_resource(FallingBlockRules {
+    Some(FallingBlockRules {
         table: FallingBlockTable::new(blocks, &block_tags, &fluid_tags, &concrete),
         settings,
         items: block_items,
-    });
+    })
 }

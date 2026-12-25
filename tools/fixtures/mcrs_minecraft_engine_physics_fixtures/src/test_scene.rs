@@ -14,6 +14,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
@@ -32,6 +33,7 @@ use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
+use std::sync::Arc;
 
 use crate::moving_body::{body_of, rest_of};
 use crate::still_ai::still_ai;
@@ -68,7 +70,6 @@ use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use crate::floor::FLOOR;
 use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
@@ -175,7 +176,7 @@ impl TestScene {
             )
                 .chain(),
         )
-        .insert_resource(PhysicsTables::new(tables))
+        .insert_resource(Versioned::new(Arc::new(tables)))
         .add_plugins(EntityPhysicsPlugin);
         app.edit_schedule(FixedUpdate, |schedule| {
             schedule.set_build_settings(ScheduleBuildSettings {

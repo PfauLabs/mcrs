@@ -1,7 +1,7 @@
 use std::mem;
 use std::num::NonZeroUsize;
 
-use bevy_app::{App, FixedFirst, FixedUpdate, Plugin, SubApp};
+use bevy_app::{App, FixedFirst, FixedUpdate, Plugin, PreUpdate, SubApp};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Query, With};
@@ -9,13 +9,14 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::{
     not, on_message, resource_exists, resource_exists_and_changed,
 };
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
-use bevy_ecs::system::{Commands, Local, Res, ResMut, SystemParam};
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs, SystemCondition, SystemSet};
+use bevy_ecs::system::{Commands, Local, Res, ResMut, ScheduleSystem, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldFacts, WorldKinds};
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{
     BlockBroken, BlockDrops, BlockPlaceRequest, BlockPlaced, BlockSetRequest, BlockWriteOutcome,
@@ -23,10 +24,12 @@ use mcrs_minecraft_engine_block_update::{
 };
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
+use mcrs_minecraft_engine_registries::RegistryVersion;
 use mcrs_minecraft_engine_section::{
     BlockEntities, RandomListing, RandomTickIndex, SectionIndex, WorldView, WorldViewMut,
 };
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
+use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_numeric::Divisor;
@@ -70,10 +73,25 @@ impl BlockDrops for InertBlocks {
     type Loot = NoBlockLoot;
 }
 
-#[derive(Resource, Clone, Copy, Debug, Default)]
-pub struct BlockRules<B>(pub B);
+#[derive(Clone, Debug)]
+pub struct BlockRules<B> {
+    behaviour: B,
+    random: RandomTickTable,
+    footprints: Footprints,
+}
 
-#[derive(Resource, Clone, Copy, Debug, Default)]
+impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
+    fn new(behaviour: B, definitions: &Blocks) -> Self {
+        let states = || definitions.states();
+        Self {
+            random: RandomTickTable::new(states(), |state| behaviour.random_ticks(state)),
+            footprints: Footprints::new(states(), |state| behaviour.reach(state)),
+            behaviour,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
 pub struct BlockDropRules<D>(pub D);
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -125,12 +143,31 @@ impl BlockSimulationPlugin<InertBlocks, InertBlocks> {
     };
 }
 
+pub struct SharedBlockBakePlugin<B: 'static, D: BlockDrops + 'static> {
+    pub bake: BlockBake<B, D>,
+}
+
+impl<B, D> Plugin for SharedBlockBakePlugin<B, D>
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.bake);
+        app.add_systems(PreUpdate, bake_block_tables::<B, D>());
+        let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.share::<Versioned<BlockRules<B>>>();
+        builders.share::<Versioned<BlockDropRules<D>>>();
+        builders.share::<Versioned<D::Loot>>();
+    }
+}
+
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockSimulationSet;
 
 impl<B, D> Plugin for BlockSimulationPlugin<B, D>
 where
-    B: BlockBehaviour<WorldKinds> + PartialEq + Send + Sync + 'static,
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
@@ -140,7 +177,6 @@ where
         }
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
-        app.init_resource::<BlockTickTables>();
         app.init_resource::<RandomTickSpeed>();
         app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
@@ -154,32 +190,22 @@ where
             FixedUpdate,
             (WriteAnswerSet::Fill, WriteAnswerSet::Placement).chain(),
         );
-        app.add_systems(
-            FixedFirst,
-            (
-                rebuild_block_rules::<B, D>.run_if(registries_changed()),
-                rebuild_block_drops::<B, D>.run_if(
-                    registries_changed().or_eager(resource_exists_and_changed::<ItemTable>),
-                ),
-            ),
-        );
+        app.add_systems(FixedFirst, bake_block_tables::<B, D>());
         app.add_systems(
             FixedUpdate,
             (
-                index_random_ticks::<B>.run_if(
-                    resource_exists_and_changed::<BlockRules<B>>
-                        .or_eager(resource_exists_and_changed::<Blocks>),
-                ),
+                index_random_ticks::<B>
+                    .run_if(resource_exists_and_changed::<Versioned<BlockRules<B>>>),
                 drop_unrouted_requests.run_if(
                     on_message::<BlockSetRequest>
                         .or_eager(on_message::<BlockPlaceRequest>)
-                        .and_then(not(
-                            resource_exists::<Blocks>.and_then(resource_exists::<BlockRules<B>>)
-                        )),
+                        .and_then(not(resource_exists::<Blocks>
+                            .and_then(resource_exists::<Versioned<BlockRules<B>>>))),
                 ),
                 drop_broken_blocks::<D>.run_if(on_message::<BlockBroken>),
-                run_block_simulation::<B, D>
-                    .run_if(resource_exists::<Blocks>.and_then(resource_exists::<BlockRules<B>>)),
+                run_block_simulation::<B, D>.run_if(
+                    resource_exists::<Blocks>.and_then(resource_exists::<Versioned<BlockRules<B>>>),
+                ),
                 remove_replaced_block_entities.run_if(on_message::<BlockPlaced>),
             )
                 .chain()
@@ -200,12 +226,6 @@ pub struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
 }
 
-#[derive(Resource, Default, PartialEq)]
-struct BlockTickTables {
-    random: RandomTickTable,
-    footprints: Footprints,
-}
-
 #[derive(Default)]
 struct StepScratch {
     tiles: TileScratch<WorldKinds>,
@@ -219,11 +239,10 @@ struct StepScratch {
 }
 
 #[derive(SystemParam)]
-struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + 'static> {
+struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> {
     simulation: ResMut<'w, BlockSimulation>,
-    tables: Res<'w, BlockTickTables>,
     scheduled: ResMut<'w, ScheduledTicks>,
-    rules: Res<'w, BlockRules<B>>,
+    rules: Res<'w, Versioned<BlockRules<B>>>,
     definitions: Res<'w, Blocks>,
     time: Res<'w, GameTime>,
     config: Res<'w, BlockSimulationConfig>,
@@ -336,13 +355,13 @@ fn run_block_simulation<B, D>(
     >,
     block_entities: BlockEntities,
     mut kernel: Kernel<B>,
-    drop_rules: Option<Res<BlockDropRules<D>>>,
-    loot: Option<Res<D::Loot>>,
+    drop_rules: Option<Res<Versioned<BlockDropRules<D>>>>,
+    loot: Option<Res<Versioned<D::Loot>>>,
     random: RandomTicking,
     mut outlets: StepOutlets,
     mut scratch: Local<StepScratch>,
 ) where
-    B: BlockBehaviour<WorldKinds> + Send + 'static,
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
     let Ok((dimension, dimension_key, section_simulation)) = dims.single() else {
@@ -440,8 +459,7 @@ fn run_block_simulation<B, D>(
             .contains(SectionProperties::RUNS_SCHEDULED_TICKS)
     });
 
-    let rules = &kernel.rules.0;
-    let tables = &*kernel.tables;
+    let rules = &**kernel.rules.value();
     let paused = random.paused();
     let runs_normally = random.runs_normally();
     let speed = random.speed();
@@ -454,7 +472,7 @@ fn run_block_simulation<B, D>(
     let env = Env {
         partition,
         facts: &facts,
-        behaviour: rules,
+        behaviour: &rules.behaviour,
         policy: &VanillaOrder,
         config: &config,
     };
@@ -482,8 +500,8 @@ fn run_block_simulation<B, D>(
                 columns: &scratch.random_listing.columns,
                 hits: &scratch.random_listing.hits,
                 speed,
-                table: &tables.random,
-                footprints: &tables.footprints,
+                table: &rules.random,
+                footprints: &rules.footprints,
                 seed,
             };
             mcrs_minecraft_simulation::random_step(
@@ -603,6 +621,7 @@ fn run_block_simulation<B, D>(
         publish_block_events(&out.delivered, streams, &mut outlets.changes);
     }
     if let (Some(loot), Some(drop_rules)) = (loot.as_deref(), drop_rules.as_deref()) {
+        let (loot, drop_rules) = (&**loot.value(), &**drop_rules.value());
         for block in out.destroyed.iter().filter(|block| block.drops) {
             let dropping = random.dropping(block, kernel.time.0.cast_unsigned());
             let view = &volume.view;
@@ -639,6 +658,19 @@ fn drop_unrouted_requests(
     }
 }
 
+fn bake_block_tables<B, D>() -> ScheduleConfigs<ScheduleSystem>
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    (
+        rebuild_block_rules::<B, D>.run_if(registries_changed()),
+        rebuild_block_drops::<B, D>
+            .run_if(registries_changed().or_eager(resource_exists_and_changed::<ItemTable>)),
+    )
+        .into_configs()
+}
+
 fn registries_changed() -> impl SystemCondition<()> {
     resource_exists_and_changed::<Blocks>.or_eager(resource_exists_and_changed::<CurrentRegistries>)
 }
@@ -647,19 +679,21 @@ fn rebuild_block_rules<B, D>(
     bake: Res<BlockBake<B, D>>,
     blocks: Option<Res<Blocks>>,
     registries: Option<Res<CurrentRegistries>>,
-    current: Option<Res<BlockRules<B>>>,
+    version: RegistryVersion,
+    current: Option<Res<Versioned<BlockRules<B>>>>,
     mut commands: Commands,
 ) where
-    B: PartialEq + Send + Sync + 'static,
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
     let Some(blocks) = blocks else {
         return;
     };
-    let rules = (bake.rules)(&blocks, registries.as_deref().map(|current| &**current));
-    if current.is_none_or(|current| current.0 != rules) {
-        commands.insert_resource(BlockRules(rules));
+    if version.is_current(current.as_deref()) {
+        return;
     }
+    let rules = (bake.rules)(&blocks, registries.as_deref().map(|current| &**current));
+    commands.insert_resource(version.stamp(BlockRules::new(rules, &blocks)));
 }
 
 fn rebuild_block_drops<B, D>(
@@ -667,6 +701,9 @@ fn rebuild_block_drops<B, D>(
     blocks: Option<Res<Blocks>>,
     registries: Option<Res<CurrentRegistries>>,
     items: Option<Res<ItemTable>>,
+    version: RegistryVersion,
+    drops: Option<Res<Versioned<BlockDropRules<D>>>>,
+    loot: Option<Res<Versioned<D::Loot>>>,
     mut commands: Commands,
 ) where
     B: Send + Sync + 'static,
@@ -675,17 +712,20 @@ fn rebuild_block_drops<B, D>(
     let (Some(blocks), Some(registries), Some(items)) = (blocks, registries, items) else {
         return;
     };
+    if version.is_current(drops.as_deref()) && version.is_current(loot.as_deref()) {
+        return;
+    }
     let baked = (bake.drops)(&blocks, &registries, &items);
-    commands.insert_resource(baked.loot);
-    commands.insert_resource(BlockDropRules(baked.drops));
+    commands.insert_resource(version.stamp(baked.loot));
+    commands.insert_resource(version.stamp(BlockDropRules(baked.drops)));
 }
 
 fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     mut harvests: MessageReader<BlockBroken>,
     world: WorldView,
     dims: Query<Entity, With<Dimension>>,
-    rules: Option<Res<BlockDropRules<D>>>,
-    loot: Option<Res<D::Loot>>,
+    rules: Option<Res<Versioned<BlockDropRules<D>>>>,
+    loot: Option<Res<Versioned<D::Loot>>>,
     time: Res<GameTime>,
     seed: Option<Res<WorldSeed>>,
     mut drops: Local<Vec<ItemStack>>,
@@ -697,6 +737,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         harvests.clear();
         return;
     };
+    let (loot, rules) = (&**loot.value(), &**rules.value());
     let Some(view) = dims
         .single()
         .ok()
@@ -758,27 +799,17 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     )
 )]
 fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(world: &mut World) {
-    let (Some(definitions), Some(rules)) = (
-        world.get_resource::<Blocks>(),
-        world.get_resource::<BlockRules<B>>(),
-    ) else {
+    let Some(rules) = world.get_resource::<Versioned<BlockRules<B>>>() else {
         return;
     };
-    let rules = &rules.0;
-    let table = RandomTickTable::new(definitions.states(), |state| rules.random_ticks(state));
-    let footprints = Footprints::new(definitions.states(), |state| rules.reach(state));
-    let next = BlockTickTables {
-        random: table,
-        footprints,
-    };
-    if world.contains_resource::<RandomTickIndex>()
-        && world
-            .get_resource::<BlockTickTables>()
-            .is_some_and(|stored| *stored == next)
+    let table = rules.value().random.clone();
+    if world
+        .get_resource::<RandomTickIndex>()
+        .is_some_and(|index| *index.table() == table)
     {
         return;
     }
-    let mut index = RandomTickIndex::new(next.random.clone());
+    let mut index = RandomTickIndex::new(table);
     let mut dimensions = world.query::<(&SectionIndex, Option<&SectionSimulation>)>();
     for (section_index, simulation) in dimensions.iter(world) {
         for (pos, _, blocks) in section_index.with_blocks() {
@@ -788,7 +819,6 @@ fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(wor
         }
     }
     world.insert_resource(index);
-    world.insert_resource(next);
 }
 
 const TASKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();

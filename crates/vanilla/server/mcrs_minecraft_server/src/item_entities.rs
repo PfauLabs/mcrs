@@ -20,7 +20,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_item_entity::{Collect, ItemCollector, ItemEntityPlugin, ItemEntitySet};
 
-use crate::entity_motion::add_entity_motion;
+use crate::entity_motion::{add_entity_motion, share_physics_tables};
 
 pub struct VanillaItemEntityPlugin;
 
@@ -29,6 +29,7 @@ impl Plugin for VanillaItemEntityPlugin {
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(build_dimension_items);
+        share_physics_tables(app);
     }
 }
 

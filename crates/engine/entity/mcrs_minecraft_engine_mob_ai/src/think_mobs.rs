@@ -8,6 +8,8 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::Single;
+use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
@@ -17,7 +19,6 @@ use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -91,7 +92,7 @@ pub(crate) fn think_mobs<A>(
     world: WorldView,
     time: Res<GameTime>,
     seed: Res<WorldSeed>,
-    tables: Res<PhysicsTables>,
+    tables: Res<Versioned<Tables>>,
     players: Players,
     panic_causes: Res<AiPanicCauses<A>>,
     mut thinkers: Query<Thinker<A>>,
@@ -121,7 +122,7 @@ pub(crate) fn think_mobs<A>(
         tick: now,
         seed: *seed,
         players: AiPlayers(&players),
-        world: BlockGoalWorld::new(&blocks, tables.collision()),
+        world: BlockGoalWorld::new(&blocks, &tables.value().collision),
         sections: SightBlocks(&blocks),
         panic_causes: &panic_causes,
     };

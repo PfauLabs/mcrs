@@ -535,3 +535,29 @@ These options were rejected:
 A codec for one dimension only is not possible: a player that leaves that dimension would carry
 a key that the next dimension does not know. A feature that needs such a codec, or a plugin that
 must add a codec while the server runs, would reopen this decision.
+
+## Baked tables
+
+2026-12-25. This section adds one determination. A server opens and closes many dimensions while
+it runs. Each dimension baked the loot tables, the block rules, the collision tables and the
+falling block rules from the same registries. The bake cost 2.5 MiB and most of the time to open
+a dimension.
+
+The maintainer decided that the host bakes each of these tables one time, and that the dimensions
+share the one immutable copy.
+
+The agent worked out these details:
+
+- A baked table is a `Versioned<T>` with the version of the registry snapshot that it comes from.
+  The host bakes it again when the registries change.
+- A dimension receives the tables of the host when it is built, through
+  `DimensionBuilders::share`. It bakes nothing while the version of a table is the version of its
+  own snapshot.
+- When the registries change under an open dimension, that dimension bakes its own tables. Its
+  snapshot arrives through `DimInput`, and the types of the tables do not. The types `B` and `D`
+  of `BlockSimulationPlugin` come from the user, so a field of `DimInput` cannot name them.
+  Only `replace_registries` of the feature `test-support` changes the registries of a server
+  that runs.
+- A dimension without a host bakes its own tables with the same systems.
+- `BlockSimulationPlugin` alone bakes in each dimension. A host that also adds
+  `SharedBlockBakePlugin` with the same bake shares the tables.

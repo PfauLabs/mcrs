@@ -12,6 +12,7 @@ use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
 };
@@ -25,7 +26,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_engine_mob::{MobPublish, PhysicsTables};
+use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::{body_of, rest_of, spawn_moving};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
@@ -43,6 +44,7 @@ use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_voxel::{BlockStateId, SectionPos};
+use std::sync::Arc;
 
 pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
@@ -65,7 +67,7 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
     .insert_resource(ids)
-    .insert_resource(PhysicsTables::new(Tables::new(blocks.table)))
+    .insert_resource(Versioned::new(Arc::new(Tables::new(blocks.table))))
     .add_plugins((EntityMotionPlugin, EntityMotionReplicationPlugin));
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {

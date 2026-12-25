@@ -15,5 +15,5 @@ pub use mob_spawn_request::MobSpawnRequest;
 pub use mob_spawn_request::SpawnSetup;
 pub use mobs::Mob;
 pub use mobs::MobSwing;
-pub use physics_tables::PhysicsTables;
 pub use physics_tables::PhysicsTablesBuild;
+pub use physics_tables::SharedPhysicsTablesPlugin;

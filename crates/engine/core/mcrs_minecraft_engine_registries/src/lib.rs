@@ -13,7 +13,7 @@ pub use registry_load_plugin::{RegistryLoadPlugin, transition_to_playing};
 #[cfg(feature = "test-support")]
 pub use registry_snapshot::replace_registries;
 pub use registry_snapshot::{
-    RegistriesNotInstalled, RegistrySnapshot, apply_registries, extract_registries,
-    install_item_table, install_registries,
+    RegistriesNotInstalled, RegistrySnapshot, RegistryVersion, apply_registries,
+    extract_registries, install_item_table, install_registries,
 };
 pub use world_clock_plugin::{WorldClockPlugin, WorldClockSystems};

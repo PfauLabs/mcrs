@@ -1490,7 +1490,7 @@ fn brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities() {
 fn brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops() {
     let mut server = looting_server();
     let dandelion = default_state(&mut server, "minecraft:dandelion");
-    server.world().remove_resource::<BakedLoot>();
+    server.world().remove_resource::<Versioned<BakedLoot>>();
     server
         .world()
         .resource_mut::<Versioned<RegistrySnapshot>>()
@@ -1499,7 +1499,7 @@ fn brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops()
 
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
-    assert!(server.world().contains_resource::<BakedLoot>());
+    assert!(server.world().contains_resource::<Versioned<BakedLoot>>());
     assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 

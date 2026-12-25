@@ -1,11 +1,10 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
-use bevy_ecs::resource::Resource;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub trait BlockDrops {
-    type Loot: Resource;
+    type Loot: Send + Sync + 'static;
 
     fn drops(
         &self,
@@ -17,7 +16,7 @@ pub trait BlockDrops {
     }
 }
 
-#[derive(Resource, Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct NoBlockLoot;
 
 #[derive(Clone, Debug)]

@@ -2,12 +2,12 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Local, On, Query, Res, Single, With};
-use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
+use mcrs_minecraft_collision_query::{NoBodies, Scratch, Tables, View};
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{GameModeChanged, ShiftKey, player_dimensions};
 use mcrs_minecraft_engine_section::WorldView;
@@ -30,7 +30,7 @@ fn stop_flight_near_ground(
     change: On<GameModeChanged>,
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
-    tables: Option<Res<PhysicsTables>>,
+    tables: Option<Res<Versioned<Tables>>>,
     mut players: Query<
         (
             &Transform,
@@ -60,9 +60,9 @@ fn stop_flight_near_ground(
     };
     let block_world = BlockWorld {
         blocks: &blocks,
-        table: tables.collision(),
+        table: &tables.value().collision,
     };
-    let view = View::new(&block_world, &NoBodies, tables.tables());
+    let view = View::new(&block_world, &NoBodies, tables.value());
     let entity = QueryEntity {
         key: EntityUuid::default(),
         position: transform.translation,

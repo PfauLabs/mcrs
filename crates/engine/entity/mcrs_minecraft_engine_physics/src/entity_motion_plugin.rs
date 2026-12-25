@@ -16,7 +16,9 @@ use bevy_ecs::system::Single;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::system::SystemParamItem;
 use mcrs_minecraft_body_grid::PushRules;
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_motion::BlockPass;
@@ -31,7 +33,6 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 use crate::crowd_damage_type::CrowdDamageType;
 use crate::crowd_damage_type::find_crowd_damage_type;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EntityMotionPlugin;
@@ -75,7 +76,7 @@ fn tiles_stirred(stirred: Res<StirredTiles>) -> bool {
 pub(crate) struct ServerBlocks<'w, 's> {
     dimension: Single<'w, 's, Entity, With<Dimension>>,
     world: WorldView<'w, 's>,
-    tables: If<Res<'w, PhysicsTables>>,
+    tables: If<Res<'w, Versioned<Tables>>>,
 }
 
 impl BlockSource for ServerBlocks<'static, 'static> {
@@ -87,9 +88,9 @@ impl BlockSource for ServerBlocks<'static, 'static> {
         pass.run(
             &BlockWorld {
                 blocks: &blocks,
-                table: tables.collision(),
+                table: &tables.value().collision,
             },
-            tables.tables(),
+            tables.value(),
         );
     }
 }

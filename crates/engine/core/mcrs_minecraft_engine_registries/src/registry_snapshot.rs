@@ -1,3 +1,4 @@
+use bevy_ecs::system::{Res, SystemParam};
 use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Versioned;
@@ -53,6 +54,25 @@ pub fn install_item_table(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the item table is installed before the registries")]
 pub struct RegistriesNotInstalled;
+
+#[derive(SystemParam)]
+pub struct RegistryVersion<'w> {
+    snapshot: Option<Res<'w, Versioned<RegistrySnapshot>>>,
+}
+
+impl RegistryVersion<'_> {
+    pub fn is_current<T: Send + Sync + 'static>(&self, baked: Option<&Versioned<T>>) -> bool {
+        self.snapshot
+            .as_deref()
+            .zip(baked)
+            .is_some_and(|(snapshot, baked)| snapshot.version() == baked.version())
+    }
+
+    pub fn stamp<T: Send + Sync + 'static>(&self, baked: T) -> Versioned<T> {
+        let version = self.snapshot.as_deref().map_or(0, Versioned::version);
+        Versioned::at(Arc::new(baked), version)
+    }
+}
 
 pub fn extract_registries(main: &World, sub: &mut World) {
     if let Some(snapshot) = Versioned::<RegistrySnapshot>::extract(main, sub) {

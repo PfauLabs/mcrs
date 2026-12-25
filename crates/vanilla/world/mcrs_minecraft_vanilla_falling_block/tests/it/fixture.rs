@@ -1,3 +1,5 @@
+use mcrs_minecraft_core::Versioned;
+use std::sync::Arc;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -30,7 +32,6 @@ use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
@@ -116,7 +117,7 @@ pub fn app(settings: Settings) -> App {
     .insert_resource(blocks.clone())
     .insert_resource(items.clone())
     .insert_resource(CurrentRegistries::new(test_registries().clone()))
-    .insert_resource(PhysicsTables::new(TABLES.clone()))
+    .insert_resource(Versioned::new(Arc::new(TABLES.clone())))
     .init_resource::<GameTime>()
     .init_resource::<BirthClock>()
     .insert_resource(test_item_table())

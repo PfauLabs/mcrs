@@ -5,6 +5,7 @@ use mcrs_minecraft_block_support::{
 };
 use mcrs_minecraft_engine_block::{
     BakedDrops, BlockBake, BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules,
+    SharedBlockBakePlugin,
 };
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
@@ -42,6 +43,9 @@ impl Plugin for VanillaBlocksPlugin {
             ..KernelConfig::default()
         }));
         app.insert_resource(DimensionBlockRules(install_simulation));
+        app.add_plugins(SharedBlockBakePlugin {
+            bake: VANILLA_BAKE.bake,
+        });
         add_loot_tables(&mut app.world_mut().get_resource_or_init::<RegistryAdditions>());
     }
 }

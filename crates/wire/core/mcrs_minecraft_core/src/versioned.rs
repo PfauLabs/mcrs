@@ -2,7 +2,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use std::sync::Arc;
 
-#[derive(Resource)]
+#[derive(Resource, Debug)]
 pub struct Versioned<T: Send + Sync + 'static> {
     value: Arc<T>,
     version: u64,
@@ -10,7 +10,11 @@ pub struct Versioned<T: Send + Sync + 'static> {
 
 impl<T: Send + Sync + 'static> Versioned<T> {
     pub fn new(value: Arc<T>) -> Self {
-        Self { value, version: 0 }
+        Self::at(value, 0)
+    }
+
+    pub fn at(value: Arc<T>, version: u64) -> Self {
+        Self { value, version }
     }
 
     pub fn value(&self) -> &Arc<T> {

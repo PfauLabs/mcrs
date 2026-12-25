@@ -17,6 +17,12 @@ pub type DimensionBuilder = fn(&World, &DimensionBuild<'_>, &mut SubApp);
 
 pub type DimensionHostBuilder = fn(&mut World, Entity, &DimensionBuild<'_>, &World);
 
+fn share_resource<R: Resource + Clone>(host: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
+    if let Some(shared) = host.get_resource::<R>() {
+        sub_app.insert_resource(shared.clone());
+    }
+}
+
 #[derive(Resource, Default)]
 pub struct DimensionBuilders {
     cells: Vec<DimensionBuilder>,
@@ -26,6 +32,10 @@ pub struct DimensionBuilders {
 impl DimensionBuilders {
     pub fn add(&mut self, builder: DimensionBuilder) {
         self.cells.push(builder);
+    }
+
+    pub fn share<R: Resource + Clone>(&mut self) {
+        self.add(share_resource::<R>);
     }
 
     pub fn add_host(&mut self, builder: DimensionHostBuilder) {

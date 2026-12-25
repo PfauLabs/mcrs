@@ -36,6 +36,11 @@ impl RandomTickIndex {
         }
     }
 
+    #[must_use]
+    pub fn table(&self) -> &RandomTickTable {
+        &self.table
+    }
+
     pub fn insert<S: SectionBlocks>(&mut self, pos: SectionPos, blocks: &S, random_ticked: bool) {
         let mut ticking = TickingPositions::default();
         ticking.rebuild(blocks, &self.table, &mut self.palette);

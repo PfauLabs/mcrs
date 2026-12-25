@@ -94,6 +94,7 @@ mod runtime {
     mod host_subapp_handoff;
     mod run_server_loop_exit;
     mod schedule_ambiguity;
+    mod shared_tables;
     mod subapp_lifecycle;
     mod tick_determinism;
     mod tick_freeze;

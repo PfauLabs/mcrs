@@ -19,6 +19,7 @@ pub use block_break_plugin::BlockBreakPlugin;
 pub use block_simulation::{
     BakedDrops, BlockBake, BlockDropRules, BlockRules, BlockSimulation, BlockSimulationConfig,
     BlockSimulationPlugin, BlockSimulationSet, DimensionBlockRules, InertBlocks, PoolSpread,
+    SharedBlockBakePlugin,
 };
 pub use pending_writes::{BlockWrites, PendingBlocks};
 pub use random_tick_speed::RandomTickSpeed;
