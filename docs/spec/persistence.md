@@ -1955,7 +1955,7 @@ Results:
 - A player changes the inventory, leaves and joins again. The player is at the spawn with the
   default game mode and an empty inventory.
 
-Provenance: `design`. RFD 79 gives the reasons. Kind: semantic. Confidence: high.
+Provenance: `design`. RFD 80 gives the reasons. Kind: semantic. Confidence: high.
 
 ## SAVE-SHUTDOWN-001: Shutdown
 
