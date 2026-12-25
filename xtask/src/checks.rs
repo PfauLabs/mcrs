@@ -184,13 +184,14 @@ pub fn build_lint_driver(root: &Path) -> Outcome {
     Ok(String::new())
 }
 
-fn kiln_runs_driver(root: &Path) -> bool {
-    root.join("kiln.toml").is_file()
+fn chugun_runs_driver(root: &Path) -> bool {
+    root.join("chugun.toml").is_file()
         && ["RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER"]
             .iter()
             .any(|name| {
-                std::env::var_os(name)
-                    .is_some_and(|wrapper| Path::new(&wrapper).file_stem() == Some("kiln".as_ref()))
+                std::env::var_os(name).is_some_and(|wrapper| {
+                    Path::new(&wrapper).file_stem() == Some("chugun".as_ref())
+                })
             })
 }
 
@@ -499,7 +500,7 @@ impl Context {
                     "build.warnings=\"deny\"",
                 ],
                 |command| {
-                    if !kiln_runs_driver(&self.root) {
+                    if !chugun_runs_driver(&self.root) {
                         command.env(
                             "RUSTC_WORKSPACE_WRAPPER",
                             lints.join("target/release/mcrs-lint-driver"),

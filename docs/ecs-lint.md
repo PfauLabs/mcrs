@@ -30,9 +30,9 @@ these rules: the rules need the types of system parameters and the schedule of e
 ## 2. Process
 
 ```text
-cargo check (or build, test) with RUSTC_WRAPPER=kiln
-  kiln.toml: workspace-wrapper scripts/rustc-wrapper, mode kiln-runs-driver
-    kiln runs scripts/rustc-wrapper, once per workspace crate
+cargo check (or build, test) with RUSTC_WRAPPER=chugun
+  chugun.toml: workspace-wrapper scripts/rustc-wrapper, mode chugun-runs-driver
+    chugun runs scripts/rustc-wrapper, once per workspace crate
       lints/target/release/mcrs-lint-driver, or an error if it is not built
         rustc + the lint pass of mcrs_lint
           reads  <out>/lib<dependency>-<hash>.mcrs-lint.json
@@ -40,15 +40,15 @@ cargo check (or build, test) with RUSTC_WRAPPER=kiln
           writes <out>/lib<crate>-<hash>.mcrs-lint.json
 ```
 
-- With kiln as `RUSTC_WRAPPER`, the lints are part of every cargo command that compiles a
-  workspace crate. kiln runs the driver for workspace members only, and caches the result.
+- With chugun as `RUSTC_WRAPPER`, the lints are part of every cargo command that compiles a
+  workspace crate. chugun runs the driver for workspace members only, and caches the result.
   Dependencies outside the workspace compile with the normal rustc.
 - `.cargo/config.toml` names no workspace wrapper. Cargo puts the path of a workspace wrapper
   into the metadata of each workspace crate. Each worktree has its own path, so a wrapper of
   the Cargo configuration stops the share of cached crates between worktrees.
-- Without kiln, `cargo check` compiles the workspace crates without the lints. `cargo xtask
+- Without chugun, `cargo check` compiles the workspace crates without the lints. `cargo xtask
   lint` runs them, see "CI".
-- To get the lints in every `cargo check` and in rust-analyzer without kiln, name the wrapper
+- To get the lints in every `cargo check` and in rust-analyzer without chugun, name the wrapper
   in your own Cargo configuration, for example `~/.cargo/config.toml`. Use the absolute path
   of your checkout. Worktrees then do not share cached crates.
 
@@ -57,16 +57,16 @@ cargo check (or build, test) with RUSTC_WRAPPER=kiln
   rustc-workspace-wrapper = "/path/to/mcrs/scripts/rustc-wrapper"
   ```
 
-- With kiln, give rust-analyzer the same `RUSTC_WRAPPER` as the shell, through
+- With chugun, give rust-analyzer the same `RUSTC_WRAPPER` as the shell, through
   `rust-analyzer.cargo.extraEnv` or the environment of the editor. An editor that starts
   outside the shell does not read the shell profile.
-- `kiln.toml` declares the inputs of the driver: the variables `MCRS_LINT_TICK_SCHEDULES` and
+- `chugun.toml` declares the inputs of the driver: the variables `MCRS_LINT_TICK_SCHEDULES` and
   `MCRS_LINT_DEBUG`, the file `Cargo.lock` and the facts files. Declare each new input of the
-  driver there, or kiln gives a wrong cached result.
+  driver there, or chugun gives a wrong cached result.
 - `scripts/rustc-wrapper` stops with an error when the driver is not built. The error gives
   the command that builds it: `scripts/hooks/run-checks lint-driver`. This command also sets
   the modification time of `scripts/rustc-wrapper`, so cargo drops the failed probes of the
-  compiler. It builds `xtask` without kiln, so it works before the driver exists. Under kiln,
+  compiler. It builds `xtask` without chugun, so it works before the driver exists. Under chugun,
   `cargo xtask` compiles `xtask` with the driver, and fails until the driver is built.
 - The checks of `xtask` that compile workspace crates build the driver first.
 - `cargo clippy` sets its own workspace wrapper, so clippy runs without these lints. CI runs
@@ -244,14 +244,14 @@ The `lint` job runs the check `ecs-lint` of `xtask`:
 1. It installs the toolchain of `lints/rust-toolchain.toml` and builds the driver.
 2. It runs `cargo check --all-targets` in `lints/fixture`.
 3. It runs `cargo check --workspace --all-targets` with `RUSTC_WORKSPACE_WRAPPER` set to the
-   driver. When kiln is the `RUSTC_WRAPPER` and `kiln.toml` exists, step 3 sets no workspace
-   wrapper, and kiln runs the driver.
+   driver. When chugun is the `RUSTC_WRAPPER` and `chugun.toml` exists, step 3 sets no workspace
+   wrapper, and chugun runs the driver.
 
 Steps 2 and 3 use `build.warnings = "deny"`, so an unfulfilled expectation also fails. Without
-kiln, the wrapper path of step 3 changes the fingerprint of the workspace crates. Thus cargo
+chugun, the wrapper path of step 3 changes the fingerprint of the workspace crates. Thus cargo
 checks the crates again, also when the build cache has results from a compilation without the
-driver. With kiln, step 3 shares the crates of a plain `cargo check` under kiln. A plain
-`cargo check` without kiln in the same target directory leaves crates that cargo thinks
+driver. With chugun, step 3 shares the crates of a plain `cargo check` under chugun. A plain
+`cargo check` without chugun in the same target directory leaves crates that cargo thinks
 fresh, so run `cargo clean -p <crate>` before step 3 in that case. A new rule comes with its
 fixes or expectations in the same pull request.
 
@@ -259,7 +259,7 @@ fixes or expectations in the same pull request.
 
 ```sh
 scripts/hooks/run-checks lint-driver                     # once, and after each change of lints/
-RUSTC_WRAPPER=kiln cargo check --workspace               # the lints run as part of the check
+RUSTC_WRAPPER=chugun cargo check --workspace               # the lints run as part of the check
 MCRS_LINT_DEBUG=1 cargo check -p <crate>                 # shows each configuration that the model does not resolve
 ```
 
@@ -342,7 +342,7 @@ The pass selects calls by the crate of the callee.
   `Cargo.lock` is a workspace crate. When a workspace dependency has no facts file, the driver
   stops with an error that names `cargo clean -p <crate>`. Without this error, the counts of
   `alloc_sites` would silently miss the sites of that dependency.
-- `kiln.toml` names `scripts/rustc-wrapper`, a shell script. It cannot run on Windows. The
+- `chugun.toml` names `scripts/rustc-wrapper`, a shell script. It cannot run on Windows. The
   project builds on Unix hosts only.
 - `scripts/rustc-wrapper` looks for the driver in `lints/target`. Build the driver with
   `--target-dir lints/target`, also when `CARGO_TARGET_DIR` is set.

@@ -1,7 +1,7 @@
 [[workspace-wrapper]]
 script = "scripts/rustc-wrapper"
 binary = "lints/target/release/mcrs-lint-driver"
-mode = "kiln-runs-driver"
+mode = "chugun-runs-driver"
 env = ["MCRS_LINT_TICK_SCHEDULES", "MCRS_LINT_DEBUG"]
 files = ["Cargo.lock"]
 sidecar = "mcrs-lint.json"
