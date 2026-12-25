@@ -24,7 +24,8 @@ use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
-    FrameBuffers, Inbound, Peer, RawConnection, SharedAppend, SharedFrames,
+    FrameBuffers, FrameJobs, FrameLane, Inbound, Peer, RawConnection, Recipients, SharedAppend,
+    SharedFrames, TransformLoan,
 };
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, PacketLife, TransformSelector};
@@ -565,6 +566,29 @@ async fn playing_client(
     (connection, peer)
 }
 
+fn made_frames(
+    recipients: &mut Recipients<Transform>,
+    connections: &mut [(RawConnection<Transform>, TcpStream)],
+) -> SharedFrames<Transform> {
+    let mut frames = SharedFrames::default();
+    frames.count(recipients);
+    let mut lane = FrameLane::default();
+    FrameJobs::default().plan(&frames, std::slice::from_mut(&mut lane));
+    let mut each_loan =
+        |lane: &mut FrameLane<Transform>,
+         turn: fn(&mut RawConnection<Transform>, &mut TransformLoan<Transform>)| {
+            for loan in lane.loans() {
+                let lender = usize::try_from(loan.lender()).unwrap();
+                turn(&mut connections[lender].0, loan);
+            }
+        };
+    each_loan(&mut lane, RawConnection::lend_transform);
+    lane.run();
+    each_loan(&mut lane, RawConnection::end_loan);
+    lane.finish(&mut frames);
+    frames
+}
+
 async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<SharedAppend>) {
     let mut buffers = FrameBuffers::default();
     let mut connections = Vec::new();
@@ -582,25 +606,27 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
         run.extend_from_slice(packet);
     }
     let run = run.freeze();
-    let mut frames = SharedFrames::<Transform>::default();
-    for (connection, _) in &connections {
+    let mut recipients = Recipients::<Transform>::default();
+    for (lender, (connection, _)) in (0..).zip(&connections) {
+        recipients.visit(lender);
         if as_run {
-            connection.add_run_recipient(&run, &mut frames);
+            connection.add_run_recipient(&run, &mut recipients);
         } else {
             for packet in &packets {
-                connection.add_shared_recipient(packet, PacketLife::Dispatch, &mut frames);
+                connection.add_shared_recipient(packet, PacketLife::Dispatch, &mut recipients);
             }
         }
     }
+    let frames = made_frames(&mut recipients, &mut connections);
     let mut appends = Vec::new();
     for (connection, _) in &mut connections {
         if as_run {
-            let append = connection.append_run(run.clone(), &mut frames, &mut buffers);
+            let append = connection.append_run(run.clone(), &frames, &mut buffers);
             appends.push(append.unwrap());
         } else {
             for packet in &packets {
                 connection
-                    .append_shared(packet.clone(), &mut frames, &mut buffers)
+                    .append_shared(packet.clone(), &frames, &mut buffers)
                     .unwrap();
             }
         }
@@ -637,7 +663,7 @@ fn holds(bytes: &[u8], needle: &[u8]) -> bool {
 
 #[test]
 fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
-    use SharedAppend::{FrameMade as Made, FrameReused as Reused, Unframed};
+    use SharedAppend::{Framed, Unframed};
 
     struct Case {
         name: &'static str,
@@ -646,7 +672,7 @@ fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
         dropped: u64,
         hover_key_of_769: Option<&'static str>,
     }
-    let shared = [Made, Reused, Made, Reused, Made, Reused, Unframed];
+    let shared = [Framed, Framed, Framed, Framed, Framed, Framed, Unframed];
     let alone = [Unframed; 7];
     let cases = [
         Case {
@@ -835,6 +861,22 @@ const CHAT_ROUNDS: u64 = 6;
 
 const CHATS_IN_A_RUN: u64 = CHAT_ROUNDS * 3;
 
+const GAINS: u16 = 64;
+
+fn gained_by_each(viewers: usize) -> Vec<Vec<Bytes>> {
+    let mut bundles = vec![Vec::new(); viewers];
+    for gain in 0..GAINS {
+        let mut codec = codec_after(vec![vec![PlayerData::Spawn(spawn_at(f64::from(gain)))]]);
+        for (chunks, gained) in bundles
+            .iter_mut()
+            .zip(gained(&mut codec, 0..viewers as u64))
+        {
+            chunks.extend(gained);
+        }
+    }
+    bundles
+}
+
 fn dispatched_broadcasts() -> Dispatched {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -844,7 +886,19 @@ fn dispatched_broadcasts() -> Dispatched {
     let dim = Entity::from_raw_u32(700).unwrap();
     let mut sessions = Vec::new();
     let mut clients = Vec::new();
-    for protocol in [769, 769, 774, 774, 775, 775, PROTOCOL_26_3, PROTOCOL_26_3] {
+    let native = EndpointProfile::NATIVE.protocol();
+    for protocol in [
+        769,
+        769,
+        774,
+        774,
+        775,
+        775,
+        PROTOCOL_26_3,
+        PROTOCOL_26_3,
+        native,
+        native,
+    ] {
         clients.push(spawn_playing_client(&mut world, &runtime, protocol));
     }
     clients.insert(3, spawn_playing_client(&mut world, &runtime, 774));
@@ -880,6 +934,15 @@ fn dispatched_broadcasts() -> Dispatched {
             PacketTarget::AllPlayers,
             BLOCK_POTENT_SULFUR as u32,
         );
+        if run == 0 {
+            let gained = gained_by_each(sessions.len());
+            for (&session, chunks) in sessions.iter().zip(gained) {
+                world.write_message(OutboundPlayerPacket {
+                    target: PacketTarget::SinglePlayer(session),
+                    data: PacketPayload::Replication(chunks),
+                });
+            }
+        }
         if run == 1 {
             world.write_message(OutboundPlayerPacket {
                 target: PacketTarget::SinglePlayer(sessions[4]),
@@ -927,11 +990,11 @@ fn forms_made_on_the_pool_give_the_same_dispatch() {
         pooled.sessions,
         alone.sessions
     );
-    let chat_forms = CHATS_IN_A_RUN * 4;
-    let native_block_event = 1;
+    let chat_forms = CHATS_IN_A_RUN * 5;
+    let block_event_forms = 2;
     assert_eq!(
         pooled.telemetry.shared_frames_total,
-        CHAT_RUNS * (chat_forms + native_block_event)
+        CHAT_RUNS * (chat_forms + block_event_forms)
     );
     assert!(holds(&last_body(&pooled.wires[3]), b"Goodbye."));
     for lost in ["dropped=", "degraded="] {
@@ -1016,20 +1079,26 @@ fn delivered(gained: Vec<Vec<Bytes>>) -> (Vec<Vec<u8>>, Vec<String>) {
     (wires, sessions.map(str::to_owned).collect())
 }
 
-#[test]
-fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
-    let pose = |x| Pose {
+fn pose(x: f64) -> Pose {
+    Pose {
         position: DVec3::new(x, 64.0, 0.5),
         look: Look::default(),
-    };
-    let start = PlayerSpawn {
+    }
+}
+
+fn spawn_at(x: f64) -> PlayerSpawn {
+    PlayerSpawn {
         viewer: ViewerId(2),
         uuid: Uuid::from_u128(2),
-        pose: pose(0.5),
+        pose: pose(x),
         spawn_profile: None,
         attributes: Vec::new(),
         entries: PlayerEntries::default(),
-    };
+    }
+}
+
+#[test]
+fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
     let entries = PlayerEntries {
         shared_flags: 2,
         health: 7.0,
@@ -1058,7 +1127,7 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
         Selector::default().select(profile).unwrap()
     });
 
-    let mut history = vec![vec![PlayerData::Spawn(start)]];
+    let mut history = vec![vec![PlayerData::Spawn(spawn_at(0.5))]];
     let mut codec = codec_after(history.clone());
     for (tick, change) in (1..).zip(changes.map(Some).into_iter().chain([None])) {
         let shared = gained(&mut codec, 10 * tick..10 * tick + 6);

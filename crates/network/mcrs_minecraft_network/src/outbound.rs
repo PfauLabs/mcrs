@@ -18,7 +18,7 @@ use tracing::warn;
 
 use crate::frame_output::{FrameChunks, FrameHook, Hooked, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
-use crate::shared_frames::{FoundFrame, FoundRecords, SharedFrames, SharedRecords};
+use crate::shared_frames::{FoundFrame, FoundRecords, SharedBlocks, SharedRecords};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 
@@ -240,28 +240,6 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.shared_form(packet)
     }
 
-    pub(crate) fn lend_transform(&mut self, lender: usize) -> TransformLoan<T>
-    where
-        T: Default,
-    {
-        TransformLoan {
-            lender,
-            transform: mem::take(&mut self.transform),
-        }
-    }
-
-    pub(crate) fn end_loan(&mut self, loan: TransformLoan<T>) {
-        self.transform = loan.transform;
-    }
-
-    pub(crate) fn tally(&self) -> T::Tally {
-        self.transform.tally()
-    }
-
-    pub(crate) fn tally_since(&self, before: &T::Tally) -> T::Tally {
-        self.transform.tally_since(before)
-    }
-
     pub(crate) fn add_tally(&mut self, change: &T::Tally) {
         self.transform.add_tally(change);
     }
@@ -313,10 +291,9 @@ impl<T: FrameTransform> WriterQueue<T> {
         Ok(true)
     }
 
-    pub(crate) fn append_framed(&mut self, found: FoundFrame<T::Tally>) {
-        let FoundFrame {
-            frames, id, count, ..
-        } = found;
+    pub(crate) fn append_framed(&mut self, found: &FoundFrame<T::Tally>) {
+        let frames = found.frames.clone();
+        let FoundFrame { id, count, .. } = *found;
         self.close_records();
         self.push(OutboundPart::Framed { frames, id, count });
     }
@@ -331,10 +308,10 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_deferred(
         &mut self,
         records: Bytes,
-        frames: &mut SharedFrames<T>,
+        blocks: &mut SharedBlocks<T>,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, TransformFault> {
-        let records = self.translate_deferred(records, frames, buffers)?;
+        let records = self.translate_deferred(records, blocks, buffers)?;
         if records.is_empty() {
             return Ok(0);
         }
@@ -347,13 +324,13 @@ impl<T: FrameTransform> WriterQueue<T> {
     fn translate_deferred(
         &mut self,
         source: Bytes,
-        frames: &mut SharedFrames<T>,
+        blocks: &mut SharedBlocks<T>,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<Bytes, TransformFault> {
         let Some(form) = self.transform.records_form() else {
             return self.translate(source, buffers);
         };
-        match frames.find_records(&source, &form) {
+        match blocks.find(&source, &form) {
             FoundRecords::Shared(SharedRecords { records, change }) => {
                 self.transform.add_tally(&change);
                 Ok(records)
@@ -367,7 +344,7 @@ impl<T: FrameTransform> WriterQueue<T> {
                     records: records.clone(),
                     change: self.transform.tally_since(&before),
                 });
-                frames.hold_records(source, form, shared);
+                blocks.hold(source, form, shared);
                 Ok(records)
             }
         }
@@ -486,22 +463,30 @@ impl<T> WriterQueue<T> {
 }
 
 pub struct TransformLoan<T> {
-    pub lender: usize,
+    pub(crate) lender: u64,
     pub(crate) transform: T,
+    pub(crate) jobs: usize,
+}
+
+impl<T: FrameTransform + Default> TransformLoan<T> {
+    #[must_use]
+    pub fn lender(&self) -> u64 {
+        self.lender
+    }
+
+    pub(crate) fn begin(&mut self, lender: &mut WriterQueue<T>) {
+        self.transform = mem::take(&mut lender.transform);
+    }
+
+    pub(crate) fn end(&mut self, lender: &mut WriterQueue<T>) {
+        lender.transform = mem::take(&mut self.transform);
+    }
 }
 
 pub(crate) fn only_packet(translated: Translated, output: &[u8]) -> Option<&[u8]> {
     match translated {
         Translated::Unchanged => Some(output),
         Translated::Written => only_record(output),
-    }
-}
-
-pub(crate) fn run_change(run: &Bytes, records: &Bytes) -> Translated {
-    if records == run {
-        Translated::Unchanged
-    } else {
-        Translated::Written
     }
 }
 
@@ -1086,7 +1071,7 @@ mod tests {
             .with_disconnect(Some(bodies), EndpointProfile::NATIVE)
             .with_frame_hook(Some(|_, _| {}));
         let mut queue = WriterQueue::<Identity>::default();
-        queue.append_framed(FoundFrame {
+        queue.append_framed(&FoundFrame {
             frames: Bytes::from_static(&[2, 0, 0]),
             id: login::ClientboundLoginFinished::ID,
             count: 1,
@@ -1127,7 +1112,7 @@ mod tests {
         queue
             .append(&keep_alive(2), &mut FrameBuffers::default())
             .unwrap();
-        queue.append_framed(FoundFrame {
+        queue.append_framed(&FoundFrame {
             frames: Bytes::from_static(&[3, 0xAA, 0xBB, 0xCC]),
             id: 0x2a,
             count: 1,
@@ -1166,7 +1151,7 @@ mod tests {
         queue
             .append_deferred(
                 entities.clone(),
-                &mut SharedFrames::default(),
+                &mut SharedBlocks::default(),
                 &mut FrameBuffers::default(),
             )
             .unwrap();
@@ -1188,7 +1173,7 @@ mod tests {
             queue
                 .append_deferred(
                     records.clone(),
-                    &mut SharedFrames::default(),
+                    &mut SharedBlocks::default(),
                     &mut FrameBuffers::default(),
                 )
                 .unwrap();
@@ -1207,7 +1192,7 @@ mod tests {
         queue
             .append_deferred(
                 entities.clone(),
-                &mut SharedFrames::default(),
+                &mut SharedBlocks::default(),
                 &mut FrameBuffers::default(),
             )
             .unwrap();
@@ -1242,7 +1227,7 @@ mod tests {
             queue
                 .append_deferred(
                     entity_records(4, 1),
-                    &mut SharedFrames::default(),
+                    &mut SharedBlocks::default(),
                     &mut FrameBuffers::default()
                 )
                 .unwrap(),

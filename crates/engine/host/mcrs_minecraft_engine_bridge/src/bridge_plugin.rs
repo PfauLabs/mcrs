@@ -9,11 +9,11 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_tick::messages_pending;
 
-use crate::bridge;
 use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputsPlugin;
 use crate::disconnect::DisconnectProtocolPlugin;
 use crate::latency::measure_latency;
+use crate::{bridge, dispatch};
 use mcrs_minecraft_protocol::{configuration, game};
 
 fn frames_held(frames: Res<bridge::BridgeFrames>) -> bool {
@@ -45,8 +45,8 @@ impl Plugin for BridgePlugin {
             bridge::OutboundFlush,
             (
                 bridge::bridge_outbound.run_if(messages_pending::<OutboundPlayerPacket>),
-                bridge::dispatch_encode.run_if(any_match_filter::<Connected>),
-                bridge::release_frames
+                dispatch::dispatch_encode.run_if(any_match_filter::<Connected>),
+                dispatch::release_frames
                     .run_if(not(any_match_filter::<Connected>).and_then(frames_held)),
             )
                 .chain(),

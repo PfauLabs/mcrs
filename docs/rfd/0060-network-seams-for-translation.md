@@ -93,16 +93,11 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   another slice of the buffer counts as an owner. The bridge removes all frames when no connection
   is left.
 
-  The cache counts the recipients for each form and threshold. It makes a frame only for the second
-  recipient of that pair. A dispatch frames at most 512 KiB of packets for translated forms and
-  for pairs with one recipient in the dispatch. The writer task frames all other packets.
+  The cache makes a frame for each form and threshold that two or more recipients want. A dispatch
+  frames at most 512 KiB of packets for translated forms and for pairs with one recipient in the
+  dispatch. The writer task frames all other packets.
   Between two ticks, no dispatch starts after the deadline of the next tick, except the one that
   each pass does first. Thus such work delays a tick by one dispatch at most.
-
-  After the count, the bridge makes the frames that two or more recipients want on the compute pool.
-  Each pool task borrows the transforms of some recipients and returns them before the first write.
-  A dispatch with fewer than two such frames, or with less than 32 KiB of their packets, makes them
-  at the first recipient. A frame that a pool task cannot make takes the same path.
 
   When the cache cannot frame a packet, `append_shared` queues the packet unframed and returns
   `FrameFailed`. The bridge counts the failure. This is the same for an unchanged packet and for a
@@ -110,10 +105,32 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
-  The cache also holds the translated blocks of the replication until the end of the dispatch.
-  The key is the address of the buffer. The codec thus gives the same buffer to all viewers that
-  gain one subject.
   RFD 59, "A broadcast on translated connections", says which results connections share.
+
+- **Dispatch.** A dispatch has three phases, and each phase uses the compute pool.
+  1. The visit phase counts the recipients of each form. Each lane has its own counts, and the main
+     thread adds them to the cache.
+  2. The frame phase makes all frames of the dispatch. A lane borrows the transform of a recipient
+     for each translated form, and returns it before the write phase. The first 16 recipients of the
+     forms lend in turn, thus one connection does not lend for all forms.
+  3. The write phase appends the queues of the connections. It reads the cache and does not change
+     it. A packet without a frame goes to the writer task.
+
+  The main thread splits the listed connections into contiguous parts, one for each lane. A lane has
+  its own buffers, telemetry and list of writer tasks to wake. The main thread adds these in the
+  order of the lanes. It ends connections in the order of the list, after the lanes of a round of
+  1024 connections. Thus the result does not depend on the number of threads.
+
+  A lane holds the translated blocks of the replication until the end of the dispatch. The key is
+  the address of the buffer. The codec thus gives the same buffer to all viewers that gain one
+  subject. When a block has viewers in many lanes, each lane translates it once for each form. The
+  number of lanes is thus the limit of the repeated work. A native viewer needs no translation.
+
+  Small work stays on the main thread, because the start of pool threads costs 20 to 50
+  microseconds. A lane gets 256 units of work or more. A visit is two units. A write is one unit for
+  the connection and one for each queue entry or block. The frame phase uses the pool for two or
+  more frames with a cost of 32 KiB or more. The cost of a frame is the size of its packets plus 64
+  bytes.
 
 - **Prepared frames.** `append_prepared` queues a list of `PreparedPart`: a finished frame or records.
   Each frame is one part, because the frame hook reads one frame at a time. RFD 59, "The prepared
@@ -345,5 +362,5 @@ first.
 
 ## Status
 
-2026-12-25: adds the runs of broadcasts and the release of an ended connection. Corrects the rows
-of `EndpointProfile` and two objections that the code no longer matches.
+2026-12-25: adds the runs of broadcasts, the release of an ended connection and the phases of a
+dispatch. Corrects the rows of `EndpointProfile` and two objections that the code no longer matches.

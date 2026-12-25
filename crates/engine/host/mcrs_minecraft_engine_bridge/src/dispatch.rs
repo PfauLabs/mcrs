@@ -1,0 +1,709 @@
+use std::mem;
+
+use bevy_ecs::change_detection::Mut;
+use bevy_ecs::entity::{Entity, EntityHashSet, EntityIndexSet};
+use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
+use bevy_ecs::world::World;
+use bevy_tasks::{ComputeTaskPool, TaskPool};
+use bytes::Bytes;
+use mcrs_minecraft_engine_bus::{DisconnectCause, PacketPayload};
+use mcrs_minecraft_engine_connection::{
+    BridgeTelemetry, ConnectionBuffers, NetworkRuntime, PacketKind, ServerSideConnection,
+};
+use mcrs_minecraft_network::{
+    EndReason, FrameJobs, FrameLane, Instant, RawConnection, Recipients, SharedAppend,
+    SharedBlocks, TransformLoan, WriterWakes,
+};
+use mcrs_minecraft_protocol::frame::PacketLife;
+use mcrs_minecraft_protocol::{Encode, Packet, RECORD_LENGTH_BYTES};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
+use mcrs_minecraft_protocol_translation::Transform;
+use tracing::{trace, warn};
+
+use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, write_payload};
+use crate::bridge_queue::{OutboundQueue, QueuedPacket, payload_kind};
+
+type Writers<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        &'static mut OutboundQueue,
+        &'static mut ServerSideConnection,
+    ),
+>;
+
+const ROUND: usize = 1024;
+
+const VISIT_WORK: usize = 2;
+
+const MIN_LANE_WORK: usize = 256;
+
+const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
+
+#[cfg_attr(
+    feature = "telemetry-tracy",
+    tracing::instrument(name = "network::dispatch_encode", skip_all)
+)]
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "the write time of a connection is real time, which the game clock does not follow"
+    )
+)]
+pub fn dispatch_encode(
+    mut players: Writers,
+    mut commands: Commands,
+    mut telemetry: ResMut<BridgeTelemetry>,
+    mut pending: ResMut<PendingConnections>,
+    mut every: Local<EntityIndexSet>,
+    mut frames: ResMut<BridgeFrames>,
+    mut buffers: Local<DispatchBuffers>,
+    mut wakes: Local<Option<WriterWakes>>,
+    runtime: Option<Res<NetworkRuntime>>,
+) {
+    every.extend(players.iter().map(|(entity, ..)| entity));
+    pending.connections.clear();
+    leave_in_order(&mut every, &mut pending.leaving);
+    dispatch_listed(
+        players.reborrow(),
+        &mut every,
+        &mut pending.connections,
+        commands.reborrow(),
+        &mut telemetry,
+        &mut frames,
+        &mut buffers,
+        wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
+    );
+    every.clear();
+}
+
+pub fn run_pending_flush(world: &mut World) {
+    if !world.contains_resource::<PendingConnections>() {
+        return;
+    }
+    if let Err(error) = world.run_system_cached(bridge_outbound) {
+        warn!("the outbound packets were not bridged: {error}");
+    }
+    if let Err(error) = world.run_system_cached(dispatch_pending) {
+        warn!("the pending connections were not written: {error}");
+    }
+}
+
+pub fn release_frames(mut frames: ResMut<BridgeFrames>) {
+    *frames = BridgeFrames::default();
+}
+
+pub fn dispatch_pending(
+    mut players: Writers,
+    mut commands: Commands,
+    mut telemetry: ResMut<BridgeTelemetry>,
+    mut pending: ResMut<PendingConnections>,
+    mut frames: ResMut<BridgeFrames>,
+    mut buffers: Local<DispatchBuffers>,
+    mut wakes: Local<Option<WriterWakes>>,
+    runtime: Option<Res<NetworkRuntime>>,
+) {
+    let PendingConnections {
+        connections,
+        visiting,
+        leaving,
+    } = &mut *pending;
+    visiting.extend(connections.drain(..));
+    visiting.sort_unstable();
+    leave_in_order(visiting, leaving);
+    dispatch_listed(
+        players.reborrow(),
+        visiting,
+        connections,
+        commands.reborrow(),
+        &mut telemetry,
+        &mut frames,
+        &mut buffers,
+        wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
+    );
+    visiting.clear();
+}
+
+fn leave_in_order(listed: &mut EntityIndexSet, leaving: &mut Vec<Entity>) {
+    if leaving.is_empty() {
+        return;
+    }
+    listed.sort_unstable_by_key(|&connection| {
+        let turn = leaving.iter().position(|&left| left == connection);
+        (turn.unwrap_or(leaving.len()), connection)
+    });
+    leaving.clear();
+}
+
+fn writer_wakes(runtime: Option<&NetworkRuntime>) -> WriterWakes {
+    match runtime {
+        Some(runtime) => WriterWakes::on_runtime(runtime.handle().clone()),
+        None => WriterWakes::on_this_thread(),
+    }
+}
+
+#[derive(Default)]
+pub struct DispatchBuffers {
+    lanes: Vec<DispatchLane>,
+    forms: FormLanes,
+    gone: EntityHashSet,
+}
+
+struct DispatchLane {
+    buffers: ConnectionBuffers,
+    recipients: Recipients<Transform>,
+    blocks: SharedBlocks<Transform>,
+    telemetry: BridgeTelemetry,
+    wakes: WriterWakes,
+    work: usize,
+}
+
+impl Default for DispatchLane {
+    fn default() -> Self {
+        Self {
+            buffers: ConnectionBuffers::default(),
+            recipients: Recipients::default(),
+            blocks: SharedBlocks::default(),
+            telemetry: BridgeTelemetry::default(),
+            wakes: WriterWakes::on_this_thread(),
+            work: 0,
+        }
+    }
+}
+
+struct Visit<'w> {
+    entity: Entity,
+    queue: Mut<'w, OutboundQueue>,
+    conn: Mut<'w, ServerSideConnection>,
+    turn: Turn,
+}
+
+#[derive(Clone, Copy)]
+enum Turn {
+    Ready,
+    Ended(EndReason),
+    Overflow,
+    PeerLeft(Option<DisconnectCause>),
+    Kicked,
+    Unsent,
+    Sent,
+}
+
+fn dispatch_listed(
+    mut players: Writers<'_, '_>,
+    listed: &mut EntityIndexSet,
+    left_behind: &mut Vec<Entity>,
+    mut commands: Commands<'_, '_>,
+    telemetry: &mut BridgeTelemetry,
+    frames: &mut BridgeFrames,
+    buffers: &mut DispatchBuffers,
+    wakes: &mut WriterWakes,
+) {
+    let DispatchBuffers { lanes, forms, gone } = buffers;
+    let pool = ComputeTaskPool::try_get().map(|pool| &**pool);
+    let lane_count = pool.map_or(1, |pool| pool.thread_num().max(2));
+    lanes.resize_with(lane_count, DispatchLane::default);
+
+    visit_rounds(
+        players.reborrow(),
+        listed,
+        |round| {
+            let work = round.len().saturating_mul(VISIT_WORK);
+            share(pool, round, lanes, work, prepare);
+        },
+        |visit| {
+            if !settle_prepared(visit, commands.reborrow()) {
+                gone.insert(visit.entity);
+            }
+        },
+    );
+    if !gone.is_empty() {
+        listed.retain(|connection| !gone.contains(connection));
+        gone.clear();
+    }
+    let mut work = 0usize;
+    for lane in lanes.iter_mut() {
+        frames.count(&mut lane.recipients);
+        work = work.saturating_add(mem::take(&mut lane.work));
+    }
+    let made = forms.make(players.reborrow(), frames, pool, lane_count);
+    telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(made);
+
+    let work_of_each = work / listed.len().max(1);
+    let shared: &BridgeFrames = frames;
+    visit_rounds(
+        players,
+        listed,
+        |round| {
+            let work = round.len().saturating_mul(work_of_each);
+            share(pool, round, lanes, work, |visit, lane| {
+                write(visit, lane, shared);
+            });
+        },
+        |visit| {
+            if settle_written(visit, commands.reborrow(), wakes) {
+                left_behind.push(visit.entity);
+            }
+        },
+    );
+    for lane in lanes {
+        lane.blocks.clear();
+        wakes.absorb(&mut lane.wakes);
+        add_telemetry(telemetry, mem::take(&mut lane.telemetry));
+    }
+    wakes.wake_all();
+    frames.end_dispatch();
+}
+
+fn visit_rounds(
+    mut players: Writers<'_, '_>,
+    listed: &EntityIndexSet,
+    mut turn: impl FnMut(&mut [Option<Visit<'_>>]),
+    mut settle: impl FnMut(&mut Visit<'_>),
+) {
+    let connections = players.iter_many_unique_mut(listed).flatten();
+    let mut visits = connections.map(|(entity, queue, conn)| Visit {
+        entity,
+        queue,
+        conn,
+        turn: Turn::Ready,
+    });
+    let mut slots = [const { None }; ROUND];
+    loop {
+        let mut filled = 0usize;
+        for (slot, visit) in slots.iter_mut().zip(visits.by_ref()) {
+            *slot = Some(visit);
+            filled = filled.saturating_add(1);
+        }
+        let round = slots.get_mut(..filled).unwrap_or_default();
+        if round.is_empty() {
+            return;
+        }
+        turn(round);
+        round.iter_mut().flatten().for_each(&mut settle);
+    }
+}
+
+fn share(
+    pool: Option<&TaskPool>,
+    round: &mut [Option<Visit<'_>>],
+    lanes: &mut [DispatchLane],
+    work: usize,
+    turn: impl Fn(&mut Visit<'_>, &mut DispatchLane) + Sync,
+) {
+    let used = (work / MIN_LANE_WORK).clamp(1, lanes.len().max(1));
+    let turn = &turn;
+    let chunks = round.chunks_mut(round.len().div_ceil(used).max(1));
+    run_all(
+        pool,
+        chunks.zip(lanes).map(|(visits, lane)| {
+            move || {
+                for visit in visits.iter_mut().flatten() {
+                    turn(visit, lane);
+                }
+            }
+        }),
+    );
+}
+
+fn run_all<Work: FnOnce() + Send>(pool: Option<&TaskPool>, lanes: impl Iterator<Item = Work>) {
+    let mut lanes = lanes.fuse().peekable();
+    let Some(own) = lanes.next() else {
+        return;
+    };
+    match pool {
+        Some(pool) if lanes.peek().is_some() => {
+            pool.scope_with_executor(false, None, |scope| {
+                for lane in lanes {
+                    scope.spawn(async move { lane() });
+                }
+                own();
+            });
+        }
+        _ => {
+            own();
+            lanes.for_each(|lane| lane());
+        }
+    }
+}
+
+#[derive(Default)]
+struct FormLanes {
+    jobs: FrameJobs<Transform>,
+    lanes: Vec<FrameLane<Transform>>,
+}
+
+impl FormLanes {
+    fn make(
+        &mut self,
+        mut players: Writers<'_, '_>,
+        frames: &mut BridgeFrames,
+        pool: Option<&TaskPool>,
+        lane_count: usize,
+    ) -> u64 {
+        let Self { jobs, lanes } = self;
+        lanes.resize_with(lane_count, FrameLane::default);
+        jobs.plan(frames, lanes);
+        each_loan(players.reborrow(), lanes, RawConnection::lend_transform);
+        let busy = lanes.iter_mut().filter(|lane| lane.has_jobs());
+        run_all(pool, busy.map(|lane| move || lane.run()));
+        each_loan(players, lanes, RawConnection::end_loan);
+        lanes.iter_mut().map(|lane| lane.finish(frames)).sum()
+    }
+}
+
+fn each_loan(
+    mut players: Writers<'_, '_>,
+    lanes: &mut [FrameLane<Transform>],
+    turn: impl Fn(&mut RawConnection<Transform>, &mut TransformLoan<Transform>),
+) {
+    for loan in lanes.iter_mut().flat_map(FrameLane::loans) {
+        let lender = Entity::try_from_bits(loan.lender());
+        if let Some(Ok((.., mut conn))) = lender.map(|lender| players.get_mut(lender)) {
+            turn(&mut conn.raw, loan);
+        }
+    }
+}
+
+fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane) {
+    let Visit {
+        entity,
+        queue,
+        conn,
+        turn,
+    } = visit;
+    if let Some(end) = conn.raw.end() {
+        *turn = Turn::Ended(end);
+        return;
+    }
+    conn.raw.flush_unsent_deferred(&mut lane.wakes);
+    let unsent_bytes = conn.raw.unsent_bytes();
+    if unsent_bytes > MAX_UNSENT_BYTES {
+        warn!(
+            conn = ?entity,
+            unsent_bytes,
+            "kick: the unsent bytes are over the limit"
+        );
+        conn.raw.discard_unsent();
+        *turn = Turn::Overflow;
+        return;
+    }
+    if conn.raw.peer_left() {
+        *turn = Turn::PeerLeft(drop_queue(queue, &mut lane.telemetry));
+        return;
+    }
+    lane.recipients.visit(entity.to_bits());
+    let work = count_recipients(queue, &conn.raw, &mut lane.recipients);
+    lane.work = lane.work.saturating_add(work).saturating_add(1);
+}
+
+fn count_recipients(
+    queue: &OutboundQueue,
+    raw: &RawConnection<Transform>,
+    recipients: &mut Recipients<Transform>,
+) -> usize {
+    let mut work = 0usize;
+    for queued in queue.iter() {
+        let mut packets = 1;
+        match queued {
+            QueuedPacket::Encoded(encoded) => {
+                raw.add_shared_recipient(&encoded.packet, encoded.life, recipients);
+            }
+            QueuedPacket::PlayerChat(body) => {
+                raw.add_headed_recipient(
+                    &queue.chat_index.head(),
+                    body,
+                    PacketLife::Dispatch,
+                    recipients,
+                );
+            }
+            QueuedPacket::Run(run) => raw.add_run_recipient(&run.records, recipients),
+            QueuedPacket::Disconnect { .. } => break,
+            QueuedPacket::Records(blocks) => packets = blocks.len(),
+            QueuedPacket::Payload(_) => {}
+        }
+        work = work.saturating_add(packets);
+    }
+    work
+}
+
+fn settle_prepared(visit: &Visit<'_>, mut commands: Commands<'_, '_>) -> bool {
+    let connection = commands.entity(visit.entity);
+    match visit.turn {
+        Turn::Ended(end) => visit.conn.close(connection, end),
+        Turn::Overflow => visit.conn.end(connection, DisconnectCause::Overflow),
+        Turn::PeerLeft(Some(cause)) => visit.conn.end(connection, cause),
+        Turn::PeerLeft(None) => {}
+        Turn::Ready | Turn::Kicked | Turn::Unsent | Turn::Sent => return true,
+    }
+    false
+}
+
+fn write(visit: &mut Visit<'_>, lane: &mut DispatchLane, frames: &BridgeFrames) {
+    let Visit {
+        entity,
+        queue,
+        conn,
+        turn,
+    } = visit;
+    if !queue.is_empty() {
+        let started = Instant::now();
+        let is_written = write_queue(*entity, queue, &mut conn.raw, lane, frames);
+        queue.count_write(started.elapsed());
+        if !is_written {
+            *turn = Turn::Kicked;
+            return;
+        }
+    }
+    *turn = send(conn, &mut lane.wakes);
+}
+
+fn send(conn: &mut ServerSideConnection, wakes: &mut WriterWakes) -> Turn {
+    conn.raw.send_written_deferred(wakes);
+    if conn.raw.unsent_bytes() > 0 {
+        Turn::Unsent
+    } else {
+        Turn::Sent
+    }
+}
+
+fn settle_written(
+    visit: &mut Visit<'_>,
+    mut commands: Commands<'_, '_>,
+    wakes: &mut WriterWakes,
+) -> bool {
+    if matches!(visit.turn, Turn::Kicked) {
+        let kick = visit.queue.packets.pop_front();
+        visit.queue.packets.clear();
+        if let Some(QueuedPacket::Disconnect { cause, reason }) = kick {
+            let connection = commands.entity(visit.entity);
+            visit.conn.kick(connection, cause, reason);
+        }
+        visit.turn = send(&mut visit.conn, wakes);
+    }
+    matches!(visit.turn, Turn::Unsent)
+}
+
+fn add_telemetry(total: &mut BridgeTelemetry, lane: BridgeTelemetry) {
+    let BridgeTelemetry {
+        disconnects,
+        outbound_messages_consumed_total,
+        outbound_undelivered_total,
+        encode_calls_total,
+        shared_appends_total,
+        shared_bytes_total,
+        shared_frames_total,
+        shared_frame_failures_total,
+        framed_appends_total,
+        replication_bytes_total,
+        packets,
+    } = lane;
+    for (cause, count) in disconnects.iter() {
+        total.disconnects.add(cause, count);
+    }
+    for (kind, count) in packets.iter() {
+        total.packets.add(kind, count);
+    }
+    for (total, count) in [
+        (
+            &mut total.outbound_messages_consumed_total,
+            outbound_messages_consumed_total,
+        ),
+        (
+            &mut total.outbound_undelivered_total,
+            outbound_undelivered_total,
+        ),
+        (&mut total.encode_calls_total, encode_calls_total),
+        (&mut total.shared_appends_total, shared_appends_total),
+        (&mut total.shared_bytes_total, shared_bytes_total),
+        (&mut total.shared_frames_total, shared_frames_total),
+        (
+            &mut total.shared_frame_failures_total,
+            shared_frame_failures_total,
+        ),
+        (&mut total.framed_appends_total, framed_appends_total),
+        (&mut total.replication_bytes_total, replication_bytes_total),
+    ] {
+        *total = total.saturating_add(count);
+    }
+}
+
+fn drop_queue(
+    queue: &mut OutboundQueue,
+    telemetry: &mut BridgeTelemetry,
+) -> Option<DisconnectCause> {
+    for packet in queue.packets.drain(..) {
+        if let QueuedPacket::Disconnect { cause, .. } = packet {
+            return Some(cause);
+        }
+        telemetry.outbound_undelivered_total = telemetry
+            .outbound_undelivered_total
+            .saturating_add(packet.count() as u64);
+    }
+    None
+}
+
+const PACKETS_KEPT_WHILE_IDLE: usize = 32;
+
+fn write_queue(
+    entity: Entity,
+    queue: &mut OutboundQueue,
+    raw: &mut RawConnection<Transform>,
+    lane: &mut DispatchLane,
+    frames: &BridgeFrames,
+) -> bool {
+    let DispatchLane {
+        buffers,
+        blocks,
+        telemetry,
+        ..
+    } = lane;
+    let OutboundQueue {
+        packets,
+        chat_index,
+        ..
+    } = queue;
+    while let Some(queued) =
+        packets.pop_front_if(|queued| !matches!(queued, QueuedPacket::Disconnect { .. }))
+    {
+        trace!(
+            conn = ?entity,
+            kind = ?queued.kind(),
+            "dispatch_encode"
+        );
+        match queued {
+            QueuedPacket::Disconnect { .. } => {}
+            QueuedPacket::PlayerChat(body) => {
+                telemetry.packets.count(PacketKind::Other);
+                let head = chat_index.head();
+                match raw.append_headed(head, &body, frames, buffers) {
+                    Ok(append) => {
+                        chat_index.advance();
+                        count_append(append, 1, body.len() as u64, telemetry);
+                    }
+                    Err(error) => {
+                        warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
+                    }
+                }
+            }
+            QueuedPacket::Payload(PacketPayload::PlayerChat(chat)) => {
+                telemetry.packets.count(PacketKind::Other);
+                let packet = ClientboundPlayerChat {
+                    global_index: chat_index.next(),
+                    body: chat.body(),
+                };
+                if append_packet(entity, raw, buffers, &packet, telemetry) {
+                    chat_index.advance();
+                }
+            }
+            QueuedPacket::Payload(PacketPayload::OwnEntityState(packet)) => {
+                telemetry.packets.count(PacketKind::Other);
+                append_encoded(entity, raw, packet, telemetry, frames, buffers);
+            }
+            QueuedPacket::Payload(payload) => {
+                if matches!(
+                    payload,
+                    PacketPayload::Respawn(_) | PacketPayload::PlayerLogin(_)
+                ) {
+                    raw.fence();
+                }
+                if matches!(payload, PacketPayload::PlayerLogin(_)) {
+                    chat_index.start_play();
+                }
+                telemetry.packets.count(payload_kind(&payload));
+                if let Err(error) = write_payload(&mut raw.writer(buffers), payload) {
+                    warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
+                } else {
+                    telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+                }
+            }
+            QueuedPacket::Encoded(encoded) => {
+                telemetry.packets.count(encoded.kind);
+                append_encoded(entity, raw, encoded.packet, telemetry, frames, buffers);
+            }
+            QueuedPacket::Run(run) => {
+                let packets = u64::from(run.count);
+                telemetry.packets.add(run.kind, packets);
+                let headers = packets.saturating_mul(RECORD_LENGTH_BYTES as u64);
+                let bytes = (run.records.len() as u64).saturating_sub(headers);
+                match raw.append_run(run.records, frames, buffers) {
+                    Ok(append) => count_append(append, packets, bytes, telemetry),
+                    Err(error) => {
+                        warn!(conn = ?entity, "a shared run could not be queued: {error}");
+                    }
+                }
+            }
+            QueuedPacket::Records(chunks) => {
+                for records in chunks {
+                    telemetry.replication_bytes_total = telemetry
+                        .replication_bytes_total
+                        .saturating_add(records.len() as u64);
+                    let Ok(packets) = raw.append_deferred(records, blocks, buffers) else {
+                        break;
+                    };
+                    telemetry
+                        .packets
+                        .add(PacketKind::Replication, packets as u64);
+                }
+            }
+        }
+    }
+    let is_empty = packets.is_empty();
+    if is_empty {
+        packets.shrink_to(PACKETS_KEPT_WHILE_IDLE);
+    }
+    is_empty
+}
+
+fn append_packet<P: Encode + Packet>(
+    entity: Entity,
+    raw: &mut RawConnection<Transform>,
+    buffers: &mut ConnectionBuffers,
+    packet: &P,
+    telemetry: &mut BridgeTelemetry,
+) -> bool {
+    if let Err(error) = raw.append(packet, buffers) {
+        warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
+        false
+    } else {
+        telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+        true
+    }
+}
+
+fn append_encoded(
+    entity: Entity,
+    raw: &mut RawConnection<Transform>,
+    packet: Bytes,
+    telemetry: &mut BridgeTelemetry,
+    frames: &BridgeFrames,
+    buffers: &mut ConnectionBuffers,
+) {
+    let bytes = packet.len() as u64;
+    let append = match raw.append_shared(packet, frames, buffers) {
+        Ok(append) => append,
+        Err(error) => {
+            warn!(conn = ?entity, "a shared packet could not be queued: {error}");
+            return;
+        }
+    };
+    count_append(append, 1, bytes, telemetry);
+}
+
+fn count_append(append: SharedAppend, packets: u64, bytes: u64, telemetry: &mut BridgeTelemetry) {
+    telemetry.shared_appends_total = telemetry.shared_appends_total.saturating_add(packets);
+    telemetry.shared_bytes_total = telemetry.shared_bytes_total.saturating_add(bytes);
+    match append {
+        SharedAppend::Unframed => {}
+        SharedAppend::FrameFailed => {
+            telemetry.shared_frame_failures_total = telemetry
+                .shared_frame_failures_total
+                .saturating_add(packets);
+        }
+        SharedAppend::Framed => {
+            telemetry.framed_appends_total = telemetry.framed_appends_total.saturating_add(packets);
+        }
+    }
+}
