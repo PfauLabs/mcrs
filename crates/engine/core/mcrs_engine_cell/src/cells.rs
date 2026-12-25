@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use bevy_ecs::entity::Entity;
 use mcrs_engine_link::{Link, StageHost};
 
+use crate::cell_held::CellHeld;
 use crate::cell_output::CellOutput;
 use crate::cell_stage::{CellStage, Command, Reply};
 use crate::cell_world::CellWorld;
@@ -37,9 +38,16 @@ impl<W: CellWorld> Cells<W> {
         Self { cells: Vec::new() }
     }
 
-    pub fn add<'a>(&mut self, cell: Entity, world: W, host: impl Into<StageHost<'a>>) {
+    pub fn add<'a>(
+        &mut self,
+        cell: Entity,
+        world: W,
+        host: impl Into<StageHost<'a>>,
+    ) -> Result<(), CellHeld> {
+        if self.entry_mut(cell).is_some() {
+            return Err(CellHeld { cell });
+        }
         let link = Link::new(CellStage::new(world), host);
-        self.cells.retain(|&(held, _)| held != cell);
         self.cells.push((
             cell,
             Cell {
@@ -47,6 +55,7 @@ impl<W: CellWorld> Cells<W> {
                 whereabouts: Whereabouts::Home,
             },
         ));
+        Ok(())
     }
 
     pub fn remove(&mut self, cell: Entity) -> impl Future<Output = Option<W>> + Send + use<W> {
@@ -126,7 +135,10 @@ impl<W: CellWorld> Cells<W> {
     }
 
     pub fn give_back(&mut self, lent: Lent<W>) {
-        let Some(entry) = self.entry_mut(lent.cell) else {
+        let Some(entry) = self
+            .entry_mut(lent.cell)
+            .filter(|entry| entry.whereabouts == Whereabouts::Lent)
+        else {
             return;
         };
         entry.link.send(Command::Return(lent.world));
@@ -171,7 +183,9 @@ mod tests {
         for placement in [Placement::Inline, Placement::Thread] {
             let mut cells = Cells::new();
             let cell = World::new().spawn_empty().id();
-            cells.add(cell, Sum { total: 0 }, placement);
+            cells
+                .add(cell, Sum { total: 0 }, placement)
+                .expect("a new label");
             let mut lent = block_on(cells.lend(cell)).expect("the world is home");
             assert_eq!(
                 block_on(cells.tick(Tick(1), &BTreeSet::from([cell]), |_| 0)),
@@ -215,24 +229,28 @@ mod tests {
         let mut labels = World::new();
         let first = labels.spawn_empty().id();
         let second = labels.spawn_empty().id();
-        cells.add(
-            first,
-            Gated {
-                name: 1,
-                signal: None,
-                gate: Some(gate),
-            },
-            Placement::Thread,
-        );
-        cells.add(
-            second,
-            Gated {
-                name: 2,
-                signal: Some(signal),
-                gate: None,
-            },
-            Placement::Thread,
-        );
+        cells
+            .add(
+                first,
+                Gated {
+                    name: 1,
+                    signal: None,
+                    gate: Some(gate),
+                },
+                Placement::Thread,
+            )
+            .expect("a new label");
+        cells
+            .add(
+                second,
+                Gated {
+                    name: 2,
+                    signal: Some(signal),
+                    gate: None,
+                },
+                Placement::Thread,
+            )
+            .expect("a new label");
 
         let input = |cell| if cell == first { 3 } else { 4 };
         let outputs = block_on(cells.tick(Tick(0), &BTreeSet::from([second, first]), input))
@@ -269,7 +287,9 @@ mod tests {
         let (alive, gone) = mpsc::channel();
         let mut cells = Cells::new();
         let cell = World::new().spawn_empty().id();
-        cells.add(cell, Alive { _alive: alive }, Placement::Thread);
+        cells
+            .add(cell, Alive { _alive: alive }, Placement::Thread)
+            .expect("a new label");
         block_on(cells.tick(Tick(0), &BTreeSet::from([cell]), |_| ())).expect("no world is lent");
 
         drop(cells);

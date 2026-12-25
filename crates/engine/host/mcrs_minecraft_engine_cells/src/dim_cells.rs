@@ -233,10 +233,15 @@ impl DimCells {
         world: impl Into<StageHost<'a>>,
         store: impl Into<StageHost<'a>>,
     ) {
-        self.worlds
+        let added = self
+            .worlds
             .get()
             .cells
             .add(label, dim_tick::dim_world(sub_app), world);
+        if let Err(error) = added {
+            tracing::error!("the dimension does not open: {error}");
+            return;
+        }
         self.awake.insert(label);
         self.dims.insert(label, Dim::new(store.into(), unsent_from));
     }
