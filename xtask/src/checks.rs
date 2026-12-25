@@ -177,7 +177,7 @@ pub fn build_lint_driver(root: &Path) -> Outcome {
         .and_then(|file| file.set_modified(std::time::SystemTime::now()))
         .map_err(|e| {
             format!(
-                "could not touch {}: {e}; cargo and sccache keep the probes of the compiler that failed while the driver was missing",
+                "could not touch {}: {e}; cargo keeps the probes of the compiler that failed while the driver was missing",
                 wrapper.display()
             )
         })?;
