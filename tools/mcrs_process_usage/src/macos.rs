@@ -9,7 +9,7 @@ use std::mem::{MaybeUninit, size_of};
 use crate::core_ticks::CoreTicks;
 use crate::process_usage::{ProcessUsage, ThreadUsage};
 
-pub(crate) fn core_ticks() -> Vec<CoreTicks> {
+pub(crate) fn core_ticks() -> Option<Vec<CoreTicks>> {
     let mut count: libc::natural_t = 0;
     let mut info: libc::processor_info_array_t = std::ptr::null_mut();
     let mut info_count: libc::mach_msg_type_number_t = 0;
@@ -24,7 +24,7 @@ pub(crate) fn core_ticks() -> Vec<CoreTicks> {
         )
     };
     if status != libc::KERN_SUCCESS || info.is_null() {
-        return Vec::new();
+        return None;
     }
     let length = info_count as usize;
     // SAFETY: the kernel returned `info_count` integers at `info`, `CPU_STATE_MAX` per CPU.
@@ -48,7 +48,7 @@ pub(crate) fn core_ticks() -> Vec<CoreTicks> {
             length * size_of::<libc::integer_t>(),
         );
     }
-    cores
+    Some(cores)
 }
 
 pub fn process(pid: i32) -> Option<ProcessUsage> {
@@ -171,20 +171,18 @@ pub(crate) fn pids() -> Vec<i32> {
     pids
 }
 
-pub(crate) fn name(pid: i32) -> String {
+pub(crate) fn name(pid: i32) -> Option<String> {
     let mut buffer = [0u8; 256];
     // SAFETY: the buffer holds 256 bytes.
     let length = unsafe { libc::proc_name(pid, buffer.as_mut_ptr().cast::<c_void>(), 256) };
     let length = usize::try_from(length).unwrap_or(0).min(buffer.len());
-    String::from_utf8_lossy(buffer.get(..length).unwrap_or_default()).into_owned()
+    (length > 0)
+        .then(|| String::from_utf8_lossy(buffer.get(..length).unwrap_or_default()).into_owned())
 }
 
-pub fn load_average() -> [f64; 3] {
+pub fn load_average() -> Option<[f64; 3]> {
     let mut load = [0.0f64; 3];
     // SAFETY: the buffer holds three doubles.
     let filled = unsafe { libc::getloadavg(load.as_mut_ptr(), 3) };
-    if filled != 3 {
-        return [0.0; 3];
-    }
-    load
+    (filled == 3).then_some(load)
 }

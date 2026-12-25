@@ -612,7 +612,8 @@ impl Bench<'_> {
         let mut next_probe = from;
         let mut next_sample = from;
         let mut rss = Vec::new();
-        let mut load_max = load_average_start[0];
+        let mut loads: Vec<f64> = Vec::new();
+        loads.extend(load_average_start.map(|[minute, ..]| minute));
         let mut which = Round::First;
         self.probe_sent = None;
         self.probe_rounds_skipped = 0;
@@ -630,7 +631,7 @@ impl Bench<'_> {
                 if let Some(usage) = mcrs_process_usage::process(self.server_pid()) {
                     rss.push(usage.rss_bytes as f64 / (1024.0 * 1024.0));
                 }
-                load_max = load_max.max(mcrs_process_usage::load_average()[0]);
+                loads.extend(mcrs_process_usage::load_average().map(|[minute, ..]| minute));
                 next_sample += Duration::from_secs(1);
             }
             self.server.pump();
@@ -642,6 +643,7 @@ impl Bench<'_> {
         let end_os = mcrs_process_usage::snapshot();
         let watcher_end = self.watcher_snapshot();
         let load_average_end = mcrs_process_usage::load_average();
+        loads.extend(load_average_end.map(|[minute, ..]| minute));
         let until = Instant::now();
         self.idle_for(ANSWER_SLACK);
         let harness: Vec<i32> = self.bot.iter().map(|bot| bot.id() as i32).collect();
@@ -694,7 +696,7 @@ impl Bench<'_> {
             server_rss_mib_max: rss.iter().copied().reduce(f64::max).map(round),
             load_average_start,
             load_average_end,
-            load_average_1m_max: round(load_max.max(load_average_end[0])),
+            load_average_1m_max: loads.into_iter().reduce(f64::max).map(round),
             contended,
             probe_rounds_skipped: self.probe_rounds_skipped,
         };

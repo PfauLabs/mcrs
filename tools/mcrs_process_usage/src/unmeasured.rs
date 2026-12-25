@@ -13,18 +13,18 @@ pub fn open_files(_pid: i32) -> Option<usize> {
     None
 }
 
-pub fn load_average() -> [f64; 3] {
-    [0.0; 3]
+pub fn load_average() -> Option<[f64; 3]> {
+    None
 }
 
-pub(crate) fn core_ticks() -> Vec<CoreTicks> {
-    Vec::new()
+pub(crate) fn core_ticks() -> Option<Vec<CoreTicks>> {
+    None
 }
 
 pub(crate) fn pids() -> Vec<i32> {
     Vec::new()
 }
 
-pub(crate) fn name(_pid: i32) -> String {
-    String::new()
+pub(crate) fn name(_pid: i32) -> Option<String> {
+    None
 }

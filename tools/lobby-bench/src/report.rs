@@ -48,7 +48,10 @@ pub(crate) struct Other {
 impl From<&OtherProcess> for Other {
     fn from(process: &OtherProcess) -> Self {
         Self {
-            name: process.name.clone(),
+            name: process
+                .name
+                .clone()
+                .unwrap_or_else(|| format!("process {}", process.pid)),
             cores: process.cores,
         }
     }

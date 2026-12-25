@@ -12,7 +12,7 @@ pub(crate) struct Environment {
     pub(crate) processor: String,
     pub(crate) cores: usize,
     pub(crate) accept_backlog: String,
-    pub(crate) load_average: [f64; 3],
+    pub(crate) load_average: Option<[f64; 3]>,
 }
 
 fn output(program: &str, args: &[&str]) -> String {

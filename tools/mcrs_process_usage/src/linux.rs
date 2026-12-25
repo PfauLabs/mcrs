@@ -67,31 +67,31 @@ pub fn open_files(pid: i32) -> Option<usize> {
     Some(fs::read_dir(format!("/proc/{pid}/fd")).ok()?.count())
 }
 
-pub fn load_average() -> [f64; 3] {
-    let text = fs::read_to_string("/proc/loadavg").unwrap_or_default();
-    let mut values = text.split_whitespace().map(|value| value.parse().ok());
-    [0; 3].map(|_| values.next().flatten().unwrap_or(0.0))
+pub fn load_average() -> Option<[f64; 3]> {
+    let text = fs::read_to_string("/proc/loadavg").ok()?;
+    let mut values = text.split_whitespace().map(str::parse);
+    let mut next = || values.next()?.ok();
+    Some([next()?, next()?, next()?])
 }
 
-pub(crate) fn core_ticks() -> Vec<CoreTicks> {
-    let stat = fs::read_to_string("/proc/stat").unwrap_or_default();
+pub(crate) fn core_ticks() -> Option<Vec<CoreTicks>> {
+    let stat = fs::read_to_string("/proc/stat").ok()?;
     stat.lines()
         .filter(|line| line.starts_with("cpu") && !line.starts_with("cpu "))
-        .map(|line| {
-            let mut fields = line
-                .split_whitespace()
-                .skip(1)
-                .map(|value| value.parse().unwrap_or(0));
-            let mut next = || fields.next().unwrap_or(0);
-            let (user, nice, system, idle, waiting) = (next(), next(), next(), next(), next());
-            CoreTicks {
-                user,
-                system,
-                nice,
-                idle: idle.saturating_add(waiting),
-            }
-        })
+        .map(ticks_of_core)
         .collect()
+}
+
+fn ticks_of_core(row: &str) -> Option<CoreTicks> {
+    let mut fields = row.split_whitespace().skip(1).map(str::parse::<u64>);
+    let mut next = || fields.next()?.ok();
+    let (user, nice, system, idle, waiting) = (next()?, next()?, next()?, next()?, next()?);
+    Some(CoreTicks {
+        user,
+        system,
+        nice,
+        idle: idle.saturating_add(waiting),
+    })
 }
 
 pub(crate) fn pids() -> Vec<i32> {
@@ -103,9 +103,7 @@ pub(crate) fn pids() -> Vec<i32> {
         .collect()
 }
 
-pub(crate) fn name(pid: i32) -> String {
-    fs::read_to_string(format!("/proc/{pid}/comm"))
-        .unwrap_or_default()
-        .trim()
-        .to_owned()
+pub(crate) fn name(pid: i32) -> Option<String> {
+    let name = fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+    Some(name.trim().to_owned())
 }

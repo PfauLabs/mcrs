@@ -7,7 +7,7 @@ use serde::Serialize;
 
 pub struct Snapshot {
     at: Instant,
-    cores: Vec<CoreTicks>,
+    cores: Option<Vec<CoreTicks>>,
     processes: HashMap<i32, u64>,
 }
 
@@ -24,7 +24,7 @@ pub struct CpuReport {
 #[derive(Debug, Serialize)]
 pub struct OtherProcess {
     pub pid: i32,
-    pub name: String,
+    pub name: Option<String>,
     pub cores: f64,
 }
 
@@ -54,7 +54,8 @@ pub fn cpu_between(
     let per_core_percent: Vec<f64> = start
         .cores
         .iter()
-        .zip(&end.cores)
+        .flatten()
+        .zip(end.cores.iter().flatten())
         .map(|(before, after)| {
             let busy = (after.user + after.system + after.nice)
                 .saturating_sub(before.user + before.system + before.nice);
@@ -79,7 +80,7 @@ pub fn cpu_between(
         .filter(|pid| **pid != server_pid && **pid != own_pid && !client_pids.contains(pid))
         .map(|pid| OtherProcess {
             pid: *pid,
-            name: String::new(),
+            name: None,
             cores: cores_of(*pid),
         })
         .filter(|other| other.cores > 0.0)
