@@ -183,12 +183,12 @@ fn dispatch_visiting(
     visiting.clear();
 }
 
-fn leave_in_order(listed: &mut EntityIndexSet, leaving: &mut Vec<Entity>) {
+fn leave_in_order(listed: &mut EntityIndexSet, leaving: &mut EntityIndexSet) {
     if leaving.is_empty() {
         return;
     }
     listed.sort_unstable_by_key(|&connection| {
-        let turn = leaving.iter().position(|&left| left == connection);
+        let turn = leaving.get_index_of(&connection);
         (turn.unwrap_or(leaving.len()), connection)
     });
     leaving.clear();

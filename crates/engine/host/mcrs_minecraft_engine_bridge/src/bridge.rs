@@ -16,7 +16,7 @@ pub type BridgeFrames = SharedFrames<Transform>;
 pub struct PendingConnections {
     pub(crate) connections: Vec<Entity>,
     pub(crate) visiting: EntityIndexSet,
-    pub(crate) leaving: Vec<Entity>,
+    pub(crate) leaving: EntityIndexSet,
     pub batches: CrowdBatches,
 }
 
@@ -349,7 +349,7 @@ fn push_to_connection(
         pending.connections.push(connection);
     }
     if matches!(packet, QueuedPacket::Disconnect { .. }) {
-        pending.leaving.push(connection);
+        pending.leaving.insert(connection);
     }
     queue.push_queued(packet);
 }
