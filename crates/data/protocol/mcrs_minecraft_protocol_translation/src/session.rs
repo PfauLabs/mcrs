@@ -39,6 +39,7 @@ pub struct Session {
     pub shared: SessionState,
     pub states: HopStates,
     pub hops: Vec<HopContext>,
+    pub(crate) clock: u8,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -85,6 +86,7 @@ impl Session {
             shared,
             states: HopStates::default(),
             hops,
+            clock: 0,
         }
     }
 

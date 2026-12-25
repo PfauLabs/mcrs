@@ -385,6 +385,21 @@ The fact record never reaches the socket:
 one to that count. The only reader of the count is the packet telemetry of the engine bridge, so
 this design accepts the difference.
 
+### Clock record
+
+A hop runs only when a packet passes, and no packet of the server has a fixed period. A rule that
+acts some ticks after a packet, such as TR769-ENT-007, uses the clock record.
+
+- **Source.** `dispatch_encode` visits each connection in each tick and calls `RawConnection::tick`.
+  `FrameTransform::tick` has a default body that does nothing.
+- **Write.** In the game phase, the queue copy writes one clock record in each 5 ticks. It writes the
+  record only when a hop of the route has a `clock`. Today that is hop 769, so another client costs
+  nothing. The record id is `i32::MIN + 1`, and the body is empty.
+- **Read.** `chain::session_down` calls `clock` of each hop, as it calls `level_end`. The records of
+  the hop pass through the later hops. The clock record never reaches the socket.
+- **Limit.** The clock counts the ticks of the server, not the ticks of the client. When the network
+  holds the bytes back, the client can get the first packet and the later one together.
+
 ### Rule 2: from the queue copy to the reader copy
 
 - **Path.** The fact moves on the switch channel of the reader, which is the only path from the

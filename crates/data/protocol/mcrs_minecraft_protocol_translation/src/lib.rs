@@ -8,7 +8,7 @@ mod session;
 mod transform;
 
 pub use chain::HopRules;
-pub use chain::LevelEnd;
+pub use chain::Insertion;
 pub use chain::Stage;
 pub use chain::down;
 pub use chain::session_down;

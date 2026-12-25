@@ -19,6 +19,11 @@ impl LpVec3 {
         };
         [scaled(self.0.x), scaled(self.0.y), scaled(self.0.z)]
     }
+
+    #[must_use]
+    pub fn from_legacy_velocity(velocity: [i16; 3]) -> Self {
+        Self(DVec3::from_array(velocity.map(f64::from)) / Self::LEGACY_UNITS_PER_BLOCK)
+    }
 }
 
 impl LpVec3 {

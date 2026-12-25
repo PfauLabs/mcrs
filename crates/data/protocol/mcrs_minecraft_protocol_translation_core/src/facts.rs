@@ -16,6 +16,8 @@ use crate::records::seal;
 use crate::translate_error::{MALFORMED, TranslateError};
 
 pub const FACT_RECORD: i32 = i32::MIN;
+pub const CLOCK_RECORD: i32 = i32::MIN + 1;
+pub const CLOCK_TICKS: u8 = 5;
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
 const MIN_Y: &str = "min_y";

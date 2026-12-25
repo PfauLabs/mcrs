@@ -21,6 +21,8 @@ pub use editor::Editor;
 pub use editor::Edits;
 pub use editor::Part;
 pub use editor::entry;
+pub use facts::CLOCK_RECORD;
+pub use facts::CLOCK_TICKS;
 pub use facts::FACT_RECORD;
 pub use facts::HolderId;
 pub use facts::RegistryFacts;
