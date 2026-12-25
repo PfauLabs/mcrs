@@ -138,9 +138,10 @@ pub(crate) fn react(
                     enchanted,
                     &mut random,
                     &mut scratch,
-                    |affected, action| {
+                    |enchantment, affected, action| {
                         if let Some(target) = target_of(affected) {
                             pending.push(EnchantmentAction {
+                                enchantment,
                                 owner,
                                 stack,
                                 slot,

@@ -35,7 +35,7 @@ pub fn attack_damage<R: Random>(
         &mut context,
         random,
         scratch,
-        |level, effect, random| value = apply_value_effect(effect, level, value, random),
+        |_, level, effect, random| value = apply_value_effect(effect, level, value, random),
     );
     value
 }

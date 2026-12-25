@@ -1,5 +1,6 @@
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_file::EffectSide;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_loot_condition::NamedEntries;
@@ -51,7 +52,7 @@ pub fn post_attack<R: Random>(
     hit: EnchantedHit,
     random: &mut R,
     scratch: &mut PredicateScratch,
-    mut apply: impl FnMut(EffectSide, PostAttackAction),
+    mut apply: impl FnMut(Id<Enchantment>, EffectSide, PostAttackAction),
 ) {
     let Some(mut context) = hit.context() else {
         return;
@@ -76,10 +77,10 @@ pub fn post_attack<R: Random>(
         &mut context,
         random,
         scratch,
-        |level, targeted, random| {
+        |enchantment, level, targeted, random| {
             for action in &targeted.actions {
                 if let Some(action) = resolve(action, level, random) {
-                    apply(targeted.affected, action);
+                    apply(enchantment, targeted.affected, action);
                 }
             }
         },

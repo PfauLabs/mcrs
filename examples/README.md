@@ -23,6 +23,8 @@ client view crates. The engine still links the network crates today.
 frame, an armor stand, a static pig and an interaction.
 [Homes](homes/) is a server with one plugin that adds commands: argument types of its own, homes
 that load on a background task and suggestions that depend on an earlier argument.
+[Life steal](life_steal/) is a server with one plugin that adds an enchantment: it heals the
+attacker after a hit and removes the armour wear of Thorns from the actions after an attack.
 [Tab menu](tab_menu/) is a server with one plugin that owns the tab list: columns, a rank, a list
 of an arena, a vanished player and a row for one viewer.
 [Proxy frames](proxy_frames/) is a server that lays out its compressed frames for a proxy with its

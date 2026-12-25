@@ -448,7 +448,7 @@ fn ench_pst_007_the_shipped_enchantments_act_after_an_attack() {
                 hit_by(case.victim, case.direct, "minecraft:player_attack"),
                 &mut XoroshiroRandom::new(seed),
                 &mut PredicateScratch::default(),
-                |affected, action| actions.push((affected, action)),
+                |_, affected, action| actions.push((affected, action)),
             );
             let expected = match (case.answer, actions.first()) {
                 (Answer::Nothing, _) => Vec::new(),
