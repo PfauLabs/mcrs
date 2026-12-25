@@ -111,9 +111,11 @@ plugin only for `--control`.
   Windows through a message pipe that the server process holds. The console gets the whole line or
   nothing: a full pipe is an error, not a wait. On Unix a line longer than `PIPE_BUF` (512 bytes on
   macOS, 4096 on Linux) is an error too. `command` returns the console answers that appear within
-  `window_ms` (2000) after each command.
+  `window_ms` (2000) after each command. An empty reply means that no answer appeared in that time.
+  The server can still answer later, and the answer is then in the log or in the next reply.
 - `stop` sends `SIGTERM`, on Windows `CTRL_BREAK`, and ends the process after 60 s.
   A process that does not take the signal ends at once, and the reply gives the cause.
+  `id=all` stops the handles at the same time. A handle that still runs makes the call an error.
   `stop` removes `handle.json` after the process ends.
 - `client_start` starts the client off screen by default: it sets `MCRS_OFFSCREEN=1280x720`,
   opens no window and takes no keyboard or mouse. `offscreen` sets another size,

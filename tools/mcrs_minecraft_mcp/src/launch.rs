@@ -1,3 +1,7 @@
+use std::net::IpAddr;
+use std::net::Ipv4Addr;
+use std::net::Ipv6Addr;
+use std::net::SocketAddr;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -109,13 +113,14 @@ pub fn server(
             .map(|mode| ("MCRS_DEFAULT_GAMEMODE".to_owned(), mode.to_owned())),
     );
     env.extend(options.env);
+    let address = Some(reachable_address(&env, port));
     supervisor.spawn(Launch {
         kind: Kind::Server,
         program: workdir.join("target/release/mcrs"),
         workdir,
         args: options.world.map(str::to_owned).into_iter().collect(),
         env,
-        port: Some(port),
+        address,
         control: None,
         run: &run,
     })
@@ -152,10 +157,24 @@ pub fn vanilla(
             .map(str::to_owned)
             .to_vec(),
         env: options.env.clone(),
-        port: Some(port),
+        address: Some((Ipv4Addr::LOCALHOST, port).into()),
         control: None,
         run: &run,
     })
+}
+
+fn reachable_address(env: &[(String, String)], free_port: u16) -> SocketAddr {
+    let last = |name: &str| {
+        let (_, value) = env.iter().rfind(|(key, _)| key == name)?;
+        Some(value.trim())
+    };
+    let ip = match last("MCRS_BIND_ADDRESS").and_then(|ip| ip.parse().ok()) {
+        Some(IpAddr::V6(ip)) if ip.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
+        Some(ip) if !ip.is_unspecified() => ip,
+        _ => Ipv4Addr::LOCALHOST.into(),
+    };
+    let port = last("MCRS_PORT").and_then(|port| port.parse().ok());
+    SocketAddr::new(ip, port.unwrap_or(free_port))
 }
 
 fn vanilla_properties(port: u16, options: &ServerOptions<'_>) -> String {
@@ -174,14 +193,14 @@ pub fn client(
     server: &Handle,
     options: ClientOptions<'_>,
 ) -> Result<Handle, McpError> {
-    let port = server.port.ok_or_else(|| McpError::NotAServer {
+    let address = server.address.ok_or_else(|| McpError::NotAServer {
         id: server.id.clone(),
     })?;
     let run = RunDir::create(Kind::Client)?;
     let dir = run.path().display().to_string();
     let mut env = vec![
         asset_root(workdir),
-        ("MCRS_SERVER".to_owned(), format!("127.0.0.1:{port}")),
+        ("MCRS_SERVER".to_owned(), address.to_string()),
         ("MCRS_GAME_DIR".to_owned(), dir.clone()),
         (
             "MCRS_SCREENSHOT_DIR".to_owned(),
@@ -208,7 +227,7 @@ pub fn client(
         workdir,
         args,
         env,
-        port: None,
+        address: None,
         control: Some(control),
         run: &run,
     })

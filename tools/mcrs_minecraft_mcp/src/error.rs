@@ -51,6 +51,13 @@ pub enum McpError {
     Kill { id: String, source: io::Error },
     #[error("{id} still runs after the kill")]
     StillRunning { id: String },
+    #[error("{0}")]
+    Stop(String),
+    #[error("{record}; {stop}")]
+    Unrecorded {
+        record: Box<McpError>,
+        stop: Box<McpError>,
+    },
     #[error("the watchdog did not start: {0}")]
     WatchdogStart(io::Error),
     #[cfg(windows)]

@@ -27,7 +27,12 @@ pub struct Process {
 
 impl Process {
     pub fn alive(&self, dir: &Path) -> bool {
-        input(dir).is_ok()
+        match input(dir) {
+            Ok(_) => true,
+            Err(error) => {
+                error.raw_os_error() != Some(libc::ENXIO) && error.kind() != io::ErrorKind::NotFound
+            }
+        }
     }
 
     pub fn send_line(&self, dir: &Path, line: &str) -> io::Result<()> {

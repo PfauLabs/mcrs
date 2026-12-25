@@ -1,6 +1,7 @@
 use std::fs::File;
 use std::io::ErrorKind;
 use std::io::Write;
+use std::net::SocketAddr;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ChildStdin;
@@ -47,7 +48,8 @@ pub struct Handle {
     pub kind: Kind,
     #[serde(flatten)]
     pub process: process::Process,
-    pub port: Option<u16>,
+    #[serde(default)]
+    pub address: Option<SocketAddr>,
     #[serde(default)]
     pub session: String,
     #[serde(default)]
@@ -66,7 +68,7 @@ pub struct Launch<'a> {
     pub workdir: &'a Path,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
-    pub port: Option<u16>,
+    pub address: Option<SocketAddr>,
     pub control: Option<PathBuf>,
     pub run: &'a RunDir,
 }
@@ -160,6 +162,10 @@ impl Handle {
                 id: self.id.clone(),
                 source,
             })
+    }
+
+    pub fn port(&self) -> Option<u16> {
+        self.address.map(|address| address.port())
     }
 
     pub fn stop(&self) -> Result<String, McpError> {
@@ -278,18 +284,21 @@ impl Supervisor {
             id: launch.run.id.clone(),
             kind: launch.kind,
             process,
-            port: launch.port,
+            address: launch.address,
             session: self.session.clone(),
             workdir: launch.workdir.to_owned(),
             control: launch.control,
         };
         let recorded = self.record(&handle);
         std::thread::spawn(move || child.wait());
-        if let Err(error) = recorded {
-            handle.stop()?;
-            return Err(error);
+        match recorded.map_err(|record| (record, handle.stop())) {
+            Ok(()) => Ok(handle),
+            Err((record, Ok(_))) => Err(record),
+            Err((record, Err(stop))) => Err(McpError::Unrecorded {
+                record: Box::new(record),
+                stop: Box::new(stop),
+            }),
         }
-        Ok(handle)
     }
 
     fn record(&mut self, handle: &Handle) -> Result<(), McpError> {

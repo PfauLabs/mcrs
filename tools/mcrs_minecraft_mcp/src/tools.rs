@@ -168,14 +168,7 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                 }
                 vec![handle]
             };
-            let report: Vec<String> = handles
-                .iter()
-                .map(|handle| match handle.stop() {
-                    Ok(state) => format!("{} {state}", handle.id),
-                    Err(error) => error.to_string(),
-                })
-                .collect();
-            Ok(Output::Text(report.join("\n")))
+            stop_all(&handles)
         }
         "list" => listed(supervisor, args["everyone"] == true),
         "logs" => {
@@ -216,6 +209,37 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
         other => Err(McpError::UnknownTool {
             name: other.to_owned(),
         }),
+    }
+}
+
+fn stop_all(handles: &[Handle]) -> Result<Output, McpError> {
+    let results: Vec<Result<String, McpError>> = std::thread::scope(|scope| {
+        let stops: Vec<_> = handles
+            .iter()
+            .map(|handle| scope.spawn(|| handle.stop()))
+            .collect();
+        stops
+            .into_iter()
+            .map(|stop| {
+                stop.join()
+                    .unwrap_or_else(|_| Err(McpError::Stop("a stop panicked".to_owned())))
+            })
+            .collect()
+    });
+    let failed = results.iter().any(Result::is_err);
+    let report: Vec<String> = handles
+        .iter()
+        .zip(results)
+        .map(|(handle, result)| match result {
+            Ok(state) => format!("{} {state}", handle.id),
+            Err(error) => error.to_string(),
+        })
+        .collect();
+    let report = report.join("\n");
+    if failed {
+        Err(McpError::Stop(report))
+    } else {
+        Ok(Output::Text(report))
     }
 }
 
@@ -265,7 +289,7 @@ fn listed(supervisor: &Supervisor, everyone: bool) -> Result<Output, McpError> {
             handle.forget()?;
             continue;
         }
-        let row = json!({ "id": handle.id, "kind": handle.kind, "port": handle.port, "age_s": handle.age_s(),
+        let row = json!({ "id": handle.id, "kind": handle.kind, "port": handle.port(), "age_s": handle.age_s(),
                           "workdir": handle.workdir, "session": handle.session });
         rows.push(row.to_string());
     }
@@ -346,7 +370,7 @@ fn run_actions(handle: &Handle, actions: &Value) -> Result<Output, McpError> {
 
 fn started_text(handle: &Handle) -> Output {
     Output::Text(
-        json!({ "id": handle.id, "pid": handle.process.pid, "port": handle.port,
+        json!({ "id": handle.id, "pid": handle.process.pid, "port": handle.port(),
                 "dir": handle.dir(), "log": handle.log() })
         .to_string(),
     )
