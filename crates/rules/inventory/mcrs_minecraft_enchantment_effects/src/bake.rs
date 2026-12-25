@@ -15,7 +15,7 @@ use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::table::{BakedEnchantment, BakedValueEffect, EnchantmentEffects};
+use crate::table::{BakedConditional, BakedEnchantment, EnchantmentEffects};
 
 #[derive(Clone, Copy, Debug)]
 pub struct LootSources<'a> {
@@ -81,7 +81,7 @@ pub fn bake_enchantment_effects(
                     .item_damage
                     .iter()
                     .flatten()
-                    .filter_map(|conditional| bake_value_effect(baker.as_mut(), conditional))
+                    .filter_map(|conditional| bake_conditional(baker.as_mut(), conditional))
                     .collect(),
                 attributes: file.effects.attributes.clone().unwrap_or_default(),
             }
@@ -115,15 +115,15 @@ fn check_requirements(
     }
 }
 
-fn bake_value_effect(
+fn bake_conditional(
     baker: Option<&mut ConditionBaker<'_>>,
     conditional: &ConditionalEffect<ValueEffect>,
-) -> Option<BakedValueEffect> {
+) -> Option<BakedConditional> {
     let requirements = match &conditional.requirements {
         None => None,
         Some(file) => Some(baker?.condition(file).value),
     };
-    Some(BakedValueEffect {
+    Some(BakedConditional {
         requirements,
         effect: conditional.effect.clone(),
     })

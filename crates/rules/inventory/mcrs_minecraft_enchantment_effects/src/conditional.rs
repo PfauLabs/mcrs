@@ -1,0 +1,42 @@
+use mcrs_minecraft_enchantment::Enchantments;
+use mcrs_minecraft_enchantment_file::ValueEffect;
+use mcrs_minecraft_loot_condition::{ConditionEvaluation, LootContext, LootInputs, LootWorld};
+use mcrs_minecraft_predicate::PredicateScratch;
+use mcrs_minecraft_random::Random;
+
+use crate::effect_inputs::EffectInputs;
+use crate::table::{BakedConditional, BakedEnchantment};
+
+pub(crate) fn for_each_passing<'e, W: LootWorld<()>, R: Random>(
+    inputs: &EffectInputs<'e, W>,
+    enchantments: &Enchantments<'_>,
+    component: fn(&BakedEnchantment) -> &[BakedConditional],
+    context: &mut LootContext<'_, ()>,
+    random: &mut R,
+    scratch: &mut PredicateScratch,
+    mut apply: impl FnMut(i32, &'e ValueEffect, &mut R),
+) {
+    for entry in enchantments.iter() {
+        let Some(baked) = inputs.effects.of(entry.enchantment) else {
+            continue;
+        };
+        let level = i32::from(entry.level.get());
+        context.enchantment_level = Some(level);
+        for conditional in component(baked) {
+            let passes = conditional
+                .requirements
+                .as_ref()
+                .is_none_or(|requirements| {
+                    let loot = LootInputs {
+                        named: inputs.named,
+                        context: &*context,
+                        world: inputs.world,
+                    };
+                    ConditionEvaluation::new(loot, random, scratch).test(requirements)
+                });
+            if passes {
+                apply(level, &conditional.effect, random);
+            }
+        }
+    }
+}
