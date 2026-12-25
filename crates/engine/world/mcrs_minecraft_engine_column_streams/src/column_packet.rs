@@ -3,7 +3,6 @@ use std::borrow::Cow;
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
-use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
@@ -24,14 +23,12 @@ pub(crate) fn section_direct_bits(
     blocks: &Blocks,
     registries: &CurrentRegistries,
 ) -> SectionDirectBits {
-    SectionDirectBits {
-        blocks: direct_bits(blocks.state_count()),
-        biomes: direct_bits(
-            registries
-                .registry::<BiomeFile>()
-                .map_or(0, mcrs_minecraft_registries::Registry::len),
-        ),
-    }
+    SectionDirectBits::of_block_states_and_biomes(
+        blocks.state_count(),
+        registries
+            .registry::<BiomeFile>()
+            .map_or(0, mcrs_minecraft_registries::Registry::len),
+    )
 }
 
 fn cell_kind(blocks: &Blocks, state: BlockStateId) -> CellKind {

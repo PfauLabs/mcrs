@@ -299,6 +299,15 @@ pub struct SectionDirectBits {
     pub biomes: u32,
 }
 
+impl SectionDirectBits {
+    pub fn of_block_states_and_biomes(block_state_count: usize, biome_registry_len: usize) -> Self {
+        Self {
+            blocks: direct_bits(block_state_count),
+            biomes: direct_bits(biome_registry_len),
+        }
+    }
+}
+
 pub fn encode_section<B: SectionEntry<Section = Blocks> + Hash + Eq>(
     blocks: &PalettedContainer<B, { Blocks::SIZE }>,
     biomes: &PalettedContainer<u8, { Biomes::SIZE }>,
@@ -316,14 +325,7 @@ pub fn encode_section<B: SectionEntry<Section = Blocks> + Hash + Eq>(
             fluid += cells;
         }
     };
-    match blocks {
-        PalettedContainer::Homogeneous(state) => tally(*state, Blocks::ENTRY_COUNT as u16),
-        PalettedContainer::Heterogeneous(data) => {
-            for entry in data.entries() {
-                tally(entry.value, entry.count.get());
-            }
-        }
-    }
+    blocks.for_each_counted(&mut tally);
     for count in [not_air, fluid] {
         w.write_all(&count.to_be_bytes())
             .map_err(|error| ContainerError::Write(error.kind()))?;
@@ -349,10 +351,8 @@ impl ChunkData<'_> {
         block_state_count: usize,
         biome_registry_len: usize,
     ) -> Result<Vec<ChunkSection>> {
-        let direct_bits = SectionDirectBits {
-            blocks: direct_bits(block_state_count),
-            biomes: direct_bits(biome_registry_len),
-        };
+        let direct_bits =
+            SectionDirectBits::of_block_states_and_biomes(block_state_count, biome_registry_len);
         let mut r = self.data;
         let sections = (0..section_count)
             .map(|index| {

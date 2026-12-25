@@ -183,7 +183,7 @@ fn in_play() -> Play {
     Play { app, connection }
 }
 
-use mcrs_voxel::{ColumnPos, LocalPos};
+use mcrs_voxel::ColumnPos;
 
 #[test]
 fn entering_configuration_clears_the_play_world() {
@@ -538,10 +538,7 @@ fn a_respawn_resets_the_underwater_vision_timer() {
 
     for dimension in ["minecraft:overworld", "minecraft:the_nether"] {
         let mut sections = vec![air_section(0); OVERWORLD_EXTENT.sections().get() as usize];
-        sections[4].blocks = Some(StoredBlocks {
-            cells: Box::new([water; LocalPos::COUNT]),
-            states: vec![water],
-        });
+        sections[4].blocks = Some(StoredBlocks::filled(water));
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.enter(overworld());
         store.insert(

@@ -426,6 +426,17 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         }
     }
 
+    pub fn for_each_counted(&self, mut f: impl FnMut(V, u16)) {
+        match self {
+            Self::Homogeneous(value) => f(*value, Self::VOLUME as u16),
+            Self::Heterogeneous(data) => {
+                for entry in data.entries() {
+                    f(entry.value, entry.count.get());
+                }
+            }
+        }
+    }
+
     pub fn map<W: Hash + Eq + Copy, F: Fn(V) -> W>(&self, f: F) -> PalettedContainer<W, DIM> {
         match self {
             Self::Homogeneous(value) => PalettedContainer::Homogeneous(f(*value)),

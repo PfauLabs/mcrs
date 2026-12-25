@@ -276,10 +276,7 @@ mod tests {
         let stone = corpus_state("minecraft:stone");
         let ground = Section {
             biomes: PalettedContainer::Homogeneous(0),
-            blocks: Some(StoredBlocks {
-                cells: Box::new([stone; LocalPos::COUNT]),
-                states: vec![stone],
-            }),
+            blocks: Some(StoredBlocks::filled(stone)),
         };
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.enter(ColumnLayout::new(0, 2).expect("a column extent"));
@@ -376,12 +373,10 @@ mod tests {
     fn unlit_column(lamp: Option<BlockPos>) -> Column {
         let upper = lamp.map(|at| {
             let glow = corpus_state("minecraft:glowstone");
-            let mut cells = Box::new([AIR; LocalPos::COUNT]);
-            cells[LocalPos::from(at).index()] = glow;
-            StoredBlocks {
-                cells,
-                states: vec![AIR, glow],
-            }
+            let mut blocks = StoredBlocks::filled(AIR);
+            blocks.cells[LocalPos::from(at).index()] = glow;
+            blocks.states.push(glow);
+            blocks
         });
         let sections = [None, upper].map(|blocks| Section {
             biomes: PalettedContainer::Homogeneous(0),

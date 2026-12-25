@@ -15,3 +15,12 @@ pub struct StoredBlocks {
     pub cells: Box<[BlockStateId; LocalPos::COUNT]>,
     pub states: Vec<BlockStateId>,
 }
+
+impl StoredBlocks {
+    pub fn filled(state: BlockStateId) -> Self {
+        Self {
+            cells: Box::new([state; LocalPos::COUNT]),
+            states: vec![state],
+        }
+    }
+}

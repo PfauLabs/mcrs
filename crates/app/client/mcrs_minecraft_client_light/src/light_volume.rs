@@ -649,10 +649,9 @@ fn report_unsettled(mut unsettled: MessageWriter<Unsettled>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_client_column::{AIR, Dimension, Section};
+    use mcrs_minecraft_client_session_fixtures::air_section;
     use mcrs_minecraft_light_color::colors::LightType;
-    use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_voxel::BlockStateId;
     use std::time::Duration;
 
@@ -797,19 +796,7 @@ mod tests {
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
         let at = ColumnPos::new(0, 0);
-        store.insert(
-            at,
-            Column::unlit(
-                0,
-                vec![
-                    Section {
-                        biomes: PalettedContainer::Homogeneous(0),
-                        blocks: None
-                    };
-                    4
-                ],
-            ),
-        );
+        store.insert(at, Column::unlit(0, vec![air_section(0); 4]));
         let mut feed = LightVolumeFeed::default();
         feed.arrive(at, vec![2], &scope, |column| store.holds(column));
         let before = (
@@ -846,13 +833,10 @@ mod tests {
         let stone_state = BlockStateId::checked(1, 2).expect("a state past air");
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
-        let stone = StoredBlocks {
-            cells: Box::new([stone_state; SECTION_VOLUME]),
-            states: vec![stone_state],
-        };
+        let stone = StoredBlocks::filled(stone_state);
         let sections = [None, Some(stone), None, None].map(|blocks| Section {
-            biomes: PalettedContainer::Homogeneous(0),
             blocks,
+            ..air_section(0)
         });
         let at = ColumnPos::new(2, -1);
         store.insert(at, Column::unlit(0, sections.into()));
@@ -966,15 +950,13 @@ mod tests {
             extent.min_section_y()..extent.min_section_y() + extent.sections().get() as i32;
         let sections = sections
             .map(|y| Section {
-                biomes: PalettedContainer::Homogeneous(0),
                 blocks: lit.contains(&y).then(|| {
-                    let mut cells = Box::new([AIR; SECTION_VOLUME]);
-                    cells[0] = lamp;
-                    StoredBlocks {
-                        cells,
-                        states: vec![AIR, lamp],
-                    }
+                    let mut blocks = StoredBlocks::filled(AIR);
+                    blocks.cells[0] = lamp;
+                    blocks.states.push(lamp);
+                    blocks
                 }),
+                ..air_section(0)
             })
             .collect();
         Column::unlit(extent.min_section_y(), sections)

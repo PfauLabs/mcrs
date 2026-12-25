@@ -187,17 +187,8 @@ fn write_column_the_way_the_server_does(sections: &[ChunkSection]) -> Vec<u8> {
         encode_section(
             &section.blocks,
             &section.biomes,
-            SectionDirectBits {
-                blocks: direct_bits(BLOCK_STATE_COUNT),
-                biomes: direct_bits(BIOME_REGISTRY_LEN),
-            },
-            |state| {
-                if state == VoxelId(0) {
-                    CellKind::Air
-                } else {
-                    CellKind::Block
-                }
-            },
+            SectionDirectBits::of_block_states_and_biomes(BLOCK_STATE_COUNT, BIOME_REGISTRY_LEN),
+            |_| CellKind::Block,
             &mut data,
         )
         .unwrap();

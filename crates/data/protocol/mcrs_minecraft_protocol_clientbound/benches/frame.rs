@@ -3,7 +3,6 @@ use std::hint::black_box;
 
 use anyhow::Context;
 use criterion::{BatchSize, Criterion};
-use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::bytes::BytesMut;
@@ -55,17 +54,8 @@ fn column_blob() -> anyhow::Result<Vec<u8>> {
         encode_section(
             &blocks(block_palette),
             &biomes(biome_palette),
-            SectionDirectBits {
-                blocks: direct_bits(BLOCK_STATE_COUNT),
-                biomes: direct_bits(BIOME_REGISTRY_LEN),
-            },
-            |state| {
-                if state == VoxelId(0) {
-                    CellKind::Air
-                } else {
-                    CellKind::Block
-                }
-            },
+            SectionDirectBits::of_block_states_and_biomes(BLOCK_STATE_COUNT, BIOME_REGISTRY_LEN),
+            |_| CellKind::Block,
             &mut data,
         )?;
     }

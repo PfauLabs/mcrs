@@ -112,7 +112,7 @@ impl Column {
             .map_err(ColumnDecodeError::Sections)?
             .into_iter()
             .map(|section| {
-                let biomes = biome_ids(&section.biomes, biome_count)?;
+                let biomes = biome_ids(section.biomes, biome_count)?;
                 if section.blocks == PalettedContainer::Homogeneous(VoxelId::from(AIR)) {
                     return Ok(Section {
                         biomes,
@@ -176,8 +176,7 @@ impl Column {
     }
 
     pub fn block_state(&self, sy: i32, cell: usize) -> Option<BlockStateId> {
-        let index = usize::try_from(sy - self.min_section_y).ok()?;
-        match &self.sections.get(index)?.blocks {
+        match &self.section(sy)?.blocks {
             Some(blocks) => blocks.cells.get(cell).copied(),
             None => Some(AIR),
         }
@@ -196,10 +195,9 @@ impl Column {
         } else {
             SectionSlot::Held
         };
-        let blocks = section.blocks.get_or_insert_with(|| StoredBlocks {
-            cells: Box::new([AIR; LocalPos::COUNT]),
-            states: vec![AIR],
-        });
+        let blocks = section
+            .blocks
+            .get_or_insert_with(|| StoredBlocks::filled(AIR));
         *blocks.cells.get_mut(cell)? = state;
         if !blocks.states.contains(&state) {
             blocks.states.push(state);
@@ -208,7 +206,7 @@ impl Column {
     }
 
     pub fn holds_section(&self, sy: i32) -> bool {
-        usize::try_from(sy - self.min_section_y).is_ok_and(|index| index < self.sections.len())
+        self.section(sy).is_some()
     }
 
     pub fn has_sign(&self, at: BlockPos) -> bool {
@@ -331,31 +329,14 @@ fn write_nibbles(source: &LightChunk, out: &mut [u8; LocalPos::COUNT], shift: u3
 }
 
 fn biome_ids(
-    sent: &PalettedContainer<u8, { Biomes::SIZE }>,
+    sent: PalettedContainer<u8, { Biomes::SIZE }>,
     biome_count: usize,
 ) -> Result<PalettedContainer<u8, { Biomes::SIZE }>, ColumnDecodeError> {
-    let local = |number: u8| -> Result<u8, ColumnDecodeError> {
-        if usize::from(number) < biome_count {
-            Ok(number)
-        } else {
-            Err(ColumnDecodeError::UnknownBiome(number))
+    let mut refused = Ok(());
+    sent.for_each_counted(|number, _| {
+        if usize::from(number) >= biome_count {
+            refused = Err(ColumnDecodeError::UnknownBiome(number));
         }
-    };
-    match sent {
-        PalettedContainer::Homogeneous(number) => {
-            Ok(PalettedContainer::Homogeneous(local(*number)?))
-        }
-        PalettedContainer::Heterogeneous(_) => {
-            let mut cube = Box::new([[[0u8; Biomes::SIZE]; Biomes::SIZE]; Biomes::SIZE]);
-            let mut slots = cube.as_flattened_mut().as_flattened_mut().iter_mut();
-            let mut refused = Ok(());
-            sent.for_each(|number| match (slots.next(), local(number)) {
-                (Some(slot), Ok(id)) => *slot = id,
-                (None, Ok(_)) => {}
-                (_, Err(error)) => refused = Err(error),
-            });
-            refused?;
-            Ok(PalettedContainer::from_cube(cube))
-        }
-    }
+    });
+    refused.map(|()| sent)
 }
