@@ -7710,6 +7710,7 @@ dependencies = [
  "bevy_math",
  "bevy_state",
  "bevy_tasks",
+ "mcrs_engine_crowd",
  "mcrs_engine_link",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_client_jar",

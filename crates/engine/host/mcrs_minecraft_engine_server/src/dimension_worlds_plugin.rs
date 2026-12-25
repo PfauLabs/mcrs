@@ -1,6 +1,7 @@
 use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, Plugin, PreStartup};
 use bevy_math::DVec3;
+use mcrs_engine_crowd::Limits;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
@@ -38,6 +39,7 @@ pub struct DimensionWorldsPlugin {
     pub start_difficulty: Option<Difficulty>,
     pub host: Option<WorldHost>,
     pub spawn: Option<[f64; 3]>,
+    pub crowd_limits: Limits,
     pub synchronous_writes: SynchronousWrites,
     pub record_compression: RecordCompression,
 }
@@ -58,6 +60,7 @@ impl Default for DimensionWorldsPlugin {
             start_difficulty: None,
             host: None,
             spawn: None,
+            crowd_limits: Limits::default(),
             synchronous_writes: SynchronousWrites::On,
             record_compression: RecordCompression::Lz4,
         }
@@ -136,7 +139,9 @@ impl Plugin for DimensionWorldsPlugin {
         }
         app.add_systems(PreStartup, bake_dimensions);
         app.add_plugins(HeightmapPredicatesPlugin);
-        app.add_plugins(EnginePlugin);
+        app.add_plugins(EnginePlugin {
+            limits: self.crowd_limits,
+        });
     }
 }
 
