@@ -1,6 +1,6 @@
 use crate::{
-    FOV_RANGE, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
-    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_RANGE,
+    BIOME_BLEND_RADIUS_RANGE, FOV_RANGE, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP,
+    MENU_BACKGROUND_BLUR_RANGE, SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_RANGE,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
@@ -43,6 +43,12 @@ pub enum OptionsError {
         end = MENU_BACKGROUND_BLUR_RANGE.end()
     )]
     MenuBackgroundBlur(u8),
+    #[error(
+        "biome_blend_radius is {0}, expected {start} to {end}",
+        start = BIOME_BLEND_RADIUS_RANGE.start(),
+        end = BIOME_BLEND_RADIUS_RANGE.end()
+    )]
+    BiomeBlendRadius(u8),
     #[error("text_background_opacity is {0}, expected 0 to 1")]
     TextBackgroundOpacity(f32),
 }

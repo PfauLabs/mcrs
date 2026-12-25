@@ -1,4 +1,5 @@
 use mcrs_minecraft_biome::biome_climate;
+use mcrs_minecraft_client_options::{BIOME_BLEND_RADIUS_DEFAULT, BIOME_BLEND_RADIUS_RANGE};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::tint::{Tint, WHITE, fixed_color};
 use mcrs_minecraft_volume::BiomeVolume;
@@ -14,7 +15,7 @@ const SAMPLES: usize = SECTION_SIZE + 2 * BlendRadius::MAX as usize + 1;
 pub struct BlendRadius(u8);
 
 impl BlendRadius {
-    const MAX: u8 = 7;
+    const MAX: u8 = *BIOME_BLEND_RADIUS_RANGE.end();
 
     #[must_use]
     pub const fn new(radius: u8) -> Option<Self> {
@@ -28,7 +29,7 @@ impl BlendRadius {
 
 impl Default for BlendRadius {
     fn default() -> Self {
-        Self(2)
+        Self(BIOME_BLEND_RADIUS_DEFAULT)
     }
 }
 

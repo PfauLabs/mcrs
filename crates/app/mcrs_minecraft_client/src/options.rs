@@ -7,11 +7,12 @@ use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_gui_options::MenuOptionsSystems;
 use mcrs_minecraft_gui_scene::GuiConfig;
+use mcrs_minecraft_mesh::BlendRadius;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render_frame::{Brightness, ImprovedFog, ImprovedTransparency};
 
 use mcrs_minecraft_client_sky::Clouds;
-use mcrs_minecraft_client_terrain::stream::LightOptions;
+use mcrs_minecraft_client_terrain::stream::{BiomeBlend, LightOptions};
 
 pub struct ClientOptionsPlugin {
     pub options: ClientOptions,
@@ -92,6 +93,7 @@ fn project_options(
     mut view_distance: ResMut<RequestedViewDistance>,
     fov: Option<ResMut<FovOptions>>,
     light: Option<ResMut<LightOptions>>,
+    blend: Option<ResMut<BiomeBlend>>,
     clouds: Option<ResMut<Clouds>>,
     brightness: Option<ResMut<Brightness>>,
     improved_transparency: Option<ResMut<ImprovedTransparency>>,
@@ -114,6 +116,11 @@ fn project_options(
                 SmoothLight::Off
             },
         });
+    }
+    if let Some(mut blend) = blend
+        && let Some(radius) = BlendRadius::new(options.biome_blend_radius)
+    {
+        blend.set_if_neq(BiomeBlend { radius });
     }
     if let Some(mut clouds) = clouds {
         clouds.set_if_neq(options.clouds.into());
