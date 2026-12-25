@@ -273,8 +273,9 @@ Rules for the plans, with and without limits:
 - The Muxer plans one tenth of the viewers in each tick. A hash of the viewer gives its turn.
 - The Muxer plans a viewer at once when it is new, when it respawned, or when it moved more than 8
   blocks since its last plan.
-- In a world with at most 128 players, the Muxer plans each viewer in each tick with a change. That
-  plan is cheap, because the grid is small.
+- When the product of the viewers and the players that are not hidden is at most 128 × 128, the Muxer
+  plans each viewer in each tick with a change. Those plans are cheap, because both counts are small.
+  The count of players alone does not bound the work: 5,000 viewers of 50 players make 5,000 plans.
 - A plan does not run when no player and no viewpoint changed since the last plan.
 - A viewer whose connection is behind gains no player.
 

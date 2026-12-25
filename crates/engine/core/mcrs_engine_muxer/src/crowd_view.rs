@@ -3,7 +3,7 @@ use mcrs_engine_crowd::{Chooser, CrowdGrid, Limits, ShownSet, Viewpoint};
 use mcrs_engine_tile_delta::{Body, CrowdTable, Part, ViewerId};
 use mcrs_minecraft_entity_key::{EntityId, mix};
 
-const SMALL_WORLD: usize = 128;
+const SMALL_WORLD: usize = 128 * 128;
 
 const PLAN_INTERVAL: u64 = 10;
 
@@ -22,6 +22,7 @@ pub(crate) struct Crowd<'a> {
     pub(crate) grid: &'a CrowdGrid,
     pub(crate) table: &'a CrowdTable,
     pub(crate) limits: Option<Limits>,
+    pub(crate) viewers: usize,
     pub(crate) revision: u64,
     pub(crate) tick: u64,
 }
@@ -218,7 +219,7 @@ impl CrowdView {
         let is_stale = last.rest != Rest::Nobody
             || crowd.revision != last.revision
             || viewpoint != last.viewpoint;
-        let is_small = crowd.grid.len() <= SMALL_WORLD;
+        let is_small = crowd.viewers.saturating_mul(crowd.grid.len()) <= SMALL_WORLD;
         let turn = crowd.tick.wrapping_add(mix(viewer.0));
         is_stale && (is_small || turn.is_multiple_of(PLAN_INTERVAL))
     }

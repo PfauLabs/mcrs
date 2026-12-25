@@ -228,6 +228,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             grid: &self.grid,
             table: &self.table,
             limits: self.limits,
+            viewers: self.viewers.len(),
             revision: self.revision,
             tick: self.tick,
         };
@@ -249,6 +250,7 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     fn send_choice(&mut self, viewer: ViewerId) {
+        let viewers = self.viewers.len();
         let Some(state) = self.viewers.get_mut(&viewer) else {
             return;
         };
@@ -256,6 +258,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             grid: &self.grid,
             table: &self.table,
             limits: self.limits,
+            viewers,
             revision: self.revision,
             tick: self.tick,
         };
@@ -932,6 +935,36 @@ mod tests {
     }
 
     #[test]
+    fn many_viewers_of_a_few_players_do_not_all_plan_in_each_tick() {
+        const PLAYERS: u64 = 40;
+        const TURNS: u64 = 10;
+        for (viewers, first_turn) in [(4, 4..=4), (2000, 100..=300)] {
+            let mut muxer = muxer();
+            a_row_of(PLAYERS, &mut muxer);
+            for viewer in 0..viewers {
+                muxer.subscribe(ViewerId(viewer), view(ORIGIN, None));
+            }
+            text(&mut muxer);
+
+            let mut told = Vec::new();
+            for tick in 2..2 + TURNS {
+                let tiles = if tick == 2 {
+                    let joined = EntityId(PLAYERS + 1);
+                    muxer.codec_mut().positions.insert(joined, [0.0; 3]);
+                    at(ORIGIN, vec![event(joined.0, EntityEvent::Spawn(()))])
+                } else {
+                    Vec::new()
+                };
+                muxer.publish(&TileDeltas { tick, tiles });
+                told.push(text(&mut muxer).len() as u64);
+            }
+
+            assert_eq!(told.iter().sum::<u64>(), viewers, "{told:?}");
+            assert!(first_turn.contains(&told[0]), "{told:?}");
+        }
+    }
+
+    #[test]
     fn a_viewer_without_limits_sees_each_player_in_reach_at_the_full_rate() {
         const PLAYERS: u64 = 400;
         let mut muxer = muxer();
@@ -962,7 +995,7 @@ mod tests {
         assert_eq!(walk(18, 7.5), "move 7;", "inside the margin");
         assert_eq!(held_by(&walk(28, 8.5), "remove "), BTreeSet::from([7]));
         assert_eq!(walk(38, 7.5), "", "a player in the margin does not enter");
-        assert_eq!(walk(48, -0.5), "bundle 7;");
+        assert_eq!(walk(48, -0.5), "bundle 7;move 7;");
     }
 
     #[test]

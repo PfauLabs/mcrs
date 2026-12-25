@@ -902,9 +902,9 @@ Rejected: none.
 follows determination 4 for players: the optional limit, the optional bands and the record table are
 in the host until step 3 moves them. Two rules bound the work of the choice:
 
-- In a world with more than 128 players, a viewer gets a plan at its turn, one tick in ten. A new
-  viewer and a viewer that moved more than 8 blocks get it earlier. With limits, a viewer that fills
-  its set after a join or a long move also gets it earlier. Without limits,
-  one plan gains each player in reach.
+- When the product of the viewers and the players that are not hidden is more than 128 × 128, a viewer
+  gets a plan at its turn, one tick in ten. A new viewer and a viewer that moved more than 8 blocks
+  get it earlier. With limits, a viewer that fills its set after a join or a long move also gets it
+  earlier. Without limits, one plan gains each player in reach.
 - When no visible player changed its position, a viewer that stands still and has a full choice
   gets no plan.
