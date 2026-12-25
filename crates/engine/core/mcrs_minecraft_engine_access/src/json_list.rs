@@ -1,8 +1,10 @@
+use mcrs_minecraft_data_value::data_value;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use std::io::ErrorKind;
 use std::path::Path;
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub(crate) enum FileEntry<T> {

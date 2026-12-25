@@ -1,8 +1,9 @@
 use std::io::Write;
 
-use mcrs_minecraft_data_value::{DataKind, DataValue};
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, FromWire, Result, WireNames};
+use serde::de::SeqAccess;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -37,11 +38,16 @@ impl<T: Serialize> Serialize for CompactList<T> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for CompactList<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(d)?;
-        if value.as_ref().kind() == DataKind::List {
-            value.read().map(CompactList)
+        read_held(d)
+    }
+}
+
+impl<'de, T: Deserialize<'de>> ReadHeld<'de> for CompactList<T> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> std::result::Result<Self, A::Error> {
+        if held.kind() == DataKind::List {
+            held.read().map(CompactList)
         } else {
-            value.read().map(|only| CompactList(vec![only]))
+            held.read().map(|only| CompactList(vec![only]))
         }
     }
 }

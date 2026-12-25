@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::data_value;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -70,6 +71,7 @@ pub struct BlockState {
     pub state: u16,
 }
 
+#[data_value]
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[non_exhaustive]

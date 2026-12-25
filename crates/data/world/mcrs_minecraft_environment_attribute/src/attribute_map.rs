@@ -4,7 +4,7 @@ use std::fmt;
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocation;
-use serde::de::{self, IgnoredAny, IntoDeserializer, MapAccess, Visitor, value};
+use serde::de::{self, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -147,38 +147,6 @@ fn read_operation(source: Option<DataValueRef<'_>>) -> Result<Operation, Attribu
     Operation::from_name(name).ok_or_else(|| AttributeReadError::UnknownModifier(name.to_owned()))
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum FileBoolean {
-    Value(bool),
-    Modifier {
-        modifier: Option<DataValue>,
-        argument: bool,
-    },
-    Other(IgnoredAny),
-}
-
-impl FileBoolean {
-    fn read(self, attribute: EnvironmentAttribute) -> Result<ModifierEntry, AttributeReadError> {
-        match self {
-            Self::Value(value) => read_entry(attribute, flag(value)?.as_ref(), Form::File),
-            Self::Modifier { modifier, argument } => {
-                let modifier = read_operation(modifier.as_ref().map(DataValue::as_ref))?;
-                Ok(ModifierEntry {
-                    modifier,
-                    argument: read_argument(attribute, modifier, flag(argument)?.as_ref())?,
-                })
-            }
-            Self::Other(_) => Err(AttributeReadError::Expected("a boolean")),
-        }
-    }
-}
-
-fn flag(value: bool) -> Result<DataValue, AttributeReadError> {
-    DataValue::deserialize(value.into_deserializer())
-        .map_err(|error: value::Error| AttributeReadError::Decode(error.to_string()))
-}
-
 impl Serialize for ModifierEntry {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.modifier {
@@ -271,12 +239,8 @@ impl<'de> Deserialize<'de> for ModifierMap {
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<ModifierMap, A::Error> {
                 let mut entries = BTreeMap::new();
                 while let Some(attribute) = map.next_key::<EnvironmentAttribute>()? {
-                    let entry = match (self.0, info(attribute).kind) {
-                        (Form::File, AttributeType::Boolean) => {
-                            map.next_value::<FileBoolean>()?.read(attribute)
-                        }
-                        _ => read_entry(attribute, map.next_value::<DataValue>()?.as_ref(), self.0),
-                    };
+                    let source = map.next_value::<DataValue>()?;
+                    let entry = read_entry(attribute, source.as_ref(), self.0);
                     let entry = entry.map_err(|message| {
                         de::Error::custom(format!("{}: {message}", attribute.as_static_str()))
                     })?;

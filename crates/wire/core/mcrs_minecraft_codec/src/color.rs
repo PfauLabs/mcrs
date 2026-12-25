@@ -27,7 +27,9 @@ macro_rules! color_int {
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 let value = DataValue::deserialize(d)?;
                 if value.as_ref().kind() != DataKind::List {
-                    return int_value(value.into_deserializer()).map($name);
+                    return int_value(value.as_ref().into_deserializer())
+                        .map($name)
+                        .map_err(D::Error::custom);
                 }
                 let channels: Vec<f32> = value.read()?;
                 let channels: [f32; $channels] = channels.try_into().map_err(|c: Vec<f32>| {

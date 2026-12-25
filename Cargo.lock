@@ -4554,6 +4554,7 @@ dependencies = [
  "hashbrown 0.16.1",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -5094,6 +5095,7 @@ dependencies = [
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_client_world_time",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_mob_attributes",
@@ -6289,7 +6291,6 @@ dependencies = [
  "mcrs_minecraft_resource",
  "serde",
  "serde_json",
- "serde_path_to_error",
 ]
 
 [[package]]
@@ -6382,6 +6383,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_atomic_file",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "rustc-hash 2.1.1",
@@ -8265,6 +8267,7 @@ dependencies = [
  "bevy_math",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_item",
  "mcrs_minecraft_lang",
@@ -8370,6 +8373,7 @@ dependencies = [
  "bevy",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_font",
  "mcrs_minecraft_item",
@@ -9425,6 +9429,7 @@ dependencies = [
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_entity_type_key",
@@ -9442,7 +9447,6 @@ dependencies = [
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_model_file",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_potion",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
@@ -9472,7 +9476,6 @@ dependencies = [
  "mcrs_minecraft_item_stack_saved",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
@@ -10162,7 +10165,9 @@ version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_pack",
  "serde",
@@ -11660,6 +11665,7 @@ dependencies = [
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_entity_geometry",
  "mcrs_minecraft_entity_model",
@@ -15913,17 +15919,6 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
-]
-
-[[package]]
-name = "serde_path_to_error"
-version = "0.1.20"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10a9ff822e371bb5403e391ecd83e182e0e77ba7f6fe0160b795797109d1b457"
-dependencies = [
- "itoa",
- "serde",
- "serde_core",
 ]
 
 [[package]]

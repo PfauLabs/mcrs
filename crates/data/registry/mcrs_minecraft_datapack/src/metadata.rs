@@ -2,7 +2,7 @@ use std::fmt;
 
 use mcrs_minecraft_codec::ObjectOnly;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_data_value::{DataKind, DataValue};
+use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{self, IgnoredAny, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -76,6 +76,13 @@ struct OverlayEntry {
 
 struct Description;
 
+fn described<E: de::Error>(parts: usize) -> Result<Description, E> {
+    if parts == 0 {
+        return Err(E::custom("the description is empty"));
+    }
+    Ok(Description)
+}
+
 impl<'de> Deserialize<'de> for Description {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct DescriptionVisitor;
@@ -92,13 +99,19 @@ impl<'de> Deserialize<'de> for Description {
             }
 
             fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Description, A::Error> {
-                while seq.next_element::<IgnoredAny>()?.is_some() {}
-                Ok(Description)
+                let mut parts = 0_usize;
+                while seq.next_element::<IgnoredAny>()?.is_some() {
+                    parts = parts.saturating_add(1);
+                }
+                described(parts)
             }
 
             fn visit_map<A: de::MapAccess<'de>>(self, mut map: A) -> Result<Description, A::Error> {
-                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
-                Ok(Description)
+                let mut fields = 0_usize;
+                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {
+                    fields = fields.saturating_add(1);
+                }
+                described(fields)
             }
         }
 
@@ -125,6 +138,7 @@ impl<'de> Deserialize<'de> for OverlayDirectory {
     }
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Bound {
@@ -138,7 +152,7 @@ impl Bound {
             Bound::Major(major) => Ok((*major, None)),
             Bound::List(list) => match list[..] {
                 [major] => Ok((major, None)),
-                [major, minor] => Ok((major, Some(minor))),
+                [major, minor, ..] => Ok((major, Some(minor))),
                 _ => Err(format!(
                     "a format is [major] or [major, minor], not {list:?}"
                 )),
@@ -157,6 +171,7 @@ impl Bound {
     }
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Legacy {

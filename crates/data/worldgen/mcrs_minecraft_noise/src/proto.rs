@@ -2,7 +2,8 @@ use crate::interval::Interval;
 use mcrs_minecraft_codec::{Validate, validated};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 validated!(NoiseParam);
 
@@ -265,34 +266,24 @@ impl Serialize for Normalization {
     }
 }
 
+#[data_value]
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "expected a boolean or the string \"legacy\"")]
+enum NormalizationForm {
+    Enabled(bool),
+    Named(String),
+}
+
 impl<'de> Deserialize<'de> for Normalization {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct NormalizationVisitor;
-
-        impl serde::de::Visitor<'_> for NormalizationVisitor {
-            type Value = Normalization;
-
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("a boolean or the string \"legacy\"")
-            }
-
-            fn visit_bool<E: serde::de::Error>(self, enabled: bool) -> Result<Normalization, E> {
-                Ok(if enabled {
-                    Normalization::Enabled
-                } else {
-                    Normalization::Disabled
-                })
-            }
-
-            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Normalization, E> {
-                match value {
-                    "legacy" => Ok(Normalization::Legacy),
-                    other => Err(E::custom(format!("Invalid normalization type: {other}"))),
-                }
-            }
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match NormalizationForm::deserialize(deserializer)? {
+            NormalizationForm::Enabled(true) => Ok(Self::Enabled),
+            NormalizationForm::Enabled(false) => Ok(Self::Disabled),
+            NormalizationForm::Named(name) if name == "legacy" => Ok(Self::Legacy),
+            NormalizationForm::Named(name) => Err(D::Error::custom(format_args!(
+                "Invalid normalization type: {name}"
+            ))),
         }
-
-        deserializer.deserialize_any(NormalizationVisitor)
     }
 }
 

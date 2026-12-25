@@ -15,7 +15,6 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_data_value.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["unbounded_depth"] }
-serde_path_to_error.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }

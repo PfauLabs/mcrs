@@ -1,6 +1,7 @@
-use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
 use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
 
+use serde::de::SeqAccess;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -78,11 +79,16 @@ pub enum DispatchedLevelBasedValue {
 
 impl<'de> Deserialize<'de> for LevelBasedValue {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(d)?;
-        if value.as_ref().kind() == DataKind::Map {
-            value.read().map(LevelBasedValue::Dispatched)
+        read_held(d)
+    }
+}
+
+impl<'de> ReadHeld<'de> for LevelBasedValue {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() == DataKind::Map {
+            held.read().map(LevelBasedValue::Dispatched)
         } else {
-            value.read().map(LevelBasedValue::Constant)
+            held.read().map(LevelBasedValue::Constant)
         }
     }
 }

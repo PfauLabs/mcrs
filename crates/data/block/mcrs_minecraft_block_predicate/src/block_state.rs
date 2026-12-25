@@ -1,6 +1,7 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::text_entries;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BlockStateId;
 use serde::{Deserialize, Serialize};
@@ -94,6 +95,7 @@ pub(crate) fn serialize_stated<S: serde::Serializer>(
     .serialize(serializer)
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Form {

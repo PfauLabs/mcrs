@@ -1,9 +1,9 @@
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
 use mcrs_minecraft_registries::{KeySet, Named};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use serde::de::Error as _;
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::placement::IntOr;
@@ -48,14 +48,22 @@ impl PlacedFeatureSet {
 
 impl<'de> Deserialize<'de> for PlacedFeatureSet {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(deserializer)?;
-        match value.as_ref().as_str() {
-            Some(text) if text.starts_with('#') => PlacedFeatureSet::tagged(text),
-            _ if value.as_ref().kind() == DataKind::List => {
-                value.read().map(PlacedFeatureSet::List)
-            }
-            _ => value.read().map(|only| PlacedFeatureSet::List(vec![only])),
+        read_held(deserializer)
+    }
+}
+
+impl<'de> ReadHeld<'de> for PlacedFeatureSet {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() == DataKind::List {
+            return held.read().map(PlacedFeatureSet::List);
         }
+        if held.kind() == DataKind::String {
+            let text = held.read::<String>()?;
+            if text.starts_with('#') {
+                return PlacedFeatureSet::tagged(&text);
+            }
+        }
+        held.read().map(|only| PlacedFeatureSet::List(vec![only]))
     }
 }
 

@@ -9,6 +9,7 @@ use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_value_provider::VerticalAnchor;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 
+#[data_value]
 #[derive(Hash, Eq, PartialEq, Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 #[cfg_attr(feature = "bevy", derive(bevy_asset::Asset, bevy_reflect::TypePath))]
@@ -21,6 +22,7 @@ impl mcrs_minecraft_resource::RegistryValue for MaterialRuleHolder {
     type Registry = crate::registry_keys::MaterialRule;
 }
 
+#[data_value]
 #[derive(Hash, Eq, PartialEq, Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 #[cfg_attr(feature = "bevy", derive(bevy_asset::Asset, bevy_reflect::TypePath))]

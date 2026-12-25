@@ -175,6 +175,7 @@ pub struct BlockStateValue {
     pub properties: BTreeMap<String, String>,
 }
 
+#[data_value]
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum BlockStateRepr {

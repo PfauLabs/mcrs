@@ -29,6 +29,10 @@ pub(crate) fn text(metas: &Metas, name: &str) -> Result<Option<LitStr>> {
         .transpose()
 }
 
+pub(crate) fn tag_of(key: &LitStr) -> LitStr {
+    LitStr::new(&format!("(tag) {}", key.value()), key.span())
+}
+
 pub(crate) fn nested(metas: &Metas, list: &str) -> Result<Metas> {
     match metas.iter().find(|meta| meta.path().is_ident(list)) {
         Some(Meta::List(list)) => list.parse_args_with(Metas::parse_terminated),

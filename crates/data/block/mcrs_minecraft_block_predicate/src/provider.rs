@@ -2,12 +2,12 @@ use mcrs_minecraft_codec::{NonEmpty, PositiveFloat};
 use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceKey, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{IntProvider, Weighted};
-use serde::de::Error as _;
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::block_state::{BlockState, StatedBlockState, of_a_known_block, serialize_stated};
@@ -82,16 +82,19 @@ impl<V: RegistryValue> From<ResourceKey<'static, V::Registry>> for Holder<V> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Holder<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(deserializer)?;
-        if let Some(id) = value.as_ref().as_str() {
-            return Ok(Holder::Reference(resource_location(id)?));
-        }
-        if value.as_ref().kind() != DataKind::Map {
-            return Err(D::Error::custom(
+        read_held(deserializer)
+    }
+}
+
+impl<'de, T: Deserialize<'de>> ReadHeld<'de> for Holder<T> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        match held.kind() {
+            DataKind::String => resource_location(&held.read::<String>()?).map(Holder::Reference),
+            DataKind::Map => held.read().map(Holder::Inline),
+            _ => Err(A::Error::custom(
                 "expected a registry id or an inline entry",
-            ));
+            )),
         }
-        value.read().map(|entry| Holder::Inline(Box::new(entry)))
     }
 }
 
@@ -120,20 +123,24 @@ pub enum DirectBlockStateProvider<M: Refs = Resolved> {
 
 impl<'de> Deserialize<'de> for DirectBlockStateProvider<Named> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(deserializer)?;
-        let state = value
-            .as_ref()
-            .read::<StatedBlockState, D::Error>()
+        read_held(deserializer)
+    }
+}
+
+impl<'de> ReadHeld<'de> for DirectBlockStateProvider<Named> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        let state = held
+            .read::<StatedBlockState>()
             .map(BlockState::from)
             .and_then(of_a_known_block);
-        let typed = value.read::<TypedBlockStateProvider<Named>, D::Error>();
+        let typed = held.read::<TypedBlockStateProvider<Named>>();
         match (state, typed) {
-            (Ok(_), Ok(_)) => Err(D::Error::custom(
+            (Ok(_), Ok(_)) => Err(A::Error::custom(
                 "the value is both a block state and a block state provider",
             )),
             (Ok(state), Err(_)) => Ok(Self::State(state)),
             (Err(_), Ok(provider)) => Ok(Self::Typed(provider)),
-            (Err(state), Err(typed)) => Err(D::Error::custom(format_args!(
+            (Err(state), Err(typed)) => Err(A::Error::custom(format_args!(
                 "not a block state: {state}; not a block state provider: {typed}"
             ))),
         }

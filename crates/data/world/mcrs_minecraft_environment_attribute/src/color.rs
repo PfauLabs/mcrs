@@ -3,7 +3,6 @@ use std::fmt::Write as _;
 use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_modifier::{Number, argb, byte, hex_argb, hex_rgb, rgb};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use serde::Deserialize;
 use serde::de::value;
 
 use crate::read_error::AttributeReadError;
@@ -33,36 +32,20 @@ pub(crate) enum Form {
     Network,
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Scalar {
-    Integer(i64),
-    Float(f64),
-}
-
 pub(crate) fn number(value: DataValueRef<'_>) -> Option<Number> {
-    if value.kind() != DataKind::Number {
-        return None;
+    match value.integer() {
+        Some(number) if number != 0 => Some(Number::Integer(number)),
+        _ => value.float().map(Number::Float),
     }
-    Some(match value.read::<Scalar, value::Error>().ok()? {
-        Scalar::Integer(number) => Number::Integer(number),
-        Scalar::Float(number) => Number::Float(number),
-    })
 }
 
 pub(crate) fn byte_flag(value: DataValueRef<'_>) -> Option<bool> {
-    let byte = match value.as_nbt() {
-        Some(&NbtTag::Byte(byte)) => Some(i64::from(byte)),
+    match value.as_nbt() {
+        Some(NbtTag::Byte(0)) => Some(false),
+        Some(NbtTag::Byte(1)) => Some(true),
         Some(_) => None,
-        None if value.kind() == DataKind::Bool => {
-            value.read::<bool, value::Error>().ok().map(i64::from)
-        }
-        None => value.integer(),
-    };
-    match byte {
-        Some(0) => Some(false),
-        Some(1) => Some(true),
-        _ => None,
+        None if value.kind() == DataKind::Bool => value.read::<bool, value::Error>().ok(),
+        None => None,
     }
 }
 

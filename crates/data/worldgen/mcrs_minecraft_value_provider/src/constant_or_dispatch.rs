@@ -1,5 +1,5 @@
-use mcrs_minecraft_data_value::{DataKind, DataValue};
-use serde::de::Error as _;
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer};
 
 pub(crate) enum ConstantOrDispatch<V, D> {
@@ -7,20 +7,18 @@ pub(crate) enum ConstantOrDispatch<V, D> {
     Dispatched(D),
 }
 
-impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatch<V, D> {
-    pub(crate) fn deserialize<De: Deserializer<'de>>(deserializer: De) -> Result<Self, De::Error> {
-        let value = DataValue::deserialize(deserializer)?;
-        match value.as_ref().kind() {
-            DataKind::Map
-                if value
-                    .as_ref()
-                    .entries()
-                    .is_some_and(|mut entries| entries.any(|(key, _)| key == "type")) =>
-            {
-                value.read().map(Self::Dispatched)
-            }
-            DataKind::Map | DataKind::Number => value.read().map(Self::Bare),
-            _ => Err(De::Error::custom("expected a constant or a typed provider")),
+impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> Deserialize<'de> for ConstantOrDispatch<V, D> {
+    fn deserialize<De: Deserializer<'de>>(deserializer: De) -> Result<Self, De::Error> {
+        read_held(deserializer)
+    }
+}
+
+impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ReadHeld<'de> for ConstantOrDispatch<V, D> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        match held.kind() {
+            DataKind::Map if held.has_key("type")? => held.read().map(Self::Dispatched),
+            DataKind::Map | DataKind::Number => held.read().map(Self::Bare),
+            _ => Err(A::Error::custom("expected a constant or a typed provider")),
         }
     }
 }

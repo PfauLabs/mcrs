@@ -3,13 +3,13 @@ use std::io::Write;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_data_value::DataValue;
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::{Id, Namer, Resolve, ResolveError, Resolver, TagId};
 use mcrs_minecraft_wire::{
     Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireId, WireNames,
 };
-use serde::de::{self, Deserialize, Deserializer};
+use serde::de::{self, Deserialize, Deserializer, SeqAccess};
 use serde::ser::{Serialize, SerializeSeq, Serializer};
 
 use crate::static_key::StaticEntry;
@@ -100,13 +100,19 @@ fn location<E: de::Error>(text: &str) -> Result<ResourceLocationBuf, E> {
 
 impl<'de, R> Deserialize<'de> for KeySet<R> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(deserializer)?;
-        let Some(text) = value.as_ref().as_str() else {
-            return value.read().map(KeySet::List);
-        };
+        read_held(deserializer)
+    }
+}
+
+impl<'de, R> ReadHeld<'de> for KeySet<R> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() != DataKind::String {
+            return held.read().map(KeySet::List);
+        }
+        let text = held.read::<String>()?;
         match text.strip_prefix('#') {
             Some(tag) => location(tag).map(|tag| KeySet::Tag(TagKeyBuf::from_location(tag))),
-            None => location(text)
+            None => location(&text)
                 .map(|key| KeySet::List(Box::new([ResourceKeyBuf::from_location(key)]))),
         }
     }
@@ -136,10 +142,16 @@ impl<R: Registered, V: Serialize> Serialize for Ref<Named, R, V> {
 
 impl<'de, R: Registered, V: Deserialize<'de>> Deserialize<'de> for Ref<Named, R, V> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = DataValue::deserialize(deserializer)?;
-        match value.as_ref().as_str() {
-            Some(text) => location(text).map(|key| Ref::Id(ResourceKeyBuf::from_location(key))),
-            None => value.read().map(|inline| Ref::Inline(Arc::new(inline))),
+        read_held(deserializer)
+    }
+}
+
+impl<'de, R: Registered, V: Deserialize<'de>> ReadHeld<'de> for Ref<Named, R, V> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() == DataKind::String {
+            location(&held.read::<String>()?).map(|key| Ref::Id(ResourceKeyBuf::from_location(key)))
+        } else {
+            held.read().map(|inline| Ref::Inline(Arc::new(inline)))
         }
     }
 }

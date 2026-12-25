@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::data_value;
 use std::collections::BTreeMap;
 
 use glam::IVec3;
@@ -27,6 +28,7 @@ pub struct PlacementCondition {
     pub block_filter: Vec<TagEntry>,
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum SupportPredicate {
@@ -123,6 +125,7 @@ pub enum FaceShape {
 #[serde(transparent)]
 pub struct StateMatch(pub BTreeMap<String, ValueMatch>);
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
 pub enum ValueMatch {
@@ -142,6 +145,7 @@ pub struct Support {
 }
 
 fn one_or_many<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<TagEntry>, D::Error> {
+    #[data_value]
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Repr {
@@ -183,6 +187,7 @@ struct ConditionRepr {
     block_filter: Vec<String>,
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum TestedRepr {

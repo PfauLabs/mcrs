@@ -25,6 +25,7 @@ validated!(ClampArguments, IntervalSelectArguments);
 
 pub type Df = DensityFunctionHolder;
 
+#[data_value]
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 #[cfg_attr(feature = "bevy", derive(bevy_asset::Asset, bevy_reflect::TypePath))]

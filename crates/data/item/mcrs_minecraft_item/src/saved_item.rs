@@ -1,7 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, is_default};
-use mcrs_minecraft_data_value::{DataKind, DataValue};
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::is_air;
@@ -204,10 +204,10 @@ pub struct ScratchNames {
 
 impl ScratchNames {
     #[must_use]
-    pub fn of<'a>(saved: impl IntoIterator<Item = &'a NbtTag>) -> Self {
+    pub fn of<'a>(saved: impl IntoIterator<Item = DataValueRef<'a>>) -> Self {
         let mut interned = Vec::new();
-        for tag in saved {
-            collect_tag(tag, &mut interned);
+        for value in saved {
+            collect(value, &mut interned);
         }
         interned.sort();
         interned.dedup();
@@ -216,7 +216,10 @@ impl ScratchNames {
 
     fn of_components(components: &NbtCompound) -> Self {
         let mut interned = Vec::new();
-        collect(&components.child_tags, &mut interned);
+        for (key, value) in &components.child_tags {
+            interned.extend(ResourceLocationBuf::read(key));
+            collect(value.into(), &mut interned);
+        }
         interned.sort();
         interned.dedup();
         Self { interned }
@@ -237,26 +240,17 @@ impl ScratchNames {
     }
 }
 
-fn collect(entries: &[(String, NbtTag)], names: &mut Vec<ResourceLocationBuf>) {
-    for (key, value) in entries {
-        names.extend(ResourceLocationBuf::read(key));
-        collect_tag(value, names);
+fn collect(value: DataValueRef<'_>, names: &mut Vec<ResourceLocationBuf>) {
+    if let Some(text) = value.as_str() {
+        let text = text.strip_prefix('#').unwrap_or(text);
+        names.extend(ResourceLocationBuf::read(text));
     }
-}
-
-fn collect_tag(tag: &NbtTag, names: &mut Vec<ResourceLocationBuf>) {
-    match tag {
-        NbtTag::String(text) => {
-            let text = text.strip_prefix('#').unwrap_or(text);
-            names.extend(ResourceLocationBuf::read(text));
-        }
-        NbtTag::List(items) => {
-            for item in items {
-                collect_tag(item, names);
-            }
-        }
-        NbtTag::Compound(compound) => collect(&compound.child_tags, names),
-        _ => {}
+    for item in value.items().into_iter().flatten() {
+        collect(item, names);
+    }
+    for (key, value) in value.entries().into_iter().flatten() {
+        names.extend(ResourceLocationBuf::read(key));
+        collect(value, names);
     }
 }
 

@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_data_value::{DataValue, DataValueRef};
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -13,13 +13,11 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape::{NameLookup, ValueRef, ValueView};
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{DeserializeSeed, value};
+use serde::de::DeserializeSeed;
 
 use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
@@ -46,9 +44,7 @@ impl BakedItemPredicate {
         let mut bytes = Vec::new();
         let seed =
             SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, names, &mut bytes).ok_or(UNREADABLE)?;
-        saved
-            .read::<DataValue, value::Error>()
-            .and_then(|held| seed.deserialize(held.into_deserializer()))
+        seed.deserialize(saved.into_deserializer())
             .map_err(|error| {
                 ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
             })?;
@@ -127,10 +123,7 @@ fn exact_components<L: NameLookup>(
     components
         .map(|(name, component)| {
             let kind = DataComponentType::read(name).ok_or(UNREADABLE)?;
-            let saved = component
-                .read::<NbtTag, value::Error>()
-                .map_err(|_| ItemPredicateIssue::UnreadableComponent)?;
-            ExactComponent::bake_bytes(kind, &saved, names)
+            ExactComponent::bake_bytes(kind, component, names)
         })
         .collect()
 }
@@ -147,19 +140,20 @@ enum ExactComponent {
 impl ExactComponent {
     fn bake_bytes<L: NameLookup>(
         kind: DataComponentType,
-        saved: &NbtTag,
+        saved: DataValueRef<'_>,
         names: &L,
     ) -> Result<Self, ItemPredicateIssue> {
         let component = ComponentType(kind.id().number());
         let mut bytes = Vec::new();
-        match read_saved_bytes(component, saved, names, &mut bytes) {
-            Ok(Some(_)) => Ok(Self::Bytes {
-                component,
-                bytes: bytes.into_boxed_slice(),
-            }),
-            Ok(None) => Ok(Self::Unmodeled),
-            Err(_) => Err(ItemPredicateIssue::UnreadableComponent),
-        }
+        let Some(seed) = SavedSeed::new(SHAPES, component, names, &mut bytes) else {
+            return Ok(Self::Unmodeled);
+        };
+        seed.deserialize(saved.into_deserializer())
+            .map_err(|_| ItemPredicateIssue::UnreadableComponent)?;
+        Ok(Self::Bytes {
+            component,
+            bytes: bytes.into_boxed_slice(),
+        })
     }
 
     fn matches(&self, holder: ComponentHolder<'_>) -> bool {

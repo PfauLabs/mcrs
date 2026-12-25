@@ -199,7 +199,7 @@ give TXT-SAV-005, for two reasons:
 
 ### The buffer of a text map
 
-RFD 75 replaces the buffer of this section. A text now reads from `DataValueRef`. The results in
+RFD 78 replaces the buffer of this section. A text now reads from `DataValueRef`. The results in
 the table below stay.
 
 Proposed: the buffer value is a small enum in `text.rs`. It is private to the crate.

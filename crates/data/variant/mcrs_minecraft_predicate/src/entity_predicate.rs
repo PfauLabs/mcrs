@@ -22,7 +22,7 @@ use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, regi
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor, value};
+use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, EffectTest, LivingTest};
@@ -317,9 +317,7 @@ fn saved_bytes<L: NameLookup>(
 ) -> Result<Vec<u8>, PredicateIssue> {
     let mut bytes = Vec::new();
     let seed = SavedSeed::at_root(SHAPES, root, names, &mut bytes).ok_or(UNREADABLE)?;
-    saved
-        .read::<DataValue, value::Error>()
-        .and_then(|held| seed.deserialize(held.into_deserializer()))
+    seed.deserialize(saved.into_deserializer())
         .map_err(|error| PredicateIssue::UnreadableEntityPredicate(Some(error.to_string())))?;
     Ok(bytes)
 }

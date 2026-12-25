@@ -234,7 +234,7 @@ impl<'de> Deserialize<'de> for OptionEntry<Named> {
         if value.as_ref().kind() != DataKind::Map {
             return Err(D::Error::custom("expected an option id or an option"));
         }
-        OptionEntry::deserialize(value.into_deserializer())
+        OptionEntry::deserialize(value.as_ref().into_deserializer()).map_err(D::Error::custom)
     }
 }
 

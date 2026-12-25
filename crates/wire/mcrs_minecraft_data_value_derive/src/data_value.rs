@@ -4,19 +4,20 @@ use syn::punctuated::Punctuated;
 use syn::{Attribute, Data, DeriveInput, Error, Fields, Ident, Path, Result, Token, parse_quote};
 
 use crate::args::{Args, args};
-use crate::held_copy::{held_copy, held_type};
+use crate::held_copy::{HeldCopy, held_copy, held_type};
 use crate::implementation::{Body, deserialize};
 use crate::registry::registry;
-use crate::serde_attrs::{has, metas, text};
+use crate::serde_attrs::{has, metas, replace, tag_of, text};
 
 pub(crate) fn data_value(tokens: proc_macro::TokenStream, input: DeriveInput) -> Result<Tokens> {
     match args(tokens)? {
         Args::Registry(args) => registry(&args, input),
         Args::Serde { text } => from_serde(input, text.as_ref()),
+        Args::RefuseNull => refuse_null(input),
     }
 }
 
-fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<Tokens> {
+fn from_serde(input: DeriveInput, read_as_text: Option<&Ident>) -> Result<Tokens> {
     let serde = metas(&input.attrs)?;
     let tag = text(&serde, "tag")?;
     let krate = quote!(::mcrs_minecraft_data_value);
@@ -38,10 +39,10 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
             )
         }
         (Data::Enum(data), None) if has(&serde, "untagged") && read_as_text.is_none() => {
-            let mut count = 0_u64;
+            let mut count = 0_u32;
             for variant in &data.variants {
                 let serde = metas(&variant.attrs)?;
-                count += u64::from(!has(&serde, "skip") && !has(&serde, "skip_deserializing"));
+                count += u32::from(!has(&serde, "skip") && !has(&serde, "skip_deserializing"));
             }
             let message = text(&serde, "expecting")?.map_or_else(
                 || {
@@ -52,13 +53,7 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
                 },
                 |message| message.value(),
             );
-            let body = quote! {
-                (0..#count)
-                    .find_map(|index| {
-                        #held::deserialize(#krate::by_index(value.as_ref(), index)).ok()
-                    })
-                    .ok_or_else(|| <#krate::ReadError as ::serde::de::Error>::custom(#message))
-            };
+            let body = quote!(#krate::untagged(held, #count, #message));
             (&["untagged", "expecting"], Body::Held(body))
         }
         (Data::Enum(data), Some(tag)) if !has(&serde, "content") => {
@@ -68,15 +63,17 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
                         return Err(Error::new_spanned(name, "no variant of this name"));
                     }
                     Ok(quote! {
-                        if value.as_ref().as_str().is_some() {
-                            return value.read::<_, #krate::ReadError>().map(#owner::#name);
+                        let mut held = held;
+                        if held.kind() == #krate::DataKind::String {
+                            return held.read().map(#owner::#name);
                         }
                     })
                 })
                 .transpose()?;
+            let tag = tag_of(tag);
             let body = quote! {
                 #read_text
-                #held::deserialize(#krate::by_tag(value, #tag)?)
+                #krate::tagged(held, #tag)
             };
             (&["tag"], Body::Held(body))
         }
@@ -88,7 +85,11 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
         }
     };
     let copy = held_copy(&input, dropped, read_as_text)?;
-    let implementation = deserialize(&input, &copy, None, &body)?;
+    finish(input, &copy, &body)
+}
+
+fn finish(mut input: DeriveInput, copy: &HeldCopy, body: &Body) -> Result<Tokens> {
+    let implementation = deserialize(&input, copy, None, body)?;
     let derives = take_deserialize(&mut input.attrs)?;
     if !derives.iter().any(|path| is_named(path, "Serialize")) {
         strip_serde(&mut input);
@@ -97,6 +98,29 @@ fn from_serde(mut input: DeriveInput, read_as_text: Option<&Ident>) -> Result<To
         #input
         #implementation
     })
+}
+
+fn refuse_null(input: DeriveInput) -> Result<Tokens> {
+    let krate = quote!(::mcrs_minecraft_data_value);
+    let held = held_type(&input, None);
+    let mut stated = input.clone();
+    let name = format!("(stated) {}", input.ident);
+    replace(
+        &mut stated.attrs,
+        &["rename"],
+        [parse_quote!(rename = #name)],
+    )?;
+    let copy = held_copy(&stated, &[], None)?;
+    if !matches!(&input.data, Data::Struct(data) if matches!(data.fields, Fields::Named(_)))
+        || !copy.flattened.is_empty()
+    {
+        return Err(Error::new_spanned(
+            &input.ident,
+            "`refuse_null` expects a struct with named fields and no `flatten`",
+        ));
+    }
+    let body = Body::Streamed(quote!(#held::deserialize(#krate::HeldStruct(deserializer))));
+    finish(input, &copy, &body)
 }
 
 fn is_named(path: &Path, name: &str) -> bool {

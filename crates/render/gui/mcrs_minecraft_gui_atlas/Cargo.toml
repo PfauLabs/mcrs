@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_client_jar.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }

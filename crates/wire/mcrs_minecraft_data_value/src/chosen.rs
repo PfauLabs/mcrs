@@ -1,146 +1,79 @@
-use std::borrow::Cow;
-
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, unknown_entry};
-use serde::de::value::U64Deserializer;
+use serde::Deserialize;
 use serde::de::{DeserializeSeed, EnumAccess, Error as _, Unexpected, VariantAccess, Visitor};
-use serde::{Deserialize, Deserializer, forward_to_deserialize_any};
+use serde::{Deserializer, de};
 
 use crate::data_kind::DataKind;
-use crate::data_value::DataValue;
 use crate::data_value_ref::DataValueRef;
-use crate::node::Node;
 use crate::read_error::ReadError;
 use crate::reader::{Key, Reader};
 
-enum Variant {
-    Name(Cow<'static, str>),
-    Index(u64),
-}
-
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Body {
-    Fields(Node),
-    Value(Node),
+    Fields,
+    Value,
 }
 
-pub(crate) struct Chosen {
-    variant: Variant,
+pub(crate) struct Chosen<'a> {
+    name: &'a str,
+    value: DataValueRef<'a>,
     body: Body,
 }
 
-impl Chosen {
-    pub(crate) fn entry(name: String, value: Node) -> Self {
+impl<'a> Chosen<'a> {
+    pub(crate) fn entry(name: &'a str, value: DataValueRef<'a>) -> Self {
         Self {
-            variant: Variant::Name(Cow::Owned(name)),
-            body: Body::Value(value),
+            name,
+            value,
+            body: Body::Value,
         }
     }
 
-    fn into_reader(self) -> Reader {
-        match self.body {
-            Body::Fields(node) | Body::Value(node) => Reader(node),
+    pub(crate) fn fields(name: &'a str, value: DataValueRef<'a>) -> Self {
+        Self {
+            name,
+            value,
+            body: Body::Fields,
         }
     }
 }
 
-fn take_name(value: &mut Node, key: &'static str) -> Result<String, ReadError> {
-    if DataValueRef::new(value).kind() != DataKind::Map {
+pub(crate) fn tag_name<'a>(
+    value: DataValueRef<'a>,
+    key: &'static str,
+) -> Result<&'a str, ReadError> {
+    if value.kind() != DataKind::Map {
         return Err(ReadError::custom(format_args!(
             "expected a map with the key `{key}`"
         )));
     }
     let name = value
-        .take(key)
-        .filter(|name| !name.is_null())
-        .ok_or_else(|| ReadError::missing_field(key))?;
-    String::deserialize(Reader(name)).map_err(|error| error.at_key(key.to_owned()))
-}
-
-pub fn by_tag<'de>(
-    value: DataValue,
-    tag: &'static str,
-) -> Result<impl Deserializer<'de, Error = ReadError>, ReadError> {
-    let DataValue(mut fields) = value;
-    let name = take_name(&mut fields, tag)?;
-    Ok(Chosen {
-        variant: Variant::Name(Cow::Owned(name)),
-        body: Body::Fields(fields),
-    })
-}
-
-#[must_use]
-pub fn by_index<'de>(value: DataValueRef<'_>, index: u64) -> impl Deserializer<'de> {
-    Chosen {
-        variant: Variant::Index(index),
-        body: Body::Value(value.to_node()),
+        .get(key)
+        .ok_or_else(|| <ReadError as de::Error>::missing_field(key))?;
+    match name.as_str() {
+        Some(name) => Ok(name),
+        None => Err(match String::deserialize(Reader(name)) {
+            Ok(name) => ReadError::custom(format_args!("`{name}` is not a text")),
+            Err(error) => error.at_key(key),
+        }),
     }
 }
 
-pub fn by_registry<'de>(
-    value: DataValue,
-    key: &'static str,
-    registry: ResourceLocation<'static>,
-    variant: fn(&str) -> Option<&'static str>,
-    is_known: fn(&str) -> bool,
-) -> Result<impl Deserializer<'de, Error = ReadError>, ReadError> {
-    let DataValue(mut fields) = value;
-    let name = take_name(&mut fields, key)?;
-    let location = ResourceLocationBuf::read(&name).map_err(ReadError::custom)?;
-    if let Some(variant) = variant(location.as_str()) {
-        return Ok(Chosen {
-            variant: Variant::Name(Cow::Borrowed(variant)),
-            body: Body::Fields(fields),
-        });
-    }
-    Err(if is_known(location.as_str()) {
-        ReadError::custom(format_args!("{location} is not supported by {registry}"))
-    } else {
-        ReadError::custom(unknown_entry(registry, &location))
-    })
-}
-
-impl<'de> Deserializer<'de> for Chosen {
-    type Error = ReadError;
-
-    fn deserialize_any<V: Visitor<'de>>(self, _visitor: V) -> Result<V::Value, ReadError> {
-        Err(ReadError::custom("a chosen variant is read as an enum"))
-    }
-
-    fn deserialize_enum<V: Visitor<'de>>(
-        self,
-        _name: &'static str,
-        _variants: &'static [&'static str],
-        visitor: V,
-    ) -> Result<V::Value, ReadError> {
-        visitor.visit_enum(self)
-    }
-
-    forward_to_deserialize_any! {
-        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
-        option unit unit_struct newtype_struct seq tuple tuple_struct map struct identifier
-        ignored_any
-    }
-}
-
-impl<'de> EnumAccess<'de> for Chosen {
+impl<'de> EnumAccess<'de> for Chosen<'_> {
     type Error = ReadError;
     type Variant = Self;
 
     fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> Result<(V::Value, Self), ReadError> {
-        let variant = match &self.variant {
-            Variant::Name(name) => seed.deserialize(Key(name))?,
-            Variant::Index(index) => seed.deserialize(U64Deserializer::<ReadError>::new(*index))?,
-        };
-        Ok((variant, self))
+        Ok((seed.deserialize(Key(self.name))?, self))
     }
 }
 
-impl<'de> VariantAccess<'de> for Chosen {
+impl<'de> VariantAccess<'de> for Chosen<'_> {
     type Error = ReadError;
 
     fn unit_variant(self) -> Result<(), ReadError> {
         match self.body {
-            Body::Fields(_) => Ok(()),
-            Body::Value(_) => Err(ReadError::invalid_type(
+            Body::Fields => Ok(()),
+            Body::Value => Err(ReadError::invalid_type(
                 Unexpected::NewtypeVariant,
                 &"unit variant",
             )),
@@ -148,11 +81,11 @@ impl<'de> VariantAccess<'de> for Chosen {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, ReadError> {
-        seed.deserialize(self.into_reader())
+        seed.deserialize(Reader(self.value))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, ReadError> {
-        self.into_reader().deserialize_tuple(len, visitor)
+        Reader(self.value).deserialize_tuple(len, visitor)
     }
 
     fn struct_variant<V: Visitor<'de>>(
@@ -160,6 +93,6 @@ impl<'de> VariantAccess<'de> for Chosen {
         fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, ReadError> {
-        self.into_reader().deserialize_struct("", fields, visitor)
+        Reader(self.value).deserialize_struct("", fields, visitor)
     }
 }

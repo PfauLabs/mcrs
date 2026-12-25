@@ -3,8 +3,9 @@ use quote::quote;
 use syn::{Data, DeriveInput, Error, Ident, LitStr, Path, Result, WherePredicate, parse_quote};
 
 use crate::args::RegistryArgs;
-use crate::held_copy::{held_copy, held_type};
+use crate::held_copy::held_copy;
 use crate::implementation::{Body, deserialize};
+use crate::serde_attrs::tag_of;
 
 enum Target {
     Entry(Ident),
@@ -71,18 +72,19 @@ fn read(args: &RegistryArgs, input: &DeriveInput, variants: &[(Ident, Target)]) 
     } = args;
     let krate = quote!(::mcrs_minecraft_data_value);
     let copy = held_copy(input, &[], None)?;
-    let held = held_type(input, mode.as_ref());
+    let tag = tag_of(key);
     let lookups = lookups(args, variants);
     let body = quote! {
         #lookups
-        let chosen = #krate::by_registry(
-            value,
-            #key,
-            <#registry as #krate::__resource::Registered>::REGISTRY.location(),
-            variant,
-            is_known,
-        )?;
-        #held::deserialize(chosen)
+        #krate::of_registry(
+            held,
+            #tag,
+            #krate::Lookup {
+                registry: <#registry as #krate::__resource::Registered>::REGISTRY.location(),
+                variant,
+                is_known,
+            },
+        )
     };
     deserialize(input, &copy, mode.as_ref(), &Body::Held(body))
 }

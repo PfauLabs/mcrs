@@ -545,7 +545,7 @@ crate has `mcrs_minecraft_engine_registries`, and the receive crate has
 line of `wide-directory`.
 
 The serde support of a registry value is the attribute `#[data_value(registry = R)]` of
-`mcrs_minecraft_data_value` (RFD 75).
+`mcrs_minecraft_data_value` (RFD 78).
 
 ### Items that become public
 

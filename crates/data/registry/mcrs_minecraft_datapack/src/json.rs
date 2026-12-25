@@ -2,9 +2,8 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_data_value::DataValue;
 use serde::Deserialize;
-use serde::de::{DeserializeOwned, value};
+use serde::de::DeserializeOwned;
 use serde_json::error::Category;
-use serde_path_to_error::Track;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsonError {
@@ -65,7 +64,12 @@ pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
             message: format!("the value nests deeper than {MAX_DEPTH} levels"),
         });
     }
-    decode(hold(&text)?)
+    let value = hold(&text)?;
+    T::deserialize(value.as_ref().into_deserializer()).map_err(|error| JsonError {
+        malformed: false,
+        field: error.path(),
+        message: error.message().to_owned(),
+    })
 }
 
 fn hold(text: &str) -> Result<DataValue, JsonError> {
@@ -78,27 +82,6 @@ fn hold(text: &str) -> Result<DataValue, JsonError> {
             field: None,
             message: error.to_string(),
         })
-}
-
-fn decode<T: DeserializeOwned>(value: DataValue) -> Result<T, JsonError> {
-    let mut track = Track::new();
-    T::deserialize(serde_path_to_error::Deserializer::new(
-        value.into_deserializer::<value::Error>(),
-        &mut track,
-    ))
-    .map_err(|error| {
-        let path = track.path();
-        let field = path.to_string();
-        let message = error.to_string();
-        let below_field = message
-            .strip_prefix(&field)
-            .and_then(|rest| rest.strip_prefix(": "));
-        JsonError {
-            malformed: false,
-            message: below_field.unwrap_or(&message).to_owned(),
-            field: path.iter().next().is_some().then_some(field),
-        }
-    })
 }
 
 #[cfg(test)]

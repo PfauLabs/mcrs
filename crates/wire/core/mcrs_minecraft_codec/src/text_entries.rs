@@ -1,8 +1,10 @@
+use mcrs_minecraft_data_value::data_value;
 use std::collections::BTreeMap;
 
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Entry {
@@ -10,6 +12,7 @@ enum Entry {
     Other(IgnoredAny),
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Entries {

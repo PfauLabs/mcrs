@@ -3,7 +3,7 @@ use quote::quote;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Result, Token, Type, WherePredicate, parse_quote};
 
-use crate::held_copy::HeldCopy;
+use crate::held_copy::{HeldCopy, held_type};
 use crate::serde_attrs::{metas, nested, text};
 
 pub(crate) enum Body {
@@ -23,7 +23,7 @@ pub(crate) fn deserialize(
         flattened,
     } = copy;
     let name = &input.ident;
-    let (impl_generics, ty_generics, _) = input.generics.split_for_impl();
+    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let mut generics = input.generics.clone();
     let arguments = if let Some(mode) = mode {
         generics.params.clear();
@@ -36,20 +36,46 @@ pub(crate) fn deserialize(
     };
     generics.params.insert(0, parse_quote!('de));
     let (de_generics, _, de_where) = generics.split_for_impl();
-    let body = match body {
-        Body::Streamed(body) => body.clone(),
-        Body::Held(body) => quote! {
-            fn read #de_generics(
-                value: ::mcrs_minecraft_data_value::DataValue,
-            ) -> ::core::result::Result<#name #arguments, ::mcrs_minecraft_data_value::ReadError>
-            #de_where
-            {
-                #body
-            }
-            let value =
-                <::mcrs_minecraft_data_value::DataValue as ::serde::Deserialize>::deserialize(deserializer)?;
-            read(value).map_err(<__D::Error as ::serde::de::Error>::custom)
-        },
+    let krate = quote!(::mcrs_minecraft_data_value);
+    let (body, read_held) = match body {
+        Body::Streamed(body) => (body.clone(), None),
+        Body::Held(body) => {
+            let held = held_type(input, mode);
+            let (chosen, chosen_arguments) = if mode.is_some() {
+                (quote!(struct Chosen(#name #arguments);), None)
+            } else {
+                (
+                    quote!(struct Chosen #impl_generics (#name #ty_generics) #where_clause;),
+                    Some(&ty_generics),
+                )
+            };
+            let read_held = quote! {
+                #chosen
+                #[automatically_derived]
+                impl #de_generics ::serde::Deserialize<'de> for Chosen #chosen_arguments #de_where {
+                    fn deserialize<__D: ::serde::Deserializer<'de>>(
+                        deserializer: __D,
+                    ) -> ::core::result::Result<Self, __D::Error> {
+                        #held::deserialize(deserializer).map(Self)
+                    }
+                }
+                #[automatically_derived]
+                impl #de_generics #krate::ReadHeld<'de> for #name #arguments #de_where {
+                    fn read_held<__A: ::serde::de::SeqAccess<'de>>(
+                        held: #krate::Held<__A>,
+                    ) -> ::core::result::Result<Self, __A::Error> {
+                        #body.map(|Chosen(value)| value)
+                    }
+
+                    fn read_root(
+                        root: #krate::DataValueRef<'_>,
+                    ) -> ::core::result::Result<Self, #krate::ReadError> {
+                        <Self as ::serde::Deserialize<'de>>::deserialize(root.into_deserializer())
+                    }
+                }
+            };
+            (quote!(#krate::read_held(deserializer)), Some(read_held))
+        }
     };
     let declares_fields = matches!(input.data, Data::Struct(_)).then(|| {
         let mut generics = input.generics.clone();
@@ -68,6 +94,7 @@ pub(crate) fn deserialize(
             #definition
             #check
             #declares_fields
+            #read_held
             #[automatically_derived]
             impl #de_generics ::serde::Deserialize<'de> for #name #arguments #de_where {
                 fn deserialize<__D: ::serde::Deserializer<'de>>(

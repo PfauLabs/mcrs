@@ -1,8 +1,8 @@
 use std::cmp::Ordering;
 
 use mcrs_minecraft_codec::int_value;
-use mcrs_minecraft_data_value::{DataKind, DataValue};
-use serde::de::Error as _;
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
+use serde::de::{Error as _, SeqAccess};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -86,30 +86,43 @@ fn optional_bound<'de, T: Bound, D: Deserializer<'de>>(d: D) -> Result<Option<T>
     T::read(d).map(Some)
 }
 
+struct Exact<T>(T);
+
+impl<'de, T: Bound> Deserialize<'de> for Exact<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        T::read(d).map(Exact)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(bound = "T: Bound")]
+struct Range<T> {
+    #[serde(default, deserialize_with = "optional_bound")]
+    min: Option<T>,
+    #[serde(default, deserialize_with = "optional_bound")]
+    max: Option<T>,
+}
+
 impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(bound = "T: Bound")]
-        struct Range<T> {
-            #[serde(default, deserialize_with = "optional_bound")]
-            min: Option<T>,
-            #[serde(default, deserialize_with = "optional_bound")]
-            max: Option<T>,
-        }
+        read_held(d)
+    }
+}
 
-        let value = DataValue::deserialize(d)?;
-        if value.as_ref().kind() != DataKind::Map {
-            let exact = T::read(value.into_deserializer())?;
+impl<'de, T: Bound> ReadHeld<'de> for MinMaxBounds<T> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() != DataKind::Map {
+            let Exact(exact) = held.read()?;
             return Ok(MinMaxBounds {
                 min: Some(exact),
                 max: Some(exact),
             });
         }
-        let Range::<T> { min, max } = value.read()?;
+        let Range::<T> { min, max } = held.read()?;
         if let (Some(lo), Some(hi)) = (min, max)
             && lo.compare(hi) == Ordering::Greater
         {
-            return Err(D::Error::custom(format_args!(
+            return Err(A::Error::custom(format_args!(
                 "Swapped bounds in range: Optional[{}] is higher than Optional[{}]",
                 lo.java_string(),
                 hi.java_string()

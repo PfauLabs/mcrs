@@ -3,6 +3,7 @@ use std::fmt;
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
 
+use crate::data_value_ref::DataValueRef;
 use crate::fields::HELD;
 use crate::node::{Format, Node};
 use crate::reader::Reader;
@@ -61,8 +62,16 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Hold<V> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<V::Value, A::Error> {
-        Reader(Node::hold_map(map, self.format)?)
+        let node = Node::hold_map(map, self.format)?;
+        Reader(DataValueRef::new(&node))
             .deserialize_struct(self.name, self.fields, self.visitor)
             .map_err(A::Error::custom)
     }
 }
+
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` can take fields that it does not declare",
+    note = "only a struct with `#[data_value]`, whose flattened fields are such structs too, declares each field that it takes",
+    note = "each flattened field beside `deny_unknown_fields`, and each one before another flattened field, must be such a struct"
+)]
+pub trait DeclaresFields {}

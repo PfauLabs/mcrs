@@ -1,54 +1,67 @@
-use std::slice;
-
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use serde::Deserialize;
+use mcrs_minecraft_nbt_serde::NumberTag;
 use serde::de;
+use serde::{Deserialize, Deserializer};
 
 use crate::data_kind::DataKind;
 use crate::json::Json;
-use crate::node::Node;
+use crate::node::{Format, Node};
+use crate::read_error::ReadError;
 use crate::reader::Reader;
+use crate::source::{Element, EntryIter, Hidden, Items, Source};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Element {
-    Byte(i8),
-    Int(i32),
-    Long(i64),
+pub struct DataValueRef<'a> {
+    pub(crate) source: Source<'a>,
+    pub(crate) hidden: Option<&'a Hidden<'a>>,
 }
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Source<'a> {
-    Json(&'a Json),
-    Nbt(&'a NbtTag),
-    ArrayElement(Element),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DataValueRef<'a>(Source<'a>);
 
 impl<'a> DataValueRef<'a> {
     pub(crate) fn new(node: &'a Node) -> Self {
-        Self(match node {
-            Node::Json(json) => Source::Json(json),
-            Node::Nbt(tag) => Source::Nbt(tag),
-        })
+        Self::of(Source::of(node))
     }
 
-    pub(crate) fn to_node(self) -> Node {
-        match self.0 {
-            Source::Json(json) => Node::Json(json.clone()),
-            Source::Nbt(tag) => Node::Nbt(tag.clone()),
-            Source::ArrayElement(element) => Node::Nbt(match element {
-                Element::Byte(value) => NbtTag::Byte(value),
-                Element::Int(value) => NbtTag::Int(value),
-                Element::Long(value) => NbtTag::Long(value),
+    pub(crate) fn of(source: Source<'a>) -> Self {
+        Self {
+            source,
+            hidden: None,
+        }
+    }
+
+    pub(crate) fn format(self) -> Format {
+        match self.source {
+            Source::Json(_) => Format::Json,
+            Source::Nbt(_) | Source::ArrayElement(_) => Format::Nbt,
+            Source::Rest(_, format) => format,
+        }
+    }
+
+    pub(crate) fn number(self) -> Option<NumberTag> {
+        match self.source {
+            Source::Json(_) | Source::Rest(..) => None,
+            Source::Nbt(tag) => NumberTag::of(tag),
+            Source::ArrayElement(element) => Some(match element {
+                Element::Byte(value) => NumberTag::Byte(value),
+                Element::Int(value) => NumberTag::Int(value),
+                Element::Long(value) => NumberTag::Long(value),
             }),
+        }
+    }
+
+    pub(crate) fn entry_iter(self) -> Option<EntryIter<'a>> {
+        match self.source {
+            Source::Json(Json::Map(entries)) => Some(EntryIter::Json(entries.iter(), self.hidden)),
+            Source::Nbt(NbtTag::Compound(compound)) => {
+                Some(EntryIter::Nbt(compound.child_tags.iter(), self.hidden))
+            }
+            Source::Rest(entries, _) => Some(EntryIter::Rest(entries.iter(), self.hidden)),
+            _ => None,
         }
     }
 
     #[must_use]
     pub fn kind(self) -> DataKind {
-        match self.0 {
+        match self.source {
             Source::Json(json) => match json {
                 Json::Null => DataKind::Null,
                 Json::Bool(_) => DataKind::Bool,
@@ -73,11 +86,19 @@ impl<'a> DataValueRef<'a> {
                 NbtTag::Compound(_) => DataKind::Map,
             },
             Source::ArrayElement(_) => DataKind::Number,
+            Source::Rest(..) => DataKind::Map,
         }
     }
 
     pub fn read<'de, T: Deserialize<'de>, E: de::Error>(self) -> Result<T, E> {
-        T::deserialize(Reader(self.to_node())).map_err(E::custom)
+        T::deserialize(Reader(self)).map_err(E::custom)
+    }
+
+    #[must_use]
+    pub fn into_deserializer<'de>(
+        self,
+    ) -> impl Deserializer<'de, Error = ReadError> + use<'a, 'de> {
+        Reader(self)
     }
 
     #[must_use]
@@ -90,19 +111,19 @@ impl<'a> DataValueRef<'a> {
 
     #[must_use]
     pub fn entries(self) -> Option<impl Iterator<Item = (&'a str, Self)>> {
-        let (json, nbt): (&[_], &[_]) = match self.0 {
-            Source::Json(Json::Map(entries)) => (entries, &[]),
-            Source::Nbt(NbtTag::Compound(compound)) => (&[], &compound.child_tags),
-            _ => return None,
-        };
-        let json = (json.iter()).map(|(key, value)| (key.as_str(), Self(Source::Json(value))));
-        let nbt = (nbt.iter()).map(|(key, tag)| (key.as_str(), Self(Source::Nbt(tag))));
-        Some(json.chain(nbt))
+        Some(
+            self.entry_iter()?
+                .map(|(key, value)| (key, Self::of(value))),
+        )
     }
 
     #[must_use]
     pub fn items(self) -> Option<impl ExactSizeIterator<Item = Self>> {
-        Some(match self.0 {
+        Some(self.item_iter()?.map(Self::of))
+    }
+
+    pub(crate) fn item_iter(self) -> Option<Items<'a>> {
+        Some(match self.source {
             Source::Json(Json::List(items)) => Items::Json(items.iter()),
             Source::Nbt(NbtTag::List(items)) => Items::Nbt(items.iter()),
             Source::Nbt(NbtTag::ByteArray(bytes)) => Items::Bytes(bytes.iter()),
@@ -114,7 +135,7 @@ impl<'a> DataValueRef<'a> {
 
     #[must_use]
     pub fn as_str(self) -> Option<&'a str> {
-        match self.0 {
+        match self.source {
             Source::Json(Json::String(text)) | Source::Nbt(NbtTag::String(text)) => Some(text),
             _ => None,
         }
@@ -122,13 +143,13 @@ impl<'a> DataValueRef<'a> {
 
     #[must_use]
     pub fn integer(self) -> Option<i64> {
-        match self.0 {
+        match self.source {
             Source::Json(json) => json.integer(),
             Source::Nbt(&NbtTag::Byte(value)) => Some(value.into()),
             Source::Nbt(&NbtTag::Short(value)) => Some(value.into()),
             Source::Nbt(&NbtTag::Int(value)) => Some(value.into()),
             Source::Nbt(&NbtTag::Long(value)) => Some(value),
-            Source::Nbt(_) => None,
+            Source::Nbt(_) | Source::Rest(..) => None,
             Source::ArrayElement(Element::Byte(value)) => Some(value.into()),
             Source::ArrayElement(Element::Int(value)) => Some(value.into()),
             Source::ArrayElement(Element::Long(value)) => Some(value),
@@ -137,7 +158,7 @@ impl<'a> DataValueRef<'a> {
 
     #[must_use]
     pub fn float(self) -> Option<f64> {
-        match self.0 {
+        match self.source {
             Source::Json(json) => json.float(),
             Source::Nbt(&NbtTag::Float(value)) => Some(value.into()),
             Source::Nbt(&NbtTag::Double(value)) => Some(value),
@@ -147,44 +168,15 @@ impl<'a> DataValueRef<'a> {
 
     #[must_use]
     pub fn as_nbt(self) -> Option<&'a NbtTag> {
-        match self.0 {
+        match self.source {
             Source::Nbt(tag) => Some(tag),
-            Source::Json(_) | Source::ArrayElement(_) => None,
+            Source::Json(_) | Source::ArrayElement(_) | Source::Rest(..) => None,
         }
     }
 }
 
-enum Items<'a> {
-    Json(slice::Iter<'a, Json>),
-    Nbt(slice::Iter<'a, NbtTag>),
-    Bytes(slice::Iter<'a, u8>),
-    Ints(slice::Iter<'a, i32>),
-    Longs(slice::Iter<'a, i64>),
-}
-
-impl<'a> Iterator for Items<'a> {
-    type Item = DataValueRef<'a>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let element = match self {
-            Self::Json(items) => Source::Json(items.next()?),
-            Self::Nbt(items) => Source::Nbt(items.next()?),
-            Self::Bytes(bytes) => Source::ArrayElement(Element::Byte(bytes.next()?.cast_signed())),
-            Self::Ints(values) => Source::ArrayElement(Element::Int(*values.next()?)),
-            Self::Longs(values) => Source::ArrayElement(Element::Long(*values.next()?)),
-        };
-        Some(DataValueRef(element))
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        match self {
-            Self::Json(items) => items.size_hint(),
-            Self::Nbt(items) => items.size_hint(),
-            Self::Bytes(bytes) => bytes.size_hint(),
-            Self::Ints(values) => values.size_hint(),
-            Self::Longs(values) => values.size_hint(),
-        }
+impl<'a> From<&'a NbtTag> for DataValueRef<'a> {
+    fn from(tag: &'a NbtTag) -> Self {
+        Self::of(Source::Nbt(tag))
     }
 }
-
-impl ExactSizeIterator for Items<'_> {}

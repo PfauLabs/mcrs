@@ -2,10 +2,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::de;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::data_value_deserializer::DataValueDeserializer;
 use crate::data_value_ref::DataValueRef;
-use crate::node::Node;
-use crate::reader::Reader;
+use crate::node::{Format, Node};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DataValue(pub(crate) Node);
@@ -21,18 +19,14 @@ impl DataValue {
     }
 
     pub fn read<'de, T: Deserialize<'de>, E: de::Error>(self) -> Result<T, E> {
-        T::deserialize(Reader(self.0)).map_err(E::custom)
-    }
-
-    #[must_use]
-    pub fn into_deserializer<'de, E: de::Error>(self) -> impl Deserializer<'de, Error = E> {
-        DataValueDeserializer::new(Reader(self.0))
+        self.as_ref().read()
     }
 }
 
 impl<'de> Deserialize<'de> for DataValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Node::hold(deserializer).map(Self)
+        let format = Format::of(&deserializer);
+        Node::hold(deserializer, format).map(Self)
     }
 }
 

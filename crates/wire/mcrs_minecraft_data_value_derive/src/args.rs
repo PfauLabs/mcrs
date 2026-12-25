@@ -13,6 +13,7 @@ pub(crate) struct RegistryArgs {
 
 pub(crate) enum Args {
     Serde { text: Option<Ident> },
+    RefuseNull,
     Registry(Box<RegistryArgs>),
 }
 
@@ -25,6 +26,7 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
     let mut key_last = false;
     let mut mode = None;
     let mut text = None;
+    let mut refuse_null = false;
     let mut count = 0_usize;
     let parser = syn::meta::parser(|meta| {
         count += 1;
@@ -43,11 +45,13 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
             key_last = true;
         } else if meta.path.is_ident("mode") {
             mode = Some(meta.value()?.parse()?);
+        } else if meta.path.is_ident("refuse_null") {
+            refuse_null = true;
         } else if meta.path.is_ident("text") {
             text = Some(meta.value()?.parse()?);
         } else {
             return Err(meta.error(
-                "expected `registry`, `key`, `unsupported`, `only`, `key_last`, `mode` or `text`",
+                "expected `registry`, `key`, `unsupported`, `only`, `key_last`, `mode`, `refuse_null` or `text`",
             ));
         }
         Ok(())
@@ -55,6 +59,7 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
     syn::parse::Parser::parse(parser, tokens)?;
     match (registry, text) {
         (None, None) if serde_only => Ok(Args::Serde { text: None }),
+        (None, None) if refuse_null && count == 1 => Ok(Args::RefuseNull),
         (None, Some(text)) if count == 1 => Ok(Args::Serde { text: Some(text) }),
         (Some(registry), None) => Ok(Args::Registry(Box::new(RegistryArgs {
             registry,
