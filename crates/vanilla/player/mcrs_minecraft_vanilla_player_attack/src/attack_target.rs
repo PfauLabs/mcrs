@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{Body, body_dimensions};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::{ClientLevel, PlayerBody, TeleportSync};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -116,13 +116,19 @@ impl BodyTargetItem<'_, '_> {
 pub(crate) struct Targets<'w, 's> {
     players: Query<'w, 's, PlayerTarget, With<Owner>>,
     bodies: Query<'w, 's, BodyTarget>,
+    teleports: Query<'w, 's, &'static TeleportSync>,
     ids: Option<Res<'w, NetworkIds>>,
     grid: Option<Res<'w, BodyGrid>>,
 }
 
 impl Targets<'_, '_> {
-    pub(crate) fn with_id(&self, id: i32) -> Option<Target> {
-        self.of_entity(self.ids.as_deref()?.get(id)?)
+    pub(crate) fn named_by(&self, sender: Entity, id: i32) -> Option<Target> {
+        let target = self.of_entity(self.ids.as_deref()?.get(id)?)?;
+        let level = self
+            .teleports
+            .get(sender)
+            .map_or(ClientLevel::Current, TeleportSync::client_level);
+        (target.kind == EntityType::Player || level == ClientLevel::Current).then_some(target)
     }
 
     fn of_entity(&self, entity: Entity) -> Option<Target> {

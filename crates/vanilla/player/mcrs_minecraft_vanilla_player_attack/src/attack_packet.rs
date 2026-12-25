@@ -206,7 +206,7 @@ pub(crate) fn on_attack(
         return;
     };
     let attacker = received.entity;
-    let Some(target) = targets.with_id(packet.entity_id.0) else {
+    let Some(target) = targets.named_by(attacker, packet.entity_id.0) else {
         return;
     };
     let Ok((

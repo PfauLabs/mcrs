@@ -7,7 +7,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_damage::{DamageSet, HitRecord, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
@@ -86,6 +86,13 @@ impl Arena {
     }
 
     fn start_with(add_plugins: fn(&mut App)) -> Self {
+        Self::start_in(
+            &[("minecraft:overworld", "minecraft:overworld")],
+            add_plugins,
+        )
+    }
+
+    fn start_in(dimensions: &[(&str, &str)], add_plugins: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         app.add_plugins(BirthClockPlugin);
         app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -98,7 +105,7 @@ impl Arena {
         add_plugins(&mut app);
         app.add_dimension_plugin(cancel_plugin);
         app.add_dimension_plugin(capture_plugin);
-        let mut server = PlayServer::start(app, &[(ALICE, 2)], 0);
+        let mut server = PlayServer::start_in(app, dimensions, &[(ALICE, 2)], 0);
         load_stone_column(&mut server);
         let (alice, _) = server.join(ALICE, "Alice");
         let (bob, _) = server.join(BOB, "Bob");
@@ -169,6 +176,20 @@ impl Arena {
             }
             Target::UnknownId => (self.summon_pig(near, Summoned::NoAi).0, i32::MAX),
         }
+    }
+
+    fn move_alice(&mut self, from: Entity, to: Entity, key: &str) {
+        let player = self.server.player_in(from, self.alice).unwrap();
+        let world = self.server.world_in(from);
+        let transform = *world.get::<Transform>(player).unwrap();
+        world.write_message(ChangeDimensionRequest {
+            player,
+            to: key.parse().unwrap(),
+            transform,
+            cause: DimensionChangeCause::Travel,
+        });
+        let _ = self.server.ticks_all(3);
+        self.alice_player = self.server.player_in(to, self.alice).unwrap();
     }
 
     fn health(&mut self, entity: Entity) -> f32 {
@@ -582,6 +603,44 @@ fn the_server_accepts_or_refuses_an_attack() {
             }
         }
     }
+}
+
+#[test]
+fn trk_id_004_an_attack_before_the_accept_of_a_dimension_change_hits_no_mob() {
+    let mut arena = Arena::start_in(
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        |_| {},
+    );
+    let overworld = arena.server.dim;
+    let end = host_app::label_of(&arena.server.app, "minecraft:the_end");
+    let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
+    arena.move_alice(overworld, end, "minecraft:the_end");
+    arena.move_alice(end, overworld, "minecraft:overworld");
+    arena
+        .server
+        .set_game_mode(arena.alice_player, GameMode::Survival);
+    arena.server.load(arena.alice);
+    let _ = arena.server.ticks_all(10);
+    let before = arena.health(pig);
+    let _ = arena.alice_disconnected();
+
+    let early = arena.attack(pig, id);
+
+    assert!(early.after_hit.is_none(), "the id is of the old dimension");
+    assert!(!arena.alice_disconnected());
+
+    confirm_teleport_and_move(&mut arena, DVec3::ZERO);
+    let _ = arena.attack(pig, id);
+
+    assert_eq!(
+        before - arena.health(pig),
+        1.0,
+        "the id is of this dimension"
+    );
+    assert!(!arena.alice_disconnected());
 }
 
 fn the_attack_packet_that_arrives_first_hits_first() {

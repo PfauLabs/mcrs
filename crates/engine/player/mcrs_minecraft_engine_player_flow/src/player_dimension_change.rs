@@ -18,7 +18,7 @@ use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
 use crate::player_order::{DepartureRequest, DepartureRequests};
-use mcrs_minecraft_engine_player_state::Arrival;
+use mcrs_minecraft_engine_player_state::{Arrival, TeleportSync};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
@@ -162,6 +162,9 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         ..
     } = departure;
     let arrived = place(world, session, arrival.transform, carried)?;
+    if let Some(mut teleport) = world.get_mut::<TeleportSync>(arrived) {
+        teleport.arrived();
+    }
     take_over_write(world, write);
     world.write_message(EnterLevel {
         player: arrived,

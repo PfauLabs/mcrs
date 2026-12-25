@@ -35,6 +35,6 @@ pub use respawn_packet::respawn_packet;
 pub use saved_transform::SavedTransform;
 pub use shift_key::{ShiftKey, ShiftKeyPlugin};
 pub use teleport::{
-    AcceptOutcome, Arrival, LevelLoad, MAX_XZ, MAX_XZ_BLOCKS, MAX_Y, TeleportSync, landing,
-    position_packet, teleport_to, within_world_bounds,
+    AcceptOutcome, Arrival, ClientLevel, LevelLoad, MAX_XZ, MAX_XZ_BLOCKS, MAX_Y, TeleportSync,
+    landing, position_packet, teleport_to, within_world_bounds,
 };
