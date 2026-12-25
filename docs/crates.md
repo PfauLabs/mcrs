@@ -433,6 +433,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### engine
 
 - `mcrs_engine_cell`: Worlds that tick in lockstep: owned input in, owned output out, each world placed inline or on a thread of its own
+- `mcrs_engine_crowd`: The part of a crowd that one viewer sees: a grid of subject positions, the set of the nearest subjects with hysteresis, and the update band of each
 - `mcrs_engine_link`: The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline, on a thread of its own or on a shared pool
 - `mcrs_engine_muxer`: Fans the changes of a world out to its viewers: tiles and tile streams for entities, version streams for chunks, and bytes encoded once and shared
 - `mcrs_engine_store`: The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link

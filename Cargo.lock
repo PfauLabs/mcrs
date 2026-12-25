@@ -4406,6 +4406,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_engine_crowd"
+version = "0.6.0"
+dependencies = [
+ "hashbrown 0.16.1",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_numeric",
+ "mcrs_minecraft_random",
+ "mcrs_test_alloc",
+]
+
+[[package]]
 name = "mcrs_engine_link"
 version = "0.6.0"
 dependencies = [
