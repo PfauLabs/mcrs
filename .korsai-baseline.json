@@ -538,23 +538,8 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_engine_muxer::muxer::Muxer::receive",
-      "fingerprint": "f2431cf9ad4c8326"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_engine_muxer::muxer::Muxer::unsubscribe",
       "fingerprint": "f3d5cac5748dd62a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_engine_muxer::view::View::contains",
-      "fingerprint": "96a8dec2fa5e948e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_engine_muxer::view::View::tiles",
-      "fingerprint": "88353812aeb19950"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -1233,11 +1218,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_bridge::bridge_queue::OutboundQueue::push_queued",
-      "fingerprint": "4d7a446207eb228f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_column_lifecycle::column_loading::ColumnLoading::has_pending_spawns",
       "fingerprint": "eca7a3e556eca3bd"
     },
@@ -1420,16 +1400,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_mob_ai::block_goal_world::BlockGoalWorld",
       "fingerprint": "83e0116fb118332f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_packet_events::received::Trigger::of",
-      "fingerprint": "49c13bea56877e12"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_packet_events::table_counts::TableCounts::record",
-      "fingerprint": "b5056de6133a4084"
     },
     {
       "rule": "pub-without-workspace-user",
