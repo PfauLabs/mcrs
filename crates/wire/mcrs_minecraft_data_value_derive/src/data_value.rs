@@ -119,7 +119,7 @@ fn refuse_null(input: DeriveInput) -> Result<Tokens> {
             "`refuse_null` expects a struct with named fields and no `flatten`",
         ));
     }
-    let body = Body::Streamed(quote!(#held::deserialize(#krate::HeldStruct(deserializer))));
+    let body = Body::NullRefused(quote!(#held::deserialize(#krate::HeldStruct(deserializer))));
     finish(input, &copy, &body)
 }
 

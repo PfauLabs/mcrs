@@ -85,7 +85,7 @@ impl<'de> Deserialize<'de> for HexRgb {
             return Ok(HexRgb::of(argb_from_floats(1.0, r, g, b)));
         }
         value
-            .read::<i128, D::Error>()
+            .read::<i64, D::Error>()
             .map(|packed| HexRgb::of(packed as i32))
     }
 }

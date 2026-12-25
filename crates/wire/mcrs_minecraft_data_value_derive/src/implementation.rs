@@ -8,6 +8,7 @@ use crate::serde_attrs::{metas, nested, text};
 
 pub(crate) enum Body {
     Streamed(Tokens),
+    NullRefused(Tokens),
     Held(Tokens),
 }
 
@@ -37,8 +38,9 @@ pub(crate) fn deserialize(
     generics.params.insert(0, parse_quote!('de));
     let (de_generics, _, de_where) = generics.split_for_impl();
     let krate = quote!(::mcrs_minecraft_data_value);
+    let null_refused = matches!(body, Body::NullRefused(_));
     let (body, read_held) = match body {
-        Body::Streamed(body) => (body.clone(), None),
+        Body::Streamed(body) | Body::NullRefused(body) => (body.clone(), None),
         Body::Held(body) => {
             let held = held_type(input, mode);
             let (chosen, chosen_arguments) = if mode.is_some() {
@@ -77,7 +79,8 @@ pub(crate) fn deserialize(
             (quote!(#krate::read_held(deserializer)), Some(read_held))
         }
     };
-    let declares_fields = matches!(input.data, Data::Struct(_)).then(|| {
+    let can_flatten = matches!(input.data, Data::Struct(_)) && !null_refused;
+    let declares_fields = can_flatten.then(|| {
         let mut generics = input.generics.clone();
         (generics.make_where_clause().predicates).extend(flattened.iter().map(
             |ty| -> WherePredicate {

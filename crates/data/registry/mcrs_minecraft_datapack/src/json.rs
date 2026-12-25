@@ -49,6 +49,15 @@ fn text(bytes: &[u8]) -> Cow<'_, str> {
 }
 
 pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
+    let value = hold_json(bytes)?;
+    T::deserialize(value.as_ref().into_deserializer()).map_err(|error| JsonError {
+        malformed: false,
+        field: error.path(),
+        message: error.message().to_owned(),
+    })
+}
+
+pub(crate) fn hold_json(bytes: &[u8]) -> Result<DataValue, JsonError> {
     let text = text(bytes);
     if text.trim_matches([' ', '\t', '\n', '\r']).is_empty() {
         return Err(JsonError {
@@ -64,16 +73,7 @@ pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
             message: format!("the value nests deeper than {MAX_DEPTH} levels"),
         });
     }
-    let value = hold(&text)?;
-    T::deserialize(value.as_ref().into_deserializer()).map_err(|error| JsonError {
-        malformed: false,
-        field: error.path(),
-        message: error.message().to_owned(),
-    })
-}
-
-fn hold(text: &str) -> Result<DataValue, JsonError> {
-    let mut json = serde_json::Deserializer::from_str(text);
+    let mut json = serde_json::Deserializer::from_str(&text);
     json.disable_recursion_limit();
     DataValue::deserialize(&mut json)
         .and_then(|value| json.end().map(|()| value))

@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_core.workspace = true

@@ -2,13 +2,13 @@ use std::fmt;
 
 use mcrs_minecraft_codec::ObjectOnly;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
+use mcrs_minecraft_data_value::{DataKind, data_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{self, IgnoredAny, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use crate::filter::FilterSection;
-use crate::json::read_json;
+use crate::json::hold_json;
 use crate::lenient::Lenient;
 use crate::{PackDiagnostic, PackType};
 
@@ -342,7 +342,7 @@ pub(crate) fn read(
     known_features: &[ResourceLocationBuf],
     diagnostics: &mut Vec<PackDiagnostic>,
 ) -> Result<Metadata, String> {
-    let value: DataValue = read_json(bytes).map_err(|e| e.message)?;
+    let value = hold_json(bytes).map_err(|e| e.message)?;
     let is_null = |section: &str| {
         (value.as_ref().entries().into_iter().flatten())
             .any(|(key, value)| key == section && value.kind() == DataKind::Null)

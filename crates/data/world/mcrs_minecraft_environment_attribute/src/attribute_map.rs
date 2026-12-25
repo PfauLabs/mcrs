@@ -129,12 +129,7 @@ pub fn fold_layers<'a>(
     let key = attribute.as_static_str();
     let mut value = default_value(attribute);
     for tag in layers.into_iter().filter_map(|layer| layer.get(key)) {
-        value = read_entry(
-            attribute,
-            DataValue::from(tag.clone()).as_ref(),
-            Form::Network,
-        )?
-        .apply(value);
+        value = read_entry(attribute, tag.into(), Form::Network)?.apply(value);
     }
     Ok(value.sanitized(attribute))
 }

@@ -701,8 +701,20 @@ fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
             ("type".to_owned(), kind.into()),
             (field.to_owned(), NbtTag::Byte(value)),
         ]));
-        let decoded: Result<ConditionFile, _> = from_tag(tag);
-        assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
+        let chance = NbtTag::Compound(NbtCompound::from_iter([
+            ("type".to_owned(), "minecraft:conditional".into()),
+            ("condition".to_owned(), tag.clone()),
+            ("on_true".to_owned(), NbtTag::Int(1)),
+            ("on_false".to_owned(), NbtTag::Int(0)),
+        ]));
+        let nested = NbtTag::Compound(NbtCompound::from_iter([
+            ("type".to_owned(), "minecraft:random_chance".into()),
+            ("chance".to_owned(), chance),
+        ]));
+        for tag in [tag, nested] {
+            let decoded: Result<ConditionFile, _> = from_tag(tag);
+            assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
+        }
     }
 }
 

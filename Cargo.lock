@@ -10973,7 +10973,6 @@ name = "mcrs_minecraft_protocol_translation_773"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
- "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_attribute",

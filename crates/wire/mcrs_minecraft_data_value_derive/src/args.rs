@@ -61,7 +61,7 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
         (None, None) if serde_only => Ok(Args::Serde { text: None }),
         (None, None) if refuse_null && count == 1 => Ok(Args::RefuseNull),
         (None, Some(text)) if count == 1 => Ok(Args::Serde { text: Some(text) }),
-        (Some(registry), None) => Ok(Args::Registry(Box::new(RegistryArgs {
+        (Some(registry), None) if !refuse_null => Ok(Args::Registry(Box::new(RegistryArgs {
             registry,
             key: key.unwrap_or_else(|| LitStr::new("type", Span::call_site())),
             unsupported,
