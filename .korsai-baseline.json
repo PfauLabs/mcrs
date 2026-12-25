@@ -1228,11 +1228,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_block::block_simulation::BlockDropRules",
-      "fingerprint": "43b1c24f2b750f9d"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_block::block_simulation::BlockSimulation",
       "fingerprint": "7e5f0b01a8b52ec0"
     },
@@ -5485,11 +5480,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_core::direction::DirectionSet::is_empty",
       "fingerprint": "1a4c074f93a15df2"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_core::versioned::Versioned::version",
-      "fingerprint": "75123daf7047ced0"
     },
     {
       "rule": "unwired-code",
