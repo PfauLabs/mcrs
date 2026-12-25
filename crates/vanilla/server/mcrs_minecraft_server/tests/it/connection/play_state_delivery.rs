@@ -8,7 +8,9 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::SessionBundle;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_dimension::{
+    DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest,
+};
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
@@ -46,6 +48,7 @@ fn spawn_subapp(app: &mut App) -> Entity {
         .resource_mut::<DimSpawnQueue>()
         .0
         .push(DimSpawnRequest {
+            mode: DimSpawnMode::BeforeNextTick,
             dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             dimension_type: crate::support::dimension_type(
                 mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,

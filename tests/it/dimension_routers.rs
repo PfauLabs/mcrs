@@ -2,6 +2,7 @@ use bevy_app::{App, PluginGroup};
 use bevy_ecs::query::With;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, drain_dim_spawn_queue};
@@ -35,7 +36,7 @@ fn playing(plugins: impl PluginGroup) -> App {
 }
 
 fn assert_plans_without_structures(app: &App) {
-    let plans = &app.world().resource::<DimensionPlans>().0;
+    let plans = &app.world().resource::<Baked<DimensionPlans>>().0;
     assert_eq!(plans.len(), 3);
     for (dimension, plan) in plans {
         let structures = &plan.decoration.structures;
@@ -95,7 +96,7 @@ fn a_server_without_the_structures_plugin_plans_none() {
 fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     let mut app = playing(MinecraftServerPlugins::embedded());
 
-    let plans = &app.world().resource::<DimensionPlans>().0;
+    let plans = &app.world().resource::<Baked<DimensionPlans>>().0;
     for dimension in [
         "minecraft:overworld",
         "minecraft:the_nether",

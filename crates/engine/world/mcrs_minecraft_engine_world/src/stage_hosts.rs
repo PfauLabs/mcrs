@@ -10,7 +10,7 @@ const MIN_STORE_THREADS: usize = 2;
 const MAX_STORE_THREADS: usize = 4;
 const CPUS_PER_STORE_THREAD: usize = 4;
 
-#[derive(Resource)]
+#[derive(Resource, Clone)]
 pub(crate) struct StagePools {
     cells: StagePool,
     lights: StagePool,

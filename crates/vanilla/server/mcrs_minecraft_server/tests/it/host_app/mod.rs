@@ -36,7 +36,7 @@ use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
+    DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
 };
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
@@ -158,6 +158,7 @@ pub fn enqueue_spawn(app: &mut App, id: &str, dimension_type: &str) {
         .resource_mut::<DimSpawnQueue>()
         .0
         .push(DimSpawnRequest {
+            mode: DimSpawnMode::BeforeNextTick,
             dimension: id
                 .parse()
                 .expect("a test dimension id is a valid identifier"),

@@ -49,7 +49,7 @@ A heap profile with 103 dimensions gives the parts of the 10 MiB:
 | Schedules, systems and storages of Bevy | about 4 | no |
 
 A dimension that closes gives its memory back. After 1000 dimensions closed, the server kept
-268 MiB in place of 86 MiB. The cause is not known.
+268 MiB in place of 86 MiB. Section "Results" gives the cause.
 
 ## Determination
 
@@ -109,11 +109,43 @@ The store stages can need a pool of their own.
 
 ## Step 4: the build
 
-The build of a dimension reads the host and writes a new `SubApp`. *Proposed:* the host copies
-what the build reads, and a task of the compute pool builds the `SubApp`. A system of the host
-polls the task, as `mcrs_minecraft_client_column_cache` does, and adds the finished dimension.
-Nothing waits in a tick. A player who enters stays in the old dimension until the new one is
-ready.
+A dimension opens in three phases.
+
+1. **Collect**, on the main thread. The host checks the request and copies what the build reads.
+   It takes the persisted codecs, the range of entity ids and the random source of the level in
+   the order of the requests. So the result does not depend on the build that ends first.
+2. **Build**, on `AsyncComputeTaskPool`. The task makes the `SubApp`, waits for its plugins and
+   finishes them. This pool already runs the generators, and no cell ticks on it. The wait gives
+   the thread back to the pool.
+3. **Land**, on the main thread. The host spawns the label, runs the host builders, writes
+   `DimOpened` and adds the cell and the store. No code of the host sees the dimension before
+   this phase.
+
+**Seed.** A builder does not read the host. It reads a `DimensionSeed`, which holds clones of
+resources of the host. A plugin names each such resource with `DimensionBuilders::seed` or
+`DimensionBuilders::share`. A builder that reads another resource returns `NotInSeed`, and the
+dimension does not open. A heavy value, such as the plans of the generators, is a `Baked<T>`, so
+the seed copies only its `Arc`. RFD 6, section "Baked tables", states the rule.
+
+**Changes during the build.** The host can change a shared value after the collect phase. The
+first tick of the dimension brings each value that changed since then.
+
+**Mode.** `DimSpawnMode` states if the host waits. The dimensions of the world list use
+`BeforeNextTick`: their builds run in parallel, and the host waits for all of them before the
+next tick. A dimension that opens on a running server uses `Background`, and no tick waits for
+it. The host collects and lands such dimensions for at most 2 ms between two ticks, which is
+4 % of a tick. It does at least one of each, so a slow host still makes progress. With
+`WorldPlacement::Inline` the host builds each dimension in place, in the order of the requests.
+
+**Edge cases.**
+
+- The host drops a request for a dimension that is open or that opens now, and logs a warning.
+- `DimDespawnRequest::Key` closes a dimension by its key. If the dimension opens now, the host
+  drops its build. Nothing lands, and the key can open again.
+- No dimension lands after the server asks for the last save. The host drops all builds.
+- After the last save of a dimension that closes, a task of the same pool stops its cell and drops
+  its world. The main thread waits for neither.
+- An error in a build goes to the log with the key of the dimension. The key can open again.
 
 Steps 1 and 2 come first, because they remove most of the work of the build.
 
@@ -142,12 +174,24 @@ its result here.
 
 Each step repeats the test of section "Problem" with 1000 dimensions more.
 
-| | Before | After step 1 | After step 2 |
-|---|---|---|---|
-| Heap and stacks | 9846 MiB | 7152 MiB | 4673 MiB |
-| CPU time to open all | 133 s | 27 s | 17 s |
-| Time to open all | 33.1 s | 16.7 s | 7.1 s |
-| Heap and stacks after all closed | 268 MiB | 215 MiB | 163 MiB |
+| | Before | After step 1 | After step 2 | After step 3 | After step 4 |
+|---|---|---|---|---|---|
+| Heap and stacks | 9846 MiB | 7152 MiB | 4673 MiB | 4217 MiB | 4152 MiB |
+| Threads | 4054 | 4054 | 4054 | 60 | 60 |
+| CPU time to open all | 133 s | 27 s | 17 s | 13 s | 13 s |
+| Time to open all | 33.1 s | 16.7 s | 7.1 s | 6.2 s | 7.3 s |
+| CPU while nothing happens | 0.9 cores | 0.9 cores | 0.9 cores | 0.02 cores | 0.01 cores |
+| Heap and stacks after all closed | 268 MiB | 215 MiB | 163 MiB | 165 MiB | 204 MiB |
+
+After step 4 the host asks for ten dimensions in each tick, and the longest time between two ticks
+is 50.1 ms. When all dimensions close at once, it is 51.1 ms. Before step 4 the close stopped the
+main thread for 734 ms.
+
+A lobby with 1000 players and the generation of a world keep their speed in each step.
+
+The memory that stays after all dimensions closed is no leak. A server opened and closed 300
+dimensions eight times. After each close it held 147 to 155 MiB, with no growth from the third close.
+The allocator keeps these pages and uses them again.
 
 ## Not in this RFD
 

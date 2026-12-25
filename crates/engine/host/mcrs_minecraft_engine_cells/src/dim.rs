@@ -5,11 +5,12 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 
 use crate::dim_cells::{DimCells, DimTicked, Retired};
+use crate::dim_opening::{Openings, dimension_pool};
 use crate::dim_tick::DimOutput;
 use crate::dimension_stats::DimensionStats;
 use crate::entity_id_ranges::EntityIdRanges;
@@ -81,9 +82,10 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         });
         rest.merge(output);
     }
+    let pool = dimension_pool(world);
     let retired = world
         .get_resource_mut::<DimCells>()
-        .map(|mut cells| cells.retire_saved())
+        .map(|mut cells| cells.retire_saved(pool))
         .unwrap_or_default();
     for Retired { label, cells } in retired {
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
@@ -132,7 +134,11 @@ pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
     let Some(mut queue) = app.world_mut().get_resource_mut::<DimDespawnQueue>() else {
         return Vec::new();
     };
-    let closing: Vec<Entity> = mem::take(&mut queue.0);
+    let requests = mem::take(&mut queue.0);
+    let closing: Vec<Entity> = requests
+        .into_iter()
+        .filter_map(|request| label_to_close(app.world_mut(), request))
+        .collect();
     for &entity in &closing {
         let world = app.world_mut();
         let removed = world
@@ -155,4 +161,27 @@ pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
         }
     }
     closing
+}
+
+fn label_to_close(host: &mut World, request: DimDespawnRequest) -> Option<Entity> {
+    let key = match request {
+        DimDespawnRequest::Label(label) => return Some(label),
+        DimDespawnRequest::Key(key) => key,
+    };
+    let running = host
+        .get_resource::<RunningDimensions>()
+        .and_then(|running| {
+            let found = running.iter().find(|dimension| dimension.key == key)?;
+            Some(found.label)
+        });
+    if running.is_some() {
+        return running;
+    }
+    let cancelled = host
+        .get_resource_mut::<Openings>()
+        .is_some_and(|mut openings| openings.cancel(&key));
+    if !cancelled {
+        warn!(dimension = %key, "a request closes a dimension that is not open");
+    }
+    None
 }

@@ -3,8 +3,8 @@ use bevy_ecs::prelude::*;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimSpawnEnqueue, DimSpawnQueue, DimSpawnRequest, DimensionList,
-    DimensionPlugins,
+    DimDespawnQueue, DimDespawnRequest, DimSpawnEnqueue, DimSpawnMode, DimSpawnQueue,
+    DimSpawnRequest, DimensionList, DimensionPlugins,
 };
 use tracing::{debug, info, warn};
 
@@ -25,7 +25,9 @@ impl Plugin for CoordinatorPlugin {
         app.add_plugins(DimCellsPlugin);
         app.add_observer(
             |trigger: On<Remove<DimSubAppHandle>>, mut queue: ResMut<DimDespawnQueue>| {
-                queue.0.push(trigger.event().entity);
+                queue
+                    .0
+                    .push(DimDespawnRequest::Label(trigger.event().entity));
             },
         );
         app.add_plugins((
@@ -81,6 +83,7 @@ pub fn enqueue_dim_spawns(
         spawn_queue.0.push(DimSpawnRequest {
             dimension: dimension_key.clone(),
             dimension_type,
+            mode: DimSpawnMode::BeforeNextTick,
         });
     }
 

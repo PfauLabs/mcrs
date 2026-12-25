@@ -90,6 +90,7 @@ mod player {
     mod tab_list;
 }
 mod runtime {
+    mod background_open;
     mod game_pause;
     mod host_subapp_handoff;
     mod idle_dimension;

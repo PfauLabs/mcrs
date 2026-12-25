@@ -5,6 +5,7 @@ use bevy_asset::AssetServer;
 use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, ResMut, Resource};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::BlockSupport;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::{DimensionList, DimensionTypeConfig};
@@ -22,7 +23,7 @@ use tracing::{error, warn};
 
 use crate::read_templates::read_templates;
 
-#[derive(Resource, Default)]
+#[derive(Default)]
 pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionWorldgen>);
 
 #[derive(Resource, Default)]
@@ -42,7 +43,7 @@ pub(crate) fn build_dimension_plans(
         for key in list.keys().iter() {
             error!(dimension = %key.location(), "no heightmap predicates for this dimension; it will generate nothing");
         }
-        commands.insert_resource(DimensionPlans::default());
+        commands.insert_resource(Baked::new(DimensionPlans::default()));
         return;
     };
     let mut structures = std::mem::take(&mut structures.0);
@@ -99,7 +100,7 @@ pub(crate) fn build_dimension_plans(
         return;
     }
 
-    let mut plans = DimensionPlans::default();
+    let mut plans = BTreeMap::new();
     for dimension in &noise_dimensions {
         let build = *next_build;
         *next_build = build.next();
@@ -112,7 +113,7 @@ pub(crate) fn build_dimension_plans(
         };
         match DimensionWorldgen::build(&inputs, &tables, dimension, &support) {
             Ok(worldgen) => {
-                plans.0.insert(dimension.name.clone(), worldgen);
+                plans.insert(dimension.name.clone(), worldgen);
             }
             Err(error) => {
                 error!(dimension = %dimension.name, "{error}");
@@ -121,7 +122,7 @@ pub(crate) fn build_dimension_plans(
             }
         }
     }
-    commands.insert_resource(plans);
+    commands.insert_resource(Baked::new(DimensionPlans(plans)));
 }
 
 fn log_missing_terrain(missing: &MissingTerrainTable) {

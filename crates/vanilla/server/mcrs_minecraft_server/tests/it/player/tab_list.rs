@@ -8,7 +8,7 @@ use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{Hidden, Sees};
@@ -695,7 +695,10 @@ fn a_change_of_the_tree_moves_each_viewer_to_its_table() {
                 watched.tables();
                 assert_eq!(watched.far.table, Table::of(&["End"]));
                 let world = watched.lobby.server.app.world_mut();
-                world.resource_mut::<DimDespawnQueue>().0.push(end);
+                world
+                    .resource_mut::<DimDespawnQueue>()
+                    .0
+                    .push(DimDespawnRequest::Label(end));
                 watched.tables();
             },
             expected: [vanilla(), vanilla(), vanilla()],

@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_dimension::{DimSpawnMode, DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -35,6 +35,7 @@ fn enqueue_overworld(app: &mut App) {
         .resource_mut::<DimSpawnQueue>()
         .0
         .push(DimSpawnRequest {
+            mode: DimSpawnMode::BeforeNextTick,
             dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             dimension_type: crate::support::dimension_type(
                 mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
@@ -116,6 +117,7 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
         .resource_mut::<DimSpawnQueue>()
         .0
         .push(DimSpawnRequest {
+            mode: DimSpawnMode::BeforeNextTick,
             dimension: mcrs_minecraft_dimension_key::dimension_keys::THE_END.into(),
             dimension_type: crate::support::dimension_type(
                 mcrs_minecraft_dimension_key::dimension_type_keys::THE_END,

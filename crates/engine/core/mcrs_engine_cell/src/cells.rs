@@ -55,17 +55,20 @@ impl<W: CellWorld> Cells<W> {
         cell
     }
 
-    pub async fn remove(&mut self, cell: CellId) -> Option<W> {
-        let mut entry = self.cells.remove(&cell)?;
-        if entry.whereabouts == Whereabouts::Lent {
-            return None;
+    pub fn remove(&mut self, cell: CellId) -> impl Future<Output = Option<W>> + Send + use<W> {
+        let removed = self
+            .cells
+            .remove(&cell)
+            .filter(|entry| entry.whereabouts == Whereabouts::Home);
+        async move {
+            let mut entry = removed?;
+            entry.link.send(Command::Stop);
+            entry.link.answered().await;
+            entry.link.outputs().find_map(|reply| match reply {
+                Reply::Stopped(world) => Some(world),
+                Reply::Ticked(_) | Reply::Lent(_) => None,
+            })
         }
-        entry.link.send(Command::Stop);
-        entry.link.answered().await;
-        entry.link.outputs().find_map(|reply| match reply {
-            Reply::Stopped(world) => Some(world),
-            Reply::Ticked(_) | Reply::Lent(_) => None,
-        })
     }
 
     pub async fn tick(

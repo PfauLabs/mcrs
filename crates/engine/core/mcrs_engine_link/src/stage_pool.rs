@@ -10,7 +10,7 @@ type ReadyStage = Runnable<Again>;
 
 struct Again(Receiver<ReadyStage>);
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StagePool {
     homes: Box<[Sender<ReadyStage>]>,
     ready: Sender<ReadyStage>,

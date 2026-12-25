@@ -14,6 +14,7 @@ use tracing::error;
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::GenerationStage;
 use crate::plan_dimensions::DimensionPlans;
+use mcrs_minecraft_core::Baked;
 
 #[derive(Component)]
 pub struct WorldGeneration {
@@ -36,7 +37,7 @@ pub(crate) fn build_world_generation(
     _cell: &World,
 ) {
     let Some(worldgen) = host
-        .get_resource::<DimensionPlans>()
+        .get_resource::<Baked<DimensionPlans>>()
         .and_then(|plans| plans.0.get(build.dimension.location()))
         .cloned()
     else {

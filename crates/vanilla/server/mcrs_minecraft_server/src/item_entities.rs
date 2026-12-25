@@ -1,5 +1,5 @@
 use bevy_app::{App, FixedUpdate, Plugin, SubApp};
-use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With, World};
+use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
@@ -26,16 +26,20 @@ pub struct VanillaItemEntityPlugin;
 
 impl Plugin for VanillaItemEntityPlugin {
     fn build(&self, app: &mut App) {
-        app.world_mut()
-            .get_resource_or_init::<DimensionBuilders>()
-            .add(build_dimension_items);
+        let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.seed::<ItemTable>();
+        builders.add(build_dimension_items);
     }
 }
 
-fn build_dimension_items(host: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
-    let Some(table) = host.get_resource::<ItemTable>().copied() else {
+fn build_dimension_items(
+    seed: &DimensionSeed,
+    _: &DimensionBuild<'_>,
+    sub_app: &mut SubApp,
+) -> Result<(), NotInSeed> {
+    let Some(table) = seed.get::<ItemTable>()?.copied() else {
         tracing::warn!("the host has no item table; the dimension world has no item entities");
-        return;
+        return Ok(());
     };
     add_entity_motion(sub_app);
     sub_app.insert_resource(table);
@@ -54,6 +58,7 @@ fn build_dimension_items(host: &World, _: &DimensionBuild<'_>, sub_app: &mut Sub
             .after(MotionPass)
             .before(ItemEntitySet),
     );
+    Ok(())
 }
 
 type CollectorParts<'a> = (

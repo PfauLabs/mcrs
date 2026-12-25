@@ -13,6 +13,7 @@ use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
@@ -1374,7 +1375,7 @@ fn normal_dimensions() -> Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)> {
     bake(&normal.dimensions, registries).unwrap()
 }
 
-fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> DimensionPlans {
+fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> Baked<DimensionPlans> {
     let registries = test_registries();
     let mut list = normal_dimensions();
     for (key, entry) in &mut list {
@@ -1425,7 +1426,7 @@ fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> DimensionPl
 
 #[test]
 fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
-    let plans = normal_plans(|_| StructureGeneration::On).0;
+    let plans = normal_plans(|_| StructureGeneration::On);
     let mut buffers = BiomeBuffers::default();
     let mut checked = 0;
     for (key, entry) in &normal_dimensions() {
@@ -1433,6 +1434,7 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
             continue;
         };
         let worldgen = plans
+            .0
             .get(key.location())
             .unwrap_or_else(|| panic!("{} has no plan", key.location()));
         let router = &worldgen.terrain.terrain.router;
@@ -1456,23 +1458,21 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
 fn the_nether_places_the_same_structures_when_the_other_dimensions_place_none() {
     let nether = ResourceLocationBuf::read("minecraft:the_nether").unwrap();
     let bastion = ResourceLocationBuf::read("minecraft:bastion_remnant").unwrap();
-    let every = normal_plans(|_| StructureGeneration::On)
-        .0
-        .remove(&nether)
-        .unwrap();
-    let mut others_off = normal_plans(|key| {
+    let every = normal_plans(|_| StructureGeneration::On).0[&nether].clone();
+    let others_off = normal_plans(|key| {
         if key == nether.as_str() {
             StructureGeneration::On
         } else {
             StructureGeneration::Off
         }
-    })
-    .0;
-    let alone = others_off.remove(&nether).unwrap();
+    });
+    let alone = others_off.0[&nether].clone();
     assert!(
         others_off
-            .values()
-            .all(|plan| plan.decoration.structures.live.is_empty())
+            .0
+            .iter()
+            .filter(|(dimension, _)| **dimension != nether)
+            .all(|(_, plan)| plan.decoration.structures.live.is_empty())
     );
 
     let index = &every.structures;
