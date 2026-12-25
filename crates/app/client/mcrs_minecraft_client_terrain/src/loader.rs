@@ -499,6 +499,7 @@ impl Loader {
                 &ColumnChange::Arrived(pos, ref column) => {
                     self.columns += 1;
                     self.count_sections(column, catalog);
+                    self.stale_columns_around(pos, store);
                     if let Some(extent) = extent {
                         self.enqueue_around(pos, extent, store, focus);
                     }
@@ -1398,6 +1399,30 @@ pub(crate) mod tests {
                 .is_empty(),
             "a section handed out once is not handed out again"
         );
+    }
+
+    #[test]
+    fn a_resident_neighbour_goes_stale_with_new_biomes_but_not_on_a_first_arrival() {
+        let (mut loader, mut store) = relit_fixture(8);
+        let mut drawn = Messages::<SectionDrawn>::default();
+        adopt(&mut loader, &mut store, &mut drawn);
+        land_mesh(&mut loader, [0, 0, 0], &mut drawn);
+
+        for z in -1..=1 {
+            store.insert(ColumnPos::new(2, z), stone_column(1));
+            adopt(&mut loader, &mut store, &mut drawn);
+        }
+        assert!(loader.stale.is_empty());
+
+        let beside = ColumnPos::new(1, 0);
+        let resident = HashSet::from_iter([[0, 0, 0]]);
+        store.set_biomes(beside, vec![PalettedContainer::Homogeneous(1)]);
+        adopt(&mut loader, &mut store, &mut drawn);
+        assert_eq!(std::mem::take(&mut loader.stale), resident);
+
+        store.insert(beside, stone_column(1));
+        adopt(&mut loader, &mut store, &mut drawn);
+        assert_eq!(loader.stale, resident);
     }
 
     fn relit_fixture(meshes: usize) -> (Loader, ColumnStore) {
