@@ -13,8 +13,7 @@ use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_shared::PersistedForm;
 use mcrs_minecraft_engine_slots::{Selected, SlotChanged, Slots};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
-use mcrs_minecraft_inventory_menu::worn_slot;
-use mcrs_minecraft_inventory_player::{EquipSlot, OFF_HAND};
+use mcrs_minecraft_inventory_menu::inventory_index;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Durability;
@@ -105,7 +104,7 @@ pub(crate) fn apply_equipment_attributes(
         dirty.extend(
             EquipmentSlot::ALL
                 .into_iter()
-                .filter(|&slot| inventory_index(slot, selected) == Some(change.slot.index))
+                .filter(|&slot| inventory_index(slot, selected.0) == Some(change.slot.index))
                 .map(|slot| (holder, slot)),
         );
     }
@@ -133,7 +132,7 @@ pub(crate) fn apply_equipment_attributes(
                 continue;
             };
             next.clear();
-            let view = inventory_index(slot, selected)
+            let view = inventory_index(slot, selected.0)
                 .and_then(|index| slots.get(usize::from(index)))
                 .and_then(|stack| stacks.view(stack))
                 .filter(|view| !Durability::of(view).is_some_and(Durability::is_broken));
@@ -181,14 +180,4 @@ pub(crate) fn apply_equipment_attributes(
             commands.entity(player).insert(fresh);
         }
     }
-}
-
-fn inventory_index(slot: EquipmentSlot, selected: Selected) -> Option<u16> {
-    if slot == EquipmentSlot::MainHand {
-        return Some(u16::from(selected.0));
-    }
-    worn_slot(slot).map(|worn| match worn {
-        EquipSlot::Armour(armour) => armour.index(),
-        EquipSlot::OffHand => OFF_HAND,
-    })
 }
