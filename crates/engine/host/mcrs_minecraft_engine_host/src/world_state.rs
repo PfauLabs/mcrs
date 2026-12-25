@@ -61,7 +61,7 @@ impl Plugin for WorldStatePlugin {
 
 pub(crate) fn load_world_state(
     mut commands: Commands,
-    source: Option<Res<WorldSource>>,
+    (source, save): (Option<Res<WorldSource>>, Option<Res<WorldSave>>),
     mut time: ResMut<GameTime>,
     mut weather: ResMut<Weather>,
     mut difficulty: ResMut<WorldDifficulty>,
@@ -70,18 +70,16 @@ pub(crate) fn load_world_state(
     opened: Option<Res<OpenedLevel>>,
     start: Option<Res<StartDifficulty>>,
 ) {
-    let level = match (source.as_deref(), opened.as_deref()) {
-        (Some(source), None) => {
+    let level = match (source.as_deref(), save.as_deref(), opened.as_deref()) {
+        (Some(_), _, Some(OpenedLevel(level))) => Some(level),
+        (Some(WorldSource(dir)), _, None) | (None, Some(WorldSave(dir)), _) => {
             fail_start(
                 commands.reborrow(),
-                WorldOpenError::LevelNotOpened {
-                    dir: source.0.clone(),
-                },
+                WorldOpenError::LevelNotOpened { dir: dir.clone() },
             );
             return;
         }
-        (Some(_), Some(OpenedLevel(level))) => Some(level),
-        (None, _) => None,
+        (None, None, _) => None,
     };
     let settings = level.map_or(*difficulty, |level| level.difficulty_settings);
     difficulty.set_if_neq(at_start(settings, start.as_deref()));

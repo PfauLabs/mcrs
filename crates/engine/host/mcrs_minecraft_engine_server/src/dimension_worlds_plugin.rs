@@ -77,10 +77,10 @@ impl Plugin for DimensionWorldsPlugin {
         app.insert_resource(PluginStructures(self.structures));
         if let Some(folder) = &self.world {
             let (WorldFolder::Save(dir) | WorldFolder::ReadOnly(dir)) = folder;
-            let handed_in = app
-                .world()
-                .get_resource::<WorldLock>()
-                .is_some_and(|lock| lock.0.dir() == dir);
+            let handed_in = app.world().get_resource::<WorldLock>().is_some_and(|lock| {
+                lock.0.dir() == dir
+                    && (lock.0.is_exclusive() || matches!(folder, WorldFolder::ReadOnly(_)))
+            });
             let taken = match folder {
                 _ if handed_in => Ok(None),
                 WorldFolder::Save(dir) => SaveLock::take(dir).map(Some),

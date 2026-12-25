@@ -10,6 +10,7 @@ const CONTENT: &[u8] = "\u{2603}".as_bytes();
 #[derive(Debug)]
 pub struct SaveLock {
     dir: PathBuf,
+    kind: LockKind,
     _file: File,
 }
 
@@ -51,6 +52,7 @@ impl SaveLock {
         match try_lock(&file, kind) {
             Ok(()) => Ok(Self {
                 dir: dir.to_owned(),
+                kind,
                 _file: file,
             }),
             Err(TryLockError::WouldBlock) => Err(SaveError::Locked {
@@ -81,9 +83,14 @@ impl SaveLock {
     pub fn dir(&self) -> &Path {
         &self.dir
     }
+
+    #[must_use]
+    pub fn is_exclusive(&self) -> bool {
+        self.kind == LockKind::Exclusive
+    }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LockKind {
     Exclusive,
     Shared,

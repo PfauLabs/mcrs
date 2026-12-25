@@ -92,7 +92,7 @@ impl<D: DiskStore> StoreStage<D> {
             if dirty.chunk.version <= chunk.version {
                 dirty.chunk = chunk;
                 dirty.encode = EncodeState::Due;
-            } else {
+            } else if self.backing.writer().is_some() {
                 error!(
                     kept = dirty.chunk.version.0,
                     dropped = chunk.version.0,

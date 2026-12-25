@@ -96,7 +96,7 @@ DimensionWorldsPlugin {
 ```
 
 - The folder must hold a level: `level.dat`, or only its backup `level.dat_old`, and the world generation settings. The server does not make a new world there. It reads the backup without a rename.
-- Changed chunks stay in memory until their dimension closes, and there is no limit on them. A dimension that opens again reads the folder again.
+- Changed and newly generated chunks stay in memory until their dimension closes, and there is no limit on them. Memory also grows when players only explore past the saved area. A dimension that opens again reads the folder again.
 - The server reads and writes no player file, so each player joins as new.
 - The server takes a shared lock on `session.lock`. Many servers can share one folder, and neither the game nor a server that writes can open it meanwhile. When the folder has no `session.lock`, the server logs a warning and runs with no lock, so nothing stops a writer.
 

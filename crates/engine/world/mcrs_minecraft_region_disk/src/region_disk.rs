@@ -266,7 +266,7 @@ impl DiskStore for RegionDisk {
             ?key,
             stub = ?recovery.stub,
             selected = ?recovery.selected,
-            "an external column file has another compression than its stub, the column loads with the compression of its bytes and is written again"
+            "an external column file has another compression than its stub, the column loads with the compression of its bytes"
         );
         Ok(DiskRead::Recovered(chunk))
     }

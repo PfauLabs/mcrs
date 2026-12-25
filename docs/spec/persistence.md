@@ -518,8 +518,10 @@ server does:
    check of `Data.DataVersion` of SAVE-VERSION-002, step 2, to `level.dat_old`. When the check
    passes, it reads `level.dat_old` as SAVE-LEVEL-001 states. The check and the read occur before
    the server renames a file.
-2. When the check and the read succeed, the server renames `level.dat_old` to `level.dat`. Then
-   it opens the world from that file, as SAVE-NEW-003, rows 1 and 2, state.
+2. When the check and the read succeed, the server opens the world from that level, as
+   SAVE-NEW-003, rows 1 and 2, state. When the world opens, the server renames `level.dat_old` to
+   `level.dat` before it writes another file. When the world does not open, `level.dat_old` keeps
+   its name.
 3. When the read fails, the server does not start. The start returns an error that names
    `level.dat_old`. The server changes no file of the save directory.
 4. When the check fails, the server does not start. The start returns the error of
@@ -1930,8 +1932,8 @@ differences from SAVE-NEW-003 and SAVE-LEVEL-002:
 
 **Columns.** The data layer keeps each column of a write request in memory for as long as its
 dimension is open. A read request gets that column first (SAVE-IO-001), and then the column of the
-region file. A flush request completes with no record write. A generated column is also kept in
-memory (SAVE-COLUMN-005). No limit applies to this memory.
+region file. A flush request completes with no record write. A generated column and a saved column
+with new light are also kept in memory (SAVE-COLUMN-005). No limit applies to this memory.
 
 **Damage.** The server makes no quarantine copy. A damaged column gets an unreadable answer
 (SAVE-QUARANTINE-002), and the world does not generate a replacement.
