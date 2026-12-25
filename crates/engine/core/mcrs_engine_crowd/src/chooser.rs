@@ -16,9 +16,19 @@ pub struct Viewpoint {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct Limits {
     pub shown: usize,
     pub full_rate: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            shown: 300,
+            full_rate: 128,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -88,7 +98,7 @@ impl Chooser {
                 }
             } else if admits(rank) && self.gained.len() < max_gains {
                 let band = pace.band(rank, None);
-                self.gained.push(Shown { subject, band });
+                self.gained.push(Shown::new(subject, band));
             }
         }
 

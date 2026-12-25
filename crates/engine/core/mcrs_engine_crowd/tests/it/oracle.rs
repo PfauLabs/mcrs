@@ -60,7 +60,7 @@ impl Oracle {
             if held.is_some() && rank < limits.shown {
                 next.insert(subject, band);
             } else if held.is_none() && is_admitted && gained.len() < max_gains {
-                gained.push(Shown { subject, band });
+                gained.push(Shown::new(subject, band));
                 next.insert(subject, band);
             }
         }
@@ -75,7 +75,7 @@ impl Oracle {
             shown: self
                 .shown
                 .iter()
-                .map(|(&subject, &band)| Shown { subject, band })
+                .map(|(&subject, &band)| Shown::new(subject, band))
                 .collect(),
             dropped,
             gained,

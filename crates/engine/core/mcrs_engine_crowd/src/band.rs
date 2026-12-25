@@ -1,3 +1,5 @@
+use mcrs_minecraft_entity_key::{EntityId, mix};
+
 const NEAR_RANKS: usize = 32;
 const MIDDLE_RANKS: usize = 96;
 
@@ -6,6 +8,24 @@ pub enum Band {
     Near,
     Middle,
     Far,
+}
+
+impl Band {
+    pub const ALL: [Self; 3] = [Self::Near, Self::Middle, Self::Far];
+
+    const fn interval(self) -> u64 {
+        match self {
+            Self::Near => 2,
+            Self::Middle => 4,
+            Self::Far => 8,
+        }
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn is_due(self, subject: EntityId, tick: u64) -> bool {
+        tick.wrapping_add(mix(subject.0)) & (self.interval() - 1) == 0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -4409,6 +4409,7 @@ dependencies = [
 name = "mcrs_engine_crowd"
 version = "0.6.0"
 dependencies = [
+ "bevy_ecs",
  "hashbrown 0.16.1",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_numeric",

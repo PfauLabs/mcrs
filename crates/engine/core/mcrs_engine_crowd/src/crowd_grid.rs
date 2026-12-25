@@ -48,13 +48,16 @@ impl CrowdGrid {
         self.homes.insert(subject, Home { cell, slot });
     }
 
-    pub fn remove(&mut self, subject: EntityId) {
-        if let Some(home) = self.homes.remove(&subject) {
-            self.vacate(home);
-        }
+    pub fn remove(&mut self, subject: EntityId) -> bool {
+        let Some(home) = self.homes.remove(&subject) else {
+            return false;
+        };
+        self.vacate(home);
+        true
     }
 
-    pub(crate) fn len(&self) -> usize {
+    #[must_use]
+    pub fn len(&self) -> usize {
         self.homes.len()
     }
 
