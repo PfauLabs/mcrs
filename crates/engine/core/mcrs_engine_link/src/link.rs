@@ -2,8 +2,8 @@ use std::collections::VecDeque;
 use std::collections::vec_deque::Drain;
 use std::thread;
 
-use bevy_tasks::futures_lite::future::block_on;
 use flume::{Receiver, Sender};
+use futures_lite::future::block_on;
 
 use crate::inline_end::InlineEnd;
 use crate::placement::Placement;
@@ -48,7 +48,7 @@ impl<S: Stage> Link<S> {
                 let (link, end) = apart(stage, wake);
                 let spawned = thread::Builder::new()
                     .name(S::NAME.to_owned())
-                    .spawn(move || block_on(end.run()));
+                    .spawn(move || block_on(end.run(|| false)));
                 if let Err(error) = spawned {
                     tracing::error!(%error, stage = S::NAME, "the stage thread did not start");
                 }
@@ -56,7 +56,7 @@ impl<S: Stage> Link<S> {
             }
             StageHost::Pool(pool) => {
                 let (link, end) = apart(stage, wake);
-                pool.run(end.run());
+                pool.run(|others_wait| end.run(move || others_wait.is_true()));
                 FarEnd::Thread(link)
             }
         };

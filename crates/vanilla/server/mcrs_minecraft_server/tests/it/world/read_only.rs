@@ -6,13 +6,13 @@ use bevy_app::{App, AppExit};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_math::DVec3;
-use mcrs_engine_link::Placement;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerSessionCounter};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, GameProfile, SavedSpawn};
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::OutboundReceiver;
@@ -172,7 +172,7 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
     let before = folder(&dir);
 
     let mut app = WorldServer {
-        worlds: Placement::Thread,
+        worlds: WorldPlacement::Pool,
         world: Some(WorldFolder::ReadOnly(dir.clone())),
         ..WorldServer::default()
     }

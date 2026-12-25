@@ -1,5 +1,5 @@
-use bevy_tasks::futures_lite::future;
 use flume::{Receiver, Sender};
+use futures_lite::future;
 
 use crate::task_end::{TaskEnd, TaskId, TaskOutcome};
 use crate::waited::Waited;

@@ -4409,8 +4409,9 @@ dependencies = [
 name = "mcrs_engine_link"
 version = "0.6.0"
 dependencies = [
- "bevy_tasks",
+ "async-task",
  "flume",
+ "futures-lite",
  "tracing",
 ]
 

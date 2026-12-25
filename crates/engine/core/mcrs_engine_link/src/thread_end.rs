@@ -1,7 +1,7 @@
 use std::thread;
 
-use bevy_tasks::futures_lite::future;
 use flume::{Receiver, SendError, Sender, TryRecvError};
+use futures_lite::future;
 
 use crate::inline_end::InlineEnd;
 use crate::reply::Reply;
@@ -35,10 +35,12 @@ impl<S: Stage> ThreadEnd<S> {
         }
     }
 
-    pub(crate) async fn run(mut self) {
+    pub(crate) async fn run(mut self, others_wait: impl Fn() -> bool + Send) {
         loop {
             if self.is_ready() {
-                future::yield_now().await;
+                if others_wait() {
+                    future::yield_now().await;
+                }
             } else if let Some(input) = self.end.wait_for(&mut self.stage, &self.inputs).await {
                 self.receive(input);
             }
