@@ -1688,6 +1688,20 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
      of a player can thus reach 96 columns. The load level from player tickets uses the same
      clamp (`block-simulation.md`, B.4, DEV-10).
   3. The largest Simulation Distance is 32 on each client (MENU-VAL-008, step 3).
+  4. The server view distance `V` of MENU-DIST-003 is a limit in the range [2, 96]. A dimension
+     can have a limit, and a player can have a limit.
+     - When the player has a limit, `V` is the limit of the player. This limit can be more or less
+       than the limit of the dimension.
+     - When the player has no limit, `V` is the limit of the dimension.
+     - When neither has a limit, `V` is 16. In a local world, the limit of each dimension is 96.
+  5. When a limit starts, changes or ends, the server computes `d` again at its next tick, as for
+     a `client_information`.
+  6. The limit of a player stays with the player across a respawn and a change of dimension. It
+     ends when the player leaves the server. After a change of dimension, the server computes `d`
+     with the limit of the new dimension when the player has no limit.
+  7. When `d` changes, the server sends `set_chunk_cache_radius` with the new `d` to that player.
+     The `login` carries `d` as its chunk radius. MENU-DIST-003, step 8, and MENU-DIST-004,
+     step 4, do not apply to a server of mcrs.
 - **Reason:** mcrs sets the range, the default and the largest Simulation Distance itself. mcrs does not run in a Java runtime, so no condition on a heap applies.
 - **Visible to the client:** yes. The slider of mcrs goes to 96, and a new client starts with
   32. A vanilla server clamps the request of 96 to its own server view distance
