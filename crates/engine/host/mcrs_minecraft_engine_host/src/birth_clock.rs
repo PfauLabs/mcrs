@@ -39,7 +39,7 @@ mod tests {
     use bevy_app::Startup;
     use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
     use mcrs_minecraft_engine_cells::AUTOSAVE_INTERVAL;
-    use mcrs_minecraft_engine_dimension::WorldSave;
+    use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
     use mcrs_minecraft_environment::WorldClocks;
     use mcrs_minecraft_save::LevelDat;
 
@@ -53,6 +53,7 @@ mod tests {
         app.init_resource::<GameTime>();
         app.init_resource::<WorldClocks>();
         app.add_plugins((ServerStateHostPlugin, WorldStatePlugin, BirthClockPlugin));
+        app.insert_resource(WorldSource(save.to_path_buf()));
         app.insert_resource(WorldSave(save.to_path_buf()));
         app.insert_resource(OpenedLevel(LevelDat {
             time,

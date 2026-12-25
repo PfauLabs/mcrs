@@ -338,6 +338,11 @@ pub fn read_level_dat(world: &Path) -> Result<LevelDat, SaveError> {
     parse_level_dat(&read_bytes(&path)?, &path)
 }
 
+pub fn read_level_dat_or_backup(world: &Path) -> Result<LevelDat, SaveError> {
+    let path = only_backup(world).unwrap_or_else(|| world.join("level.dat"));
+    parse_level_dat(&read_bytes(&path)?, &path)
+}
+
 pub fn restore_level_dat_backup(world: &Path) -> Result<(), SaveError> {
     let Some(backup) = only_backup(world) else {
         return Ok(());

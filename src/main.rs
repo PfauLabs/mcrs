@@ -30,7 +30,9 @@ use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
 };
-use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_server::{
+    DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, WorldFolder,
+};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
@@ -130,7 +132,7 @@ fn serve() -> AppExit {
             ..MinecraftServerPlugins::default().core
         },
         worlds: DimensionWorldsPlugin {
-            world,
+            world: world.map(WorldFolder::Save),
             ops,
             seed: settings.world.seed,
             preset: settings.world.preset.clone(),

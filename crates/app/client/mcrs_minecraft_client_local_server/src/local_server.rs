@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_host::WorldOpenError;
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
-    ServerThreadError,
+    ServerThreadError, WorldFolder,
 };
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel, WorldHost};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseRule, PauseWish};
@@ -295,7 +295,7 @@ fn build_server(
         let base = server_plugins(&settings);
         let plugins = MinecraftServerPlugins {
             worlds: DimensionWorldsPlugin {
-                world: Some(folder),
+                world: Some(WorldFolder::Save(folder)),
                 column_traces,
                 ops: OpList::new(
                     std::iter::once(OpListEntry {

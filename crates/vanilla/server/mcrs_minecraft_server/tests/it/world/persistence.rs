@@ -19,7 +19,7 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, WorldSave};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, WorldSave, WorldSource};
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
 };
@@ -493,7 +493,8 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
     let mut app = host_app::make_host_app();
     app.register_persisted::<Score>(SCORE_KEYS, PersistScope::Persisted)
         .unwrap();
-    app.insert_resource(WorldSave(save_dir.clone()))
+    app.insert_resource(WorldSource(save_dir.clone()))
+        .insert_resource(WorldSave(save_dir.clone()))
         .insert_resource(dimension_list_with_extra())
         .init_resource::<SessionAnchors>()
         .add_plugins(ConfigurationStatePlugin);

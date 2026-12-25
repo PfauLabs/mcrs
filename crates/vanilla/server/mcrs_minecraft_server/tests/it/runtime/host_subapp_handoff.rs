@@ -180,12 +180,13 @@ fn join_with_live_nether_end_and_overworld(
     saved: Option<ResourceKeyBuf<Dimension>>,
     expected: ResourceKeyBuf<Dimension>,
 ) {
-    use mcrs_minecraft_engine_dimension::WorldSave;
+    use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
     use mcrs_minecraft_save::{PlayerDat, write_player_dat};
 
     let mut app = build_host_app();
     let save = std::env::temp_dir().join(format!("mcrs-join-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&save).unwrap();
+    app.insert_resource(WorldSource(save.clone()));
     app.insert_resource(WorldSave(save.clone()));
 
     let (connection_entity, host_anchor) = spawn_accepted_connection(&mut app);

@@ -24,7 +24,7 @@ use mcrs_minecraft_engine_channel::{
 };
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
-    DimensionTypeId, HasSkyLight, HasWeather, LevelEntropy, WorldSave,
+    DimensionTypeId, HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
@@ -544,7 +544,7 @@ fn column_disk(
     request: &DimSpawnRequest,
     layout: ColumnLayout,
 ) -> Result<Backing<RegionDisk>, DimSpawnError> {
-    let Some(save) = world.get_resource::<WorldSave>() else {
+    let Some(source) = world.get_resource::<WorldSource>() else {
         return Ok(Backing::None);
     };
     let blocks = world
@@ -557,7 +557,8 @@ fn column_disk(
                 dimension: request.dimension.as_str().to_owned(),
                 dimension_type: request.dimension_type.number(),
             })?;
-    let dir = region_dir(&save.0, &request.dimension).ok_or(DimSpawnError::DimensionOutsideSave)?;
+    let dir =
+        region_dir(&source.0, &request.dimension).ok_or(DimSpawnError::DimensionOutsideSave)?;
     let sync = world
         .get_resource::<SynchronousChunkWrites>()
         .copied()
@@ -569,6 +570,9 @@ fn column_disk(
     let mut disk = RegionDisk::new(dir, layout, blocks.clone(), (**registries).clone())
         .with_synchronous_writes(sync.0)
         .with_record_compression(compression.0);
+    let Some(save) = world.get_resource::<WorldSave>() else {
+        return Ok(Backing::ReadOnly(disk));
+    };
     if let Some(quarantine) = quarantine_dir(&save.0, &request.dimension) {
         disk = disk.with_quarantine(quarantine);
     }

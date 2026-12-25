@@ -32,6 +32,7 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_server/tests/it/new_world.rs
   - crates/data/storage/mcrs_minecraft_save/src/level.rs
   - crates/data/storage/mcrs_minecraft_save/src/save_lock.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/world_folder.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/world/player_file.rs
   - issue:388
   - issue:521
@@ -82,6 +83,22 @@ While the server runs, it holds a lock on `session.lock` in the world folder, as
 ## Older worlds are not converted
 
 mcrs has no converter for saves of older versions and will not get one, because it follows one snapshot at a time and keeps no compatibility chain.[^388] If you have an older world, open it once in a vanilla client of the right snapshot so that the game rewrites it, and then give the folder to mcrs. A field that no type claims also fails the load, so the server does not keep such a field as raw bytes.[^388]
+
+## Open a world read-only
+
+A plugin user can open a saved world so that the server never writes to its folder, for example for a lobby or an arena that must be the same after each start. Set `world` of `DimensionWorldsPlugin` to `WorldFolder::ReadOnly`. The server binary has no setting for it and always opens its folder with `WorldFolder::Save`.
+
+```rust
+DimensionWorldsPlugin {
+    world: Some(WorldFolder::ReadOnly("lobby".into())),
+    ..Default::default()
+}
+```
+
+- The folder must hold a level: `level.dat`, or only its backup `level.dat_old`, and the world generation settings. The server does not make a new world there. It reads the backup without a rename.
+- Changed chunks stay in memory until their dimension closes, and there is no limit on them. A dimension that opens again reads the folder again.
+- The server reads and writes no player file, so each player joins as new.
+- The server takes a shared lock on `session.lock`. Many servers can share one folder, and neither the game nor a server that writes can open it meanwhile. When the folder has no `session.lock`, the server logs a warning and runs with no lock, so nothing stops a writer.
 
 ## Without a folder, the server generates a world
 

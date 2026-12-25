@@ -4,7 +4,7 @@ use bevy_ecs::system::{Commands, Res};
 use std::path::PathBuf;
 use tracing::error;
 
-use mcrs_minecraft_engine_dimension::WorldSave;
+use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
 use mcrs_minecraft_save::{SaveError, SaveLock};
 
 #[derive(Resource, Debug)]
@@ -19,6 +19,7 @@ pub(crate) fn world_opened(failed: Option<Res<FailedStart>>) -> bool {
 
 pub fn fail_start(mut commands: Commands, error: WorldOpenError) {
     error!("the world does not open:\n{error}");
+    commands.remove_resource::<WorldSource>();
     commands.remove_resource::<WorldSave>();
     commands.remove_resource::<WorldLock>();
     commands.insert_resource(FailedStart(error));

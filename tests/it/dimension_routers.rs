@@ -4,7 +4,7 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::DimCells;
-use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, drain_dim_spawn_queue};
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, drain_dim_spawn_queue};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
@@ -74,7 +74,7 @@ fn a_saved_world_without_structures_plans_none() {
     .unwrap();
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.worlds = DimensionWorldsPlugin {
-        world: Some(world.clone()),
+        world: Some(WorldFolder::Save(world.clone())),
         structures: StructureGeneration::On,
         ..Default::default()
     };

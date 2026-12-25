@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
-use mcrs_minecraft_engine_server::runner;
+use mcrs_minecraft_engine_server::{WorldFolder, runner};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::MinecraftServerPlugins;
@@ -58,7 +58,7 @@ impl WorldServer {
         plugins.network.announce_on_lan = false;
         plugins.worlds.seed = 4;
         plugins.worlds.preset = "beta".to_owned();
-        plugins.worlds.world = self.save;
+        plugins.worlds.world = self.save.map(WorldFolder::Save);
         let mut app = App::new();
         app.add_plugins(plugins.build());
         app.insert_resource(self.rules);

@@ -35,7 +35,20 @@ impl SaveLock {
             }
             written => written.map_err(io)?,
         }
-        match try_lock(&file) {
+        Self::locked(dir, file, LockKind::Exclusive)
+    }
+
+    pub fn share(dir: &Path) -> Result<Option<Self>, SaveError> {
+        let path = dir.join(FILE_NAME);
+        match File::open(&path) {
+            Ok(file) => Self::locked(dir, file, LockKind::Shared).map(Some),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(source) => Err(SaveError::Io { path, source }),
+        }
+    }
+
+    fn locked(dir: &Path, file: File, kind: LockKind) -> Result<Self, SaveError> {
+        match try_lock(&file, kind) {
             Ok(()) => Ok(Self {
                 dir: dir.to_owned(),
                 _file: file,
@@ -43,7 +56,10 @@ impl SaveLock {
             Err(TryLockError::WouldBlock) => Err(SaveError::Locked {
                 dir: dir.to_owned(),
             }),
-            Err(TryLockError::Error(source)) => Err(io(source)),
+            Err(TryLockError::Error(source)) => Err(SaveError::Io {
+                path: dir.join(FILE_NAME),
+                source,
+            }),
         }
     }
 
@@ -55,7 +71,7 @@ impl SaveLock {
             Err(error) if error.kind() == ErrorKind::PermissionDenied => return Ok(true),
             Err(source) => return Err(SaveError::Io { path, source }),
         };
-        match try_lock(&file) {
+        match try_lock(&file, LockKind::Exclusive) {
             Ok(()) => Ok(false),
             Err(TryLockError::WouldBlock) => Ok(true),
             Err(TryLockError::Error(source)) => Err(SaveError::Io { path, source }),
@@ -67,11 +83,21 @@ impl SaveLock {
     }
 }
 
+#[derive(Clone, Copy)]
+enum LockKind {
+    Exclusive,
+    Shared,
+}
+
 #[cfg(target_os = "linux")]
-fn try_lock(file: &File) -> Result<(), TryLockError> {
+fn try_lock(file: &File, kind: LockKind) -> Result<(), TryLockError> {
     use std::os::fd::AsRawFd;
+    let lock_type = match kind {
+        LockKind::Exclusive => libc::F_WRLCK,
+        LockKind::Shared => libc::F_RDLCK,
+    };
     let whole_file = libc::flock {
-        l_type: libc::F_WRLCK as libc::c_short,
+        l_type: lock_type as libc::c_short,
         l_whence: libc::SEEK_SET as libc::c_short,
         l_start: 0,
         l_len: 0,
@@ -91,8 +117,11 @@ fn try_lock(file: &File) -> Result<(), TryLockError> {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn try_lock(file: &File) -> Result<(), TryLockError> {
-    file.try_lock()
+fn try_lock(file: &File, kind: LockKind) -> Result<(), TryLockError> {
+    match kind {
+        LockKind::Exclusive => file.try_lock(),
+        LockKind::Shared => file.try_lock_shared(),
+    }
 }
 
 fn is_held_by_other(error: &std::io::Error) -> bool {

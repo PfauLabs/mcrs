@@ -31,4 +31,4 @@ pub use sub_app::DimSpawnQueue;
 pub use sub_app::DimSpawnRequest;
 pub use sub_app::DimensionLabel;
 pub use sub_app::DimensionPlugins;
-pub use world_save::WorldSave;
+pub use world_save::{WorldSave, WorldSource};
