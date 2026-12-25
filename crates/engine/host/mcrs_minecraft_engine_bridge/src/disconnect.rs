@@ -21,6 +21,7 @@ pub struct Departing {
 }
 
 #[derive(Component, Debug)]
+#[component(storage = "SparseSet")]
 pub struct LeaveUnreported;
 
 #[cfg_attr(
