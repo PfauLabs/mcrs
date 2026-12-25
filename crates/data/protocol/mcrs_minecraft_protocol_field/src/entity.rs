@@ -1,6 +1,5 @@
 use crate::GlobalPos;
 use crate::WireLookup;
-use crate::player::HumanoidArm;
 use glam::{Vec3, Vec4};
 use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_entity::villager::VillagerData;
@@ -16,6 +15,7 @@ use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_profile::Profile;
+use mcrs_minecraft_protocol::client_information::MainArm;
 use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
 use mcrs_minecraft_registries::{FromWire, Named, ResolveError, Wire, WireId};
 use mcrs_minecraft_resource::Registered;
@@ -205,7 +205,7 @@ pub enum MetaDataValue<'a> {
     Vec3(Vec3),
     Quaternion(Vec4),
     ResolvableProfile(Profile),
-    HumanoidArm(HumanoidArm),
+    HumanoidArm(MainArm),
     DyeColor(DyeColor),
 }
 

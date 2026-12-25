@@ -15,7 +15,9 @@ use mcrs_minecraft_replication::{AttributeState, MobSignal, PlayerData, PlayerSp
 use crate::player_listing::{sight, spawn_profile};
 use crate::publish_pose::pose_entries;
 use crate::replicated::{Replicated, Visibility};
-use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
+use mcrs_minecraft_engine_player_state::{
+    ClientInfo, PlayerSprinting, ShiftKey, player_network_id,
+};
 use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 
 #[must_use]
@@ -61,6 +63,7 @@ pub fn publish_player_tiles(
                 Option<&Health>,
                 Option<&Air>,
                 Option<&Dying>,
+                Option<&ClientInfo>,
             ),
             Option<&HiddenBy>,
         ),
@@ -76,7 +79,7 @@ pub fn publish_player_tiles(
         replicated,
         profile,
         attributes,
-        (&body_pose, &shift, &sprinting, health, air, dying),
+        (&body_pose, &shift, &sprinting, health, air, dying, info),
         hidden_by,
     ) in &mut players
     {
@@ -100,7 +103,9 @@ pub fn publish_player_tiles(
                         pose: pose(&transform),
                         spawn_profile: spawn_profile(sight.listing(), profile),
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
-                        entries: pose_entries(body_pose, shift, sprinting, health, air, dying),
+                        entries: pose_entries(
+                            body_pose, shift, sprinting, health, air, dying, info,
+                        ),
                     })
                     .into(),
                 ),

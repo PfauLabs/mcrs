@@ -13,7 +13,7 @@ pub enum ChatMode {
 }
 
 #[bitfield(u8)]
-#[derive(PartialEq, Eq, Encode, Decode)]
+#[derive(PartialEq, Eq, Encode, Decode, serde::Serialize, serde::Deserialize)]
 pub struct DisplayedSkinParts {
     pub cape: bool,
     pub jacket: bool,
@@ -25,7 +25,10 @@ pub struct DisplayedSkinParts {
     _pad: bool,
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Default, Encode, Decode)]
+#[derive(
+    Copy, Clone, PartialEq, Eq, Debug, Default, Encode, Decode, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum MainArm {
     Left,
     #[default]

@@ -920,7 +920,7 @@ mod tests {
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
-    use mcrs_minecraft_protocol::client_information::ChatMode;
+    use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, MainArm};
 
     #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
     struct Marker(u32);
@@ -939,6 +939,8 @@ mod tests {
             locale: locale.to_owned(),
             view_distance: 8,
             chat_mode: ChatMode::Enabled,
+            displayed_skin_parts: DisplayedSkinParts::new().with_hat(true),
+            main_arm: MainArm::Left,
         }
     }
 

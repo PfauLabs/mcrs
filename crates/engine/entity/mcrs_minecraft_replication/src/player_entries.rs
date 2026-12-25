@@ -1,8 +1,11 @@
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, MainArm};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
-use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, HEALTH, POSE, SHARED_FLAGS};
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    AIR_SUPPLY, HEALTH, PLAYER_MAIN_ARM, PLAYER_SKIN_PARTS, POSE, SHARED_FLAGS,
+};
 
 const DEFAULT_HEALTH: f32 = 1.0;
 
@@ -12,6 +15,8 @@ pub struct PlayerEntries {
     pub air: Air,
     pub pose: Pose,
     pub health: f32,
+    pub main_arm: MainArm,
+    pub skin_parts: DisplayedSkinParts,
 }
 
 impl Default for PlayerEntries {
@@ -21,6 +26,8 @@ impl Default for PlayerEntries {
             air: Air::default(),
             pose: Pose::default(),
             health: DEFAULT_HEALTH,
+            main_arm: MainArm::default(),
+            skin_parts: DisplayedSkinParts::new(),
         }
     }
 }
@@ -31,6 +38,8 @@ impl PartialEq for PlayerEntries {
             && self.air == other.air
             && self.pose == other.pose
             && self.health.to_bits() == other.health.to_bits()
+            && self.main_arm == other.main_arm
+            && self.skin_parts == other.skin_parts
     }
 }
 
@@ -60,6 +69,18 @@ impl PlayerEntries {
             entries.push(MetadataEntry {
                 index: HEALTH,
                 value: MetaDataValue::Float(self.health),
+            });
+        }
+        if sent.is_none_or(|sent| self.main_arm != sent.main_arm) {
+            entries.push(MetadataEntry {
+                index: PLAYER_MAIN_ARM,
+                value: MetaDataValue::HumanoidArm(self.main_arm),
+            });
+        }
+        if sent.is_none_or(|sent| self.skin_parts != sent.skin_parts) {
+            entries.push(MetadataEntry {
+                index: PLAYER_SKIN_PARTS,
+                value: MetaDataValue::Byte(self.skin_parts.into_bits().cast_signed()),
             });
         }
         entries

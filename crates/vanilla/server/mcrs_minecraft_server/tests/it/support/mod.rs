@@ -151,6 +151,8 @@ pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
         locale: "en_us".to_owned(),
         view_distance,
         chat_mode: ChatMode::Enabled,
+        displayed_skin_parts: DisplayedSkinParts::new(),
+        main_arm: MainArm::Right,
     }
 }
 

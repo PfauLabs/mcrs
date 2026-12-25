@@ -1,6 +1,6 @@
 use crate::despawn_inbound_player::despawn_inbound_player;
 use crate::pose_systems::PoseSystems;
-use crate::publish_pose::{OwnPoseEntries, publish_pose};
+use crate::publish_pose::{OwnPoseEntries, forget_own_pose_entries, publish_pose};
 use crate::send_own_attributes::send_own_attributes;
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::message::MessageReader;
@@ -78,7 +78,15 @@ impl Plugin for DimPlayerPlugin {
             FixedPostUpdate,
             PlayerMotionSet::Teleport.before(VoxelUpdateSet::NetworkSync),
         );
-        app.add_systems(FixedUpdate, publish_pose.in_set(PoseSystems::Publish));
+        app.add_systems(
+            FixedUpdate,
+            (
+                forget_own_pose_entries.run_if(on_message::<PlayerEnteredWorld>),
+                publish_pose,
+            )
+                .chain()
+                .in_set(PoseSystems::Publish),
+        );
         app.add_systems(
             FixedPreUpdate,
             dispatch_inbound_to_dim
