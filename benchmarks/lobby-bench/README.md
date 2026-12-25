@@ -19,7 +19,10 @@ The code is in `tools/lobby-bench`, `tools/lobby-crowd`, `tools/lobby-server` an
 
 - A real network. The default is the loopback interface. `--mbit`, `--round-trip` and similar
   options delay what the bots read. They do not drop packets.
-- A real client. A bot does not render and does not parse most packets.
+- A real client. A bot does not render and does not parse most packets. It reads the id and the
+  sizes of each packet. It decompresses only the start of a compressed packet. The server sends
+  many equal packets to all bots, so the bots decompress the start of each of them once. A bot
+  does not check the checksum of a compressed packet.
 - Authentication and encryption. The bots log in without them.
 - A proxy in front of the server.
 - Gameplay. The default world is flat. The bots walk, look, jump and swing.

@@ -8,7 +8,6 @@ use std::task::{Context, Poll, ready};
 use std::time::{Duration, Instant};
 
 use bytes::{Buf, Bytes};
-use mcrs_minecraft_network::packet_io::ByteStream;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpSocket;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
@@ -286,11 +285,8 @@ impl AsyncWrite for ShapedStream {
     }
 }
 
-impl ByteStream for ShapedStream {
-    type Reader = ShapedRead;
-    type Writer = CountedWrite;
-
-    fn split_stream(self) -> (Self::Reader, Self::Writer) {
+impl ShapedStream {
+    pub(crate) fn split(self) -> (ShapedRead, CountedWrite) {
         (self.read, self.write)
     }
 }

@@ -1,11 +1,14 @@
 use std::collections::BTreeSet;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use mcrs_minecraft_network::{FrameBuffers, RawConnection, ReceivedPacket};
+use bytes::BytesMut;
 use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::game::{ClientboundKeepAlive, ServerboundKeepAlive};
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::{
+    Bounded, CompressionThreshold, Decode, Encode, Packet, PacketEncoder, RECORD_LENGTH_BYTES,
+    VarInt, write_record,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundChunkBatchFinished, ClientboundChunkCacheRadius,
     ClientboundCommandSuggestions, ClientboundForgetLevelChunk, ClientboundLevelChunkWithLight,
@@ -19,17 +22,51 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundMovePlayerRot, ServerboundPlayerLoaded, ServerboundPong, ServerboundPunch,
 };
 
+use crate::inbox::{Arrived, Wanted};
+use crate::link::{CountedWrite, ShapedRead};
 use crate::speech::Speech;
 use crate::walk::Walk;
 use mcrs_minecraft_lobby_scenario::Crowd;
 use mcrs_process_usage::unix_now;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const COLUMNS_PER_TICK: f32 = 64.0;
 const OFFLINE_UUID_VERSION: u8 = 3;
+const CHUNK_POSITION_BYTES: usize = 2 * size_of::<i32>();
+const UUID_VERSION_END: usize = VarInt::MAX_SIZE + 7;
+const CLOSE_LIMIT: Duration = Duration::from_secs(30);
+
+fn payload_read(id: i32) -> usize {
+    match id {
+        ClientboundPlayerPosition::ID
+        | ClientboundKeepAlive::ID
+        | ClientboundPing::ID
+        | ClientboundForgetLevelChunk::ID
+        | ClientboundChunkCacheRadius::ID
+        | ClientboundRemoveEntities::ID => usize::MAX,
+        ClientboundLevelChunkWithLight::ID => CHUNK_POSITION_BYTES,
+        ClientboundCommandSuggestions::ID => VarInt::MAX_SIZE,
+        ClientboundAddEntity::ID => UUID_VERSION_END,
+        _ => 0,
+    }
+}
+
+async fn drain(mut reader: ShapedRead) {
+    let mut scratch = [0; 4096];
+    let read_out =
+        async { while matches!(reader.read(&mut scratch).await, Ok(read) if read > 0) {} };
+    if tokio::time::timeout(CLOSE_LIMIT, read_out).await.is_err() {
+        eprintln!("a server kept a connection open after a bot left it");
+    }
+}
 
 pub(crate) struct Client {
-    connection: RawConnection<Speech>,
-    buffers: FrameBuffers<Speech>,
+    writer: CountedWrite,
+    speech: Speech,
+    threshold: CompressionThreshold,
+    encoder: PacketEncoder,
+    record: BytesMut,
+    translated: BytesMut,
     walk: Walk,
     is_placed: bool,
     pub players: BTreeSet<i32>,
@@ -47,10 +84,19 @@ pub(crate) enum Heard {
 }
 
 impl Client {
-    pub fn new(connection: RawConnection<Speech>, walk: Walk) -> Self {
+    pub fn new(
+        writer: CountedWrite,
+        speech: Speech,
+        threshold: CompressionThreshold,
+        walk: Walk,
+    ) -> Self {
         Self {
-            connection,
-            buffers: FrameBuffers::default(),
+            writer,
+            speech,
+            threshold,
+            encoder: PacketEncoder::new(),
+            record: BytesMut::new(),
+            translated: BytesMut::new(),
             walk,
             is_placed: false,
             players: BTreeSet::new(),
@@ -63,21 +109,53 @@ impl Client {
         self.is_placed
     }
 
-    pub(crate) fn receive(&mut self) -> anyhow::Result<Option<ReceivedPacket>> {
-        self.connection
-            .try_recv()
-            .context("the server ended the connection")
+    pub(crate) fn wanted(&self, wire_id: i32) -> Wanted {
+        let id = self.speech.game_id(wire_id);
+        Wanted {
+            id,
+            payload: payload_read(id),
+        }
     }
 
     pub(crate) fn say<P: Packet + Encode>(&mut self, packet: &P) -> anyhow::Result<()> {
-        self.connection
-            .append(packet, &mut self.buffers)
+        self.append(packet)
             .with_context(|| format!("the bot cannot write {}", P::NAME))
     }
 
-    pub fn answer(&mut self, packet: &ReceivedPacket) -> anyhow::Result<Heard> {
-        let at = packet.timestamp;
-        let body = &mut &packet.payload[..];
+    fn append<P: Packet + Encode>(&mut self, packet: &P) -> anyhow::Result<()> {
+        self.record.clear();
+        write_record(&mut self.record, packet)?;
+        let native = self.record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
+        let spoken = if self.speech.is_native() {
+            native
+        } else {
+            self.translated.clear();
+            self.speech
+                .translate(native, &mut self.translated)
+                .context("the protocol of the bot has no such packet")?;
+            &self.translated[..]
+        };
+        self.encoder.append_encoded(spoken, self.threshold)?;
+        Ok(())
+    }
+
+    pub(crate) async fn flush(&mut self) -> anyhow::Result<()> {
+        self.writer
+            .write_all(self.encoder.framed())
+            .await
+            .context("the bot cannot send")?;
+        self.encoder.clear();
+        Ok(())
+    }
+
+    pub(crate) async fn leave(mut self, reader: ShapedRead) {
+        if self.writer.shutdown().await.is_ok() {
+            tokio::spawn(drain(reader));
+        }
+    }
+
+    pub fn answer(&mut self, packet: &Arrived<'_>, at: Instant) -> anyhow::Result<Heard> {
+        let body = &mut &packet.head[..];
         if packet.id == ClientboundPlayerPosition::ID {
             let teleport = ClientboundPlayerPosition::decode(body)?;
             self.say(&ServerboundAcceptTeleportation {
@@ -137,8 +215,7 @@ impl Client {
         if self.is_placed {
             self.act(crowd)?;
         }
-        self.say(&ServerboundClientTickEnd)?;
-        self.connection.flush().context("the bot cannot send")
+        self.say(&ServerboundClientTickEnd)
     }
 
     fn act(&mut self, crowd: &Crowd) -> anyhow::Result<()> {

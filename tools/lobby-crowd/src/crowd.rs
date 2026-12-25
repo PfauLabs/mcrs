@@ -2,6 +2,7 @@ use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crate::heads::Heads;
 use crate::link::Link;
 use crate::schedule::client_protocols;
 use mcrs_minecraft_lobby_scenario::Clock;
@@ -38,6 +39,7 @@ pub struct Crowd {
     pub clock: Clock,
     pub scenario: Scenario,
     link: Arc<Link>,
+    heads: Heads,
     protocols: Vec<i32>,
     slots: Vec<Slot>,
     bot_ticks: AtomicU64,
@@ -60,6 +62,7 @@ impl Crowd {
             address,
             clock,
             link: Arc::new(Link::new(scenario.link)),
+            heads: Heads::default(),
             protocols: client_protocols(&scenario),
             slots: (0..scenario.most_players())
                 .map(|_| Slot::default())
@@ -78,6 +81,10 @@ impl Crowd {
 
     pub(crate) fn link(&self) -> &Arc<Link> {
         &self.link
+    }
+
+    pub(crate) fn heads(&self) -> &Heads {
+        &self.heads
     }
 
     pub(crate) fn protocol(&self, bot: usize) -> i32 {

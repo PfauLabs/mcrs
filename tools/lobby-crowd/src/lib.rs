@@ -1,5 +1,8 @@
 mod bot;
 mod crowd;
+mod heads;
+mod inbox;
+mod lent;
 mod link;
 mod play;
 mod schedule;

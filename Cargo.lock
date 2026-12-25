@@ -9794,6 +9794,7 @@ dependencies = [
  "anyhow",
  "bevy_math",
  "bytes",
+ "flate2",
  "mcrs_minecraft_core",
  "mcrs_minecraft_lobby_scenario",
  "mcrs_minecraft_network",
@@ -9804,6 +9805,7 @@ dependencies = [
  "mcrs_process_usage",
  "rand_core 0.10.0",
  "rand_xoshiro",
+ "rustc-hash 2.1.1",
  "tokio",
 ]
 

@@ -1,20 +1,22 @@
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::{BufMut, BytesMut};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_protocol::frame::TransformFault;
-use mcrs_minecraft_protocol::frame::{FaultKind, FrameTransform, PacketFrame, Translated};
 use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, Encode, PROTOCOL_1_21_4, PROTOCOL_1_21_11, PROTOCOL_26_1,
-    PROTOCOL_26_2, VarInt,
+    PROTOCOL_26_2, Packet, VarInt,
 };
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundAcceptTeleportation, ServerboundPunch,
+};
 
 pub(crate) const UNKNOWN_PACKET: i32 = i32::MAX;
 
-#[derive(Clone, Copy)]
 pub(crate) struct Speech {
     protocol: i32,
+    heard: Vec<i32>,
+    spoken: Vec<Option<i32>>,
 }
 
 type Names = Option<&'static [&'static str]>;
@@ -24,10 +26,14 @@ fn names(tables: &'static [PacketNames], state: ConnectionState) -> Names {
     Some(table.names)
 }
 
+fn row(table: Names, name: &str) -> Option<i32> {
+    let row = table?.iter().position(|&other| other == name)?;
+    i32::try_from(row).ok()
+}
+
 fn renumber(id: i32, from: Names, to: Names) -> Option<i32> {
     let name = from?.get(usize::try_from(id).ok()?)?;
-    let row = to?.iter().position(|other| other == name)?;
-    i32::try_from(row).ok()
+    row(to, name)
 }
 
 impl Speech {
@@ -38,14 +44,45 @@ impl Speech {
             "the bots speak the protocols {known:?} and {}, not {protocol}",
             VERSION.protocol_version
         );
-        Ok(Self { protocol })
+        let mut speech = Self {
+            protocol,
+            heard: Vec::new(),
+            spoken: Vec::new(),
+        };
+        if !speech.is_native() {
+            speech.learn();
+        }
+        Ok(speech)
     }
 
-    fn is_native(self) -> bool {
+    fn learn(&mut self) {
+        let state = ConnectionState::Game;
+        let theirs = self.clientbound(state);
+        let native = names(clientbound::PACKET_NAMES_778, state);
+        self.heard = (0..theirs.map_or(0, <[_]>::len))
+            .map(|id| {
+                let id = i32::try_from(id).ok();
+                id.and_then(|id| renumber(id, theirs, native))
+                    .unwrap_or(UNKNOWN_PACKET)
+            })
+            .collect();
+        let theirs = self.serverbound();
+        let native = names(serverbound::PACKET_NAMES_778, state);
+        self.spoken = native
+            .into_iter()
+            .flatten()
+            .map(|&name| {
+                let swings = name == ServerboundPunch::NAME && self.protocol <= PROTOCOL_26_2;
+                row(theirs, if swings { "swing" } else { name })
+            })
+            .collect();
+    }
+
+    pub(crate) fn is_native(&self) -> bool {
         self.protocol == VERSION.protocol_version
     }
 
-    fn clientbound(self, state: ConnectionState) -> Names {
+    fn clientbound(&self, state: ConnectionState) -> Names {
         let tables = match self.protocol {
             PROTOCOL_1_21_4 => clientbound::PACKET_NAMES_769,
             PROTOCOL_1_21_11 => clientbound::PACKET_NAMES_774,
@@ -55,7 +92,7 @@ impl Speech {
         names(tables, state)
     }
 
-    fn serverbound(self) -> Names {
+    fn serverbound(&self) -> Names {
         let tables = match self.protocol {
             PROTOCOL_1_21_4 => serverbound::PACKET_NAMES_769,
             PROTOCOL_1_21_11 => serverbound::PACKET_NAMES_774,
@@ -65,101 +102,36 @@ impl Speech {
         names(tables, ConnectionState::Game)
     }
 
-    pub(crate) fn native_id(self, state: ConnectionState, id: i32) -> i32 {
+    pub(crate) fn configuration_id(&self, id: i32) -> i32 {
         if self.is_native() {
             return id;
         }
+        let state = ConnectionState::Configuration;
         let native = names(clientbound::PACKET_NAMES_778, state);
         renumber(id, self.clientbound(state), native).unwrap_or(UNKNOWN_PACKET)
     }
 
-    fn write(self, id: i32, body: &[u8], out: &mut BytesMut) -> Option<()> {
-        let native = names(serverbound::PACKET_NAMES_778, ConnectionState::Game);
-        let name = *native?.get(usize::try_from(id).ok()?)?;
-        let swings = name == "punch" && self.protocol <= PROTOCOL_26_2;
-        let spoken = if swings { "swing" } else { name };
-        let row = self
-            .serverbound()?
-            .iter()
-            .position(|&other| other == spoken)?;
-        VarInt(i32::try_from(row).ok()?).encode(out.writer()).ok()?;
-        if swings {
+    pub(crate) fn game_id(&self, id: i32) -> i32 {
+        if self.is_native() {
+            return id;
+        }
+        let heard = usize::try_from(id).ok().and_then(|id| self.heard.get(id));
+        heard.copied().unwrap_or(UNKNOWN_PACKET)
+    }
+
+    pub(crate) fn translate(&self, packet: &[u8], out: &mut BytesMut) -> Option<()> {
+        let mut body = packet;
+        let VarInt(id) = VarInt::decode(&mut body).ok()?;
+        let row = (*self.spoken.get(usize::try_from(id).ok()?)?)?;
+        VarInt(row).encode(out.writer()).ok()?;
+        if id == ServerboundPunch::ID && self.protocol <= PROTOCOL_26_2 {
             out.put_u8(0);
-        } else if name == "accept_teleportation" && self.protocol <= PROTOCOL_26_2 {
-            let teleport = VarInt::decode(&mut &body[..]).ok()?;
+        } else if id == ServerboundAcceptTeleportation::ID && self.protocol <= PROTOCOL_26_2 {
+            let teleport = VarInt::decode(&mut body).ok()?;
             teleport.encode(out.writer()).ok()?;
         } else {
             out.put_slice(body);
         }
         Some(())
-    }
-}
-
-impl FrameTransform for Speech {
-    type Buffers = ();
-    type SharedForm = ();
-    type Tally = ();
-
-    fn capacity((): &()) -> usize {
-        0
-    }
-
-    fn inbound(
-        &mut self,
-        frame: &PacketFrame,
-        out: &mut Vec<PacketFrame>,
-        (): &mut (),
-    ) -> Result<Translated, TransformFault> {
-        if self.is_native() {
-            return Ok(Translated::Unchanged);
-        }
-        out.push(PacketFrame {
-            id: self.native_id(ConnectionState::Game, frame.id),
-            body: Bytes::clone(&frame.body),
-        });
-        Ok(Translated::Written)
-    }
-
-    fn outbound(
-        &mut self,
-        packet: &[u8],
-        records: &mut BytesMut,
-        (): &mut (),
-    ) -> Result<Translated, TransformFault> {
-        if self.is_native() {
-            return Ok(Translated::Unchanged);
-        }
-        let fault = |id| TransformFault {
-            id,
-            kind: FaultKind::Internal,
-        };
-        let mut body = packet;
-        let VarInt(id) = VarInt::decode(&mut body).map_err(|_| fault(-1))?;
-        let start = records.len();
-        records.put_u32(0);
-        self.write(id, body, records).ok_or(fault(id))?;
-        let length = u32::try_from(records.len() - start - 4).map_err(|_| fault(id))?;
-        if let Some(prefix) = records.get_mut(start..start + 4) {
-            prefix.copy_from_slice(&length.to_be_bytes());
-        }
-        Ok(Translated::Written)
-    }
-
-    fn frame(
-        &mut self,
-        _: &[u8],
-        _: &mut BytesMut,
-        (): &mut (),
-    ) -> Result<Translated, TransformFault> {
-        Ok(Translated::Unchanged)
-    }
-
-    fn connection_packet<'a>(
-        &'a mut self,
-        _: ConnectionState,
-        native: &'a [u8],
-        (): &'a mut (),
-    ) -> &'a [u8] {
-        native
     }
 }
