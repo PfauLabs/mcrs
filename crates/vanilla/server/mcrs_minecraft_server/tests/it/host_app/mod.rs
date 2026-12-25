@@ -186,7 +186,6 @@ pub fn sub_app(app: &mut App, label: Entity) -> &mut SubApp {
         .resource_mut::<DimCells>()
         .into_inner()
         .cell_sub_apps_mut(label)
-        .next()
         .expect("the dimension is running")
 }
 

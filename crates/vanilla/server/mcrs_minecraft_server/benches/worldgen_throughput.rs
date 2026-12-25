@@ -179,7 +179,6 @@ fn cell(app: &mut App, label: Entity) -> &mut World {
         .resource_mut::<DimCells>()
         .into_inner()
         .cell_sub_apps_mut(label)
-        .next()
         .expect("the dimension is running")
         .world_mut()
 }

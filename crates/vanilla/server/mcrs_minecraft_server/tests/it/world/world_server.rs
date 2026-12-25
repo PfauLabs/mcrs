@@ -73,6 +73,7 @@ pub fn cell_worlds(app: &mut App, label: Entity) -> Vec<&mut World> {
         .into_inner()
         .cell_sub_apps_mut(label)
         .map(bevy_app::SubApp::world_mut)
+        .into_iter()
         .collect()
 }
 

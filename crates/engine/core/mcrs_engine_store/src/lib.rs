@@ -12,5 +12,5 @@ pub use disk_store::{
     RecordDecision, RecordSize,
 };
 pub use shared_store::SharedStore;
-pub use store_messages::{StoreAnswer, StoreInput, StoreOutput};
+pub use store_messages::{StoreInput, StoreOutput};
 pub use versioned_chunk::{ChunkVersion, VersionedChunk};

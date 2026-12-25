@@ -121,7 +121,7 @@ pub struct ReportedView {
 
 struct ClosingStore {
     label: Entity,
-    store: SharedStore<RegionDisk, ()>,
+    store: SharedStore<RegionDisk>,
     pending: Option<PendingDisk>,
 }
 
@@ -135,9 +135,9 @@ impl ClosingStore {
 }
 
 impl PendingDisk {
-    fn into_store(mut self) -> SharedStore<RegionDisk, ()> {
+    fn into_store(mut self) -> SharedStore<RegionDisk> {
         for input in self.held {
-            self.store.send((), input);
+            self.store.send(input);
         }
         self.store
     }
@@ -159,12 +159,12 @@ struct Dim {
     unsent_from: Tick,
     store_answers: Vec<ColumnStoreOutput>,
     generated: Vec<GenerationAnswer>,
-    store: SharedStore<RegionDisk, ()>,
+    store: SharedStore<RegionDisk>,
     pending: Option<PendingDisk>,
 }
 
 struct PendingDisk {
-    store: SharedStore<RegionDisk, ()>,
+    store: SharedStore<RegionDisk>,
     held: Vec<ColumnStoreInput>,
 }
 
@@ -201,7 +201,7 @@ impl Dim {
     fn send(&mut self, input: ColumnStoreInput) {
         match &mut self.pending {
             Some(pending) => pending.held.push(input),
-            None => self.store.send((), input),
+            None => self.store.send(input),
         }
     }
 
@@ -359,14 +359,15 @@ impl DimCells {
     }
 
     #[cfg(feature = "world-access")]
-    pub fn cell_sub_apps_mut(&mut self, label: Entity) -> impl Iterator<Item = &mut SubApp> {
-        let held = self.dims.contains_key(&label).then_some(label);
-        let worlds = self.worlds.get();
-        if let Some(label) = held {
-            lend(worlds, label);
+    pub fn cell_sub_apps_mut(&mut self, label: Entity) -> Option<&mut SubApp> {
+        if !self.dims.contains_key(&label) {
+            return None;
         }
-        held.and_then(|label| worlds.lent.get_mut(&label))
-            .into_iter()
+        let worlds = self.worlds.get();
+        lend(worlds, label);
+        worlds
+            .lent
+            .get_mut(&label)
             .map(|lent| lent.world_mut().sub_app_mut())
     }
 
@@ -506,12 +507,12 @@ impl DimCells {
             .map(|(&label, retiring)| (label, &mut retiring.dim));
         for (label, dim) in dims.chain(retiring) {
             for answer in dim.store.answers() {
-                let key = *answer.output.key();
+                let key = *answer.key();
                 let held = self.wants.remove(&(label, key));
-                if let (StoreOutput::Missing { .. }, Some(want)) = (&answer.output, held) {
+                if let (StoreOutput::Missing { .. }, Some(want)) = (&answer, held) {
                     self.routed.push(want);
                 }
-                dim.store_answers.push(answer.output);
+                dim.store_answers.push(answer);
                 self.awake.insert(label);
             }
         }
@@ -1092,12 +1093,12 @@ mod tests {
             panic!("the closed dimension has no closing store");
         };
         closing.install_pending();
-        closing.store.send((), StoreInput::Get { key });
+        closing.store.send(StoreInput::Get { key });
         block_on(closing.store.answered());
         let kept: Vec<i64> = closing
             .store
             .answers()
-            .filter_map(|answer| match answer.output {
+            .filter_map(|answer| match answer {
                 StoreOutput::Found { chunk, .. } => Some(chunk.chunk.inhabited_time),
                 _ => None,
             })
@@ -1165,12 +1166,12 @@ mod tests {
                 &mut cells.dims.get_mut(&label).expect("the dimension").store
             };
             for &key in &columns {
-                store.send((), StoreInput::Get { key });
+                store.send(StoreInput::Get { key });
             }
             block_on(store.answered());
             let mut found: Vec<ColumnPos> = store
                 .answers()
-                .filter_map(|answer| match answer.output {
+                .filter_map(|answer| match answer {
                     StoreOutput::Found { key, .. } => Some(key),
                     _ => None,
                 })
@@ -1211,13 +1212,13 @@ mod tests {
         let Some(retiring) = cells.retiring.get_mut(&closed) else {
             panic!("the closed dimension is no longer retiring");
         };
-        retiring.dim.store.send((), StoreInput::Get { key });
+        retiring.dim.store.send(StoreInput::Get { key });
         block_on(retiring.dim.store.answered());
         let kept: Vec<i64> = retiring
             .dim
             .store
             .answers()
-            .filter_map(|answer| match answer.output {
+            .filter_map(|answer| match answer {
                 StoreOutput::Found { chunk, .. } => Some(chunk.chunk.inhabited_time),
                 _ => None,
             })
@@ -1273,7 +1274,7 @@ mod tests {
         let answered: Vec<ColumnPos> = dim
             .store
             .answers()
-            .filter_map(|answer| match answer.output {
+            .filter_map(|answer| match answer {
                 StoreOutput::Missing { key } => Some(key),
                 _ => None,
             })
