@@ -62,10 +62,6 @@ impl Plugin for VoxelServerPlugin {
         }
         app.add_plugins(TaskPoolPlugin { task_pool_options });
 
-        app.edit_schedule(Update, |schedule| {
-            schedule.set_executor(SingleThreadedExecutor::new());
-        });
-
         if !app.is_plugin_added::<TimePlugin>() {
             app.add_plugins(TimePlugin);
         }
@@ -83,9 +79,7 @@ impl Plugin for VoxelServerPlugin {
     }
 
     fn cleanup(&self, app: &mut App) {
-        if app.world().get_resource::<WorldPlacement>() == Some(&WorldPlacement::Inline) {
-            run_schedules_on_one_thread(app.world_mut());
-        }
+        run_schedules_on_one_thread(app.world_mut());
     }
 }
 

@@ -56,9 +56,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 mcrs runs work in parallel according to the data it reads and writes. This page explains how systems share the tick, how the entity motion pass uses a frozen body grid, and which guarantees the tests check today.
 
-## Systems that touch different data run together
+## The server runs the systems of one world in order
 
-mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. Bevy runs two systems at the same time when their data access does not overlap, so you write no lock for this. The Bevy scheduler finds the conflicts when it builds the schedule graph. The compiler does not check them.
+mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. The server runs the tick schedules of the host app and of each dimension on the single-threaded executor of Bevy, so two systems of one world do not run at the same time. The tick is mostly a serial chain of systems, and a multi-threaded executor spent more time on thread wake-ups than it saved. The parallel work is inside systems, which split their entities or tiles on the compute pool, and between dimension worlds.
 
 System sets, which are named groups of systems, fix the order between the groups. The project also checks the schedule for ambiguity, as section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md) describes. The tick is split into a few phases with few sync points.[^364]
 

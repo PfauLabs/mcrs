@@ -446,6 +446,8 @@ A step can also read only a frozen view and write only its own item. Then the dr
 
 Inside the tick, the engine's driver is Bevy. There is no task graph, worker scheduler or dependency analyser of our own between systems.
 
+In the server, the tick schedules of the host app and of each dimension use the single-threaded executor. The systems of one world run one after the other. The tick is mostly a serial chain of systems, so a multi-threaded executor adds more thread wake-ups than parallel work. A system that has much work splits it on the compute pool. The dimension worlds still tick at the same time.
+
 Inside one system, a domain can run its tile tasks with dependency counters: a task starts when the tasks it reads from have ended, and each ending task decrements the counters of its dependents. The counters live for one tick, on the Bevy compute pool. The entity domain uses them to overlap the sequential groups, the movement checks and the main pass, and the block domain to drive its colour phases without global barriers. Bevy stays the scheduler between systems.
 
 - Shards are data: an index or a component per domain.
