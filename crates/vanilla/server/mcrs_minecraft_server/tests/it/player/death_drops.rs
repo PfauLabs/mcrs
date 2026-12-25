@@ -23,6 +23,7 @@ use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -303,6 +304,7 @@ fn start(case: &Case) -> (PlayServer, Entity, Entity) {
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
         VanillaDeathDropsPlugin,
+        EnchantmentEffectsPlugin,
         VanillaRespawnPlugin::default(),
     ));
     let mut server = PlayServer::start_in(

@@ -5642,6 +5642,7 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_enchantment_effects",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_packet_events",
@@ -6392,7 +6393,6 @@ dependencies = [
 name = "mcrs_minecraft_enchantment_effects"
 version = "0.6.0"
 dependencies = [
- "bevy_ecs",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_enchantment",
@@ -10673,6 +10673,7 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_effects",
  "mcrs_minecraft_enchantment_key",
@@ -10683,6 +10684,7 @@ dependencies = [
  "mcrs_minecraft_engine_slot_gate",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_inventory_file",
@@ -11999,7 +12001,6 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
- "mcrs_minecraft_enchantment_effects",
  "mcrs_minecraft_engine_access",
  "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_block_update",
@@ -12757,6 +12758,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_effects",
  "mcrs_minecraft_enchantment_key",
@@ -12797,6 +12799,7 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_effects",
  "mcrs_minecraft_engine_block",
@@ -12818,7 +12821,6 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_loot_table",
- "mcrs_minecraft_player_holders",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_resource",
  "serde",

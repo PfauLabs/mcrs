@@ -1,6 +1,7 @@
 use crate::player_entity_type::PlayerEntityType;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
@@ -74,7 +75,7 @@ pub(crate) fn armour_take(world: &World, query: &GateQuery) -> Filter {
     let Some(rule) = Holder::Inventory.slot(query.slot.index) else {
         return Filter::Refuses;
     };
-    let effects = world.get_resource::<EnchantmentEffects>();
+    let effects = world.get_resource::<Baked<EnchantmentEffects>>();
     let view = Stacks::view_in(world, query.stack);
     let held: Option<Enchantments<'_>> = view.as_ref().and_then(Holds::get);
     let lock = match (effects, held) {

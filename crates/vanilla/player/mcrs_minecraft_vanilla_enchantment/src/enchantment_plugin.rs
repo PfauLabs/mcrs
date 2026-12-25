@@ -1,9 +1,8 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::query::{Added, Changed};
-use bevy_ecs::schedule::common_conditions::{
-    any_match_filter, on_message, resource_exists_and_changed,
-};
+use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message, resource_exists};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block_update::BlockBroken;
@@ -13,7 +12,6 @@ use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_shared::{PersistScope, PersistedAppExt};
 use mcrs_minecraft_engine_slots::{Selected, SlotChanged};
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 
 use crate::equipment_attributes::{
     CarriedEquipmentModifiers, EquipmentModifiers, apply_equipment_attributes,
@@ -44,9 +42,6 @@ pub(crate) struct DimensionEnchantmentPlugin;
 
 impl Plugin for DimensionEnchantmentPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<EnchantmentEffectsPlugin>() {
-            app.add_plugins(EnchantmentEffectsPlugin);
-        }
         app.add_message::<SlotChanged>()
             .add_message::<BlockBroken>()
             .add_systems(
@@ -56,9 +51,9 @@ impl Plugin for DimensionEnchantmentPlugin {
                         .run_if(
                             on_message::<SlotChanged>
                                 .or_eager(any_match_filter::<Changed<Selected>>)
-                                .or_eager(any_match_filter::<Added<EquipmentModifiers>>)
-                                .or_eager(resource_exists_and_changed::<EnchantmentEffects>),
+                                .or_eager(any_match_filter::<Added<EquipmentModifiers>>),
                         )
+                        .run_if(resource_exists::<Baked<EnchantmentEffects>>)
                         .in_set(TickSet::Project)
                         .before(OwnAttributesSet),
                     wear_tools

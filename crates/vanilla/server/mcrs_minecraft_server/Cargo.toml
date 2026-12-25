@@ -24,7 +24,6 @@ mcrs_minecraft_vanilla_block_drops.workspace = true
 mcrs_minecraft_vanilla_command.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_vanilla_server_state.workspace = true
-mcrs_minecraft_enchantment_effects.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
@@ -57,6 +56,7 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_loot_table.workspace = true
 mcrs_minecraft_loot_table_bake.workspace = true
+mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_block_support.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
@@ -156,7 +156,6 @@ mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_player_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
 mcrs_minecraft_menu_key.workspace = true

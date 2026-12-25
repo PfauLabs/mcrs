@@ -6,6 +6,7 @@ use bevy_ecs::query::{Changed, With};
 use bevy_ecs::system::{Commands, Local, Query, Res};
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_enchantment_effects::{EnchantmentEffects, stack_modifiers};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::Stacks;
@@ -84,7 +85,7 @@ pub(crate) fn apply_equipment_attributes(
     reselected: Query<Entity, (With<Player>, Changed<Selected>)>,
     mut players: Query<(Entity, &Slots, &Selected, Option<&mut EquipmentModifiers>), With<Player>>,
     stacks: Stacks,
-    effects: Res<EnchantmentEffects>,
+    effects: Res<Baked<EnchantmentEffects>>,
     mut dirty: Local<Vec<(Entity, EquipmentSlot)>>,
     mut next: Local<[Vec<(Attribute, InstanceModifier)>; EquipmentSlot::ALL.len()]>,
     mut commands: Commands,
@@ -107,9 +108,8 @@ pub(crate) fn apply_equipment_attributes(
             .iter()
             .map(|player| (player, EquipmentSlot::MainHand)),
     );
-    let rebaked = effects.is_changed();
     for (player, .., modifiers) in players.iter_mut() {
-        if rebaked || modifiers.is_some_and(|modifiers| modifiers.is_added()) {
+        if modifiers.is_some_and(|modifiers| modifiers.is_added()) {
             dirty.extend(EquipmentSlot::ALL.map(|slot| (player, slot)));
         }
     }

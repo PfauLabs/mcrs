@@ -3,7 +3,6 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
 };
-use mcrs_minecraft_enchantment_effects::{LootSources, bake_enchantment_effects};
 use mcrs_minecraft_engine_block::{
     BakedDrops, BlockBake, BlockSimulationConfig, BlockTablesPlugin,
 };
@@ -59,35 +58,18 @@ impl Plugin for VanillaBlocksPlugin {
 }
 
 fn refuses_loot(blocks: &Blocks, registries: &Registries, items: &ItemTable) -> bool {
-    let (loot, loot_issues) = match bake_loot_tables(blocks, registries, items) {
-        Ok(baked) => baked,
+    match bake_loot_tables(blocks, registries, items) {
+        Ok((_, issues)) => {
+            for issue in &issues {
+                tracing::error!("{issue}");
+            }
+            !issues.is_empty()
+        }
         Err(error) => {
             tracing::error!("{error}");
-            return true;
+            true
         }
-    };
-    for issue in &loot_issues {
-        tracing::error!("{issue}");
     }
-    let (_, enchantment_issues) = bake_enchantment_effects(
-        registries,
-        Some(LootSources {
-            definitions: blocks,
-            items,
-            named: &loot.named,
-        }),
-    );
-    let enchantment_issues = match enchantment_issues {
-        Ok(issues) => issues,
-        Err(error) => {
-            tracing::error!("{error}");
-            return true;
-        }
-    };
-    for issue in &enchantment_issues {
-        tracing::error!("{issue}");
-    }
-    !(loot_issues.is_empty() && enchantment_issues.is_empty())
 }
 
 fn bake_drops(
