@@ -6,8 +6,8 @@ use crate::keep_alive::{Answer, AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
-    AppendError, FrameBuffers, FrameWriter, KEPT_WHILE_IDLE, OutboundBatch, PhaseIds, Stop,
-    WirePhase, WriterQueue, only_record,
+    AppendError, FrameBuffers, FrameWriter, OutboundBatch, PhaseIds, Stop, WirePhase, WriterQueue,
+    only_record,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
@@ -506,7 +506,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                     continue;
                 }
                 dec.release_decompressor();
-                if T::capacity(&buffers) > KEPT_WHILE_IDLE {
+                if T::capacity(&buffers) > 0 {
                     buffers = T::Buffers::default();
                 }
                 let idle = raw.is_empty() && dec.release_if_empty();
@@ -845,7 +845,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 }
             }
             Err(TryRecvError::Empty) => {
-                frames.release_large_buffers();
+                frames.release_idle_buffers();
                 writer.flush().await?;
             }
             Err(TryRecvError::Disconnected) => return Ok(()),

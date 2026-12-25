@@ -299,6 +299,12 @@ impl FrameChunks {
         drop(self.encoder.take());
     }
 
+    pub(crate) fn reserve_when_released(&mut self, bytes: usize) {
+        if self.encoder.capacity() == 0 {
+            self.encoder.reserve(bytes);
+        }
+    }
+
     pub(crate) fn shrink_to(&mut self, chunks: usize) {
         self.chunks.shrink_to(chunks);
     }
