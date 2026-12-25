@@ -22,6 +22,7 @@ mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
+smallvec.workspace = true
 tracing.workspace = true
 
 [features]

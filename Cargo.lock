@@ -6627,6 +6627,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
+ "smallvec",
  "tracing",
 ]
 
