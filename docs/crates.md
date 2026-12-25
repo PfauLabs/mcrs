@@ -443,7 +443,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_bridge`: The session side of the network edge: the bridge between the connections and the host, sessions, disconnects, dimension inputs and latency
 - `mcrs_minecraft_engine_bus`: The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time
 - `mcrs_minecraft_engine_cells`: The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the entity id ranges, the roster, join placement, the chunk write settings and the autosave cadence
-- `mcrs_minecraft_engine_channel`: The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the join preparation and the player roster rows
+- `mcrs_minecraft_engine_channel`: The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the join preparation, the player roster rows and the index of the online players
 - `mcrs_minecraft_engine_column_lifecycle`: The loading, the tickets, the simulation area, the light gate and the trace of a column
 - `mcrs_minecraft_engine_column_streams`: The column streams of a dimension world: the column packets, the light codec, held light and hot tickets
 - `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column production, column light, the scheduled ticks of the loaded columns and heightmap upkeep

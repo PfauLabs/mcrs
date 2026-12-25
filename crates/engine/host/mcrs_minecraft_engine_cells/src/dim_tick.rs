@@ -20,7 +20,7 @@ use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::dimension_stats::{DimensionSample, Measure, take_sample};
-use crate::own_players::OwnPlayers;
+use crate::own_players::{OwnPlayers, OwnRow};
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
@@ -90,7 +90,7 @@ pub struct DimOutput {
     pub(crate) prepared: Vec<JoinPrepared>,
     pub(crate) wants_entity_ids: bool,
     pub(crate) wants_players: bool,
-    pub(crate) roster: Vec<RosterRow>,
+    pub(crate) roster: Vec<OwnRow>,
     pub(crate) clock_edits: Vec<EditClock>,
     pub(crate) whitelist_edits: Vec<EditWhitelist>,
     pub(crate) ban_edits: Vec<EditBans>,

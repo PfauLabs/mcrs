@@ -525,7 +525,7 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
     let anchor = host
         .spawn((profile.clone(), SessionBundle::new(session)))
         .id();
-    let (raw, _) = mock_connection::make_mock_raw_connection();
+    let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
     let connection = host
         .spawn((
             profile,

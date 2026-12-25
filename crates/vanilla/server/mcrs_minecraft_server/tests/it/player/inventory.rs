@@ -10,7 +10,7 @@ use bevy_math::DVec3;
 use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_bridge::{Departing, DisconnectProtocolPlugin};
+use mcrs_minecraft_engine_bridge::Departing;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, WorldSave};
@@ -94,7 +94,6 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
-        DisconnectProtocolPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,

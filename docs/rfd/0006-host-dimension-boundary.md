@@ -246,6 +246,10 @@ goes through `X` and never through `ToDim`.
 A report is a message with data. The flag that says "a player save failed" becomes a message
 that names the session and the error.
 
+The host owns the names of the online players, in an index in name order. A join adds a player and
+a leave removes it. A dimension reports no name and no UUID in its roster rows, because the host
+adds them from the index when it sends the rows to a cell.
+
 ### Entity parcels
 
 An `EntityParcel` is an entity in the form that crosses a boundary. It holds:

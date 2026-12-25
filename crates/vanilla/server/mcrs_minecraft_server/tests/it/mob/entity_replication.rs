@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
-use mcrs_minecraft_engine_bridge::{DisconnectProtocolPlugin, SessionConnection};
+use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_edge::MuxerPlacement;
@@ -161,7 +161,6 @@ impl Scene {
     fn crowd_with(players: usize, viewers: usize, muxer: Placement) -> Self {
         let mut app = host_app::make_host_app();
         app.insert_resource(MuxerPlacement(muxer));
-        app.add_plugins(DisconnectProtocolPlugin);
         let mut server = PlayServer::start(app, &[], 0);
         let uuids: Vec<Uuid> = (0..players).map(|_| Uuid::new_v4()).collect();
         let dim = server.dim;
