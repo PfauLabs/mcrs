@@ -1,3 +1,4 @@
+mod enchantment_id;
 mod kit_command;
 mod life_steal_plugin;
 

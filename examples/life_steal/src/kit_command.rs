@@ -10,7 +10,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::IntoText;
 
-use crate::life_steal_plugin::{LIFE_STEAL, THORNS, enchantment_id};
+use crate::enchantment_id::{LIFE_STEAL, THORNS, enchantment_id};
 
 const LEVEL: u8 = 3;
 

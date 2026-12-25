@@ -8,8 +8,6 @@ use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_datapack::entry_path;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_effects::PostAttackAction;
-use mcrs_minecraft_enchantment_file::EnchantmentFile;
-use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, Health, HealthRequest, HitOrigin};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_item::Stacks;
@@ -18,15 +16,13 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_load::RegistryAdditions;
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
-use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 use mcrs_minecraft_vanilla_enchantment::{EnchantmentSet, PendingActions};
 
+use crate::enchantment_id::{LIFE_STEAL, THORNS, enchantment_id};
 use crate::kit_command::give_kit;
 
-pub(crate) const LIFE_STEAL: ResourceLocation<'static> = rl!("life_steal:life_steal");
-pub(crate) const THORNS: ResourceLocation<'static> = rl!("minecraft:thorns");
 const PACK: &str = "life_steal";
 /// The part of the dealt damage that one level gives back.
 const HEALED_PER_LEVEL: f32 = 0.2;
@@ -80,14 +76,6 @@ fn register_enchantment(app: &mut App) {
         entry_path("enchantment", &ResourceLocationBuf::from(LIFE_STEAL)),
         DEFINITION,
     );
-}
-
-// The id of an enchantment is a property of the loaded registries, not a constant.
-pub(crate) fn enchantment_id(
-    registries: &CurrentRegistries,
-    name: ResourceLocation<'static>,
-) -> Option<Id<Enchantment>> {
-    registries.registry::<EnchantmentFile>()?.by_name(name)
 }
 
 fn keep_armour_from_thorns(
