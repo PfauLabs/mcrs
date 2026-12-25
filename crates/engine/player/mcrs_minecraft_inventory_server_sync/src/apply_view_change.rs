@@ -7,11 +7,10 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_inventory_menu::MenuOf;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::SlotResend;
 use mcrs_minecraft_inventory_client_view::ClickSync;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_inventory_server::MenuSlots;
 use mcrs_minecraft_inventory_server::MenuViewChange;
@@ -98,28 +97,29 @@ pub(crate) fn apply_view_change(
                 entry: Entry::Menu(index),
             });
         }
-        MenuViewChange::RejectedSwap { player, selected } => {
-            let Some(open) = viewers.get(player).ok().and_then(Menus::open) else {
-                return;
-            };
-            let Ok((layout, parts, mut sync)) = menus.get_mut(open) else {
-                return;
-            };
-            let menu = MenuSlots { layout, parts };
-            for index in [u16::from(selected), OFF_HAND] {
-                let slot = SlotRef {
-                    holder: player,
-                    index,
-                };
-                for entry in menu.entries_of(slot) {
-                    sync.forget_entry(entry);
-                    work.write(SyncWork::Entry {
-                        menu: open,
-                        entry: Entry::Menu(entry),
-                    });
-                }
-            }
-        }
+    }
+}
+
+pub(crate) fn resend_slot(
+    resend: On<SlotResend>,
+    viewers: Query<&Menus>,
+    mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
+    mut work: MessageWriter<SyncWork>,
+) {
+    let slot = resend.slot;
+    let Some(open) = viewers.get(slot.holder).ok().and_then(Menus::open) else {
+        return;
+    };
+    let Ok((layout, parts, mut sync)) = menus.get_mut(open) else {
+        return;
+    };
+    let menu = MenuSlots { layout, parts };
+    for entry in menu.entries_of(slot) {
+        sync.forget_entry(entry);
+        work.write(SyncWork::Entry {
+            menu: open,
+            entry: Entry::Menu(entry),
+        });
     }
 }
 

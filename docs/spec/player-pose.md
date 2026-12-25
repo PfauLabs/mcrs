@@ -313,8 +313,9 @@ viewer that starts to track the player receives the current value of each entry 
 default value (TRK-SPN-001).
 
 Design: after a `login` and after a change of dimension, the server sends the own player its shared
-flags, air supply, pose and health again, also at their default values. The client keeps its entity
-data across a change of dimension (DIM-CHG-004). Thus an entry that is not sent keeps its old value.
+flags, air supply, pose, living flags and health again, also at their default values. The client
+keeps its entity data across a change of dimension (DIM-CHG-004). Thus an entry that is not sent
+keeps its old value.
 
 **POSE-NET-004** (`source_suggested`, unspecified, confidence: medium). A pose that the selection
 gives in a tick reaches the viewers in the tracker update of the next server tick. A shift key

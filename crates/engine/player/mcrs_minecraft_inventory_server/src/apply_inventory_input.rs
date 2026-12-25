@@ -9,6 +9,9 @@ use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_commit::RequestResult;
 use mcrs_minecraft_engine_item_request::RequestPurpose;
 use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::SlotResend;
+use mcrs_minecraft_inventory_player::OFF_HAND;
 
 use crate::InventoryInput;
 use crate::MenuViewChange;
@@ -48,7 +51,10 @@ fn apply_input(world: &mut World, input: &InventoryInput, id: MessageId<Inventor
             world.commands().entity(player).close_menu_from_viewer();
             (Ok(()), None)
         }
-        InventoryInput::Hand { player, action } => (Ok(()), apply_hand(world, player, action)),
+        InventoryInput::Hand { player, action } => {
+            apply_hand(world, player, action);
+            (Ok(()), None)
+        }
         InventoryInput::SelectSlot { player, slot } => {
             if let Ok(slot) = u8::try_from(slot) {
                 request_action(world, player, InventoryActionKind::SelectSlot(slot));
@@ -65,7 +71,20 @@ fn apply_input(world: &mut World, input: &InventoryInput, id: MessageId<Inventor
     world.flush();
 }
 
-fn apply_hand(world: &mut World, player: Entity, action: HandAction) -> Option<MenuViewChange> {
+fn apply_hand(world: &mut World, player: Entity, action: HandAction) {
+    let Some(selected) = rejected_swap(world, player, action) else {
+        return;
+    };
+    for index in [u16::from(selected), OFF_HAND] {
+        let slot = SlotRef {
+            holder: player,
+            index,
+        };
+        world.trigger(SlotResend { slot });
+    }
+}
+
+fn rejected_swap(world: &mut World, player: Entity, action: HandAction) -> Option<u8> {
     let results = matches!(action, HandAction::SwapHands).then(|| {
         world
             .get_resource::<Messages<RequestResult>>()
@@ -84,7 +103,7 @@ fn apply_hand(world: &mut World, player: Entity, action: HandAction) -> Option<M
                 && result.id.serial == RequestPurpose::HandSwap.serial()
                 && result.outcome.is_err()
         });
-    rejected.then_some(MenuViewChange::RejectedSwap { player, selected })
+    rejected.then_some(selected)
 }
 
 fn request_action(world: &mut World, player: Entity, kind: InventoryActionKind) {

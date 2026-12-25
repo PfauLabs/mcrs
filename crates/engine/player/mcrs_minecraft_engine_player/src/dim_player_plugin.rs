@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_item_use::{ItemUsePlugin, ItemUseSet};
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_player_flow::{
     InboundPlayerDespawnSet, InboundPlayerSpawnSet, PlayerFlowPlugin,
@@ -55,7 +56,7 @@ impl Plugin for DimPlayerPlugin {
         if let Err(error) = app.try_register_required_components::<Player, OwnPoseEntries>() {
             tracing::error!("a player does not require its own pose entries: {error}");
         }
-        app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin));
+        app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin, ItemUsePlugin));
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
         }
@@ -69,6 +70,7 @@ impl Plugin for DimPlayerPlugin {
                 PoseSystems::Publish
                     .in_set(TickSet::Project)
                     .after(DamageSet::Clamp)
+                    .after(ItemUseSet)
                     .before(OwnAttributesSet),
             ),
         );

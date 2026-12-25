@@ -251,7 +251,7 @@ fn swg_loaded_client_punch_fallback_and_main_arm_invariance() {
     );
 }
 
-fn saved_stack(table: &ItemTable, saved: &str) -> ItemStack {
+pub(super) fn saved_stack(table: &ItemTable, saved: &str) -> ItemStack {
     let saved = parse_compound(saved).unwrap();
     let names = RegistryNames::new(test_registries(), table);
     ItemStack::normalize(read_saved(&saved, &names).unwrap(), table)

@@ -5,6 +5,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
+use mcrs_minecraft_engine_item_use::ItemUseSet;
 use mcrs_minecraft_engine_mob_effect::MobEffectSet;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
@@ -31,7 +32,9 @@ pub(crate) fn build_dimension_mobs(_: &World, _: &DimensionBuild<'_>, sub_app: &
         FixedUpdate,
         (
             BlockSimulationSet.before(MobEffectSet::Write),
-            MobEffectSet::Project.before(PoseSystems::Publish),
+            MobEffectSet::Project
+                .after(ItemUseSet)
+                .before(PoseSystems::Publish),
         ),
     );
     sub_app.configure_sets(

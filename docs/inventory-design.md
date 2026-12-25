@@ -305,7 +305,6 @@ pub struct ClaimedSlot { pub index: u16, pub view: SlotView }
     Resend { menu: Entity },
     Click { menu: Entity, input: MessageId<InventoryInput> },
     CreativeSet { player: Entity, input: MessageId<InventoryInput> },
-    RejectedSwap { player: Entity, selected: u8 },
 }
 pub struct MenuSlots<'menu> { pub layout: &'menu MenuLayout, pub parts: &'menu MenuParts }
 impl MenuSlots<'_> { pub fn slot(&self, index: u16) -> Option<SlotRef>; }
@@ -357,7 +356,7 @@ The sync reads `ContainerId`, `MenuViewChange`, `InventoryInput` and `MenuSlots`
 | `InventoryInput` | One decoded inventory packet with its Java fields. The message is a record for readers. A write of the message applies nothing. |
 | `ClaimedSlot` | A field type of `InventoryInput::Click`: the menu entry and the client view that the click gives for it. |
 | `ContainerId` | A component of a menu: the Java container id. The sync inserts it when the menu opens. It does not change. |
-| `MenuViewChange` | Triggered after one input. `Resend` asks for the full content of the menu. `Click` and `CreativeSet` name the input that holds the client claims. `RejectedSwap` names the player and the hotbar slot that the player selected at the swap. |
+| `MenuViewChange` | Triggered after one input. `Resend` asks for the full content of the menu. `Click` and `CreativeSet` name the input that holds the client claims. |
 | `MenuSync` | In `inventory_server_sync`. A component of a menu: the state id and the client view. A user can read it. |
 | `MenuOpened`, `MenuClosed` | Observer events only. No message exists for them. |
 | `CloseOrigin` | `Viewer` when the client asked for the close; `Game` for each other close. The sync sends the close packet only for `Game`. |
@@ -456,9 +455,9 @@ commands. Thus the gameplay has one path for each edition. A close of the first 
 
 The hand swap: `inventory_server` reads the `RequestResult` of the swap that it applies. It filters
 on the source of `InventoryRequests` and the serial of the hand swap. After a rejection, it
-triggers `MenuViewChange::RejectedSwap` with the hotbar slot that is selected at the swap.
+triggers `SlotResend` for the hotbar slot that is selected at the swap and for the off hand.
 
-The observer of `inventory_server_sync` makes the client views of that slot and of the off hand not
+The observer of `inventory_server_sync` makes the client view of each such slot not
 known (INV-SEL-006). The comparison then sends the stacks that differ. The fact carries the slot,
 because a select in the same tick can change `Selected` before the sync. An exchange of the client
 views at decode cannot give this result: two equal stacks would cause no send.
@@ -513,7 +512,8 @@ The cost is proportional to the changed slots, not to the viewers or the menu en
 
 An input changes the client view at once. `inventory_server` triggers `MenuViewChange` after it
 applies one input. An observer of `inventory_server_sync` reads the input by its `MessageId`.
-`RejectedSwap` has no input; it carries the player and the slot (section 6.1).
+The event `SlotResend` has no input. It carries one slot, for a rejected swap (section 6.1) and for a use that
+the server stops (`docs/spec/item-use.md`, ITU-EVT-005).
 
 The observer checks the state id of a click. A stale state id gives a resend. Otherwise, it writes the claims
 and the cursor into the client view. Each changed entry becomes one `SyncWork` message.

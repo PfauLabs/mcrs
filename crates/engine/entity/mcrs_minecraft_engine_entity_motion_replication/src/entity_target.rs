@@ -8,49 +8,29 @@ use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget};
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::{InteractionHeight, InteractionWidth};
 use mcrs_minecraft_engine_entity_motion::{Body, body_dimensions};
-use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_replication::wire_id;
 
+use crate::network_ids::NetworkIds;
+
 const STALE_ROW_MARGIN: f64 = 4.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TargetClass {
-    Invalid,
-    Ignored,
-    Attackable,
-}
-
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Target {
-    pub(crate) hit: HitTarget,
-    pub(crate) kind: EntityType,
-    pub(crate) alive: bool,
-    pub(crate) living: bool,
-    pub(crate) spectator: bool,
-    pub(crate) bounds: Aabb,
-}
-
-impl Target {
-    pub(crate) fn class(&self) -> TargetClass {
-        match self.kind {
-            EntityType::Item
-            | EntityType::ExperienceOrb
-            | EntityType::Arrow
-            | EntityType::SpectralArrow
-            | EntityType::Trident => TargetClass::Invalid,
-            EntityType::FallingBlock | EntityType::FireworkRocket | EntityType::EyeOfEnder => {
-                TargetClass::Ignored
-            }
-            _ => TargetClass::Attackable,
-        }
-    }
+pub struct EntityTarget {
+    pub hit: HitTarget,
+    pub kind: EntityType,
+    pub alive: bool,
+    pub living: bool,
+    pub spectator: bool,
+    pub bounds: Aabb,
 }
 
 #[derive(QueryData)]
@@ -64,10 +44,10 @@ pub(crate) struct PlayerTarget {
 }
 
 impl PlayerTargetItem<'_, '_> {
-    fn target(&self) -> Target {
+    fn target(&self) -> EntityTarget {
         let position = self.transform.translation;
         let dimensions = self.body.dimensions();
-        Target {
+        EntityTarget {
             hit: HitTarget {
                 entity: self.entity,
                 key: *self.key,
@@ -89,15 +69,32 @@ pub(crate) struct BodyTarget {
     kind: &'static EntityType,
     body: &'static Body,
     attributes: Option<&'static Attributes>,
+    width: Option<&'static InteractionWidth>,
+    height: Option<&'static InteractionHeight>,
     dying: Has<Dying>,
     living: Has<Health>,
 }
 
 impl BodyTargetItem<'_, '_> {
-    fn target(&self) -> Option<Target> {
+    fn bounds(&self, position: DVec3) -> Aabb {
+        if *self.kind == EntityType::Interaction {
+            let width = self.width.copied().unwrap_or_default().0;
+            let height = self.height.copied().unwrap_or_default().0;
+            return Aabb::of_body(position, width.max(0.0), height.max(0.0));
+        }
+        let (width, height) = body_dimensions(*self.kind, self.attributes).map_or_else(
+            || {
+                let size = EntitySize::of(*self.kind);
+                (size.width, size.height)
+            },
+            |size| (size.width, size.height),
+        );
+        Aabb::of_body(position, width, height)
+    }
+
+    fn target(&self) -> EntityTarget {
         let position = self.body.state().position;
-        let dimensions = body_dimensions(*self.kind, self.attributes)?;
-        Some(Target {
+        EntityTarget {
             hit: HitTarget {
                 entity: self.entity,
                 key: *self.key,
@@ -107,32 +104,33 @@ impl BodyTargetItem<'_, '_> {
             alive: !self.dying,
             living: self.living,
             spectator: false,
-            bounds: Aabb::of_body(position, dimensions.width, dimensions.height),
-        })
+            bounds: self.bounds(position),
+        }
     }
 }
 
 #[derive(SystemParam)]
-pub(crate) struct Targets<'w, 's> {
+pub struct EntityTargets<'w, 's> {
     players: Query<'w, 's, PlayerTarget, With<Owner>>,
     bodies: Query<'w, 's, BodyTarget>,
     ids: Option<Res<'w, NetworkIds>>,
     grid: Option<Res<'w, BodyGrid>>,
 }
 
-impl Targets<'_, '_> {
-    pub(crate) fn with_id(&self, id: i32) -> Option<Target> {
+impl EntityTargets<'_, '_> {
+    #[must_use]
+    pub fn with_id(&self, id: i32) -> Option<EntityTarget> {
         self.of_entity(self.ids.as_deref()?.get(id)?)
     }
 
-    fn of_entity(&self, entity: Entity) -> Option<Target> {
+    fn of_entity(&self, entity: Entity) -> Option<EntityTarget> {
         match self.players.get(entity) {
             Ok(player) => Some(player.target()),
-            Err(_) => self.bodies.get(entity).ok()?.target(),
+            Err(_) => Some(self.bodies.get(entity).ok()?.target()),
         }
     }
 
-    pub(crate) fn living_in(&self, area: Aabb, mut each: impl FnMut(Target)) {
+    pub fn living_in(&self, area: Aabb, mut each: impl FnMut(EntityTarget)) {
         let (Some(ids), Some(grid)) = (self.ids.as_deref(), self.grid.as_deref()) else {
             return;
         };

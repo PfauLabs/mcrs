@@ -24,6 +24,7 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_item_use.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_player_swing.workspace = true

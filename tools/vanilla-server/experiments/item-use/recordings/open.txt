@@ -1,0 +1,13 @@
+use_item with a snowball
+  -> use_item main sequence 5
+  <- add_entity snowball
+  <- block_changed_ack 5
+
+a chest
+  -> use_item_on main sequence 6
+  <- block_changed_ack 6
+
+a saddled pig
+  -> interact main
+  <- set_passengers 1
+  <- set_passengers 1

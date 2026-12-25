@@ -2,8 +2,6 @@ use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Commands, DetectChanges, Entity, Populated, Query, Ref, ResMut, With};
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
-use mcrs_minecraft_damage::Air;
-use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -13,9 +11,9 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication::{AttributeState, MobSignal, PlayerData, PlayerSpawn, Pose};
 
 use crate::player_listing::{sight, spawn_profile};
-use crate::publish_pose::pose_entries;
+use crate::publish_pose::PoseInputs;
 use crate::replicated::{Replicated, Visibility};
-use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 
 #[must_use]
@@ -54,14 +52,7 @@ pub fn publish_player_tiles(
             Option<&mut Replicated>,
             Option<&GameProfile>,
             Option<&Attributes>,
-            (
-                &mcrs_minecraft_pose::Pose,
-                &ShiftKey,
-                &PlayerSprinting,
-                Option<&Health>,
-                Option<&Air>,
-                Option<&Dying>,
-            ),
+            PoseInputs,
             Option<&HiddenBy>,
         ),
         With<Player>,
@@ -76,7 +67,7 @@ pub fn publish_player_tiles(
         replicated,
         profile,
         attributes,
-        (&body_pose, &shift, &sprinting, health, air, dying),
+        pose_inputs,
         hidden_by,
     ) in &mut players
     {
@@ -84,7 +75,7 @@ pub fn publish_player_tiles(
             continue;
         }
         let tile = TileKey::at(transform.translation);
-        let corpse_removed = dying.is_some_and(|dying| dying.state().corpse_removed());
+        let corpse_removed = pose_inputs.corpse_removed();
         let hidden = hidden_by.is_some_and(HiddenBy::hides_body);
         let visibility = visibility(hidden || corpse_removed);
         let sight = sight(hidden_by);
@@ -100,7 +91,7 @@ pub fn publish_player_tiles(
                         pose: pose(&transform),
                         spawn_profile: spawn_profile(sight.listing(), profile),
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
-                        entries: pose_entries(body_pose, shift, sprinting, health, air, dying),
+                        entries: pose_inputs.entries(),
                     })
                     .into(),
                 ),

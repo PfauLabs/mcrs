@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnec
 use mcrs_minecraft_engine_damage::{Dying, PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion_replication::{EntityTarget, EntityTargets};
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -36,11 +37,11 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
 
 use crate::attack_knockback::{AttackHit, AttackKnockback, AttackKnockbacks};
-use crate::attack_target::{Target, TargetClass, Targets};
 use crate::held_kind::{HeldStack, is_sword};
 use crate::ignores_attacks::ignores_attacks;
 use crate::surroundings::Surroundings;
 use crate::sweep::{Sweep, slow_enough, sweep_amount};
+use crate::target_class::TargetClass;
 use crate::{attack_amount, in_attack_reach};
 
 const FULL_STRENGTH: f32 = 0.9;
@@ -168,7 +169,7 @@ fn attack_source(
     Some(source)
 }
 
-fn reaches(attributes: &AttributeInstances, eye: DVec3, target: &Target) -> bool {
+fn reaches(attributes: &AttributeInstances, eye: DVec3, target: &EntityTarget) -> bool {
     attributes
         .value(Attribute::EntityInteractionRange)
         .is_some_and(|range| in_attack_reach(eye, target.bounds, range))
@@ -192,7 +193,7 @@ fn invalid_target(attacker: &Owner) -> OutboundPlayerPacket {
 pub(crate) fn on_attack(
     received: On<Received<ServerboundAttack>>,
     mut attackers: Attackers,
-    targets: Targets,
+    targets: EntityTargets,
     stacks: Option<Stacks>,
     surroundings: Surroundings,
     rules: Option<Res<GameRules>>,
@@ -235,7 +236,7 @@ pub(crate) fn on_attack(
     if !reaches(attributes, eye, &target) || held.is_piercing(stacks.as_ref()) {
         return;
     }
-    let class = target.class();
+    let class = TargetClass::of(&target);
     if target.hit.entity == attacker || class == TargetClass::Invalid {
         packets.write(invalid_target(owner));
         return;

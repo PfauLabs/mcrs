@@ -1,0 +1,69 @@
+use_item with an empty hand
+  -> use_item main sequence 20
+  <- block_changed_ack 20
+
+the sequences 5 and 6 in one tick
+  -> use_item main sequence 5
+  -> use_item_on main sequence 6
+  <- block_changed_ack 6
+
+the sequences 9 and 7 in one tick
+  -> use_item main sequence 9
+  -> use_item main sequence 7
+  <- block_changed_ack 9
+
+a chest with a snowball
+  -> use_item_on main sequence 30
+  <- open_screen
+  <- block_changed_ack 30
+
+close
+  -> container_close
+
+a saddled pig with a snowball
+  -> interact main
+  <- set_passengers 1
+  <- set_passengers 1
+
+leave the pig
+  <- set_passengers 0
+  <- set_passengers 0
+
+start the cooldown of the snowball
+  -> use_item main sequence 31
+  <- add_entity snowball
+  <- block_changed_ack 31
+
+use_item on cooldown
+  -> use_item main sequence 32
+  <- block_changed_ack 32
+
+a chest on cooldown
+  -> use_item_on main sequence 33
+  <- open_screen
+  <- block_changed_ack 33
+
+close
+  -> container_close
+
+a saddled pig on cooldown
+  -> interact main
+
+a chest in spectator mode
+  -> use_item_on main sequence 40
+  <- open_screen
+  <- block_changed_ack 40
+
+close
+  -> container_close
+
+a saddled pig in spectator mode
+  -> interact main
+
+use_item in spectator mode
+  -> use_item main sequence 41
+  <- block_changed_ack 41
+
+a negative sequence
+  -> use_item main sequence -1
+  <- disconnect

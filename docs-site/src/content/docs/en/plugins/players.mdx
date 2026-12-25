@@ -8,6 +8,14 @@ audience: [jvm]
 stability: stable
 tracking: [1072]
 sources:
+  - crates/engine/player/mcrs_minecraft_engine_item_use/src/item_use.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_use/src/active_use.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_use/src/end_use.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_use/src/use_packets.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_use/src/item_cooldowns.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/item_use.rs
+  - docs/spec/item-use.md
+  - examples/hologram/src/clicks.rs
   - crates/engine/host/mcrs_minecraft_engine_connection/src/server_side_connection_event.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
@@ -71,6 +79,7 @@ sources:
   - pr:1079
   - pr:1106
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/swing.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/item_use_plugins.rs
   - pr:1064
   - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
@@ -150,6 +159,58 @@ The edit applies at its trigger. When a value changed, the engine writes the mes
 The server sends each changed attribute to the client of the player and to the other players whose clients show this player. Only attributes that their definition marks as synced go out. The player file keeps the bases and the modifiers of kind `ModifierKind::Permanent`. A transient modifier, such as the sprint modifier, is not saved, but it stays with the player through a change of dimension.
 
 The sprint modifier and the extra reach in creative mode (0.5 for blocks, 2.0 for entities) come from `VanillaSprintAttributePlugin` and `VanillaCreativeRangePlugin`. Each is a member of the server plugin group, so you can disable one and keep the other, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
+
+## Stop, take over or add to the use of an item, an entity or a block
+
+When a player presses the use key, the client sends one or more steps: the use of the entity or the block under the crosshair, then the use of the item in the hand, first for the main hand and then for the off hand. For each step the engine triggers three public events of `mcrs_minecraft_engine_item_use` on the player. Choose the one for what your plugin wants:
+
+| You want to | Observe | And call |
+|---|---|---|
+| stop the step, for example in a protected region | `UseItemCheck` | `deny()` |
+| do something in place of the step, for example cast a spell | `UseItemClaim` | `claim()` |
+| add behaviour that others can stop or replace, as vanilla items do | `UseEntityRequest`, `UseItemOnRequest` or `UseItemRequest` | act only when `state()` is `UseItemState::Open` |
+
+`request()` of the first two gives an `ItemUse`: the player, the hand, the stack in it, the look and the step. `UseStep::Entity` has the entity and the clicked point, `UseStep::Block` has the block with its face and cursor, and `UseStep::Item` is the use of the item itself.
+
+### Deny a step
+
+One denial is enough, whatever the other plugins do, so the order of the plugins does not matter. Do nothing else in the check: another plugin can deny the same step.
+
+<Example file="examples/hologram/src/clicks.rs" from="pub(crate) fn protect_the_stage(" title="Keep the blocks around a hologram" />
+
+A denial stops its own step only. In this example nobody uses a block near the hologram, but a bow in the hand still draws. To forbid the item too, deny `UseStep::Item` as well.
+
+### Claim a click
+
+`UseItemClaim` comes only when no plugin denied the step. `claim()` returns `true` to the first caller only, so act when you get `true`:
+
+<Example file="examples/hologram/src/clicks.rs" from="pub(crate) fn answer_click(" title="Claim the click on an interaction" />
+
+A claim covers the rest of the click: the later steps and the other hand give no check and no claim, no block is placed, and a wand casts once.
+
+Choose the step with care. A wand that claims at each step also takes the click away from a door or a chest. A bow, a food or a staff claims at `UseStep::Item`, which comes after the block. An item that looks like a block must claim at `UseStep::Block`, because its client predicts the placed block. A client that places the block sends no use of the item.
+
+While the key stays down, the client clicks again each 4 ticks, and these clicks have `held` set. A player that clicks with the same rhythm also sets `held`.
+
+### What the engine refuses before your plugin
+
+A target out of reach, a block outside the height limits, a target that just died and an empty hand in the air give no `UseItemCheck`. A click on a block gives none either while the client has not accepted a teleport; the use of an entity and of the item go on. A spectator and an item on cooldown are refused for an entity and for the item. They are not refused for a block, because a spectator can look into a chest and a cooldown of the item does not lock a door. If your plugin acts on a block, test both yourself, with `PlayerGameMode` and `ItemCooldowns::is_active`.
+
+The request of a refused step still comes, and its state names the reason. The engine acknowledges the sequence of the packet, so your observer does not send it. After a claim or a refusal, the engine also sends the slot of the hand and the state of the player's hands to the client again, because the client predicts the use.
+
+### Give each use a cooldown
+
+The engine limits a player to 20 clicks in one server tick, and that only bounds the work: a modified client can still use a wand 20 times in each tick. `ItemCooldowns` on the player holds the cooldowns. `start` takes the stack, the tick of `BirthClock` and a length in ticks. It uses the `cooldown_group` of the component `minecraft:use_cooldown`, or the name of the item when the stack has no group. The client does not show this cooldown yet, and a dimension change ends it.
+
+### Hold a use until its release
+
+For a bow, claim the click and then call `start_item_use(hand)` on the commands of the player. A vanilla-like behaviour that acts on an open request calls the same command. The engine keeps the hand, the stack and the start tick in the component `ActiveUse` of the player, and the other players see the item in use. Nothing starts for an empty hand, a spectator or a dead player.
+
+<Example file="examples/hologram/src/clicks.rs" from="pub(crate) fn draw_bow(" to="pub(crate) fn cancel_bow(" title="Draw a bow and react to its release" />
+
+The use ends with one event. `ItemUseReleased` comes when the player lets the key go while the same stack is in the hand. `ItemUseCancelled` comes for each other end: the client cancels, the hands swap, the hand gets another stack or another slot, the player dies, becomes a spectator, leaves or changes the dimension, or a new use starts. Both have the hand, the stack and the ticks that the use lasted. The engine shoots no arrow: your observer of the release decides. After a leave, the player entity of the cancel can be gone.
+
+A use has no end by time. When your food is eaten, call `finish()` on `ActiveUse`; that gives no event. The client sends a release only for an item that it holds itself, such as a bow or a food. [`item-use.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/item-use.md) lists what we have not checked with a vanilla client yet.
 
 ## Send an arm swing
 
