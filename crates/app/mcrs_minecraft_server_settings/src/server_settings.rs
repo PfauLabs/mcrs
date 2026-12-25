@@ -1,11 +1,12 @@
 use alloc::borrow::ToOwned;
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 use core::net::{IpAddr, SocketAddr};
 use core::num::{NonZeroU32, NonZeroUsize};
 
-use mcrs_minecraft_core::Difficulty;
+use mcrs_minecraft_core::{Difficulty, MaxViewDistance};
 use mcrs_minecraft_game_mode::GameMode;
 
 use crate::limit_setting::{LimitSetting, RateSetting};
@@ -114,6 +115,7 @@ pub struct ServerSettings {
     pub key_rotation_period_seconds: u32,
     pub proxy_upstreams: Vec<IpAddr>,
     pub world: WorldSettings,
+    pub max_view_distance: MaxViewDistance,
     pub metrics_address: Option<SocketAddr>,
     pub keep_spawn_loaded: bool,
 }
@@ -141,6 +143,7 @@ impl Default for ServerSettings {
             key_rotation_period_seconds: 60,
             proxy_upstreams: Vec::new(),
             world: WorldSettings::default(),
+            max_view_distance: MaxViewDistance::DEFAULT,
             metrics_address: None,
             keep_spawn_loaded: false,
         }
@@ -223,6 +226,17 @@ impl ServerSettings {
                 )
                 .unwrap_or(defaults.proxy_upstreams),
             world: WorldSettings::read_from(&mut reader),
+            max_view_distance: reader
+                .read(
+                    "MAX_VIEW_DISTANCE",
+                    &format!(
+                        "columns from {} to {}",
+                        MaxViewDistance::MIN.columns(),
+                        MaxViewDistance::MAX.columns()
+                    ),
+                    |raw| raw.parse().ok().and_then(MaxViewDistance::new),
+                )
+                .unwrap_or(defaults.max_view_distance),
             metrics_address: reader.read("METRICS_ADDRESS", "an IP address with a port", |raw| {
                 raw.parse().ok()
             }),
@@ -285,8 +299,8 @@ fn positive(raw: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
     use alloc::vec::Vec;
-    use alloc::{format, vec};
 
     fn read(pairs: &[(&str, &str)]) -> (Option<ServerSettings>, Vec<&'static str>) {
         let mut rejected = Vec::new();
@@ -328,6 +342,7 @@ mod tests {
             ("LOCAL_PACKS", " worldgen, ,probe "),
             ("SPAWN", " 1.5, 70 ,-3 "),
             ("JOIN_DISTANCE", " 0 "),
+            ("MAX_VIEW_DISTANCE", " 96 "),
             ("METRICS_ADDRESS", " 127.0.0.1:9100 "),
             ("KEEP_SPAWN_LOADED", " On "),
             ("MAX_PLAYERS", " 500 "),
@@ -367,6 +382,7 @@ mod tests {
                     spawn: Some([1.5, 70.0, -3.0]),
                     join_distance: Some(0),
                 },
+                max_view_distance: MaxViewDistance::MAX,
                 metrics_address: Some(([127, 0, 0, 1], 9100).into()),
                 keep_spawn_loaded: true,
                 max_players: Some(500),
@@ -564,6 +580,7 @@ mod tests {
             ("LOCAL_PACKS", "worldgen,../mcrs"),
             ("SPAWN", "1,2"),
             ("JOIN_DISTANCE", "33"),
+            ("MAX_VIEW_DISTANCE", "1"),
             ("METRICS_ADDRESS", "9100"),
         ]);
         let settings = settings.unwrap();
@@ -594,6 +611,7 @@ mod tests {
                 "LOCAL_PACKS",
                 "SPAWN",
                 "JOIN_DISTANCE",
+                "MAX_VIEW_DISTANCE",
                 "METRICS_ADDRESS"
             ]
         );

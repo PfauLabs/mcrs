@@ -1,18 +1,25 @@
 use bevy_ecs::prelude::Component;
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-#[derive(Component, Debug, Clone, Copy)]
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlayerViewDistance {
-    pub distance: u8,
-    pub vert_distance: u8,
+    distance: u8,
 }
 
-impl Default for PlayerViewDistance {
-    fn default() -> Self {
+impl PlayerViewDistance {
+    #[must_use]
+    pub fn new(requested: u8, limit: MaxViewDistance) -> Self {
         Self {
-            distance: 12,
-            vert_distance: 8,
+            distance: requested
+                .min(limit.columns())
+                .max(MaxViewDistance::MIN.columns()),
         }
+    }
+
+    #[must_use]
+    pub const fn distance(self) -> u8 {
+        self.distance
     }
 }
 
@@ -128,6 +135,34 @@ impl ChunkTrackingView {
                     _ => {}
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod view_distance_tests {
+    use super::*;
+
+    #[test]
+    fn menu_dev_008_the_limit_of_the_player_replaces_the_limit_of_the_dimension() {
+        let limit = |columns| Some(MaxViewDistance::new(columns).unwrap());
+        let cases = [
+            (96, limit(24), limit(8), 24),
+            (96, limit(4), limit(8), 4),
+            (96, None, limit(8), 8),
+            (96, None, limit(96), 96),
+            (96, None, None, 16),
+            (12, None, None, 12),
+            (0, limit(24), None, 2),
+            (1, None, limit(2), 2),
+        ];
+        for (requested, player, dimension, expected) in cases {
+            let limit = MaxViewDistance::in_force(player, dimension);
+            assert_eq!(
+                PlayerViewDistance::new(requested, limit).distance(),
+                expected,
+                "request {requested}, player {player:?}, dimension {dimension:?}"
+            );
         }
     }
 }

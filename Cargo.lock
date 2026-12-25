@@ -5415,6 +5415,7 @@ dependencies = [
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_world_time",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_connection",
@@ -5490,6 +5491,7 @@ name = "mcrs_minecraft_client_options"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "mcrs_minecraft_core",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
@@ -7732,6 +7734,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_core",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
 ]

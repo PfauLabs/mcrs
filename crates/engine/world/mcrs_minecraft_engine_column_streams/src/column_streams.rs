@@ -272,6 +272,8 @@ fn take_column_requests(
     }
 }
 
+const VERTICAL_VIEW_DISTANCE: u8 = 8;
+
 pub(crate) fn report_player_views(
     mut players: Populated<
         (
@@ -302,8 +304,8 @@ pub(crate) fn report_player_views(
         let min_section_y = type_config.min_y >> SectionPos::BITS;
         let view = ChunkTrackingView::with_y_bounds(
             SectionPos::from(transform.translation),
-            distance.distance.saturating_add(VIEW_MARGIN),
-            distance.vert_distance + 1,
+            distance.distance().saturating_add(VIEW_MARGIN),
+            VERTICAL_VIEW_DISTANCE + VIEW_MARGIN,
             min_section_y,
             min_section_y + type_config.section_count as i32 - 1,
         );

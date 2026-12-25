@@ -4,7 +4,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Component, Res, ResMut, Resource, With};
 use bevy_ecs::world::World;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_core::{MaxViewDistance, VERSION};
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::{
     Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeEdit, Attributes, CarriedPlayerAttributes, SavedPlayerAttributes,
 };
-use mcrs_minecraft_engine_session::{PlayerSession, PlayerViewDistance};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
@@ -51,7 +51,7 @@ const LISTED_GAME_MODE_KEYS: &[&str] = &["mcrs:listed_game_mode"];
 const ANNOUNCED_OP_LEVEL_KEYS: &[&str] = &["mcrs:announced_op_level"];
 const PROFILE_KEYS: &[&str] = &["mcrs:profile"];
 const CLIENT_INFO_KEYS: &[&str] = &["mcrs:client_info"];
-const VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:view_distance"];
+const MAX_VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:max_view_distance"];
 const TELEPORT_KEYS: &[&str] = &["mcrs:teleport"];
 const SAVED_ATTRIBUTES_KEYS: &[&str] = &["attributes"];
 const CARRIED_ATTRIBUTES_KEYS: &[&str] = &["mcrs:attributes"];
@@ -109,8 +109,8 @@ impl Plugin for PlayerPersistencePlugin {
             ),
             app.register_persisted::<GameProfile>(PROFILE_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ClientInfo>(CLIENT_INFO_KEYS, PersistScope::TravelOnly),
-            app.register_persisted_as::<PlayerViewDistance, ViewDistance>(
-                VIEW_DISTANCE_KEYS,
+            app.register_persisted::<MaxViewDistance>(
+                MAX_VIEW_DISTANCE_KEYS,
                 PersistScope::TravelOnly,
             ),
             app.register_persisted::<TeleportSync>(TELEPORT_KEYS, PersistScope::TravelOnly),
@@ -300,28 +300,6 @@ impl PersistedForm<PlayerGameMode> for GameType {
             .and_then(|index| GameMode::ALL.get(index))
             .map(|mode| PlayerGameMode(*mode))
             .ok_or_else(|| format!("no game type {}", self.0))
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-struct ViewDistance {
-    distance: u8,
-    vert_distance: u8,
-}
-
-impl PersistedForm<PlayerViewDistance> for ViewDistance {
-    fn from_value(view: &PlayerViewDistance) -> Self {
-        Self {
-            distance: view.distance,
-            vert_distance: view.vert_distance,
-        }
-    }
-
-    fn into_value(self) -> Result<PlayerViewDistance, String> {
-        Ok(PlayerViewDistance {
-            distance: self.distance,
-            vert_distance: self.vert_distance,
-        })
     }
 }
 
@@ -584,12 +562,10 @@ pub trait PersistedSnapshotExt {
     ) -> Self;
     fn insert_profile(&mut self, profile: &GameProfile);
     fn insert_client_info(&mut self, info: &ClientInfo);
-    fn insert_view_distance(&mut self, view: PlayerViewDistance);
     fn insert_transform(&mut self, transform: Transform);
     fn insert_rotation(&mut self, rotation: Rotation);
     fn profile(&self) -> Option<GameProfile>;
     fn client_info(&self) -> Option<ClientInfo>;
-    fn view_distance(&self) -> Option<PlayerViewDistance>;
     fn transform(&self) -> Option<Transform>;
     fn pos(&self) -> Result<Option<bevy_math::DVec3>, PersistedError>;
     fn rotation(&self) -> Result<Option<[f32; 2]>, PersistedError>;
@@ -614,10 +590,6 @@ impl PersistedSnapshotExt for PersistedSnapshot {
             rotation: Rotation::new(rotation.x, rotation.y),
         });
         if let Some(info) = client_info {
-            snapshot.insert_view_distance(PlayerViewDistance {
-                distance: info.view_distance,
-                vert_distance: PlayerViewDistance::default().vert_distance,
-            });
             snapshot.insert_client_info(&info);
         }
         snapshot
@@ -629,10 +601,6 @@ impl PersistedSnapshotExt for PersistedSnapshot {
 
     fn insert_client_info(&mut self, info: &ClientInfo) {
         put_logged(self, CLIENT_INFO_KEYS, info);
-    }
-
-    fn insert_view_distance(&mut self, view: PlayerViewDistance) {
-        put_logged(self, VIEW_DISTANCE_KEYS, &ViewDistance::from_value(&view));
     }
 
     fn insert_transform(&mut self, transform: Transform) {
@@ -658,10 +626,6 @@ impl PersistedSnapshotExt for PersistedSnapshot {
         get_logged(self, CLIENT_INFO_KEYS)
     }
 
-    fn view_distance(&self) -> Option<PlayerViewDistance> {
-        get_logged::<ViewDistance>(self, VIEW_DISTANCE_KEYS).and_then(|form| form.into_value().ok())
-    }
-
     fn transform(&self) -> Option<Transform> {
         get_logged::<SavedTransform>(self, POSE_KEYS)
             .filter(|pose| pose.pos.is_some() && pose.rotation.is_some())
@@ -680,6 +644,10 @@ impl PersistedSnapshotExt for PersistedSnapshot {
             .get_as::<SavedTransform>(POSE_KEYS)?
             .and_then(|pose| pose.rotation))
     }
+}
+
+pub(crate) fn carried_view_limit(snapshot: &PersistedSnapshot) -> Option<MaxViewDistance> {
+    get_logged(snapshot, MAX_VIEW_DISTANCE_KEYS)
 }
 
 pub(crate) fn forget_placement(snapshot: &mut PersistedSnapshot) {
@@ -990,7 +958,7 @@ mod tests {
                 PlayerFlying(false),
                 PlayerOpLevel(2),
                 client_info("en_us"),
-                PlayerViewDistance::default(),
+                MaxViewDistance::default(),
                 TeleportSync::default(),
             ))
             .id();

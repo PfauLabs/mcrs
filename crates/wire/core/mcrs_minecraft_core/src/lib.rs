@@ -14,6 +14,7 @@ mod light_level;
 mod look;
 mod look_anchor;
 mod main_arm;
+mod max_view_distance;
 mod slice;
 
 #[cfg(feature = "bevy")]
@@ -28,6 +29,7 @@ pub use light_level::LightLevel;
 pub use look::{Look, RelativeFlags};
 pub use look_anchor::LookAnchor;
 pub use main_arm::MainArm;
+pub use max_view_distance::MaxViewDistance;
 pub use mirror::Mirror;
 pub use rotation::Rotation;
 pub use slice::put;
