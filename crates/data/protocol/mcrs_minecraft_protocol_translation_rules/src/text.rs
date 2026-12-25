@@ -338,10 +338,10 @@ impl Hovers {
             WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
             WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
             WireString::Value(value) if value == SHOW_ENTITY.as_bytes() => self.uuid.is_some(),
-            WireString::Value(value) => {
-                value.strip_prefix(NAMESPACE.as_bytes()).unwrap_or(value) == SHOW_DIALOG.as_bytes()
-                    || self.substitutes_entity(value)
-            }
+            WireString::Value(value) => match value.strip_prefix(NAMESPACE.as_bytes()) {
+                Some(bare) => bare == SHOW_DIALOG.as_bytes() || self.substitutes_entity(value),
+                None => value == SHOW_DIALOG.as_bytes(),
+            },
         }
     }
 
