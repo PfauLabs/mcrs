@@ -5,6 +5,7 @@ mod crowd_batches;
 mod dim_inputs;
 mod disconnect;
 mod dispatch;
+mod equal_packets;
 mod inbound;
 mod latency;
 mod player_chat_index;

@@ -59,6 +59,7 @@ use tracing::{debug, warn};
 
 use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
 use crate::crowd_batches::CrowdBatches;
+use crate::equal_packets::EqualPackets;
 use crate::player_chat_index::encode_body;
 use crate::session::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -73,6 +74,7 @@ pub struct OutboundScratch {
     recipients: Vec<Entity>,
     buffer: PacketBuffer,
     run: RunBuffer,
+    equal: EqualPackets,
 }
 
 type PlacedSessions<'w, 's> = Query<
@@ -99,6 +101,7 @@ pub fn bridge_outbound(
         recipients,
         buffer,
         run,
+        equal,
     } = &mut *scratch;
     let mut messages = messages.drain().peekable();
     while let Some(msg) = messages.next() {
@@ -120,6 +123,9 @@ pub fn bridge_outbound(
                 .peek()
                 .is_some_and(|next| continues_run(&msg, next));
         let packet = match msg.data {
+            PacketPayload::OwnEntityState(packet) => Ok(QueuedPacket::from(
+                PacketPayload::OwnEntityState(equal.first_equal(packet)),
+            )),
             payload if rest.is_empty() => Ok(QueuedPacket::from(payload)),
             _ if continues => match run.encode(msg, &mut messages, &mut telemetry) {
                 Some(run) => Ok(QueuedPacket::Run(run)),
@@ -151,6 +157,7 @@ pub fn bridge_outbound(
             packet,
         );
     }
+    equal.clear();
 }
 
 fn resolve_recipients(

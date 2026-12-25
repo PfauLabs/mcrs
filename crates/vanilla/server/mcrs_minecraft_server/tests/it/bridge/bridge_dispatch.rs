@@ -1513,7 +1513,10 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
     }
 }
 
-fn dispatched_own_packets(copy: impl Fn(&Bytes) -> Bytes) -> Dispatched {
+fn dispatched_own_packets(
+    copy: impl Fn(&Bytes) -> Bytes,
+    send: impl Fn(&mut World, &[(Entity, Bytes)]),
+) -> Dispatched {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -1524,22 +1527,48 @@ fn dispatched_own_packets(copy: impl Fn(&Bytes) -> Bytes) -> Dispatched {
         .map(|protocol| spawn_playing_client(&mut world, &runtime, protocol))
         .into();
     let connections: Vec<Entity> = clients.iter().map(|&(connection, _)| connection).collect();
-    let packet = Bytes::from(hover_chat(&"long ".repeat(500)));
     for &connection in &connections {
         world.entity_mut(connection).insert(ConnectionState::Game);
-        let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-        queue.push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: PacketPayload::OwnEntityState(copy(&packet)),
-        });
     }
+    let packet = Bytes::from(hover_chat(&"long ".repeat(300)));
+    let packets: Vec<(Entity, Bytes)> = connections
+        .iter()
+        .map(|&connection| (connection, copy(&packet)))
+        .collect();
+    send(&mut world, &packets);
     dispatched(world, &runtime, &connections, clients)
 }
 
+fn queue_apart(world: &mut World, packets: &[(Entity, Bytes)]) {
+    for (connection, packet) in packets {
+        let mut queue = world.get_mut::<OutboundQueue>(*connection).unwrap();
+        queue.push(OutboundPlayerPacket {
+            target: PacketTarget::AllPlayers,
+            data: PacketPayload::OwnEntityState(packet.clone()),
+        });
+    }
+}
+
+fn send_through_bridge(world: &mut World, packets: &[(Entity, Bytes)]) {
+    let dim = world.spawn_empty().id();
+    for (connection, packet) in packets {
+        let (_, session) = mock_connection::register_player(world, *connection, dim);
+        world.write_message(OutboundPlayerPacket {
+            target: PacketTarget::SinglePlayer(session),
+            data: PacketPayload::OwnEntityState(packet.clone()),
+        });
+    }
+    mock_connection::run_system(world, bridge_outbound);
+}
+
 #[test]
-fn one_packet_sent_to_each_player_apart_is_translated_once_for_each_version() {
-    let shared = dispatched_own_packets(Bytes::clone);
-    let apart = dispatched_own_packets(|packet| Bytes::copy_from_slice(packet));
+fn equal_packets_sent_to_each_player_apart_are_translated_once_for_each_version() {
+    let copied = |packet: &Bytes| Bytes::copy_from_slice(packet);
+    let apart = dispatched_own_packets(copied, queue_apart);
+    let shared = [
+        dispatched_own_packets(Bytes::clone, queue_apart),
+        dispatched_own_packets(copied, send_through_bridge),
+    ];
     let frames = |dispatched: &Dispatched| {
         let telemetry = &dispatched.telemetry;
         (
@@ -1547,7 +1576,9 @@ fn one_packet_sent_to_each_player_apart_is_translated_once_for_each_version() {
             telemetry.framed_appends_total,
         )
     };
-    assert_eq!(frames(&shared), (3, 6));
     assert_eq!(frames(&apart), (0, 0));
-    assert_eq!(shared.wires, apart.wires);
+    for shared in shared {
+        assert_eq!(frames(&shared), (3, 6));
+        assert_eq!(shared.wires, apart.wires);
+    }
 }
