@@ -1806,7 +1806,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   - A press of a cycle button sends nothing. No option of a cycle button is in the client
     information.
   - In a local world, when the host raises `o`, the client sends the new value in the frame of
-    the change. The new columns arrive after the next tick of the server (MENU-DIST-004).
+    the change. The new columns arrive after the next tick of the server (MENU-DIST-003 and
+    MENU-DEV-008, steps 5 and 8).
   - After a change of Render Distance while the connection is not in the play state, a larger
     stored value goes in the first frame of the play state. A smaller stored value goes in the
     first frame of the play state at least 600 ms after its last change. When the stored value
