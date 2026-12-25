@@ -34,7 +34,9 @@ impl ColumnTints {
     }
 
     pub(crate) fn owe(&mut self, pos: ColumnPos) {
-        self.to_tint.push(pos);
+        if !self.to_tint.contains(&pos) {
+            self.to_tint.push(pos);
+        }
     }
 
     pub(crate) fn owe_all(&mut self, columns: impl IntoIterator<Item = ColumnPos>) {
@@ -72,6 +74,7 @@ impl ColumnTints {
             let corner = self.corner(pos);
             let world = store.around(pos);
             let palette = palette.clone();
+            self.tinting.retain(|(older, _)| *older != corner);
             self.tinting.push((
                 corner,
                 pool.spawn(async move { tint::tint_column(&world, &palette, pos) }),

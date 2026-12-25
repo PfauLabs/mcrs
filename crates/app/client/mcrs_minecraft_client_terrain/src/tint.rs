@@ -177,22 +177,23 @@ fn surface_biome(
     let Some(extent) = store.extent() else {
         return 0;
     };
-    for step in (0..extent.sections().get()).rev() {
-        let sy = extent.min_section_y() + step as i32;
-        if store
-            .stored_blocks(SectionPos::new(column.x, sy, column.z))
-            .is_some()
-        {
-            let size = SECTION_SIZE as i32;
-            let at = BlockPos::new(
-                column.x * size + x as i32,
-                sy * size + size - 1,
-                column.z * size + z as i32,
-            );
-            return store.biome_at(at).unwrap_or(0);
-        }
-    }
-    0
+    let bottom = extent.min_section_y();
+    let top = bottom + extent.sections().get() as i32 - 1;
+    let sy = (bottom..=top)
+        .rev()
+        .find(|&sy| {
+            store
+                .stored_blocks(SectionPos::new(column.x, sy, column.z))
+                .is_some()
+        })
+        .unwrap_or(top);
+    let size = SECTION_SIZE as i32;
+    let at = BlockPos::new(
+        column.x * size + x as i32,
+        sy * size + size - 1,
+        column.z * size + z as i32,
+    );
+    store.biome_at(at).unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -202,7 +203,7 @@ mod tests {
     use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
     use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
     use mcrs_minecraft_client_column_cache::ColumnStore;
-    use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
+    use mcrs_minecraft_client_session_fixtures::air_section;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_volume::ColumnLayout;
@@ -308,10 +309,7 @@ mod tests {
     fn section_holding(biomes: PalettedContainer<u8, { Biomes::SIZE }>) -> Section {
         Section {
             biomes,
-            blocks: Some(StoredBlocks {
-                cells: Box::new([mcrs_minecraft_client_column::AIR; SECTION_VOLUME]),
-                states: vec![mcrs_minecraft_client_column::AIR],
-            }),
+            blocks: Some(StoredBlocks::filled(mcrs_minecraft_client_column::AIR)),
         }
     }
 
@@ -329,20 +327,16 @@ mod tests {
         store.enter(extent);
         store.insert(
             column,
-            Column::unlit(
-                0,
-                vec![
-                    lower,
-                    highest,
-                    Section {
-                        biomes: PalettedContainer::Homogeneous(0),
-                        blocks: None,
-                    },
-                ],
-            ),
+            Column::unlit(0, vec![lower, highest, air_section(0)]),
+        );
+        let air_only = ColumnPos::new(1, 0);
+        store.insert(
+            air_only,
+            Column::unlit(0, vec![air_section(0), air_section(0), air_section(4)]),
         );
 
         assert_eq!(surface_biome(&store, column, 3, 7), 1);
         assert_eq!(surface_biome(&store, column, 4, 7), 2);
+        assert_eq!(surface_biome(&store, air_only, 3, 7), 4);
     }
 }

@@ -1395,22 +1395,13 @@ pub(crate) mod tests {
     }
 
     fn relit_fixture(meshes: usize) -> (Loader, ColumnStore) {
-        use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
         use mcrs_minecraft_volume::ColumnLayout;
 
-        let stone = mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
         let mut store = ColumnStore::default();
         store.enter(ColumnLayout::new(0, 1).expect("a column extent"));
         for x in -1..=1 {
             for z in -1..=1 {
-                let section = Section {
-                    biomes: PalettedContainer::Homogeneous(0),
-                    blocks: Some(StoredBlocks {
-                        cells: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
-                        states: vec![stone],
-                    }),
-                };
-                store.insert(ColumnPos::new(x, z), Column::unlit(0, vec![section]));
+                store.insert(ColumnPos::new(x, z), stone_column(1));
             }
         }
         let loader = Loader::new(&Budget {
@@ -1606,7 +1597,6 @@ pub(crate) mod tests {
     }
 
     fn a_column_taken_back_before_it_is_adopted_leaves_the_section_count_where_it_was() {
-        use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
         use mcrs_minecraft_volume::ColumnLayout;
 
         let mut loader = loader();
@@ -1615,24 +1605,7 @@ pub(crate) mod tests {
         store.enter(ColumnLayout::new(0, 1).expect("a column extent"));
 
         let pos = ColumnPos::new(0, 0);
-        store.insert(
-            pos,
-            Column::unlit(
-                0,
-                vec![Section {
-                    biomes: PalettedContainer::Homogeneous(0),
-                    blocks: Some(StoredBlocks {
-                        cells: Box::new(
-                            [mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
-                                mcrs_minecraft_mesh_format::pack::SECTION_VOLUME],
-                        ),
-                        states: vec![
-                            mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air"),
-                        ],
-                    }),
-                }],
-            ),
-        );
+        store.insert(pos, stone_column(1));
         store.remove(pos);
         adopt(&mut loader, &mut store, &mut drawn);
 
@@ -1651,6 +1624,22 @@ pub(crate) mod tests {
         assert_eq!(tints.corner(ColumnPos::new(32, 0)), [0, 0]);
         assert_eq!(tints.corner(ColumnPos::new(-1, -33)), [496, 496]);
         assert_eq!(tints.corner(ColumnPos::new(1_000_000, 0)), [0, 0]);
+
+        AsyncComputeTaskPool::get_or_init(Default::default);
+        let mut tints = ColumnTints::new(TINT_SIZE);
+        let uploads = Uploads::default();
+        for _ in 0..2 {
+            tints.owe(ColumnPos::new(0, 0));
+            tints.start_tinting(&crate::tint::BiomeTints::default(), &ColumnStore::default());
+        }
+        while !tints.idle() {
+            tints.upload_ready(&uploads);
+        }
+        assert_eq!(
+            uploads.waiting(),
+            1,
+            "the older tint of a column is dropped"
+        );
     }
 
     #[test]
@@ -1741,10 +1730,7 @@ pub(crate) mod tests {
         let stone = mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
         let section = || Section {
             biomes: PalettedContainer::Homogeneous(0),
-            blocks: Some(StoredBlocks {
-                cells: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
-                states: vec![stone],
-            }),
+            blocks: Some(StoredBlocks::filled(stone)),
         };
         Column::unlit(0, (0..sections).map(|_| section()).collect())
     }
