@@ -221,7 +221,10 @@ The traffic grows with the square of the players in view. The recommendation is 
 turn the limits on for a hub with hundreds of players in view. With the recommended values
 of `Limits::default()`, these rules apply:
 
-- **Limit.** A viewer shows at most 300 players, the nearest ones.
+- **Limit.** A viewer shows at most 300 players. The nearest 40% of the limit are always among them,
+  up to the bound on the gains of one plan.
+- **A stable set.** A shown player stays until it leaves the reach, until it goes, or until the set
+  is full and a player of the nearest 40% needs its place. Then the farthest shown player goes.
 - **Bands.** When more than 128 players are in reach, the rank of a player by distance gives its
   update interval: 2 ticks for the first 32 ranks, 4 ticks for the next 64, 8 ticks for the rest.
 - **Small counts keep the full rate.** With at most 128 players in reach, each player is shown at
@@ -230,6 +233,19 @@ of `Limits::default()`, these rules apply:
   with the default `None`. The operator sets it in code. No environment variable sets it.
 - **Scope.** The limit and the bands apply only to players. A mob, an item and a falling block
   follow TRK-RNG-001 and TRK-RNG-002 without a limit.
+
+An older rule admitted a player at a rank below 80% of the limit and dropped it at the limit. A
+measurement of 5,000 walking players with the limit 200 showed the defect. The band between the two
+ranks was narrower than the way that a player walks between two plans. Each viewer gained and lost
+5.4 players in each tick, and a player stayed shown for 26 ticks. The spawns and the removals were
+63% of the traffic. The mean set had 142 players, so each viewer tried to fill its set and got five
+times the normal count of plans.
+
+A model of 5,000 players that walk at 4.3 blocks per second gives the share of 40%. In a disc with a
+radius of 60 blocks, a viewer with the limit 200 gains 1.0 to 1.3 players in each tick at 40%, 1.1 to
+1.5 at 50%, and 1.5 to 1.8 at 70%. The lower value is for walkers that turn each second, the higher
+value for walkers that turn each 3 seconds. In a disc of 20 blocks, the model gives the measured 5.3
+gains for the older rule. There, the new rule reaches its bound of 2 gains in each tick.
 
 The host `Muxer` does this today (`docs/replication.md`, sections 7.3 and 7.4). These parts stay
 valid when replication moves into the dimension world:
@@ -888,6 +904,7 @@ in the host until step 3 moves them. Two rules bound the work of the choice:
 
 - In a world with more than 128 players, a viewer gets a plan at its turn, one tick in ten. A new
   viewer and a viewer that moved more than 8 blocks get it earlier. With limits, a viewer that fills
-  its set also gets it earlier. Without limits, one plan gains each player in reach.
+  its set after a join or a long move also gets it earlier. Without limits,
+  one plan gains each player in reach.
 - When no visible player changed its position, a viewer that stands still and has a full choice
   gets no plan.

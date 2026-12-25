@@ -898,8 +898,7 @@ mod tests {
         muxer.subscribe(ViewerId(1), view(ORIGIN, Some(100)));
         assert_eq!(
             held_by(&text(&mut muxer)[&1], "bundle "),
-            (1..=16).collect(),
-            "a new player enters the first four fifths of the limit"
+            (1..=20).collect()
         );
 
         let far_end = [61.0, 0.0, 0.0];
@@ -908,8 +907,8 @@ mod tests {
             publish(&mut muxer, 2 * tick, Vec::new());
         }
         let sent = text(&mut muxer).remove(&1).unwrap();
-        assert_eq!(held_by(&sent, "remove "), (1..=16).collect());
-        assert_eq!(held_by(&sent, "bundle "), (45..=60).collect());
+        assert_eq!(held_by(&sent, "remove "), (1..=20).collect());
+        assert_eq!(held_by(&sent, "bundle "), (41..=60).collect());
     }
 
     #[test]
@@ -926,6 +925,7 @@ mod tests {
 
             muxer.receive(None);
             publish(&mut muxer, 12, Vec::new());
+            publish(&mut muxer, 14, Vec::new());
             let sent = text(&mut muxer).remove(&1).unwrap();
             assert_eq!(held_by(&sent, "bundle "), (1..=players).collect());
         }

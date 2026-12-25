@@ -347,6 +347,9 @@ impl Run<'_> {
             outcome.shown.iter().all(|shown| shown.subject != self.own),
             "{name}, {step:?}"
         );
+        if limits.is_some() && outcome.gained.len() < max_gains {
+            self.assert_nearest_part_is_shown(viewpoint, limit, &outcome);
+        }
         let dropped: BTreeSet<EntityId> = outcome.dropped.iter().copied().collect();
         assert!(
             !(outcome.gained.iter()).any(|gained| dropped.contains(&gained.subject)),
@@ -360,6 +363,62 @@ impl Run<'_> {
                 .sort_unstable_by_key(|gained| gained.subject);
         }
         assert_eq!(outcome, expected, "{name}, {step:?}");
+    }
+
+    fn assert_nearest_part_is_shown(
+        &self,
+        viewpoint: Viewpoint,
+        limits: Limits,
+        outcome: &Outcome,
+    ) {
+        let [from_x, from_y, from_z] = viewpoint.position;
+        let reach = f64::from(viewpoint.reach);
+        let mut in_reach: Vec<(f64, EntityId)> = (self.crowd.iter())
+            .filter(|&(&subject, _)| subject != self.own)
+            .filter_map(|(&subject, &[x, y, z])| {
+                let horizontal = (x - from_x).powi(2) + (z - from_z).powi(2);
+                let squared = horizontal + (y - from_y).powi(2);
+                (horizontal <= reach * reach).then_some((squared, subject))
+            })
+            .collect();
+        in_reach.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (_, near) in in_reach.iter().take(limits.shown * 2 / 5) {
+            assert!(
+                outcome.shown.iter().any(|shown| shown.subject == *near),
+                "{}: {near:?} is near",
+                self.case.name
+            );
+        }
+    }
+}
+
+#[test]
+fn a_full_set_does_not_change_while_the_players_step_to_and_fro() {
+    const LIMITS: Limits = Limits {
+        shown: 200,
+        full_rate: 128,
+    };
+    let mut random = LegacyRandom::new(1);
+    let mut within = |spread: f64| (random.next_f64() * 2.0 - 1.0) * spread;
+    let homes: Vec<[f64; 2]> = (0..2000).map(|_| [within(40.0), within(40.0)]).collect();
+    let viewpoint = Viewpoint {
+        position: [0.0, 64.0, 0.0],
+        own: None,
+        reach: 128,
+    };
+    let mut grid = CrowdGrid::default();
+    let mut chooser = Chooser::default();
+    let mut shown = ShownSet::default();
+    for round in 0..100 {
+        for (id, [x, z]) in (0..).zip(&homes) {
+            grid.place(EntityId(id), [x + within(1.5), 64.0, z + within(1.5)]);
+        }
+        chooser.choose(&grid, viewpoint, LIMITS, LIMITS.shown, &mut shown);
+        assert_eq!(shown.as_slice().len(), LIMITS.shown);
+        if round > 0 {
+            assert_eq!(chooser.gained(), [], "round {round}");
+            assert_eq!(chooser.dropped(), [], "round {round}");
+        }
     }
 }
 

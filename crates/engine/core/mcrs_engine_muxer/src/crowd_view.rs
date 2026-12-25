@@ -55,6 +55,14 @@ enum Rest {
     Many,
 }
 
+impl Plan {
+    fn is_elsewhere(&self, viewpoint: Viewpoint) -> bool {
+        viewpoint.own != self.viewpoint.own
+            || viewpoint.reach != self.viewpoint.reach
+            || distance(viewpoint.position, self.viewpoint.position) > REPLAN_DISTANCE
+    }
+}
+
 impl CrowdView {
     #[cfg(test)]
     pub(crate) fn shown(&self) -> &ShownSet {
@@ -158,12 +166,12 @@ impl CrowdView {
     ) -> Rest {
         let max_gains = match pace {
             Pace::Behind => 0,
-            Pace::Normal => self.max_gains(crowd.tick, limits),
+            Pace::Normal => self.max_gains(crowd.tick, viewpoint),
         };
         chooser.choose(crowd.grid, viewpoint, limits, max_gains, &mut self.shown);
         if chooser.gained().len() < max_gains {
             Rest::Nobody
-        } else if self.is_filling(limits) {
+        } else if self.is_filling(viewpoint) {
             Rest::Many
         } else {
             Rest::Some
@@ -193,15 +201,12 @@ impl CrowdView {
         let Some(last) = self.last else {
             return true;
         };
-        let is_new_place = viewpoint.own != last.viewpoint.own
-            || viewpoint.reach != last.viewpoint.reach
-            || distance(viewpoint.position, last.viewpoint.position) > REPLAN_DISTANCE;
         let is_respawned = || {
             viewpoint
                 .own
                 .is_some_and(|own| crowd.table.body(own) == Body::Renewed)
         };
-        if is_new_place || is_respawned() {
+        if last.is_elsewhere(viewpoint) || is_respawned() {
             return true;
         }
         if last.rest == Rest::Many
@@ -218,11 +223,11 @@ impl CrowdView {
         is_stale && (is_small || turn.is_multiple_of(PLAN_INTERVAL))
     }
 
-    fn max_gains(&self, tick: u64, limits: Limits) -> usize {
+    fn max_gains(&self, tick: u64, viewpoint: Viewpoint) -> usize {
         let Some(last) = self.last else {
             return FIRST_GAINS;
         };
-        let each_tick = if self.is_filling(limits) {
+        let each_tick = if self.is_filling(viewpoint) {
             FILL_GAINS
         } else {
             STEADY_GAINS
@@ -231,8 +236,9 @@ impl CrowdView {
         each_tick.saturating_mul(ticks as usize)
     }
 
-    fn is_filling(&self, limits: Limits) -> bool {
-        self.shown.as_slice().len().saturating_mul(4) < limits.shown.saturating_mul(3)
+    fn is_filling(&self, viewpoint: Viewpoint) -> bool {
+        self.last
+            .is_none_or(|last| last.rest == Rest::Many || last.is_elsewhere(viewpoint))
     }
 
     pub(crate) fn append_news(&mut self, table: &CrowdTable, tick: u64, picks: &mut Vec<u32>) {

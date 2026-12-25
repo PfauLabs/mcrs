@@ -27,18 +27,23 @@ impl Oracle {
         let reach = f64::from(viewpoint.reach);
         let [from_x, from_y, from_z] = viewpoint.position;
         let mut order = Vec::new();
+        let mut outside = Vec::new();
         for (&subject, &[x, y, z]) in crowd {
             let [x, y, z] = [x - from_x, y - from_y, z - from_z];
-            let allowed = if self.shown.contains_key(&subject) {
-                reach + 8.0
-            } else {
-                reach
-            };
-            if x * x + z * z <= allowed * allowed && viewpoint.own != Some(subject) {
-                order.push((x * x + z * z + y * y, subject));
+            let horizontal = x * x + z * z;
+            let entry = (horizontal + y * y, subject);
+            if viewpoint.own == Some(subject) {
+                continue;
+            }
+            if horizontal <= reach * reach {
+                order.push(entry);
+            } else if horizontal <= (reach + 8.0) * (reach + 8.0) {
+                outside.push(entry);
             }
         }
-        order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let by_distance =
+            |a: &(f64, EntityId), b: &(f64, EntityId)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+        order.sort_by(by_distance);
 
         let count = order.len();
         if count > limits.full_rate {
@@ -47,21 +52,49 @@ impl Oracle {
             self.by_rank = false;
         }
 
+        let mut beyond = order.split_off(order.len().min(limits.shown));
+        beyond.append(&mut outside);
+        beyond.sort_by(by_distance);
+        let ranked = order.len();
+        let mut kept: Vec<EntityId> = order
+            .iter()
+            .chain(&beyond)
+            .map(|&(_, subject)| subject)
+            .filter(|subject| self.shown.contains_key(subject))
+            .collect();
+        let mut ranks: BTreeMap<EntityId, usize> = BTreeMap::new();
+        for (rank, &(_, subject)) in order.iter().enumerate() {
+            ranks.insert(subject, rank);
+        }
+
+        let mut gains = Vec::new();
+        for (rank, &(_, subject)) in order.iter().enumerate() {
+            let is_full = kept.len() + gains.len() >= limits.shown;
+            if self.shown.contains_key(&subject) || gains.len() == max_gains {
+                continue;
+            }
+            if is_full {
+                if rank * 5 >= limits.shown * 2 {
+                    continue;
+                }
+                kept.pop();
+            }
+            gains.push(subject);
+        }
+
         let mut next = BTreeMap::new();
         let mut gained = Vec::new();
-        for (rank, (_, subject)) in order.into_iter().enumerate() {
+        for &subject in kept.iter().chain(&gains) {
             let held = self.shown.get(&subject).copied();
+            let rank = ranks.get(&subject).copied().unwrap_or(ranked);
             let band = if self.by_rank {
                 band(rank, held)
             } else {
                 Band::Near
             };
-            let is_admitted = count <= limits.shown || (rank as f64) < limits.shown as f64 * 0.8;
-            if held.is_some() && rank < limits.shown {
-                next.insert(subject, band);
-            } else if held.is_none() && is_admitted && gained.len() < max_gains {
+            next.insert(subject, band);
+            if held.is_none() {
                 gained.push(Shown::new(subject, band));
-                next.insert(subject, band);
             }
         }
         let dropped = self

@@ -10,6 +10,15 @@ pub(crate) struct Candidate {
     pub(crate) subject: EntityId,
 }
 
+impl Candidate {
+    pub(crate) fn new(squared: f64, subject: EntityId) -> Self {
+        Self {
+            squared_bits: squared.to_bits(),
+            subject,
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Nearest {
     limit: usize,
@@ -28,10 +37,7 @@ impl Nearest {
 
     pub(crate) fn offer(&mut self, squared: f64, subject: EntityId) {
         self.offered = self.offered.saturating_add(1);
-        let candidate = Candidate {
-            squared_bits: squared.to_bits(),
-            subject,
-        };
+        let candidate = Candidate::new(squared, subject);
         if self.farthest_first.len() < self.limit {
             self.farthest_first.push(candidate);
         } else if let Some(mut farthest) = self.farthest_first.peek_mut()
@@ -54,6 +60,10 @@ impl Nearest {
     pub(crate) fn rank(&mut self) -> &[Candidate] {
         self.ranked = mem::take(&mut self.farthest_first).into_vec();
         self.ranked.sort_unstable();
+        &self.ranked
+    }
+
+    pub(crate) fn ranked(&self) -> &[Candidate] {
         &self.ranked
     }
 }

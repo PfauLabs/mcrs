@@ -1,13 +1,16 @@
 use alloc::vec::Vec;
+use core::iter;
 
 use mcrs_minecraft_entity_key::EntityId;
 
-use crate::band::Band;
+use crate::band::{Band, Pace};
 use crate::crowd_grid::{CellKey, CrowdGrid};
-use crate::nearest::Nearest;
+use crate::nearest::{Candidate, Nearest};
 use crate::shown_set::{Shown, ShownSet};
 
 const REACH_MARGIN: f64 = 8.0;
+
+const INNER_FIFTHS: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewpoint {
@@ -48,12 +51,20 @@ impl Viewpoint {
             squared: horizontal + y * y,
         }
     }
+
+    fn kept_at(&self, grid: &CrowdGrid, subject: EntityId) -> Option<f64> {
+        let kept = f64::from(self.reach) + REACH_MARGIN;
+        let offset = self.offset(grid.position(subject)?);
+        let is_kept = offset.horizontal <= kept * kept && Some(subject) != self.own;
+        is_kept.then_some(offset.squared)
+    }
 }
 
 #[derive(Debug, Default)]
 pub struct Chooser {
     nearest: Nearest,
     ranks: Vec<Option<usize>>,
+    unranked: Vec<Candidate>,
     dropped: Vec<EntityId>,
     gained: Vec<Shown>,
 }
@@ -78,7 +89,7 @@ impl Chooser {
         shown: &mut ShownSet,
     ) {
         self.nearest.restart(limits.shown);
-        let is_settled = search(
+        search(
             grid,
             viewpoint,
             &mut self.nearest,
@@ -87,30 +98,9 @@ impl Chooser {
                 nearest.offered() > limits.full_rate && nearest.is_settled_within(squared)
             },
         );
-        if !is_settled {
-            self.offer_margin(grid, viewpoint, shown);
-        }
-
-        let in_reach = self.nearest.offered();
-        let pace = shown.set_pace(in_reach, limits.full_rate);
-        let everybody_fits = in_reach <= limits.shown;
-        let admits =
-            |rank: usize| everybody_fits || rank.saturating_mul(5) < limits.shown.saturating_mul(4);
-
-        self.ranks.clear();
-        self.ranks.resize(shown.as_slice().len(), None);
-        self.gained.clear();
-        for (rank, candidate) in self.nearest.rank().iter().enumerate() {
-            let subject = candidate.subject;
-            if let Some(slot) = shown.slot(subject) {
-                if let Some(held) = self.ranks.get_mut(slot) {
-                    *held = Some(rank);
-                }
-            } else if admits(rank) && self.gained.len() < max_gains {
-                let band = pace.band(rank, None);
-                self.gained.push(Shown::new(subject, band));
-            }
-        }
+        let pace = shown.set_pace(self.nearest.offered(), limits.full_rate);
+        self.rank_shown(grid, viewpoint, shown);
+        self.exchange(limits, max_gains, pace, shown);
 
         self.dropped.clear();
         let mut ranks = self.ranks.iter().copied();
@@ -119,6 +109,59 @@ impl Chooser {
             Some(pace.band(rank, Some(held.band)))
         });
         shown.admit(&self.gained);
+    }
+
+    fn rank_shown(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, shown: &ShownSet) {
+        self.ranks.clear();
+        self.ranks.resize(shown.as_slice().len(), None);
+        let ranked = self.nearest.rank();
+        for (rank, candidate) in ranked.iter().enumerate() {
+            if let Some(held) = held_rank(&mut self.ranks, shown, candidate.subject) {
+                *held = Some(rank);
+            }
+        }
+        self.unranked.clear();
+        for (held, rank) in shown.as_slice().iter().zip(&mut self.ranks) {
+            if rank.is_none()
+                && let Some(squared) = viewpoint.kept_at(grid, held.subject)
+            {
+                *rank = Some(ranked.len());
+                self.unranked.push(Candidate::new(squared, held.subject));
+            }
+        }
+        self.unranked.sort_unstable();
+    }
+
+    fn exchange(&mut self, limits: Limits, max_gains: usize, pace: Pace, shown: &ShownSet) {
+        let inner = limits.shown.saturating_mul(INNER_FIFTHS).div_ceil(5);
+        let kept = self.ranks.iter().flatten().count();
+        let mut free = limits.shown.saturating_sub(kept);
+        let ranked = self.nearest.ranked();
+        let mut farthest_first = iter::chain(ranked, &self.unranked)
+            .rev()
+            .filter(|candidate| shown.slot(candidate.subject).is_some());
+        self.gained.clear();
+        for (rank, candidate) in ranked.iter().enumerate() {
+            if self.gained.len() >= max_gains || (free == 0 && rank >= inner) {
+                break;
+            }
+            if shown.slot(candidate.subject).is_some() {
+                continue;
+            }
+            if free > 0 {
+                free = free.saturating_sub(1);
+            } else {
+                let farthest = farthest_first.next();
+                let Some(held) = farthest
+                    .and_then(|farthest| held_rank(&mut self.ranks, shown, farthest.subject))
+                else {
+                    break;
+                };
+                *held = None;
+            }
+            let band = pace.band(rank, None);
+            self.gained.push(Shown::new(candidate.subject, band));
+        }
     }
 
     pub fn choose_all(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, shown: &mut ShownSet) {
@@ -138,32 +181,20 @@ impl Chooser {
     }
 
     pub fn keep_all(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, shown: &mut ShownSet) {
-        let kept = f64::from(viewpoint.reach) + REACH_MARGIN;
         self.gained.clear();
         self.dropped.clear();
         shown.settle(&mut self.dropped, |held| {
-            let position = grid.position(held.subject)?;
-            let is_kept = viewpoint.offset(position).horizontal <= kept * kept
-                && Some(held.subject) != viewpoint.own;
-            is_kept.then_some(Band::Near)
+            viewpoint.kept_at(grid, held.subject).map(|_| Band::Near)
         });
     }
+}
 
-    fn offer_margin(&mut self, grid: &CrowdGrid, viewpoint: Viewpoint, shown: &ShownSet) {
-        let reach = f64::from(viewpoint.reach);
-        let kept = reach + REACH_MARGIN;
-        for held in shown.as_slice() {
-            let Some(position) = grid.position(held.subject) else {
-                continue;
-            };
-            let offset = viewpoint.offset(position);
-            let is_in_margin =
-                offset.horizontal > reach * reach && offset.horizontal <= kept * kept;
-            if is_in_margin && Some(held.subject) != viewpoint.own {
-                self.nearest.offer(offset.squared, held.subject);
-            }
-        }
-    }
+fn held_rank<'a>(
+    ranks: &'a mut [Option<usize>],
+    shown: &ShownSet,
+    subject: EntityId,
+) -> Option<&'a mut Option<usize>> {
+    ranks.get_mut(shown.slot(subject)?)
 }
 
 fn search<F>(
@@ -172,7 +203,7 @@ fn search<F>(
     found: &mut F,
     offer: impl Fn(&mut F, f64, EntityId),
     is_settled_within: impl Fn(&F, f64) -> bool,
-) -> bool {
+) {
     let reach = f64::from(viewpoint.reach);
     let center = CellKey::at(viewpoint.position);
     let mut unvisited = grid.len();
@@ -188,12 +219,9 @@ fn search<F>(
         }
         let clearance = center.clearance(radius, viewpoint.position);
         let searched = clearance.min(reach);
-        if is_settled_within(found, searched * searched) {
-            return true;
-        }
-        if clearance > reach || unvisited == 0 {
+        let is_settled = is_settled_within(found, searched * searched);
+        if is_settled || clearance > reach || unvisited == 0 {
             break;
         }
     }
-    false
 }

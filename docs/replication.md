@@ -289,11 +289,23 @@ Rules for the choice with limits:
 
 - The distance of a rank includes the height. The id of the player breaks a tie.
 - Each border of a rank has a hysteresis of one eighth of the border.
-- When more than K players are in reach, a new player enters only at a rank below 0.8 × K. A shown
-  player leaves only when its rank is K or more.
-- A viewer that still fills its set gets a plan each 2 ticks.
+- A shown player stays shown until it leaves the reach and its margin, until it goes, or until the
+  set is full and a nearer player needs its place. Its rank alone never drops it.
+- The nearest part of a set is the first 0.4 × K ranks. A player of the nearest part must be shown.
+  When the set is full, the farthest shown player gives its place to that player.
+- When the set has free places, the nearest players that are not shown take them.
+- A shown player with a rank of K or more has no exact rank. It gets the band of the rank after the
+  last ranked player.
+- A viewer fills its set after it joined, after it moved more than 8 blocks since its last plan, and
+  after its reach changed. The state ends when a plan finds fewer players to add than it can gain. It
+  does not start again when players leave the set.
+- A viewer that fills its set gets a plan each 2 ticks.
 - The first plan of a viewer gains at most 64 players. A later plan gains at most 8 players for each
-  tick since the last plan, and 2 when the set has 75% of K or more. The nearest players come first.
+  tick since the last plan while the viewer fills its set, and at most 2 after that. The nearest
+  players come first.
+
+After each plan of a viewer that is not behind, the nearest part is shown, up to the bound on the
+gains of one plan. RFD 57 gives the reason for these rules and the measured churn.
 
 Rules for the bands:
 
