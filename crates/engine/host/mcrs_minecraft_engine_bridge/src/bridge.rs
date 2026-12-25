@@ -50,13 +50,16 @@ pub fn run_pending_flush(world: &mut World) {
     }
 }
 
+use bevy_tasks::{ComputeTaskPool, TaskPool};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
-use mcrs_minecraft_network::{Instant, RawConnection, SharedAppend, SharedFrames, WriterWakes};
+use mcrs_minecraft_network::{
+    FrameJobs, FrameLane, Instant, RawConnection, SharedAppend, SharedFrames, WriterWakes,
+};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
@@ -379,6 +382,8 @@ type Writers<'w, 's> = Query<
     ),
 >;
 
+const MAX_LENDERS: usize = 256;
+
 const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
 
 #[cfg_attr(
@@ -399,7 +404,7 @@ pub fn dispatch_encode(
     mut pending: ResMut<PendingConnections>,
     mut every: Local<Vec<Entity>>,
     mut frames: ResMut<BridgeFrames>,
-    mut buffers: Local<ConnectionBuffers>,
+    mut buffers: Local<DispatchBuffers>,
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
 ) {
@@ -429,7 +434,7 @@ pub fn dispatch_pending(
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
     mut frames: ResMut<BridgeFrames>,
-    mut buffers: Local<ConnectionBuffers>,
+    mut buffers: Local<DispatchBuffers>,
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
 ) {
@@ -480,9 +485,13 @@ fn dispatch_listed(
     mut commands: Commands<'_, '_>,
     telemetry: &mut BridgeTelemetry,
     frames: &mut BridgeFrames,
-    buffers: &mut ConnectionBuffers,
+    buffers: &mut DispatchBuffers,
     wakes: &mut WriterWakes,
 ) {
+    let DispatchBuffers {
+        connection: buffers,
+        jobs,
+    } = buffers;
     listed.retain(|&entity| {
         let Ok((entity, mut queue, mut conn)) = players.get_mut(entity) else {
             return false;
@@ -499,6 +508,9 @@ fn dispatch_listed(
         count_recipients(&queue, &conn.raw, frames);
         true
     });
+    if let Some(pool) = ComputeTaskPool::try_get() {
+        jobs.make_shared_forms(players.reborrow(), listed, frames, pool);
+    }
     for &entity in listed.iter() {
         let Ok((entity, mut queue, mut conn)) = players.get_mut(entity) else {
             continue;
@@ -522,6 +534,63 @@ fn dispatch_listed(
     }
     wakes.wake_all();
     frames.end_dispatch();
+}
+
+#[derive(Default)]
+pub struct DispatchBuffers {
+    connection: ConnectionBuffers,
+    jobs: DispatchJobs,
+}
+
+#[derive(Default)]
+struct DispatchJobs {
+    plan: FrameJobs<Transform>,
+    lanes: Vec<FrameLane<Transform>>,
+}
+
+impl DispatchJobs {
+    fn make_shared_forms(
+        &mut self,
+        mut players: Writers<'_, '_>,
+        listed: &[Entity],
+        frames: &mut BridgeFrames,
+        pool: &TaskPool,
+    ) {
+        let Self { plan, lanes } = self;
+        let lane_count = pool.thread_num().max(2);
+        if !plan.plan(frames, lane_count) {
+            return;
+        }
+        lanes.resize_with(lane_count, FrameLane::default);
+        for (lender, &entity) in listed.iter().take(MAX_LENDERS).enumerate() {
+            if !plan.awaits_lender() {
+                break;
+            }
+            if let Ok((.., mut conn)) = players.get_mut(entity) {
+                conn.raw.lend_transform(lender, plan, lanes);
+            }
+        }
+        run_lanes(pool, lanes);
+        plan.finish(lanes, frames, |loan| {
+            let lender = listed.get(loan.lender);
+            if let Some(Ok((.., mut conn))) = lender.map(|&entity| players.get_mut(entity)) {
+                conn.raw.end_loan(loan);
+            }
+        });
+    }
+}
+
+fn run_lanes(pool: &TaskPool, lanes: &mut [FrameLane<Transform>]) {
+    let mut lanes = lanes.iter_mut().filter(|lane| lane.has_jobs());
+    let Some(own) = lanes.next() else {
+        return;
+    };
+    pool.scope_with_executor(false, None, |scope| {
+        for lane in lanes {
+            scope.spawn(async move { lane.run() });
+        }
+        own.run();
+    });
 }
 
 fn count_recipients(

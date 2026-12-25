@@ -1,3 +1,4 @@
+use crate::frame_jobs::{FrameJobs, FrameLane};
 use crate::frame_output::FrameHook;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
@@ -6,13 +7,14 @@ use crate::keep_alive::{Answer, AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
-    AppendError, FrameBuffers, FrameWriter, OutboundBatch, PhaseIds, Stop, WirePhase, WriterQueue,
-    only_record,
+    AppendError, FrameBuffers, FrameWriter, OutboundBatch, PhaseIds, Stop, TransformLoan,
+    WirePhase, WriterQueue, only_packet, run_change,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
 use crate::shared_frames::{
-    FrameTarget, Packets, SharedAppend, SharedFrame, SharedFrames, SharedOutput, common_id,
+    FrameTarget, Packets, SharedAppend, SharedFrame, SharedFrames, SharedOutput, SharedShape,
+    common_id,
 };
 use crate::traffic::count;
 #[cfg(not(target_family = "wasm"))]
@@ -1144,7 +1146,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
 }
 
 enum Reuse<Form> {
-    Appended,
+    Appended(SharedAppend),
     Wanted(FrameTarget<Form>),
     Alone,
 }
@@ -1442,6 +1444,23 @@ impl<T: FrameTransform> RawConnection<T> {
         self.queue.fence();
     }
 
+    pub fn lend_transform(
+        &mut self,
+        lender: usize,
+        jobs: &mut FrameJobs<T>,
+        lanes: &mut [FrameLane<T>],
+    ) where
+        T: Default,
+    {
+        if let Some(assigned) = jobs.assign(lanes, |packet| self.queue.shared_form(packet)) {
+            assigned.lend(self.queue.lend_transform(lender));
+        }
+    }
+
+    pub fn end_loan(&mut self, loan: TransformLoan<T>) {
+        self.queue.end_loan(loan);
+    }
+
     fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
         Some(FrameTarget {
             form: self.queue.shared_form(packet)?,
@@ -1456,7 +1475,7 @@ impl<T: FrameTransform> RawConnection<T> {
         frames: &mut SharedFrames<T>,
     ) {
         if let Some(target) = self.frame_target(packet) {
-            frames.add_recipient(packet, life, target);
+            frames.add_recipient(packet, SharedShape::Packet, life, target);
         }
     }
 
@@ -1469,7 +1488,7 @@ impl<T: FrameTransform> RawConnection<T> {
         self.open()?;
         let target = self.frame_target(&packet);
         let wanted = match self.reuse(&packet, target, frames) {
-            Reuse::Appended => return Ok(SharedAppend::FrameReused),
+            Reuse::Appended(append) => return Ok(append),
             Reuse::Wanted(target) => Some(target),
             Reuse::Alone => None,
         };
@@ -1477,10 +1496,7 @@ impl<T: FrameTransform> RawConnection<T> {
         let translation = self.queue.translate_shared(&packet, buffers);
         self.forward_inbound_fact();
         let (translated, output) = translation.map_err(|fault| self.end_by_transform(fault))?;
-        let only = match translated {
-            Translated::Unchanged => Some(output),
-            Translated::Written => only_record(output),
-        };
+        let only = only_packet(translated, output);
         let made = match wanted.zip(only) {
             Some((target, only)) => frames.make(
                 &packet,
@@ -1511,21 +1527,23 @@ impl<T: FrameTransform> RawConnection<T> {
         &mut self,
         source: &Bytes,
         target: Option<FrameTarget<T::SharedForm>>,
-        frames: &SharedFrames<T>,
+        frames: &mut SharedFrames<T>,
     ) -> Reuse<T::SharedForm> {
         let Some(target) = target else {
             return Reuse::Alone;
         };
-        match frames.find(source, &target) {
-            Some(SharedFrame::Made(found)) => {
-                self.queue.add_tally(&found.change);
-                self.forward_inbound_fact();
-                self.queue.append_framed(found);
-                Reuse::Appended
-            }
-            Some(SharedFrame::Wanted) => Reuse::Wanted(target),
-            None => Reuse::Alone,
-        }
+        let (found, append) = match frames.find(source, &target) {
+            Some(SharedFrame::Made(found)) => (found, SharedAppend::FrameReused),
+            Some(SharedFrame::Wanted) => match frames.claim(source, &target) {
+                Some(found) => (found, SharedAppend::FrameMade),
+                None => return Reuse::Wanted(target),
+            },
+            None => return Reuse::Alone,
+        };
+        self.queue.add_tally(&found.change);
+        self.forward_inbound_fact();
+        self.queue.append_framed(found);
+        Reuse::Appended(append)
     }
 
     fn run_target(&self, run: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
@@ -1534,7 +1552,7 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn add_run_recipient(&self, run: &Bytes, frames: &mut SharedFrames<T>) {
         if let Some(target) = self.run_target(run) {
-            frames.add_recipient(run, PacketLife::Dispatch, target);
+            frames.add_recipient(run, SharedShape::Run, PacketLife::Dispatch, target);
         }
     }
 
@@ -1547,7 +1565,7 @@ impl<T: FrameTransform> RawConnection<T> {
         self.open()?;
         let target = self.run_target(&run);
         let wanted = match self.reuse(&run, target, frames) {
-            Reuse::Appended => return Ok(SharedAppend::FrameReused),
+            Reuse::Appended(append) => return Ok(append),
             Reuse::Wanted(target) => common_id(Packets::Records(&run).iter()).map(|_| target),
             Reuse::Alone => None,
         };
@@ -1561,11 +1579,7 @@ impl<T: FrameTransform> RawConnection<T> {
                 &target,
                 SharedOutput {
                     packets: Packets::Records(&records),
-                    translated: if records == run {
-                        Translated::Unchanged
-                    } else {
-                        Translated::Written
-                    },
+                    translated: run_change(&run, &records),
                     change: self.queue.tally_since(&before),
                 },
             ),
@@ -1593,7 +1607,7 @@ impl<T: FrameTransform> RawConnection<T> {
         if self.queue.compression().compresses(longest)
             && let Some(target) = self.frame_target(head.bytes())
         {
-            frames.add_recipient(body, life, target);
+            frames.add_recipient(body, SharedShape::Body, life, target);
         }
     }
 

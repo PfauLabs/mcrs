@@ -589,6 +589,10 @@ pub trait FrameTransform: Clone + 'static {
         None
     }
 
+    fn translates(_form: &Self::SharedForm) -> bool {
+        false
+    }
+
     fn tally(&self) -> Self::Tally {
         Self::Tally::default()
     }
@@ -598,6 +602,8 @@ pub trait FrameTransform: Clone + 'static {
     }
 
     fn add_tally(&mut self, _change: &Self::Tally) {}
+
+    fn set_tally(&mut self, _tally: &Self::Tally) {}
 
     fn take_inbound_fact(&mut self) -> Option<Bytes> {
         None

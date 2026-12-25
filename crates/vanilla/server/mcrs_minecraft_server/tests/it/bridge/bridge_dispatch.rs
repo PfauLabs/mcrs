@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use bevy_tasks::{ComputeTaskPool, TaskPool, TaskPoolBuilder};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_bridge::{OutboundQueue, QueuedPacket, bridge_outbound, dispatch_encode};
 use mcrs_minecraft_engine_bus::DisconnectCause;
@@ -27,9 +28,10 @@ use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{RawText, Text};
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
@@ -786,4 +788,147 @@ fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
         assert_eq!(world.get_entity(connection).is_err(), kicked);
     }
     assert_eq!(ends(&world), [(DisconnectCause::Kicked, 1)]);
+}
+
+fn chat_of(packet: &[u8]) -> PacketPayload {
+    let mut body = packet;
+    VarInt::decode(&mut body).unwrap();
+    let chat = ClientboundSystemChatPacket::decode(&mut body).unwrap();
+    PacketPayload::SystemChat(ClientboundSystemChatPacket {
+        content: RawText::from_text(&chat.content.to_text().unwrap()).unwrap(),
+        overlay: chat.overlay,
+    })
+}
+
+fn sprite_chat() -> Vec<u8> {
+    system_chat(&[
+        vec![10],
+        string_field("sprite", "minecraft:block/stone"),
+        vec![0],
+    ])
+}
+
+#[derive(PartialEq, Debug)]
+struct Dispatched {
+    wires: Vec<Vec<u8>>,
+    sessions: Vec<String>,
+    telemetry: BridgeTelemetry,
+}
+
+const CHAT_RUNS: u64 = 4;
+
+const CHAT_ROUNDS: u64 = 6;
+
+const CHATS_IN_A_RUN: u64 = CHAT_ROUNDS * 3;
+
+fn dispatched_broadcasts() -> Dispatched {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let dim = Entity::from_raw_u32(700).unwrap();
+    let mut sessions = Vec::new();
+    let mut clients = Vec::new();
+    for protocol in [769, 769, 774, 774, 775, 775, PROTOCOL_26_3, PROTOCOL_26_3] {
+        clients.push(spawn_playing_client(&mut world, &runtime, protocol));
+    }
+    clients.insert(3, spawn_playing_client(&mut world, &runtime, 774));
+    let (left, left_peer) = spawn_playing_client(&mut world, &runtime, 769);
+    drop(left_peer);
+    runtime.block_on(async {
+        let mut left = world.get_mut::<ServerSideConnection>(left).unwrap();
+        while !left.raw.peer_left() {
+            tokio::task::yield_now().await;
+        }
+    });
+    let connections: Vec<Entity> = [left]
+        .into_iter()
+        .chain(clients.iter().map(|&(connection, _)| connection))
+        .collect();
+    for &connection in &connections {
+        world.entity_mut(connection).insert(ConnectionState::Game);
+        sessions.push(mock_connection::register_player(&mut world, connection, dim).1);
+    }
+
+    for run in 0..CHAT_RUNS {
+        for line in 0..CHAT_ROUNDS {
+            let line = format!("{run} {line} {}", "long ".repeat(500));
+            for chat in [plain_chat(&line), hover_chat(&line), sprite_chat()] {
+                world.write_message(OutboundPlayerPacket {
+                    target: PacketTarget::AllPlayers,
+                    data: chat_of(&chat),
+                });
+            }
+        }
+        mock_connection::write_packet(
+            &mut world,
+            PacketTarget::AllPlayers,
+            BLOCK_POTENT_SULFUR as u32,
+        );
+        if run == 1 {
+            world.write_message(OutboundPlayerPacket {
+                target: PacketTarget::SinglePlayer(sessions[4]),
+                ..kick()
+            });
+        }
+    }
+    mock_connection::run_system(&mut world, bridge_outbound);
+
+    let mut wires = Vec::new();
+    let log = log_of(|| {
+        run_dispatch(&mut world);
+        world.flush();
+        for &connection in &connections {
+            world.despawn(connection);
+        }
+        for (_, peer) in &mut clients {
+            let mut wire = Vec::new();
+            runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+            wires.push(wire);
+        }
+    });
+    let mut sessions: Vec<String> = log
+        .lines()
+        .filter(|line| line.contains(SESSION_ENDED))
+        .map(str::to_owned)
+        .collect();
+    sessions.sort();
+    Dispatched {
+        wires,
+        sessions,
+        telemetry: *world.resource::<BridgeTelemetry>(),
+    }
+}
+
+#[test]
+fn forms_made_on_the_pool_give_the_same_dispatch() {
+    let alone = dispatched_broadcasts();
+    ComputeTaskPool::get_or_init(|| -> TaskPool { TaskPoolBuilder::new().num_threads(4).build() });
+    let pooled = dispatched_broadcasts();
+
+    assert!(
+        pooled == alone,
+        "{:?}\n{:?}",
+        pooled.sessions,
+        alone.sessions
+    );
+    let chat_forms = CHATS_IN_A_RUN * 4;
+    let native_block_event = 1;
+    assert_eq!(
+        pooled.telemetry.shared_frames_total,
+        CHAT_RUNS * (chat_forms + native_block_event)
+    );
+    assert!(holds(&last_body(&pooled.wires[3]), b"Goodbye."));
+    for lost in ["dropped=", "degraded="] {
+        let none = format!("{lost}0 ");
+        assert!(
+            pooled
+                .sessions
+                .iter()
+                .any(|session| !session.contains(&none)),
+            "{lost} {:?}",
+            pooled.sessions
+        );
+    }
 }

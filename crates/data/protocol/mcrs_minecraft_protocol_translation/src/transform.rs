@@ -216,6 +216,11 @@ impl FrameTransform for Transform {
     }
 
     #[inline]
+    fn translates(form: &SharedForm) -> bool {
+        *form != SharedForm::Native
+    }
+
+    #[inline]
     fn tally(&self) -> Counters {
         self.counters().unwrap_or_default()
     }
@@ -230,6 +235,12 @@ impl FrameTransform for Transform {
         };
         *role = Some(Role::Queue);
         session.shared.counters.add(*change);
+    }
+
+    fn set_tally(&mut self, tally: &Counters) {
+        if let Self::Translated(_, session, _) = self {
+            session.shared.counters = *tally;
+        }
     }
 
     fn take_inbound_fact(&mut self) -> Option<Bytes> {

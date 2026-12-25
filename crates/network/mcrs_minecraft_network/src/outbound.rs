@@ -99,6 +99,36 @@ impl<T: FrameTransform> FrameBuffers<T> {
             .capacity()
             .saturating_add(T::capacity(translation))
     }
+
+    pub(crate) fn translate_packet<'a>(
+        &'a mut self,
+        transform: &mut T,
+        packet: &'a [u8],
+    ) -> Result<(Translated, &'a [u8]), TransformFault> {
+        let Self {
+            translated,
+            translation,
+        } = self;
+        translated.clear();
+        Ok(match transform.outbound(packet, translated, translation)? {
+            Translated::Unchanged => (Translated::Unchanged, packet),
+            Translated::Written => (Translated::Written, translated),
+        })
+    }
+
+    pub(crate) fn translate_records(
+        &mut self,
+        transform: &mut T,
+        records: Bytes,
+    ) -> Result<Bytes, TransformFault> {
+        let Self {
+            translated,
+            translation,
+        } = self;
+        translate_records(records, translated, |packet, out| {
+            transform.outbound(packet, out, translation)
+        })
+    }
 }
 
 #[derive(Default)]
@@ -198,17 +228,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         packet: &'a [u8],
         buffers: &'a mut FrameBuffers<T>,
     ) -> Result<(Translated, &'a [u8]), TransformFault> {
-        let FrameBuffers {
-            translated,
-            translation,
-        } = buffers;
-        translated.clear();
-        Ok(
-            match self.transform.outbound(packet, translated, translation)? {
-                Translated::Unchanged => (Translated::Unchanged, packet),
-                Translated::Written => (Translated::Written, translated),
-            },
-        )
+        buffers.translate_packet(&mut self.transform, packet)
     }
 
     pub(crate) fn append_translated(&mut self, records: &[u8]) {
@@ -218,6 +238,20 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn shared_form(&self, packet: &[u8]) -> Option<T::SharedForm> {
         self.transform.shared_form(packet)
+    }
+
+    pub(crate) fn lend_transform(&mut self, lender: usize) -> TransformLoan<T>
+    where
+        T: Default,
+    {
+        TransformLoan {
+            lender,
+            transform: mem::take(&mut self.transform),
+        }
+    }
+
+    pub(crate) fn end_loan(&mut self, loan: TransformLoan<T>) {
+        self.transform = loan.transform;
     }
 
     pub(crate) fn tally(&self) -> T::Tally {
@@ -350,13 +384,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         records: Bytes,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<Bytes, TransformFault> {
-        let FrameBuffers {
-            translated,
-            translation,
-        } = buffers;
-        translate_records(records, translated, |packet, out| {
-            self.transform.outbound(packet, out, translation)
-        })
+        buffers.translate_records(&mut self.transform, records)
     }
 }
 
@@ -457,7 +485,27 @@ impl<T> WriterQueue<T> {
     }
 }
 
-pub(crate) fn only_record(records: &[u8]) -> Option<&[u8]> {
+pub struct TransformLoan<T> {
+    pub lender: usize,
+    pub(crate) transform: T,
+}
+
+pub(crate) fn only_packet(translated: Translated, output: &[u8]) -> Option<&[u8]> {
+    match translated {
+        Translated::Unchanged => Some(output),
+        Translated::Written => only_record(output),
+    }
+}
+
+pub(crate) fn run_change(run: &Bytes, records: &Bytes) -> Translated {
+    if records == run {
+        Translated::Unchanged
+    } else {
+        Translated::Written
+    }
+}
+
+fn only_record(records: &[u8]) -> Option<&[u8]> {
     let mut packets = record_packets(records);
     let packet = packets.next()?.ok()?;
     packets.next().is_none().then_some(packet)

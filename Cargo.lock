@@ -6479,6 +6479,7 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "bevy_tasks",
  "bytes",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",

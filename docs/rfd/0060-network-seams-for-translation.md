@@ -99,6 +99,11 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   Between two ticks, no dispatch starts after the deadline of the next tick, except the one that
   each pass does first. Thus such work delays a tick by one dispatch at most.
 
+  After the count, the bridge makes the frames that two or more recipients want on the compute pool.
+  Each pool task borrows the transforms of some recipients and returns them before the first write.
+  A dispatch with fewer than two such frames, or with less than 32 KiB of their packets, makes them
+  at the first recipient. A frame that a pool task cannot make takes the same path.
+
   When the cache cannot frame a packet, `append_shared` queues the packet unframed and returns
   `FrameFailed`. The bridge counts the failure. This is the same for an unchanged packet and for a
   translated packet. The writer task then meets the same error and ends the session with its reason.
