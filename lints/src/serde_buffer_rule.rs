@@ -58,8 +58,10 @@ pub fn check(tcx: TyCtxt<'_>) {
 fn is_tool() -> bool {
     std::env::var_os("CARGO_MANIFEST_DIR").is_some_and(|manifest| {
         Path::new(&manifest)
-            .parent()
-            .is_some_and(|parent| parent.ends_with(TOOLS_DIRECTORY))
+            .ancestors()
+            .skip(1)
+            .take(2)
+            .any(|parent| parent.ends_with(TOOLS_DIRECTORY))
     })
 }
 

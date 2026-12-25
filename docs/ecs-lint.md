@@ -212,7 +212,6 @@ Rules on any function:
 | `insert_message_resource` | Register messages with `add_message` | `init_resource` or `insert_resource` of `Messages<T>` |
 | `unit_in_bundle` | A bundle inserts components | a `()` in a type argument that has a `Bundle` bound |
 | `too_many_arguments` | At most seven parameters | a function or a trait method with more than seven parameters that do not implement `SystemParam`; it replaces `clippy::too_many_arguments`, which the workspace allows. It runs in every crate, also in a crate without Bevy |
-
 | `serde_buffer` | One held value for typed data (RFD 78) | the `Deserialize` of a type names a type of the private buffer of serde, as a derive with `untagged`, `flatten` or an internal `tag` does. That buffer loses the format of the value. Use `#[data_value]`. It runs in every crate, also in a crate without Bevy. Crates in `tools/`, integration tests, benchmarks and code under `#[cfg(test)]` are not checked |
 
 The tick schedules are the schedules of the Bevy main loop (`First` to `Last`, the fixed
