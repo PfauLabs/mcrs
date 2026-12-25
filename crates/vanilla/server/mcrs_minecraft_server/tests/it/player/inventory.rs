@@ -15,7 +15,8 @@ use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, WorldSave};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
-use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
+use mcrs_minecraft_engine_inventory_menu::{HolderMenus, MenuButtons, MenuCommandsExt, MenuParts};
+use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased, PersistedRegistry,
@@ -23,11 +24,13 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_entity::{ItemEntity, Start};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
+use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -390,20 +393,66 @@ struct SavedLeave {
     files: Vec<Vec<u8>>,
     left: Vec<usize>,
     released: Vec<usize>,
+    dropped: Vec<Placed>,
+    chest: Vec<Placed>,
+    chest_viewers: usize,
 }
 
-fn leave_in_batches(leavers: &[(Uuid, Vec<Placed>)], batch: usize) -> SavedLeave {
+fn stone(count: u8) -> ItemStack {
+    ItemStack::new(
+        Kind(Item::Stone.id().number()),
+        Count::new(count).expect("a count above 0"),
+    )
+}
+
+fn open_chest(world: &mut World, player: Entity, chest: Entity) {
+    let parts = MenuParts::new([chest, player]).expect("two parts");
+    world.commands().entity(player).open_menu(
+        MenuLayout::of(MenuType::Generic9x3).expect("a generic menu"),
+        parts,
+        MenuButtons::default(),
+    );
+    world.flush();
+}
+
+struct LeavingPlayer {
+    uuid: Uuid,
+    inventory: Vec<Placed>,
+    crafting: Option<u8>,
+}
+
+fn leave_in_batches(leavers: &[LeavingPlayer], batch: usize) -> SavedLeave {
     let mut server = start(&[OVERWORLD]);
+    let world = server.world();
+    let chest = world.spawn(Slots::new(27)).id();
+    world.commands().spawn_stack(stone(9)).put_at(chest, 3);
+    world.flush();
+    let stays = join(&mut server, Uuid::from_u128(u128::MAX), &file(&[]));
+    let stays = server.player(stays);
+    open_chest(server.world(), stays, chest);
     let sessions: Vec<PlayerSession> = leavers
         .iter()
-        .map(|(uuid, inventory)| {
-            let anchor = join(&mut server, *uuid, &file(inventory));
-            send(&mut server, anchor, pick_up(36, 0));
-            server.ticks(anchor, 2);
-            let player = server.player(anchor);
-            assert_eq!(cursor(server.world(), player), inventory[..1]);
-            server.session_of(anchor).unwrap()
-        })
+        .map(
+            |LeavingPlayer {
+                 uuid,
+                 inventory,
+                 crafting,
+             }| {
+                let anchor = join(&mut server, *uuid, &file(inventory));
+                send(&mut server, anchor, pick_up(36, 0));
+                server.ticks(anchor, 2);
+                let player = server.player(anchor);
+                let world = server.world();
+                assert_eq!(cursor(world, player), inventory[..1]);
+                open_chest(world, player, chest);
+                if let Some(count) = *crafting {
+                    let grid = world.get::<PlayerHolders>(player).unwrap().craft_grid;
+                    (world.commands().spawn_stack(stone(count))).put_at(grid, 1);
+                    world.flush();
+                }
+                server.session_of(anchor).unwrap()
+            },
+        )
         .collect();
 
     let save_dir = std::env::temp_dir().join(format!("mcrs-mass-leave-{}", Uuid::new_v4()));
@@ -435,27 +484,42 @@ fn leave_in_batches(leavers: &[(Uuid, Vec<Placed>)], batch: usize) -> SavedLeave
     released.sort_unstable();
     let files = leavers
         .iter()
-        .map(|&(uuid, _)| std::fs::read(player_dat_path(&save_dir, uuid)).unwrap())
+        .map(|leaver| std::fs::read(player_dat_path(&save_dir, leaver.uuid)).unwrap())
         .collect();
-    for (uuid, inventory) in leavers {
-        let saved = read_player_dat(&save_dir, *uuid).unwrap().unwrap();
-        assert_eq!(saved.get("Inventory"), file(inventory).get("Inventory"));
+    for leaver in leavers {
+        let saved = read_player_dat(&save_dir, leaver.uuid).unwrap().unwrap();
+        assert_eq!(
+            saved.get("Inventory"),
+            file(&leaver.inventory).get("Inventory")
+        );
     }
     let _ = std::fs::remove_dir_all(save_dir);
+    let world = server.world();
     SavedLeave {
         files,
         left,
         released,
+        dropped: dropped(world),
+        chest: stacks(world, chest),
+        chest_viewers: world.resource::<HolderMenus>().menus_of(chest).len(),
     }
 }
 
 #[test]
 fn inv_cls_003_players_that_leave_in_one_tick_save_the_files_of_single_leaves() {
     ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(4).build());
-    let leavers: Vec<(Uuid, Vec<Placed>)> = (1..=6)
+    let leavers: Vec<LeavingPlayer> = (1..=6)
         .map(|count| {
-            let inventory = vec![at(0, Item::Stone, count), at(20, Item::Dirt, 7 + count)];
-            (Uuid::from_u128(count.into()), inventory)
+            let is_full = count % 3 == 0;
+            LeavingPlayer {
+                uuid: Uuid::from_u128(count.into()),
+                inventory: if is_full {
+                    (0..36).map(|slot| at(slot, Item::Dirt, 64)).collect()
+                } else {
+                    vec![at(0, Item::Stone, count), at(20, Item::Dirt, 7 + count)]
+                },
+                crafting: is_full.then_some(count),
+            }
         })
         .collect();
 
@@ -463,6 +527,12 @@ fn inv_cls_003_players_that_leave_in_one_tick_save_the_files_of_single_leaves() 
 
     assert_eq!(together.left, [0, 1, 2, 3, 4, 5]);
     assert_eq!(together.released, [0, 1, 2, 3, 4, 5]);
+    assert_eq!(
+        together.dropped,
+        [at(0, Item::Stone, 3), at(0, Item::Stone, 6)]
+    );
+    assert_eq!(together.chest, [at(3, Item::Stone, 9)]);
+    assert_eq!(together.chest_viewers, 1);
     assert_eq!(together, leave_in_batches(&leavers, 1));
 }
 
