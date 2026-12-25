@@ -1,15 +1,13 @@
 use bevy_app::App;
+use bevy_app::AppExit;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
-use bevy_app::PreUpdate;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
-use bevy_ecs::system::Commands;
-use bevy_ecs::system::Res;
+use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
@@ -51,25 +49,39 @@ pub struct FallingBlockRulesPlugin {
 
 impl Plugin for FallingBlockRulesPlugin {
     fn build(&self, app: &mut App) {
-        let (settings, concrete_pairs) = (self.settings, self.concrete_pairs.clone());
-        let bake = move |mut commands: Commands,
-                         blocks: Res<Blocks>,
-                         items: Res<Items>,
-                         registries: Res<CurrentRegistries>| {
-            match bake_rules(settings, &concrete_pairs, &blocks, &items, &registries) {
-                Some(rules) => commands.insert_resource(Baked::new(rules)),
-                None => commands.remove_resource::<Baked<FallingBlockRules>>(),
-            }
-        };
-        app.add_systems(
-            PreUpdate,
-            bake.run_if(resource_exists::<Blocks>)
-                .run_if(resource_exists::<Items>)
-                .run_if(resource_exists_and_changed::<CurrentRegistries>),
-        );
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .share::<Baked<FallingBlockRules>>();
+    }
+
+    fn finish(&self, app: &mut App) {
+        if let Err(missing) = self.bake_tables(app.world_mut()) {
+            tracing::error!(
+                "the falling block rules cannot be baked because {missing} is missing; add \
+                 FallingBlockRulesPlugin after the plugin that loads the registries"
+            );
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
+}
+
+impl FallingBlockRulesPlugin {
+    fn bake_tables(&self, world: &mut World) -> Result<(), &'static str> {
+        let blocks = world.get_resource::<Blocks>().ok_or("Blocks")?;
+        let items = world.get_resource::<Items>().ok_or("Items")?;
+        let registries = world
+            .get_resource::<CurrentRegistries>()
+            .ok_or("CurrentRegistries")?;
+        if let Some(rules) = bake_rules(
+            self.settings,
+            &self.concrete_pairs,
+            blocks,
+            items,
+            registries,
+        ) {
+            world.insert_resource(Baked::new(rules));
+        }
+        Ok(())
     }
 }
 

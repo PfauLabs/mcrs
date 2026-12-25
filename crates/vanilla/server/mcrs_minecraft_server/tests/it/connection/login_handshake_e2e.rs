@@ -2,8 +2,6 @@ use crate::mock_connection;
 
 use bevy_app::{App, Update};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_state::prelude::NextState;
-use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{
     HostAnchorRef, OutboundQueue, bridge_outbound, dispatch_encode,
 };
@@ -14,7 +12,6 @@ use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
@@ -70,10 +67,7 @@ fn e2e_join_releases_joining_world() {
         .expect("HostAnchorRef present after login")
         .0;
 
-    app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Playing);
-    app.update();
+    crate::host_app::drive_to_playing(&mut app);
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
@@ -83,7 +77,7 @@ fn e2e_join_releases_joining_world() {
                 mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
             ),
         });
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
 
     crate::host_app::start_preparation(&mut app, connection_entity);
     for _ in 0..3 {

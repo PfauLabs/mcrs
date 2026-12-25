@@ -1,9 +1,7 @@
 use bevy_app::{App, Update};
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
-use bevy_state::prelude::NextState;
 use bytes::Bytes;
-use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
@@ -11,7 +9,6 @@ use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot};
@@ -29,11 +26,8 @@ struct OutboundLog(Vec<u32>);
 struct InboundLog(Vec<i32>);
 
 fn drive_to_playing_and_spawn_subapps(app: &mut App) {
-    app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Playing);
-    app.update();
-    drain_dim_spawn_queue(app);
+    crate::host_app::drive_to_playing(app);
+    crate::host_app::spawn_enqueued(app);
 }
 
 fn enqueue_overworld(app: &mut App) {
@@ -116,10 +110,7 @@ fn outbound_latency_is_one_host_tick() {
 fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
     let mut app = host_app::make_host_app();
 
-    app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Playing);
-    app.update();
+    crate::host_app::drive_to_playing(&mut app);
 
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
@@ -130,7 +121,7 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
                 mcrs_minecraft_dimension_key::dimension_type_keys::THE_END,
             ),
         });
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
 
     let label_entity = first_label_entity(&mut app);
 

@@ -22,7 +22,7 @@ use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::{
-    test_corpus, test_known_packs, test_registries, test_registries_with,
+    test_corpus, test_item_table, test_known_packs, test_registries, test_registries_with,
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -89,6 +89,7 @@ pub fn insert_registries(app: &mut App) {
         blocks.clone(),
         items.clone(),
     );
+    app.insert_resource(test_item_table());
 }
 
 pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {

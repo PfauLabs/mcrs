@@ -52,9 +52,6 @@ pub struct DimCellsPlugin;
 impl Plugin for DimCellsPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(PlayerPersistencePlugin);
-        if !app.world().contains_resource::<DimensionBlockRules>() {
-            app.add_plugins(BlockTablesPlugin::INERT);
-        }
         app.init_resource::<DimCells>();
         app.init_resource::<EntityIdRanges>();
         app.init_resource::<PlayerRoster>();
@@ -76,6 +73,14 @@ impl Plugin for DimCellsPlugin {
             TickDimensions,
             tick_dimensions.in_set(TickDimensionsSet::Tick),
         );
+    }
+
+    fn cleanup(&self, app: &mut App) {
+        if !app.world().contains_resource::<DimensionBlockRules>() {
+            let inert = BlockTablesPlugin::INERT;
+            inert.build(app);
+            inert.finish(app);
+        }
     }
 }
 

@@ -7,7 +7,6 @@ use mcrs_minecraft_engine_dimension::{
     DimensionList, DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
 use mcrs_minecraft_engine_host::enqueue_dim_spawns;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -29,7 +28,7 @@ fn host_spawning(dimensions: &Dimensions) -> App {
     app.world_mut()
         .run_system_once(enqueue_dim_spawns)
         .expect("the spawn requests are enqueued");
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
     app
 }
 
@@ -92,7 +91,7 @@ fn every_join_into_a_dimension_sends_the_type_of_its_entry(app: &mut App) {
     let overworld = host_app::label_of(app, "minecraft:overworld");
     host_app::enqueue_spawn(app, "test:nether", "minecraft:the_nether");
     host_app::enqueue_spawn(app, "minecraft:the_end", "minecraft:the_end");
-    drain_dim_spawn_queue(app);
+    crate::host_app::spawn_enqueued(app);
     let nether = host_app::label_of(app, "test:nether");
     let end = host_app::label_of(app, "minecraft:the_end");
 
@@ -202,7 +201,7 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed:
     for (key, dimension_type, _) in weather {
         host_app::enqueue_spawn(&mut app, key, dimension_type);
     }
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
 
     for (index, (dimension_type, height, min_y, sections, min_section)) in
         bounds.into_iter().enumerate()
@@ -233,7 +232,7 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed:
     for (key, dimension_type, expected) in weather_of_another_type_under_a_used_key {
         let mut apart = host_app::make_host_app();
         host_app::enqueue_spawn(&mut apart, key, dimension_type);
-        drain_dim_spawn_queue(&mut apart);
+        crate::host_app::spawn_enqueued(&mut apart);
         row(
             failed,
             &format!("{key} of type {dimension_type} has weather"),

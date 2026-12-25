@@ -2,7 +2,7 @@ use mcrs_minecraft_core::Baked;
 use std::sync::LazyLock;
 
 use bevy_app::App;
-use bevy_app::{FixedFirst, FixedUpdate, PreUpdate};
+use bevy_app::{FixedFirst, FixedUpdate};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
@@ -140,6 +140,8 @@ pub fn app(settings: Settings) -> App {
         },
     ))
     .add_systems(FixedUpdate, advance_clock.in_set(TickSet::DomainInput));
+    app.finish();
+    app.cleanup();
     let stone = state("stone");
     let world = app.world_mut();
     let mut index = SectionIndex::new();
@@ -161,7 +163,6 @@ pub fn app(settings: Settings) -> App {
         }
     }
     world.spawn((Dimension, DimensionTypeConfig::new(-64, 384), index));
-    app.world_mut().run_schedule(PreUpdate);
     app.world_mut().run_schedule(FixedFirst);
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {

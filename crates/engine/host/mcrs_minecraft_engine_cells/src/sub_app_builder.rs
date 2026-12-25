@@ -94,6 +94,11 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
         .ok_or(DimSpawnError::NoPackRoots)?;
 
     let layout = type_config.layout().ok_or(DimSpawnError::NoColumnExtent)?;
+    let rules = app
+        .world()
+        .get_resource::<DimensionBlockRules>()
+        .copied()
+        .ok_or(DimSpawnError::NoBlockRules)?;
     let disk = column_disk(app.world(), request, layout)?;
 
     let label_entity = app
@@ -137,6 +142,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
         layering,
         label_entity,
         traces_columns,
+        rules,
     };
     let sub_app = build_cell_sub_app(app, request, &cell);
     land_cell_sub_app(app, request, &cell, sub_app);
@@ -156,6 +162,7 @@ struct CellContext {
     layering: mcrs_minecraft_assets::packs::PackLayering,
     label_entity: Entity,
     traces_columns: bool,
+    rules: DimensionBlockRules,
 }
 
 fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellContext) -> SubApp {
@@ -223,12 +230,7 @@ fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellConte
         .copied()
         .unwrap_or_default();
     sub_app.insert_resource(config);
-    let rules = app
-        .world()
-        .get_resource::<DimensionBlockRules>()
-        .copied()
-        .unwrap_or_default();
-    (rules.0)(&mut sub_app);
+    cell.rules.add_to(&mut sub_app);
     sub_app.add_plugins((BlockBreakPlugin, DimPlayerPlugin));
     sub_app.add_plugins(DimHeightmapPlugin);
     sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
@@ -437,6 +439,8 @@ pub enum DimSpawnError {
     NoPackRoots,
     #[error("the world has a save but no block table for its region files")]
     NoBlocks,
+    #[error("the block tables are not baked; finish and clean up the app before a dimension opens")]
+    NoBlockRules,
     #[error("the dimension type gives no column extent")]
     NoColumnExtent,
     #[error("the dimension key leaves the world save")]

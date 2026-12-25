@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 use std::mem;
 use std::num::NonZeroUsize;
 
-use bevy_app::{App, FixedUpdate, Plugin, PreUpdate, SubApp};
+use bevy_app::{App, AppExit, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Query, With};
@@ -11,7 +11,7 @@ use bevy_ecs::schedule::common_conditions::{
     not, on_message, resource_exists, resource_exists_and_changed,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
-use bevy_ecs::system::{Commands, Local, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Local, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
@@ -96,13 +96,11 @@ pub struct BlockDropRules<D>(pub D);
 pub struct BlockSimulationConfig(pub KernelConfig);
 
 #[derive(Resource, Clone, Copy, Debug)]
-pub struct DimensionBlockRules(pub fn(&mut SubApp));
+pub struct DimensionBlockRules(fn(&mut SubApp));
 
-impl Default for DimensionBlockRules {
-    fn default() -> Self {
-        Self(|sub_app| {
-            sub_app.add_plugins(BlockSimulationPlugin::<InertBlocks, InertBlocks>::default());
-        })
+impl DimensionBlockRules {
+    pub fn add_to(self, sub_app: &mut SubApp) {
+        (self.0)(sub_app);
     }
 }
 
@@ -119,19 +117,10 @@ impl<B, D> Default for BlockSimulationPlugin<B, D> {
     }
 }
 
-#[derive(Resource)]
 pub struct BlockBake<B: 'static, D: BlockDrops + 'static> {
-    pub rules: fn(&Blocks, Option<&Registries>) -> B,
+    pub rules: fn(&Blocks, &Registries) -> B,
     pub drops: fn(&Blocks, &Registries, &ItemTable) -> BakedDrops<D>,
 }
-
-impl<B, D: BlockDrops> Clone for BlockBake<B, D> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<B, D: BlockDrops> Copy for BlockBake<B, D> {}
 
 impl BlockTablesPlugin<InertBlocks, InertBlocks> {
     pub const INERT: Self = Self {
@@ -155,24 +144,47 @@ where
     D: BlockDrops + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
-        app.insert_resource(self.bake);
-        app.insert_resource(DimensionBlockRules(|sub_app| {
-            sub_app.add_plugins(BlockSimulationPlugin::<B, D>::default());
-        }));
-        app.add_systems(
-            PreUpdate,
-            (
-                bake_block_rules::<B, D>.run_if(registries_changed()),
-                bake_block_drops::<B, D>.run_if(
-                    registries_changed().or_eager(resource_exists_and_changed::<ItemTable>),
-                ),
-            ),
-        );
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
         builders.share::<Baked<BlockRules<B>>>();
         builders.share::<Baked<RandomTickTable>>();
         builders.share::<Baked<BlockDropRules<D>>>();
         builders.share::<Baked<D::Loot>>();
+    }
+
+    fn finish(&self, app: &mut App) {
+        if let Err(missing) = self.bake_tables(app.world_mut()) {
+            tracing::error!(
+                "the block tables cannot be baked because {missing} is missing; add \
+                 BlockTablesPlugin after the plugin that loads the registries"
+            );
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
+}
+
+impl<B, D> BlockTablesPlugin<B, D>
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    fn bake_tables(&self, world: &mut World) -> Result<(), &'static str> {
+        let blocks = world.get_resource::<Blocks>().ok_or("Blocks")?;
+        let registries = world
+            .get_resource::<CurrentRegistries>()
+            .ok_or("CurrentRegistries")?;
+        let items = world.get_resource::<ItemTable>().ok_or("ItemTable")?;
+        let rules = (self.bake.rules)(blocks, registries);
+        let drops = (self.bake.drops)(blocks, registries, items);
+        let random_ticks = RandomTickTable::new(blocks.states(), |state| rules.random_ticks(state));
+        let rules = BlockRules::new(rules, blocks);
+        world.insert_resource(Baked::new(random_ticks));
+        world.insert_resource(Baked::new(rules));
+        world.insert_resource(Baked::new(drops.loot));
+        world.insert_resource(Baked::new(BlockDropRules(drops.drops)));
+        world.insert_resource(DimensionBlockRules(|sub_app| {
+            sub_app.add_plugins(BlockSimulationPlugin::<B, D>::default());
+        }));
+        Ok(())
     }
 }
 
@@ -671,47 +683,6 @@ fn drop_unrouted_requests(
             "block writes arrive before the block definitions and rules are installed; dropping",
         );
     }
-}
-
-fn registries_changed() -> impl SystemCondition<()> {
-    resource_exists_and_changed::<Blocks>.or_eager(resource_exists_and_changed::<CurrentRegistries>)
-}
-
-fn bake_block_rules<B, D>(
-    bake: Res<BlockBake<B, D>>,
-    blocks: Option<Res<Blocks>>,
-    registries: Option<Res<CurrentRegistries>>,
-    mut commands: Commands,
-) where
-    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
-    D: BlockDrops + Send + Sync + 'static,
-{
-    let Some(blocks) = blocks else {
-        return;
-    };
-    let rules = (bake.rules)(&blocks, registries.as_deref().map(|current| &**current));
-    commands.insert_resource(Baked::new(RandomTickTable::new(blocks.states(), |state| {
-        rules.random_ticks(state)
-    })));
-    commands.insert_resource(Baked::new(BlockRules::new(rules, &blocks)));
-}
-
-fn bake_block_drops<B, D>(
-    bake: Res<BlockBake<B, D>>,
-    blocks: Option<Res<Blocks>>,
-    registries: Option<Res<CurrentRegistries>>,
-    items: Option<Res<ItemTable>>,
-    mut commands: Commands,
-) where
-    B: Send + Sync + 'static,
-    D: BlockDrops + Send + Sync + 'static,
-{
-    let (Some(blocks), Some(registries), Some(items)) = (blocks, registries, items) else {
-        return;
-    };
-    let baked = (bake.drops)(&blocks, &registries, &items);
-    commands.insert_resource(Baked::new(baked.loot));
-    commands.insert_resource(Baked::new(BlockDropRules(baked.drops)));
 }
 
 fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(

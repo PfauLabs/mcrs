@@ -174,7 +174,6 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
     let mut app = WorldServer {
         worlds: WorldPlacement::Pool,
         world: Some(WorldFolder::ReadOnly(dir.clone())),
-        ..WorldServer::default()
     }
     .start();
     let label = label_of(&app, OVERWORLD);

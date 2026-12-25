@@ -237,17 +237,6 @@ pub struct BlockConnections {
     tables: Box<[Box<[i32]>]>,
 }
 
-impl SupportAndConnections {
-    #[must_use]
-    pub fn inert(definitions: &BlockDefinitions) -> Self {
-        Self {
-            support: BlockSupport::inert(definitions),
-            connections: BlockConnections::default(),
-            placing: BlockPlacing::bake(definitions),
-        }
-    }
-}
-
 impl BlockConnections {
     pub fn bake(definitions: &BlockDefinitions, registries: &Registries) -> Self {
         let block_bits = bake_block_bits(definitions, registries);

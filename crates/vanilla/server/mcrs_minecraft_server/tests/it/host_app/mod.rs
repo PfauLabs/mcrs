@@ -11,7 +11,7 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
 
-use bevy_app::{App, SubApp, TaskPoolPlugin};
+use bevy_app::{App, PluginsState, SubApp, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -135,7 +135,18 @@ pub fn enable_lighting(app: &mut App) {
     app.insert_resource(BlockLightRegistry(block_light_registry(&blocks)));
 }
 
+pub fn finish(app: &mut App) {
+    if matches!(
+        app.plugins_state(),
+        PluginsState::Adding | PluginsState::Ready
+    ) {
+        app.finish();
+        app.cleanup();
+    }
+}
+
 pub fn drive_to_playing(app: &mut App) {
+    finish(app);
     app.world_mut()
         .resource_mut::<NextState<AppState>>()
         .set(AppState::Playing);
@@ -158,6 +169,11 @@ pub fn materialise_sub_apps(app: &mut App, dimensions: &[(&str, &str)]) {
     for (id, dimension_type) in dimensions {
         enqueue_spawn(app, id, dimension_type);
     }
+    spawn_enqueued(app);
+}
+
+pub fn spawn_enqueued(app: &mut App) {
+    finish(app);
     drain_dim_spawn_queue(app);
 }
 
@@ -281,7 +297,6 @@ impl PlayServer {
         ops: &[(Uuid, u8)],
         default_level: u8,
     ) -> Self {
-        app.finish();
         app.init_resource::<PlayerSessionCounter>();
         app.add_message::<InboundPlayerSpawn>();
         app.insert_resource(OpList::new(ops.iter().map(|&(uuid, level)| OpListEntry {

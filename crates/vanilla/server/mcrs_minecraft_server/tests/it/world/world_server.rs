@@ -10,7 +10,6 @@ use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_engine_block::DimensionBlockRules;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
@@ -22,7 +21,7 @@ use mcrs_minecraft_engine_server::{WorldFolder, runner};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
 use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
@@ -35,7 +34,6 @@ const PATIENCE: Duration = Duration::from_secs(120);
 
 pub struct WorldServer {
     pub worlds: WorldPlacement,
-    pub rules: DimensionBlockRules,
     pub world: Option<WorldFolder>,
 }
 
@@ -43,7 +41,6 @@ impl Default for WorldServer {
     fn default() -> Self {
         Self {
             worlds: WorldPlacement::Inline,
-            rules: DimensionBlockRules::default(),
             world: None,
         }
     }
@@ -60,8 +57,7 @@ impl WorldServer {
         plugins.worlds.preset = "beta".to_owned();
         plugins.worlds.world = self.world;
         let mut app = App::new();
-        app.add_plugins(plugins.build());
-        app.insert_resource(self.rules);
+        app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
         app.finish();
         app.cleanup();
         crate::support::update_until_playing(&mut app);

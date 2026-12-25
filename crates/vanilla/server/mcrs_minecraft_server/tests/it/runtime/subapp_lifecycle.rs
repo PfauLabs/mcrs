@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_server::drain_dim_despawn_queue;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_session::{PlayerSessionCounter, Session};
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_environment::{ClockTime, WorldClocks};
@@ -28,7 +27,7 @@ fn dim_sub_apps_are_isolated_worlds_that_come_and_go() {
     let mut app = host_app::make_host_app();
     host_app::enqueue_spawn(&mut app, "minecraft:overworld", "minecraft:overworld");
     host_app::enqueue_spawn(&mut app, "minecraft:the_nether", "minecraft:the_nether");
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
     assert_eq!(app.world().resource::<DimCells>().len(), 2);
 
     let host_dimensions = app

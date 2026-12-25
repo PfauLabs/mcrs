@@ -5,8 +5,6 @@ use bevy_ecs::change_detection::Tick;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
-use bevy_state::prelude::NextState;
-use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
 use mcrs_minecraft_engine_cells::{DimSubAppHandle, TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
@@ -17,7 +15,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_server::{drain_dim_spawn_queue, take_dim_outputs};
+use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
@@ -284,10 +282,7 @@ fn no_duplicate_spawn_on_reread() {
 
     let mut app = build_host_app();
 
-    app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Playing);
-    app.update();
+    crate::host_app::drive_to_playing(&mut app);
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
@@ -297,7 +292,7 @@ fn no_duplicate_spawn_on_reread() {
                 mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
             ),
         });
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
 
     let dim_label = {
         let mut q = app.world_mut().query::<(Entity, &DimSubAppHandle)>();

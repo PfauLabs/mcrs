@@ -116,7 +116,6 @@ pub(crate) fn started(folder: WorldFolder) -> (App, Entity) {
     let mut app = WorldServer {
         worlds: WorldPlacement::Pool,
         world: Some(folder),
-        ..WorldServer::default()
     }
     .start();
     let label = label_of(&app, OVERWORLD);
