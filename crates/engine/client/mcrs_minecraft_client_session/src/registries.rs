@@ -371,7 +371,7 @@ fn derive_clock_markers(registries: Res<CurrentRegistries>, mut commands: Comman
 }
 
 fn derive_enchantment_effects(registries: Res<CurrentRegistries>, mut commands: Commands) {
-    let (effects, _) = bake_enchantment_effects(&registries, None);
+    let effects = bake_enchantment_effects(&registries, None).effects;
     commands.insert_resource(Baked::new(effects));
 }
 

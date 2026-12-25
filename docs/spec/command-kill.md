@@ -75,8 +75,9 @@ each item of the list.
   - the amount `3.4028235E38`, the largest finite f32 value.
 - **Postconditions:**
   - `generic_kill` has the tags `bypasses_invulnerability`, `bypasses_armor` and `no_knockback`
-    in the data pack. Thus DMG-HIT-001 rejects the hit only for a victim that is removed or in the
-    dying state.
+    in the data pack. Thus DMG-HIT-001 rejects the hit only for a victim that is removed, that is in the
+    dying state, or that an enchantment makes immune to `generic_kill` (ENCH-IMM-002 of
+    `enchantment-effects.md`). No vanilla enchantment does that.
   - The amount is more than each possible last amount, so the damage cooldown never rejects the
     hit. Inside the cooldown, the hit is a partial hit. The applied damage is more than the
     health and the absorption, so the health becomes 0.

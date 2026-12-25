@@ -10,6 +10,7 @@ const ARMOR_LIMIT: f32 = 20.0;
 const REDUCTION_SCALE: f32 = 25.0;
 const RESISTANCE_LEVELS: i32 = 25;
 const RESISTANCE_STEP: i32 = 5;
+const PROTECTION_LIMIT: f32 = 20.0;
 
 pub fn hurt(
     health: &mut HealthState,
@@ -109,6 +110,11 @@ fn reduce(damage: f32, defence: &Defence, tags: DamageTags) -> f32 {
         let share = RESISTANCE_LEVELS - (i32::from(amplifier) + 1) * RESISTANCE_STEP;
         damage = (damage * share as f32 / REDUCTION_SCALE).max(0.0);
     }
+    let bypass = DamageTags::BYPASSES_EFFECTS.union(DamageTags::BYPASSES_ENCHANTMENTS);
+    let protection = defence.enchantment_protection;
+    if !tags.intersects(bypass) && damage > 0.0 && protection > 0.0 {
+        damage *= 1.0 - protection.min(PROTECTION_LIMIT) / REDUCTION_SCALE;
+    }
     damage
 }
 
@@ -136,6 +142,7 @@ mod tests {
     const IN_FIRE: u32 = 3;
     const ALWAYS: u32 = 4;
     const KILL: u32 = 5;
+    const SONIC_BOOM: u32 = 6;
 
     fn types() -> DamageTypeRules {
         DamageTypeRules::new([
@@ -145,6 +152,7 @@ mod tests {
             DamageTags::IS_FIRE,
             DamageTags::BYPASSES_COOLDOWN,
             DamageTags::BYPASSES_INVULNERABILITY,
+            DamageTags::BYPASSES_ENCHANTMENTS,
         ])
     }
 
@@ -331,7 +339,7 @@ mod tests {
         health: f32,
     }
 
-    fn reduction_cases() -> [Case; 8] {
+    fn reduction_cases() -> [Case; 14] {
         let armor = |armor| Defence {
             armor,
             ..Defence::default()
@@ -340,61 +348,52 @@ mod tests {
             resistance: Some(amplifier),
             ..Defence::default()
         };
+        let protection = |enchantment_protection| Defence {
+            enchantment_protection,
+            ..Defence::default()
+        };
+        let left = |name, defence, hit: Hit, health| Case {
+            name,
+            defence,
+            absorption: 0.0,
+            hit,
+            armor: hit.amount - health,
+            absorbed: 0.0,
+            health,
+        };
+        let (one, five) = (hit(1.0, GENERIC), hit(5.0, GENERIC));
         [
-            Case {
-                name: "armor 2 on magma",
-                defence: armor(2.0),
-                absorption: 0.0,
-                hit: hit(1.0, GENERIC),
-                armor: 1.0 - 0.94,
-                absorbed: 0.0,
-                health: 0.94,
-            },
-            Case {
-                name: "a fraction of armor counts as nothing",
-                defence: armor(2.9),
-                absorption: 0.0,
-                hit: hit(1.0, GENERIC),
-                armor: 1.0 - 0.94,
-                absorbed: 0.0,
-                health: 0.94,
-            },
-            Case {
-                name: "a fall bypasses armor",
-                defence: armor(2.0),
-                absorption: 0.0,
-                hit: hit(1.0, FALL),
-                armor: 0.0,
-                absorbed: 0.0,
-                health: 1.0,
-            },
-            Case {
-                name: "resistance 0",
-                defence: resistance(0),
-                absorption: 0.0,
-                hit: hit(5.0, GENERIC),
-                armor: 1.0,
-                absorbed: 0.0,
-                health: 4.0,
-            },
-            Case {
-                name: "resistance 4",
-                defence: resistance(4),
-                absorption: 0.0,
-                hit: hit(5.0, GENERIC),
-                armor: 5.0,
-                absorbed: 0.0,
-                health: 0.0,
-            },
-            Case {
-                name: "a type that bypasses resistance",
-                defence: resistance(4),
-                absorption: 0.0,
-                hit: hit(5.0, MAGIC),
-                armor: 0.0,
-                absorbed: 0.0,
-                health: 5.0,
-            },
+            left("armor 2 on magma", armor(2.0), one, 0.94),
+            left(
+                "a fraction of armor counts as nothing",
+                armor(2.9),
+                one,
+                0.94,
+            ),
+            left("a fall bypasses armor", armor(2.0), hit(1.0, FALL), 1.0),
+            left("resistance 0", resistance(0), five, 4.0),
+            left("resistance 4", resistance(4), five, 0.0),
+            left(
+                "a type that bypasses resistance",
+                resistance(4),
+                hit(5.0, MAGIC),
+                5.0,
+            ),
+            left("protection 1", protection(1.0), one, 0.96),
+            left("protection 6 and 6", protection(12.0), one, 0.52),
+            left(
+                "protection over the limit",
+                protection(30.0),
+                one,
+                0.199_999_99,
+            ),
+            left("a negative protection", protection(-5.0), one, 1.0),
+            left(
+                "a type that bypasses enchantments",
+                protection(20.0),
+                hit(5.0, SONIC_BOOM),
+                5.0,
+            ),
             Case {
                 name: "absorption takes the first part",
                 defence: Defence::default(),
@@ -411,6 +410,19 @@ mod tests {
                 hit: hit(1.0, GENERIC),
                 armor: 1.0 - 0.94,
                 absorbed: 0.94,
+                health: 0.0,
+            },
+            Case {
+                name: "protection comes after armor and before absorption",
+                defence: Defence {
+                    armor: 2.0,
+                    enchantment_protection: 16.0,
+                    ..Defence::default()
+                },
+                absorption: 3.0,
+                hit: hit(1.0, GENERIC),
+                armor: 1.0 - 0.94 * 0.36,
+                absorbed: 0.94 * 0.36,
                 health: 0.0,
             },
         ]

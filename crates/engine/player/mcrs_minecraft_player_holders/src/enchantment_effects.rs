@@ -4,6 +4,7 @@ use bevy_app::Plugin;
 use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_enchantment_effects::EnchantmentBake;
 use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
 use mcrs_minecraft_enchantment_effects::LootSources;
 use mcrs_minecraft_enchantment_effects::bake_enchantment_effects;
@@ -34,19 +35,31 @@ fn bake_without_fault(world: &mut World) -> bool {
         tracing::error!("the enchantment effects cannot be baked without the registries");
         return false;
     };
-    let sources = match (
+    let sources = if let (Some(blocks), Some(items), Some(loot)) = (
         world.get_resource::<Blocks>(),
         world.get_resource::<ItemTable>(),
         world.get_resource::<Baked<BakedLoot>>(),
     ) {
-        (Some(blocks), Some(items), Some(loot)) => Some(LootSources {
+        Some(LootSources {
             definitions: blocks,
             items,
             named: &loot.named,
-        }),
-        _ => None,
+        })
+    } else {
+        tracing::warn!(
+            "the blocks, the item table or the loot tables are missing; the effects with \
+             requirements, and the damage and protection of enchantments, do not act"
+        );
+        None
     };
-    let (effects, issues) = bake_enchantment_effects(registries, sources);
+    let EnchantmentBake {
+        effects,
+        issues,
+        unsupported,
+    } = bake_enchantment_effects(registries, sources);
+    for effect in &unsupported {
+        tracing::warn!("{effect}");
+    }
     let faultless = match issues {
         Ok(issues) => {
             for issue in &issues {

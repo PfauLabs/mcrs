@@ -265,11 +265,11 @@ ATK-E1, ATK-E2; `tools/mcrs_minecraft_probe/traces/player_attack.json`.
 1. `A = f32(v) × (0.2F + s × s × 0.8F)`, with `v` the value of the attribute `attack_damage` of the
    attacker and `s` the attack strength.
 2. If the attack is a critical attack, `A = A × 1.5F`.
-3. The amount of the hit is `A`.
+3. The amount of the hit is `A + b`. `b` is the enchantment bonus of ENCH-WPN-002 of
+   `enchantment-effects.md`. It is 0 for a weapon without the effect component `damage`.
 
-If `A` is 0 or less after step 1, the attack does not hit and plays no sound. The attack counter is
-still reset (ATK-STR-002). Enchantments add a bonus to the amount. That bonus is out of scope
-(section 11).
+If `A` after step 1 and `b` are both 0 or less, the attack does not hit and plays no sound. The attack
+counter is still reset (ATK-STR-002).
 
 Thus a player with an empty hand and no modifier hits with the amount 1.0 at `s = 1`. A critical
 attack gives 1.5. The attack strength is never 0: `t = 0` gives `s = 0.1F` and the amount
@@ -453,9 +453,10 @@ ATK-E5; `tools/mcrs_minecraft_probe/traces/player_attack.json`.
 It does these steps:
 
 1. Play `entity.player.attack.sweep` (ATK-NET-001).
-2. Let the sweep amount be `(1.0F + f32(q) × A) × s`, in f32. Here `q` is the value of the
-   attribute `sweeping_damage_ratio` of the attacker, `A` is the amount of ATK-DMG-002 step 1 and
-   `s` is the attack strength.
+2. Let `W` be `1.0F + f32(q) × A`, in f32. Here `q` is the value of the attribute
+   `sweeping_damage_ratio` of the attacker, and `A` is the amount of ATK-DMG-002 step 1. The sweep
+   amount is `W × s`, with `s` the attack strength. When the weapon has the effect component `damage`,
+   each entity has its own sweep amount (ENCH-WPN-004 of `enchantment-effects.md`).
 3. Grow the box of the target by 1.0 on the `x` and `z` axes and by 0.25 on the `y` axis. Select
    the living entities whose box intersects that box. Leave out each entity that meets a condition of this
    list:
@@ -534,24 +535,27 @@ range of DMG-NET-007 receives them, the attacker included.
 
 | Sound event | Condition |
 |-------------|-----------|
-| `entity.player.attack.knockback` | a sprint attack with an amount more than 0, before the hit, also when the hit is rejected |
+| `entity.player.attack.knockback` | a sprint attack that hits by the test of ATK-DMG-002, before the hit, also when the hit is rejected |
 | `entity.player.attack.nodamage` | the hit is rejected (ATK-DMG-005) |
 | `entity.player.attack.sweep` | a sweep attack after an accepted hit |
 | `entity.player.attack.crit` | a critical attack after an accepted hit |
 | `entity.player.attack.strong` | an accepted hit of a full-strength attack that is not a critical attack and not a sweep attack |
 | `entity.player.attack.weak` | an accepted hit of an attack that is not a full-strength attack |
 
-The target plays its own hurt sound or death sound (DMG-NET-007). An attack with the amount 0 or
-less plays no sound.
+The target plays its own hurt sound or death sound (DMG-NET-007). An attack that does not hit because of
+its amount (ATK-DMG-002) plays no sound.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high. Experiment:
 ATK-E1, ATK-E2, ATK-E5, ATK-E7; `tools/mcrs_minecraft_probe/traces/player_attack.json`.
 
 **ATK-NET-002** After an accepted hit of a critical attack, the server sends `animate` (play 3). It
 holds the network id of the target and the action 1. The players that track the attacker and the
-attacker receive it. The action 2 marks an enchantment bonus; it is out of scope (section 11).
+attacker receive it. ENCH-WPN-006 of `enchantment-effects.md` states the packet with the action 2 for an
+enchantment bonus.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment: ENCH-E8 of
+`enchantment-effects.md`;
+`tools/vanilla-server/experiments/enchantment-combat/record/combat.jsonl`.
 
 **ATK-NET-003** A full hit of an attack sends `damage_event` (DMG-NET-001). With the vanilla data
 pack, the damage type id is 34 (`player_attack`). The causing entity and the direct entity are both
@@ -731,7 +735,8 @@ Provenance: `documentation`. Kind: semantic. Confidence: low.
 | Subject | Where it is stated, or the reason | Hook |
 |---------|-----------------------------------|------|
 | weapons and the attribute modifiers of items; the item components `damage_type`, `minimum_attack_charge`, `piercing_weapon`, `attack_range` and `weapon`; the mace, the spear and the riptide of a trident | issue #121 | ATK-PKT-003 step 4, ATK-DMG-001, ATK-DMG-002 |
-| enchantments: the bonus of the amount, the bonus of the knockback, the post-attack effects and the action 2 of `animate` | a later document | ATK-DMG-002, ATK-KB-002, ATK-NET-002 |
+| enchantments: the bonus of the amount and the action 2 of `animate` | `enchantment-effects.md` (ENCH-WPN-001 to ENCH-WPN-007) | ATK-DMG-002, ATK-SWP-002, ATK-NET-002 |
+| enchantments: the bonus of the knockback and the post-attack effects | `enchantment-effects.md`, section 7 | ATK-KB-002, ATK-DMG-004 |
 | the wear of the weapon | issue #118 | ATK-DMG-004 |
 | armour | issue #122 | `entity-damage.md`, DMG-RED-001 |
 | effects: `strength`, `weakness`, and the effects that act on a hit | issues #107 and #113 | ATK-DMG-002 |
@@ -1026,7 +1031,7 @@ velocity and its cooldown.
     mob and on a player.
   - ATK-DMG-003 and the sprint attack of ATK-NET-001: move packets with a chosen ground flag and a
     fall distance, and the sprint action of `player_command`.
-  - ATK-KB-004, ATK-KB-005 and ATK-NET-002 to ATK-NET-006: an observer for `set_entity_motion`,
+  - ATK-KB-004, ATK-KB-005 and ATK-NET-003 to ATK-NET-006: an observer for `set_entity_motion`,
     `damage_event`, `hurt_animation` and `level_particles`.
   - The place of the hits of the packet phase before the entity pass (ATK-ORD-002, ATK-ORD-005):
     an observer for `set_entity_motion` in a tick that is not frozen. In a frozen tick, a hit before

@@ -15,7 +15,8 @@ use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::table::{BakedConditional, BakedEnchantment, EnchantmentEffects};
+use crate::hit_facts::{HitFacts, KnownEntities};
+use crate::table::{BakedConditional, BakedEnchantment, EnchantmentEffects, UnsupportedEffect};
 
 #[derive(Clone, Copy, Debug)]
 pub struct LootSources<'a> {
@@ -43,16 +44,24 @@ impl fmt::Display for EnchantmentIssue {
 
 impl core::error::Error for EnchantmentIssue {}
 
+#[derive(Debug)]
+pub struct EnchantmentBake {
+    pub effects: EnchantmentEffects,
+    pub issues: Result<Vec<EnchantmentIssue>, LootRegistriesMissing>,
+    pub unsupported: Vec<UnsupportedEffect>,
+}
+
 pub fn bake_enchantment_effects(
     registries: &Registries,
     loot: Option<LootSources<'_>>,
-) -> (
-    EnchantmentEffects,
-    Result<Vec<EnchantmentIssue>, LootRegistriesMissing>,
-) {
+) -> EnchantmentBake {
     let mut issues = Vec::new();
     let Some(registry) = registries.registry::<EnchantmentFile>() else {
-        return (EnchantmentEffects::default(), Ok(issues));
+        return EnchantmentBake {
+            effects: EnchantmentEffects::default(),
+            issues: Ok(issues),
+            unsupported: Vec::new(),
+        };
     };
     let names = loot.map(|loot| RegistryNames::new(registries, loot.items));
     let (mut baker, missing) = match loot
@@ -63,6 +72,7 @@ pub fn bake_enchantment_effects(
         Some(Err(missing)) => (None, Some(missing)),
         None => (None, None),
     };
+    let mut unsupported = Vec::new();
     let by_enchantment = registry
         .iter()
         .map(|(_, name, file)| {
@@ -83,14 +93,45 @@ pub fn bake_enchantment_effects(
                     .flatten()
                     .filter_map(|conditional| bake_conditional(baker.as_mut(), conditional))
                     .collect(),
+                damage: bake_hit_effects(
+                    baker.as_mut(),
+                    file.effects.damage.as_deref(),
+                    loot.map(|loot| HitFacts {
+                        named: loot.named,
+                        entities: KnownEntities::VictimAndAttackers,
+                    }),
+                    |position| {
+                        unsupported.push(UnsupportedEffect {
+                            enchantment: name.clone(),
+                            component: EnchantmentEffectComponentType::Damage,
+                            position,
+                        });
+                    },
+                ),
+                damage_protection: bake_hit_effects(
+                    baker.as_mut(),
+                    file.effects.damage_protection.as_deref(),
+                    loot.map(|loot| HitFacts {
+                        named: loot.named,
+                        entities: KnownEntities::Victim,
+                    }),
+                    |position| {
+                        unsupported.push(UnsupportedEffect {
+                            enchantment: name.clone(),
+                            component: EnchantmentEffectComponentType::DamageProtection,
+                            position,
+                        });
+                    },
+                ),
                 attributes: file.effects.attributes.clone().unwrap_or_default(),
             }
         })
         .collect();
-    (
-        EnchantmentEffects { by_enchantment },
-        missing.map_or(Ok(issues), Err),
-    )
+    EnchantmentBake {
+        effects: EnchantmentEffects { by_enchantment },
+        issues: missing.map_or(Ok(issues), Err),
+        unsupported,
+    }
 }
 
 fn check_requirements(
@@ -127,6 +168,30 @@ fn bake_conditional(
         requirements,
         effect: conditional.effect.clone(),
     })
+}
+
+fn bake_hit_effects(
+    mut baker: Option<&mut ConditionBaker<'_>>,
+    conditionals: Option<&[ConditionalEffect<ValueEffect>]>,
+    facts: Option<HitFacts<'_>>,
+    mut unsupported: impl FnMut(usize),
+) -> Vec<BakedConditional> {
+    conditionals
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(position, conditional)| {
+            let baked = bake_conditional(baker.as_deref_mut(), conditional)?;
+            let offered = baked
+                .requirements
+                .as_ref()
+                .is_none_or(|requirements| facts.is_some_and(|facts| facts.offers(requirements)));
+            if !offered {
+                unsupported(position);
+            }
+            offered.then_some(baked)
+        })
+        .collect()
 }
 
 fn requirements_of(

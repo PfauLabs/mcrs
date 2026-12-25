@@ -4,6 +4,8 @@ use bevy_math::DVec3;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_damage::{DamageSet, HitRecord, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
@@ -11,16 +13,23 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
+use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_engine_slots::InSlot;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_inventory_menu::inventory_index;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, Kind, Patch};
 use mcrs_minecraft_network::Instant;
+use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -30,11 +39,13 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundPlayerCommand,
     ServerboundPlayerLoaded,
 };
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_replication::wire_id;
+use mcrs_minecraft_resource::{Registered, ResourceLocation};
 use mcrs_minecraft_server::{
-    VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
-    VanillaPlayerAttackPlugin,
+    VanillaBlocksPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
+    VanillaItemEntityPlugin, VanillaPlayerAttackPlugin,
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
@@ -1064,11 +1075,7 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
 }
 
 fn equip_iron_sword(arena: &mut Arena) {
-    use mcrs_minecraft_engine_slots::{InSlot, Selected, Slots};
-    use mcrs_minecraft_item_key::item_keys::Item;
-    use mcrs_minecraft_item_stack::{Count, Kind, Patch};
-    use mcrs_minecraft_registries::CurrentRegistries;
-    use mcrs_minecraft_resource::Registered;
+    use mcrs_minecraft_engine_slots::{Selected, Slots};
 
     let sword_id = arena
         .server
@@ -1429,4 +1436,81 @@ fn atk_ord_001_an_attack_reads_the_move_and_the_slot_of_the_packets_before_it() 
             "slot {slot}: the landing stops the critical attack and the slot selects the sweep"
         );
     }
+}
+
+fn add_enchanted_fighters(app: &mut App) {
+    app.insert_resource(test_item_table());
+    app.add_plugins((
+        VanillaBlocksPlugin::default(),
+        VanillaItemEntityPlugin,
+        InventoryPersistencePlugin,
+        EnchantmentEffectsPlugin,
+    ));
+}
+
+fn equip_enchanted(
+    arena: &mut Arena,
+    player: Entity,
+    item: Item,
+    slot: EquipmentSlot,
+    enchantment: &str,
+    level: u8,
+) {
+    let world = arena.server.world();
+    let registries = world.resource::<CurrentRegistries>();
+    let kind = registries
+        .id_of(Item::REGISTRY.location(), item.location())
+        .expect("a vanilla item");
+    let held = EnchantmentLevel {
+        enchantment: registries
+            .entries::<Enchantment>()
+            .and_then(|entries| entries.by_name(ResourceLocation::read(enchantment).ok()?))
+            .expect("a vanilla enchantment"),
+        level: level.try_into().expect("a level above zero"),
+    };
+    let held = Enchantments::new(Box::leak(Box::new([held]))).expect("one level is sorted");
+    let index = inventory_index(slot, 0).expect("a slot of a player");
+    let stack = world
+        .spawn((
+            Kind(kind),
+            Count::ONE,
+            Patch::default(),
+            InSlot::new_raw(player, index),
+        ))
+        .id();
+    world.commands().entity(stack).set(held);
+    world.flush();
+}
+
+#[test]
+fn ench_wpn_002_and_ench_prt_001_enchantments_act_on_an_attack_of_a_player() {
+    let mut arena = Arena::start_with(add_enchanted_fighters);
+    let (alice, bob) = (arena.alice_player, arena.bob_player);
+    for player in [alice, bob] {
+        arena.server.set_game_mode(player, GameMode::Survival);
+    }
+    equip_enchanted(
+        &mut arena,
+        alice,
+        Item::IronSword,
+        EquipmentSlot::MainHand,
+        "minecraft:sharpness",
+        5,
+    );
+    for (item, slot) in [
+        (Item::IronHelmet, EquipmentSlot::Head),
+        (Item::IronChestplate, EquipmentSlot::Chest),
+        (Item::IronLeggings, EquipmentSlot::Legs),
+        (Item::IronBoots, EquipmentSlot::Feet),
+    ] {
+        equip_enchanted(&mut arena, bob, item, slot, "minecraft:protection", 4);
+    }
+    let _ = arena.server.ticks_all(40);
+    let session = arena.server.session_of(arena.bob).unwrap();
+    let before = arena.health(bob);
+
+    let _ = arena.attack(bob, player_network_id(session));
+
+    let lost = before - arena.health(bob);
+    assert!((lost - 1.44).abs() < 1.0E-4, "{lost}");
 }

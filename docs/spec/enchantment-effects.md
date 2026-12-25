@@ -32,7 +32,8 @@ result of each condition and of each level-based value. This document does not r
 
 Each rule has these observers, unless the rule states other observers:
 
-- a player, who sees the damage bar of an item, the experience, the speed of a dig or a drop;
+- a player, who sees the damage bar of an item, the experience, the speed of a dig, a drop, the health
+  of an entity or the particles of a hit;
 - a data pack, which defines an enchantment and sees its result in the world.
 
 ### 0.3 Provenance
@@ -43,6 +44,9 @@ The labels are those of `registry.md`, section 0.3. The kinds are those of `docs
 
 - The data pack of the client jar: `data/minecraft/enchantment/`.
 - `assets/mcrs/reports/registries.json`: the entries of `minecraft:enchantment_effect_component_type`.
+- `tools/vanilla-server/experiments/enchantment-combat/record/combat.jsonl`: the results of ENCH-E8 to
+  ENCH-E10 on the vanilla server. This file is the artefact of each rule of the sections 5.5 and 5.6
+  with a confirmed label, unless the rule names another one.
 
 ### 0.5 ID prefixes
 
@@ -57,14 +61,18 @@ The labels are those of `registry.md`, section 0.3. The kinds are those of `docs
 | `ENCH-XP` | the experience of a block |
 | `ENCH-ATT` | the attribute effects |
 | `ENCH-MRK` | the marker effects |
+| `ENCH-WPN` | the damage of a weapon |
+| `ENCH-PRT` | the protection of the victim |
+| `ENCH-IMM` | the immunity to damage |
 | `ENCH-RND` | the random draws |
 | `ENCH-DEV` | the intentional deviations |
 
 ### 0.6 Scope
 
 In scope: the rules that each effect component shares, and the points of play of these effect
-components: `item_damage`, `block_experience`, `attributes`, `prevent_equipment_drop` and
-`prevent_armor_change`. Section 7 lists the effect components that are out of scope.
+components: `item_damage`, `block_experience`, `attributes`, `prevent_equipment_drop`,
+`prevent_armor_change`, `damage`, `damage_protection` and `damage_immunity`. Section 7 lists the
+effect components that are out of scope.
 
 Out of scope: the enchanting table, the anvil, the tooltip (`client-tooltip.md`), and an enchantment
 that a loot table reads by its id (LOOT-CND-004, LOOT-CND-010). Fortune and Looting have no effect
@@ -500,6 +508,209 @@ stack.
 
 Experiment: ENCH-E7.
 
+### 5.5 The damage of a weapon
+
+**ENCH-WPN-001** (`source_suggested_black_box_confirmed`, semantic, confidence high). The effect
+component `damage` changes the amount of a melee hit. `E(x, T)` is the result of ENCH-VAL-003 with the
+input `x`, for the stack in the main hand of the attacker. `T` is the entity that takes the hit. The
+context is that of ENCH-CND-002:
+
+- `this_entity` is `T`;
+- `damage_source` is the damage source of the hit;
+- `attacking_entity` and `direct_attacking_entity` are the attacker.
+
+Each entity that an attack hits has its own evaluation. No step converts the result to an integer.
+
+Experiment: ENCH-E8.
+
+**ENCH-WPN-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). The attack of a
+player adds the **enchantment bonus** `b` to the amount of the hit. Let `v` be the f32 value of the
+attribute `attack_damage` of the attacker, `s` the attack strength, and `T` the target of the attack:
+
+`b = s × (E(v, T) − v)`, in f32.
+
+ATK-DMG-002 of `player-attack.md` adds `b` as its last step. These statements apply:
+
+- The input is `v` before the attack strength changes it.
+- `b` decreases linearly with `s`. The amount without the bonus decreases with the square of `s`.
+- A critical attack does not multiply `b`.
+- The evaluation occurs one time, before the hit.
+
+For example, `v` is 6 and the effect adds 3. The amount is 9 at `s = 1`, 3.9 at `s = 0.5`, and 12 for a
+critical attack at `s = 1`.
+
+Experiment: ENCH-E8.
+
+**ENCH-WPN-003** (`source_suggested_black_box_confirmed`, semantic; deviation for a target player
+(ENCH-DEV-003), confidence high). The bonus decides
+these edge cases:
+
+- When the amount without the bonus is 0 or less and `b` is more than 0, the attack hits with the
+  amount `b`. Thus an enchantment alone can make a hit.
+- When both are 0 or less, the attack does not hit (ATK-DMG-002).
+- A negative `b` can make the amount of the hit 0 or less. A target that is not a player accepts this
+  hit, and loses no health. A target player rejects it.
+
+Experiment: ENCH-E8.
+
+**ENCH-WPN-004** (`source_suggested_black_box_confirmed`, semantic, confidence high). Each entity `V`
+that a sweep hits has its own evaluation, with `V` as `T`. The amount of its hit is `E(W, V) × s`, in
+f32. `W` is the value of ATK-SWP-002 step 2. It does not contain the bonus on the target of the attack.
+Thus Smite adds its bonus to the hit on a zombie beside a cow, and not to the hit on the cow.
+
+Experiment: ENCH-E8.
+
+**ENCH-WPN-005** (`source_suggested_black_box_confirmed`, semantic, confidence high). The amount of the
+melee hit of a mob (CGOAL-MELEE-007 of `mob-combat-goals.md`) on `T` is `E(v, T)`. Here `v` is the f32
+value of the attribute `attack_damage` of the mob. The scale of DMG-PLR-003 of `entity-damage.md` comes
+after this step.
+
+Experiment: ENCH-E8.
+
+**ENCH-WPN-006** (`source_suggested_black_box_confirmed`, wire, confidence high). After an accepted hit
+on the target with `b` more than 0, the server sends `animate` (play 3). It holds the network id of the
+target and the action 2. The client then shows the particles of an enchanted hit. These statements
+apply:
+
+- The recipients are those of ATK-NET-002. For a critical attack, the packet follows the packet with the
+  action 1.
+- The attack strength has no effect on the packet. A weak attack sends it also.
+- A rejected hit, a hit of a sweep and a hit of a mob do not send it.
+
+Experiment: ENCH-E8. The record shows the packet on the connections of the attacker and of one other
+player.
+
+**ENCH-WPN-007** (`source_suggested_black_box_confirmed`, semantic, confidence high). These
+enchantments of the vanilla data pack have `damage`. Each has `slots` `["mainhand"]` and the value effect
+`add`. `L` is the level.
+
+| Name | Value | `requirements` |
+|------|-------|----------------|
+| `sharpness` | `0.5 × L + 0.5` | none |
+| `smite` | `2.5 × L` | the type of `this` is in `#minecraft:sensitive_to_smite` |
+| `bane_of_arthropods` | `2.5 × L` | the type of `this` is in `#minecraft:sensitive_to_bane_of_arthropods` |
+| `impaling` | `2.5 × L` | the type of `this` is in `#minecraft:sensitive_to_impaling` |
+| `power` | `0.5 × L + 0.5` | the type of `direct_attacker` is in `#minecraft:arrows` |
+
+Thus a bow with Power gives no bonus to a melee hit. Artefact: the entries of
+`data/minecraft/enchantment/` in the client jar. The table is an example, because the values come from
+the loaded data.
+
+### 5.6 The protection and the immunity of the victim
+
+**ENCH-PRT-001** (`source_suggested_black_box_confirmed`, semantic, confidence high). The effect
+component `damage_protection` of the equipment of a living entity reduces the damage `x` that the entity
+takes. It is the third reduction of DMG-RED-003 of `entity-damage.md`. Thus `x` is the damage after
+armor and `resistance`, and before absorption. Do these steps:
+
+1. When the damage type has the tag `bypasses_effects` or the tag `bypasses_enchantments`, stop.
+2. When `x` is 0 or less, stop.
+3. Let `P` be the result of ENCH-VAL-004 with the input 0. The entity is the victim.
+4. When `P` is more than 0, `x = x × (1.0F − clamp(P, 0, 20) / 25.0F)`, in f32.
+
+A `P` of 0 or less does not change `x`. No step converts `x` to an integer. In a partial hit, `x` comes
+from the difference `a − L` of DMG-HIT-003.
+
+Experiment: ENCH-E9.
+
+**ENCH-PRT-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). The limit 20
+applies to the sum `P` of all the slots, not to one stack or to one enchantment. Thus enchantments remove
+at most 80 % of `x`. A negative value on one stack decreases the sum of the other stacks. For example:
+
+| Values on the stacks | `P` | Factor of `x` |
+|----------------------|-----|---------------|
+| 1 | 1 | 0.96 |
+| 6 and 6 | 12 | 0.52 |
+| 4, 4, 4 and 4 | 16 | 0.36 |
+| 10 and −5 | 5 | 0.8 |
+| 15 and 15 | 30 | 0.2 |
+| −5 | −5 | 1 |
+
+Experiment: ENCH-E9.
+
+**ENCH-PRT-003** (`source_suggested_black_box_confirmed`, semantic, confidence high). These tags of the
+damage type stop a reduction:
+
+| Tag | Reduction that stops | Vanilla types |
+|-----|----------------------|---------------|
+| `bypasses_effects` | `resistance` and `damage_protection` | `starve` |
+| `bypasses_resistance` | `resistance` | `out_of_world`, `generic_kill` |
+| `bypasses_enchantments` | `damage_protection` | `sonic_boom` |
+
+No other tag stops `damage_protection`. The tags `bypasses_armor` and `bypasses_invulnerability` do not
+stop it. The `requirements` of each vanilla enchantment exclude `bypasses_invulnerability`
+(ENCH-PRT-005). The rule applies to each damage source, also to the source of the command `damage`.
+
+Experiment: ENCH-E9.
+
+**ENCH-PRT-004** (`source_suggested_black_box_confirmed`, semantic, confidence high). The
+`requirements` read the world and the entities at step 3 of ENCH-PRT-001. The health of the victim is
+then the health before the hit. The context of `enchanted_damage` allows these conditions, which can
+change between two hits of the same source on the same victim:
+
+- `entity_properties` and `entity_scores` of `this`, `attacker` and `direct_attacker`: for example the
+  effects, the flags, the equipment, the position or the saved data of the entity;
+- `location_check`, `weather_check`, `time_check` and `environment_attribute_check`;
+- `random_chance`.
+
+Thus the value `P` of one hit is not valid for another hit, also when the equipment did not change.
+
+Experiment: ENCH-E9.
+
+**ENCH-PRT-005** (`source_suggested_black_box_confirmed`, semantic, confidence high). These enchantments
+of the vanilla data pack have `damage_protection`. Each has `slots` `["armor"]` and the value effect
+`add`. Each needs a damage type without the tag `bypasses_invulnerability`. `L` is the level.
+
+| Name | Value | Necessary tag of the damage type |
+|------|-------|----------------------------------|
+| `protection` | `L` | none |
+| `fire_protection` | `2 × L` | `is_fire` |
+| `blast_protection` | `2 × L` | `is_explosion` |
+| `projectile_protection` | `2 × L` | `is_projectile` |
+| `feather_falling` | `3 × L` | `is_fall` |
+
+Artefact: the entries of `data/minecraft/enchantment/` in the client jar. The table is an example,
+because the values come from the loaded data.
+
+**ENCH-IMM-001** (`source_suggested_black_box_confirmed`, semantic, confidence high). A living entity is
+immune to a damage source when a conditional effect of `damage_immunity` passes. The evaluation is that
+of ENCH-VAL-004, with the entity as the victim. The effect is the empty value `{}`. Only the
+`requirements` decide. An absent `requirements` makes the entity immune to each damage source.
+
+DMG-HIT-001 of `entity-damage.md` rejects a hit on an immune entity. Thus the hit has none of these
+results:
+
+- a loss of health, a new last amount or a new damage cooldown;
+- wear of the armor or of a blocking item;
+- a hurt time, a knockback or a packet of DMG-HIT-005;
+- a record of the attacker.
+
+An attack of a player gives the result of ATK-DMG-005 of `player-attack.md`. The immunity applies also
+inside the damage cooldown, and it does not depend on the amount.
+
+Experiment: ENCH-E10.
+
+**ENCH-IMM-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). No tag of the
+damage type stops the immunity by itself. An immunity without `requirements` thus rejects also the types
+with `bypasses_invulnerability`, `bypasses_effects` or `bypasses_enchantments`. The void and the command
+`kill` (CMD-KILL-003 of `command-kill.md`) then do not hurt the entity. A data pack excludes these types
+in the `requirements`.
+
+Experiment: ENCH-E10.
+
+**ENCH-IMM-003** (`design`, deviation, confidence high). The server evaluates the immunity one
+time for each hit, before the cooldown. An accepted hit does not test it again. For example, an immunity
+with `random_chance` 0.5 rejects one half of the hits, and each other hit removes its full damage. See
+ENCH-DEV-004.
+
+**ENCH-IMM-004** (`source_suggested_black_box_confirmed`, semantic, confidence high). In the vanilla data
+pack, only `frost_walker` has `damage_immunity`, with `slots` `["feet"]`. The damage type must have the
+tag `burn_from_stepping` and not the tag `bypasses_invulnerability`. The tag `burn_from_stepping` holds
+`campfire`, `hot_floor` and `sulfur_cube_hot`. Frost Walker does not stop `in_fire`.
+
+Experiment: ENCH-E10. Artefact also: `data/minecraft/enchantment/frost_walker.json` and
+`data/minecraft/tags/damage_type/burn_from_stepping.json` in the client jar.
+
 ## 6. Random draws
 
 **ENCH-RND-001** (`source_suggested`, semantic, confidence medium). An evaluation takes a draw only
@@ -513,6 +724,9 @@ the draws of each condition. This table states which points of play of section 5
 | ENCH-XP-001 | the amount of the block, then those of `requirements` and of the value effects; Silk Touch adds none |
 | ENCH-ATT-001 to ENCH-ATT-004 | none |
 | ENCH-MRK-001 to ENCH-MRK-003 | none |
+| ENCH-WPN-002 to ENCH-WPN-005 | those of `requirements` and of the value effects, for each entity that the attack hits |
+| ENCH-PRT-001 | those of `requirements` and of the value effects; none when step 1 or 2 stops |
+| ENCH-IMM-001 | those of `requirements`; none when an earlier test of DMG-HIT-001 rejects the hit |
 
 Experiment: ENCH-E2 and ENCH-E3.
 
@@ -539,8 +753,7 @@ generator that other parts of the dimension share, and thus no player can predic
 
 The points of play of these effect components have no rule:
 
-- damage: `damage_protection`, `damage_immunity`, `damage`, `smash_damage_per_fallen_block`,
-  `knockback`, `armor_effectiveness`;
+- damage: `smash_damage_per_fallen_block`, `knockback`, `armor_effectiveness`;
 - actions: `post_attack`, `post_piercing_attack`, `hit_block`, `tick`, `location_changed`;
 - drops and experience: `equipment_drops`, `mob_experience`, `repair_with_xp`;
 - projectiles: `ammo_use`, `projectile_piercing`, `projectile_spawned`, `projectile_spread`,
@@ -548,6 +761,9 @@ The points of play of these effect components have no rule:
 - fishing: `fishing_time_reduction`, `fishing_luck_bonus`;
 - the trident and the crossbow: `trident_return_acceleration`, `trident_sound`,
   `trident_spin_attack_strength`, `crossbow_charge_time`, `crossbow_charging_sounds`.
+
+The component `damage` has no rule for these hits: a projectile, an item with `piercing_weapon`, and an
+entity type with its own attack procedure.
 
 The results of the entity effects (REG-FLD-364) and of the location-based effects (REG-FLD-365) have
 no rule either. This includes the type `attribute` of `location_changed`, which `soul_speed` uses.
@@ -557,6 +773,7 @@ no rule either. This includes the type `attribute` of `location_changed`, which 
 Each experiment runs on the vanilla server with a data pack `example`. Each enchantment of the data
 pack has `slots` `["any"]`, `max_level` 10 and all items as `supported_items`, unless a step states
 otherwise. `/give` or `/item` puts the enchantment on a stack.
+`tools/vanilla-server/experiments/enchantment-combat/run.sh` runs ENCH-E8 to ENCH-E10.
 
 | Id | Steps | Rules |
 |----|-------|-------|
@@ -567,6 +784,9 @@ otherwise. `/give` or `/item` puts the enchantment on a stack.
 | ENCH-E5 | Add `example:set` with `mob_experience` `set` 10, and `example:mul` with `mob_experience` `multiply` 3. Wear boots with `example:mul` and a helmet with `example:set`. Kill an adult pig. Sum the orb values. Expected: 10. Exchange the enchantments of the two items. Expected: 30. Add `example:drop` with `equipment_drops`: `enchanted` `victim` and `set` 1. Give a zombie an iron helmet with the drop chance 0.0001. Wear boots with `example:drop`, and kill the zombie. Expected: the helmet drops. Repeat with `example:drop` on the helmet of the zombie, and not on the boots. Expected: no helmet. Add `example:hit` with `slots` `["head"]` and `hit_block`: `change_item_damage` with `amount` 1. Start to break `stone` with a pickaxe that has it. Expected: the damage value increases by 1. Replace `hit_block` by `post_attack` with `enchanted` `attacker` and `affected` `victim`. Hit a cow with a stick that has it, `max_damage` 100 and `damage` 0. Expected: the damage value stays 0. Summon a `trident` without an owner above a cow. Put the same enchantment on the stack in its field `item`. Expected: the damage value of that stack is 1 after the hit. | ENCH-VAL-003, ENCH-VAL-004 |
 | ENCH-E6 | Add one enchantment for each slot group. Its `attributes` adds 2 to `minecraft:max_health` with the id `example:hp`. Put a stack with it in each slot of a zombie, of a wolf and of a horse with `/item`. Use an item that the slot accepts. Read `example:hp/<slot>` with `/attribute` after one tick. Expected: a value only for the slots of ENCH-SLT-001. Change the level. Remove the stack. Set its damage value to the maximum damage. Break it with damage. Expected: the modifier changes, leaves, is absent and leaves. Hold a pickaxe with Efficiency 5. Expected: 26 for `minecraft:enchantment.efficiency/mainhand`. Hold an enchanted book with Efficiency 5. Expected: no modifier. Add a second element with the same id and the amount 4. Expected: 4. | ENCH-LVL-001, ENCH-SLT-001, ENCH-SLT-002, ENCH-ATT-001, ENCH-ATT-002, ENCH-ATT-003, ENCH-ATT-004 |
 | ENCH-E7 | Put `vanishing_curse` on a stack for each case of ENCH-MRK-002, and set the drop chance of the mob to 2. Kill each holder. Expected: no item entity for the stack. Put `binding_curse` on a stack for each case of ENCH-MRK-003. Do the action in survival mode, and then in creative mode. Expected: the results of the table. Repeat with the enchantment in `minecraft:stored_enchantments`. Expected: no effect. | ENCH-MRK-001, ENCH-MRK-002, ENCH-MRK-003 |
+| ENCH-E8 | Use a player with `attack_damage` 6 and with items without attribute modifiers. Add one enchantment for each of these effects of `damage`: `add` 3, `multiply` 2, `add` -4. Attack a cow at full strength. Expected: a loss of 9, 12 and 2. Record `animate` for the attacker and for another player. Expected: the action 2 for the first two effects. Set `attack_speed` to 0.5. Attack a pig, wait, and attack a cow. Measure the ticks between the attacks. Expected: the amount of ENCH-WPN-002 and the action 2. Fall during the attack with `add` 3. Expected: a loss of 12, the action 1, and then the action 2. Attack with a sword beside another mob, with `sweeping_damage_ratio` 0 and 0.5. Repeat with `multiply` 2 only for a zombie. Expected: ENCH-WPN-004 for each mob. Set `attack_damage` to 0. Expected: a loss of 3 with `add` 3, and no hit without it. Set it to 2 with `add` -4. Expected: a hurt time and no loss of health. Set it to 4 with `add` -4 and attack a player. Expected: no hurt time. Let a zombie with `multiply` 2 hit an iron golem. Expected: a loss of 6. | ENCH-WPN-001 to ENCH-WPN-006 |
+| ENCH-E9 | Run `tick freeze`. Summon a cow with the health 1000 and with sticks in its slots. Add `example:protect` with `damage_protection` `add` equal to the level. Run `/damage` with 100 `generic` for the levels 1, 10, 19, 20, 21, 100 and 255. Expected: a loss of 96, 60, 24, 20, 20, 20 and 20. Repeat with the rows of ENCH-PRT-002. Repeat with the level 10 and one type of each row of ENCH-PRT-003, without and with the effect `resistance`. Repeat with an enchantment for `feet` on the head. Expected: a loss of 100. Give a zombie `armor` 10 and the level 10, and use 10 `mob_attack`. Expected: a loss of 4.8. Give the cow the absorption 40. Expected: a loss of 20 for 100. Run 100 and then 150 in one cooldown. Expected: a loss of 60 and then 30. Add `requirements` with the flag `is_on_fire` of `this`. Expected: a loss of 60 only for a cow that burns. | ENCH-PRT-001 to ENCH-PRT-004 |
+| ENCH-E10 | Do these steps in frozen ticks. 1. Give a cow an immunity for the tag `is_fire`. Run `/damage` with 50 `generic`, 200 `on_fire` and 80 `generic`. Expected: a loss of 50, a rejected hit and a loss of 30. 2. Use an immunity without `requirements` with `out_of_world`, `generic_kill`, `starve` and `sonic_boom`. Expected: four rejected hits. 3. Run `kill` on that cow. Expected: the health does not change. 4. Put an iron chestplate on a zombie with that immunity, and run `/damage` with `mob_attack`. Expected: no wear and no hurt time. 5. Use an immunity for `feet` on the head and on the feet. Expected: a loss, and then a rejected hit. 6. Use Frost Walker on the feet with `hot_floor`, `campfire` and `in_fire`, and in the main hand with `hot_floor`. Expected: only the first two hits are rejected. | ENCH-IMM-001, ENCH-IMM-002, ENCH-IMM-004 |
 
 ## 9. Intentional deviations
 
@@ -594,6 +814,29 @@ otherwise. `/give` or `/item` puts the enchantment on a stack.
 - **Visible to the client**: no. The author of the data pack sees a load fault.
 - **Bug reference**: none.
 - **Test**: a differential test does not load such an entry on the vanilla server.
+
+**ENCH-DEV-003.**
+
+- **Rule**: ENCH-WPN-003.
+- **Reference**: a target player rejects a hit with the amount 0. It accepts a hit with an amount less
+  than 0, and it then has a hurt time without a loss of health.
+- **Reason**: a small change of a negative bonus must not change a rejected hit into an accepted hit.
+- **Visible to the client**: yes, only with a data pack that has a negative bonus. The target player does
+  not flash red.
+- **Bug reference**: none.
+- **Test**: a differential test ignores an attack on a player with an amount less than 0.
+
+**ENCH-DEV-004.**
+
+- **Rule**: ENCH-IMM-003.
+- **Reference**: the reference tests the immunity a second time when it applies the damage. When only the
+  second test passes, the hit is accepted and has a hurt time, a sound and a knockback. The victim loses
+  no health.
+- **Reason**: one hit has one result. The second test can differ only for a condition with a draw.
+- **Visible to the client**: yes, only with a data pack that has a draw in the `requirements`. A smaller
+  part of the hits then removes no health.
+- **Bug reference**: none.
+- **Test**: a differential test uses no draw in the `requirements` of `damage_immunity`.
 
 ## 10. Unresolved
 

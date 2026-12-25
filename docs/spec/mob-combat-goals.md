@@ -443,7 +443,8 @@ hit of a mob `M` on a target `T` does these steps:
    main hand to the players that track `M`, not to `M` itself.
 2. Hit `T` with the procedure of DMG section 3. The damage type is `mob_attack`. `M` is the causing
    entity and the direct entity. The amount is the value of the attribute `attack_damage` of `M`.
-   An item in the main hand of `M` can change the type and the amount. That case is a hook.
+   The enchantments of the item in the main hand change the amount (ENCH-WPN-005 of
+   `enchantment-effects.md`). That item can also change the type. That case is a hook.
 3. When the hit is not rejected: apply the extra knockback of `M`, set the last-hit record of `M`
    (CGOAL-MELEE-008), and play the attack sound of the type, when the type has one.
 

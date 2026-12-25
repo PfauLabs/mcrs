@@ -1,14 +1,19 @@
 use std::sync::LazyLock;
 
+use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
 use mcrs_minecraft_enchantment_effects::{
-    EffectInputs, EnchantmentEffects, LootSources, bake_enchantment_effects, item_damage,
+    EffectInputs, EnchantedHit, EnchantmentBake, EnchantmentEffects, LootSources,
+    UnsupportedEffect, attack_damage, bake_enchantment_effects, damage_protection, item_damage,
     stack_modifiers,
 };
+use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_attribute::{InstanceModifier, ModifierKind};
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemStack};
 use mcrs_minecraft_location_predicate::BlockHost;
@@ -21,6 +26,7 @@ use mcrs_minecraft_registry_fixtures::{
     item_kind, load_registries, test_additions, test_corpus, test_item_table, test_packs,
 };
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 
 const BAD_PACK: &str = "bad_requirements";
 
@@ -49,9 +55,11 @@ const BAD_REQUIREMENTS: [(&str, &str, &str); 4] = [
 
 struct Baked {
     effects: EnchantmentEffects,
+    unsupported: Vec<UnsupportedEffect>,
     issues: Vec<String>,
     named: NamedEntries,
     enchantments: Vec<(&'static str, EnchantmentLevel)>,
+    damage_types: Vec<(&'static str, Id<DamageType>)>,
 }
 
 static BAKED: LazyLock<Baked> = LazyLock::new(|| {
@@ -77,7 +85,11 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
     let items = test_item_table();
     let (named, _) = bake_named_entries(definitions, &registries, items)
         .expect("the loot registries are declared");
-    let (effects, issues) = bake_enchantment_effects(
+    let EnchantmentBake {
+        effects,
+        issues,
+        unsupported,
+    } = bake_enchantment_effects(
         &registries,
         Some(LootSources {
             definitions,
@@ -85,18 +97,48 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
             named: &named,
         }),
     );
-    let enchantments = [("minecraft:efficiency", 5), ("minecraft:unbreaking", 3)]
-        .map(|(name, level)| {
-            let enchantment = registries
-                .entries::<Enchantment>()
-                .and_then(|entries| entries.by_name(ResourceLocation::read(name).ok()?))
-                .expect("a vanilla enchantment");
-            let level = level.try_into().expect("a level above zero");
-            (name, EnchantmentLevel { enchantment, level })
-        })
-        .to_vec();
+    let enchantments = [
+        ("minecraft:efficiency", 5),
+        ("minecraft:unbreaking", 3),
+        ("minecraft:sharpness", 5),
+        ("minecraft:smite", 5),
+        ("minecraft:bane_of_arthropods", 5),
+        ("minecraft:impaling", 5),
+        ("minecraft:power", 5),
+        ("minecraft:protection", 4),
+        ("minecraft:fire_protection", 4),
+        ("minecraft:blast_protection", 4),
+        ("minecraft:projectile_protection", 4),
+        ("minecraft:feather_falling", 4),
+    ]
+    .map(|(name, level)| {
+        let enchantment = registries
+            .entries::<Enchantment>()
+            .and_then(|entries| entries.by_name(ResourceLocation::read(name).ok()?))
+            .expect("a vanilla enchantment");
+        let level = level.try_into().expect("a level above zero");
+        (name, EnchantmentLevel { enchantment, level })
+    })
+    .to_vec();
+    let damage_types = [
+        "minecraft:player_attack",
+        "minecraft:arrow",
+        "minecraft:in_fire",
+        "minecraft:explosion",
+        "minecraft:fall",
+        "minecraft:out_of_world",
+    ]
+    .map(|name| {
+        let damage_type = registries
+            .entries::<DamageType>()
+            .and_then(|entries| entries.by_name(ResourceLocation::read(name).ok()?))
+            .expect("a vanilla damage type");
+        (name, damage_type)
+    })
+    .to_vec();
     Baked {
         effects,
+        unsupported,
         issues: issues
             .expect("the loot registries are declared")
             .iter()
@@ -104,6 +146,7 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
             .collect(),
         named,
         enchantments,
+        damage_types,
     }
 });
 
@@ -192,4 +235,136 @@ fn only_the_requirements_with_a_fault_are_issues_of_the_bake() {
              items: the value of Named(4) names an unknown entry of Item: minecraft:nope",
         ]
     );
+}
+
+#[derive(Debug)]
+struct Weapon {
+    enchantment: &'static str,
+    victim: EntityType,
+    direct: EntityType,
+    added: f32,
+}
+
+#[derive(Debug)]
+struct Worn {
+    enchantment: &'static str,
+    slot: EquipmentSlot,
+    damage_type: &'static str,
+    protection: f32,
+}
+
+fn hit_by(victim: EntityType, direct: EntityType, damage_type: &str) -> EnchantedHit {
+    let found = BAKED
+        .damage_types
+        .iter()
+        .find(|(held, _)| *held == damage_type);
+    EnchantedHit {
+        victim,
+        victim_position: DVec3::ZERO,
+        damage_type: found.expect("a prepared damage type").1,
+        attacker: Some(EntityType::Player),
+        direct_attacker: Some(direct),
+        is_direct: direct == EntityType::Player,
+    }
+}
+
+#[test]
+fn the_shipped_enchantments_change_a_hit_on_a_matching_victim_or_type() {
+    assert_eq!(
+        BAKED.unsupported,
+        [UnsupportedEffect {
+            enchantment: "t:key_set".parse().expect("an identifier"),
+            component: EnchantmentEffectComponentType::Damage,
+            position: 0,
+        }]
+    );
+    let weapon = |enchantment, victim, direct, added| Weapon {
+        enchantment,
+        victim,
+        direct,
+        added,
+    };
+    let player = EntityType::Player;
+    for case in [
+        weapon("minecraft:sharpness", EntityType::Cow, player, 3.0),
+        weapon("minecraft:smite", EntityType::Zombie, player, 12.5),
+        weapon("minecraft:smite", EntityType::Cow, player, 0.0),
+        weapon(
+            "minecraft:bane_of_arthropods",
+            EntityType::Spider,
+            player,
+            12.5,
+        ),
+        weapon(
+            "minecraft:bane_of_arthropods",
+            EntityType::Zombie,
+            player,
+            0.0,
+        ),
+        weapon("minecraft:impaling", EntityType::Guardian, player, 12.5),
+        weapon("minecraft:impaling", EntityType::Cow, player, 0.0),
+        weapon("minecraft:power", EntityType::Cow, EntityType::Arrow, 3.0),
+        weapon("minecraft:power", EntityType::Cow, player, 0.0),
+    ] {
+        let held = level_of(case.enchantment);
+        let amount = attack_damage(
+            &BAKED.effects,
+            &BAKED.named,
+            &Enchantments::new(&held).expect("one level is sorted"),
+            hit_by(case.victim, case.direct, "minecraft:player_attack"),
+            6.0,
+            &mut XoroshiroRandom::new(42),
+            &mut PredicateScratch::default(),
+        );
+        assert_eq!(amount, 6.0 + case.added, "{case:?}");
+    }
+
+    let worn = |enchantment, slot, damage_type, protection| Worn {
+        enchantment,
+        slot,
+        damage_type,
+        protection,
+    };
+    let chest = EquipmentSlot::Chest;
+    let melee = "minecraft:player_attack";
+    for case in [
+        worn("minecraft:protection", chest, melee, 4.0),
+        worn("minecraft:protection", chest, "minecraft:out_of_world", 0.0),
+        worn("minecraft:protection", EquipmentSlot::MainHand, melee, 0.0),
+        worn("minecraft:fire_protection", chest, "minecraft:in_fire", 8.0),
+        worn("minecraft:fire_protection", chest, melee, 0.0),
+        worn(
+            "minecraft:blast_protection",
+            chest,
+            "minecraft:explosion",
+            8.0,
+        ),
+        worn("minecraft:blast_protection", chest, melee, 0.0),
+        worn(
+            "minecraft:projectile_protection",
+            chest,
+            "minecraft:arrow",
+            8.0,
+        ),
+        worn("minecraft:projectile_protection", chest, melee, 0.0),
+        worn(
+            "minecraft:feather_falling",
+            EquipmentSlot::Feet,
+            "minecraft:fall",
+            12.0,
+        ),
+        worn("minecraft:feather_falling", EquipmentSlot::Feet, melee, 0.0),
+    ] {
+        let held = level_of(case.enchantment);
+        let held = Enchantments::new(&held).expect("one level is sorted");
+        let protection = damage_protection(
+            &BAKED.effects,
+            &BAKED.named,
+            [(case.slot, held)],
+            hit_by(EntityType::Player, EntityType::Player, case.damage_type),
+            &mut XoroshiroRandom::new(42),
+            &mut PredicateScratch::default(),
+        );
+        assert_eq!(protection, case.protection, "{case:?}");
+    }
 }
