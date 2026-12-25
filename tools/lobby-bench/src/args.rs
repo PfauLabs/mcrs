@@ -14,7 +14,7 @@ use mcrs_minecraft_lobby_server::{ServerArgs, serve};
 
 const LOOPBACK: &str = "127.0.0.1:0";
 const USAGE: &str =
-    "usage: lobby-bench run|server|compare|presets; see benchmarks/lobby-bench/README.md";
+    "usage: lobby-bench run|setup|server|compare|presets; see benchmarks/lobby-bench/README.md";
 
 struct Words<'a>(std::slice::Iter<'a, String>);
 
@@ -43,6 +43,11 @@ pub fn run(words: &[String]) -> anyhow::Result<()> {
     let mut words = Words(words.iter());
     match words.next() {
         Some("run") => run_all(&run_plan(words)?),
+        Some("setup") => {
+            let server = run_plan(words)?.scenario.server;
+            println!("{}", serde_json::to_string(&server)?);
+            Ok(())
+        }
         Some("server") => serve(&server_args(words)?),
         Some("compare") => {
             let before: PathBuf = words.value("compare")?;

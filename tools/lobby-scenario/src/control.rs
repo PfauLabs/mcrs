@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::clock::Clock;
 use crate::records::{EdgeLoad, ServerSeries};
+use crate::scenario::ServerSetup;
 
 const CLOCK_ROUNDS: usize = 50;
 const REPLY_LIMIT: Duration = Duration::from_secs(120);
@@ -39,6 +40,8 @@ pub struct Hello {
     pub counts_allocations: bool,
     pub debug_build: bool,
     pub packet_kinds: Vec<String>,
+    #[serde(default)]
+    pub setup: Option<ServerSetup>,
 }
 
 pub struct ServerControl {

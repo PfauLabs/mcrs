@@ -137,6 +137,7 @@ pub struct ServerSetup {
     pub visible_turn_seconds: Option<f64>,
     pub listed_players: Option<usize>,
     pub join_messages: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub full_views_per_second: Option<NonZeroU32>,
     pub mob_ai: bool,
     pub compute_threads: Option<usize>,

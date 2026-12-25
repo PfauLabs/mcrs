@@ -41,6 +41,7 @@ The commands are:
 | Command | What it does |
 | --- | --- |
 | `run [options]` | Runs a scenario and writes the result. |
+| `setup [options]` | Prints the server part of the scenario that `run` uses with the same options, as JSON. |
 | `server [options]` | Runs the server process only. |
 | `compare <before> <after> [--fail-on <metric>]...` | Compares two sets of results. |
 | `presets` | Lists the presets. |
@@ -140,6 +141,12 @@ queue is slower than `seconds.drain_limit` (60 s) allows, joins do not finish an
 
 ## Two machines
 
+Write the server part of the scenario, with the options of the run:
+
+```sh
+./target/profiling/lobby-bench setup --preset lobby > server.json
+```
+
 Start the server on one machine:
 
 ```sh
@@ -155,8 +162,9 @@ Run the load on the other machine:
 ```
 
 - The server settings come from `--setup` on the server machine. The server options of `run`
-  do not reach a remote server. A run writes the settings that it used to `server.json`; start
-  from such a file.
+  do not reach a remote server. The run stops with an error when the settings of the server
+  differ from the scenario. A server of an older build does not report its settings. The run
+  then prints a warning and does not check them.
 - `--proxy` is necessary. Without it, the server limits the rate of connections from one
   address that is not the loopback address.
 - The control port has no authentication. Do not open it to a network that you do not trust.

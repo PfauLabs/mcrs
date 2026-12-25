@@ -71,6 +71,7 @@ pub fn serve(args: &ServerArgs) -> anyhow::Result<()> {
             counts_allocations: cfg!(feature = "count-allocations"),
             debug_build: cfg!(debug_assertions),
             packet_kinds: PacketKind::ALL.map(|kind| kind.name().to_owned()).to_vec(),
+            setup: Some(args.setup.clone()),
         },
         latest,
         resources,

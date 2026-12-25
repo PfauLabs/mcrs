@@ -19,7 +19,7 @@ use mcrs_minecraft_lobby_crowd::{Dice, Stream, burst, evenly_random, time};
 use mcrs_minecraft_lobby_scenario::Clock;
 use mcrs_minecraft_lobby_scenario::Scenario;
 use mcrs_minecraft_lobby_scenario::{ClientSample, JoinKind, PacketCount, Phase, PhaseWindow};
-use mcrs_minecraft_lobby_scenario::{Hello, ServerControl};
+use mcrs_minecraft_lobby_scenario::{Hello, ServerControl, ServerSetup};
 use mcrs_process_usage::unix_now;
 
 const LONGEST_RELEASE: Duration = Duration::from_secs(5);
@@ -97,6 +97,9 @@ fn run_once(plan: &RunPlan, out: &Path) -> anyhow::Result<Report> {
     };
     let mut control = ServerControl::connect(address, clock)?;
     let hello = control.hello()?;
+    if plan.remote.is_some() {
+        check_setup(&plan.scenario.server, hello.setup.as_ref())?;
+    }
     let game = plan
         .remote
         .as_ref()
@@ -161,6 +164,21 @@ fn run_once(plan: &RunPlan, out: &Path) -> anyhow::Result<Report> {
         serde_json::to_string_pretty(&report)?,
     )?;
     Ok(report)
+}
+
+fn check_setup(scenario: &ServerSetup, server: Option<&ServerSetup>) -> anyhow::Result<()> {
+    let Some(server) = server else {
+        eprintln!("the server does not report its settings, so they are not checked");
+        return Ok(());
+    };
+    anyhow::ensure!(
+        server == scenario,
+        "the settings of the server differ from the scenario; start the server with `--setup` \
+         and the output of `lobby-bench setup`\nserver:   {}\nscenario: {}",
+        serde_json::to_string(server)?,
+        serde_json::to_string(scenario)?
+    );
+    Ok(())
 }
 
 fn faults(metrics: &Metrics, load: &Load, series: &Series, hello: &Hello) -> Vec<String> {
