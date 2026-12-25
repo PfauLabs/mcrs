@@ -49,16 +49,8 @@ impl PacketDecoder {
         self.buf.reserve(additional);
     }
 
-    pub fn release_decompressor(&mut self) {
-        self.inflater = None;
-    }
-
-    pub fn release_if_empty(&mut self) -> bool {
-        let empty = self.buf.is_empty();
-        if empty {
-            self.buf = BytesMut::new();
-        }
-        empty
+    pub fn into_unread(self) -> BytesMut {
+        self.buf
     }
 }
 

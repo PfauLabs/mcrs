@@ -315,9 +315,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let (end_sender, reader_end) = oneshot::channel();
         let (reader, writer) = self.stream.split_stream();
         let (inbound_switch, switches) = flume::unbounded();
-        if let Some(cipher) = self.inbound_cipher {
-            let _ = inbound_switch.try_send(InboundSwitch::Resume(Box::new(cipher)));
-        }
         let (answer_sender, answer) = watch::channel(None);
         let (traffic_sender, traffic) = watch::channel(Traffic::default());
         let beats = own
@@ -328,11 +325,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             .then(|| heartbeat(answer_sender, incoming_sender.blocked()))
             .unzip();
         let writer = WriterTask {
-            batches: Batches {
-                queued: Some(outgoing_receiver),
-                rest,
-                left: None,
-            },
             writer: PacedWriter {
                 sink: writer,
                 stall: (from_client && HAS_TIMER).then_some(STALLED_WRITE),
@@ -346,18 +338,28 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             heartbeat,
         };
 
+        let batches = Batches {
+            queued: outgoing_receiver,
+            rest,
+            left: None,
+        };
+
         let frames = FrameReader {
-            dec: self.dec,
-            compression: self.inbound,
+            raw: self.dec.into_unread(),
+            dec: PacketDecoder::new(),
+            state: InboundState::new(
+                self.inbound,
+                from_client.then_some(ConnectionState::Login),
+                self.inbound_cipher.map(Box::new),
+            ),
             switches,
             transform,
-            state: from_client.then_some(ConnectionState::Login),
             answers,
             traffic: traffic_sender,
             wake: self.wake,
         };
         spawn_reader(reader, frames, incoming_sender, end_sender);
-        spawn_writer(writer, writer_end_sender);
+        spawn_writer(writer, batches, writer_end_sender);
 
         RawConnection {
             outgoing: outgoing_sender,
@@ -406,11 +408,11 @@ pub(crate) fn decode_named<'a, T: Decode<'a>>(
 }
 
 struct FrameReader<T> {
+    raw: BytesMut,
     dec: PacketDecoder,
-    compression: CompressionThreshold,
+    state: InboundState,
     switches: flume::Receiver<InboundSwitch>,
     transform: T,
-    state: Option<ConnectionState>,
     answers: Option<AnswerCheck>,
     traffic: watch::Sender<Traffic>,
     wake: Option<flume::Sender<()>>,
@@ -447,7 +449,7 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
 ) {
     let connection = incoming_sender.packets.clone();
     tokio::select! {
-        () = reader_loop(&mut *reader, frames, &mut *incoming_sender, end) => {}
+        () = reader_loop(reader, frames, incoming_sender, end) => {}
         () = connection.closed() => {}
     }
 }
@@ -484,38 +486,33 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
     incoming_sender: &mut InboundSender,
 ) -> EndReason {
     let FrameReader {
+        raw,
         dec,
-        compression,
+        state,
         switches,
         transform,
-        state: client_state,
         answers,
         traffic,
         wake,
     } = frames;
-    let (compression, client_state) = (*compression, *client_state);
-    let mut raw = BytesMut::new();
-    let mut state = InboundState::new(compression, client_state);
     let mut last: Option<Instant> = None;
     let mut translated = Vec::new();
     let mut buffers = T::Buffers::default();
     let mut sources = 0u32;
     loop {
-        if let Err(reason) = state.sync(switches, &mut raw, transform).await {
+        if let Err(reason) = state.sync(switches, raw, transform).await {
             return reason;
         }
         let frame = match dec.try_next_packet(state.compression) {
             Ok(Some(frame)) => frame,
             Ok(None) => {
-                if let Some(end) = frame_end(&raw) {
+                if let Some(end) = frame_end(raw) {
                     dec.queue_bytes(raw.split_to(end));
                     continue;
                 }
-                dec.release_decompressor();
-                if T::capacity(&buffers) > 0 {
-                    buffers = T::Buffers::default();
-                }
-                if let Err(reason) = read_more(reader, &mut raw, dec, &mut state, traffic).await {
+                *dec = PacketDecoder::new();
+                buffers = T::Buffers::default();
+                if let Err(reason) = read_more(reader, raw, state, traffic).await {
                     return reason;
                 }
                 continue;
@@ -538,7 +535,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             Err(fault) => return EndReason::Transform(fault),
         }
         for frame in translated.drain(..) {
-            state.frame_done(frame.id, &mut raw);
+            state.frame_done(frame.id, raw);
             let now = Instant::now();
             let timestamp = last
                 .and_then(|last| last.checked_add(Duration::from_nanos(1)))
@@ -574,13 +571,11 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
 async fn read_more<R: AsyncRead + Unpin>(
     reader: &mut R,
     raw: &mut BytesMut,
-    dec: &mut PacketDecoder,
     state: &mut InboundState,
     traffic: &watch::Sender<Traffic>,
 ) -> Result<(), EndReason> {
-    let idle = raw.is_empty() && dec.release_if_empty();
     let start = raw.len();
-    let read = if idle {
+    let read = if raw.is_empty() {
         *raw = BytesMut::new();
         read_idle(reader, raw).await
     } else {
@@ -639,13 +634,17 @@ struct InboundState {
 }
 
 impl InboundState {
-    fn new(compression: CompressionThreshold, client_state: Option<ConnectionState>) -> Self {
+    fn new(
+        compression: CompressionThreshold,
+        client_state: Option<ConnectionState>,
+        cipher: Option<Box<StreamDecryptor>>,
+    ) -> Self {
         Self {
             compression,
             compression_after: None,
             client_state,
             move_guard: MoveGuard::default(),
-            cipher: None,
+            cipher,
             cipher_after: None,
             hold_after: None,
             held: false,
@@ -687,7 +686,6 @@ impl InboundState {
                 threshold,
             } => self.compression_after = Some((packet_id, threshold)),
             InboundSwitch::Cipher(key) => self.start_cipher(&key, raw),
-            InboundSwitch::Resume(cipher) => self.cipher = Some(cipher),
             InboundSwitch::CipherAfter { packet_id, key } => {
                 self.cipher_after = Some((packet_id, key));
             }
@@ -745,26 +743,17 @@ impl InboundState {
 }
 
 struct Batches {
-    queued: Option<flume::Receiver<OutboundBatch>>,
+    queued: flume::Receiver<OutboundBatch>,
     rest: oneshot::Receiver<VecDeque<OutboundBatch>>,
     left: Option<VecDeque<OutboundBatch>>,
 }
 
 impl Batches {
-    fn close(&mut self) {
-        self.queued = None;
-        self.left = None;
-    }
-
     fn next(&mut self) -> Result<OutboundBatch, flume::TryRecvError> {
         if let Ok(left) = self.rest.try_recv() {
             self.left = Some(left);
         }
-        let queued = match &self.queued {
-            Some(queued) => queued.try_recv(),
-            None => Err(flume::TryRecvError::Disconnected),
-        };
-        queued.or_else(|_| match &mut self.left {
+        self.queued.try_recv().or_else(|_| match &mut self.left {
             Some(left) => left.pop_front().ok_or(flume::TryRecvError::Disconnected),
             None => Err(flume::TryRecvError::Empty),
         })
@@ -772,34 +761,37 @@ impl Batches {
 }
 
 struct WriterTask<W, T: FrameTransform> {
-    batches: Batches,
     writer: PacedWriter<W>,
     frames: FrameWriter<T>,
     signal: Arc<Notify>,
     heartbeat: Option<Heartbeat>,
 }
 
-fn spawn_writer<W, T>(mut task: WriterTask<W, T>, end: watch::Sender<Option<EndReason>>)
-where
+fn spawn_writer<W, T>(
+    mut task: WriterTask<W, T>,
+    batches: Batches,
+    end: watch::Sender<Option<EndReason>>,
+) where
     W: AsyncWrite + Unpin + MaybeSend + 'static,
     T: FrameTransform + MaybeSend,
 {
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(async move {
-        write_until_closed(&mut task, &end).await;
+        write_until_closed(&mut task, batches, &end).await;
     });
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
-        writer_loop(&mut task, &end).await;
+        writer_loop(&mut task, batches, &end).await;
     });
 }
 
 #[cfg(not(target_family = "wasm"))]
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
+    batches: Batches,
     end: &watch::Sender<Option<EndReason>>,
 ) {
-    let mut writing = pin!(writer_loop(task, end));
+    let mut writing = pin!(writer_loop(task, batches, end));
     tokio::select! {
         () = &mut writing => return,
         () = end.closed() => {}
@@ -813,17 +805,16 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
 
 async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
+    batches: Batches,
     end: &watch::Sender<Option<EndReason>>,
 ) {
     let WriterTask {
-        batches,
         writer,
         frames,
         signal,
         heartbeat,
     } = task;
     let written = write_batches(batches, writer, frames, signal, heartbeat, end).await;
-    batches.close();
     frames.release_idle_buffers();
     *heartbeat = None;
     if let Err(reason) = written {
@@ -840,7 +831,7 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
 }
 
 async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
-    batches: &mut Batches,
+    mut batches: Batches,
     writer: &mut PacedWriter<W>,
     frames: &mut FrameWriter<T>,
     signal: &Notify,
@@ -1028,7 +1019,6 @@ enum InboundSwitch {
         threshold: CompressionThreshold,
     },
     Cipher(StreamKey),
-    Resume(Box<StreamDecryptor>),
     CipherAfter {
         packet_id: i32,
         key: StreamKey,
@@ -1687,10 +1677,10 @@ mod tests {
         let wire = encoder.take();
         let (_switch, switches) = flume::unbounded();
         let inbound = Inbound::FromClient;
-        let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
+        let (mut sender, mut receiver) =
+            inbound::channel(inbound.capacity(), inbound.payload_budget());
         let mut source = &wire[..];
         let mut frames = plain_reader(threshold, switches);
-        let mut sender = sender;
         let mut reading = Box::pin(reader_loop(
             &mut source,
             &mut frames,
@@ -1722,10 +1712,10 @@ mod tests {
     ) -> FrameReader<Identity> {
         FrameReader {
             dec: PacketDecoder::new(),
-            compression,
+            raw: BytesMut::new(),
+            state: InboundState::new(compression, None, None),
             switches,
             transform: Identity,
-            state: None,
             answers: None,
             traffic: watch::channel(Traffic::default()).0,
             wake: None,
@@ -1765,10 +1755,10 @@ mod tests {
             .send(InboundSwitch::CipherAfter { packet_id: 1, key })
             .unwrap();
         let inbound = Inbound::FromClient;
-        let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
+        let (mut sender, mut receiver) =
+            inbound::channel(inbound.capacity(), inbound.payload_budget());
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);
-        let mut sender = sender;
         let mut reading = Box::pin(reader_loop(
             &mut source,
             &mut frames,
@@ -1794,10 +1784,10 @@ mod tests {
             .send(InboundSwitch::HoldAfter { packet_id: 1 })
             .unwrap();
         let inbound = Inbound::FromClient;
-        let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
+        let (mut sender, mut receiver) =
+            inbound::channel(inbound.capacity(), inbound.payload_budget());
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);
-        let mut sender = sender;
         let mut reading = Box::pin(reader_loop(
             &mut source,
             &mut frames,

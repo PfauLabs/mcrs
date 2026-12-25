@@ -56,16 +56,6 @@ impl OutboundBatch {
         self.bytes
     }
 
-    fn encoded_len(&self) -> usize {
-        self.parts.iter().fold(0, |total, part| match part {
-            OutboundPart::Packets(_) => total.saturating_add(part.len()),
-            OutboundPart::Shared(_) | OutboundPart::Headed(..) => total
-                .saturating_add(part.len())
-                .saturating_add(RECORD_LENGTH_BYTES),
-            _ => total,
-        })
-    }
-
     fn push(&mut self, part: OutboundPart) {
         self.bytes = self.bytes.saturating_add(part.len());
         self.parts.push(part);
@@ -598,10 +588,23 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     pub(crate) fn frame(&mut self, batch: OutboundBatch) -> Option<Stop> {
-        self.chunks.reserve_when_released(batch.encoded_len());
+        self.chunks.reserve(self.copied_len(&batch));
         let stop = self.frame_parts(batch);
         self.end_batch();
         stop
+    }
+
+    fn copied_len(&self, batch: &OutboundBatch) -> usize {
+        batch.parts.iter().fold(0, |total, part| match part {
+            OutboundPart::Packets(_) => total.saturating_add(part.len()),
+            OutboundPart::Shared(_) | OutboundPart::Headed(..) => total
+                .saturating_add(part.len())
+                .saturating_add(RECORD_LENGTH_BYTES),
+            OutboundPart::Framed { .. } if self.chunks.is_encrypted() => {
+                total.saturating_add(part.len())
+            }
+            _ => total,
+        })
     }
 
     fn end_batch(&mut self) {
