@@ -163,9 +163,19 @@ pub fn vanilla(
     })
 }
 
+#[cfg(unix)]
+fn names_an_env_var(key: &str, name: &str) -> bool {
+    key == name
+}
+
+#[cfg(windows)]
+fn names_an_env_var(key: &str, name: &str) -> bool {
+    key.eq_ignore_ascii_case(name)
+}
+
 fn reachable_address(env: &[(String, String)], free_port: u16) -> SocketAddr {
     let last = |name: &str| {
-        let (_, value) = env.iter().rfind(|(key, _)| key == name)?;
+        let (_, value) = env.iter().rfind(|(key, _)| names_an_env_var(key, name))?;
         Some(value.trim())
     };
     let ip = match last("MCRS_BIND_ADDRESS").and_then(|ip| ip.parse().ok()) {
