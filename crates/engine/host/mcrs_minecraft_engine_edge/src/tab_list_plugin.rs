@@ -219,11 +219,14 @@ fn receive_views(
 }
 
 fn show_hats(
-    changed: Query<(Entity, &ClientInfo), Changed<ClientInfo>>,
+    changed: Query<(&HostAnchorRef, &ClientInfo), Changed<ClientInfo>>,
+    sessions: Query<&Session>,
     mut lists: ResMut<TabLists>,
 ) {
-    for (connection, info) in &changed {
-        lists.show_hat(connection, info.displayed_skin_parts.hat());
+    for (anchor, info) in &changed {
+        if let Ok(session) = sessions.get(anchor.0) {
+            lists.show_hat(session.0, info.displayed_skin_parts.hat());
+        }
     }
 }
 

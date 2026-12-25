@@ -341,13 +341,10 @@ impl TabLists {
         }
     }
 
-    pub fn show_hat(&mut self, connection: Entity, hat: bool) {
-        let at = self
-            .players
-            .iter()
-            .position(|player| player.connection == connection && player.state.hat != hat);
-        if let Some(at) = at
+    pub fn show_hat(&mut self, session: PlayerSession, hat: bool) {
+        if let Some(at) = self.find(session)
             && let Some(player) = self.players.get_mut(at)
+            && player.state.hat != hat
         {
             player.state.hat = hat;
             self.mark(at, |_| true);

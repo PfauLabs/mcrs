@@ -37,14 +37,20 @@ impl PlayerRoster {
     }
 
     pub(crate) fn others(&self, cell: CellId, online: &OnlinePlayers) -> Vec<RosterRow> {
+        let mut others = self
+            .0
+            .iter()
+            .filter(|(reported, _)| **reported != cell)
+            .flat_map(|(_, players)| &players.rows)
+            .peekable();
+        if others.peek().is_none() {
+            return Vec::new();
+        }
         let names: FxHashMap<_, _> = online
             .iter()
             .map(|(uuid, player)| (player.session, (uuid, &player.name)))
             .collect();
-        self.0
-            .iter()
-            .filter(|(reported, _)| **reported != cell)
-            .flat_map(|(_, players)| &players.rows)
+        others
             .filter_map(|row| {
                 let &(uuid, name) = names.get(&row.session)?;
                 Some(RosterRow {

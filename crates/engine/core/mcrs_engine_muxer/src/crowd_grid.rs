@@ -16,6 +16,7 @@ pub(crate) struct CrowdGrid {
 struct Home {
     cell: CellKey,
     slot: usize,
+    position: [f64; 3],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -27,7 +28,9 @@ pub(crate) struct Placed {
 impl CrowdGrid {
     pub(crate) fn place(&mut self, subject: EntityId, position: [f64; 3]) {
         let cell = CellKey::at(position);
-        if let Some(home) = self.homes.get(&subject).copied() {
+        if let Some(home) = self.homes.get_mut(&subject) {
+            home.position = position;
+            let home = *home;
             if home.cell == cell {
                 let entries = self.cells.get_mut(&cell);
                 if let Some(entry) = entries.and_then(|entries| entries.get_mut(home.slot)) {
@@ -43,7 +46,12 @@ impl CrowdGrid {
             .or_insert_with(|| self.spare.pop().unwrap_or_default());
         let slot = entries.len();
         entries.push(Placed { subject, position });
-        self.homes.insert(subject, Home { cell, slot });
+        let home = Home {
+            cell,
+            slot,
+            position,
+        };
+        self.homes.insert(subject, home);
     }
 
     pub(crate) fn remove(&mut self, subject: EntityId) -> bool {
@@ -59,9 +67,7 @@ impl CrowdGrid {
     }
 
     pub(crate) fn position(&self, subject: EntityId) -> Option<[f64; 3]> {
-        let home = self.homes.get(&subject)?;
-        let entry = self.cells.get(&home.cell)?.get(home.slot)?;
-        Some(entry.position)
+        self.homes.get(&subject).map(|home| home.position)
     }
 
     pub(crate) fn visit_near(&self, [x, y, z]: [f64; 3], reach: f64, visit: impl FnMut(&Placed)) {

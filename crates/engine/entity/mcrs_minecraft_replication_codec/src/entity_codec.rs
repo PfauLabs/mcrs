@@ -26,7 +26,6 @@ use mcrs_minecraft_replication::{
     MobReport, MobSignal, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Recipients,
     ReplicationData, record, wire_id,
 };
-use rustc_hash::FxHashSet;
 use std::collections::BTreeMap;
 use std::mem;
 use uuid::Uuid;
@@ -43,7 +42,7 @@ pub struct EntityCodec {
     delimiter: Option<Bytes>,
     delivery: Delivery,
     mobs: MobTrackers,
-    moving: FxHashSet<EntityId>,
+    moving: Vec<EntityId>,
     restated: Vec<EntityId>,
     signals: BTreeMap<SignalKey, PendingSignal>,
     next_signal: usize,
@@ -236,7 +235,7 @@ impl EntityCodec {
             PlayerData::Pose(pose) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.motion.record(pose);
-                    self.moving.insert(subject);
+                    self.moving.push(subject);
                 }
             }
             PlayerData::Attribute(attribute) => {
@@ -341,12 +340,8 @@ impl EntityCodec {
             } else {
                 self.holds.holders(subject)
             };
-            let observers = holders
-                .iter()
-                .copied()
-                .filter(|&viewer| Some(viewer) != owner);
             let informed = owner.filter(|_| pending.recipients == Recipients::SelfAndObservers);
-            for viewer in observers.chain(informed) {
+            for viewer in holders.iter().copied().chain(informed) {
                 let Some(packet) = pending.packet(subject) else {
                     break;
                 };
@@ -359,6 +354,8 @@ impl EntityCodec {
         let Self {
             moving, subjects, ..
         } = self;
+        moving.sort_unstable();
+        moving.dedup();
         moving.retain(|&subject| {
             let Some(state) = subjects.get_mut(&subject).filter(|state| !state.is_hidden) else {
                 return false;
