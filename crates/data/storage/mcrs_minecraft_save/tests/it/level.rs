@@ -18,7 +18,7 @@ use mcrs_minecraft_save::{
     read_weather, read_world_clocks, read_world_gen_settings, write_birth_clock, write_game_rules,
     write_level_dat, write_weather, write_world_clocks, write_world_gen_settings,
 };
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::dimension::{Dimensions, StructureGeneration};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -777,8 +777,8 @@ fn world_gen_settings_keep_their_dimensions() {
         );
     let overworld =
         dimensions[&mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.to_buf()].clone();
-    dimensions.insert(extra, overworld);
-    let settings = WorldGenSettings {
+    dimensions.insert(extra.clone(), overworld);
+    let mut settings = WorldGenSettings {
         seed: -7,
         dimensions,
         bonus_chest: false,
@@ -788,6 +788,10 @@ fn world_gen_settings_keep_their_dimensions() {
 
     write_world_gen_settings(&world, &settings, set).unwrap();
     assert_eq!(read_world_gen_settings(&world, set).unwrap(), settings);
+    let read = settings.clone();
+    settings.dimensions.get_mut(&extra).unwrap().structures = StructureGeneration::Off;
+    write_world_gen_settings(&world, &settings, set).unwrap();
+    assert_eq!(read_world_gen_settings(&world, set).unwrap(), read);
     let _ = std::fs::remove_dir_all(world);
 }
 

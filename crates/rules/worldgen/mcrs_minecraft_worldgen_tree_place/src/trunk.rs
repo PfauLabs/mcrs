@@ -1,3 +1,4 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_trig::Sine;
 use rustc_hash::FxHashMap as HashMap;
 
@@ -10,7 +11,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{
-    Branch, FoliageAttachment, Site, StateMask, TreeBuffers, TrunkFootprint, WorldGenVolume,
+    Branch, FoliageAttachment, Site, TreeBuffers, TrunkFootprint, WorldGenVolume,
 };
 use mcrs_minecraft_worldgen_feature::tree::{TrunkPlacer, UniformIntRange};
 
@@ -1183,16 +1184,15 @@ fn log_axis(start: BlockPos, at: BlockPos) -> Axis {
 #[cfg(test)]
 pub(crate) mod harness {
     use rustc_hash::FxHashMap as HashMap;
-    use std::sync::Arc;
 
-    use fixedbitset::FixedBitSet;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, StateMask};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 
     use super::{TreeBuffers, TreeContext, TreeStates};
     use crate::provider::StateProvider;
+    use mcrs_minecraft_block::StateMask;
     use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_voxel::BlockPos;
 
@@ -1205,11 +1205,7 @@ pub(crate) mod harness {
     pub const DIRT: VoxelId = VoxelId(6);
 
     pub fn mask(ids: &[VoxelId]) -> StateMask {
-        let mut bits = FixedBitSet::with_capacity(16);
-        for id in ids {
-            bits.insert(id.0 as usize);
-        }
-        Arc::new(bits)
+        ids.iter().map(|id| id.0 as usize).collect()
     }
 
     pub fn uniform(min: i32, max: i32) -> String {

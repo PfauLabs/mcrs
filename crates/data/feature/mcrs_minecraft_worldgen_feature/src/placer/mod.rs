@@ -114,8 +114,6 @@ pub fn scan_height_at_least<W: WorldGenVolume + ?Sized>(
     })
 }
 
-pub type StateMask = Arc<FixedBitSet>;
-
 pub type BiomeMask = Arc<FixedBitSet>;
 
 #[derive(Debug, Default)]
@@ -241,6 +239,7 @@ mod tests {
     use super::*;
     use crate::placement::VerticalDirection;
     use glam::IVec3;
+    use mcrs_minecraft_block::StateMask;
     use mcrs_minecraft_block_predicate::provider::UnitFloat;
     use mcrs_minecraft_codec::{Bounded, NonEmpty};
     use mcrs_minecraft_random::Random;

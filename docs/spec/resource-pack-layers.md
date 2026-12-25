@@ -54,7 +54,7 @@ translation key, a language code, a font id, a sprite name or a sound event.
 
 | Prefix | Subject |
 |--------|---------|
-| `RPL-DEF` | the default rule and the list of the file kinds that combine |
+| `RPL-DEF` | the default rule, the list of the file kinds that combine, and the values of a JSON file |
 | `RPL-LANG` | language files |
 | `RPL-DEPR` | the deprecated translation keys |
 | `RPL-FONT` | font definitions |
@@ -75,6 +75,7 @@ In scope:
 - The effect of a content error in the file of one pack.
 - The check of the format fields of `pack.mcmeta`, and the overlay directories inside one pack.
 - The result of a texture that is defective, absent or of an unusual size.
+- The JSON types, `null` and repeated keys in the files of a pack.
 
 Out of scope:
 
@@ -122,6 +123,53 @@ item 3 with a texture); item 4 follows from the pack layout. Kind: semantic. Con
 Provenance: `source_suggested_black_box_confirmed` (RPL-EXP-02 to RPL-EXP-07 for the rows of the
 table); `source_suggested` for the statement that no other kind combines. Kind: semantic.
 Confidence: high.
+
+### RPL-DEF-003: How the client reads the values of a JSON file
+
+- **Inputs:** one of these files of a pack: a blockstate file, an item model file, an atlas
+  definition, a font definition, a texture metadata file, or `pack.mcmeta`. A block model file
+  (BMR-MODEL-001 of `block-model-resolution.md`) is also in scope, with the differences of item 9.
+- **Behavior:**
+  1. When an object has the same key two times or more, the last value applies.
+  2. The client ignores a field that the rules of the file do not name. The value of that field
+     can be any JSON value.
+  3. In an optional field, `null` has the same result as an absent field.
+  4. In each of these places, `null` is a content error:
+     - a required field;
+     - an element of a list;
+     - a member of an object with free keys, for example `variants`, `textures` or `filter`;
+     - a section of texture metadata, for example `"animation": null` or `"gui": null`.
+  5. An integer place accepts a JSON number whose value is an integer in the range of the place.
+     The form of the number has no effect: `16`, `16.0` and `1.6e1` are the same value. Another
+     number is a content error (RPL-DEV-014).
+  6. A float place accepts each JSON number.
+  7. A value has one JSON type. A string is not a number or a boolean, a number is not a boolean,
+     and a boolean is not a number. A value of another JSON type than its place is a content
+     error. An array in the place of an object is also a content error.
+  8. When a rule gives a value two or more forms, the client uses the first form of the rule that
+     is valid. When no form is valid, the value is a content error.
+  9. In a block model file, `null` in an optional field is a content error. The object form of a
+     slot value is the exception, and item 3 applies to its fields.
+- **Postconditions:** the rule of the file states the result of a content error.
+- **Edge cases:** language files (RPL-LANG-005) and `sounds.json` are not in the scope of this rule.
+  The result for a font definition that only a lenient JSON parser accepts, for example with a
+  comment, is unspecified.
+- **Example:**
+
+| File | Value | Result |
+|------|-------|--------|
+| texture metadata | `{"animation": {"frametime": 2.0, "interpolate": null}}` | the time 2, no interpolation |
+| texture metadata | `{"animation": null}` | content error |
+| blockstate | `{"model": "a:b", "x": 90.0, "weight": null}` in an array | the rotation 90, the weight 1 |
+| item model | `{"model": {...}, "_comment": "x"}` | the model |
+| font definition | a provider with `"height": 8.0` | the height 8 |
+| font definition | a provider with `"filter": null` | no filter |
+| font definition | a provider with `"filter": {"jp": null}` | content error |
+| block model | `{"parent": null}` | content error |
+
+Provenance: `source_suggested`; `design` for the refused numbers of item 5, and for the block model
+file in item 7. Kind: semantic; deviation for the `design` parts (RPL-DEV-014). Confidence: medium.
+Experiment: RPL-EXP-09.
 
 ---
 
@@ -851,6 +899,32 @@ items 2 to 4, deviation for item 1 (RPL-DEV-012) and item 5 (RPL-DEV-013). Confi
 Provenance: `source_suggested`; `design` for item 5. Kind: semantic, and deviation for item 5
 (RPL-DEV-010). Confidence: medium.
 
+### RPL-TEX-010: The fields of the section `animation`
+
+- **Inputs:** the section `animation` of a texture metadata file. It is a JSON object.
+- **Behavior:**
+  1. The section has these fields. Each field is optional.
+
+| Field | Type | Default |
+|-------|------|---------|
+| `frametime` | integer | `1` |
+| `interpolate` | boolean | `false` |
+| `width` | integer | none (RPL-TEX-002) |
+| `height` | integer | none (RPL-TEX-002) |
+| `frames` | list of frames | each frame of the image one time, in the order of RPL-TEX-002, item 4 |
+
+  2. A frame of the list `frames` has one of two forms. The client tries them in this order:
+     - an integer: the index of the frame. The time of the frame is `frametime`;
+     - an object with the required integer `index` and the optional integer `time`. The default of
+       `time` is `frametime`.
+  3. A time is a number of ticks.
+- **Postconditions:** RPL-TEX-003 states the ranges of the integers. RPL-DEF-003 states the result
+  of `null` and of a whole number with a fraction part.
+- **Example:** `{"frametime": 3, "frames": [0, {"index": 1}, {"index": 2, "time": 5}]}` shows the
+  frames 0, 1 and 2 for 3, 3 and 5 ticks.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: RPL-EXP-09.
+
 ---
 
 ## 10. Experiments
@@ -1052,6 +1126,23 @@ in `assets/` and in `o/assets/`. Read the compatibility of the pack and the text
     `assets/`. Move the numbers from 60 to 66 by the same difference. Each result is the same, except
     for 70 in step 1. That data pack is too old.
 
+### RPL-EXP-09: Values of a JSON file
+
+1. Give `H` each file of the table of RPL-DEF-003 in turn. Read the value that the game decodes, or
+   the error.
+2. For each file kind of RPL-DEF-003, repeat with these changes of a valid file, one at a time:
+   - an unknown field with the value `null`;
+   - an optional field with the value `null`;
+   - a required field with the value `null`;
+   - an integer with the fraction part `.0`;
+   - a string in the place of a number, and `1` in the place of a boolean;
+   - a key that is in one object two times, with two different values;
+   - an array in the place of an object.
+3. Give a texture metadata the `animation` of the example of RPL-TEX-010. Read the time of each
+   frame. Remove `frametime`, and read the times again.
+
+This experiment has no run. The rules RPL-DEF-003 and RPL-TEX-010 state the expected results.
+
 ---
 
 ## 11. Intentional deviations
@@ -1223,6 +1314,19 @@ in `assets/` and in `o/assets/`. Read the compatibility of the pack and the text
   player sees only the top left part of the background.
 - **Bug reference:** none.
 - **Test:** a differential test compares a background only with an image of 256 × 256 pixels.
+
+### RPL-DEV-014: Numbers and types that the reference converts
+
+- **Rule:** RPL-DEF-003, items 5 and 7.
+- **Reference:** an integer place drops the fraction of a number, and it keeps the low 32 bits of a
+  number out of the range. Thus `1.5` gives 1. A block model file also accepts a number or a boolean
+  in the place of a string, and a string in the place of a number or a boolean.
+- **Reason:** such a value is a fault of the pack. A silent change of the value hides the fault from
+  the author of the pack. REG-FLD-007 of `registry-fields.md` has the same decision for a data pack.
+- **Visible to the client:** yes, only with a pack that has such a value. With mcrs, the file has a
+  content error.
+- **Bug reference:** none.
+- **Test:** a differential test does not compare a file with such a value.
 
 ---
 

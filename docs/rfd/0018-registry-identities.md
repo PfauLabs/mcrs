@@ -77,8 +77,8 @@ More facts from the source text:
 
 - `Registered` and `RegistryValue` are in `registry_key.rs` of `mcrs_minecraft_resource`. The
   blanket impl is `impl<T: Registered> RegistryValue for T`.
-- `DataValue` of `mcrs_minecraft_registries` needs `RegistryValue` and `Resolve`. It does not need
-  `Registered`. `Registries::registry` needs only `V: RegistryValue`.
+- `DataRegistryValue` of `mcrs_minecraft_registries` needs `RegistryValue` and `Resolve`. It does
+  not need `Registered`. `Registries::registry` needs only `V: RegistryValue`.
 - A key crate names `mcrs_minecraft_registries` only for the path of the macro
   `static_registry!`. The macro is defined in `mcrs_minecraft_static_registry`, and `registries`
   exports it again.

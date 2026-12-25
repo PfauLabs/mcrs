@@ -26,7 +26,9 @@ use mcrs_minecraft_registry_fixtures::{
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake};
+use mcrs_minecraft_world_preset::dimension::{
+    DimensionEntry, Dimensions, StructureGeneration, bake,
+};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use bevy_ecs::message::Messages;
@@ -124,6 +126,7 @@ pub fn dimension_list_with_extra() -> DimensionList {
                 mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
             ),
             generator: ChunkGenerator::Debug,
+            structures: StructureGeneration::On,
         },
     );
     DimensionList::new(

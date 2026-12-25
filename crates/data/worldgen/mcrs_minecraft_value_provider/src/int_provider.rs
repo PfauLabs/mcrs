@@ -1,8 +1,8 @@
 use crate::WeightedDistribution;
-use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
+use crate::constant_or_dispatch::ConstantOrDispatch;
 use crate::sample::normal;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_registries::dispatch;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -15,10 +15,7 @@ pub enum IntProvider {
 
 impl<'de> Deserialize<'de> for IntProvider {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match ConstantOrDispatch::<i32, DispatchedIntProvider>::deserialize(
-            deserializer,
-            BareForm::Constant,
-        )? {
+        match ConstantOrDispatch::<i32, DispatchedIntProvider>::deserialize(deserializer)? {
             ConstantOrDispatch::Bare(value)
             | ConstantOrDispatch::Dispatched(DispatchedIntProvider::Constant { value }) => {
                 Ok(Self::Constant(value))
@@ -83,7 +80,7 @@ impl DispatchedIntProvider {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_value_provider_key::int_provider_type_keys::IntProviderType)]
+#[data_value(registry = mcrs_minecraft_value_provider_key::int_provider_type_keys::IntProviderType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DispatchedIntProvider {
     Constant {

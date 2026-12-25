@@ -1,6 +1,7 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::orient::Oriented;
 use mcrs_minecraft_worldgen_structure::piece::JungleTemplePiece;
 use mcrs_minecraft_worldgen_template_place::{block_mask, state};

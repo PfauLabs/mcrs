@@ -1,7 +1,7 @@
 use bevy::ecs::system::SystemParam;
-use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
+use bevy::input::mouse::MouseWheel;
 use bevy::prelude::*;
-use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowEvent};
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -38,6 +38,7 @@ impl Plugin for ClientInputPlugin {
         let read_movement = read_movement.before(mcrs_minecraft_client_dev::ScriptedFlightSystems);
         app.init_resource::<AttackInput>()
             .add_message::<SelectSlot>()
+            .add_message::<WindowEvent>()
             .add_systems(PreUpdate, track_cursor_focus)
             .add_systems(FixedUpdate, read_movement)
             .add_systems(
@@ -61,7 +62,16 @@ impl Plugin for ClientInputPlugin {
                         .run_if(wheel_has_notches),
                 ),
             )
-            .add_systems(Update, (apply_mouse_look, grab_cursor_on_click).chain());
+            .add_systems(
+                Update,
+                (
+                    apply_mouse_look.run_if(on_message::<WindowEvent>.or_else(
+                        any_match_filter::<(With<PrimaryWindow>, Changed<CursorOptions>)>,
+                    )),
+                    grab_cursor_on_click,
+                )
+                    .chain(),
+            );
         #[cfg(not(target_family = "wasm"))]
         app.add_systems(
             Update,
@@ -298,16 +308,53 @@ fn degrees_per_motion_unit(sensitivity: f32) -> f32 {
     DEGREES_PER_MOTION_UNIT * 8.0 * factor.powi(3)
 }
 
-pub(crate) fn apply_mouse_look(
-    motion: Res<AccumulatedMouseMotion>,
+struct MotionGate {
+    window: Entity,
+    focused: bool,
+    captured: bool,
+}
+
+fn apply_mouse_look(
+    mut events: MessageReader<WindowEvent>,
+    mut last_gate: Local<Option<MotionGate>>,
     options: Res<ClientOptions>,
-    window: Single<&CursorOptions, With<PrimaryWindow>>,
-    transform: Single<&mut PhysicsTransform, With<LocalPlayer>>,
+    window: Option<Single<(Entity, &Window, &CursorOptions), With<PrimaryWindow>>>,
+    transform: Option<Single<&mut PhysicsTransform, With<LocalPlayer>>>,
 ) {
-    if window.grab_mode == CursorGrabMode::None || motion.delta == Vec2::ZERO {
+    let Some(window) = window else {
+        events.clear();
+        *last_gate = None;
+        return;
+    };
+    let (entity, window, cursor) = *window;
+    let captured = cursor.grab_mode != CursorGrabMode::None;
+    let mut gate = last_gate
+        .take()
+        .filter(|gate| gate.window == entity)
+        .unwrap_or(MotionGate {
+            window: entity,
+            focused: window.focused,
+            captured,
+        });
+    let mut motion = Vec2::ZERO;
+    for event in events.read() {
+        match event {
+            WindowEvent::MouseMotion(event) if gate.focused => motion += event.delta,
+            WindowEvent::WindowFocused(event) if event.window == entity => {
+                gate.focused = event.focused;
+            }
+            _ => {}
+        }
+    }
+    let stayed_captured = gate.captured && captured;
+    *last_gate = Some(MotionGate { captured, ..gate });
+    let Some(transform) = transform else {
+        return;
+    };
+    if !stayed_captured || motion == Vec2::ZERO {
         return;
     }
-    let turn = motion.delta * degrees_per_motion_unit(options.sensitivity);
+    let turn = motion * degrees_per_motion_unit(options.sensitivity);
     let rotation = transform.rotation.turn(turn.x, turn.y);
     transform
         .into_inner()

@@ -10,8 +10,8 @@ use crate::tiling::Tiling;
 use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_core::Axis;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_noise::proto::{HashableF64, NoiseHolder};
-use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use serde::de::{Error, IgnoredAny, MapAccess, Visitor};
 use serde::ser::SerializeStruct;
@@ -25,6 +25,7 @@ validated!(ClampArguments, IntervalSelectArguments);
 
 pub type Df = DensityFunctionHolder;
 
+#[data_value]
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 #[cfg_attr(feature = "bevy", derive(bevy_asset::Asset, bevy_reflect::TypePath))]
@@ -57,7 +58,7 @@ impl DensityFunctionHolder {
     }
 }
 
-#[dispatch(
+#[data_value(
     registry = crate::density_function_type_keys::DensityFunctionType,
     unsupported(DomainWarp)
 )]

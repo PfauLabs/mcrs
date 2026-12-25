@@ -1,6 +1,6 @@
+use mcrs_minecraft_block::StateMask;
 use std::ops::Range;
 
-use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
@@ -77,11 +77,11 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         self.states.air_states.contains(state.0 as usize)
     }
 
-    pub fn holds(&mut self, mask: &FixedBitSet, p: BlockPos) -> bool {
+    pub fn holds(&mut self, mask: &StateMask, p: BlockPos) -> bool {
         mask.contains(self.get(p).0 as usize)
     }
 
-    pub fn set_unless(&mut self, unless: &FixedBitSet, p: BlockPos, state: VoxelId) -> bool {
+    pub fn set_unless(&mut self, unless: &StateMask, p: BlockPos, state: VoxelId) -> bool {
         if self.holds(unless, p) {
             return false;
         }

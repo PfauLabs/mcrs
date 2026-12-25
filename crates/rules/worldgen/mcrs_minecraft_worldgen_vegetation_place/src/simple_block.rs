@@ -1,10 +1,11 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use std::sync::Arc;
@@ -372,13 +373,12 @@ mod carpet_tests {
     use super::*;
     use mcrs_minecraft_block::side_height::SideHeight;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_feature::placer::StateMask;
+
     use mcrs_minecraft_worldgen_feature::placer::{
         BoxRegion, DeniedAccesses, WorldStates, mask_of,
     };
     use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, SHAPE_COUNT};
     use rustc_hash::FxHashMap as HashMap;
-    use std::sync::Arc;
 
     const ORIGIN: BlockPos = BlockPos::new(0, 0, 0);
     const AIR: VoxelId = VoxelId(0);
@@ -402,12 +402,7 @@ mod carpet_tests {
         MossyCarpetStates {
             by_shape,
             by_state,
-            attaches: [
-                Arc::clone(&attach),
-                Arc::clone(&attach),
-                Arc::clone(&attach),
-                attach,
-            ],
+            attaches: [attach.clone(), attach.clone(), attach.clone(), attach],
             air: AIR,
             world_seed: 42,
         }

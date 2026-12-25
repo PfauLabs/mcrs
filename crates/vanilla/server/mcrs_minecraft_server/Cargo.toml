@@ -109,8 +109,11 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+base64.workspace = true
+mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_metrics.workspace = true
 serde.workspace = true
+mcrs_minecraft_profile_key = { workspace = true, features = ["bevy"] }
 mcrs_schedule_fixtures.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
@@ -188,6 +191,7 @@ bevy_tasks.workspace = true
 bevy_asset.workspace = true
 bytes.workspace = true
 mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_command_argument.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true

@@ -1,4 +1,5 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -7,7 +8,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
 use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, block_mask, reorient, state};
@@ -63,15 +64,16 @@ pub fn replaceable_by_structures(
     blocks: &impl BlockResolver,
     world: &WorldStates,
 ) -> Result<StateMask, FeatureCompileError> {
-    let mut mask = fixedbitset::FixedBitSet::clone(&world.air_states);
-    mask.union_with(&world.water_states);
-    mask.union_with(&world.lava_states);
     let plants = block_mask(
         blocks,
         &[Block::GlowLichen, Block::Seagrass, Block::TallSeagrass],
     )?;
-    mask.union_with(&plants);
-    Ok(mask.into())
+    Ok(StateMask::union([
+        &world.air_states,
+        &world.water_states,
+        &world.lava_states,
+        &plants,
+    ]))
 }
 
 pub struct PieceCanvas<'a, W: WorldGenVolume, R = WorldgenRandom> {

@@ -6,3 +6,4 @@ publish.workspace = true
 
 [dependencies]
 bevy_ecs.workspace = true
+serde.workspace = true

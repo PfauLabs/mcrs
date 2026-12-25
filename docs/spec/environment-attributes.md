@@ -449,7 +449,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
   4. The reader ignores an unknown field of an object, as REG-ENTRY-003 states. This applies
      to each object of a value, of an argument and of a time marker.
   5. A `boolean` is a JSON `true` or `false`. A JSON number for a `boolean` fails the load, also
-     as the argument of a boolean modifier.
+     as the argument of a boolean modifier. The same applies to the value of a keyframe of a
+     timeline. A `tri_state` is a JSON `true` or `false`, or one of the strings `"true"`, `"false"`
+     and `"default"`. A JSON number for a `tri_state` fails the load.
   6. A JSON number keeps the sign of a zero: `-0.0` reads as `−0`. ENVA-DEV-002 states an
      allowed difference.
 - **Postconditions:** an object for `audio/background_music` is always a value, because each

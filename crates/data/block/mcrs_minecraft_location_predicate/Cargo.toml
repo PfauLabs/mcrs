@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_data_value.workspace = true
 fixedbitset.workspace = true
 glam.workspace = true
 mcrs_minecraft_block.workspace = true
@@ -21,7 +22,6 @@ mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true

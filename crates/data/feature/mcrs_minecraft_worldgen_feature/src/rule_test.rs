@@ -1,16 +1,16 @@
-use mcrs_minecraft_registries::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 
-#[dispatch(registry = crate::rule_test_type_keys::RuleTestType, key = "predicate_type")]
+#[data_value(registry = crate::rule_test_type_keys::RuleTestType, key = "predicate_type")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum RuleTest {
     AlwaysTrue,
     BlockMatch {
         block: ResourceLocationBuf,
     },
-    #[dispatch(BlockstateMatch)]
+    #[data_value(BlockstateMatch)]
     BlockStateMatch {
         block_state: BlockState,
     },
@@ -25,7 +25,7 @@ pub enum RuleTest {
         block: ResourceLocationBuf,
         probability: f32,
     },
-    #[dispatch(RandomBlockstateMatch)]
+    #[data_value(RandomBlockstateMatch)]
     RandomBlockStateMatch {
         block_state: BlockState,
         probability: f32,

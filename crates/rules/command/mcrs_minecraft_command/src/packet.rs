@@ -1,8 +1,9 @@
 use crate::permission::PermissionCheck;
 use crate::source::Source;
-use mcrs_command_graph::{Graph, NodeId, NodeKind};
-use mcrs_command_syntax::SuggestionList;
+use mcrs_command_graph::{Graph, NodeId, NodeKind, Suggests};
+use mcrs_command_syntax::{SuggestionBuilder, SuggestionList};
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind, SuggestionType};
+use mcrs_minecraft_keys::command_suggestion_type::ASK_SERVER;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{VarInt, utf16_position};
 use std::borrow::Cow;
@@ -17,6 +18,18 @@ pub trait WireArgument {
     fn is_signed(&self) -> bool {
         false
     }
+
+    fn reads_rest(&self) -> bool {
+        false
+    }
+}
+
+pub trait SuggestType<L> {
+    fn suggest<'t>(
+        &'t self,
+        source: &'t Source<'_, L>,
+        builder: &mut SuggestionBuilder<'t, '_, &'static str>,
+    );
 }
 
 pub fn signed_argument_names<A: WireArgument, R, H>(
@@ -110,7 +123,13 @@ pub fn player_tree<'a, A: WireArgument, H, L>(
             NodeKind::Argument { name, argument } => CommandNodeKind::Argument {
                 name: Cow::Borrowed(name),
                 parser: argument.wire()?,
-                suggestions: argument.suggestion_type(),
+                suggestions: match node.suggests() {
+                    Suggests::Type => argument.suggestion_type(),
+                    Suggests::Strings(strings) => Some(SuggestionType::Literal(
+                        strings.iter().map(|text| Cow::Borrowed(&**text)).collect(),
+                    )),
+                    Suggests::Source(_) => Some(SuggestionType::Key(ASK_SERVER)),
+                },
             },
         };
         nodes.push(CommandNode {
@@ -134,9 +153,30 @@ pub fn player_tree<'a, A: WireArgument, H, L>(
     })
 }
 
-pub fn suggestion_reply(
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tooltip<'t> {
+    Key(&'static str),
+    Text(&'t Text),
+}
+
+impl From<&'static str> for Tooltip<'_> {
+    fn from(key: &'static str) -> Self {
+        Tooltip::Key(key)
+    }
+}
+
+impl From<Tooltip<'_>> for Text {
+    fn from(tooltip: Tooltip<'_>) -> Self {
+        match tooltip {
+            Tooltip::Key(key) => Text::translate(key, vec![]),
+            Tooltip::Text(text) => text.clone(),
+        }
+    }
+}
+
+pub fn suggestion_reply<'b, T: Copy + Into<Tooltip<'b>>>(
     text: &str,
-    list: &SuggestionList<'_, '_, &'static str>,
+    list: &SuggestionList<'_, '_, T>,
 ) -> SuggestionReply {
     let start = utf16_position(text, list.span.start);
     let end = utf16_position(text, list.span.end);
@@ -148,7 +188,7 @@ pub fn suggestion_reply(
             .take(MAX_SUGGESTIONS)
             .map(|(suggestion, tooltip)| SuggestionEntry {
                 text: suggestion.chars().collect(),
-                tooltip: tooltip.map(|&key| Text::translate(key, vec![])),
+                tooltip: tooltip.map(|&tooltip| Text::from(tooltip.into())),
             })
             .collect(),
     }

@@ -29,7 +29,7 @@ use mcrs_minecraft_vanilla_server_state::{
     ServerStateCommandsPlugin, ServerStatePlugin, VanillaDifficultyRequestsPlugin,
 };
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
-use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
+use mcrs_minecraft_vanilla_worldgen::{StructuresPlugin, WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
@@ -115,6 +115,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaPlayerAttackPlugin)
             .add(GenerationPlugin)
             .add(self.world_gen)
+            .add(StructuresPlugin)
             .add(FlatWorldgenPlugin)
             .add(GeneratorOrderPlugin)
             .add(self.lighting)
@@ -193,7 +194,7 @@ pub struct VanillaChatPlugin;
 
 impl Plugin for VanillaChatPlugin {
     fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(ChatPlugin);
+        app.add_plugins(ChatPlugin);
         app.add_dimension_plugin(crate::operator_broadcast::OperatorBroadcastPlugin);
     }
 }

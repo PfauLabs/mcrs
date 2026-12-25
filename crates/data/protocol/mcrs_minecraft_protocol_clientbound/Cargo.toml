@@ -51,6 +51,7 @@ mcrs_minecraft_team = { workspace = true, features = ["wire"] }
 thiserror.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_item_stack_hash.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_item_predicate.workspace = true
@@ -80,6 +81,7 @@ mcrs_minecraft_registry_catalog.workspace = true
 mcrs_test_alloc.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_predicate.workspace = true
 
 [[bench]]
 name = "frame"

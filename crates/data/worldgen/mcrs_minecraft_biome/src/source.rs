@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use super::climate::{ClimateParameters, ParameterPoint};
-use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, dispatch, registry_value};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys;
@@ -75,7 +76,7 @@ pub fn beta_biome_from_climate(
 }
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_worldgen_key::biome_source_keys::BiomeSourceType, unsupported(Checkerboard))]
+#[data_value(registry = mcrs_minecraft_worldgen_key::biome_source_keys::BiomeSourceType, unsupported(Checkerboard))]
 #[derive(Debug, Clone, PartialEq)]
 pub enum BiomeSource<M: Refs = Resolved> {
     MultiNoise(MultiNoiseBiomeSource<M>),
@@ -83,7 +84,7 @@ pub enum BiomeSource<M: Refs = Resolved> {
     Fixed {
         biome: M::Id<registry_keys::Biome>,
     },
-    #[dispatch(id = "mcrs:beta")]
+    #[data_value(id = "mcrs:beta")]
     Beta {
         #[serde(rename = "biomes")]
         land_biomes: [M::Id<registry_keys::Biome>; 11],

@@ -1,9 +1,9 @@
+use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_wire::Hex;
-use serde::de::{self, Error as _, SeqAccess, Visitor, value};
+use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::fmt;
 
-use crate::java_integer::{Number, int_value};
+use crate::java_integer::int_value;
 
 pub(crate) fn argb_from_floats(a: f32, r: f32, g: f32, b: f32) -> i32 {
     let channel = |v: f32| (v * 255.0).floor() as i32 & 0xFF;
@@ -25,43 +25,21 @@ macro_rules! color_int {
 
         impl<'de> Deserialize<'de> for $name {
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                struct ColorVisitor(bool);
-
-                impl<'de> Visitor<'de> for ColorVisitor {
-                    type Value = $name;
-
-                    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                        write!(f, "an int or {} color channels", $channels)
-                    }
-
-                    fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<$name, E> {
-                        int_value(Number::I64(v, self.0)).map($name).map_err(E::custom)
-                    }
-
-                    fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<$name, E> {
-                        int_value(Number::U64(v, self.0)).map($name).map_err(E::custom)
-                    }
-
-                    fn visit_f64<E: serde::de::Error>(self, v: f64) -> Result<$name, E> {
-                        int_value(Number::F64(v, self.0)).map($name).map_err(E::custom)
-                    }
-
-                    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<$name, A::Error> {
-                        let channels: Vec<f32> =
-                            Vec::deserialize(value::SeqAccessDeserializer::new(seq))?;
-                        let channels: [f32; $channels] = channels.try_into().map_err(|c: Vec<f32>| {
-                            A::Error::custom(format_args!(
-                                "expected {} color channels, got {}",
-                                $channels,
-                                c.len()
-                            ))
-                        })?;
-                        Ok($name($from(channels)))
-                    }
+                let value = DataValue::deserialize(d)?;
+                if value.as_ref().kind() != DataKind::List {
+                    return int_value(value.as_ref().into_deserializer())
+                        .map($name)
+                        .map_err(D::Error::custom);
                 }
-
-                let human_readable = d.is_human_readable();
-                d.deserialize_any(ColorVisitor(human_readable))
+                let channels: Vec<f32> = value.read()?;
+                let channels: [f32; $channels] = channels.try_into().map_err(|c: Vec<f32>| {
+                    D::Error::custom(format_args!(
+                        "expected {} color channels, got {}",
+                        $channels,
+                        c.len()
+                    ))
+                })?;
+                Ok($name($from(channels)))
             }
         }
     };
@@ -92,38 +70,22 @@ impl Serialize for HexRgb {
 
 impl<'de> Deserialize<'de> for HexRgb {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct HexVisitor;
-
-        impl<'de> Visitor<'de> for HexVisitor {
-            type Value = HexRgb;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("`#rrggbb`, a packed int or three float channels")
-            }
-
-            fn visit_str<E: de::Error>(self, v: &str) -> Result<HexRgb, E> {
-                v.strip_prefix('#')
-                    .filter(|hex| hex.len() == 6)
-                    .map(|hex| hex.strip_prefix('+').unwrap_or(hex))
-                    .and_then(Hex::parse_u32)
-                    .map(HexRgb)
-                    .ok_or_else(|| E::custom(format!("{v} is not a `#rrggbb` colour")))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<HexRgb, E> {
-                Ok(HexRgb::of(v as i32))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<HexRgb, E> {
-                Ok(HexRgb::of(v as i32))
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<HexRgb, A::Error> {
-                let [r, g, b] = <[f32; 3]>::deserialize(value::SeqAccessDeserializer::new(seq))?;
-                Ok(HexRgb::of(argb_from_floats(1.0, r, g, b)))
-            }
+        let value = DataValue::deserialize(deserializer)?;
+        if let Some(text) = value.as_ref().as_str() {
+            return text
+                .strip_prefix('#')
+                .filter(|hex| hex.len() == 6)
+                .map(|hex| hex.strip_prefix('+').unwrap_or(hex))
+                .and_then(Hex::parse_u32)
+                .map(HexRgb)
+                .ok_or_else(|| D::Error::custom(format!("{text} is not a `#rrggbb` colour")));
         }
-
-        deserializer.deserialize_any(HexVisitor)
+        if value.as_ref().kind() == DataKind::List {
+            let [r, g, b] = value.read::<[f32; 3], D::Error>()?;
+            return Ok(HexRgb::of(argb_from_floats(1.0, r, g, b)));
+        }
+        value
+            .read::<i64, D::Error>()
+            .map(|packed| HexRgb::of(packed as i32))
     }
 }

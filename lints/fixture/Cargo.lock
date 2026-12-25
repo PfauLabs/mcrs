@@ -466,6 +466,7 @@ name = "fixture_systems"
 version = "0.0.0"
 dependencies = [
  "bevy_ecs",
+ "serde",
 ]
 
 [[package]]

@@ -1,10 +1,11 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_template_place::{block_mask, state};
 use mcrs_voxel::BlockPos;
 
@@ -24,9 +25,7 @@ impl BuriedTreasureBlocks {
         blocks: &impl BlockResolver,
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
-        let mut open = fixedbitset::FixedBitSet::clone(&world.air_states);
-        open.union_with(&world.water_states);
-        open.union_with(&world.lava_states);
+        let open = StateMask::union([&world.air_states, &world.water_states, &world.lava_states]);
         Ok(BuriedTreasureBlocks {
             sand: state(blocks, Block::Sand, &[])?,
             resting: block_mask(
@@ -39,7 +38,7 @@ impl BuriedTreasureBlocks {
                     Block::Diorite,
                 ],
             )?,
-            open: open.into(),
+            open,
             chest: ChestStates::compile(blocks)?,
         })
     }

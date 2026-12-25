@@ -1,3 +1,4 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_registries::{Named, Ref};
 use rustc_hash::FxHashMap as HashMap;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_feature::compile::{
     FeatureCompileError, StateQuery, compile_predicate,
 };
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::tree::{
     RootPlacer as ProtoRootPlacer, TreeConfig, TreeDecorator as ProtoDecorator,
     TrunkPlacer as ProtoTrunk,
@@ -116,7 +117,7 @@ fn persistent_mask(blocks: &BlockDefinitions) -> StateMask {
             mask.insert(state.0 as usize);
         }
     }
-    Arc::new(mask)
+    mask.into()
 }
 
 fn property_rows<'a, const N: usize>(
@@ -159,7 +160,7 @@ fn leaf_distances(blocks: &BlockDefinitions, resolver: &Resolver<'_>) -> Compile
     }
     for state in resolver
         .tag_mask(block_tag_keys::PREVENTS_NEARBY_LEAF_DECAY)?
-        .ones()
+        .states()
     {
         let state = VoxelId(state as u16);
         table.insert(state, 0, [state; 7]);

@@ -1,8 +1,10 @@
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block::block_schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::state_properties::{StatePropertiesPredicate, ValueMatcher};
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_BLOCKS, BLOCK_PREDICATE_COMPONENTS, BLOCK_PREDICATE_NBT,
     BLOCK_PREDICATE_PREDICATES, BLOCK_PREDICATE_ROOT, BLOCK_PREDICATE_STATE, SHAPES,
@@ -11,8 +13,7 @@ use mcrs_minecraft_item_shape::{
     EntryKey, EntrySet, Leaf, NameLookup, ShapeError, ValueRef, ValueView,
 };
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Decode;
@@ -29,7 +30,7 @@ const RANGE_MAX: u8 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedBlockPredicate {
-    states: Option<FixedBitSet>,
+    states: Option<StateMask>,
     nbt: Option<NbtCompound>,
     components: ComponentTest,
 }
@@ -48,15 +49,15 @@ enum ComponentTest {
 
 impl BakedBlockPredicate {
     pub fn read<L: NameLookup>(
-        saved: &NbtTag,
+        saved: DataValueRef<'_>,
         names: &L,
         registries: &Registries,
         definitions: &BlockDefinitions,
     ) -> Result<Self, LocationIssue> {
         let mut bytes = Vec::new();
-        SavedSeed::at_root(SHAPES, BLOCK_PREDICATE_ROOT, names, &mut bytes)
-            .ok_or(LocationIssue::UnreadableBlockPredicate(None))?
-            .deserialize(TagDeserializer(saved))
+        let seed = SavedSeed::at_root(SHAPES, BLOCK_PREDICATE_ROOT, names, &mut bytes)
+            .ok_or(LocationIssue::UnreadableBlockPredicate(None))?;
+        seed.deserialize(saved.into_deserializer())
             .map_err(|error| LocationIssue::UnreadableBlockPredicate(Some(error.to_string())))?;
         let value = ValueRef::at_root(&SHAPES, BLOCK_PREDICATE_ROOT, &bytes)
             .ok_or(LocationIssue::UnreadableBlockPredicate(None))?;
@@ -119,7 +120,7 @@ impl BakedBlockPredicate {
                         .filter(|&id| state.is_none_or(|state| passes(state, block, id)));
                     bits.extend(passing.map(mcrs_voxel::BlockStateId::index));
                 }
-                Some(bits)
+                Some(StateMask::from(bits))
             }
         };
         Ok(BakedBlockPredicate {

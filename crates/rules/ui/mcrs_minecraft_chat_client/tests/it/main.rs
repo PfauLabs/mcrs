@@ -7,7 +7,6 @@ mod screen;
 use mcrs_minecraft_block::block_schema::BlockProperty;
 use mcrs_minecraft_chat_client::{ChatAbilities, Context};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
-use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph, client_tree};
 use mcrs_minecraft_command_tree::{
     ArgumentParser, CommandNode, CommandNodeKind, ParserProperties, SuggestionType,
@@ -62,19 +61,6 @@ impl BlockLookup for Players {
 
     fn has_block_entity(&self, _: ResourceLocation<'_>) -> bool {
         false
-    }
-}
-
-impl TimeLookup for Players {
-    fn suggested_time_markers(
-        &self,
-        _: Option<ResourceLocation<'_>>,
-    ) -> impl Iterator<Item = &str> {
-        std::iter::empty()
-    }
-
-    fn timelines_of_clock(&self, _: Option<ResourceLocation<'_>>) -> impl Iterator<Item = &str> {
-        std::iter::empty()
     }
 }
 

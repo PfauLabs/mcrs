@@ -27,6 +27,7 @@ mod facts;
 mod lints;
 mod path_packages;
 mod resolve;
+mod serde_buffer_rule;
 mod set_graph;
 mod signature_rules;
 mod system_rules;

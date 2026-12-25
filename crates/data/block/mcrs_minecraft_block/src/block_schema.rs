@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_wire::Hex;
 use std::fmt;
@@ -129,6 +130,7 @@ impl<'de> Deserialize<'de> for BlockProperties {
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum PropertyValue {
@@ -189,6 +191,7 @@ impl Serialize for BoxList {
     }
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum BoxListRepr {
@@ -241,6 +244,7 @@ pub struct ItemSpeed {
     pub destroy_speed: f32,
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum ItemSelector {

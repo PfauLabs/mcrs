@@ -66,8 +66,6 @@ const DEFERRED_BATCH_BYTES: usize = 64 * 1024;
 
 const SHARED_BLOCK_BATCH_BYTES: usize = 16 * 1024;
 
-pub(crate) const KEPT_WHILE_IDLE: usize = 16 * 1024;
-
 const PARTS_KEPT_WHILE_IDLE: usize = 16;
 
 #[derive(Debug)]
@@ -578,8 +576,8 @@ impl<T: FrameTransform> FrameWriter<T> {
             .saturating_add(self.buffers.capacity())
     }
 
-    pub(crate) fn release_large_buffers(&mut self) {
-        if self.capacity() > KEPT_WHILE_IDLE {
+    pub(crate) fn release_idle_buffers(&mut self) {
+        if self.capacity() > 0 {
             self.chunks.release_buffers();
             if let Some(hooked) = &mut self.hooked {
                 hooked.release_buffers();
@@ -590,9 +588,23 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     pub(crate) fn frame(&mut self, batch: OutboundBatch) -> Option<Stop> {
+        self.chunks.reserve(self.copied_len(&batch));
         let stop = self.frame_parts(batch);
         self.end_batch();
         stop
+    }
+
+    fn copied_len(&self, batch: &OutboundBatch) -> usize {
+        batch.parts.iter().fold(0, |total, part| match part {
+            OutboundPart::Packets(_) => total.saturating_add(part.len()),
+            OutboundPart::Shared(_) | OutboundPart::Headed(..) => total
+                .saturating_add(part.len())
+                .saturating_add(RECORD_LENGTH_BYTES),
+            OutboundPart::Framed { .. } if self.chunks.is_encrypted() => {
+                total.saturating_add(part.len())
+            }
+            _ => total,
+        })
     }
 
     fn end_batch(&mut self) {
@@ -784,7 +796,7 @@ fn append_packet(
 
 #[cfg(not(target_family = "wasm"))]
 pub struct OutboundReceiver {
-    batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
+    batches: flume::Receiver<OutboundBatch>,
     frames: FrameWriter,
     _end: tokio::sync::watch::Sender<Option<EndReason>>,
 }
@@ -792,7 +804,7 @@ pub struct OutboundReceiver {
 #[cfg(not(target_family = "wasm"))]
 impl OutboundReceiver {
     pub(crate) fn new(
-        batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
+        batches: flume::Receiver<OutboundBatch>,
         end: tokio::sync::watch::Sender<Option<EndReason>>,
     ) -> Self {
         Self {
@@ -806,7 +818,7 @@ impl OutboundReceiver {
         }
     }
 
-    pub fn try_recv(&mut self) -> Result<Bytes, tokio::sync::mpsc::error::TryRecvError> {
+    pub fn try_recv(&mut self) -> Result<Bytes, flume::TryRecvError> {
         loop {
             let batch = self.batches.try_recv()?;
             self.frames.frame(batch);
@@ -1171,6 +1183,8 @@ mod tests {
         assert_eq!(framed, None);
     }
 
+    const LARGE_BODY: usize = 16 * 1024;
+
     fn capacity_after_an_idle_writer<T: FrameTransform>(
         transform: T,
         compression: CompressionThreshold,
@@ -1183,15 +1197,15 @@ mod tests {
         assert_eq!(writer.frame(queue.pop().unwrap()), None);
         writer.clear();
         let busy = writer.capacity();
-        writer.release_large_buffers();
+        writer.release_idle_buffers();
         (busy, writer.capacity())
     }
 
     #[test]
-    fn an_idle_writer_keeps_small_buffers_and_gives_up_large_ones() {
+    fn an_idle_writer_gives_up_every_buffer() {
         let off = CompressionThreshold(-1);
         let small = vec![1; 1024];
-        let large = vec![1; KEPT_WHILE_IDLE + 1];
+        let large = vec![1; LARGE_BODY + 1];
         let mut noise = 1u32;
         let incompressible: Vec<u8> = large
             .iter()
@@ -1224,9 +1238,8 @@ mod tests {
         ];
         for (name, (busy, idle)) in rows {
             assert!(busy > 0, "{name}");
-            let kept = if busy > KEPT_WHILE_IDLE { 0 } else { busy };
-            assert_eq!(idle, kept, "{name}");
-            assert_eq!(busy > KEPT_WHILE_IDLE, name.starts_with("large"), "{name}");
+            assert_eq!(idle, 0, "{name}");
+            assert_eq!(busy > LARGE_BODY, name.starts_with("large"), "{name}");
         }
     }
 }

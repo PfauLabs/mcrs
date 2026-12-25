@@ -45,9 +45,10 @@ detection set to error.
 - **`ChangeGameMode` changes the game mode of a player.** A direct write of `PlayerGameMode` sets a
   state, as a load does: the client gets the packets, but no observer of
   `GameModeChanged` runs.
-- **A marker that a plugin writes has no engine writer.** The engine derives its own reason from its
-  own state, and the publisher joins the two. `publish_player_tiles` hides a player for
-  `HiddenPlayer` or for a removed corpse of `Dying`.
+- **A reason that a plugin writes has no engine writer.** The hooks of `Hidden<R>`, `Unlisted<R>`,
+  `HiddenBody<R>` and `Sees<R>` keep the set `HiddenBy`, and no other code writes it. The engine derives its own
+  reason from its own state, and the publisher joins the two. `publish_player_tiles` hides a player
+  for `HiddenBy` or for a removed corpse of `Dying`.
 - **A fact that a packet states has no second message.** The code that routes the packet updates
   the state, so the order of the queue is the order of the facts.
 - **Only the Muxer ends the hold of a viewer that stays.** The codec changes its holders on `Hold`,
@@ -91,7 +92,8 @@ detection set to error.
 - **Syncing an unchanged inventory costs at most 3 us per player.** The sync compares slots in
   place and builds a stack value only to send it.
 - **A period of real time uses `Instant`, not a count of ticks.** `/tick rate` and `/tick sprint`
-  change the length of a tick. A duration of the game, such as the duration of an effect, stays a
+  change the length of a tick. A host system reads the time from `WallClockStart`: `Time<Real>` of
+  the server advances by one tick for each update. A duration of the game, such as the duration of an effect, stays a
   count of ticks, also when a command takes it in seconds.
 - **Do not call `Entities::count_spawned` in each tick.** It reads every entity slot. Count when a
   reader asks for the number.

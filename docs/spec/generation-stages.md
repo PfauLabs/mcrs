@@ -254,6 +254,47 @@ Results:
 Provenance: `design`. Kind: semantic. Confidence: medium. GEN-DEV-004 records the difference from
 the game.
 
+### GEN-STG-011: A world without structures
+
+- **Observer:** a player in normal play, and a save file. The world option is the key
+  `generate_structures` of `world_gen_settings.dat` (`persistence.md`).
+- **Behavior:** the option is one value for all dimensions and all generator types. When it is
+  `false`, each column that the world generator makes follows these items:
+  1. **Starts:** the step `minecraft:structure_starts` makes no structure start. No structure set
+     is exempt. This includes `minecraft:strongholds`, and each structure set that a flat
+     dimension selects (`flat-generator.md`, FLAT-STR-001).
+  2. **References and terrain:** with no start within 8 of the column, the column gets no structure
+     reference. No structure changes its terrain. GEN-STG-012 states the effect of a saved start.
+  3. **Structure blocks:** the step `minecraft:features` places no block of a structure.
+  4. **Features:** the step `minecraft:features` places the same features of the biomes as with the
+     value `true`. This includes a feature that places a structure template, for example
+     `minecraft:fossil_coal`.
+  5. **Random numbers:** each feature gets the same random numbers as with the value `true`. Its
+     result can differ only where it reads a block or a height that a structure changed.
+- The column gets the same statuses, and the rows of GEN-STG-002 stay the same.
+- **Time of the choice:** a new world gets the value one time, at its creation, and the save keeps
+  it. For a world with a save, the value of the save applies, and the server configuration does
+  not change it. The server reads the value at its start. No command changes it.
+
+Provenance: `source_suggested_black_box_confirmed` by GEN-E5 and GEN-E6 (section "Experiments").
+GEN-E7 confirms that the value of the save applies. Kind: semantic. Confidence: high.
+
+### GEN-STG-012: Saved structures in a world without structures
+
+- **Observer:** a player and a save file. A user changes `generate_structures` from `true` to
+  `false` in the save while the server does not run.
+- **Behavior:** a saved column keeps its blocks, its structure starts and its structure references.
+  A new column `C` within 8 of a saved start follows these items:
+  1. The step `minecraft:structure_references` gives `C` a reference to the saved start in the same
+     cases as with the value `true`.
+  2. The step `minecraft:terrain` changes the terrain of `C` around the structure of the saved
+     start, as with the value `true`.
+  3. The step `minecraft:features` places no piece of that structure in `C`. Thus a village that
+     crosses the border of the saved columns stops at that border.
+
+Provenance: `source_suggested_black_box_confirmed` by GEN-E7 (section "Experiments"). Kind:
+semantic. Confidence: high. GEN-DEV-006 records the difference of mcrs for items 1 and 2.
+
 ## 2. Release of stage data
 
 ### GEN-STG-006: When stage data can go
@@ -385,6 +426,8 @@ at each start.
 | GEN-E3 | GEN-STG-005, GEN-STG-010, GEN-DEV-002 | Remove the records of the seven columns `(493, 493)` to `(493, 499)`. These columns are at `minecraft:initialize_light`. The columns `(494, 494)` to `(494, 498)` are full. Start the server, and wait 40 seconds. Stop the server. Compare each record with the world of GEN-E1. Then repeat the run from a new copy. Before the start, change `minecraft:stone` to `minecraft:diamond_block` in the section palettes of `(494, 497)` at the heights 0 to 31. | The game makes the seven columns again, to `minecraft:initialize_light`. Each column made again differs from its first content in many blocks, also between the two runs. Only columns within 1 of a column made again change. In the first run, the full column `(494, 497)` gets 7 blocks of `minecraft:coal_ore` at its border. These blocks continue an ore vein of `(493, 497)`. The columns `(494, 493)` and `(494, 499)` at `minecraft:initialize_light` and the columns at `minecraft:terrain` beside the seven columns also get new blocks. In the second run, the column `(493, 497)` holds the same ore vein. The full column `(494, 497)` gets no ore, and each `minecraft:diamond_block` stays. |
 | GEN-E4 | GEN-STG-001, GEN-STG-002 | Force-load the column `(502, 496)` beside the full columns of GEN-E1. Wait 60 seconds, and stop the server. Verify that the column `(499, 496)` and each column within 1 of it are at `minecraft:initialize_light` or `minecraft:full`. Start the server. Set the block at `(7992, 319, 7944)` to air. Force-load the column `(499, 496)`, and wait 40 seconds. Set the same block to air again. Stop the server. Compare the blocks and the light of each record with the records before the second start. | The first command reports "That position is not loaded". The second command reports "Could not set the block". The five columns `(499, 494)` to `(499, 498)` go from `minecraft:initialize_light` to `minecraft:full`. No other record changes its status. No block of a record changes. The light changes in the five columns and in columns within 1 of them, and in no column farther away. |
 | GEN-E5 | GEN-STG-002 | Start with no world, and set `generate-structures` to `false`. Repeat the steps of GEN-E1. Compare the blocks of each record at `minecraft:terrain` with GEN-E1. | The records form the same ring as in GEN-E1. The starts of `minecraft:village_plains` and `minecraft:trial_chambers` of GEN-E1 are in the column `(496, 490)`. Each record at `minecraft:terrain` at a distance of 2 from that column holds other blocks in GEN-E1. The record `(494, 492)` holds dirt in GEN-E1 and water in GEN-E5, at the heights 49 to 63. These changes are in each of its 16 rows of blocks along z, up to 15 blocks from the nearest column that completed `minecraft:features`. |
+| GEN-E6 | GEN-STG-011 | Start two new worlds, one with `generate-structures` set to `true` and one with `false`. Use the pack `valid/` of `flat-generator.md`. In the overworld, force-load the columns `(496, 496)` and `(107, 48)`. Force-load the column `(9, 11)` of the flat dimension `fgen:allstruct`. Force-load 256 columns from `(0, 0)` in the Nether, and 1024 columns from `(0, 0)` in the noise dimension `fgen:noisedesert`. Wait until these columns are full, and stop the servers. Compare the records of the two worlds. | With `true`, `(107, 48)` holds a start of `minecraft:stronghold`. The Nether holds starts of `minecraft:fortress`, and `fgen:allstruct` holds starts of `minecraft:village_plains`. With `false`, no record of a dimension holds a start or a reference, and no block of these structures is there. In `fgen:noisedesert`, the bone blocks of the fossils are at the same positions in the two worlds, except one block of about 900. Diamond ore differs only within 1 of a column that references a structure in the world with `true`. |
+| GEN-E7 | GEN-STG-011, GEN-STG-012 | Start a new world with `generate-structures` set to `true`. Force-load the column `(494, 488)`, wait 40 seconds, and stop the server. The column `(496, 490)` with the two starts of GEN-E5 is then full. Set `generate_structures` to 0 in `world_gen_settings.dat`, and keep the server property at `true`. Start the server, force-load the column `(497, 497)`, wait 40 seconds, and stop the server. Compare the new columns with the two worlds of GEN-E6. | The value in the save stays 0, and no new column holds a start. The new columns near `(496, 490)` hold references to its starts. The columns `(494, 493)` to `(498, 493)` at `minecraft:terrain` have the ground of the world with `true` at each position at the heights 32 to 95 where one of the two worlds has a fluid or air and the other has ground. No new column holds a block of the two structures. In the world with `true`, nine of these columns hold blocks of the trial chambers, and `(496, 493)` holds blocks of the village. |
 
 ## Unresolved
 
@@ -466,3 +509,17 @@ None.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not compare the blocks that the step `minecraft:features` of
   another column writes into a full column.
+
+### GEN-DEV-006: No reference to a saved structure start yet
+
+- **Rule:** GEN-STG-012, items 1 and 2.
+- **Reference:** a new column within 8 of a saved start gets a reference to that start, and the
+  step `minecraft:terrain` changes the terrain of the column around the structure. GEN-E7 shows
+  the references and the terrain.
+- **Reason:** the world generator of mcrs does not read a saved structure start yet. Issue #81
+  tracks the structure state of a loaded column. GEN-STG-012 states the expected behaviour.
+- **Visible to the client:** yes, only in a world whose `generate_structures` changed from `true`
+  to `false`. The terrain of a new column beside a saved structure does not follow the structure.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not compare new columns within 8 of a saved start in a world
+  whose `generate_structures` is `false`.

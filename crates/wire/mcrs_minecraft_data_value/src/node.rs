@@ -1,0 +1,96 @@
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{Error as _, MapAccess};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::json::Json;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Format {
+    Json,
+    Nbt,
+}
+
+impl Format {
+    pub(crate) fn of<'de, D: Deserializer<'de>>(deserializer: &D) -> Self {
+        if deserializer.is_human_readable() {
+            Self::Json
+        } else {
+            Self::Nbt
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Node {
+    Json(Json),
+    Nbt(NbtTag),
+}
+
+impl Node {
+    pub(crate) fn hold<'de, D: Deserializer<'de>>(
+        deserializer: D,
+        format: Format,
+    ) -> Result<Self, D::Error> {
+        let node = match format {
+            Format::Json => Self::Json(Json::deserialize(deserializer)?),
+            Format::Nbt => Self::Nbt(Deserialize::deserialize(deserializer)?),
+        };
+        if node.is_null() {
+            Err(D::Error::custom("null is not a value"))
+        } else {
+            Ok(node)
+        }
+    }
+
+    pub(crate) fn hold_map<'de, A: MapAccess<'de>>(
+        map: A,
+        format: Format,
+    ) -> Result<Self, A::Error> {
+        let map = MapAccessDeserializer::new(map);
+        Ok(match format {
+            Format::Json => Self::Json(Json::deserialize(map)?),
+            Format::Nbt => Self::Nbt(NbtTag::Compound(NbtCompound::deserialize(map)?)),
+        })
+    }
+
+    fn is_null(&self) -> bool {
+        matches!(self, Self::Json(Json::Null) | Self::Nbt(NbtTag::End))
+    }
+
+    fn take(&mut self, key: &str) -> Option<Self> {
+        match self {
+            Self::Json(Json::Map(entries)) => take_entry(entries, key).map(Self::Json),
+            Self::Nbt(NbtTag::Compound(compound)) => {
+                take_entry(&mut compound.child_tags, key).map(Self::Nbt)
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn insert(&mut self, key: &str, text: &str) {
+        self.take(key);
+        let (key, text) = (key.to_owned(), text.to_owned());
+        match self {
+            Self::Json(Json::Map(entries)) => entries.push((key, Json::String(text))),
+            Self::Nbt(NbtTag::Compound(compound)) => {
+                compound.child_tags.push((key, NbtTag::String(text)));
+            }
+            _ => {}
+        }
+    }
+}
+
+fn take_entry<V>(entries: &mut Vec<(String, V)>, key: &str) -> Option<V> {
+    let mut taken = entries.extract_if(.., |(name, _)| name == key);
+    taken.next().map(|(_, value)| value)
+}
+
+impl Serialize for Node {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Json(json) => json.serialize(serializer),
+            Self::Nbt(tag) => Serialize::serialize(tag, serializer),
+        }
+    }
+}

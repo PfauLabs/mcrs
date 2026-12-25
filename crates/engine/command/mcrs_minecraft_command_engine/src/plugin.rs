@@ -4,15 +4,16 @@ use crate::command_queue::{
 };
 use crate::command_tree_packets::encode_trees;
 use crate::pass::{PassBuffers, commands_pending, run_commands};
-use bevy_app::{App, FixedPreUpdate, Plugin};
+use crate::waiting::{Waiting, end_waits_of_player};
+use bevy_app::{App, AppExit, FixedPreUpdate, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, CommandTree, RunningCommand, SetGraph,
+    CommandSet, CommandTargets, CommandTree, NodeArgument, Parser, PluginArgument, SetGraph,
 };
 use mcrs_minecraft_command_effects::{
-    CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers,
+    CommandOutbox, CommandTreeBuilder, FrozenCommands, HandlerDefinitions, Handlers,
 };
-use mcrs_minecraft_engine_channel::CommandHandoff;
+use mcrs_minecraft_engine_channel::{CommandHandoff, CommandWaits};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
@@ -36,7 +37,7 @@ impl<S> Default for CommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for CommandPlugin<S> {
     fn build(&self, app: &mut App) {
-        app.insert_resource(CommandTreeBuilder::<S>::default());
+        app.init_resource::<CommandTreeBuilder<S>>();
         app.init_resource::<CommandLimits>();
     }
 
@@ -44,13 +45,19 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
         let Some(tree) = app.world_mut().remove_resource::<CommandTreeBuilder<S>>() else {
             return;
         };
-        let graph = match tree.freeze() {
-            Ok(graph) => graph,
-            Err(error) => {
-                tracing::error!("the command tree does not freeze: {error}");
+        let FrozenCommands { graph, definitions } = match tree.freeze() {
+            Ok(commands) => commands,
+            Err(errors) => {
+                for error in errors {
+                    tracing::error!("the command tree does not freeze: {error}");
+                }
+                app.world_mut().write_message(AppExit::error());
                 return;
             }
         };
+        for argument in plugin_arguments(&graph) {
+            app.world_mut().remove_resource_by_id(argument.values);
+        }
         let limits = app
             .world()
             .get_resource::<CommandLimits>()
@@ -58,21 +65,34 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
             .unwrap_or_default();
         match encode_trees::<S>(&graph) {
             Ok(packets) => {
-                app.insert_resource(CommandTree::<S>::new(graph.clone()));
+                let tree = CommandTree::<S>::new(graph);
+                app.insert_resource(tree.clone());
                 app.add_dimension_plugin(DimCommandPlugin::<S> {
                     packets,
-                    graph,
+                    tree,
+                    definitions,
                     limits,
                 });
             }
-            Err(error) => tracing::error!("the command tree does not encode: {error:#}"),
+            Err(error) => {
+                tracing::error!("the command tree does not encode: {error:#}");
+                app.world_mut().write_message(AppExit::error());
+            }
         }
     }
 }
 
+fn plugin_arguments<S: CommandSet>(
+    graph: &SetGraph<S>,
+) -> impl Iterator<Item = &PluginArgument<S>> {
+    let arguments = graph.nodes().filter_map(|(_, node)| node.argument());
+    arguments.filter_map(NodeArgument::plugin)
+}
+
 struct DimCommandPlugin<S: CommandSet> {
     packets: CommandTreePackets,
-    graph: SetGraph<S>,
+    tree: CommandTree<S>,
+    definitions: HandlerDefinitions,
     limits: CommandLimits,
 }
 
@@ -80,7 +100,8 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
     fn clone(&self) -> Self {
         Self {
             packets: self.packets.clone(),
-            graph: self.graph.clone(),
+            tree: self.tree.clone(),
+            definitions: self.definitions.clone(),
             limits: self.limits,
         }
     }
@@ -88,20 +109,27 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
     fn build(&self, app: &mut App) {
+        for argument in plugin_arguments(self.tree.graph()) {
+            if !(argument.is_installed)(app.world(), argument.index) {
+                tracing::error!("a dimension misses the value of an argument type of a plugin");
+            }
+        }
         app.insert_resource(self.packets.clone());
-        app.insert_resource(CommandTree::<S>::new(self.graph.clone()));
+        app.insert_resource(self.tree.clone());
         app.insert_resource(self.limits);
-        app.init_resource::<CommandHandlers>();
-        app.init_resource::<ModifierHandlers>();
-        app.init_resource::<RunningCommand>();
+        app.insert_resource(Handlers::new(self.definitions.clone()));
         app.init_resource::<CommandTargets>();
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
+        app.init_resource::<Waiting>();
+        app.init_resource::<CommandWaits>();
+        app.init_resource::<Parser<S>>();
         app.add_message::<CommandHandoff>();
         app.add_observer(queue_command_line)
             .add_observer(queue_signed_command_line)
-            .add_observer(queue_suggestion_request);
+            .add_observer(queue_suggestion_request)
+            .add_observer(end_waits_of_player);
         app.add_systems(
             FixedPreUpdate,
             run_commands::<S>

@@ -386,10 +386,13 @@ fn pack_metadata_shape_decides_availability() {
                 Outcome::Available,
             ),
             (
-                "a repeated key fails to parse",
-                Some(
-                    r#"{"pack":{"description":"x","min_format":122,"max_format":122},"pack":{"description":"y"}}"#,
-                ),
+                "the last value of a repeated key counts",
+                Some(r#"{"pack":3,"pack":{"description":"x","min_format":122,"max_format":122}}"#),
+                Outcome::Available,
+            ),
+            (
+                "an earlier value of a repeated key does not count",
+                Some(r#"{"pack":{"description":"x","min_format":122,"max_format":122},"pack":3}"#),
                 Outcome::Unavailable,
             ),
             (

@@ -3,11 +3,12 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 use core::net::{IpAddr, SocketAddr};
-use core::num::NonZeroUsize;
+use core::num::{NonZeroU32, NonZeroUsize};
 
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_game_mode::GameMode;
 
+use crate::limit_setting::{LimitSetting, RateSetting};
 use crate::reader::{Reader, flag};
 use crate::setting_error::SettingError;
 use crate::world_settings::WorldSettings;
@@ -104,6 +105,9 @@ pub struct ServerSettings {
     pub accept_transfers: bool,
     pub enable_status: bool,
     pub hide_online_players: bool,
+    pub max_players: Option<u32>,
+    pub max_players_per_ip: Option<LimitSetting<NonZeroU32>>,
+    pub join_rate: Option<LimitSetting<RateSetting>>,
     pub login_mode: LoginModeSetting,
     pub forwarding_proxies: ForwardingProxies,
     pub prevent_proxy_connections: bool,
@@ -128,6 +132,9 @@ impl Default for ServerSettings {
             accept_transfers: false,
             enable_status: true,
             hide_online_players: false,
+            max_players: None,
+            max_players_per_ip: None,
+            join_rate: None,
             login_mode: LoginModeSetting::Online,
             forwarding_proxies: ForwardingProxies::Listed(Vec::new()),
             prevent_proxy_connections: false,
@@ -177,6 +184,19 @@ impl ServerSettings {
             accept_transfers: reader.flag("ACCEPT_TRANSFERS", defaults.accept_transfers),
             enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),
             hide_online_players: reader.flag("HIDE_ONLINE_PLAYERS", defaults.hide_online_players),
+            max_players: reader.read("MAX_PLAYERS", "a whole number, 0 or more", |raw| {
+                raw.parse().ok()
+            }),
+            max_players_per_ip: reader.read(
+                "MAX_PLAYERS_PER_IP",
+                "a positive count or off",
+                |raw| LimitSetting::parse(raw, |raw| raw.parse().ok()),
+            ),
+            join_rate: reader.read(
+                "JOIN_RATE",
+                "logins at once and seconds for one more, such as 3/4, or off",
+                |raw| LimitSetting::parse(raw, RateSetting::parse),
+            ),
             login_mode: LoginModeSetting::read_from(
                 &mut reader,
                 &defaults.login_mode,
@@ -310,6 +330,9 @@ mod tests {
             ("JOIN_DISTANCE", " 0 "),
             ("METRICS_ADDRESS", " 127.0.0.1:9100 "),
             ("KEEP_SPAWN_LOADED", " On "),
+            ("MAX_PLAYERS", " 500 "),
+            ("MAX_PLAYERS_PER_IP", " OFF "),
+            ("JOIN_RATE", " 10 / 2 "),
         ]);
         assert_eq!(
             settings,
@@ -346,6 +369,12 @@ mod tests {
                 },
                 metrics_address: Some(([127, 0, 0, 1], 9100).into()),
                 keep_spawn_loaded: true,
+                max_players: Some(500),
+                max_players_per_ip: Some(LimitSetting::Off),
+                join_rate: Some(LimitSetting::AtMost(RateSetting {
+                    at_once: NonZeroU32::new(10).unwrap(),
+                    seconds_for_one: NonZeroU32::new(2).unwrap(),
+                })),
             })
         );
         assert_eq!(rejected, ["ENABLE_STATUS"]);
@@ -523,6 +552,9 @@ mod tests {
         let (settings, rejected) = read(&[
             ("PORT", "0"),
             ("COMPUTE_THREADS", "0"),
+            ("MAX_PLAYERS", "-1"),
+            ("MAX_PLAYERS_PER_IP", "0"),
+            ("JOIN_RATE", "3/0"),
             ("WORLD_SEED", "18446744073709551615"),
             ("DEFAULT_GAMEMODE", "hardcore"),
             ("DIFFICULTY", "4"),
@@ -554,6 +586,9 @@ mod tests {
                 "DEFAULT_GAMEMODE",
                 "DIFFICULTY",
                 "MOB_AI",
+                "MAX_PLAYERS",
+                "MAX_PLAYERS_PER_IP",
+                "JOIN_RATE",
                 "ONLINE_MODE",
                 "KEY_ROTATION_PERIOD_SECONDS",
                 "LOCAL_PACKS",

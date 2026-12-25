@@ -1,8 +1,10 @@
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef, ReadError, data_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::fmt;
-use std::marker::PhantomData;
 
-use mcrs_minecraft_codec::{RgbInt, Validate, default_true, is_default, is_true};
+use mcrs_minecraft_codec::{
+    CompactList, ObjectOnly, RgbInt, Validate, default_true, is_default, is_true,
+};
 
 use crate::item_model_error::ClientItemError;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -14,13 +16,11 @@ use mcrs_minecraft_item_component_key::registry_keys::TrimMaterial;
 use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
-use serde::de::{DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor, value};
+use serde::de::{DeserializeSeed, Error as _};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::component_case::{ComponentCase, ComponentWhenSeed};
+use crate::component_case::ComponentCase;
 use crate::item_model_transform::Transformation;
 
 fn one() -> f32 {
@@ -32,7 +32,6 @@ fn is_one(value: &f32) -> bool {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ClientItem {
     pub model: UnbakedItemModel,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -45,7 +44,8 @@ pub struct ClientItem {
 
 impl ClientItem {
     pub fn parse(bytes: &[u8]) -> Result<Self, ClientItemError> {
-        let item: ClientItem = serde_json::from_slice(bytes).map_err(ClientItemError::Json)?;
+        let ObjectOnly(item): ObjectOnly<Self> =
+            serde_json::from_slice(bytes).map_err(ClientItemError::Json)?;
         item.validate().map_err(ClientItemError::Invalid)?;
         Ok(item)
     }
@@ -57,6 +57,7 @@ impl Validate for ClientItem {
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum UnbakedItemModel {
@@ -176,12 +177,12 @@ impl Validate for UnbakedItemModel {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct RangeEntry {
     pub threshold: f32,
     pub model: UnbakedItemModel,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "property")]
 pub enum ConditionProperty {
@@ -247,7 +248,7 @@ impl ComponentKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentMatches {
     pub kind: ComponentKind,
-    pub saved: NbtTag,
+    pub saved: DataValue,
     pub value: Vec<u8>,
     pub slot: Option<u32>,
 }
@@ -261,20 +262,24 @@ impl Serialize for ComponentMatches {
     }
 }
 
+#[derive(Deserialize)]
+struct MatchesForm {
+    predicate: String,
+    value: DataValue,
+}
+
 impl<'de> Deserialize<'de> for ComponentMatches {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let (kind, (saved, value)) = d.deserialize_map(KeyedPair {
-            kind_key: "predicate",
-            value_key: "value",
-            parse_kind: |id: &str| {
-                ComponentKind::read(id).ok_or_else(|| {
-                    format!(
-                        "`{id}` is neither a data component predicate type nor a component type"
-                    )
-                })
-            },
-            seed: PredicateValueSeed,
+        let MatchesForm {
+            predicate,
+            value: saved,
+        } = MatchesForm::deserialize(d)?;
+        let kind = ComponentKind::read(&predicate).ok_or_else(|| {
+            D::Error::custom(format_args!(
+                "`{predicate}` is neither a data component predicate type nor a component type"
+            ))
         })?;
+        let value = predicate_bytes(kind, saved.as_ref()).map_err(D::Error::custom)?;
         Ok(ComponentMatches {
             kind,
             saved,
@@ -284,117 +289,28 @@ impl<'de> Deserialize<'de> for ComponentMatches {
     }
 }
 
-#[derive(Clone, Copy)]
-struct PredicateValueSeed(ComponentKind);
-
-impl<'de> DeserializeSeed<'de> for PredicateValueSeed {
-    type Value = (NbtTag, Vec<u8>);
-
-    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-        let saved: NbtTag = Deserialize::deserialize(d)?;
-        let kind = match self.0 {
-            ComponentKind::Predicate(kind) => kind,
-            ComponentKind::Component(_) => {
-                return match saved {
-                    NbtTag::Compound(_) => Ok((saved, Vec::new())),
-                    _ => Err(D::Error::custom(
-                        "the value of a component type is not an object",
-                    )),
-                };
-            }
-        };
-        let names = ScratchNames::of([&saved]);
-        let mut value = Vec::new();
-        SavedSeed::at_root(
-            SHAPES,
-            RootId::Predicate(kind.id().number()),
-            &names,
-            &mut value,
-        )
-        .ok_or_else(|| D::Error::custom("no saved form for this data component predicate"))?
-        .deserialize(TagDeserializer(&saved))
-        .map_err(|error| D::Error::custom(error.to_string()))?;
-        Ok((saved, value))
-    }
-}
-
-struct KeyedPair<P, F> {
-    kind_key: &'static str,
-    value_key: &'static str,
-    parse_kind: P,
-    seed: F,
-}
-
-impl<'de, K, V, P, F, S> Visitor<'de> for KeyedPair<P, F>
-where
-    K: Copy,
-    P: Fn(&str) -> Result<K, String>,
-    F: Fn(K) -> S,
-    S: DeserializeSeed<'de, Value = V>,
-{
-    type Value = (K, V);
-
-    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "a map with `{}` and `{}`", self.kind_key, self.value_key)
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(K, V), A::Error> {
-        let mut kind: Option<K> = None;
-        let mut value: Option<(K, V)> = None;
-        let mut buffered: Option<NbtTag> = None;
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
-                k if k == self.kind_key => {
-                    let id: String = map.next_value()?;
-                    kind = Some((self.parse_kind)(&id).map_err(A::Error::custom)?);
-                }
-                k if k == self.value_key => match kind.take() {
-                    Some(kind) => {
-                        value = Some((kind, map.next_value_seed((self.seed)(kind))?));
-                    }
-                    None => buffered = Some(map.next_value()?),
-                },
-                other => {
-                    return Err(A::Error::custom(format_args!("unknown field `{other}`")));
-                }
-            }
+fn predicate_bytes(kind: ComponentKind, saved: DataValueRef<'_>) -> Result<Vec<u8>, ReadError> {
+    let mut value = Vec::new();
+    match kind {
+        ComponentKind::Component(_) if saved.kind() == DataKind::Map => {}
+        ComponentKind::Component(_) => {
+            return Err(ReadError::custom(
+                "the value of a component type is not an object",
+            ));
         }
-        if let Some(value) = value {
-            return Ok(value);
+        ComponentKind::Predicate(kind) => {
+            let names = ScratchNames::of([saved]);
+            SavedSeed::at_root(
+                SHAPES,
+                RootId::Predicate(kind.id().number()),
+                &names,
+                &mut value,
+            )
+            .ok_or_else(|| ReadError::custom("no saved form for this data component predicate"))?
+            .deserialize(saved.into_deserializer())?;
         }
-        let kind = kind.ok_or_else(|| A::Error::missing_field(self.kind_key))?;
-        let tag = buffered.ok_or_else(|| A::Error::missing_field(self.value_key))?;
-        (self.seed)(kind)
-            .deserialize(TagDeserializer(tag))
-            .map(|value| (kind, value))
-            .map_err(|error| A::Error::custom(error.to_string()))
     }
-}
-
-struct ListSeed(CaseSeed<ComponentWhenSeed>);
-
-impl<'de> DeserializeSeed<'de> for ListSeed {
-    type Value = Vec<Case<ComponentCase>>;
-
-    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-        d.deserialize_seq(self)
-    }
-}
-
-impl<'de> Visitor<'de> for ListSeed {
-    type Value = Vec<Case<ComponentCase>>;
-
-    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("a list of cases")
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-        let mut out = Vec::new();
-        while let Some(element) = seq.next_element_seed(self.0.clone())? {
-            out.push(element);
-        }
-        Ok(out)
-    }
+    Ok(value)
 }
 
 #[derive(Debug, Clone)]
@@ -447,114 +363,32 @@ impl<T: Serialize> Serialize for Case<T> {
     }
 }
 
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Case<T> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        CaseSeed(CompactSeed(PhantomData::<T>)).deserialize(d)
-    }
+#[derive(Deserialize)]
+struct CaseForm<T> {
+    when: T,
+    model: UnbakedItemModel,
 }
 
-#[derive(Clone)]
-struct CaseSeed<S>(S);
-
-impl<'de, T, S: DeserializeSeed<'de, Value = Vec<T>> + Clone> DeserializeSeed<'de> for CaseSeed<S> {
-    type Value = Case<T>;
-
-    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-        d.deserialize_map(self)
-    }
-}
-
-impl<'de, T, S: DeserializeSeed<'de, Value = Vec<T>> + Clone> Visitor<'de> for CaseSeed<S> {
-    type Value = Case<T>;
-
-    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("a case with `when` and `model`")
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        let mut when = None;
-        let mut model = None;
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
-                "when" => when = Some(map.next_value_seed(self.0.clone())?),
-                "model" => model = Some(map.next_value()?),
-                other => return Err(A::Error::unknown_field(other, &["when", "model"])),
-            }
-        }
-        let when: Vec<T> = when.ok_or_else(|| A::Error::missing_field("when"))?;
+impl<T> CaseForm<T> {
+    fn case<U, E: serde::de::Error>(self, read: impl FnOnce(T) -> Vec<U>) -> Result<Case<U>, E> {
+        let when = read(self.when);
         if when.is_empty() {
-            return Err(A::Error::custom("List must have contents"));
+            return Err(E::custom("List must have contents"));
         }
         Ok(Case {
             when,
-            model: model.ok_or_else(|| A::Error::missing_field("model"))?,
+            model: self.model,
         })
     }
 }
 
-#[derive(Clone)]
-struct CompactSeed<S>(S);
-
-impl<'de, S: DeserializeSeed<'de> + Clone> DeserializeSeed<'de> for CompactSeed<S> {
-    type Value = Vec<S::Value>;
-
-    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-        d.deserialize_any(self)
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Case<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        CaseForm::<CompactList<T>>::deserialize(d)?.case(|CompactList(when)| when)
     }
 }
 
-impl<'de, S: DeserializeSeed<'de> + Clone> Visitor<'de> for CompactSeed<S> {
-    type Value = Vec<S::Value>;
-
-    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("a list or a single element")
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-        let mut out = Vec::new();
-        while let Some(element) = seq.next_element_seed(self.0.clone())? {
-            out.push(element);
-        }
-        Ok(out)
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-        self.0
-            .deserialize(value::MapAccessDeserializer::new(map))
-            .map(|v| vec![v])
-    }
-
-    fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
-        self.0
-            .deserialize(value::StrDeserializer::new(v))
-            .map(|v| vec![v])
-    }
-
-    fn visit_bool<E: serde::de::Error>(self, v: bool) -> Result<Self::Value, E> {
-        self.0
-            .deserialize(value::BoolDeserializer::new(v))
-            .map(|v| vec![v])
-    }
-
-    fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Self::Value, E> {
-        self.0
-            .deserialize(value::I64Deserializer::new(v))
-            .map(|v| vec![v])
-    }
-
-    fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Self::Value, E> {
-        self.0
-            .deserialize(value::U64Deserializer::new(v))
-            .map(|v| vec![v])
-    }
-
-    fn visit_f64<E: serde::de::Error>(self, v: f64) -> Result<Self::Value, E> {
-        self.0
-            .deserialize(value::F64Deserializer::new(v))
-            .map(|v| vec![v])
-    }
-}
-
+#[data_value]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "property")]
 pub enum SelectSwitch {
@@ -652,28 +486,36 @@ impl Serialize for ComponentSwitch {
     }
 }
 
+#[derive(Deserialize)]
+struct SwitchForm {
+    component: String,
+    cases: Vec<CaseForm<DataValue>>,
+}
+
 impl<'de> Deserialize<'de> for ComponentSwitch {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let (component, cases) = d.deserialize_map(KeyedPair {
-            kind_key: "component",
-            value_key: "cases",
-            parse_kind: |id: &str| {
-                let kind = DataComponentType::read(id)
-                    .ok_or_else(|| format!("unknown data component `{id}`"))?;
-                if !kind.is_persistent() {
-                    return Err("Component can't be serialized".to_owned());
-                }
-                Ok(kind)
-            },
-            seed: |component| ListSeed(CaseSeed(ComponentWhenSeed(component))),
+        let SwitchForm { component, cases } = SwitchForm::deserialize(d)?;
+        let component = DataComponentType::read(&component).ok_or_else(|| {
+            D::Error::custom(format_args!("unknown data component `{component}`"))
         })?;
-        let mut cases = cases;
+        if !component.is_persistent() {
+            return Err(D::Error::custom("Component can't be serialized"));
+        }
+        let mut cases = cases
+            .into_iter()
+            .map(|form| {
+                let when =
+                    ComponentCase::load_all(component, &form.when).map_err(D::Error::custom)?;
+                form.case(|_| when)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         ComponentCase::link_all(cases.iter_mut().flat_map(|case| &mut case.when), component)
             .map_err(D::Error::custom)?;
         Ok(ComponentSwitch { component, cases })
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "property")]
 pub enum RangeProperty {
@@ -739,8 +581,9 @@ pub enum CompassTarget {
     Recovery,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type", deny_unknown_fields)]
+#[serde(tag = "type")]
 pub enum TintSource {
     #[serde(rename = "minecraft:constant", alias = "constant")]
     Constant { value: RgbInt },
@@ -779,8 +622,9 @@ impl Validate for TintSource {
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type", deny_unknown_fields)]
+#[serde(tag = "type")]
 pub enum SpecialModel {
     #[serde(rename = "minecraft:bell", alias = "bell")]
     Bell,
@@ -1030,15 +874,36 @@ mod tests {
     }
 
     #[test]
+    fn an_unknown_field_and_a_null_option_have_no_effect() {
+        let same = [
+            (
+                format!(r#"{{"model": {LEAF}, "extra": true, "swap_animation_scale": null}}"#),
+                format!(r#"{{"model": {LEAF}}}"#),
+            ),
+            (
+                format!(
+                    r#"{{"model": {{"type": "minecraft:select", "property": "minecraft:custom_model_data", "index": 0.0, "extra": 1, "cases": [{{"when": "a", "model": {LEAF}, "extra": 1}}]}}}}"#
+                ),
+                format!(
+                    r#"{{"model": {{"type": "minecraft:select", "property": "minecraft:custom_model_data", "cases": [{{"when": "a", "model": {LEAF}}}]}}}}"#
+                ),
+            ),
+        ];
+        for (json, plain) in &same {
+            let written = |json| serde_json::to_value(parse(json).unwrap()).unwrap();
+            assert_eq!(written(json), written(plain), "{json}");
+        }
+    }
+
+    #[test]
     fn malformed_assets_are_refused_at_load() {
         let refused = [
             (format!(r#"{{"type": "minecraft:select", "property": "minecraft:charge_type", "cases": [{{"when": "arrow", "model": {LEAF}}}, {{"when": ["rocket", "arrow"], "model": {LEAF}}}]}}"#), "Duplicate case conditions"),
             (r#"{"type": "minecraft:select", "property": "minecraft:charge_type", "cases": []}"#.to_string(), "Empty case list"),
             (format!(r#"{{"type": "minecraft:select", "property": "minecraft:charge_type", "cases": [{{"when": [], "model": {LEAF}}}]}}"#), "List must have contents"),
             (format!(r#"{{"type": "minecraft:select", "property": "minecraft:component", "component": "minecraft:creative_slot_lock", "cases": [{{"when": {{}}, "model": {LEAF}}}]}}"#), "Component can't be serialized"),
-            (format!(r#"{{"type": "minecraft:select", "property": "minecraft:charge_type", "cases": [{{"when": "arrow", "model": {LEAF}, "extra": 1}}]}}"#), "unknown field"),
-            (format!(r#"{{"type": "minecraft:range_dispatch", "property": "minecraft:count", "entries": [{{"threshold": 1, "model": {LEAF}, "extra": 1}}]}}"#), "unknown field"),
-            (r#"{"type": "minecraft:model", "model": "minecraft:item/stick", "tints": [{"type": "minecraft:dye", "default": 0, "extra": 1}]}"#.to_owned(), "unknown field"),
+            (format!(r#"{{"type": "minecraft:select", "property": "minecraft:component", "component": "minecraft:enchantment_glint_override", "cases": [{{"when": 1, "model": {LEAF}}}]}}"#), "not a valid saved form"),
+            (format!(r#"{{"type": "minecraft:select", "property": "minecraft:component", "component": "minecraft:max_stack_size", "cases": [{{"when": true, "model": {LEAF}}}]}}"#), "not a valid saved form"),
             (r#"{"type": "minecraft:model", "model": "minecraft:item/stick", "tints": [{"type": "minecraft:grass", "temperature": 2.0, "downfall": 0.5}]}"#.to_owned(), "outside [0, 1]"),
             (r#"{"type": "minecraft:special", "base": "minecraft:item/shield", "model": {"type": "minecraft:book", "open_angle": 1.0}}"#.to_owned(), "missing field"),
         ];
@@ -1046,8 +911,6 @@ mod tests {
             let error = model(json).expect_err(json);
             assert!(error.contains(message), "{json}: {error}");
         }
-        let error = parse(&format!(r#"{{"model": {LEAF}, "extra": true}}"#)).unwrap_err();
-        assert!(error.contains("unknown field"), "{error}");
     }
 
     mod exhaustive {

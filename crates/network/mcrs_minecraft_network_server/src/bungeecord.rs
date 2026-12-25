@@ -3,7 +3,9 @@ use std::net::{IpAddr, Ipv6Addr};
 
 use hmac::{Hmac, KeyInit, Mac};
 use mcrs_minecraft_profile::{Property, check_properties, read_profile_id};
-use serde::Deserialize;
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{MapAccess, Visitor};
+use serde::{Deserialize, Deserializer};
 use sha2::Sha256;
 use thiserror::Error;
 
@@ -84,17 +86,33 @@ fn read_properties(json: &str) -> Option<Vec<Property>> {
         return Some(Vec::new());
     }
     let objects: Vec<PropertyObject> = serde_json::from_str(json).ok()?;
-    let properties = objects.into_iter().map(|PropertyObject { mut property }| {
+    let properties = objects.into_iter().map(|PropertyObject(mut property)| {
         property.signature = property.signature.filter(|signature| !signature.is_empty());
         property
     });
     Some(properties.collect())
 }
 
-#[derive(Deserialize)]
-struct PropertyObject {
-    #[serde(flatten)]
-    property: Property,
+struct PropertyObject(Property);
+
+impl<'de> Deserialize<'de> for PropertyObject {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Object;
+
+        impl<'de> Visitor<'de> for Object {
+            type Value = PropertyObject;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a property object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<PropertyObject, A::Error> {
+                Property::deserialize(MapAccessDeserializer::new(map)).map(PropertyObject)
+            }
+        }
+
+        deserializer.deserialize_map(Object)
+    }
 }
 
 #[derive(Clone)]

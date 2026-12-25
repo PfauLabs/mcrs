@@ -1,7 +1,5 @@
-use std::fmt;
-
-use serde::de::value::MapAccessDeserializer;
-use serde::de::{self, MapAccess, Visitor};
+use mcrs_minecraft_data_value::{DataKind, DataValue};
+use serde::de;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,36 +32,20 @@ impl From<FullTimeMarker> for TimeMarker {
 
 impl<'de> Deserialize<'de> for TimeMarker {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct MarkerVisitor;
-
-        impl<'de> Visitor<'de> for MarkerVisitor {
-            type Value = TimeMarker;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a tick count or an object with `ticks`")
-            }
-
-            fn visit_u64<E: de::Error>(self, ticks: u64) -> Result<TimeMarker, E> {
-                let ticks = i32::try_from(ticks)
-                    .map_err(|_| E::invalid_value(de::Unexpected::Unsigned(ticks), &self))?;
-                Ok(TimeMarker {
-                    ticks: ticks as u32,
-                    show_in_commands: false,
-                })
-            }
-
-            fn visit_i64<E: de::Error>(self, ticks: i64) -> Result<TimeMarker, E> {
-                let unsigned = u64::try_from(ticks)
-                    .map_err(|_| E::invalid_type(de::Unexpected::Signed(ticks), &self))?;
-                self.visit_u64(unsigned)
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<TimeMarker, A::Error> {
-                FullTimeMarker::deserialize(MapAccessDeserializer::new(map)).map(TimeMarker::from)
-            }
+        let value = DataValue::deserialize(d)?;
+        if value.as_ref().kind() == DataKind::Map {
+            return value
+                .read::<FullTimeMarker, D::Error>()
+                .map(TimeMarker::from);
         }
-
-        d.deserialize_any(MarkerVisitor)
+        (value.as_ref().integer())
+            .and_then(|ticks| i32::try_from(ticks).ok())
+            .and_then(|ticks| u32::try_from(ticks).ok())
+            .map(|ticks| TimeMarker {
+                ticks,
+                show_in_commands: false,
+            })
+            .ok_or_else(|| de::Error::custom("expected a tick count or an object with `ticks`"))
     }
 }
 

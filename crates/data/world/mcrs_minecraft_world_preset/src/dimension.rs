@@ -5,7 +5,6 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
@@ -17,26 +16,19 @@ pub struct DimensionEntry<M: Refs = Resolved> {
     #[serde(rename = "type")]
     pub dimension_type: M::Id<DimensionType>,
     pub generator: ChunkGenerator<M>,
+    #[serde(skip)]
+    pub structures: StructureGeneration,
 }
 
 impl mcrs_minecraft_resource::RegistryValue for DimensionEntry {
     type Registry = DimensionKey;
 }
 
-impl DimensionEntry {
-    pub fn split(&self) -> (Dimension, ChunkGenerator) {
-        let dimension = Dimension {
-            dimension_type: self.dimension_type,
-        };
-        (dimension, self.generator.clone())
-    }
-
-    pub fn join((dimension, generator): (&Dimension, &ChunkGenerator)) -> Self {
-        DimensionEntry {
-            dimension_type: dimension.dimension_type,
-            generator: generator.clone(),
-        }
-    }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum StructureGeneration {
+    #[default]
+    On,
+    Off,
 }
 
 pub type Dimensions = BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionEntry>;
@@ -109,7 +101,17 @@ fn merge(
 
     let mut merged = base.clone();
     for (_, name, entry) in registry.iter() {
-        merged.insert(ResourceKeyBuf::from_location(name.clone()), entry.clone());
+        let key = ResourceKeyBuf::from_location(name.clone());
+        let structures = merged
+            .get(&key)
+            .map_or(entry.structures, |stated| stated.structures);
+        merged.insert(
+            key,
+            DimensionEntry {
+                structures,
+                ..entry.clone()
+            },
+        );
     }
 
     let mut baked = Vec::with_capacity(merged.len());

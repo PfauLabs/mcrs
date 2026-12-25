@@ -1,5 +1,6 @@
 use std::num::NonZeroU8;
 
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -14,7 +15,6 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{
     RegistryLookup, SWORD_TABLE, item_kind, sword, test_registries,
@@ -52,9 +52,9 @@ fn stack(name: &str, count: u8) -> ItemStack {
 }
 
 pub(crate) fn bake(json: &str) -> BakedItemPredicate {
-    let saved: NbtTag =
+    let saved: DataValue =
         serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    BakedItemPredicate::read(&saved, &RegistryLookup, registries())
+    BakedItemPredicate::read(saved.as_ref(), &RegistryLookup, registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
 }
 

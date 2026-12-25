@@ -63,7 +63,10 @@ impl InboundSender {
             self.queued = self.queued.saturating_sub(credit);
             self.blocked.send_replace(true);
         }
-        self.packets.send(packet).await?;
+        let Ok(permit) = self.packets.reserve().await else {
+            return Err(SendError(packet));
+        };
+        permit.send(packet);
         if waits {
             self.blocked.send_replace(false);
         }

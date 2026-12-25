@@ -30,7 +30,3 @@ pub fn read_wire<T>(
     *r = rest_after(r, cursor.position())?;
     Ok(value)
 }
-
-pub fn decode_wire<T: serde::de::DeserializeOwned>(r: &mut &[u8]) -> Result<T> {
-    read_wire(r, |d| T::deserialize(&mut *d).map_err(Error::other))
-}

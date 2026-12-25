@@ -1,3 +1,5 @@
+use mcrs_minecraft_data_value::DataValue;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -52,6 +54,7 @@ pub struct PoolFile {
     pub entries: Vec<EntryFile>,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 pub struct EntryFile {
     pub condition: Option<ConditionFile>,
@@ -72,6 +75,7 @@ fn one() -> i32 {
     1
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub enum EntryKind {
@@ -112,6 +116,7 @@ pub enum EntryKind {
     },
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SlotSourceFile {
@@ -127,6 +132,7 @@ pub enum SlotSourceFile {
 #[serde(transparent)]
 pub struct ModifierFile(pub SetFile<ElementFile<ModifierObject>>);
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 pub struct ModifierObject {
     pub condition: Option<ConditionFile>,
@@ -134,6 +140,7 @@ pub struct ModifierObject {
     pub kind: ModifierKind,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub enum ModifierKind {
@@ -238,7 +245,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:filtered", alias = "filtered")]
     Filtered {
-        item_filter: NbtTag,
+        item_filter: DataValue,
         on_pass: Option<Box<ModifierFile>>,
         on_fail: Option<Box<ModifierFile>>,
     },

@@ -41,6 +41,7 @@ mod command {
     mod effect_command;
     mod environment_attribute_command;
     mod hostile_commands;
+    mod plugin_commands;
     mod teleport_commands;
     mod time_commands;
 }
@@ -82,9 +83,11 @@ mod player {
     mod inventory;
     mod own_attributes;
     mod player_attack;
+    mod player_list;
     mod player_pose;
     mod respawn;
     mod swing;
+    mod tab_list;
 }
 mod runtime {
     mod game_pause;

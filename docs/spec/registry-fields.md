@@ -164,7 +164,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment (
 ### REG-FLD-007: Numbers in an int place
 
 - **Inputs:** a JSON value in a data pack file, at a place where the field takes an integer type. The bare number form of a context int provider is such a place (REG-FLD-722). The field `value` of the object form `constant` of a context int provider is also such a place (REG-FLD-724). The rule applies to each int place of the registry decode.
-- **Scope:** this rule covers JSON only. An integer that arrives as an NBT tag or as SNBT, for example in a command argument or in a saved file, has a typed tag. The rules of that form decide. Section 10 lists this as unresolved.
+- **Scope:** this rule covers JSON only. An integer that arrives as an NBT tag or as SNBT, for example in a command argument or in a saved file, has a typed tag. REG-FLD-012 applies to that form.
 - **Value of the number:** the decode computes the value of the JSON number from its text:
   - A number written as an integer literal, with no fraction part and no exponent, has its exact value. Thus `9007199254740993` has the value 9007199254740993.
   - A number written with a fraction part or an exponent has the value of the nearest 64-bit float. Thus `1.00000000000000001` has the value 1, and `1e400` has the value +infinity.
@@ -265,6 +265,29 @@ Reason: a decode and an evaluation must not exhaust the stack of the thread. The
 | item component map `{"custom_data": {"a": null}}` | fault of the load |
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode each JSON value of the table with the decoders of the game. The decode runs through `tools/vanilla-oracle`.
+
+### REG-FLD-012: Numbers and booleans from an NBT tag
+
+- **Inputs:** an NBT tag at a place where a registry value takes a number, a boolean or a list of numbers. The tag comes from a saved file, from a packet or from SNBT.
+- **Behavior:**
+  - A number place accepts each numeric tag: Byte, Short, Int, Long, Float and Double.
+  - An int place takes the integer part of a Float or a Double, toward zero. It limits the result to the range of an int. A NaN gives 0. A Long gives its low 32 bits.
+  - A float place takes the f32 nearest to the number.
+  - A boolean place accepts each numeric tag. A zero is `false`, and each other number is `true`.
+  - A list place accepts a List tag and each numeric array tag.
+  - A String tag is not a number and is not a boolean.
+  - When a place accepts a boolean or a string, a numeric tag is a boolean there.
+  - When the rule of a field states a narrower range, that range applies after the decode.
+- **Examples:**
+
+| Place | Tag | Result |
+|-------|-----|--------|
+| int field | Double `2.7`, Double `-1.5` | 2, −1 |
+| int field | Long `4294967297` | 1 |
+| `normalize` of noise parameters (REG-FLD-316) | Byte `1`, Byte `0` | `true`, `false` |
+| `normalize` of noise parameters (REG-FLD-316) | String `true` | the decode fails |
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode each tag of the table with the decoders of the game. The decode runs through `tools/vanilla-oracle`. It has no run.
 
 ### REG-FLD-009: Experiments
 
@@ -8040,7 +8063,6 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - REG-FLD-705, REG-FLD-711, REG-FLD-715, REG-FLD-747, REG-FLD-751, REG-FLD-765: the classification of the `enchantment` and `clock` fields as `key only`, checked, is not confirmed.
 - REG-FLD-784, REG-FLD-785, REG-FLD-786: the default omissions inside the filterable title form and the book page forms belong to the item component rules.
 - REG-FLD-709: the fields of the block predicate are written in the `match_block` object. The block predicate rule must list them as fields of the parent object.
-- REG-FLD-007: the decode of a registry value from an NBT tag or from SNBT, for example in a command argument or in a saved file. No rule states which tag types an int place accepts, for example a byte tag, a long tag or a double tag with an integer value. `snbt.md` states the tag type of each SNBT form (SNBT-VAL-001), but not the conversion of a tag to a registry value.
 - REG-FLD-561: the text form of a number in an element of `with` of a translatable text component. The encoder writes the decoded value again. Observed: `1e2` gives `100`, `1.0` gives `1`, `-0.0` gives `0`, `3` gives `3`, `0.1` gives `0.1`, `1.5e-7` gives `1.5E-7`, and `100000000000000000000` gives `1.0E20`. The general rule is not stated.
 
 ## 11. Intentional deviations

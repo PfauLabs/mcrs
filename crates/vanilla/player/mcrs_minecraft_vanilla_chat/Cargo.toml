@@ -25,7 +25,6 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_session.workspace = true
-mcrs_command_graph.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_command_context.workspace = true
@@ -36,3 +35,7 @@ mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_profile_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_nbt_serde.workspace = true
+serde.workspace = true

@@ -1,11 +1,10 @@
+use mcrs_minecraft_block::StateMask;
 use std::sync::Arc;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::{Axis, Direction, Mirror, Rotation};
 use mcrs_minecraft_resource_id::Id;
-
-use super::StateMask;
 
 #[derive(Clone, Copy, Debug)]
 pub struct StateCount(pub usize);

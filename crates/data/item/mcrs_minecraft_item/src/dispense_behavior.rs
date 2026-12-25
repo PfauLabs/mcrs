@@ -1,4 +1,5 @@
 use mcrs_minecraft_block_key::registry_keys::BlockTransformer;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::RegistryValue;
 use mcrs_minecraft_sound::Sound;
@@ -26,6 +27,7 @@ pub struct DispenseSound<M: Refs = Resolved> {
 }
 
 #[registry_value]
+#[data_value]
 #[derive(mcrs_minecraft_registries::FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum DispenseAction<M: Refs = Resolved> {

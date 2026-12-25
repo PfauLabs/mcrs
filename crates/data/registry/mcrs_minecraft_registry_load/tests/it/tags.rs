@@ -49,7 +49,7 @@ fn a_registry_past_the_tag_range_fails_to_load() {
 #[test]
 fn tag_members_resolve_in_order_without_duplicates() {
     type Files<'a> = &'a [(&'a str, &'a str)];
-    let cases: [(Files<'_>, &str, Option<&[&str]>); 9] = [
+    let cases: [(Files<'_>, &str, Option<&[&str]>); 10] = [
         (
             &[
                 ("x", r##"{"values":["c","#t:y","a"]}"##),
@@ -108,6 +108,11 @@ fn tag_members_resolve_in_order_without_duplicates() {
             Some(&["minecraft:stone"]),
         ),
         (&[("e", r#"{"values":[]}"#)], "t:e", Some(&[])),
+        (
+            &[("x", r#"{"values":["stone"],"values":["dirt"]}"#)],
+            "t:x",
+            Some(&["minecraft:dirt"]),
+        ),
     ];
     for (files, name, expected) in cases {
         let (registries, _) = block_tags(files).load(declarations()).unwrap();
@@ -169,11 +174,6 @@ fn files_merge_in_stack_order_from_the_last_valid_replace() {
 fn a_schema_invalid_tag_file_still_makes_the_tag_exist_and_malformed_json_does_not() {
     let files = [
         ("schema", r#"{"values":[3]}"#, true),
-        (
-            "duplicate",
-            r#"{"values":["stone"],"values":["dirt"]}"#,
-            true,
-        ),
         ("empty", "", true),
         ("blank", " \n\t ", true),
         ("malformed", "{", false),

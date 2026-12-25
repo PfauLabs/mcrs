@@ -299,6 +299,14 @@ impl FrameChunks {
         drop(self.encoder.take());
     }
 
+    pub(crate) fn reserve(&mut self, bytes: usize) {
+        self.encoder.reserve(bytes);
+    }
+
+    pub(crate) fn is_encrypted(&self) -> bool {
+        self.cipher.is_some()
+    }
+
     pub(crate) fn shrink_to(&mut self, chunks: usize) {
         self.chunks.shrink_to(chunks);
     }
@@ -342,7 +350,7 @@ impl FrameChunks {
     }
 
     pub(crate) fn push_shared(&mut self, frame: Bytes) {
-        if self.cipher.is_some() {
+        if self.is_encrypted() {
             self.append(&frame);
         } else {
             self.close_framed();

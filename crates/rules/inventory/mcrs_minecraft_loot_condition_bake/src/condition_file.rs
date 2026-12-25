@@ -3,6 +3,7 @@ use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
+use mcrs_minecraft_data_value::{DataValue, data_value};
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
 use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, PlainValue, default_value, info,
@@ -10,9 +11,7 @@ use mcrs_minecraft_environment_attribute::{
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_location_predicate::LocationPredicate;
 use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::NbtPath;
-use mcrs_minecraft_nbt_serde::{nbt_flag, optional_flag};
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -32,17 +31,26 @@ impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
 
 mcrs_minecraft_registries::resolve_as_is!(ConditionFile);
 
+#[data_value(text = Key)]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:inverted", alias = "inverted")]
-    Inverted { term: ConditionFile },
+    Inverted {
+        term: ConditionFile,
+    },
     #[serde(rename = "minecraft:any_of", alias = "any_of")]
-    AnyOf { terms: SetFile<ConditionFile> },
+    AnyOf {
+        terms: SetFile<ConditionFile>,
+    },
     #[serde(rename = "minecraft:all_of", alias = "all_of")]
-    AllOf { terms: SetFile<ConditionFile> },
+    AllOf {
+        terms: SetFile<ConditionFile>,
+    },
     #[serde(rename = "minecraft:random_chance", alias = "random_chance")]
-    RandomChance { chance: FloatProviderFile },
+    RandomChance {
+        chance: FloatProviderFile,
+    },
     #[serde(
         rename = "minecraft:random_chance_with_enchanted_bonus",
         alias = "random_chance_with_enchanted_bonus"
@@ -69,9 +77,11 @@ pub(crate) enum ConditionShape {
         scores: KeyedFile<String, RangeFile<IntProviderFile>>,
     },
     #[serde(rename = "minecraft:match_block", alias = "match_block")]
-    MatchBlock(NbtTag),
+    MatchBlock(DataValue),
     #[serde(rename = "minecraft:match_tool", alias = "match_tool")]
-    MatchTool { predicate: Option<NbtTag> },
+    MatchTool {
+        predicate: Option<DataValue>,
+    },
     #[serde(rename = "minecraft:table_bonus", alias = "table_bonus")]
     TableBonus {
         enchantment: ResourceLocationBuf,
@@ -96,9 +106,7 @@ pub(crate) enum ConditionShape {
     },
     #[serde(rename = "minecraft:weather_check", alias = "weather_check")]
     WeatherCheck {
-        #[serde(default, deserialize_with = "optional_flag")]
         raining: Option<bool>,
-        #[serde(default, deserialize_with = "optional_flag")]
         thundering: Option<bool>,
     },
     #[serde(rename = "minecraft:time_check", alias = "time_check")]
@@ -122,7 +130,6 @@ pub(crate) enum ConditionShape {
         alias = "enchantment_active_check"
     )]
     EnchantmentActiveCheck {
-        #[serde(deserialize_with = "nbt_flag")]
         active: bool,
     },
     #[serde(
@@ -130,7 +137,6 @@ pub(crate) enum ConditionShape {
         alias = "environment_attribute_check"
     )]
     EnvironmentAttributeCheck(AttributeCheck),
-    #[serde(untagged)]
     Key(ResourceLocationBuf),
 }
 
@@ -146,6 +152,7 @@ mcrs_minecraft_registries::resolve_as_is!(IntProviderFile);
 
 type Int = IntProviderFile;
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub(crate) enum TypedInt {
@@ -231,6 +238,7 @@ mcrs_minecraft_registries::resolve_as_is!(FloatProviderFile);
 
 type Float = FloatProviderFile;
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub(crate) enum TypedFloat {
@@ -373,29 +381,33 @@ pub(crate) enum RangeFile<P> {
     Bounds { min: Option<P>, max: Option<P> },
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(
     untagged,
     expecting = "a provider, or an object with optional `min` and `max`"
 )]
 enum RangeShape<P> {
-    Bounds {
-        min: Option<P>,
-        max: Option<P>,
-        #[serde(rename = "type", default, deserialize_with = "provider_type")]
-        provider_type: (),
-    },
+    Bounds(BoundsShape<P>),
     Point(P),
+}
+
+#[derive(Deserialize)]
+struct BoundsShape<P> {
+    min: Option<P>,
+    max: Option<P>,
+    #[serde(rename = "type", default, deserialize_with = "provider_type")]
+    provider_type: (),
 }
 
 impl<P> From<RangeShape<P>> for RangeFile<P> {
     fn from(shape: RangeShape<P>) -> Self {
         match shape {
-            RangeShape::Bounds {
+            RangeShape::Bounds(BoundsShape {
                 min,
                 max,
                 provider_type: (),
-            } => RangeFile::Bounds { min, max },
+            }) => RangeFile::Bounds { min, max },
             RangeShape::Point(point) => RangeFile::Point(point),
         }
     }
@@ -432,6 +444,7 @@ impl<'de, P: Deserialize<'de>> Deserialize<'de> for DistributionFile<P> {
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub(crate) enum ScoreTargetFile {
@@ -439,6 +452,7 @@ pub(crate) enum ScoreTargetFile {
     Typed(TypedScoreTarget),
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub(crate) enum TypedScoreTarget {
@@ -448,6 +462,7 @@ pub(crate) enum TypedScoreTarget {
     Context { target: EntityTarget },
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SetFile<T> {
