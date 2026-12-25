@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
+use bevy_ecs::schedule::common_conditions::run_once;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -50,7 +51,13 @@ impl Plugin for ConsolePlugin {
             pending: VecDeque::new(),
             log,
         });
-        app.add_systems(Update, send_console_lines.run_if(console_has_lines));
+        app.add_systems(
+            Update,
+            (
+                log_open_console.run_if(overworld_runs.and_then(run_once)),
+                send_console_lines.run_if(console_has_lines),
+            ),
+        );
     }
 }
 
@@ -66,6 +73,21 @@ fn console_has_lines(console: Res<Console>) -> bool {
     !console.pending.is_empty() || !console.receive.is_empty()
 }
 
+fn overworld(running: &RunningDimensions) -> Option<Entity> {
+    running
+        .iter()
+        .find(|dimension| dimension.key == OVERWORLD)
+        .map(|dimension| dimension.label)
+}
+
+fn overworld_runs(running: Option<Res<RunningDimensions>>) -> bool {
+    running.is_some_and(|running| overworld(&running).is_some())
+}
+
+fn log_open_console() {
+    tracing::info!("the console takes commands");
+}
+
 fn send_console_lines(
     mut console: ResMut<Console>,
     running: Option<Res<RunningDimensions>>,
@@ -76,11 +98,7 @@ fn send_console_lines(
     if console.pending.is_empty() {
         return;
     }
-    let Some(overworld) = running
-        .as_deref()
-        .and_then(|running| running.iter().find(|dimension| dimension.key == OVERWORLD))
-        .map(|dimension| dimension.label)
-    else {
+    let Some(overworld) = running.as_deref().and_then(overworld) else {
         return;
     };
     let count = console.pending.len().min(MAX_LINES_PER_TICK);

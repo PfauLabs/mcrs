@@ -131,6 +131,8 @@ plugin only for `--control`.
 - On Windows `build` cannot replace the binary of a running server or client. Stop it first.
 - A regex `wait` matches only the lines that the log gets after the call. `server_ready` and
   `client_joined` match any line of the log. Use `logs` with `grep` for an older line.
+- `server_ready` of the mcrs server means that the console takes commands. A server that was built
+  before it logged this line never gets ready.
 - `server_ready` and `client_joined` are log lines. A change of those lines breaks them.
 - `build` builds the release profile only.
 - On a locked screen the windowed client draws nothing: `world_ready` stays false and a

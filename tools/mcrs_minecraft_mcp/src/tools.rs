@@ -378,7 +378,7 @@ fn started_text(handle: &Handle) -> Output {
 
 fn condition(kind: Kind, until: &str) -> Option<&'static str> {
     match (kind, until) {
-        (Kind::Server, "server_ready") => Some("entering Playing state"),
+        (Kind::Server, "server_ready") => Some("the console takes commands"),
         (Kind::Vanilla, "server_ready") => Some(r"Done \(.*\)! For help"),
         (Kind::Client, "client_joined") => Some("mcrs_minecraft_network::join: configured by"),
         _ => None,

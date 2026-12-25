@@ -46,7 +46,7 @@ BEVY_ASSET_ROOT=<worktree> MCRS_PORT=25599 MCRS_ONLINE_MODE=off <worktree>/targe
   `MCRS_PROFILE_ID` are set, and an online server refuses it.
 - Run it as a background command. Pick a free port; another session can hold 25565.
 - An argument is a world folder: `mcrs "<world>"`. Without one, the server generates a world.
-- It is ready at the log line `entering Playing state`. The line
+- It is ready at the log line `the console takes commands`. The line
   `WebTransport listening on ... (certificate hash <hex>)` gives the hash for the browser.
 
 ## 4. Native client
