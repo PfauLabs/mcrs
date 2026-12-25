@@ -1,4 +1,5 @@
-use flume::{Receiver, RecvError, Selector, Sender};
+use bevy_tasks::futures_lite::future;
+use flume::{Receiver, Sender};
 
 use crate::task_end::{TaskEnd, TaskId, TaskOutcome};
 use crate::waited::Waited;
@@ -28,23 +29,28 @@ impl<T> Tasks<T> {
         TaskEnd::new(id, self.sender.clone())
     }
 
-    pub(crate) fn select<I>(&mut self, inputs: &Receiver<I>) -> Waited<I, TaskOutcome<T>> {
-        enum Event<I, T> {
-            Input(Result<I, RecvError>),
-            Outcome(Result<TaskOutcome<T>, RecvError>),
-        }
-        let event = Selector::new()
-            .recv(inputs, Event::Input)
-            .recv(&self.receiver, Event::Outcome)
-            .wait();
-        match event {
-            Event::Input(Ok(input)) => Waited::Input(input),
-            Event::Outcome(Ok(outcome)) => {
-                self.taken();
-                Waited::Outcome(outcome)
+    pub(crate) async fn select<I>(&mut self, inputs: &Receiver<I>) -> Waited<I, TaskOutcome<T>> {
+        let input = async {
+            match inputs.recv_async().await {
+                Ok(input) => Waited::Input(input),
+                Err(_) => Waited::Closed,
             }
-            Event::Input(Err(_)) | Event::Outcome(Err(_)) => Waited::Closed,
+        };
+        let outcome = async {
+            match self.receiver.recv_async().await {
+                Ok(outcome) => Waited::Outcome(outcome),
+                Err(_) => Waited::Closed,
+            }
+        };
+        let waited = future::or(input, outcome).await;
+        if matches!(waited, Waited::Outcome(_)) {
+            self.taken();
         }
+        waited
+    }
+
+    pub(crate) fn has_outcome(&self) -> bool {
+        !self.receiver.is_empty()
     }
 
     pub(crate) fn try_take(&mut self) -> Option<TaskOutcome<T>> {

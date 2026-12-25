@@ -13,7 +13,7 @@ use bevy_platform::cell::SyncCell;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
 use mcrs_engine_cell::{CellId, Cells, Tick};
-use mcrs_engine_link::Placement;
+use mcrs_engine_link::StageHost;
 use mcrs_engine_store::{
     Backing, ChunkVersion, SharedStore, StoreInput, StoreOutput, VersionedChunk,
 };
@@ -122,12 +122,11 @@ impl ClosingStore {
 }
 
 impl PendingDisk {
-    fn into_store(self) -> SharedStore<RegionDisk, CellId> {
-        let mut store = SharedStore::new(self.disk, Placement::Thread);
+    fn into_store(mut self) -> SharedStore<RegionDisk, CellId> {
         for HeldInput { from, input } in self.held {
-            store.send(from, input);
+            self.store.send(from, input);
         }
-        store
+        self.store
     }
 }
 
@@ -155,7 +154,7 @@ struct Dim {
 }
 
 struct PendingDisk {
-    disk: Backing<RegionDisk>,
+    store: SharedStore<RegionDisk, CellId>,
     held: Vec<HeldInput>,
 }
 
@@ -189,10 +188,10 @@ impl Default for DimCells {
 }
 
 impl Dim {
-    fn new() -> Self {
+    fn new(store: StageHost<'_>) -> Self {
         Self {
             cells: Vec::new(),
-            store: SharedStore::new(Backing::None, Placement::Thread),
+            store: SharedStore::new(Backing::None, store),
             pending: None,
         }
     }
@@ -229,12 +228,18 @@ pub(crate) struct DimTicked {
 }
 
 impl DimCells {
-    pub(crate) fn add(&mut self, label: Entity, sub_app: SubApp, placement: Placement) -> CellId {
+    pub(crate) fn add<'a>(
+        &mut self,
+        label: Entity,
+        sub_app: SubApp,
+        world: impl Into<StageHost<'a>>,
+        store: impl Into<StageHost<'a>>,
+    ) -> CellId {
         let cell = self
             .worlds
             .get()
             .cells
-            .add(dim_tick::dim_world(sub_app), placement);
+            .add(dim_tick::dim_world(sub_app), world);
         self.cells.insert(
             cell,
             Cell {
@@ -245,16 +250,21 @@ impl DimCells {
         );
         self.dims
             .entry(label)
-            .or_insert_with(Dim::new)
+            .or_insert_with(|| Dim::new(store.into()))
             .cells
             .push(cell);
         cell
     }
 
-    pub(crate) fn set_disk(&mut self, label: Entity, disk: Backing<RegionDisk>) {
+    pub(crate) fn set_disk<'a>(
+        &mut self,
+        label: Entity,
+        disk: Backing<RegionDisk>,
+        store: impl Into<StageHost<'a>>,
+    ) {
         if let Some(dim) = self.dims.get_mut(&label) {
             dim.pending = Some(PendingDisk {
-                disk,
+                store: SharedStore::new(disk, store),
                 held: Vec::new(),
             });
         }
@@ -939,6 +949,7 @@ struct CellInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_engine_link::Placement;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
     use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
@@ -954,10 +965,10 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        cells.add(closed, SubApp::new(), Placement::Inline);
-        cells.add(opened, SubApp::new(), Placement::Inline);
+        cells.add(closed, SubApp::new(), Placement::Inline, Placement::Thread);
+        cells.add(opened, SubApp::new(), Placement::Inline, Placement::Thread);
 
-        cells.set_disk(opened, Backing::None);
+        cells.set_disk(opened, Backing::None, Placement::Thread);
         assert!(cells.remove(closed), "the closed dimension had an entry");
         cells.settle_closing();
         assert!(
@@ -972,7 +983,7 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        cells.add(opened, SubApp::new(), Placement::Inline);
+        cells.add(opened, SubApp::new(), Placement::Inline, Placement::Thread);
         let mut store = SharedStore::new(Backing::None, Placement::Inline);
         store.request_flush();
         cells.closing.push(ClosingStore {
@@ -981,7 +992,7 @@ mod tests {
             pending: None,
         });
 
-        cells.set_disk(opened, Backing::None);
+        cells.set_disk(opened, Backing::None, Placement::Thread);
         assert_eq!(cells.closing.len(), 1, "set_disk waited for the flush");
         assert!(
             cells.dims[&opened].pending.is_some(),
@@ -1001,8 +1012,8 @@ mod tests {
         let mut labels = World::new();
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(closed, SubApp::new(), Placement::Inline);
-        cells.set_disk(closed, Backing::None);
+        let cell = cells.add(closed, SubApp::new(), Placement::Inline, Placement::Thread);
+        cells.set_disk(closed, Backing::None, Placement::Thread);
         let key = ColumnPos::new(1, 0);
         let Some(dim) = cells.dims.get_mut(&closed) else {
             panic!("the closed dimension has no entry");
@@ -1049,7 +1060,7 @@ mod tests {
             let label = Entity::PLACEHOLDER;
             let mut cells = DimCells::default();
             let (sub_app, _) = crate::dim_tick::tests::column_sub_app();
-            let cell = cells.add(label, sub_app, Placement::Inline);
+            let cell = cells.add(label, sub_app, Placement::Inline, Placement::Thread);
             let globals = Globals::read(&host);
             let tick = |cells: &mut DimCells| {
                 cells.tick(false, |_, save| globals.input(None, None, None, save, None));
@@ -1112,8 +1123,8 @@ mod tests {
         let mut labels = World::new();
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(closed, SubApp::new(), Placement::Inline);
-        cells.set_disk(closed, Backing::None);
+        let cell = cells.add(closed, SubApp::new(), Placement::Inline, Placement::Thread);
+        cells.set_disk(closed, Backing::None, Placement::Thread);
         let key = ColumnPos::new(1, 0);
         let Some(dim) = cells.dims.get_mut(&closed) else {
             panic!("the closed dimension has no entry");
@@ -1155,7 +1166,7 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(opened, SubApp::new(), Placement::Inline);
+        let cell = cells.add(opened, SubApp::new(), Placement::Inline, Placement::Thread);
         let mut store = SharedStore::new(Backing::None, Placement::Inline);
         store.request_flush();
         cells.closing.push(ClosingStore {
@@ -1163,7 +1174,7 @@ mod tests {
             store,
             pending: None,
         });
-        cells.set_disk(opened, Backing::None);
+        cells.set_disk(opened, Backing::None, Placement::Thread);
 
         let asked = [
             (cell, ColumnPos::new(1, 0)),
@@ -1217,14 +1228,14 @@ mod tests {
             let label = labels.spawn_empty().id();
             let mut cells = DimCells::default();
             let mut askers: Vec<CellId> = (0..2)
-                .map(|_| cells.add(label, SubApp::new(), Placement::Inline))
+                .map(|_| cells.add(label, SubApp::new(), Placement::Inline, Placement::Thread))
                 .collect();
             askers.truncate(asked);
             let Some(dim) = cells.dims.get_mut(&label) else {
                 panic!("{name}: the dimension has no entry");
             };
             dim.pending = Some(PendingDisk {
-                disk: Backing::None,
+                store: SharedStore::new(Backing::None, Placement::Thread),
                 held: Vec::new(),
             });
             let key = ColumnPos::new(3, 4);
@@ -1268,7 +1279,7 @@ mod tests {
     fn a_want_held_with_a_get_goes_to_the_generator_only_when_the_store_misses_the_column() {
         let label = Entity::PLACEHOLDER;
         let mut cells = DimCells::default();
-        let cell = cells.add(label, SubApp::new(), Placement::Inline);
+        let cell = cells.add(label, SubApp::new(), Placement::Inline, Placement::Thread);
         let missing = ColumnPos::new(0, 0);
         let stored = ColumnPos::new(1, 0);
         let unheld = ColumnPos::new(2, 0);

@@ -4,11 +4,15 @@ use bevy_app::{App, Plugin, Startup, SubApp};
 use bevy_ecs::prelude::{Commands, Res};
 use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_columns::ColumnProduction;
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, StageHosts};
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_light_engine::level::LightBounds;
+use mcrs_minecraft_light_engine::world::LightWorld;
 
+use crate::cold_light::ColdLightLink;
 use crate::dim_light_plugin::DimLightPlugin;
+use crate::light_link::LightLink;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LightingPlugin;
@@ -30,12 +34,20 @@ fn build_dimension_light(host: &World, build: &DimensionBuild<'_>, sub_app: &mut
     let Some(registry) = host.get_resource::<BlockLightRegistry>() else {
         return;
     };
-    sub_app.add_plugins(DimLightPlugin {
-        registry: Arc::clone(&registry.0),
-        bounds: LightBounds::from_dimension(
-            build.type_config.min_y,
-            build.type_config.section_count,
-        ),
-        sky: build.has_sky_light,
-    });
+    let bounds =
+        LightBounds::from_dimension(build.type_config.min_y, build.type_config.section_count);
+    let light_world = || {
+        let world = LightWorld::new(Arc::clone(&registry.0), bounds);
+        if build.has_sky_light {
+            world
+        } else {
+            world.without_sky()
+        }
+    };
+    let light_host = StageHosts::of(host).lights;
+    sub_app.insert_resource(LightLink::open(light_world(), light_host));
+    if sub_app.world().contains_resource::<ColumnProduction>() {
+        sub_app.insert_resource(ColdLightLink::open(light_world(), light_host));
+    }
+    sub_app.add_plugins(DimLightPlugin);
 }

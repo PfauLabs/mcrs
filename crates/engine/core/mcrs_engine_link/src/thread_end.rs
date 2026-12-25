@@ -1,3 +1,6 @@
+use std::thread;
+
+use bevy_tasks::futures_lite::future;
 use flume::{Receiver, SendError, Sender, TryRecvError};
 
 use crate::inline_end::InlineEnd;
@@ -32,11 +35,11 @@ impl<S: Stage> ThreadEnd<S> {
         }
     }
 
-    pub(crate) fn run(mut self) {
+    pub(crate) async fn run(mut self) {
         loop {
-            if !self.stage.has_work()
-                && let Some(input) = self.end.wait_for(&mut self.stage, &self.inputs)
-            {
+            if self.is_ready() {
+                future::yield_now().await;
+            } else if let Some(input) = self.end.wait_for(&mut self.stage, &self.inputs).await {
                 self.receive(input);
             }
             loop {
@@ -46,10 +49,14 @@ impl<S: Stage> ThreadEnd<S> {
                     Err(TryRecvError::Disconnected) => return,
                 }
             }
-            if self.step().is_err() {
+            if self.step().await.is_err() {
                 return;
             }
         }
+    }
+
+    fn is_ready(&self) -> bool {
+        self.stage.has_work() || !self.inputs.is_empty() || self.end.has_outcome()
     }
 
     fn receive(&mut self, input: S::Input) {
@@ -57,19 +64,29 @@ impl<S: Stage> ThreadEnd<S> {
         self.stage.receive(input);
     }
 
-    fn step(&mut self) -> Result<(), SendError<Reply<S::Output>>> {
+    async fn step(&mut self) -> Result<(), SendError<Reply<S::Output>>> {
         let mut emitted = false;
         for output in self.end.step(&mut self.stage) {
             emitted = true;
-            self.replies.send(Reply::Output(output))?;
+            self.replies.send_async(Reply::Output(output)).await?;
         }
         if emitted && let Some(wake) = &self.wake {
             let _ = wake.try_send(());
         }
         if self.seen != self.reported && self.stage.is_idle() {
-            self.replies.send(Reply::Answered { seen: self.seen })?;
+            self.replies
+                .send_async(Reply::Answered { seen: self.seen })
+                .await?;
             self.reported = self.seen;
         }
         Ok(())
+    }
+}
+
+impl<S: Stage> Drop for ThreadEnd<S> {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            tracing::error!(stage = S::NAME, "a panic stopped the stage");
+        }
     }
 }

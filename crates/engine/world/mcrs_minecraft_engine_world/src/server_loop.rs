@@ -4,10 +4,10 @@ use bevy_asset::AssetPlugin;
 use bevy_ecs::schedule::{Schedules, SingleThreadedExecutor};
 use bevy_ecs::world::World;
 use bevy_time::{Fixed, Time, TimePlugin, TimeUpdateStrategy};
-use mcrs_engine_link::Placement;
 use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::{Duration, Instant};
 
+use crate::stage_hosts::StagePools;
 use crate::world_placement::WorldPlacement;
 use mcrs_minecraft_engine_tick::{LoopStats, TickPace};
 
@@ -15,18 +15,23 @@ pub struct VoxelServerPlugin {
     pub tick_rate: NonZeroU32,
     pub owns_task_pools: bool,
     pub asset_path: Option<String>,
-    pub worlds: Placement,
+    pub worlds: WorldPlacement,
     pub compute_threads: Option<NonZeroUsize>,
     pub background_threads: Option<NonZeroUsize>,
+    pub stage_threads: Option<NonZeroUsize>,
+    pub store_threads: Option<NonZeroUsize>,
 }
 
 impl Plugin for VoxelServerPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(WorldPlacement(self.worlds));
+        app.insert_resource(self.worlds);
+        if self.worlds == WorldPlacement::Pool {
+            app.insert_resource(StagePools::new(self.stage_threads, self.store_threads));
+        }
         let compute_threads = match (self.compute_threads, self.worlds) {
             _ if !self.owns_task_pools => None,
             (Some(threads), _) => Some(threads.get()),
-            (None, Placement::Inline) => Some(1),
+            (None, WorldPlacement::Inline) => Some(1),
             (None, _) => std::thread::available_parallelism()
                 .ok()
                 .map(NonZeroUsize::get),
@@ -78,8 +83,7 @@ impl Plugin for VoxelServerPlugin {
     }
 
     fn cleanup(&self, app: &mut App) {
-        if app.world().get_resource::<WorldPlacement>() == Some(&WorldPlacement(Placement::Inline))
-        {
+        if app.world().get_resource::<WorldPlacement>() == Some(&WorldPlacement::Inline) {
             run_schedules_on_one_thread(app.world_mut());
         }
     }

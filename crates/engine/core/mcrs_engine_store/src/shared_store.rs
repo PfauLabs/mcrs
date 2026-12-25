@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
 use std::mem;
 
-use mcrs_engine_link::{Link, Placement};
+use mcrs_engine_link::{Link, StageHost};
 use rustc_hash::FxHashMap;
 
 use crate::backing::Backing;
@@ -24,9 +24,9 @@ struct Askers<R> {
 }
 
 impl<D: DiskStore, R: Copy> SharedStore<D, R> {
-    pub fn new(backing: Backing<D>, placement: Placement) -> Self {
+    pub fn new<'a>(backing: Backing<D>, host: impl Into<StageHost<'a>>) -> Self {
         Self {
-            link: Link::new(StoreStage::new(backing), placement),
+            link: Link::new(StoreStage::new(backing), host),
             askers: FxHashMap::default(),
             ready: VecDeque::new(),
             flushes_owed: 0,
@@ -97,6 +97,7 @@ mod tests {
     use crate::disk_store::{BatchRecord, DecodeEnd, DiskRead, EncodeEnd, Encoding, Reading};
     use crate::store_messages::StoreOutput;
     use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
+    use mcrs_engine_link::Placement;
     use std::convert::Infallible;
 
     struct Broken;

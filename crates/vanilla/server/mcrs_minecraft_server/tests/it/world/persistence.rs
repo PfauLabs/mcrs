@@ -11,7 +11,6 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_ecs::world::WorldId;
 use bevy_math::DVec3;
-use mcrs_engine_link::Placement;
 use mcrs_engine_store::{BatchRecord, DiskStore};
 use mcrs_minecraft_anvil::StructureStart;
 use mcrs_minecraft_block::definition::Blocks;
@@ -34,6 +33,7 @@ use mcrs_minecraft_engine_shared::{
     PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
 };
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_region_disk::{RegionDisk, region_dir};
@@ -115,7 +115,7 @@ pub(crate) fn landed(app: &mut App, label: Entity, pos: BlockPos) {
 
 pub(crate) fn started(folder: WorldFolder) -> (App, Entity) {
     let mut app = WorldServer {
-        worlds: Placement::Thread,
+        worlds: WorldPlacement::Pool,
         world: Some(folder),
         ..WorldServer::default()
     }

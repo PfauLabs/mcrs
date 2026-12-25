@@ -6,8 +6,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
-use bevy_ecs::world::World;
-use mcrs_engine_link::Placement;
+use bevy_ecs::world::{Mut, World};
 use mcrs_engine_store::Backing;
 use tracing::{error, warn};
 
@@ -47,7 +46,7 @@ use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::{
     DimensionBuild, DimensionBuilders, DimensionBundle, DimensionHostBuilder, DimensionPlugin,
-    WorldPlacement, run_schedules_on_one_thread,
+    StageHosts, WorldPlacement, run_schedules_on_one_thread,
 };
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
@@ -141,9 +140,10 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
     };
     let sub_app = build_cell_sub_app(app, request, &cell);
     land_cell_sub_app(app, request, &cell, sub_app);
-    if let Some(mut cells) = app.world_mut().get_resource_mut::<DimCells>() {
-        cells.set_disk(label_entity, disk);
-    }
+    app.world_mut()
+        .try_resource_scope(|host, mut cells: Mut<DimCells>| {
+            cells.set_disk(label_entity, disk, StageHosts::of(host).stores);
+        });
     Ok(label_entity)
 }
 
@@ -352,15 +352,15 @@ fn land_cell_sub_app(
     }
     sub_app.finish();
     sub_app.cleanup();
-    let placement = app.world().get_resource::<WorldPlacement>().copied();
-    if placement == Some(WorldPlacement(Placement::Inline)) {
+    if app.world().get_resource::<WorldPlacement>() == Some(&WorldPlacement::Inline) {
         run_schedules_on_one_thread(sub_app.world_mut());
     }
-    app.world_mut().get_resource_or_init::<DimCells>().add(
-        label_entity,
-        sub_app,
-        placement.map_or(Placement::Inline, |placement| placement.0),
-    );
+    app.init_resource::<DimCells>();
+    app.world_mut()
+        .resource_scope(|host, mut cells: Mut<DimCells>| {
+            let hosts = StageHosts::of(host);
+            cells.add(label_entity, sub_app, hosts.cells, hosts.stores);
+        });
 }
 
 fn register_cell_messages(sub_app: &mut SubApp) {

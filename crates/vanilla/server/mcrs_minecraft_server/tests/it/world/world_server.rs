@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
 use mcrs_minecraft_engine_server::{WorldFolder, runner};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
@@ -33,7 +34,7 @@ pub const OVERWORLD: &str = "minecraft:overworld";
 const PATIENCE: Duration = Duration::from_secs(120);
 
 pub struct WorldServer {
-    pub worlds: Placement,
+    pub worlds: WorldPlacement,
     pub rules: DimensionBlockRules,
     pub world: Option<WorldFolder>,
 }
@@ -41,7 +42,7 @@ pub struct WorldServer {
 impl Default for WorldServer {
     fn default() -> Self {
         Self {
-            worlds: Placement::Inline,
+            worlds: WorldPlacement::Inline,
             rules: DimensionBlockRules::default(),
             world: None,
         }

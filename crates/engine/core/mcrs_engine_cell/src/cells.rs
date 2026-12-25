@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_engine_link::{Link, Placement};
+use mcrs_engine_link::{Link, StageHost};
 
 use crate::cell_id::CellId;
 use crate::cell_output::CellOutput;
@@ -41,10 +41,10 @@ impl<W: CellWorld> Cells<W> {
         }
     }
 
-    pub fn add(&mut self, world: W, placement: Placement) -> CellId {
+    pub fn add<'a>(&mut self, world: W, host: impl Into<StageHost<'a>>) -> CellId {
         let cell = CellId(self.next_id);
         self.next_id = self.next_id.wrapping_add(1);
-        let link = Link::new(CellStage::new(world), placement);
+        let link = Link::new(CellStage::new(world), host);
         self.cells.insert(
             cell,
             Cell {
@@ -127,6 +127,7 @@ impl<W: CellWorld> Cells<W> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_engine_link::Placement;
 
     use std::sync::mpsc;
     use std::sync::mpsc::{Receiver, Sender};
