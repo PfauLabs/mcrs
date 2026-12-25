@@ -17,6 +17,7 @@ pub struct PendingConnections {
     pub(crate) connections: Vec<Entity>,
     pub(crate) visiting: EntityIndexSet,
     pub(crate) leaving: Vec<Entity>,
+    pub batches: CrowdBatches,
 }
 
 #[cfg_attr(
@@ -57,6 +58,7 @@ use std::slice;
 use tracing::{debug, warn};
 
 use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
+use crate::crowd_batches::CrowdBatches;
 use crate::player_chat_index::encode_body;
 use crate::session::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -227,6 +229,7 @@ fn continues_run(first: &OutboundPlayerPacket, next: &OutboundPlayerPacket) -> b
                 | PacketPayload::Commands { .. }
                 | PacketPayload::PlayerInfo(_)
                 | PacketPayload::Replication(_)
+                | PacketPayload::Crowd(_)
                 | PacketPayload::OwnEntityState(_)
                 | PacketPayload::PlayerChat(_)
         )
@@ -373,6 +376,7 @@ where
         | PacketPayload::Commands { .. }
         | PacketPayload::PlayerInfo(_)
         | PacketPayload::Replication(_)
+        | PacketPayload::Crowd(_)
         | PacketPayload::OwnEntityState(_) => Err(mcrs_minecraft_protocol::Error::invalid(
             "a serialized packet reached the encoder",
         )

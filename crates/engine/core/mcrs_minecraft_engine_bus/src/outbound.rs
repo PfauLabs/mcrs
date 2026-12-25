@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bytes::{BufMut, Bytes, BytesMut};
+use core::ops::Range;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::{Encode, Packet};
@@ -30,6 +31,15 @@ use smallvec::SmallVec;
 pub struct OutboundPlayerPacket {
     pub target: PacketTarget,
     pub data: PacketPayload,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BatchNumber(pub u64);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CrowdPicks {
+    pub batch: BatchNumber,
+    pub picks: Range<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,6 +126,7 @@ pub enum PacketPayload {
     ChunkBatchStart(ClientboundChunkBatchStart),
     ChunkBatchFinished(ClientboundChunkBatchFinished),
     Replication(Vec<Bytes>),
+    Crowd(CrowdPicks),
     EntityPosSync(ClientboundEntityPositionSync),
     PlayerLogin(ClientboundLogin),
     Respawn(ClientboundRespawn),

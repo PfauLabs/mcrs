@@ -107,13 +107,15 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   output is the unchanged packet for each head.
   RFD 59, "A broadcast on translated connections", says which results connections share.
 
-- **Dispatch.** A dispatch has three phases, and each phase uses the compute pool.
+- **Dispatch.** A dispatch has four phases, and each phase uses the compute pool.
   1. The visit phase counts the recipients of each form. Each lane has its own counts, and the main
      thread adds them to the cache.
-  2. The frame phase makes all frames of the dispatch. A lane borrows the transform of a recipient
+  2. The row phase translates the record tables of the crowds, one time for each version. See
+     "Batches of rows".
+  3. The frame phase makes all frames of the dispatch. A lane borrows the transform of a recipient
      for each translated form, and returns it before the write phase. The first 16 recipients of the
      forms lend in turn, thus one connection does not lend for all forms.
-  3. The write phase appends the queues of the connections. It reads the cache and does not change
+  4. The write phase appends the queues of the connections. It reads the cache and does not change
      it. A packet without a frame goes to the writer task.
 
   The main thread splits the listed connections into contiguous parts, one for each lane. A lane has
@@ -127,10 +129,10 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   number of lanes is thus the limit of the repeated work. A native viewer needs no translation.
 
   Small work stays on the main thread, because the start of pool threads costs 20 to 50
-  microseconds. A lane gets 256 units of work or more. A visit is two units. A write is one unit for
-  the connection and one for each queue entry or block. The frame phase uses the pool for two or
-  more frames with a cost of 32 KiB or more. The cost of a frame is the size of its packets plus 64
-  bytes.
+  microseconds. A lane gets 256 units of work or more. A visit is two units. A write is one unit
+  for the connection, one for each queue entry or block, and one for each 16 picked rows. The frame
+  phase uses the pool for two or more frames with a cost of 32 KiB or more. The cost of a frame is
+  the size of its packets plus 64 bytes.
 
   The dispatch of a tick visits only these connections:
 
@@ -148,6 +150,33 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   configuration", states who makes them.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
+
+### Batches of rows
+
+The Muxer gives the bridge one batch for each world in a tick. A batch holds the rows of the record
+table and one list of row numbers for all viewers. The queue entry of a viewer has the number of
+the batch and a range of that list. The entry thus copies no row.
+
+The bridge owns the batches in `PendingConnections`. It releases them at the end of the dispatch
+that follows `bridge_outbound`. That dispatch writes or drops each queue that has an entry of a
+batch. When no connection is left, the bridge releases the batches with the shared frames. An entry
+without its batch writes nothing, and the bridge counts it as undelivered.
+
+The row phase translates a table one time for each version when both conditions hold:
+
+- the sessions of that version share records, as for a shared frame;
+- the viewers of that version pick at least as many rows as the table has.
+
+One connection of the version lends its transform for this work. The phase keeps the change of the
+session counters for each row. A session that copies the row adds the same change. A table has few
+different changes, so a viewer counts its rows for each change and adds each change one time.
+
+A row stays with its connection when a hook of the version reads the session. The write phase then
+translates that row with the transform of the connection, in the order of the picks. The same
+applies to a session that does not share records.
+
+The write phase copies the picked rows into one buffer of the lane. Adjacent rows are one copy. A
+native viewer copies from the table of the Muxer.
 
 ### Runs of broadcasts
 
@@ -373,5 +402,6 @@ first.
 
 ## Status
 
-2026-12-25: adds the runs of broadcasts, the release of an ended connection and the phases of a
-dispatch. Corrects the rows of `EndpointProfile` and two objections that the code no longer matches.
+2026-12-25: adds the runs of broadcasts, the batches of rows, the release of an ended connection and
+the phases of a dispatch. Corrects the rows of `EndpointProfile` and two objections that the code no
+longer matches.

@@ -8,17 +8,19 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use bevy_tasks::{ComputeTaskPool, TaskPool, TaskPoolBuilder};
-use bytes::{Bytes, BytesMut};
+use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_engine_tile_delta::{
-    CrowdTable, EntityEvent, ReplicationCodec, SubjectEvent, TileDelta, ViewerId,
+    CrowdTable, EntityEvent, ReplicationCodec, RowBatch, RowTable, SubjectEvent, TileDelta,
+    ViewerId,
 };
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, OutboundQueue, QueuedPacket, bridge_inbound, bridge_outbound, dispatch_encode,
+    DimInputs, OutboundQueue, PendingConnections, QueuedPacket, bridge_inbound, bridge_outbound,
+    dispatch_encode,
 };
 use mcrs_minecraft_engine_bus::DisconnectCause;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::InboundPacketRate;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
@@ -56,6 +58,7 @@ use std::io;
 use std::sync::mpsc;
 use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
+use tokio::runtime::Runtime;
 
 fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     let column = ColumnPos::new(0, 0);
@@ -927,11 +930,9 @@ fn gained_by_each(viewers: usize) -> Vec<Vec<Bytes>> {
     let mut bundles = vec![Vec::new(); viewers];
     for gain in 0..GAINS {
         let mut codec = codec_after(vec![vec![PlayerData::Spawn(spawn_at(f64::from(gain)))]]);
-        for (chunks, gained) in bundles
-            .iter_mut()
-            .zip(gained(&mut codec, 0..viewers as u64))
-        {
-            chunks.extend(gained);
+        let bundle = gained(&mut codec);
+        for chunks in &mut bundles {
+            chunks.push(bundle.clone());
         }
     }
     bundles
@@ -963,13 +964,7 @@ fn dispatched_broadcasts() -> Dispatched {
     }
     clients.insert(3, spawn_playing_client(&mut world, &runtime, 774));
     let (left, left_peer) = spawn_playing_client(&mut world, &runtime, 769);
-    drop(left_peer);
-    runtime.block_on(async {
-        let mut left = world.get_mut::<ServerSideConnection>(left).unwrap();
-        while !left.raw.peer_left() {
-            tokio::task::yield_now().await;
-        }
-    });
+    leave(&mut world, &runtime, left, left_peer);
     let connections: Vec<Entity> = [left]
         .into_iter()
         .chain(clients.iter().map(|&(connection, _)| connection))
@@ -1012,11 +1007,30 @@ fn dispatched_broadcasts() -> Dispatched {
     }
     mock_connection::run_system(&mut world, bridge_outbound);
 
+    dispatched(world, &runtime, &connections, clients)
+}
+
+fn leave(world: &mut World, runtime: &Runtime, connection: Entity, peer: TcpStream) {
+    drop(peer);
+    runtime.block_on(async {
+        let mut left = world.get_mut::<ServerSideConnection>(connection).unwrap();
+        while !left.raw.peer_left() {
+            tokio::task::yield_now().await;
+        }
+    });
+}
+
+fn dispatched(
+    mut world: World,
+    runtime: &Runtime,
+    connections: &[Entity],
+    mut clients: Vec<(Entity, TcpStream)>,
+) -> Dispatched {
     let mut wires = Vec::new();
     let log = log_of(|| {
         run_dispatch(&mut world);
         world.flush();
-        for &connection in &connections {
+        for &connection in connections {
             world.despawn(connection);
         }
         for (_, peer) in &mut clients {
@@ -1035,6 +1049,168 @@ fn dispatched_broadcasts() -> Dispatched {
         wires,
         sessions,
         telemetry: *world.resource::<BridgeTelemetry>(),
+    }
+}
+
+const CROWD: [i32; 12] = [
+    769,
+    769,
+    769,
+    774,
+    774,
+    774,
+    775,
+    775,
+    775,
+    PROTOCOL_26_3,
+    PROTOCOL_26_3,
+    PROTOCOL_26_3,
+];
+
+fn crowd_rows() -> RowTable {
+    let subjects: Vec<EntityId> = (2..8).map(EntityId).collect();
+    let mut codec = EntityCodec::default();
+    let mut table = CrowdTable::default();
+    for tick in 0..16u64 {
+        let events = subjects.iter().flat_map(|&subject| {
+            let at = pose(f64::from(tick as u32 * 3) + subject.0 as f64 / 8.0);
+            let entries = PlayerEntries {
+                health: tick as f32,
+                shared_flags: tick as u8 & 2,
+                ..PlayerEntries::default()
+            };
+            let first = PlayerSpawn {
+                viewer: ViewerId(subject.0),
+                uuid: Uuid::from_u128(subject.0.into()),
+                ..spawn_at(0.0)
+            };
+            let news = match tick {
+                0 => vec![PlayerData::Spawn(first)],
+                _ => vec![PlayerData::Pose(at), PlayerData::Entries(entries)],
+            };
+            news.into_iter().map(move |data| SubjectEvent {
+                subject,
+                event: EntityEvent::Data(data.into()),
+            })
+        });
+        let delta = TileDelta {
+            tile: TileKey::new(0, 0, 0),
+            events: events.collect(),
+        };
+        codec.apply(tick, &delta);
+        codec.write_news(tick, &mut table);
+    }
+    for &subject in &subjects {
+        codec.write_removal(subject, &mut table);
+    }
+    let mut rows = table.take_batch(&mut vec![0]).table;
+    let chat = sprite_chat();
+    rows.push(|bytes| {
+        bytes.put_u32(chat.len() as u32);
+        bytes.extend_from_slice(&chat);
+    });
+    rows
+}
+
+fn picks_of(viewer: usize, rows: u32) -> Vec<u32> {
+    let is_picked = |row: &u32| !(*row as usize / 3 + viewer).is_multiple_of(4);
+    match viewer {
+        0..9 => (0..rows)
+            .rev()
+            .filter(is_picked)
+            .chain([rows - 1])
+            .collect(),
+        9..12 => (0..rows).filter(is_picked).step_by(9).collect(),
+        _ => (0..rows).filter(is_picked).collect(),
+    }
+}
+
+fn dispatched_crowd(is_batched: bool) -> Dispatched {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let dim = Entity::from_raw_u32(700).unwrap();
+    let native = EndpointProfile::NATIVE.protocol();
+    let mut clients: Vec<_> = CROWD
+        .into_iter()
+        .chain([native, native, 769])
+        .map(|protocol| spawn_playing_client(&mut world, &runtime, protocol))
+        .collect();
+    let connections: Vec<Entity> = clients.iter().map(|&(connection, _)| connection).collect();
+
+    let table = crowd_rows();
+    let mut picks = Vec::new();
+    let mut parts = Vec::new();
+    for (viewer, &connection) in connections.iter().enumerate() {
+        world.entity_mut(connection).insert(ConnectionState::Game);
+        let session = mock_connection::register_player(&mut world, connection, dim).1;
+        let start = picks.len() as u32;
+        picks.extend(picks_of(viewer, table.rows().len() as u32));
+        parts.push((session, start..picks.len() as u32));
+    }
+    let batch = RowBatch { table, picks };
+    let bundle = gained(&mut codec_after(vec![vec![PlayerData::Spawn(spawn_at(
+        0.5,
+    ))]]));
+    let numbers = [(); 2].map(|()| {
+        let mut pending = world.resource_mut::<PendingConnections>();
+        pending.batches.hold(batch.clone())
+    });
+    for (session, picks) in parts {
+        let crowd = |number| {
+            if is_batched {
+                let picks = picks.clone();
+                return PacketPayload::Crowd(CrowdPicks {
+                    batch: number,
+                    picks,
+                });
+            }
+            let rows = batch.picks(&picks).iter();
+            let bytes: Vec<u8> = rows
+                .flat_map(|&row| batch.table.row(row))
+                .copied()
+                .collect();
+            PacketPayload::Replication(vec![bytes.into()])
+        };
+        let [first, last] = numbers.map(crowd);
+        for data in [
+            first,
+            PacketPayload::Replication(vec![bundle.clone()]),
+            last,
+        ] {
+            world.write_message(OutboundPlayerPacket {
+                target: PacketTarget::SinglePlayer(session),
+                data,
+            });
+        }
+    }
+    mock_connection::run_system(&mut world, bridge_outbound);
+    let (left, peer) = clients.pop().unwrap();
+    leave(&mut world, &runtime, left, peer);
+    dispatched(world, &runtime, &connections, clients)
+}
+
+#[test]
+fn a_crowd_batch_gives_each_client_the_bytes_of_its_own_rows() {
+    let of_each = dispatched_crowd(false);
+    assert!(
+        of_each
+            .sessions
+            .iter()
+            .any(|session| !session.contains("degraded=0 ")),
+        "{:?}",
+        of_each.sessions
+    );
+    let alone = dispatched_crowd(true);
+    ComputeTaskPool::get_or_init(|| -> TaskPool { TaskPoolBuilder::new().num_threads(4).build() });
+    let pooled = dispatched_crowd(true);
+
+    for (name, batched) in [("alone", alone), ("pooled", pooled)] {
+        assert_eq!(batched.sessions, of_each.sessions, "{name}");
+        assert_eq!(batched.telemetry, of_each.telemetry, "{name}");
+        assert!(batched.wires == of_each.wires, "{name}");
     }
 }
 

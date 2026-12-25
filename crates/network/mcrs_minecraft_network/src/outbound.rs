@@ -129,6 +129,33 @@ impl<T: FrameTransform> FrameBuffers<T> {
             transform.outbound(packet, out, translation)
         })
     }
+
+    pub fn translate_row(
+        &mut self,
+        transform: &mut T,
+        row: &[u8],
+        out: &mut BytesMut,
+    ) -> Result<(), TransformFault> {
+        let start = out.len();
+        for packet in record_packets(row) {
+            let written = packet
+                .map_err(TransformFault::from)
+                .and_then(|packet| self.translate_packet(transform, packet));
+            let (translated, output) = match written {
+                Ok(written) => written,
+                Err(fault) => {
+                    out.truncate(start);
+                    return Err(fault);
+                }
+            };
+            if translated == Translated::Unchanged {
+                let length = u32::try_from(output.len()).unwrap_or(u32::MAX);
+                out.extend_from_slice(&length.to_be_bytes());
+            }
+            out.extend_from_slice(output);
+        }
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -312,13 +339,31 @@ impl<T: FrameTransform> WriterQueue<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, TransformFault> {
         let records = self.translate_deferred(records, blocks, buffers)?;
+        Ok(self.defer(records))
+    }
+
+    pub(crate) fn append_deferred_with(
+        &mut self,
+        written: &mut BytesMut,
+        write: impl FnOnce(&mut T, &mut BytesMut) -> Result<(), TransformFault>,
+    ) -> Result<usize, TransformFault> {
+        written.clear();
+        write(&mut self.transform, written)?;
+        Ok(self.defer(Bytes::copy_from_slice(written)))
+    }
+
+    fn defer(&mut self, records: Bytes) -> usize {
         if records.is_empty() {
-            return Ok(0);
+            return 0;
         }
         let count = record_packets(&records).count();
         self.deferred_bytes = self.deferred_bytes.saturating_add(records.len());
         self.deferred.push_back(OutboundPart::Packets(records));
-        Ok(count)
+        count
+    }
+
+    pub(crate) fn records_form(&self) -> Option<T::SharedForm> {
+        self.transform.records_form()
     }
 
     fn translate_deferred(
@@ -469,6 +514,19 @@ pub struct TransformLoan<T> {
 }
 
 impl<T: FrameTransform + Default> TransformLoan<T> {
+    #[must_use]
+    pub fn of(lender: u64) -> Self {
+        Self {
+            lender,
+            transform: T::default(),
+            jobs: 1,
+        }
+    }
+
+    pub fn transform(&mut self) -> &mut T {
+        &mut self.transform
+    }
+
     #[must_use]
     pub fn lender(&self) -> u64 {
         self.lender

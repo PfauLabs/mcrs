@@ -463,12 +463,13 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
     take_dim_outputs(server.app.world_mut());
     deliver_answers(server.app.world_mut(), Answers::All);
 
-    let mut sent: Vec<OutboundPlayerPacket> = server
+    let sent: Vec<OutboundPlayerPacket> = server
         .app
         .world_mut()
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()
         .collect();
+    let mut sent = host_app::with_crowd_bytes(server.app.world(), sent);
     let held = sent
         .iter()
         .position(|packet| {

@@ -115,13 +115,13 @@ fn a_warm_tick_of_moves_allocates_nothing_in_the_muxer() {
     let (warm, measured) = moves.split_at(3);
     for tick in warm {
         muxer.publish(tick);
-        muxer.take_output().for_each(drop);
+        drop(muxer.take_output());
     }
 
     let before = allocations();
     for tick in measured {
         muxer.publish(tick);
-        muxer.take_output().for_each(drop);
+        drop(muxer.take_output());
     }
 
     assert_eq!(
@@ -180,12 +180,12 @@ fn allocations_of_hidden_crossings(viewers: u64) -> usize {
     let (warm, measured) = crossings.split_at(4);
     for tick in warm {
         muxer.publish(tick);
-        muxer.take_output().for_each(drop);
+        drop(muxer.take_output());
     }
     let before = allocations();
     for tick in measured {
         muxer.publish(tick);
-        muxer.take_output().for_each(drop);
+        drop(muxer.take_output());
     }
     allocations() - before
 }
@@ -213,7 +213,7 @@ fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
         for tick in ticks {
             muxer.receive([tick as f64, 0.0, 0.0]);
             muxer.publish(&deltas(tick, &[], || EntityEvent::Move(())));
-            muxer.take_output().for_each(drop);
+            drop(muxer.take_output());
         }
     };
     walk(1..4);
@@ -228,10 +228,8 @@ fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
     );
 }
 
-#[test]
-fn a_warm_tick_of_a_crowd_allocates_only_the_two_buffers_that_each_viewer_gives_away() {
+fn allocations_of_a_crowd(viewers: u64) -> usize {
     const PLAYERS: u64 = 64;
-    const VIEWERS: u64 = 16;
     let tile = TileKey::new(0, 0, 0);
     let tick_of = |tick, event: fn() -> EntityEvent<()>| {
         let events = (0..PLAYERS)
@@ -256,7 +254,7 @@ fn a_warm_tick_of_a_crowd_allocates_only_the_two_buffers_that_each_viewer_gives_
     };
     let mut muxer = Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"), limits);
     muxer.publish(&tick_of(0, || EntityEvent::Spawn(())));
-    for viewer in 0..VIEWERS {
+    for viewer in 0..viewers {
         let view = View {
             center: tile,
             radius: TileRadius::new(4, 0, 4),
@@ -270,16 +268,24 @@ fn a_warm_tick_of_a_crowd_allocates_only_the_two_buffers_that_each_viewer_gives_
     let (warm, measured) = moves.split_at(40);
     for tick in warm {
         muxer.publish(tick);
-        muxer.take_output().for_each(drop);
+        drop(muxer.take_output());
     }
 
-    let before = allocations();
     let mut outputs = 0;
+    let before = allocations();
     for tick in measured {
         muxer.publish(tick);
-        outputs += muxer.take_output().count();
+        outputs += muxer.take_output().viewers.len();
     }
 
-    assert_eq!(outputs, measured.len() * VIEWERS as usize);
-    assert_eq!(allocations() - before, 2 * outputs);
+    assert_eq!(outputs, measured.len() * viewers as usize);
+    let buffers = allocations() - before;
+    assert!(buffers <= 5 * measured.len(), "{buffers}");
+    buffers
+}
+
+#[test]
+fn a_warm_tick_of_a_crowd_gives_away_as_many_buffers_for_any_number_of_viewers() {
+    let buffers = [1, 16, 48].map(allocations_of_a_crowd);
+    assert_eq!(buffers, [buffers[0]; 3]);
 }

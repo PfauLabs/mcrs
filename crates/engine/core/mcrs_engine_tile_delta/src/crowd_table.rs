@@ -1,9 +1,11 @@
-use std::ops::Range;
+use std::mem;
 
 use bytes::{Bytes, BytesMut};
 use hashbrown::HashMap;
 use mcrs_engine_crowd::Band;
 use mcrs_minecraft_entity_key::{EntityId, mix};
+
+use crate::row_batch::{RowBatch, RowTable};
 
 const PARTS: usize = 7;
 
@@ -42,39 +44,30 @@ pub enum Body {
 
 #[derive(Debug)]
 pub struct CrowdTable {
-    records: BytesMut,
-    rows: HashMap<EntityId, Row>,
+    records: RowTable,
+    rows: HashMap<EntityId, CrowdRow>,
     spawns: HashMap<EntityId, Bytes>,
     changed_bodies: Vec<EntityId>,
     news: [u64; FILTER_WORDS],
 }
 
-#[derive(Clone, Debug, Default)]
-struct Row {
-    parts: [Range<usize>; PARTS],
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CrowdRow {
+    parts: [Option<u32>; PARTS],
     body: Body,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct CrowdRow<'a> {
-    records: &'a [u8],
-    row: &'a Row,
-}
-
-impl<'a> CrowdRow<'a> {
+impl CrowdRow {
     #[must_use]
-    pub fn part(self, part: Part) -> &'a [u8] {
-        let range = self.row.parts.get(part.index()).cloned();
-        range
-            .and_then(|range| self.records.get(range))
-            .unwrap_or_default()
+    pub fn part(&self, part: Part) -> Option<u32> {
+        self.parts.get(part.index()).copied().flatten()
     }
 }
 
 impl Default for CrowdTable {
     fn default() -> Self {
         Self {
-            records: BytesMut::new(),
+            records: RowTable::default(),
             rows: HashMap::new(),
             spawns: HashMap::new(),
             changed_bodies: Vec::new(),
@@ -85,7 +78,6 @@ impl Default for CrowdTable {
 
 impl CrowdTable {
     pub fn clear(&mut self) {
-        self.records.clear();
         self.rows.clear();
         self.spawns.clear();
         self.changed_bodies.clear();
@@ -98,18 +90,18 @@ impl CrowdTable {
     }
 
     pub fn write(&mut self, subject: EntityId, part: Part, write: impl FnOnce(&mut BytesMut)) {
-        let start = self.records.len();
-        write(&mut self.records);
-        let end = self.records.len();
-        if end <= start {
+        let Some(number) = self.records.push(write) else {
+            return;
+        };
+        if self.records.row(number).is_empty() {
             return;
         }
         if matches!(part, Part::Signals | Part::State) {
             self.note(subject);
         }
         let row = self.rows.entry(subject).or_default();
-        if let Some(range) = row.parts.get_mut(part.index()) {
-            *range = start..end;
+        if let Some(slot) = row.parts.get_mut(part.index()) {
+            *slot = Some(number);
         }
     }
 
@@ -128,9 +120,14 @@ impl CrowdTable {
     }
 
     #[must_use]
+    pub fn pick(&self, subject: EntityId, part: Part) -> Option<u32> {
+        self.row(subject)?.part(part)
+    }
+
+    #[must_use]
     pub fn part(&self, subject: EntityId, part: Part) -> &[u8] {
-        self.row(subject)
-            .map(|row| row.part(part))
+        self.pick(subject, part)
+            .map(|number| self.records.row(number))
             .unwrap_or_default()
     }
 
@@ -156,11 +153,27 @@ impl CrowdTable {
     }
 
     #[must_use]
-    pub fn row(&self, subject: EntityId) -> Option<CrowdRow<'_>> {
-        Some(CrowdRow {
-            records: &self.records,
-            row: self.rows.get(&subject)?,
-        })
+    pub fn row(&self, subject: EntityId) -> Option<&CrowdRow> {
+        self.rows.get(&subject)
+    }
+
+    pub fn take_batch(&mut self, picks: &mut Vec<u32>) -> RowBatch {
+        for row in self.rows.values_mut() {
+            row.parts = [None; PARTS];
+        }
+        if picks.is_empty() {
+            self.records.clear();
+            return RowBatch::default();
+        }
+        let next = RowTable::with_capacity(
+            with_slack(self.records.rows().len()),
+            with_slack(self.records.records().len()),
+        );
+        let next_picks = Vec::with_capacity(with_slack(picks.len()));
+        RowBatch {
+            table: mem::replace(&mut self.records, next),
+            picks: mem::replace(picks, next_picks),
+        }
     }
 
     fn note(&mut self, subject: EntityId) {
@@ -169,6 +182,10 @@ impl CrowdTable {
             *bits |= bit;
         }
     }
+}
+
+fn with_slack(len: usize) -> usize {
+    len.saturating_add(len / 4)
 }
 
 #[inline]

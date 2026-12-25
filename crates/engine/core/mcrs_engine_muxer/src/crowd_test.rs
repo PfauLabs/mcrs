@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use glam::DVec3;
 use mcrs_engine_crowd::Limits;
-use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId};
+use mcrs_engine_tile_delta::{
+    EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, ViewerPart, WorldOutput,
+};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TILE_WIDTH, TileKey};
 use mcrs_minecraft_protocol::table::Decoded;
@@ -272,9 +274,20 @@ impl World {
             };
             self.muxer.subscribe(ViewerId(subject.0), view);
         }
-        for sent in self.muxer.take_output() {
-            if let Some(client) = self.clients.get_mut(&EntityId(sent.viewer.0)) {
-                sent.chunks.iter().for_each(|chunk| client.receive(chunk));
+        let WorldOutput { batch, viewers } = self.muxer.take_output();
+        for sent in viewers {
+            let Some(client) = self.clients.get_mut(&EntityId(sent.viewer.0)) else {
+                continue;
+            };
+            match sent.part {
+                ViewerPart::Chunks(chunks) => {
+                    chunks.iter().for_each(|chunk| client.receive(chunk));
+                }
+                ViewerPart::Picks(picks) => {
+                    for &row in batch.picks(&picks) {
+                        client.receive(batch.table.row(row));
+                    }
+                }
             }
         }
         self.tick += 1;

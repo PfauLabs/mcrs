@@ -10,7 +10,7 @@ use crate::viewer::{HoldChange, Viewer};
 use mcrs_engine_crowd::{Chooser, CrowdGrid, Limits};
 use mcrs_engine_tile_delta::{
     Body, CrowdTable, EntityEvent, Hold, ReplicationCodec, SubjectEvent, TileDelta, TileDeltas,
-    ViewerBytes, ViewerId,
+    ViewerBytes, ViewerId, ViewerOutput, ViewerPart, WorldOutput,
 };
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
@@ -22,7 +22,7 @@ pub struct Muxer<C> {
     tiles: BTreeMap<TileKey, TileStream>,
     homes: BTreeMap<EntityId, Home>,
     viewers: BTreeMap<ViewerId, Viewer>,
-    loose: Vec<ViewerBytes>,
+    loose: Vec<ViewerOutput>,
     owed: Vec<ViewerBytes>,
     limits: Limits,
     grid: CrowdGrid,
@@ -30,7 +30,8 @@ pub struct Muxer<C> {
     table: CrowdTable,
     chooser: Chooser,
     started: Vec<EntityId>,
-    buffer: Vec<u8>,
+    picks: Vec<u32>,
+    outputs: usize,
     scratch_viewers: Vec<ViewerId>,
     scratch_tiles: Vec<TileKey>,
     tick: u64,
@@ -120,7 +121,8 @@ impl<C: ReplicationCodec> Muxer<C> {
             table: CrowdTable::default(),
             chooser: Chooser::default(),
             started: Vec::new(),
-            buffer: Vec::new(),
+            picks: Vec::new(),
+            outputs: 0,
             scratch_viewers: Vec::new(),
             scratch_tiles: Vec::new(),
             tick: 0,
@@ -166,7 +168,10 @@ impl<C: ReplicationCodec> Muxer<C> {
         for ViewerBytes { viewer, mut chunks } in owed.drain(..) {
             match self.viewers.get_mut(&viewer) {
                 Some(state) => state.receive(&mut chunks),
-                None => self.loose.push(ViewerBytes { viewer, chunks }),
+                None => self.loose.push(ViewerOutput {
+                    viewer,
+                    part: ViewerPart::Chunks(chunks),
+                }),
             }
         }
         self.owed = owed;
@@ -184,7 +189,7 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     pub fn unsubscribe(&mut self, viewer: ViewerId) {
-        let Some(state) = self.viewers.remove(&viewer) else {
+        let Some(mut state) = self.viewers.remove(&viewer) else {
             return;
         };
         self.codec.hold(viewer, Hold::Forget, &mut Vec::new());
@@ -194,20 +199,24 @@ impl<C: ReplicationCodec> Muxer<C> {
             }
             self.forget_if_empty(tile);
         }
-        let chunks = state.into_chunks();
-        if !chunks.is_empty() {
-            self.loose.push(ViewerBytes { viewer, chunks });
-        }
+        let parts = state.take_parts();
+        self.loose
+            .extend(parts.map(|part| ViewerOutput { viewer, part }));
     }
 
-    pub fn take_output(&mut self) -> impl Iterator<Item = ViewerBytes> + '_ {
+    pub fn take_output(&mut self) -> WorldOutput {
         let Self { viewers, loose, .. } = self;
-        loose
-            .drain(..)
-            .chain(viewers.iter_mut().filter_map(|(&viewer, state)| {
-                let chunks = state.take_chunks()?;
-                Some(ViewerBytes { viewer, chunks })
-            }))
+        let mut outputs = mem::take(loose);
+        outputs.reserve(self.outputs);
+        for (&viewer, state) in viewers {
+            let parts = state.take_parts();
+            outputs.extend(parts.map(|part| ViewerOutput { viewer, part }));
+        }
+        self.outputs = outputs.len();
+        WorldOutput {
+            batch: self.table.take_batch(&mut self.picks),
+            viewers: outputs,
+        }
     }
 
     fn send_crowd(&mut self) {
@@ -235,7 +244,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             state.write_changes(&mut self.codec, &mut self.table);
         }
         for state in self.viewers.values_mut() {
-            state.assemble(&self.table, self.tick, &mut self.buffer);
+            state.assemble(&self.table, self.tick, &mut self.picks);
         }
     }
 
@@ -258,7 +267,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             &mut self.chooser,
         );
         state.write_changes(&mut self.codec, &mut self.table);
-        state.assemble_changes(&self.table, &mut self.buffer);
+        state.assemble_changes(&self.table, &mut self.picks);
     }
 
     fn take_in(&mut self, delta: &TileDelta<C::Data>) {
@@ -732,13 +741,22 @@ mod tests {
     }
 
     fn text(muxer: &mut Muxer<TextCodec>) -> BTreeMap<u64, String> {
-        muxer
-            .take_output()
-            .map(|output| {
-                let bytes: Vec<u8> = output.chunks.concat();
-                (output.viewer.0, String::from_utf8(bytes).unwrap())
-            })
-            .collect()
+        let WorldOutput { batch, viewers } = muxer.take_output();
+        let mut texts = BTreeMap::new();
+        for output in viewers {
+            let bytes: Vec<u8> = match output.part {
+                ViewerPart::Chunks(chunks) => chunks.concat(),
+                ViewerPart::Picks(picks) => {
+                    let rows = batch.picks(&picks).iter();
+                    rows.flat_map(|&row| batch.table.row(row))
+                        .copied()
+                        .collect()
+                }
+            };
+            let text: &mut String = texts.entry(output.viewer.0).or_default();
+            text.push_str(&String::from_utf8(bytes).unwrap());
+        }
+        texts
     }
 
     #[test]
@@ -841,10 +859,15 @@ mod tests {
             0,
             at(ORIGIN, vec![event(9, EntityEvent::Spawn(()))]),
         );
-        let outputs: Vec<ViewerBytes> = muxer.take_output().collect();
+        let outputs = muxer.take_output().viewers;
         let chunks: Vec<*const u8> = outputs
             .iter()
-            .flat_map(|output| output.chunks.iter().map(|chunk| chunk.as_ptr()))
+            .filter_map(|output| match &output.part {
+                ViewerPart::Chunks(chunks) => Some(chunks),
+                ViewerPart::Picks(_) => None,
+            })
+            .flatten()
+            .map(|chunk| chunk.as_ptr())
             .collect();
         assert_eq!(chunks, [chunks[0]; 3]);
     }

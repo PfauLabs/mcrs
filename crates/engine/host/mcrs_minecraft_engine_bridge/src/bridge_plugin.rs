@@ -17,8 +17,11 @@ use crate::latency::measure_latency;
 use crate::{bridge, dispatch};
 use mcrs_minecraft_protocol::{configuration, game};
 
-fn frames_held(frames: Res<bridge::BridgeFrames>) -> bool {
-    !frames.is_empty()
+fn output_held(
+    frames: Res<bridge::BridgeFrames>,
+    pending: Res<bridge::PendingConnections>,
+) -> bool {
+    !frames.is_empty() || !pending.batches.is_empty()
 }
 
 type Connected = (With<OutboundQueue>, With<ServerSideConnection>);
@@ -48,7 +51,7 @@ impl Plugin for BridgePlugin {
                 bridge::bridge_outbound.run_if(messages_pending::<OutboundPlayerPacket>),
                 dispatch::dispatch_encode.run_if(any_match_filter::<Connected>),
                 dispatch::release_frames
-                    .run_if(not(any_match_filter::<Connected>).and_then(frames_held)),
+                    .run_if(not(any_match_filter::<Connected>).and_then(output_held)),
             )
                 .chain(),
         );

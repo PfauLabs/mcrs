@@ -4,7 +4,7 @@ use std::mem;
 use bevy_ecs::entity::Entity;
 use mcrs_engine_link::{Stage, Step};
 use mcrs_engine_muxer::{MuxerInput, Muxers};
-use mcrs_engine_tile_delta::ViewerBytes;
+use mcrs_engine_tile_delta::WorldOutput;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
@@ -36,7 +36,7 @@ pub enum MuxerCall {
 pub enum MuxerOutput {
     Packets(Vec<OutboundPlayerPacket>),
     Requests(DimRequests),
-    Entities(ViewerBytes),
+    Entities(WorldOutput),
     Stats(EdgeStats),
     TickSent,
 }
@@ -88,8 +88,8 @@ impl MuxerStage {
         if !self.views_out.is_empty() {
             step.emit(MuxerOutput::Packets(mem::take(&mut self.views_out)));
         }
-        for bytes in self.entities.take_output() {
-            step.emit(MuxerOutput::Entities(bytes));
+        for output in self.entities.take_output() {
+            step.emit(MuxerOutput::Entities(output));
         }
         if !self.changes_out.is_empty() {
             step.emit(MuxerOutput::Packets(mem::take(&mut self.changes_out)));

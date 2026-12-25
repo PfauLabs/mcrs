@@ -100,6 +100,19 @@ impl Counters {
     }
 
     #[must_use]
+    pub fn times(self, count: u64) -> Self {
+        Self {
+            translated: self.translated.saturating_mul(count),
+            dropped: self.dropped.saturating_mul(count),
+            degraded: self.degraded.saturating_mul(count),
+            pruned: self.pruned.saturating_mul(count),
+            emulated: self.emulated.saturating_mul(count),
+            entity_cap_reached: self.entity_cap_reached.saturating_mul(count),
+            resynced: self.resynced.saturating_mul(count),
+        }
+    }
+
+    #[must_use]
     pub fn since(self, before: &Self) -> Self {
         Self {
             translated: self.translated.saturating_sub(before.translated),

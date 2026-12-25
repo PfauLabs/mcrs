@@ -1432,6 +1432,22 @@ impl<T: FrameTransform> RawConnection<T> {
         appended.map_err(|fault| self.end_by_transform(fault))
     }
 
+    pub fn append_deferred_with(
+        &mut self,
+        written: &mut BytesMut,
+        write: impl FnOnce(&mut T, &mut BytesMut) -> Result<(), TransformFault>,
+    ) -> Result<usize, SendError> {
+        self.open()?;
+        let appended = self.queue.append_deferred_with(written, write);
+        self.forward_inbound_fact();
+        appended.map_err(|fault| self.end_by_transform(fault))
+    }
+
+    #[must_use]
+    pub fn records_form(&self) -> Option<T::SharedForm> {
+        self.queue.records_form()
+    }
+
     pub fn fence(&mut self) {
         self.queue.fence();
     }

@@ -6,8 +6,8 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, ParamSet, Query, Res, ResMut};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, TaskPool};
-use bytes::Bytes;
-use mcrs_minecraft_engine_bus::{DisconnectCause, PacketPayload};
+use bytes::{Bytes, BytesMut};
+use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, PacketPayload};
 use mcrs_minecraft_engine_connection::{
     BridgeTelemetry, ConnectionBuffers, NetworkRuntime, PacketKind, ServerSideConnection,
 };
@@ -15,7 +15,7 @@ use mcrs_minecraft_network::{
     EndReason, FrameJobs, FrameLane, Instant, RawConnection, Recipients, SharedAppend,
     SharedBlocks, TransformLoan, WriterWakes,
 };
-use mcrs_minecraft_protocol::frame::PacketLife;
+use mcrs_minecraft_protocol::frame::{FrameTransform, PacketLife};
 use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, RECORD_LENGTH_BYTES};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
 use mcrs_minecraft_protocol_translation::Transform;
@@ -23,6 +23,7 @@ use tracing::{trace, warn};
 
 use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, write_payload};
 use crate::bridge_queue::{OutboundQueue, QueuedPacket, payload_kind};
+use crate::crowd_batches::{CrowdBatches, RowDemand, RowDemands, RowForms, write_picks};
 
 type Writers<'w, 's> = Query<
     'w,
@@ -50,6 +51,8 @@ const TICKS_PER_SWEEP: u32 = 20;
 const ROUND: usize = 1024;
 
 const VISIT_WORK: usize = 2;
+
+const PICKS_PER_WORK: usize = 16;
 
 const MIN_LANE_WORK: usize = 256;
 
@@ -113,8 +116,9 @@ pub fn run_pending_flush(world: &mut World) {
     }
 }
 
-pub fn release_frames(mut frames: ResMut<BridgeFrames>) {
+pub fn release_frames(mut frames: ResMut<BridgeFrames>, mut pending: ResMut<PendingConnections>) {
     *frames = BridgeFrames::default();
+    pending.batches.release();
 }
 
 pub fn dispatch_pending(
@@ -151,6 +155,7 @@ fn dispatch_visiting(
         connections,
         visiting,
         leaving,
+        batches,
     } = pending;
     visiting.extend(connections.drain(..));
     visiting.sort_unstable();
@@ -162,9 +167,11 @@ fn dispatch_visiting(
         commands,
         telemetry,
         frames,
+        batches,
         buffers,
         wakes,
     );
+    batches.release();
     visiting.clear();
 }
 
@@ -190,6 +197,7 @@ fn writer_wakes(runtime: Option<&NetworkRuntime>) -> WriterWakes {
 pub struct DispatchBuffers {
     lanes: Vec<DispatchLane>,
     forms: FormLanes,
+    rows: RowForms,
     gone: EntityHashSet,
 }
 
@@ -197,6 +205,8 @@ struct DispatchLane {
     buffers: ConnectionBuffers,
     recipients: Recipients<Transform>,
     blocks: SharedBlocks<Transform>,
+    demands: RowDemands,
+    written: BytesMut,
     telemetry: BridgeTelemetry,
     wakes: WriterWakes,
     work: usize,
@@ -208,11 +218,20 @@ impl Default for DispatchLane {
             buffers: ConnectionBuffers::default(),
             recipients: Recipients::default(),
             blocks: SharedBlocks::default(),
+            demands: RowDemands::default(),
+            written: BytesMut::new(),
             telemetry: BridgeTelemetry::default(),
             wakes: WriterWakes::on_this_thread(),
             work: 0,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+struct Shared<'a> {
+    frames: &'a BridgeFrames,
+    batches: &'a CrowdBatches,
+    rows: &'a RowForms,
 }
 
 struct Visit<'w> {
@@ -240,10 +259,16 @@ fn dispatch_listed(
     mut commands: Commands<'_, '_>,
     telemetry: &mut BridgeTelemetry,
     frames: &mut BridgeFrames,
+    batches: &CrowdBatches,
     buffers: &mut DispatchBuffers,
     wakes: &mut WriterWakes,
 ) {
-    let DispatchBuffers { lanes, forms, gone } = buffers;
+    let DispatchBuffers {
+        lanes,
+        forms,
+        rows,
+        gone,
+    } = buffers;
     let pool = ComputeTaskPool::try_get().map(|pool| &**pool);
     let lane_count = lane_count(pool);
     lanes.resize_with(lane_count, DispatchLane::default);
@@ -268,13 +293,19 @@ fn dispatch_listed(
     let mut work = 0usize;
     for lane in lanes.iter_mut() {
         frames.count(&mut lane.recipients);
+        rows.count(&mut lane.demands);
         work = work.saturating_add(mem::take(&mut lane.work));
     }
+    make_rows(players.reborrow(), rows, batches, pool);
     let made = forms.make(players.reborrow(), frames, pool, lane_count);
     telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(made);
 
     let work_of_each = work / listed.len().max(1);
-    let shared: &BridgeFrames = frames;
+    let shared = Shared {
+        frames,
+        batches,
+        rows,
+    };
     visit_rounds(
         players,
         listed,
@@ -401,20 +432,38 @@ impl FormLanes {
         let Self { jobs, lanes } = self;
         lanes.resize_with(lane_count, FrameLane::default);
         jobs.plan(frames, lanes);
-        each_loan(players.reborrow(), lanes, RawConnection::lend_transform);
+        let loans = lanes.iter_mut().flat_map(FrameLane::loans);
+        each_loan(players.reborrow(), loans, RawConnection::lend_transform);
         let busy = lanes.iter_mut().filter(|lane| lane.has_jobs());
         run_all(pool, busy.map(|lane| move || lane.run()));
-        each_loan(players, lanes, RawConnection::end_loan);
+        let loans = lanes.iter_mut().flat_map(FrameLane::loans);
+        each_loan(players, loans, RawConnection::end_loan);
         lanes.iter_mut().map(|lane| lane.finish(frames)).sum()
     }
 }
 
-fn each_loan(
+fn make_rows(
     mut players: Writers<'_, '_>,
-    lanes: &mut [FrameLane<Transform>],
+    rows: &mut RowForms,
+    batches: &CrowdBatches,
+    pool: Option<&TaskPool>,
+) {
+    rows.plan(batches);
+    each_loan(
+        players.reborrow(),
+        rows.loans(),
+        RawConnection::lend_transform,
+    );
+    run_all(pool, rows.wanted().map(|form| move || form.run(batches)));
+    each_loan(players, rows.loans(), RawConnection::end_loan);
+}
+
+fn each_loan<'a>(
+    mut players: Writers<'_, '_>,
+    loans: impl Iterator<Item = &'a mut TransformLoan<Transform>>,
     turn: impl Fn(&mut RawConnection<Transform>, &mut TransformLoan<Transform>),
 ) {
-    for loan in lanes.iter_mut().flat_map(FrameLane::loans) {
+    for loan in loans {
         let lender = Entity::try_from_bits(loan.lender());
         if let Some(Ok((.., mut conn))) = lender.map(|lender| players.get_mut(lender)) {
             turn(&mut conn.raw, loan);
@@ -449,15 +498,24 @@ fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane) {
         *turn = Turn::PeerLeft(drop_queue(queue, &mut lane.telemetry));
         return;
     }
-    lane.recipients.visit(entity.to_bits());
-    let work = count_recipients(queue, &conn.raw, &mut lane.recipients);
+    let lender = entity.to_bits();
+    lane.recipients.visit(lender);
+    let work = count_recipients(
+        queue,
+        &conn.raw,
+        lender,
+        &mut lane.recipients,
+        &mut lane.demands,
+    );
     lane.work = lane.work.saturating_add(work).saturating_add(1);
 }
 
 fn count_recipients(
     queue: &OutboundQueue,
     raw: &RawConnection<Transform>,
+    lender: u64,
     recipients: &mut Recipients<Transform>,
+    demands: &mut RowDemands,
 ) -> usize {
     let mut work = 0usize;
     for queued in queue.iter() {
@@ -477,6 +535,18 @@ fn count_recipients(
             QueuedPacket::Run(run) => raw.add_run_recipient(&run.records, recipients),
             QueuedPacket::Disconnect { .. } => break,
             QueuedPacket::Records(blocks) => packets = blocks.len(),
+            QueuedPacket::Crowd(CrowdPicks { batch, picks }) => {
+                let picks = picks.len();
+                packets = 1 + picks / PICKS_PER_WORK;
+                if let Some(form) = raw.records_form() {
+                    demands.add(RowDemand {
+                        batch: *batch,
+                        form,
+                        picks,
+                        lender,
+                    });
+                }
+            }
             QueuedPacket::Payload(_) => {}
         }
         work = work.saturating_add(packets);
@@ -496,7 +566,7 @@ fn settle_prepared(visit: &Visit<'_>, mut commands: Commands<'_, '_>) -> bool {
     false
 }
 
-fn write(visit: &mut Visit<'_>, lane: &mut DispatchLane, frames: &BridgeFrames) {
+fn write(visit: &mut Visit<'_>, lane: &mut DispatchLane, shared: Shared<'_>) {
     let Visit {
         entity,
         queue,
@@ -505,7 +575,7 @@ fn write(visit: &mut Visit<'_>, lane: &mut DispatchLane, frames: &BridgeFrames) 
     } = visit;
     if !queue.is_empty() {
         let started = Instant::now();
-        let is_written = write_queue(*entity, queue, &mut conn.raw, lane, frames);
+        let is_written = write_queue(*entity, queue, &mut conn.raw, lane, shared);
         queue.count_write(started.elapsed());
         if !is_written {
             *turn = Turn::Kicked;
@@ -607,11 +677,13 @@ fn write_queue(
     queue: &mut OutboundQueue,
     raw: &mut RawConnection<Transform>,
     lane: &mut DispatchLane,
-    frames: &BridgeFrames,
+    shared: Shared<'_>,
 ) -> bool {
+    let Shared { frames, .. } = shared;
     let DispatchLane {
         buffers,
         blocks,
+        written,
         telemetry,
         ..
     } = lane;
@@ -690,6 +762,9 @@ fn write_queue(
                     }
                 }
             }
+            QueuedPacket::Crowd(picks) => {
+                append_picks(raw, &picks, shared, written, buffers, telemetry);
+            }
             QueuedPacket::Records(chunks) => {
                 for records in chunks {
                     telemetry.replication_bytes_total = telemetry
@@ -710,6 +785,38 @@ fn write_queue(
         packets.shrink_to(PACKETS_KEPT_WHILE_IDLE);
     }
     is_empty
+}
+
+fn append_picks(
+    raw: &mut RawConnection<Transform>,
+    picks: &CrowdPicks,
+    shared: Shared<'_>,
+    written: &mut BytesMut,
+    buffers: &mut ConnectionBuffers,
+    telemetry: &mut BridgeTelemetry,
+) {
+    let Some(batch) = shared.batches.get(picks.batch) else {
+        telemetry.outbound_undelivered_total =
+            telemetry.outbound_undelivered_total.saturating_add(1);
+        return;
+    };
+    let source = &batch.table;
+    let rows = batch.picks(&picks.picks);
+    let bytes = rows
+        .iter()
+        .filter_map(|&row| source.range(row))
+        .fold(0u64, |bytes, row| bytes.saturating_add(row.len() as u64));
+    telemetry.replication_bytes_total = telemetry.replication_bytes_total.saturating_add(bytes);
+    let appended = raw.append_deferred_with(written, |transform, out| {
+        let form = transform.records_form();
+        let made = form.and_then(|form| shared.rows.find(&form, picks.batch));
+        write_picks(source, rows, made, transform, buffers, out)
+    });
+    if let Ok(packets) = appended {
+        telemetry
+            .packets
+            .add(PacketKind::Replication, packets as u64);
+    }
 }
 
 fn append_packet<P: Encode + Packet>(

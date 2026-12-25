@@ -1,6 +1,7 @@
 mod bridge;
 mod bridge_plugin;
 mod bridge_queue;
+mod crowd_batches;
 mod dim_inputs;
 mod disconnect;
 mod dispatch;
@@ -12,6 +13,7 @@ mod session;
 pub use bridge::{BridgeFrames, OutboundFlush, PendingConnections, bridge_outbound};
 pub use bridge_plugin::BridgePlugin;
 pub use bridge_queue::{OutboundQueue, PacketRun, QueuedPacket};
+pub use crowd_batches::CrowdBatches;
 pub use dim_inputs::{DimInputs, DimInputsPlugin};
 pub use disconnect::{Departing, DisconnectProtocolPlugin, LeaveUnreported};
 pub use dispatch::{dispatch_encode, run_pending_flush};

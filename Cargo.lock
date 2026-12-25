@@ -6505,6 +6505,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_tasks",
  "bytes",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_channel",

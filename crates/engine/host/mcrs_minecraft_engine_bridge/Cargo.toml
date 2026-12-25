@@ -15,6 +15,7 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_tasks.workspace = true
 bytes.workspace = true
+mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_channel.workspace = true

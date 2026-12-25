@@ -9,7 +9,7 @@ use crate::tile_reach;
 use crate::tile_reach::{Place, Point, TileReach};
 use crate::view::View;
 use mcrs_engine_crowd::{Chooser, Viewpoint};
-use mcrs_engine_tile_delta::{CrowdTable, Hold, Part, ReplicationCodec, ViewerId};
+use mcrs_engine_tile_delta::{CrowdTable, Hold, Part, ReplicationCodec, ViewerId, ViewerPart};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
 
@@ -18,6 +18,7 @@ pub(crate) struct Viewer {
     view: View,
     crowd: CrowdView,
     held: BTreeSet<EntityId>,
+    parts: Vec<ViewerPart>,
     chunks: Vec<Bytes>,
     region: BTreeMap<TileKey, TileReach>,
     tracked_at: Option<Point>,
@@ -29,6 +30,7 @@ impl Viewer {
             view,
             crowd: CrowdView::default(),
             held: BTreeSet::new(),
+            parts: Vec::new(),
             chunks: Vec::new(),
             region: BTreeMap::new(),
             tracked_at: None,
@@ -43,15 +45,26 @@ impl Viewer {
         self.region.keys().copied()
     }
 
-    pub(crate) fn into_chunks(self) -> Vec<Bytes> {
-        self.chunks
+    pub(crate) fn take_parts(&mut self) -> impl Iterator<Item = ViewerPart> + '_ {
+        self.close_chunks();
+        self.parts.drain(..)
     }
 
-    pub(crate) fn take_chunks(&mut self) -> Option<Vec<Bytes>> {
-        if self.chunks.is_empty() {
-            return None;
+    fn close_chunks(&mut self) {
+        if !self.chunks.is_empty() {
+            self.parts
+                .push(ViewerPart::Chunks(mem::take(&mut self.chunks)));
         }
-        Some(mem::take(&mut self.chunks))
+    }
+
+    fn close_picks(&mut self, start: usize, picks: &[u32]) {
+        let bounds = u32::try_from(start)
+            .ok()
+            .zip(u32::try_from(picks.len()).ok());
+        if let Some((start, end)) = bounds.filter(|(start, end)| start < end) {
+            self.close_chunks();
+            self.parts.push(ViewerPart::Picks(start..end));
+        }
     }
 
     pub(crate) fn receive(&mut self, chunks: &mut Vec<Bytes>) {
@@ -148,25 +161,21 @@ impl Viewer {
         self.crowd.shown()
     }
 
-    pub(crate) fn assemble(&mut self, table: &CrowdTable, tick: u64, bytes: &mut Vec<u8>) {
-        self.crowd.append_news(table, tick, bytes);
-        self.take_bytes(bytes);
+    pub(crate) fn assemble(&mut self, table: &CrowdTable, tick: u64, picks: &mut Vec<u32>) {
+        let start = picks.len();
+        self.crowd.append_news(table, tick, picks);
+        self.close_picks(start, picks);
         self.crowd.append_spawns(table, &mut self.chunks);
-        self.crowd.append_first_signals(table, bytes);
-        self.take_bytes(bytes);
+        let start = picks.len();
+        self.crowd.append_first_signals(table, picks);
+        self.close_picks(start, picks);
     }
 
-    pub(crate) fn assemble_changes(&mut self, table: &CrowdTable, bytes: &mut Vec<u8>) {
-        self.crowd.append_removals(table, bytes);
-        self.take_bytes(bytes);
+    pub(crate) fn assemble_changes(&mut self, table: &CrowdTable, picks: &mut Vec<u32>) {
+        let start = picks.len();
+        self.crowd.append_removals(table, picks);
+        self.close_picks(start, picks);
         self.crowd.append_spawns(table, &mut self.chunks);
-    }
-
-    fn take_bytes(&mut self, bytes: &mut Vec<u8>) {
-        if !bytes.is_empty() {
-            self.chunks.push(Bytes::copy_from_slice(bytes));
-            bytes.clear();
-        }
     }
 
     pub(crate) fn moved_little(&self, position: Point) -> bool {

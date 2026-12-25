@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_connection::PacketKind;
 use mcrs_minecraft_protocol::frame::PacketLife;
 
 use crate::player_chat_index::PlayerChatIndex;
-use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_text::Text;
 
 #[derive(Component, Default)]
@@ -54,6 +54,7 @@ pub enum QueuedPacket {
     Encoded(EncodedPacket),
     Run(PacketRun),
     Records(Vec<Bytes>),
+    Crowd(CrowdPicks),
     PlayerChat(Bytes),
     Disconnect {
         cause: DisconnectCause,
@@ -78,7 +79,7 @@ pub struct PacketRun {
 pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
     match payload {
         PacketPayload::EntityPosSync(_) => PacketKind::EntityMove,
-        PacketPayload::Replication(_) => PacketKind::Replication,
+        PacketPayload::Replication(_) | PacketPayload::Crowd(_) => PacketKind::Replication,
         PacketPayload::PlayerInfo(_) | PacketPayload::TabList(_) => PacketKind::PlayerInfo,
         PacketPayload::ChunkLoad { .. }
         | PacketPayload::ChunkUnload(_)
@@ -102,7 +103,7 @@ impl QueuedPacket {
             Self::Payload(payload) => payload_kind(payload),
             Self::Encoded(encoded) => encoded.kind,
             Self::Run(run) => run.kind,
-            Self::Records(_) => PacketKind::Replication,
+            Self::Records(_) | Self::Crowd(_) => PacketKind::Replication,
             Self::PlayerChat(_) | Self::Disconnect { .. } => PacketKind::Other,
         }
     }
@@ -122,6 +123,7 @@ impl From<PacketPayload> for QueuedPacket {
                 packet,
             }),
             PacketPayload::Replication(records) => Self::Records(records),
+            PacketPayload::Crowd(picks) => Self::Crowd(picks),
             PacketPayload::Disconnect { cause, reason } => Self::Disconnect { cause, reason },
             payload => Self::Payload(payload),
         }

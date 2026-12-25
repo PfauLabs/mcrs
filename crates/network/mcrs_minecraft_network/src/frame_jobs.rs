@@ -152,11 +152,7 @@ impl<T: FrameTransform + Default> FrameLane<T> {
         if let Some(lender) = job.lender {
             match self.loans.last_mut() {
                 Some(loan) if loan.lender == lender => loan.jobs = loan.jobs.saturating_add(1),
-                _ => self.loans.push(TransformLoan {
-                    lender,
-                    transform: T::default(),
-                    jobs: 1,
-                }),
+                _ => self.loans.push(TransformLoan::of(lender)),
             }
         }
         self.jobs.push(job);

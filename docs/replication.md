@@ -53,7 +53,11 @@ Delta base
     The last position that a band sent for a player. A relative move starts from it.
 
 Record table
-    The bytes that the players produced in one tick, and the place of the bytes of each player.
+    The bytes that the players produced in one tick, as numbered rows, and the row numbers of each
+    player.
+
+Pick
+    The number of a row that one viewer gets. The picks of a viewer are in the order of the wire.
 
 Spawn bundle
     The packets that make a subject appear on a client, in one bundle.
@@ -118,8 +122,9 @@ Thus the server must limit the visible set.
    not proportional to subjects × viewers.
 3. The Muxer encodes the move of each player one time for each band that is due. All viewers that
    show the player in that band receive the same bytes.
-4. Only the choice of the players, the copy of their records, the encryption and the socket write
-   occur once for each connection.
+4. Only the choice of the players, the picks, the copy of the picked rows, the encryption and the
+   socket write occur once for each connection. The translation of a row to an older version occurs
+   once for each version.
 5. A limit and the bands bound the bytes for each viewer.
 6. A subject that does not change costs zero bytes.
 7. Entity replication has the policy `semantic` (sharding document, section 2). Each subject in
@@ -291,9 +296,14 @@ The Muxer writes the bytes of one viewer in this order:
 4. the spawn bundles;
 5. for each new player: its signals of the tick.
 
-Step 3 goes into one buffer for each viewer. The spawn bundles are shared buffers. A player gets no
-update in the tick of its spawn. Signals and changed entries reach each viewer that shows the
-player in the tick of the change, in each band.
+Steps 1, 2, 3 and 5 are picks: the Muxer appends row numbers to one list for all viewers, and it
+copies no bytes. The spawn bundles are shared buffers. The output of a world in a tick is one batch,
+the record table with the list of picks, and the ordered parts of each viewer. A part is a range of
+the list or a list of shared buffers. The bridge translates the table and copies the rows (RFD 60,
+"Batches of rows").
+
+A player gets no update in the tick of its spawn. Signals and changed entries reach each viewer that
+shows the player in the tick of the change, in each band.
 
 A player that leaves, hides or changes its world goes out of the grid and out of each shown set in
 the same tick. The Muxer has no index from a player to its viewers. When few bodies changed, it
@@ -409,7 +419,8 @@ The PROXY protocol v2 keeps the address of the client.
 
 - Each edge subscribes to the union of the tiles that its viewers need.
 - A cell sends each tile delta to each edge that subscribes: O(active tiles × M).
-- An edge encodes O(changed players × bands) records. It copies O(local viewers × K) records.
+- An edge encodes O(changed players × bands) records, and translates them one time for each client
+  version in use. It copies O(local viewers × K) records.
 - No term is N². The density hits the limit K, not N.
 - The Coordinator keeps the map from session to edge to owner cell. The edge sends the input of a
   player to the owner cell. The input applies at the start of the next tick of that cell.
@@ -499,10 +510,11 @@ for entities that are not players carries the real flag.
 The Muxer runs on one thread. Its work in a tick has two parts:
 
 - The codec writes the record table. The cost is proportional to the players that changed.
-- For each viewer, the Muxer plans the shown set, walks it and copies the due records. The cost is
+- For each viewer, the Muxer plans the shown set, walks it and picks the due rows. The cost is
   proportional to viewers × K.
 
-The second part reads the grid and the table and writes only the viewer. Thus it can run on several
+The second part reads the grid and the table and writes the viewer and the list of picks. With one
+list for each thread, no thread writes the data of another thread. Thus it can run on several
 threads without a lock. The bytes of a viewer do not depend on the thread. No thread is added until
 a measurement asks for it.
 

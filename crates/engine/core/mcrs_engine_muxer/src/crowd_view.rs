@@ -206,11 +206,11 @@ impl CrowdView {
         self.shown.as_slice().len().saturating_mul(4) < limits.shown.saturating_mul(3)
     }
 
-    pub(crate) fn append_news(&mut self, table: &CrowdTable, tick: u64, bytes: &mut Vec<u8>) {
+    pub(crate) fn append_news(&mut self, table: &CrowdTable, tick: u64, picks: &mut Vec<u32>) {
         for &subject in &self.dropped {
-            bytes.extend_from_slice(table.part(subject, Part::LastSignals));
+            picks.extend(table.pick(subject, Part::LastSignals));
         }
-        self.append_removals(table, bytes);
+        self.append_removals(table, picks);
         if table.is_empty() {
             return;
         }
@@ -229,18 +229,18 @@ impl CrowdView {
                 return;
             };
             if is_due {
-                bytes.extend_from_slice(row.part(Part::Update(band)));
+                picks.extend(row.part(Part::Update(band)));
             }
             if is_told {
-                bytes.extend_from_slice(row.part(Part::Signals));
-                bytes.extend_from_slice(row.part(Part::State));
+                picks.extend(row.part(Part::Signals));
+                picks.extend(row.part(Part::State));
             }
         });
     }
 
-    pub(crate) fn append_removals(&self, table: &CrowdTable, bytes: &mut Vec<u8>) {
+    pub(crate) fn append_removals(&self, table: &CrowdTable, picks: &mut Vec<u32>) {
         for &subject in &self.dropped {
-            bytes.extend_from_slice(table.part(subject, Part::Removal));
+            picks.extend(table.pick(subject, Part::Removal));
         }
     }
 
@@ -253,9 +253,9 @@ impl CrowdView {
         );
     }
 
-    pub(crate) fn append_first_signals(&self, table: &CrowdTable, bytes: &mut Vec<u8>) {
+    pub(crate) fn append_first_signals(&self, table: &CrowdTable, picks: &mut Vec<u32>) {
         for &subject in &self.gained {
-            bytes.extend_from_slice(table.part(subject, Part::Signals));
+            picks.extend(table.pick(subject, Part::Signals));
         }
     }
 }

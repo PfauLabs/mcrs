@@ -497,7 +497,27 @@ pub fn tick(app: &mut App) -> Vec<OutboundPlayerPacket> {
     let mut messages = world.resource_mut::<Messages<OutboundPlayerPacket>>();
     let sent: Vec<OutboundPlayerPacket> = messages.drain().collect();
     messages.write_batch(sent.iter().cloned());
+    let read = with_crowd_bytes(world, sent);
     run_pending_flush(world);
+    read
+}
+
+pub fn with_crowd_bytes(
+    world: &World,
+    mut sent: Vec<OutboundPlayerPacket>,
+) -> Vec<OutboundPlayerPacket> {
+    let pending = world.resource::<PendingConnections>();
+    for packet in &mut sent {
+        if let PacketPayload::Crowd(crowd) = &packet.data {
+            let batch = pending.batches.get(crowd.batch).expect("the batch is held");
+            let rows = batch.picks(&crowd.picks).iter();
+            let bytes: Vec<u8> = rows
+                .flat_map(|&row| batch.table.row(row))
+                .copied()
+                .collect();
+            packet.data = PacketPayload::Replication(vec![bytes.into()]);
+        }
+    }
     sent
 }
 

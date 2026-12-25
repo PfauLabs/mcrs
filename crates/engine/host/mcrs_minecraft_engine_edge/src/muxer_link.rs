@@ -5,7 +5,7 @@ use bevy_ecs::world::{FromWorld, Mut, World};
 use bevy_tasks::block_on;
 use mcrs_engine_crowd::Limits;
 use mcrs_engine_link::{Link, Placement};
-use mcrs_engine_tile_delta::{TileDeltas, ViewerBytes};
+use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChunkBatchReceived;
@@ -13,8 +13,8 @@ use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_bus::{PacketPayload, to};
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections};
+use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
 use crate::column_views::{DimColumns, DimRequests};
 use crate::entity_replication::EntityReplication;
@@ -175,10 +175,7 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                         inputs.send_column_requests(dim, requests);
                     }
                 }
-                MuxerOutput::Entities(ViewerBytes { viewer, chunks }) => packets.push(to(
-                    PlayerSession(viewer.0),
-                    PacketPayload::Replication(chunks),
-                )),
+                MuxerOutput::Entities(output) => hold_output(world, output, &mut packets),
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
                 MuxerOutput::TickSent => *lag_ticks = lag_ticks.saturating_sub(1),
             }
@@ -187,6 +184,25 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
             world.write_message_batch(packets);
         }
     });
+}
+
+fn hold_output(
+    world: &mut World,
+    WorldOutput { batch, viewers }: WorldOutput,
+    packets: &mut Vec<OutboundPlayerPacket>,
+) {
+    let batch = world
+        .get_resource_or_init::<PendingConnections>()
+        .batches
+        .hold(batch);
+    let outputs = viewers.into_iter();
+    packets.extend(outputs.map(|ViewerOutput { viewer, part }| {
+        let payload = match part {
+            ViewerPart::Picks(picks) => PacketPayload::Crowd(CrowdPicks { batch, picks }),
+            ViewerPart::Chunks(chunks) => PacketPayload::Replication(chunks),
+        };
+        to(PlayerSession(viewer.0), payload)
+    }));
 }
 
 pub fn acknowledge_batch(
