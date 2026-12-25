@@ -148,6 +148,7 @@ fn a_shared_packet_has_the_same_bytes_for_each_session_of_a_version() {
             play_clientbound::PLAYER_INFO_UPDATE,
             play_clientbound::PLAYER_INFO_REMOVE,
             play_clientbound::SYSTEM_CHAT,
+            play_clientbound::MAP_ITEM_DATA,
         ];
         for id in broadcasts {
             let mut packet = Vec::new();

@@ -91,7 +91,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::DEBUG_ENTITY_VALUE, dropped),
     HookRow::play(source::DEBUG_EVENT, dropped),
     HookRow::play(source::AWARD_STATS, clientbound::award_stats),
-    HookRow::play(source::MAP_ITEM_DATA, |c, f| {
+    HookRow::play_packet_only(source::MAP_ITEM_DATA, &[], |c, f| {
         clientbound::map_item_data(c.hop, c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
