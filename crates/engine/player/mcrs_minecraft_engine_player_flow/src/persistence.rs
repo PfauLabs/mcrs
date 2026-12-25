@@ -646,10 +646,6 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 }
 
-pub(crate) fn carried_view_limit(snapshot: &PersistedSnapshot) -> Option<MaxViewDistance> {
-    get_logged(snapshot, MAX_VIEW_DISTANCE_KEYS)
-}
-
 pub(crate) fn forget_placement(snapshot: &mut PersistedSnapshot) {
     for key in POSE_KEYS.iter().chain(DIMENSION_KEYS) {
         snapshot.remove(key);

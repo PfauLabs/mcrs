@@ -20,7 +20,7 @@ pub use menu_packet::{MenuEvent, MenuPacket, PatchNames, SlotStack, decode};
 pub use player_action_status::PlayerActionStatus;
 pub use player_ban::PlayerBan;
 pub use scenario::{
-    Action, ExpectedPacket, Observe, PlayerFileRead, ProbeMainArm, Scenario, Step, Target,
+    Action, ExpectedPacket, Observe, PlayerFileRead, Scenario, Step, Target,
     needs_pose,
 };
 pub use sound_played::SoundPlayed;

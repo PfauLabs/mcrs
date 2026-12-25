@@ -222,22 +222,6 @@ pub struct Step {
     pub deviation: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ProbeMainArm {
-    Left,
-    Right,
-}
-
-impl From<ProbeMainArm> for MainArm {
-    fn from(arm: ProbeMainArm) -> Self {
-        match arm {
-            ProbeMainArm::Left => Self::Left,
-            ProbeMainArm::Right => Self::Right,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayerFileRead {
     pub client: String,
@@ -262,7 +246,7 @@ pub enum Action {
     },
     ClientMainArm {
         client: String,
-        arm: ProbeMainArm,
+        arm: MainArm,
     },
     PunchExtraByte {
         client: String,

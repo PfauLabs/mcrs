@@ -85,7 +85,8 @@ pub fn air_entry(air: Air) -> MetadataEntry<'static> {
     }
 }
 
-fn pose_entry(pose: Pose) -> MetadataEntry<'static> {
+#[must_use]
+pub fn pose_entry(pose: Pose) -> MetadataEntry<'static> {
     MetadataEntry {
         index: POSE,
         value: MetaDataValue::Pose(pose),

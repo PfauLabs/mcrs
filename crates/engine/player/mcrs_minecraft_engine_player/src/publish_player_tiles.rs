@@ -77,7 +77,6 @@ pub fn publish_player_tiles(
         let tile = TileKey::at(transform.translation);
         let corpse_removed = entry_sources
             .dying
-            .as_ref()
             .is_some_and(|dying| dying.state().corpse_removed());
         let hidden = hidden_by.is_some_and(HiddenBy::hides_body);
         let visibility = visibility(hidden || corpse_removed);

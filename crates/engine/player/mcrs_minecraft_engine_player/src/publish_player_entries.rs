@@ -31,12 +31,12 @@ pub struct PublishPlayerEntries;
 
 #[derive(QueryData)]
 pub(crate) struct EntrySources {
-    pose: Ref<'static, Pose>,
+    pose: &'static Pose,
     shift: Ref<'static, ShiftKey>,
     sprinting: Ref<'static, PlayerSprinting>,
     health: Option<Ref<'static, Health>>,
     air: Option<Ref<'static, Air>>,
-    pub(crate) dying: Option<Ref<'static, Dying>>,
+    pub(crate) dying: Option<&'static Dying>,
     info: Option<Ref<'static, ClientInfo>>,
 }
 
@@ -78,7 +78,7 @@ impl EntrySourcesItem<'_, '_> {
     }
 
     fn shown_pose(&self) -> Pose {
-        let died = self.dying.as_ref().is_some_and(|dying| dying.died());
+        let died = self.dying.is_some_and(Dying::died);
         if self.health.is_some() && died {
             Pose::Dying
         } else {

@@ -22,11 +22,6 @@ impl MaxViewDistance {
     pub const fn columns(self) -> u8 {
         self.0
     }
-
-    #[must_use]
-    pub fn in_force(player: Option<Self>, dimension: Option<Self>) -> Self {
-        player.or(dimension).unwrap_or_default()
-    }
 }
 
 impl Default for MaxViewDistance {

@@ -75,11 +75,7 @@ pub(crate) fn consume_inbound_player_spawn(
         };
         let transform = join_transform(&spawn.snapshot, saved_spawn.as_deref());
         let client_info = spawn.snapshot.client_info();
-        let view_distance = view_distance(
-            client_info.as_ref(),
-            persistence::carried_view_limit(&spawn.snapshot).as_ref(),
-            view_limit,
-        );
+        let view_distance = view_distance(client_info.as_ref(), None, view_limit);
         let op_level = ops.level_of(&profile.id, *default_op_level);
         let arrival = Arrival::absolute(transform);
         let mut teleport_state = TeleportSync::default();

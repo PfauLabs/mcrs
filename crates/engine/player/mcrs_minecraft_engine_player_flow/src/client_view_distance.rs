@@ -31,7 +31,7 @@ pub(crate) fn derive_view_distances(
         if dimensions.contains(entity) {
             players
                 .iter_mut()
-                .filter(|(_, dimension, own, _)| dimension.0 == entity && own.is_none())
+                .filter(|(_, dimension, _, _)| dimension.0 == entity)
                 .for_each(derive);
         } else if let Ok(player) = players.get_mut(entity) {
             derive(player);
@@ -45,6 +45,42 @@ pub(crate) fn view_distance(
     dimension: Option<&MaxViewDistance>,
 ) -> PlayerViewDistance {
     let requested = info.map_or(MaxViewDistance::MIN.columns(), |info| info.view_distance);
-    let limit = MaxViewDistance::in_force(player.copied(), dimension.copied());
+    let limit = player.or(dimension).copied().unwrap_or_default();
     PlayerViewDistance::new(requested, limit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcrs_minecraft_core::MainArm;
+    use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts};
+
+    #[test]
+    fn menu_dev_008_the_limit_of_the_player_replaces_the_limit_of_the_dimension() {
+        let limit = |columns| Some(MaxViewDistance::new(columns).unwrap());
+        let cases = [
+            (96, limit(24), limit(8), 24),
+            (96, limit(4), limit(8), 4),
+            (96, None, limit(8), 8),
+            (96, None, limit(96), 96),
+            (96, None, None, 16),
+            (12, None, None, 12),
+            (0, limit(24), None, 2),
+            (1, None, limit(2), 2),
+        ];
+        for (requested, player, dimension, expected) in cases {
+            let info = ClientInfo {
+                locale: String::new(),
+                view_distance: requested,
+                chat_mode: ChatMode::default(),
+                displayed_skin_parts: DisplayedSkinParts::new(),
+                main_arm: MainArm::default(),
+            };
+            assert_eq!(
+                view_distance(Some(&info), player.as_ref(), dimension.as_ref()).distance(),
+                expected,
+                "request {requested}, player {player:?}, dimension {dimension:?}"
+            );
+        }
+    }
 }

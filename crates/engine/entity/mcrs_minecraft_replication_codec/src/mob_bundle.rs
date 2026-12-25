@@ -4,14 +4,14 @@ use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    MOB_FLAG_LEFT_HANDED, MOB_FLAG_NO_AI, MOB_FLAGS, POSE,
+    MOB_FLAG_LEFT_HANDED, MOB_FLAG_NO_AI, MOB_FLAGS,
 };
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_replication::{MobState, ReportedEntry, health_entry, record};
+use mcrs_minecraft_replication::{MobState, ReportedEntry, health_entry, pose_entry, record};
 use mcrs_voxel::BlockPos;
 
 const ITEM_STACK: u8 = 8;
@@ -112,7 +112,7 @@ impl Entries {
             Self::Living(living) => {
                 let mut entries = Vec::new();
                 if living.dying {
-                    entries.push(pose_entry());
+                    entries.push(pose_entry(Pose::Dying));
                 }
                 entries.push(health_entry(living.health));
                 entries
@@ -132,7 +132,7 @@ impl Entries {
             (Self::Living(now), Self::Living(sent)) => {
                 let mut changed = Vec::new();
                 if now.dying != sent.dying {
-                    changed.push(pose_entry());
+                    changed.push(pose_entry(Pose::Dying));
                 }
                 if now.health.to_bits() != sent.health.to_bits() {
                     changed.push(health_entry(now.health));
@@ -153,7 +153,7 @@ impl Entries {
 pub(crate) fn spawn_data(looks: &MobLooks, living: LivingEntries) -> Metadata<'static> {
     let mut entries = Vec::with_capacity(3 + looks.type_entries.len());
     if living.dying {
-        entries.push(pose_entry());
+        entries.push(pose_entry(Pose::Dying));
     }
     entries.push(health_entry(living.health));
     let flags = if looks.no_ai { MOB_FLAG_NO_AI } else { 0 }
@@ -170,13 +170,6 @@ pub(crate) fn spawn_data(looks: &MobLooks, living: LivingEntries) -> Metadata<'s
     }
     entries.extend(looks.type_entries.iter().cloned());
     Metadata(entries)
-}
-
-pub(crate) fn pose_entry() -> MetadataEntry<'static> {
-    MetadataEntry {
-        index: POSE,
-        value: MetaDataValue::Pose(Pose::Dying),
-    }
 }
 
 fn item_entry(stack: &WireStack) -> MetadataEntry<'static> {
