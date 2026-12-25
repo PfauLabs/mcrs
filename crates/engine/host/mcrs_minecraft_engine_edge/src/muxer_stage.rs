@@ -132,6 +132,7 @@ mod tests {
     use bevy_math::DVec3;
     use bevy_tasks::block_on;
     use bytes::Bytes;
+    use mcrs_engine_crowd::Limits;
     use mcrs_engine_link::{InlineEnd, Link, Placement};
     use mcrs_engine_muxer::{TileRadius, View};
     use mcrs_engine_tile_delta::{
@@ -192,6 +193,7 @@ mod tests {
         link.send(MuxerCall::Entities(MuxerInput::Open {
             world: world_id,
             tile_width: NonZeroU32::new(16).expect("nonzero width"),
+            limits: Limits::default(),
         }));
         link.send(MuxerCall::Dim {
             dim,

@@ -1,31 +1,24 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::num::NonZeroU32;
-use std::ops::RangeInclusive;
 
 use bytes::Bytes;
 
-use crate::planner;
-use crate::planner::{Measured, Point, SubscriptionChange, TileHeader};
-use crate::subscription::Subscription;
+use crate::crowd_view::{Crowd, CrowdView, Pace};
 use crate::tile_reach;
-use crate::tile_reach::{Place, TileReach};
-use crate::tile_stream::TileStream;
+use crate::tile_reach::{Place, Point, TileReach};
 use crate::view::View;
-use mcrs_engine_tile_delta::{Hold, ReplicationCodec, Tier, TileBlob, ViewerId};
+use mcrs_engine_crowd::{Chooser, Viewpoint};
+use mcrs_engine_tile_delta::{CrowdTable, Hold, Part, ReplicationCodec, ViewerId};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
 
 #[derive(Debug)]
 pub(crate) struct Viewer {
     view: View,
-    subscriptions: BTreeMap<TileKey, Subscription>,
+    crowd: CrowdView,
     held: BTreeSet<EntityId>,
     chunks: Vec<Bytes>,
-    counted: usize,
-    average_sixteenths: u64,
-    measured: Measured,
-    settled_at: Option<Point>,
     region: BTreeMap<TileKey, TileReach>,
     tracked_at: Option<Point>,
 }
@@ -34,32 +27,16 @@ impl Viewer {
     pub(crate) fn new(view: View) -> Self {
         Self {
             view,
-            subscriptions: BTreeMap::new(),
+            crowd: CrowdView::default(),
             held: BTreeSet::new(),
             chunks: Vec::new(),
-            counted: 0,
-            average_sixteenths: 0,
-            measured: Measured::default(),
-            settled_at: None,
             region: BTreeMap::new(),
             tracked_at: None,
         }
     }
 
-    pub(crate) fn retarget(&mut self, view: View) -> Vec<TileKey> {
-        let restart = self.view.subject != view.subject;
-        let dropped = self
-            .subscriptions
-            .keys()
-            .filter(|&&tile| restart || !view.contains(tile))
-            .copied()
-            .collect();
+    pub(crate) fn retarget(&mut self, view: View) {
         self.view = view;
-        dropped
-    }
-
-    pub(crate) fn subscribed_tiles(&self) -> impl Iterator<Item = TileKey> + '_ {
-        self.subscriptions.keys().copied()
     }
 
     pub(crate) fn watched_tiles(&self) -> impl Iterator<Item = TileKey> + '_ {
@@ -74,7 +51,6 @@ impl Viewer {
         if self.chunks.is_empty() {
             return None;
         }
-        self.counted = 0;
         Some(mem::take(&mut self.chunks))
     }
 
@@ -91,29 +67,106 @@ impl Viewer {
         codec.hold(viewer, change, &mut self.chunks);
     }
 
-    pub(crate) fn position<C: ReplicationCodec>(&self, codec: &C, tile_width: NonZeroU32) -> Point {
-        let width = f64::from(tile_width.get());
-        match self
-            .view
-            .subject
+    fn viewpoint<C: ReplicationCodec>(&self, codec: &C, tile_width: NonZeroU32) -> Viewpoint {
+        let own = self.view.subject;
+        let center = self.view.center;
+        let position = own
             .and_then(|subject| codec.position(subject))
-        {
-            Some([x, _, z]) => Point { x, z },
-            None => Point {
-                x: (f64::from(self.view.center.x) + 0.5) * width,
-                z: (f64::from(self.view.center.z) + 0.5) * width,
-            },
+            .unwrap_or_else(|| {
+                [center.x, center.y, center.z]
+                    .map(|axis| (f64::from(axis) + 0.5) * f64::from(tile_width.get()))
+            });
+        Viewpoint {
+            position,
+            own,
+            reach: u32::from(self.view.radius.x).saturating_mul(tile_width.get()),
         }
     }
 
-    pub(crate) fn is_settled(
-        &self,
-        position: Point,
-        changed: impl IntoIterator<Item = TileKey>,
-    ) -> bool {
-        self.settled_at == Some(position)
-            && !planner::reads_budget(self.measured)
-            && !changed.into_iter().any(|tile| self.view.contains(tile))
+    pub(crate) fn position<C: ReplicationCodec>(&self, codec: &C, tile_width: NonZeroU32) -> Point {
+        let [x, _, z] = self.viewpoint(codec, tile_width).position;
+        Point { x, z }
+    }
+
+    pub(crate) fn plan<C: ReplicationCodec>(
+        &mut self,
+        viewer: ViewerId,
+        codec: &C,
+        tile_width: NonZeroU32,
+        crowd: Crowd<'_>,
+        chooser: &mut Chooser,
+    ) {
+        self.crowd.settle_bodies(crowd.table);
+        self.choose(viewer, codec, tile_width, crowd, chooser);
+    }
+
+    pub(crate) fn choose_again<C: ReplicationCodec>(
+        &mut self,
+        viewer: ViewerId,
+        codec: &C,
+        tile_width: NonZeroU32,
+        crowd: Crowd<'_>,
+        chooser: &mut Chooser,
+    ) {
+        self.crowd.forget_changes();
+        self.choose(viewer, codec, tile_width, crowd, chooser);
+    }
+
+    fn choose<C: ReplicationCodec>(
+        &mut self,
+        viewer: ViewerId,
+        codec: &C,
+        tile_width: NonZeroU32,
+        crowd: Crowd<'_>,
+        chooser: &mut Chooser,
+    ) {
+        let viewpoint = self.viewpoint(codec, tile_width);
+        let pace = if codec.is_behind(viewer) {
+            Pace::Behind
+        } else {
+            Pace::Normal
+        };
+        self.crowd
+            .plan_if_due(viewer, crowd, viewpoint, pace, chooser);
+    }
+
+    pub(crate) fn write_changes<C: ReplicationCodec>(&self, codec: &mut C, table: &mut CrowdTable) {
+        for &subject in self.crowd.dropped() {
+            if table.part(subject, Part::Removal).is_empty() {
+                codec.write_removal(subject, table);
+            }
+        }
+        for &subject in self.crowd.gained() {
+            if table.spawn(subject).is_none() {
+                codec.write_spawn(subject, table);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shown(&self) -> &mcrs_engine_crowd::ShownSet {
+        self.crowd.shown()
+    }
+
+    pub(crate) fn assemble(&mut self, table: &CrowdTable, tick: u64, bytes: &mut Vec<u8>) {
+        self.crowd.append_news(table, tick, bytes);
+        self.take_bytes(bytes);
+        self.crowd.append_spawns(table, &mut self.chunks);
+        self.crowd.append_first_signals(table, bytes);
+        self.take_bytes(bytes);
+    }
+
+    pub(crate) fn assemble_changes(&mut self, table: &CrowdTable, bytes: &mut Vec<u8>) {
+        self.crowd.append_removals(table, bytes);
+        self.take_bytes(bytes);
+        self.crowd.append_spawns(table, &mut self.chunks);
+    }
+
+    fn take_bytes(&mut self, bytes: &mut Vec<u8>) {
+        if !bytes.is_empty() {
+            self.chunks.push(Bytes::copy_from_slice(bytes));
+            bytes.clear();
+        }
     }
 
     pub(crate) fn moved_little(&self, position: Point) -> bool {
@@ -169,64 +222,13 @@ impl Viewer {
         place: Option<Place>,
     ) -> Option<HoldChange> {
         let wanted = self.wants(codec, subject, place);
-        self.settle_hold(subject, wanted.then_some(Tier::NEAREST))
-    }
-
-    pub(crate) fn wanted_tier(
-        &self,
-        tile: TileKey,
-        rank: usize,
-        subject: EntityId,
-    ) -> Option<Tier> {
-        if Some(subject) == self.view.subject {
-            return None;
-        }
-        self.subscriptions.get(&tile)?.tier_of(rank)
-    }
-
-    pub(crate) fn visible_ranks(&self, tile: TileKey) -> usize {
-        self.subscriptions
-            .get(&tile)
-            .map_or(0, Subscription::visible_ranks)
-    }
-
-    pub(crate) fn receives(&self, tile: TileKey, tier: Tier) -> bool {
-        self.subscriptions.get(&tile).is_some_and(|subscription| {
-            subscription
-                .layers
-                .iter()
-                .any(|layer| layer.tier == Some(tier))
-        })
-    }
-
-    pub(crate) fn replace_subscription(
-        &mut self,
-        tile: TileKey,
-        subscription: Option<Subscription>,
-    ) -> Subscription {
-        let old = match subscription {
-            Some(subscription) => self.subscriptions.insert(tile, subscription),
-            None => self.subscriptions.remove(&tile),
-        };
-        old.unwrap_or_default()
-    }
-
-    pub(crate) fn holds(&self, subject: EntityId) -> bool {
-        self.held.contains(&subject)
-    }
-
-    pub(crate) fn settle_hold(
-        &mut self,
-        subject: EntityId,
-        wanted: Option<Tier>,
-    ) -> Option<HoldChange> {
         let held = self.held.contains(&subject);
-        match wanted {
-            Some(tier) if !held => {
+        match (wanted, held) {
+            (true, false) => {
                 self.held.insert(subject);
-                Some(HoldChange::Gained(Gain { subject, tier }))
+                Some(HoldChange::Gained(subject))
             }
-            None if held => {
+            (false, true) => {
                 self.held.remove(&subject);
                 Some(HoldChange::Lost(subject))
             }
@@ -234,122 +236,13 @@ impl Viewer {
         }
     }
 
-    pub(crate) fn gain<C: ReplicationCodec>(
-        &mut self,
-        codec: &mut C,
-        viewer: ViewerId,
-        members: &[EntityId],
-        tier: Tier,
-    ) {
-        let own = self.view.subject;
-        for &subject in members {
-            if Some(subject) != own && self.held.insert(subject) {
-                codec.hold(viewer, Hold::Gain { subject, tier }, &mut self.chunks);
-            }
-        }
+    pub(crate) fn holds(&self, subject: EntityId) -> bool {
+        self.held.contains(&subject)
     }
-
-    pub(crate) fn lose(&mut self, members: &[EntityId], lost: &mut Vec<EntityId>) {
-        lost.extend(members.iter().filter(|subject| self.held.remove(subject)));
-    }
-
-    pub(crate) fn append_keyframe(&mut self, blob: &TileBlob, window: &RangeInclusive<EntityId>) {
-        let own = self.view.subject;
-        blob.append_kept(&mut self.chunks, |subject| {
-            window.contains(&subject) && Some(subject) != own
-        });
-    }
-
-    pub(crate) fn plan(
-        &mut self,
-        tile_width: NonZeroU32,
-        position: Point,
-        headers: &mut Vec<TileHeader>,
-        tiles: &BTreeMap<TileKey, TileStream>,
-    ) -> Vec<SubscriptionChange> {
-        headers.clear();
-        headers.extend(
-            self.view
-                .rows()
-                .flat_map(|row| tiles.range(row))
-                .map(|(&tile, stream)| TileHeader {
-                    tile,
-                    count: stream.subjects.len(),
-                })
-                .filter(|header| header.count > 0),
-        );
-        let changes = planner::plan(
-            tile_width,
-            position,
-            &self.subscriptions,
-            headers,
-            self.measured,
-        );
-        self.settled_at = changes.is_empty().then_some(position);
-        changes
-    }
-
-    pub(crate) fn append_tier(
-        &mut self,
-        tile: TileKey,
-        stream: &TileStream,
-        tier: Tier,
-        blob: &TileBlob,
-        gained: &[Gain],
-    ) {
-        let Some(subscription) = self.subscriptions.get(&tile) else {
-            return;
-        };
-        let own = self.view.subject;
-        for (layer, layer_state) in subscription.layers.iter().enumerate() {
-            let window = stream
-                .window(layer)
-                .filter(|_| layer_state.tier == Some(tier));
-            let Some(window) = window else {
-                continue;
-            };
-            blob.append_kept(&mut self.chunks, |subject| {
-                window.contains(&subject)
-                    && Some(subject) != own
-                    && !gained.iter().any(|gain| gain.subject == subject)
-            });
-        }
-    }
-
-    pub(crate) fn measure(&mut self, budget: u64) {
-        let new = self.chunks.get(self.counted..).unwrap_or_default();
-        let bytes: u64 = new.iter().map(|chunk| chunk.len() as u64).sum();
-        self.counted = self.chunks.len();
-        self.average_sixteenths = self
-            .average_sixteenths
-            .saturating_sub(self.average_sixteenths / 16)
-            .saturating_add(bytes);
-        let average = self.average_sixteenths / 16;
-        let previous = self.measured;
-        self.measured = Measured {
-            average,
-            over: if average > budget {
-                previous.over.saturating_add(1)
-            } else {
-                0
-            },
-            calm: if average.saturating_mul(10) < budget.saturating_mul(7) {
-                previous.calm.saturating_add(1)
-            } else {
-                0
-            },
-        };
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Gain {
-    pub(crate) subject: EntityId,
-    pub(crate) tier: Tier,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum HoldChange {
-    Gained(Gain),
+    Gained(EntityId),
     Lost(EntityId),
 }

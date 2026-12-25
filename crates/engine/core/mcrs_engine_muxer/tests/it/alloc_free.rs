@@ -1,10 +1,11 @@
 use std::num::NonZeroU32;
 
 use bytes::Bytes;
+use mcrs_engine_crowd::{Band, Limits};
 use mcrs_engine_muxer::{Muxer, TileRadius, View};
 use mcrs_engine_tile_delta::{
-    BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileBlob, TileDelta,
-    TileDeltas, ViewerBytes, ViewerId,
+    CrowdTable, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta, TileDeltas,
+    ViewerBytes, ViewerId,
 };
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_test_alloc::{CountingAllocator, allocations};
@@ -15,6 +16,7 @@ static GLOBAL: CountingAllocator = CountingAllocator;
 struct SilentCodec {
     range: Option<u32>,
     position: [f64; 3],
+    movers: u64,
 }
 
 impl ReplicationCodec for SilentCodec {
@@ -23,20 +25,23 @@ impl ReplicationCodec for SilentCodec {
 
     fn apply(&mut self, _tick: u64, _delta: &TileDelta<()>) {}
 
-    fn blob(
-        &mut self,
-        _tick: u64,
-        _tier: Tier,
-        _subjects: &[EntityId],
-        _kind: BlobKind,
-    ) -> TileBlob {
-        TileBlob {
-            bytes: Bytes::new(),
-            ranges: Vec::new(),
+    fn start_body(&mut self, _subject: EntityId) {}
+
+    fn write_news(&mut self, tick: u64, table: &mut CrowdTable) {
+        for subject in (0..self.movers).map(EntityId) {
+            for band in Band::ALL {
+                if band.is_due(subject, tick) {
+                    table.write(subject, Part::Update(band), |bytes| {
+                        bytes.extend_from_slice(b"move");
+                    });
+                }
+            }
         }
     }
 
-    fn refresh(&mut self, _subject: EntityId) {}
+    fn write_removal(&mut self, _subject: EntityId, _table: &mut CrowdTable) {}
+
+    fn write_spawn(&mut self, _subject: EntityId, _table: &mut CrowdTable) {}
 
     fn hold(&mut self, _viewer: ViewerId, _change: Hold<'_>, _chunks: &mut Vec<Bytes>) {}
 
@@ -53,14 +58,23 @@ impl ReplicationCodec for SilentCodec {
     fn position(&self, _subject: EntityId) -> Option<[f64; 3]> {
         Some(self.position)
     }
+
+    fn is_behind(&self, _viewer: ViewerId) -> bool {
+        false
+    }
 }
 
 fn muxer(range: Option<u32>) -> Muxer<SilentCodec> {
     let codec = SilentCodec {
         range,
         position: [0.0; 3],
+        movers: 0,
     };
-    Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"))
+    Muxer::new(
+        codec,
+        NonZeroU32::new(32).expect("a tile width"),
+        Limits::default(),
+    )
 }
 
 fn deltas(tick: u64, tiles: &[TileKey], event: fn() -> EntityEvent<()>) -> TileDeltas<()> {
@@ -212,4 +226,60 @@ fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
         0,
         "no tile of the view has a subject"
     );
+}
+
+#[test]
+fn a_warm_tick_of_a_crowd_allocates_only_the_two_buffers_that_each_viewer_gives_away() {
+    const PLAYERS: u64 = 64;
+    const VIEWERS: u64 = 16;
+    let tile = TileKey::new(0, 0, 0);
+    let tick_of = |tick, event: fn() -> EntityEvent<()>| {
+        let events = (0..PLAYERS)
+            .map(|subject| SubjectEvent {
+                subject: EntityId(subject),
+                event: event(),
+            })
+            .collect();
+        TileDeltas {
+            tick,
+            tiles: vec![TileDelta { tile, events }],
+        }
+    };
+    let codec = SilentCodec {
+        range: None,
+        position: [0.0; 3],
+        movers: PLAYERS,
+    };
+    let limits = Limits {
+        shown: 48,
+        full_rate: 8,
+    };
+    let mut muxer = Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"), limits);
+    muxer.publish(&tick_of(0, || EntityEvent::Spawn(())));
+    for viewer in 0..VIEWERS {
+        let view = View {
+            center: tile,
+            radius: TileRadius::new(4, 0, 4),
+            subject: Some(EntityId(viewer)),
+        };
+        muxer.subscribe(ViewerId(viewer), view);
+    }
+    let moves: Vec<TileDeltas<()>> = (1..81)
+        .map(|tick| tick_of(tick, || EntityEvent::Move(())))
+        .collect();
+    let (warm, measured) = moves.split_at(40);
+    for tick in warm {
+        muxer.publish(tick);
+        muxer.take_output().for_each(drop);
+    }
+
+    let before = allocations();
+    let mut outputs = 0;
+    for tick in measured {
+        muxer.publish(tick);
+        outputs += muxer.take_output().count();
+    }
+
+    assert_eq!(outputs, measured.len() * VIEWERS as usize);
+    assert_eq!(allocations() - before, 2 * outputs);
 }

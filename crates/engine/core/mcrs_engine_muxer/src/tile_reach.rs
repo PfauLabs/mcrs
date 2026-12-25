@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use crate::planner::Point;
 use crate::view::View;
 use mcrs_minecraft_entity_key::TileKey;
 
@@ -9,6 +8,12 @@ pub(crate) const MAX_RANGE: u32 = 1536;
 const KEEP_MARGIN: f64 = 1.0;
 
 pub(crate) const RETRACK_STEP: f64 = 0.5;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Point {
+    pub(crate) x: f64,
+    pub(crate) z: f64,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct TileReach {

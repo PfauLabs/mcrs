@@ -3,6 +3,7 @@ use std::num::NonZeroU32;
 
 use crate::muxer::Muxer;
 use crate::view::View;
+use mcrs_engine_crowd::Limits;
 use mcrs_engine_tile_delta::{ReplicationCodec, TileDeltas, ViewerBytes, ViewerId, WorldId};
 
 #[non_exhaustive]
@@ -10,6 +11,7 @@ pub enum MuxerInput<C: ReplicationCodec> {
     Open {
         world: WorldId,
         tile_width: NonZeroU32,
+        limits: Limits,
     },
     Close {
         world: WorldId,
@@ -48,10 +50,14 @@ impl<C: ReplicationCodec> Default for Muxers<C> {
 impl<C: ReplicationCodec + Default> Muxers<C> {
     pub fn apply(&mut self, input: MuxerInput<C>) {
         let world = match input {
-            MuxerInput::Open { world, tile_width } => {
+            MuxerInput::Open {
+                world,
+                tile_width,
+                limits,
+            } => {
                 self.worlds
                     .entry(world)
-                    .or_insert_with(|| Muxer::new(C::default(), tile_width));
+                    .or_insert_with(|| Muxer::new(C::default(), tile_width, limits));
                 return;
             }
             MuxerInput::Close { world } => {

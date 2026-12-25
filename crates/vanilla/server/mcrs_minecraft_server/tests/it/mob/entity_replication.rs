@@ -1,5 +1,6 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
+use mcrs_engine_crowd::Limits;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::PacketPayload;
@@ -17,9 +18,9 @@ use crate::host_app::{self, PlayServer, sent_to};
 use crate::mock_connection;
 use crate::packet_viewer::PacketViewer;
 
-const SLOWEST_TIER_TICKS: usize = 20;
+const SLOWEST_UPDATE_TICKS: usize = 8;
 
-const CAP: usize = 200;
+const FILL_TICKS: usize = 40;
 
 #[derive(Default)]
 struct ClientModel {
@@ -89,14 +90,11 @@ impl ClientModel {
     }
 
     fn step(&mut self, id: VarInt, delta: &VecDelta) {
-        let steps: Vec<[i16; 3]> = match delta {
-            VecDelta::Linear(delta) => vec![*delta],
-            VecDelta::Stepped { steps, .. } => steps.iter().map(|step| step.delta).collect(),
+        let &VecDelta::Linear(delta) = delta else {
+            panic!("a player moves in one step");
         };
         if let Some(pos) = self.entities.get_mut(&id.0) {
-            for delta in steps {
-                *pos = position_delta::decode(*pos, delta);
-            }
+            *pos = position_delta::decode(*pos, delta);
         }
     }
 
@@ -273,7 +271,7 @@ fn walk_away(muxer: Placement) {
     for step in 1..=20 {
         let target = start + DVec3::new(2.3 * f64::from(step), 0.0, 0.0);
         scene.place_second(target);
-        scene.tick(SLOWEST_TIER_TICKS - 1);
+        scene.tick(SLOWEST_UPDATE_TICKS - 1);
         let seen = scene.first_sees_second_at().unwrap();
         assert!(
             seen.distance(target) < 1e-3,
@@ -282,7 +280,7 @@ fn walk_away(muxer: Placement) {
     }
     let jumped = start + DVec3::new(60.0, 0.0, 0.0);
     scene.place_second(jumped);
-    scene.tick(SLOWEST_TIER_TICKS - 1);
+    scene.tick(SLOWEST_UPDATE_TICKS - 1);
     assert!(
         scene.first_sees_second_at().unwrap().distance(jumped) < 1e-3,
         "a jump of more than 8 blocks lands where the server has the walker"
@@ -294,15 +292,15 @@ fn walk_away(muxer: Placement) {
 }
 
 #[test]
-fn a_crowd_is_listed_with_no_cap_and_shown_up_to_the_cap() {
+fn a_crowd_is_listed_with_no_cap_and_shown_up_to_the_limit() {
     a_crowd_lists_every_player_and_costs_nothing_once_it_stands_still();
-    a_crowd_past_the_cap_shows_at_most_the_cap_and_moves_each_player_it_shows();
+    a_crowd_past_the_limit_shows_at_most_the_limit_and_moves_each_player_it_shows();
 }
 
 fn a_crowd_lists_every_player_and_costs_nothing_once_it_stands_still() {
     let players = 90;
     let mut scene = Scene::crowd(players, 1);
-    scene.tick(SLOWEST_TIER_TICKS);
+    scene.tick(FILL_TICKS);
 
     let client = &scene.viewers[0].client;
     assert_eq!(
@@ -312,7 +310,7 @@ fn a_crowd_lists_every_player_and_costs_nothing_once_it_stands_still() {
     );
 
     let settled = scene.viewers[0].received_bytes;
-    scene.tick(4 * SLOWEST_TIER_TICKS);
+    scene.tick(4 * SLOWEST_UPDATE_TICKS);
     assert_eq!(
         scene.viewers[0].received_bytes - settled,
         0,
@@ -332,23 +330,24 @@ fn a_player_that_disconnects_leaves_the_player_list_of_its_viewers() {
     assert_eq!(scene.first_sees_second_at(), None);
 }
 
-fn a_crowd_past_the_cap_shows_at_most_the_cap_and_moves_each_player_it_shows() {
-    let players = CAP + 20;
+fn a_crowd_past_the_limit_shows_at_most_the_limit_and_moves_each_player_it_shows() {
+    let limit = Limits::default().shown;
+    let players = limit + 20;
     let mut scene = Scene::crowd(players, 1);
     let origin = scene.position(0);
     for index in 1..players {
         let tile = (index % 7) as f64 - 3.0;
         scene.place(index, origin + DVec3::new(32.0 * tile, 0.0, 0.0));
     }
-    scene.tick(SLOWEST_TIER_TICKS);
+    scene.tick(FILL_TICKS);
     let shown = scene.viewers[0].client.entities.len();
     assert!(
-        (CAP / 2..=CAP).contains(&shown),
+        (limit * 4 / 5..=limit).contains(&shown),
         "the client shows {shown} of {players} players"
     );
 
     let start: Vec<DVec3> = (0..players).map(|index| scene.position(index)).collect();
-    for step in 1..=SLOWEST_TIER_TICKS {
+    for step in 1..=SLOWEST_UPDATE_TICKS {
         for (index, start) in start.iter().enumerate().skip(1) {
             scene.place(index, *start + DVec3::new(0.0, 0.0, 0.25 * step as f64));
         }
@@ -367,12 +366,12 @@ fn a_crowd_past_the_cap_shows_at_most_the_cap_and_moves_each_player_it_shows() {
     scene.tick(2);
     assert!(
         exact(&mut scene) >= 31,
-        "the nearest tier shows its players where they are within 2 ticks"
+        "the nearest band shows its players where they are within 2 ticks"
     );
-    scene.tick(SLOWEST_TIER_TICKS);
+    scene.tick(SLOWEST_UPDATE_TICKS);
     assert_eq!(
         exact(&mut scene),
         scene.viewers[0].client.entities.len(),
-        "each tier shows its players where they stopped"
+        "each band shows its players where they stopped"
     );
 }

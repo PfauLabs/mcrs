@@ -1,0 +1,181 @@
+use std::ops::Range;
+
+use bytes::{Bytes, BytesMut};
+use hashbrown::HashMap;
+use mcrs_engine_crowd::Band;
+use mcrs_minecraft_entity_key::{EntityId, mix};
+
+const PARTS: usize = 7;
+
+const FILTER_WORDS: usize = 64;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Update(Band),
+    Signals,
+    State,
+    LastSignals,
+    Removal,
+}
+
+impl Part {
+    const fn index(self) -> usize {
+        match self {
+            Self::Update(Band::Near) => 0,
+            Self::Update(Band::Middle) => 1,
+            Self::Update(Band::Far) => 2,
+            Self::Signals => 3,
+            Self::State => 4,
+            Self::LastSignals => 5,
+            Self::Removal => 6,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Body {
+    #[default]
+    Same,
+    Renewed,
+    Gone,
+}
+
+#[derive(Debug)]
+pub struct CrowdTable {
+    records: BytesMut,
+    rows: HashMap<EntityId, Row>,
+    spawns: HashMap<EntityId, Bytes>,
+    changed_bodies: Vec<EntityId>,
+    news: [u64; FILTER_WORDS],
+}
+
+#[derive(Clone, Debug, Default)]
+struct Row {
+    parts: [Range<usize>; PARTS],
+    body: Body,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CrowdRow<'a> {
+    records: &'a [u8],
+    row: &'a Row,
+}
+
+impl<'a> CrowdRow<'a> {
+    #[must_use]
+    pub fn part(self, part: Part) -> &'a [u8] {
+        let range = self.row.parts.get(part.index()).cloned();
+        range
+            .and_then(|range| self.records.get(range))
+            .unwrap_or_default()
+    }
+}
+
+impl Default for CrowdTable {
+    fn default() -> Self {
+        Self {
+            records: BytesMut::new(),
+            rows: HashMap::new(),
+            spawns: HashMap::new(),
+            changed_bodies: Vec::new(),
+            news: [0; FILTER_WORDS],
+        }
+    }
+}
+
+impl CrowdTable {
+    pub fn clear(&mut self) {
+        self.records.clear();
+        self.rows.clear();
+        self.spawns.clear();
+        self.changed_bodies.clear();
+        self.news = [0; FILTER_WORDS];
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    pub fn write(&mut self, subject: EntityId, part: Part, write: impl FnOnce(&mut BytesMut)) {
+        let start = self.records.len();
+        write(&mut self.records);
+        let end = self.records.len();
+        if end <= start {
+            return;
+        }
+        if matches!(part, Part::Signals | Part::State) {
+            self.note(subject);
+        }
+        let row = self.rows.entry(subject).or_default();
+        if let Some(range) = row.parts.get_mut(part.index()) {
+            *range = start..end;
+        }
+    }
+
+    pub fn change_body(&mut self, subject: EntityId, body: Body) {
+        self.note(subject);
+        let row = self.rows.entry(subject).or_default();
+        if row.body == Body::Same {
+            self.changed_bodies.push(subject);
+        }
+        row.body = body;
+    }
+
+    #[must_use]
+    pub fn changed_bodies(&self) -> &[EntityId] {
+        &self.changed_bodies
+    }
+
+    #[must_use]
+    pub fn part(&self, subject: EntityId, part: Part) -> &[u8] {
+        self.row(subject)
+            .map(|row| row.part(part))
+            .unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn body(&self, subject: EntityId) -> Body {
+        self.rows.get(&subject).map_or(Body::Same, |row| row.body)
+    }
+
+    pub fn put_spawn(&mut self, subject: EntityId, bundle: Bytes) {
+        self.spawns.insert(subject, bundle);
+    }
+
+    #[must_use]
+    pub fn spawn(&self, subject: EntityId) -> Option<&Bytes> {
+        self.spawns.get(&subject)
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn may_have_news(&self, subject: EntityId) -> bool {
+        let (word, bit) = filter_slot(subject);
+        self.news.get(word).is_some_and(|bits| bits & bit != 0)
+    }
+
+    #[must_use]
+    pub fn row(&self, subject: EntityId) -> Option<CrowdRow<'_>> {
+        Some(CrowdRow {
+            records: &self.records,
+            row: self.rows.get(&subject)?,
+        })
+    }
+
+    fn note(&mut self, subject: EntityId) {
+        let (word, bit) = filter_slot(subject);
+        if let Some(bits) = self.news.get_mut(word) {
+            *bits |= bit;
+        }
+    }
+}
+
+#[inline]
+fn filter_slot(subject: EntityId) -> (usize, u64) {
+    let hash = mix(subject.0) >> 32;
+    (
+        (hash >> 6) as usize % FILTER_WORDS,
+        1 << (hash & u64::from(u64::BITS - 1)),
+    )
+}

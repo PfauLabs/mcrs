@@ -10,7 +10,7 @@ use bevy_math::DVec3;
 use bevy_tasks::{ComputeTaskPool, TaskPool, TaskPoolBuilder};
 use bytes::{Bytes, BytesMut};
 use mcrs_engine_tile_delta::{
-    BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileDelta, ViewerId,
+    CrowdTable, EntityEvent, ReplicationCodec, SubjectEvent, TileDelta, ViewerId,
 };
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Look;
@@ -53,7 +53,6 @@ use mcrs_minecraft_text::{RawText, Text};
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
-use std::ops::Range;
 use std::sync::mpsc;
 use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
@@ -1091,38 +1090,30 @@ fn report(codec: &mut EntityCodec, tick: u64, events: Vec<PlayerData>) {
         events: events.collect(),
     };
     codec.apply(tick, &delta);
-    codec.blob(tick, Tier::NEAREST, &[GAINED], BlobKind::Delta);
+    codec.write_news(tick, &mut CrowdTable::default());
 }
 
-fn gained(codec: &mut EntityCodec, viewers: Range<u64>) -> Vec<Vec<Bytes>> {
-    let gain = Hold::Gain {
-        subject: GAINED,
-        tier: Tier::NEAREST,
-    };
-    viewers
-        .map(|viewer| {
-            let mut chunks = Vec::new();
-            codec.hold(ViewerId(viewer), gain, &mut chunks);
-            chunks
-        })
-        .collect()
+fn gained(codec: &mut EntityCodec) -> Bytes {
+    let mut table = CrowdTable::default();
+    codec.write_spawn(GAINED, &mut table);
+    table.spawn(GAINED).unwrap().clone()
 }
 
 const GAINING: [i32; 6] = [769, 769, 775, 775, PROTOCOL_26_3, PROTOCOL_26_3];
 
-fn delivered(gained: Vec<Vec<Bytes>>) -> (Vec<Vec<u8>>, Vec<String>) {
+fn delivered(gained: [Bytes; GAINING.len()]) -> (Vec<Vec<u8>>, Vec<String>) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
     let mut world = build_bridge_world();
     let mut clients = Vec::new();
-    for (protocol, chunks) in GAINING.into_iter().zip(gained) {
+    for (protocol, bundle) in GAINING.into_iter().zip(gained) {
         let (connection, peer) = spawn_playing_client(&mut world, &runtime, protocol);
         let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
         queue.push(OutboundPlayerPacket {
             target: PacketTarget::AllPlayers,
-            data: PacketPayload::Replication(chunks),
+            data: PacketPayload::Replication(vec![bundle]),
         });
         clients.push((connection, peer));
     }
@@ -1191,17 +1182,16 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
     let mut history = vec![vec![PlayerData::Spawn(spawn_at(0.5))]];
     let mut codec = codec_after(history.clone());
     for (tick, change) in (1..).zip(changes.map(Some).into_iter().chain([None])) {
-        let shared = gained(&mut codec, 10 * tick..10 * tick + 6);
-        let bundle = &shared[0][0];
-        for chunks in &shared {
-            assert_eq!(chunks.len(), 1);
-            assert_eq!(chunks[0].as_ptr(), bundle.as_ptr(), "one encode, {tick}");
-        }
+        let bundle = gained(&mut codec);
         for transform in &shareable {
-            assert!(transform.shares_records(bundle), "one translation, {tick}");
+            assert!(transform.shares_records(&bundle), "one translation, {tick}");
         }
-        let fresh = (0..6).flat_map(|_| gained(&mut codec_after(history.clone()), 10..11));
-        assert_eq!(delivered(shared), delivered(fresh.collect()), "{tick}");
+        let fresh = GAINING.map(|_| gained(&mut codec_after(history.clone())));
+        assert_eq!(
+            delivered(GAINING.map(|_| bundle.clone())),
+            delivered(fresh),
+            "{tick}"
+        );
 
         if let Some(change) = change {
             report(&mut codec, tick, vec![change.clone()]);

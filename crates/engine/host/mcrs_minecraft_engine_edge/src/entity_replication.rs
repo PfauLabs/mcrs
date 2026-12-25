@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy_ecs::entity::Entity;
+use mcrs_engine_crowd::Limits;
 use mcrs_engine_link::Link;
 use mcrs_engine_muxer::{MuxerInput, TileRadius, View};
 use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent, TileDeltas, ViewerId, WorldId};
@@ -13,8 +14,8 @@ use crate::muxer_stage::{MuxerCall, MuxerStage};
 
 const VIEW_RADIUS: TileRadius = TileRadius::new(4, 0, 4);
 
-#[derive(Default)]
 pub(crate) struct EntityReplication {
+    limits: Limits,
     worlds: BTreeSet<WorldId>,
     viewers: BTreeMap<ViewerId, WorldPlayer>,
     players: BTreeMap<WorldPlayer, ViewerId>,
@@ -28,6 +29,16 @@ struct WorldPlayer {
 }
 
 impl EntityReplication {
+    pub(crate) fn new(limits: Limits) -> Self {
+        Self {
+            limits,
+            worlds: BTreeSet::new(),
+            viewers: BTreeMap::new(),
+            players: BTreeMap::new(),
+            inputs: Vec::new(),
+        }
+    }
+
     pub(crate) fn publish(
         &mut self,
         link: &mut Link<MuxerStage>,
@@ -39,6 +50,7 @@ impl EntityReplication {
             link.send(MuxerCall::Entities(MuxerInput::Open {
                 world,
                 tile_width: TILE_WIDTH,
+                limits: self.limits,
             }));
         }
         for delta in &deltas.tiles {

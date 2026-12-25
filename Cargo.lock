@@ -4432,10 +4432,20 @@ name = "mcrs_engine_muxer"
 version = "0.6.0"
 dependencies = [
  "bytes",
+ "glam",
+ "mcrs_engine_crowd",
  "mcrs_engine_tile_delta",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_numeric",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_replication",
+ "mcrs_minecraft_replication_codec",
  "mcrs_test_alloc",
+ "uuid",
 ]
 
 [[package]]
@@ -4453,6 +4463,8 @@ name = "mcrs_engine_tile_delta"
 version = "0.6.0"
 dependencies = [
  "bytes",
+ "hashbrown 0.16.1",
+ "mcrs_engine_crowd",
  "mcrs_minecraft_entity_key",
 ]
 
@@ -6819,6 +6831,7 @@ dependencies = [
  "bevy_math",
  "bevy_tasks",
  "bytes",
+ "mcrs_engine_crowd",
  "mcrs_engine_link",
  "mcrs_engine_muxer",
  "mcrs_engine_tile_delta",
@@ -11705,6 +11718,7 @@ version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
+ "mcrs_engine_crowd",
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_core",
@@ -11854,6 +11868,7 @@ dependencies = [
  "mcrs_command_graph",
  "mcrs_command_reader",
  "mcrs_command_syntax",
+ "mcrs_engine_crowd",
  "mcrs_engine_link",
  "mcrs_engine_store",
  "mcrs_engine_tile_delta",

@@ -1,8 +1,9 @@
 mod chunk_stream;
+#[cfg(test)]
+mod crowd_test;
+mod crowd_view;
 mod muxer;
 mod muxers;
-mod planner;
-mod subscription;
 mod tile_reach;
 mod tile_stream;
 mod view;

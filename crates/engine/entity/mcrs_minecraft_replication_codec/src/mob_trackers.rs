@@ -96,6 +96,10 @@ impl MobTrackers {
         };
     }
 
+    pub(crate) fn is_behind(&self, viewer: ViewerId) -> bool {
+        self.behind.contains(&viewer)
+    }
+
     pub(crate) fn record(&mut self, subject: EntityId, state: MobState) {
         if let Some(mob) = self.mobs.get_mut(&subject) {
             mob.tracker.record(state);
