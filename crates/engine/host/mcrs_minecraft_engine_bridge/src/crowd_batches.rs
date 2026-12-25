@@ -364,15 +364,12 @@ impl MadeRows {
         for &pick in picks {
             let mark = self.marks.get(pick as usize).copied().flatten();
             let count = mark.and_then(|mark| counts.get_mut(usize::from(mark)));
-            match (count, self.table.range(pick)) {
-                (Some(count), Some(range)) => {
-                    *count = count.saturating_add(1);
-                    run.add(range, &self.table, out);
-                }
-                _ => {
-                    run.end(&self.table, out);
-                    buffers.translate_row(transform, source.row(pick), Subjects::Players, out)?;
-                }
+            if let (Some(count), Some(range)) = (count, self.table.range(pick)) {
+                *count = count.saturating_add(1);
+                run.add(range, &self.table, out);
+            } else {
+                run.end(&self.table, out);
+                buffers.translate_row(transform, source.row(pick), Subjects::Players, out)?;
             }
         }
         run.end(&self.table, out);

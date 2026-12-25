@@ -126,11 +126,10 @@ impl CrowdView {
             ..
         } = self;
         shown.drop_out_of_reach(crowd.grid, viewpoint, |subject| {
-            match gained.iter().position(|&renewed| renewed == subject) {
-                Some(renewed) => {
-                    gained.swap_remove(renewed);
-                }
-                None => dropped.push(subject),
+            let renewed = gained.len();
+            gained.retain(|&gained| gained != subject);
+            if gained.len() == renewed {
+                dropped.push(subject);
             }
         });
         if pace == Pace::Normal {

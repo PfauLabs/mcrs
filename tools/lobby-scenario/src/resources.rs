@@ -22,7 +22,8 @@ pub fn sample_in_background(clock: Clock) -> std::io::Result<SharedResources> {
     std::thread::Builder::new()
         .name("bench-resources".to_owned())
         .spawn(move || {
-            for turn in 0usize.. {
+            let mut turn = 0usize;
+            loop {
                 let sample = own_usage(clock);
                 let threads = turn
                     .is_multiple_of(THREADS_EVERY)
@@ -32,6 +33,7 @@ pub fn sample_in_background(clock: Clock) -> std::io::Result<SharedResources> {
                     resources.samples.extend(sample);
                     resources.threads.extend(threads);
                 }
+                turn = turn.wrapping_add(1);
                 std::thread::sleep(SAMPLE_EVERY);
             }
         })?;

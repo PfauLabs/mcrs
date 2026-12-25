@@ -24,7 +24,7 @@ use mcrs_minecraft_protocol_translation::Transform;
 use tracing::{trace, warn};
 
 use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, write_payload};
-use crate::bridge_queue::{EncodedPacket, OutboundQueue, QueuedPacket, payload_kind};
+use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
 use crate::crowd_batches::{CrowdBatches, Lenders, RowDemand, RowDemands, RowForms, write_picks};
 
 type Writers<'w, 's> = Query<
@@ -817,16 +817,7 @@ fn write_queue(
                 append_encoded(entity, raw, encoded.packet, telemetry, frames, buffers);
             }
             QueuedPacket::Run(run) => {
-                let packets = u64::from(run.count);
-                telemetry.packets.add(run.kind, packets);
-                let headers = packets.saturating_mul(RECORD_LENGTH_BYTES as u64);
-                let bytes = (run.records.len() as u64).saturating_sub(headers);
-                match raw.append_run(run.records, frames, buffers) {
-                    Ok(append) => count_append(append, packets, bytes, telemetry),
-                    Err(error) => {
-                        warn!(conn = ?entity, "a shared run could not be queued: {error}");
-                    }
-                }
+                append_run(entity, raw, run, telemetry, frames, buffers);
             }
             QueuedPacket::Crowd(picks) => {
                 append_picks(raw, &picks, shared, written, buffers, telemetry);
@@ -918,6 +909,26 @@ fn append_encoded(
         }
     };
     count_append(append, 1, bytes, telemetry);
+}
+
+fn append_run(
+    entity: Entity,
+    raw: &mut RawConnection<Transform>,
+    run: PacketRun,
+    telemetry: &mut BridgeTelemetry,
+    frames: &BridgeFrames,
+    buffers: &mut ConnectionBuffers,
+) {
+    let packets = u64::from(run.count);
+    telemetry.packets.add(run.kind, packets);
+    let headers = packets.saturating_mul(RECORD_LENGTH_BYTES as u64);
+    let bytes = (run.records.len() as u64).saturating_sub(headers);
+    match raw.append_run(run.records, frames, buffers) {
+        Ok(append) => count_append(append, packets, bytes, telemetry),
+        Err(error) => {
+            warn!(conn = ?entity, "a shared run could not be queued: {error}");
+        }
+    }
 }
 
 fn count_append(append: SharedAppend, packets: u64, bytes: u64, telemetry: &mut BridgeTelemetry) {

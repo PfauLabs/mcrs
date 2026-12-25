@@ -13,11 +13,8 @@ pub(crate) type Metrics = BTreeMap<String, f64>;
 const LEAST_LAG_GROWTH: f64 = 1.0;
 
 pub(crate) fn warnings(series: &Series) -> Vec<String> {
-    let steady = series.phases.iter();
-    let Some(window) = steady
-        .filter(|window| window.phase == Phase::Steady)
-        .next_back()
-    else {
+    let mut phases = series.phases.iter();
+    let Some(window) = phases.rfind(|window| window.phase == Phase::Steady) else {
         return Vec::new();
     };
     let lag: Vec<f64> = series
@@ -31,16 +28,19 @@ pub(crate) fn warnings(series: &Series) -> Vec<String> {
     if quarter == 0 {
         return Vec::new();
     }
-    let mut ends = lag
-        .rchunks_exact(quarter)
-        .map(|ticks| ticks.iter().sum::<f64>() / quarter as f64);
-    match (ends.next(), ends.next()) {
-        (Some(last), Some(before)) if last - before > LEAST_LAG_GROWTH => vec![format!(
-            "the Muxer lag still grew at the end of the steady phase: \
-             {before:.1} to {last:.1} ticks"
-        )],
-        _ => Vec::new(),
+    let mean_of_quarter_from_end = |skipped: usize| {
+        let ticks = lag.iter().rev().skip(skipped).take(quarter);
+        ticks.sum::<f64>() / quarter as f64
+    };
+    let last = mean_of_quarter_from_end(0);
+    let before = mean_of_quarter_from_end(quarter);
+    if last - before <= LEAST_LAG_GROWTH {
+        return Vec::new();
     }
+    vec![format!(
+        "the Muxer lag still grew at the end of the steady phase: \
+         {before:.1} to {last:.1} ticks"
+    )]
 }
 
 #[derive(Default)]
