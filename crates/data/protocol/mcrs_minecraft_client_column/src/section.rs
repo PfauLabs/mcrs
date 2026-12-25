@@ -16,6 +16,15 @@ pub struct StoredBlocks {
     pub states: Vec<BlockStateId>,
 }
 
+impl Section {
+    pub fn uniform_biome(&self) -> Option<u8> {
+        match &self.biomes {
+            PalettedContainer::Homogeneous(biome) => Some(*biome),
+            PalettedContainer::Heterogeneous(_) => None,
+        }
+    }
+}
+
 impl StoredBlocks {
     pub fn filled(state: BlockStateId) -> Self {
         Self {

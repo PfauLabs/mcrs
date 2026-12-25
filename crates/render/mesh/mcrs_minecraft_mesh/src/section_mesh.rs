@@ -1,3 +1,4 @@
+use crate::biome_tint::{BiomeTint, BlockColors};
 use crate::connectivity::{self, Connectivity};
 use crate::quad_sink::{PendingGroup, Sink, WORDS_PER_QUAD};
 use crate::scratch::{OutputSizes, Scratch};
@@ -6,12 +7,20 @@ use mcrs_minecraft_mesh_block::block::BlockInfo;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_mesh_format::pack::{FACE_WORDS, QUAD_WORDS, SECTION_SIZE};
 use mcrs_minecraft_mesh_format::{DrawKind, Group, SectionDraw};
-use mcrs_minecraft_volume::{BlockVolume, LightVolume};
+use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume};
+use mcrs_voxel::SectionPos;
+
+#[derive(Copy, Clone)]
+pub struct MeshTables<'a> {
+    pub blocks: &'a [BlockInfo],
+    pub biomes: &'a [BiomeTint],
+}
 
 pub struct SectionMesh {
     pub section: [i32; 3],
     pub greedy: Vec<[u32; QUAD_WORDS]>,
     pub faces: Vec<[u32; FACE_WORDS]>,
+    pub palette_faces: u32,
     pub models: Vec<u32>,
     pub groups: Vec<Group>,
     pub draws: [SectionDraw; DrawKind::COUNT],
@@ -27,8 +36,11 @@ impl SectionMesh {
 impl Scratch {
     pub fn mesh_section(
         &mut self,
-        world: &(impl BlockVolume + LightVolume),
-        catalog: &[BlockInfo],
+        world: &(impl BlockVolume + LightVolume + BiomeVolume),
+        MeshTables {
+            blocks: catalog,
+            biomes,
+        }: MeshTables,
         section: [i32; 3],
         slot: u32,
         smooth_light: SmoothLight,
@@ -41,6 +53,7 @@ impl Scratch {
                 section,
                 greedy: Vec::new(),
                 faces: Vec::new(),
+                palette_faces: 0,
                 models: Vec::new(),
                 groups: Vec::new(),
                 draws: [SectionDraw::default(); DrawKind::COUNT],
@@ -57,13 +70,19 @@ impl Scratch {
             slot,
         };
 
+        let colors = BlockColors::new(
+            world,
+            biomes,
+            SectionPos::new(section[0], section[1], section[2]),
+        );
         self.section_faces.clear();
+        self.palette.clear();
         self.fluid_surfaces();
-        self.greedy_cubes(catalog, &mut sink);
-        self.greedy_fluids(catalog, &mut sink);
+        self.greedy_cubes(catalog, &colors, &mut sink);
+        self.greedy_fluids(catalog, &colors, &mut sink);
 
-        self.block_models(catalog);
-        self.fluid_models(catalog);
+        self.block_models(catalog, &colors);
+        self.fluid_models(catalog, &colors);
         self.emit_models(&mut sink);
 
         let mut groups = Vec::with_capacity(sink.groups.len());
@@ -87,13 +106,16 @@ impl Scratch {
             greedy: sink.greedy.len(),
             models: sink.models.len(),
             groups: sink.groups.len(),
-            faces: self.section_faces.len(),
         };
-        let faces = std::mem::replace(&mut self.section_faces, Vec::with_capacity(hint.faces));
+        let palette_faces = self.palette.face_count();
+        let mut faces = Vec::with_capacity(palette_faces + self.section_faces.len());
+        faces.extend(self.palette.faces());
+        faces.extend_from_slice(&self.section_faces);
         SectionMesh {
             section,
             greedy: sink.greedy,
             faces,
+            palette_faces: palette_faces as u32,
             models: sink.models,
             groups,
             draws,
@@ -115,13 +137,27 @@ pub fn one_section_world(pick: impl Fn(usize, usize, usize) -> u16) -> OneSectio
             }
         }
     }
-    OneSection(blocks)
+    OneSection {
+        blocks,
+        biome: |_| 0,
+    }
 }
 
 #[cfg(test)]
-pub struct OneSection(
-    Box<[mcrs_voxel::BlockStateId; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]>,
-);
+pub struct OneSection {
+    blocks: Box<[mcrs_voxel::BlockStateId; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]>,
+    biome: fn(mcrs_voxel::BlockPos) -> u16,
+}
+
+#[cfg(test)]
+impl BiomeVolume for OneSection {
+    fn biome_at(
+        &self,
+        at: mcrs_voxel::BlockPos,
+    ) -> Result<u16, mcrs_minecraft_volume::Unavailable> {
+        Ok((self.biome)(at))
+    }
+}
 
 #[cfg(test)]
 impl mcrs_minecraft_volume::Volume for OneSection {
@@ -147,7 +183,7 @@ impl BlockVolume for OneSection {
         at: mcrs_voxel::SectionPos,
     ) -> Result<Self::Section<'_>, mcrs_minecraft_volume::Unavailable> {
         mcrs_minecraft_volume::Volume::access(self, at).check_read()?;
-        Ok(mcrs_minecraft_volume::DenseSection(&self.0))
+        Ok(mcrs_minecraft_volume::DenseSection(&self.blocks))
     }
 }
 
@@ -180,8 +216,16 @@ impl Batch {
 }
 
 #[cfg(test)]
+fn blocks_only(blocks: &[BlockInfo]) -> MeshTables<'_> {
+    MeshTables {
+        blocks,
+        biomes: &[],
+    }
+}
+
+#[cfg(test)]
 pub fn mesh_world(
-    world: &(impl BlockVolume + LightVolume),
+    world: &(impl BlockVolume + LightVolume + BiomeVolume),
     catalog: &[BlockInfo],
     sections: &[[i32; 3]],
     scratch: &mut Scratch,
@@ -197,7 +241,7 @@ pub fn mesh_world(
         let slot = batch.face_base.len() as u32;
         let mesh = scratch.mesh_section(
             world,
-            catalog,
+            blocks_only(catalog),
             section,
             slot,
             SmoothLight::On,
@@ -206,7 +250,9 @@ pub fn mesh_world(
         batch.greedy.extend_from_slice(&mesh.greedy);
         batch.quad_section.resize(batch.greedy.len(), slot);
         batch.models.extend_from_slice(&mesh.models);
-        batch.face_base.push(batch.faces.len() as u32);
+        batch
+            .face_base
+            .push(batch.faces.len() as u32 + mesh.palette_faces);
         batch.faces.extend_from_slice(&mesh.faces);
     }
     batch
@@ -215,15 +261,18 @@ pub fn mesh_world(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::biome_tint::Grass;
     use glam::Vec3;
     use mcrs_minecraft_mesh_block::cube_face::CubeFace;
     use mcrs_minecraft_mesh_block::model_quad::ModelQuad;
     use mcrs_minecraft_mesh_format::QuadFormat;
     use mcrs_minecraft_mesh_format::pack::{
-        BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, Field,
-        GROUP_QUADS, MODEL_OVERHANG,
+        BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, FACE_TINT,
+        Field, GROUP_QUADS, MODEL_OVERHANG, MODEL_TINT, MODEL_TINT_HIGH, QUAD_FACE, QUAD_FACE_BASE,
+        QUAD_Y,
     };
     use mcrs_minecraft_mesh_format::pass::Pass;
+    use mcrs_minecraft_mesh_format::tint::{Tint, WHITE};
 
     #[test]
     fn a_reused_scratch_meshes_a_section_exactly_as_a_fresh_one_does() {
@@ -262,7 +311,7 @@ mod tests {
 
         let fresh = (Scratch::new()).mesh_section(
             &subject,
-            &catalog,
+            blocks_only(&catalog),
             [0, 0, 0],
             0,
             SmoothLight::On,
@@ -272,7 +321,7 @@ mod tests {
         let mut carried = Scratch::new();
         carried.mesh_section(
             &other,
-            &catalog,
+            blocks_only(&catalog),
             [0, 0, 0],
             0,
             SmoothLight::On,
@@ -280,7 +329,7 @@ mod tests {
         );
         let again = carried.mesh_section(
             &subject,
-            &catalog,
+            blocks_only(&catalog),
             [0, 0, 0],
             0,
             SmoothLight::On,
@@ -334,7 +383,7 @@ mod tests {
             let world = one_section_world(|x, y, z| if [x, y, z] == at { state } else { 0 });
             let mesh = (Scratch::new()).mesh_section(
                 &world,
-                &catalog,
+                blocks_only(&catalog),
                 [0, 0, 0],
                 0,
                 SmoothLight::On,
@@ -374,7 +423,7 @@ mod tests {
         let world = one_section_world(|_, y, _| if y == 0 { BUSH } else { 0 });
         let mesh = (Scratch::new()).mesh_section(
             &world,
-            &catalog,
+            blocks_only(&catalog),
             [0, 0, 0],
             0,
             SmoothLight::On,
@@ -391,7 +440,7 @@ mod tests {
     #[test]
     fn a_field_of_snow_is_one_lowered_top_over_hidden_ground() {
         use mcrs_minecraft_mesh_block::block::FaceShapes;
-        use mcrs_minecraft_mesh_format::pack::{QUAD_DROP, QUAD_FACE};
+        use mcrs_minecraft_mesh_format::pack::QUAD_DROP;
         const STONE: u16 = 1;
         const SNOW: u16 = 2;
         let face = |sprite| CubeFace {
@@ -435,7 +484,7 @@ mod tests {
         });
         let mesh = (Scratch::new()).mesh_section(
             &world,
-            &catalog,
+            blocks_only(&catalog),
             [0, 0, 0],
             0,
             SmoothLight::On,
@@ -490,7 +539,7 @@ mod tests {
         let mut scratch = Scratch::new();
         let mesh = scratch.mesh_section(
             &world,
-            &catalog,
+            blocks_only(&catalog),
             [0, 0, 0],
             0,
             SmoothLight::On,
@@ -525,5 +574,122 @@ mod tests {
             );
         }
         assert_eq!(at, mesh.groups.len(), "a group belongs to no bucket");
+    }
+
+    #[test]
+    fn a_face_and_a_model_take_the_colour_of_the_biome_at_their_own_block() {
+        const LOW: i32 = 2;
+        const HIGH: i32 = 12;
+        const BIOMES: [BiomeTint; 2] = [
+            BiomeTint {
+                grass: Grass::Color(0x123456),
+                foliage: 0x234567,
+                dry_foliage: 0x345678,
+                water: 0x456789,
+            },
+            BiomeTint {
+                grass: Grass::Color(0xfedcba),
+                foliage: 0xedcba9,
+                dry_foliage: 0xdcba98,
+                water: 0xcba987,
+            },
+        ];
+        let mut world = one_section_world(|x, y, z| {
+            u16::from(x == 3 && z == 3 && (y == LOW as usize || y == HIGH as usize))
+        });
+        world.biome = |at| u16::from(at.y >= 8);
+
+        for (tint, colors) in [
+            (Tint::None, [WHITE, WHITE]),
+            (Tint::Grass, [0x123456, 0xfedcba]),
+            (Tint::Foliage, [0x234567, 0xedcba9]),
+            (Tint::DryFoliage, [0x345678, 0xdcba98]),
+            (Tint::Water, [0x456789, 0xcba987]),
+            (Tint::LILY_PAD, [0x208030, 0x208030]),
+        ] {
+            let block = BlockInfo {
+                cube: Some(
+                    [CubeFace {
+                        sprite: 1,
+                        pass: Pass::Solid as u8,
+                        tint,
+                        emission: 0,
+                        uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                    }; 6],
+                ),
+                quads: vec![ModelQuad {
+                    positions: [Vec3::ZERO, Vec3::X, Vec3::ONE, Vec3::Y],
+                    uvs: [[0.0; 2]; 4],
+                    cull: None,
+                    facing: mcrs_minecraft_core::Direction::Up,
+                    face: None,
+                    sprite: 0,
+                    pass: Pass::Cutout,
+                    shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
+                    tint,
+                    emission: 0,
+                }],
+                ..BlockInfo::default()
+            };
+            let mesh = Scratch::new().mesh_section(
+                &world,
+                MeshTables {
+                    blocks: &[BlockInfo::default(), block],
+                    biomes: &BIOMES,
+                },
+                [0, 0, 0],
+                0,
+                SmoothLight::On,
+                CardinalLight::Default,
+            );
+
+            let mut tops: Vec<(u64, u32)> = mesh
+                .greedy
+                .iter()
+                .filter(|quad| QUAD_FACE.get(u64::from(quad[QUAD_FACE.word as usize])) == 1)
+                .map(|quad| {
+                    (
+                        QUAD_Y.get(u64::from(quad[QUAD_Y.word as usize])),
+                        face_color(&mesh, quad),
+                    )
+                })
+                .collect();
+            tops.sort_unstable();
+            assert_eq!(
+                tops,
+                [(LOW as u64 + 1, colors[0]), (HIGH as u64 + 1, colors[1])],
+                "the cube faces of {tint:?}"
+            );
+            let models: Vec<u32> = mesh
+                .models
+                .as_chunks::<WORDS_PER_QUAD>()
+                .0
+                .iter()
+                .map(model_color)
+                .collect();
+            assert_eq!(models, colors, "the model quads of {tint:?}");
+        }
+    }
+
+    fn face_color(mesh: &SectionMesh, quad: &[u32; QUAD_WORDS]) -> u32 {
+        let base = mesh.palette_faces as usize;
+        let face = QUAD_FACE_BASE.get(u64::from(quad[QUAD_FACE_BASE.word as usize])) as usize;
+        let words = mesh.faces[base + face];
+        match FACE_TINT.get(u64::from(words[FACE_TINT.word as usize])) as usize {
+            0 => WHITE,
+            index => mesh.faces.as_flattened()[base * FACE_WORDS - index],
+        }
+    }
+
+    fn model_color(quad: &[u32; WORDS_PER_QUAD]) -> u32 {
+        quad.as_chunks::<{ WORDS_PER_QUAD / 4 }>()
+            .0
+            .iter()
+            .rev()
+            .fold(0, |color, vertex| {
+                let low = MODEL_TINT.get(u64::from(vertex[MODEL_TINT.word as usize]));
+                let high = MODEL_TINT_HIGH.get(u64::from(vertex[MODEL_TINT_HIGH.word as usize]));
+                color << 6 | (high << MODEL_TINT.bits | low) as u32
+            })
     }
 }

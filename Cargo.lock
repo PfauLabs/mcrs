@@ -5739,7 +5739,6 @@ dependencies = [
  "mcrs_minecraft_client_column_cache",
  "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_session",
- "mcrs_minecraft_client_session_fixtures",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_environment",
@@ -10045,6 +10044,7 @@ name = "mcrs_minecraft_mesh"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_biome",
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_mesh_block",

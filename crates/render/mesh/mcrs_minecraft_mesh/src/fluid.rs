@@ -4,8 +4,7 @@ use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
-    FACE_FLUID, FACE_FLUID_SHADE, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET,
-    MODEL_STEPS,
+    FACE_FLUID, FACE_FLUID_SHADE, FACE_NONE, FACE_SPRITE, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
@@ -13,12 +12,15 @@ use mcrs_minecraft_mesh_format::tint::Tint;
 use super::cube;
 use super::model::{self, UNGROUPED};
 use super::scratch::{
-    COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
-    Sloped, block_info, border_index, cell, column_index, fluid_kind, section_cell, set_bit,
+    COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, Face, NOT_FLAT,
+    Scratch, Sloped, block_info, border_index, cell, column_index, fluid_kind, section_cell,
+    set_bit,
 };
 use super::sweep::{FLUID_KEY, PASS_KEY_BITS};
+use crate::biome_tint::BlockColors;
 use crate::quad_sink::Sink;
 use mcrs_minecraft_mesh_format::face_shade::face_normal;
+use mcrs_minecraft_volume::BiomeVolume;
 
 const FLUID_FULL: u8 = 9;
 
@@ -228,7 +230,12 @@ impl Scratch {
         (flow_x != 0.0 || flow_z != 0.0).then(|| flow_z.atan2(flow_x) - std::f32::consts::FRAC_PI_2)
     }
 
-    pub(super) fn greedy_fluids(&mut self, catalog: &[BlockInfo], sink: &mut Sink) {
+    pub(super) fn greedy_fluids(
+        &mut self,
+        catalog: &[BlockInfo],
+        colors: &BlockColors<impl BiomeVolume>,
+        sink: &mut Sink,
+    ) {
         for kind in 0..FLUID_KINDS {
             if self.fluid_kinds >> kind & 1 == 0 {
                 continue;
@@ -236,22 +243,22 @@ impl Scratch {
             for face in 0..6usize {
                 self.sweep(
                     catalog,
+                    colors,
                     sink,
                     Columns::Fluid(kind),
                     face,
                     group_face(kind, face),
-                    Scratch::fluid_face,
                 );
             }
         }
     }
 
-    fn fluid_face(
+    pub(super) fn fluid_face(
         &self,
         catalog: &[BlockInfo],
         local: [i32; 3],
         face: usize,
-    ) -> Option<(u8, [u32; FACE_WORDS])> {
+    ) -> Option<Face> {
         let here = border_index(local[0], local[1], local[2]);
         let info = block_info(catalog, cell(&*self.states, here));
         let fluid = info.fluid?;
@@ -291,9 +298,6 @@ impl Scratch {
 
         let mut words = [0u32; FACE_WORDS];
         FACE_SPRITE.set(&mut words, u64::from(sprite));
-        if !fluid.lava {
-            FACE_TINT.set(&mut words, u64::from(Tint::Water.index()));
-        }
         cube::set_corners(&mut words, [0; 4], [light; 4]);
         FACE_FLUID_SHADE.set(&mut words, 1);
         if face >= 2 {
@@ -305,14 +309,22 @@ impl Scratch {
         } else {
             Pass::Translucent
         };
-        Some((pass as u8 | drop << PASS_KEY_BITS | FLUID_KEY, words))
+        Some(Face {
+            key: pass as u8 | drop << PASS_KEY_BITS | FLUID_KEY,
+            tint: fluid_tint(fluid),
+            words,
+        })
     }
 
     #[expect(
         clippy::too_many_lines,
         reason = "one loop shares the cell's corner heights, light and faces"
     )]
-    pub(super) fn fluid_models(&mut self, catalog: &[BlockInfo]) {
+    pub(super) fn fluid_models(
+        &mut self,
+        catalog: &[BlockInfo],
+        colors: &BlockColors<impl BiomeVolume>,
+    ) {
         let sloped = std::mem::take(&mut self.sloped);
         for slope in &sloped {
             let [x, y, z] = slope.cell;
@@ -328,7 +340,7 @@ impl Scratch {
             } else {
                 Pass::Translucent
             };
-            let tint = if fluid.lava { 0 } else { Tint::Water.index() };
+            let tint = colors.color(fluid_tint(fluid), slope.cell);
             let out = &mut pass.of_mut(&mut self.models_by_pass)[UNGROUPED];
 
             let mut corners = slope.corners;
@@ -457,6 +469,10 @@ impl Scratch {
         }
         self.sloped = sloped;
     }
+}
+
+fn fluid_tint(fluid: Fluid) -> Tint {
+    if fluid.lava { Tint::None } else { Tint::Water }
 }
 
 fn fluid_light(first: u8, second: u8, emission: u8) -> VertexLight {

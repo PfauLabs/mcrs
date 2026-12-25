@@ -2,64 +2,15 @@ use std::sync::Arc;
 
 use bevy::ecs::resource::Resource;
 
-use mcrs_minecraft_client_column::Columns;
-use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
-use mcrs_minecraft_volume::BiomeVolume;
-use mcrs_voxel::ColumnPos;
-use mcrs_voxel::{BlockPos, SectionPos};
-
 use mcrs_minecraft_biome::GrassColorModifier;
-use mcrs_minecraft_biome::biome_climate;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_codec::HexRgb;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_set::colormap::{Colormap, ColormapKind};
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
-use mcrs_minecraft_mesh_format::tint::BIOME_TINTS;
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub struct BiomeTint {
-    grass: Grass,
-    foliage: u32,
-    dry_foliage: u32,
-    water: u32,
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-enum Grass {
-    Color(u32),
-    Swamp,
-}
-
-const SWAMP_DARK: u32 = 0x4c763c;
-const SWAMP_LIGHT: u32 = 0x6a5d39;
-
-impl BiomeTint {
-    fn grass_at(&self, x: i32, z: i32) -> u32 {
-        match self.grass {
-            Grass::Color(color) => color,
-            Grass::Swamp => {
-                let ground =
-                    biome_climate::biome_info_noise(f64::from(x) * 0.0225, f64::from(z) * 0.0225);
-                if (ground as f32) < -0.1 {
-                    SWAMP_DARK
-                } else {
-                    SWAMP_LIGHT
-                }
-            }
-        }
-    }
-
-    fn layers_at(&self, x: i32, z: i32) -> [u32; BIOME_TINTS.len()] {
-        [
-            self.grass_at(x, z),
-            self.foliage,
-            self.dry_foliage,
-            self.water,
-        ]
-    }
-}
+use mcrs_minecraft_mesh::{BiomeTint, Grass};
+use mcrs_minecraft_mesh_format::tint::WHITE;
 
 #[derive(Resource, Clone, Debug)]
 pub struct BiomeTints(Arc<[BiomeTint]>);
@@ -124,10 +75,10 @@ pub fn derive_tints(
             tint.unwrap_or_else(|failure| {
                 failures.push(failure);
                 BiomeTint {
-                    grass: Grass::Color(0xffffff),
-                    foliage: 0xffffff,
-                    dry_foliage: 0xffffff,
-                    water: 0xffffff,
+                    grass: Grass::Color(WHITE),
+                    foliage: WHITE,
+                    dry_foliage: WHITE,
+                    water: WHITE,
                 }
             })
         })
@@ -135,78 +86,11 @@ pub fn derive_tints(
     Some((BiomeTints(tints), failures))
 }
 
-pub fn tint_column(
-    store: &(impl Columns + BiomeVolume),
-    tints: &[BiomeTint],
-    column: ColumnPos,
-) -> Vec<u8> {
-    const SIZE: usize = SECTION_SIZE;
-    let mut out = vec![0u8; SIZE * SIZE * 4 * BIOME_TINTS.len()];
-    for z in 0..SIZE {
-        for x in 0..SIZE {
-            let biome = surface_biome(store, column, x, z);
-            let world_x = column.x * SIZE as i32 + x as i32;
-            let world_z = column.z * SIZE as i32 + z as i32;
-            let layers = tints
-                .get(biome as usize)
-                .map_or([0xffffff; BIOME_TINTS.len()], |tint| {
-                    tint.layers_at(world_x, world_z)
-                });
-            for (layer, color) in layers.into_iter().enumerate() {
-                let offset = (layer * SIZE * SIZE + z * SIZE + x) * 4;
-                if let Some(pixel) = out.get_mut(offset..offset + 4) {
-                    pixel.copy_from_slice(&[
-                        (color >> 16) as u8,
-                        (color >> 8) as u8,
-                        color as u8,
-                        255,
-                    ]);
-                }
-            }
-        }
-    }
-    out
-}
-
-fn surface_biome(
-    store: &(impl Columns + BiomeVolume),
-    column: ColumnPos,
-    x: usize,
-    z: usize,
-) -> u16 {
-    let Some(extent) = store.extent() else {
-        return 0;
-    };
-    let bottom = extent.min_section_y();
-    let top = bottom + extent.sections().get() as i32 - 1;
-    let sy = (bottom..=top)
-        .rev()
-        .find(|&sy| {
-            store
-                .stored_blocks(SectionPos::new(column.x, sy, column.z))
-                .is_some()
-        })
-        .unwrap_or(top);
-    let size = SECTION_SIZE as i32;
-    let at = BlockPos::new(
-        column.x * size + x as i32,
-        sy * size + size - 1,
-        column.z * size + z as i32,
-    );
-    store.biome_at(at).unwrap_or(0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_chunk::section::Biomes;
-    use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
-    use mcrs_minecraft_client_column::{Column, Section, StoredBlocks};
-    use mcrs_minecraft_client_column_cache::ColumnStore;
-    use mcrs_minecraft_client_session_fixtures::air_section;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocationBuf;
-    use mcrs_minecraft_volume::ColumnLayout;
     use std::sync::LazyLock;
 
     fn tints_of(biome: &str) -> BiomeTint {
@@ -260,7 +144,6 @@ mod tests {
             a_biome_without_a_colour_of_its_own_is_tinted_from_the_colormap();
             a_biome_that_names_its_own_colour_takes_it_over_the_colormap();
             dark_forest_grass_is_its_colormap_colour_pulled_toward_a_dark_green();
-            swamp_grass_is_one_of_two_colours_by_where_it_grows();
         }
     }
 
@@ -295,48 +178,5 @@ mod tests {
             tints_of("minecraft:dark_forest").grass,
             Grass::Color(((base & 0xfefefe) + 0x28340a) >> 1)
         );
-    }
-
-    fn swamp_grass_is_one_of_two_colours_by_where_it_grows() {
-        let swamp = tints_of("minecraft:swamp");
-        let seen: std::collections::BTreeSet<u32> = (0..64)
-            .flat_map(|x| (0..64).map(move |z| (x * 16, z * 16)))
-            .map(|(x, z)| swamp.grass_at(x, z))
-            .collect();
-        assert_eq!(seen, [SWAMP_DARK, SWAMP_LIGHT].into_iter().collect());
-    }
-
-    fn section_holding(biomes: PalettedContainer<u8, { Biomes::SIZE }>) -> Section {
-        Section {
-            biomes,
-            blocks: Some(StoredBlocks::filled(mcrs_minecraft_client_column::AIR)),
-        }
-    }
-
-    #[test]
-    fn the_tint_reads_the_biome_of_the_top_block_of_the_highest_section() {
-        let mut cells = vec![2u8; Biomes::ENTRY_COUNT];
-        cells[Biomes::index(3, 15, 7)] = 1;
-        cells[Biomes::index(3, 0, 7)] = 5;
-        let highest = section_holding(PalettedContainer::from_cells(&cells).unwrap());
-        let lower = section_holding(PalettedContainer::Homogeneous(3));
-
-        let extent = ColumnLayout::new(0, 3).expect("a column extent");
-        let column = ColumnPos::new(0, 0);
-        let mut store = ColumnStore::default();
-        store.enter(extent);
-        store.insert(
-            column,
-            Column::unlit(0, vec![lower, highest, air_section(0)]),
-        );
-        let air_only = ColumnPos::new(1, 0);
-        store.insert(
-            air_only,
-            Column::unlit(0, vec![air_section(0), air_section(0), air_section(4)]),
-        );
-
-        assert_eq!(surface_biome(&store, column, 3, 7), 1);
-        assert_eq!(surface_biome(&store, column, 4, 7), 2);
-        assert_eq!(surface_biome(&store, air_only, 3, 7), 4);
     }
 }

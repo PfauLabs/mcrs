@@ -13,7 +13,6 @@ use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 use crate::block_catalog::BlockCatalog;
 use crate::cave::NO_SLOT;
-use crate::column_tints::ColumnTints;
 use crate::section_drawn::SectionDrawn;
 use crate::sections::{Resident, Sections, Work};
 use crate::stream_focus::StreamFocus;
@@ -466,7 +465,6 @@ impl Loader {
         changes: impl IntoIterator<Item = &'a ColumnChange>,
         store: &ColumnStore,
         catalog: &mut BlockCatalog,
-        tints: &mut ColumnTints,
         focus: &StreamFocus,
         drawn: &mut Messages<SectionDrawn>,
     ) {
@@ -475,12 +473,10 @@ impl Loader {
             match change {
                 &ColumnChange::Departed(pos, ref column) => {
                     self.columns -= 1;
-                    tints.forget(pos);
                     self.depart_column(pos, column, drawn);
                 }
                 &ColumnChange::Arrived(pos, ref column) => {
                     self.columns += 1;
-                    tints.owe(pos);
                     self.count_sections(column, catalog);
                     if let Some(extent) = extent {
                         self.enqueue_around(pos, extent, store, focus);
@@ -638,7 +634,7 @@ impl Loader {
                     vec![SectionDesc {
                         section,
                         scale: 1,
-                        face_base: faces.offset as u32,
+                        face_base: faces.offset as u32 + mesh.palette_faces,
                     }],
                 ),
                 ..Placement::default()
@@ -1000,7 +996,6 @@ pub(crate) mod tests {
 
     fn adopt(loader: &mut Loader, store: &mut ColumnStore, drawn: &mut Messages<SectionDrawn>) {
         let mut catalog = BlockCatalog::new();
-        let mut tints = ColumnTints::new(TINT_SIZE);
         let mut changes = Vec::new();
         store.drain_changes(&mut changes);
         catalog.cover(&mcrs_minecraft_registry_fixtures::test_corpus().0.0);
@@ -1008,7 +1003,6 @@ pub(crate) mod tests {
             &changes,
             store,
             &mut catalog,
-            &mut tints,
             &StreamFocus::default(),
             drawn,
         );
@@ -1024,6 +1018,7 @@ pub(crate) mod tests {
             section,
             greedy: vec![[0; QUAD_WORDS]; quads as usize],
             faces: vec![[0; mcrs_minecraft_mesh_format::pack::FACE_WORDS]; 4],
+            palette_faces: 0,
             models: Vec::new(),
             groups: vec![Group {
                 quad_base: 0,
@@ -1243,6 +1238,7 @@ pub(crate) mod tests {
             section,
             greedy: vec![[0; QUAD_WORDS]; total as usize],
             faces: vec![[0; mcrs_minecraft_mesh_format::pack::FACE_WORDS]; 4],
+            palette_faces: 0,
             models: Vec::new(),
             groups: (0..total)
                 .map(|quad| Group {
@@ -1610,32 +1606,6 @@ pub(crate) mod tests {
             loader.sections_total, 0,
             "a column the server took back before the frame that adopts it counts for as much \
              on the way out as it did on the way in"
-        );
-    }
-
-    #[test]
-    fn a_column_wraps_into_the_tint_window_wherever_it_is() {
-        let tints = ColumnTints::new(TINT_SIZE);
-        assert_eq!(tints.corner(ColumnPos::new(0, 0)), [0, 0]);
-        assert_eq!(tints.corner(ColumnPos::new(31, 1)), [496, 16]);
-        assert_eq!(tints.corner(ColumnPos::new(32, 0)), [0, 0]);
-        assert_eq!(tints.corner(ColumnPos::new(-1, -33)), [496, 496]);
-        assert_eq!(tints.corner(ColumnPos::new(1_000_000, 0)), [0, 0]);
-
-        AsyncComputeTaskPool::get_or_init(Default::default);
-        let mut tints = ColumnTints::new(TINT_SIZE);
-        let uploads = Uploads::default();
-        for _ in 0..2 {
-            tints.owe(ColumnPos::new(0, 0));
-            tints.start_tinting(&crate::tint::BiomeTints::default(), &ColumnStore::default());
-        }
-        while !tints.idle() {
-            tints.upload_ready(&uploads);
-        }
-        assert_eq!(
-            uploads.waiting(),
-            1,
-            "the older tint of a column is dropped"
         );
     }
 

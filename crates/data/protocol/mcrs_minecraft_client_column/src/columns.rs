@@ -99,6 +99,13 @@ macro_rules! column_volume {
                     .map(|stored| u16::from(stored.biomes.get_local(cell)))
                     .ok_or(::mcrs_minecraft_volume::Unavailable::Outside)
             }
+
+            fn uniform_biome(&self, at: ::mcrs_voxel::SectionPos) -> Option<u16> {
+                $crate::Columns::column(self, at.x, at.z)?
+                    .section(at.y)?
+                    .uniform_biome()
+                    .map(u16::from)
+            }
         }
     };
 }

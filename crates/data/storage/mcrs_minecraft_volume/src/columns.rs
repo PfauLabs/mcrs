@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::HeightmapName;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, SectionPos};
 
 use crate::access::{Unavailable, Volume};
 
@@ -9,4 +9,8 @@ pub trait HeightVolume: Volume {
 
 pub trait BiomeVolume: Volume {
     fn biome_at(&self, at: BlockPos) -> Result<u16, Unavailable>;
+
+    fn uniform_biome(&self, _at: SectionPos) -> Option<u16> {
+        None
+    }
 }

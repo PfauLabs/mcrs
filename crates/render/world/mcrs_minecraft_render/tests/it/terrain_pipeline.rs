@@ -37,6 +37,8 @@ fn model_vertices() -> Vec<u32> {
         pack::MODEL_U.set(&mut words, uv[0]);
         pack::MODEL_V.set(&mut words, uv[1]);
         pack::MODEL_SHADE.set(&mut words, 255);
+        pack::MODEL_TINT.set(&mut words, pack::MODEL_TINT.max());
+        pack::MODEL_TINT_HIGH.set(&mut words, pack::MODEL_TINT_HIGH.max());
         vertices.extend(words);
     }
     vertices
