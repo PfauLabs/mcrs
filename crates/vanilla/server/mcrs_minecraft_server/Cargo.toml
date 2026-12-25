@@ -56,7 +56,7 @@ mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_loot_table.workspace = true
 mcrs_minecraft_loot_table_bake.workspace = true
 mcrs_minecraft_block_support.workspace = true
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
@@ -182,7 +182,6 @@ mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network_server.workspace = true
-mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 bevy_math.workspace = true
 bevy_state.workspace = true
 bevy_time.workspace = true
