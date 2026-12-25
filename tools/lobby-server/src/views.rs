@@ -57,14 +57,8 @@ impl<T> Turns<T> {
     }
 }
 
-#[derive(Clone, Copy)]
-struct Held {
-    player: Entity,
-    earlier: Option<MaxViewDistance>,
-}
-
 #[derive(Resource)]
-struct Waiting(Turns<Held>);
+struct Waiting(Turns<Entity>);
 
 impl Plugin for ViewQueue {
     fn build(&self, app: &mut App) {
@@ -79,16 +73,13 @@ impl Plugin for ViewQueue {
 }
 
 fn hold_back(
-    joined: Populated<(Entity, Option<&MaxViewDistance>), Added<Player>>,
+    joined: Populated<Entity, Added<Player>>,
     mut commands: Commands,
     mut queue: ResMut<Waiting>,
 ) {
-    for (player, limit) in &joined {
-        let earlier = limit
-            .copied()
-            .filter(|&limit| limit != MaxViewDistance::HELD);
+    for player in &joined {
         commands.entity(player).insert(MaxViewDistance::HELD);
-        queue.0.push(Held { player, earlier });
+        queue.0.push(player);
     }
 }
 
@@ -101,16 +92,12 @@ fn raise_in_turn(
     players: Query<(), With<Player>>,
     mut commands: Commands,
 ) {
-    queue.0.tick(|held| {
-        if !players.contains(held.player) {
-            return false;
+    queue.0.tick(|player| {
+        let waits = players.contains(player);
+        if waits {
+            commands.entity(player).remove::<MaxViewDistance>();
         }
-        let mut player = commands.entity(held.player);
-        match held.earlier {
-            Some(limit) => player.insert(limit),
-            None => player.remove::<MaxViewDistance>(),
-        };
-        true
+        waits
     });
 }
 

@@ -1701,7 +1701,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   1. The range is [2, 96]. The default is 32.
   2. The server of mcrs clamps its server view distance to [2, 96]. Only the limit of a player
      can be 1 (step 4). In a local world, the view of a player can thus reach 96 columns. The load
-     level from player tickets uses the clamp [2, 96] (`block-simulation.md`, B.4, DEV-10).
+     level from player tickets uses the same view distance (`block-simulation.md`, B.4, DEV-10).
   3. The largest Simulation Distance is 32 on each client (MENU-VAL-008, step 3).
   4. The server view distance `V` of MENU-DIST-003 is a limit. A dimension can have a limit, and
      a player can have a limit.
