@@ -4,7 +4,6 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Res};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
@@ -13,6 +12,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_simulation::BlockWrite;
 use mcrs_minecraft_volume::{BlockVolume, SectionBlocks};
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 

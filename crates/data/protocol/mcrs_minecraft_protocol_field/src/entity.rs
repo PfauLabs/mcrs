@@ -1,8 +1,8 @@
 use crate::GlobalPos;
 use crate::WireLookup;
 use glam::{Vec3, Vec4};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::MainArm;
-use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
@@ -20,6 +20,7 @@ use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
 use mcrs_minecraft_registries::{FromWire, Named, ResolveError, Wire, WireId};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{BlockStates, Decode, Encode};
 use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use mcrs_voxel::BlockPos;

@@ -5550,6 +5550,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_wire",
 ]
 
 [[package]]
@@ -6200,7 +6201,6 @@ dependencies = [
  "glam",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_wire",
- "mcrs_voxel",
  "serde",
  "serde_json",
 ]
@@ -6451,6 +6451,7 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_volume",
  "mcrs_minecraft_volume_paletted",
+ "mcrs_minecraft_wire",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
  "smallvec",
@@ -6806,7 +6807,6 @@ dependencies = [
  "mcrs_engine_link",
  "mcrs_engine_muxer",
  "mcrs_engine_tile_delta",
- "mcrs_minecraft_core",
  "mcrs_minecraft_engine_bridge",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_channel",
@@ -6830,6 +6830,7 @@ dependencies = [
  "mcrs_minecraft_replication",
  "mcrs_minecraft_replication_codec",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_wire",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
  "smallvec",
@@ -6868,6 +6869,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_wire",
  "tracing",
 ]
 
@@ -8989,6 +8991,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_server",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_wire",
  "tokio",
 ]
 
@@ -10363,7 +10366,6 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
- "mcrs_minecraft_core",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_item",
  "mcrs_minecraft_particle_key",
@@ -11917,6 +11919,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_worldgen_flat",
  "mcrs_minecraft_vanilla_worldgen_noise",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_wire",
  "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_builtin",
  "mcrs_minecraft_worldgen_density_function",
@@ -12637,6 +12640,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_item_entity",
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_wire",
  "mcrs_voxel",
  "serde_json",
  "thiserror 2.0.18",

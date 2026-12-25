@@ -16,6 +16,7 @@ bevy_ecs.workspace = true
 glam.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
+mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true

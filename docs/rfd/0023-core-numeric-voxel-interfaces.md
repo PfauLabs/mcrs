@@ -236,6 +236,10 @@ section is proposed. The coordinator decides each point. Determination 12 holds 
 | `mcrs_minecraft_voxel_shape` | `crates/wire/core` | `VoxelShape`, `ShapeRegistry`, `Aabb`, the face masks | Upper part (RFD 14, determination 13). It depends on the core crate for `Direction` |
 | `mcrs_voxel` | `crates/base/vocab` | today's positions, `RegionPos`, and `BoundingBox` after determination 12 | No cut. The users of the two types hold `mcrs_voxel` today |
 
+**Superseded in part.** [RFD 51](0051-crate-boundaries.md), section "A 16th entry", moves
+`BlockStateNumber` to `mcrs_minecraft_wire`, behind the feature `voxel`. `mcrs_minecraft_core`
+does not hold it.
+
 - The numeric cut has two parts with no edge. One witness is enough (RFD 14, determination 14).
   Both sides have one.
 - The core cut has three parts. Each pair has a witness (RFD 14, determination 15). Section

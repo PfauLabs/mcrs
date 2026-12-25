@@ -806,7 +806,7 @@ mod tests {
             column,
             payload: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
                 block_pos: BlockPos::new(column.x * 16, 0, column.z * 16),
-                block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
+                block_state_id: mcrs_minecraft_wire::BlockStateNumber(1),
             }),
             audience: ColumnAudience::Everyone,
         }

@@ -13,8 +13,8 @@ use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::{DVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::LightLevel;
-use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity_data::{
     Billboard, Brightness, CustomName, DisplayScale, DisplayText, EntityDataAppExt, EntryValue,
@@ -40,6 +40,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
+use mcrs_minecraft_wire::BlockStateNumber;
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;

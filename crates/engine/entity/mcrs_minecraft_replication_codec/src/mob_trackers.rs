@@ -253,7 +253,6 @@ mod tests {
     use mcrs_engine_tile_delta::ViewerBytes;
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_attribute_key::{AttributeModifier, ModifierOperation};
-    use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceModifier, ModifierKind};
@@ -266,6 +265,7 @@ mod tests {
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
     use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_wire::BlockStateNumber;
     use mcrs_voxel::BlockPos;
 
     use super::*;

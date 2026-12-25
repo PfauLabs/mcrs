@@ -11,7 +11,7 @@ use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
-use mcrs_minecraft_core::{BlockStateNumber, Difficulty, Look, LookAnchor, RelativeFlags};
+use mcrs_minecraft_core::{Difficulty, Look, LookAnchor, RelativeFlags};
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode};
@@ -29,6 +29,7 @@ use mcrs_minecraft_protocol_field::{ByteAngle, CommandSuggestion, Hand, LpVec3};
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{Sound, SoundCategory};
+use mcrs_minecraft_wire::BlockStateNumber;
 
 use mcrs_minecraft_boss_bar::{BossBarFlags, BossBarLook};
 use mcrs_minecraft_sound::SoundPosition;

@@ -3,7 +3,6 @@ use std::num::NonZeroU32;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use glam::IVec3;
-use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_falling_block::AtLanding;
 use mcrs_minecraft_falling_block::Fall;
@@ -14,6 +13,7 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::PendingFall;
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
