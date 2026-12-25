@@ -89,9 +89,10 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   for each form and compression threshold of a packet. A packet with no form takes the path of its
   own connection.
 
-  The sender states the life of a packet in the payload. The frames of a `Dispatch` packet go at the end of the
-  dispatch. The frames of a `Held` packet stay as long as another owner holds the packet. Only the
-  column packets and the command trees are `Held`. A `Held` packet owns its whole buffer, because
+  The sender states the life of a packet in the payload. The frames of a `Dispatch` packet stay
+  while its sender holds the packet and repeats it (see "The life of a shared frame"). The
+  frames of a `Held` packet stay as long as another owner holds the packet. Only the column packets
+  and the command trees are `Held`. A `Held` packet owns its whole buffer, because
   another slice of the buffer counts as an owner. The bridge removes all frames when no connection
   is left.
 
@@ -166,6 +167,28 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   configuration", states who makes them.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
+
+### The life of a shared frame
+
+The cache finds a packet by the address and the length of its buffer. An entry holds the buffer, so
+that no other packet can get the same address.
+
+A sender can hold a packet and send it again. An example is the map of a lobby, which goes to each
+new player. The cache keeps the frames of such a packet:
+
+- An entry ends when only the cache holds its buffer.
+- An entry of a packet that the sender did not declare as held also ends after 1200 dispatches
+  without a use. At 20 dispatches in a second, this is one minute.
+- The cache does not keep a packet of less than 1024 bytes that had one recipient for each form,
+  unless the sender declared it as held. Its frame costs less than its entry.
+- A dispatch examines at most 64 kept entries. The cost of the check does not grow with the cache.
+
+### Equal packets
+
+A plugin can encode the same packet for each player apart. The buffers are then different, and the
+cache does not find the first one. `bridge_outbound` compares the bytes of the `OwnEntityState`
+packets of one run, because these packets arrive encoded. It replaces an equal packet with the first one. It does not compare a packet of more than 8 KiB,
+because the comparison reads each byte. The table is empty at the start of each run.
 
 ### Batches of rows
 
@@ -428,4 +451,4 @@ first.
 
 2026-12-25: adds the runs of broadcasts, the batches of rows, the release of an ended connection and
 the phases of a dispatch. Corrects the rows of `EndpointProfile` and two objections that the code no
-longer matches.
+longer matches. Adds the life of a shared frame and the equal packets.
