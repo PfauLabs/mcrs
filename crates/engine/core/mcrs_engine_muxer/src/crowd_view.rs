@@ -165,7 +165,7 @@ impl CrowdView {
             || crowd.revision != last.revision
             || viewpoint != last.viewpoint;
         let is_small = crowd.viewers.saturating_mul(crowd.grid.len()) <= SMALL_WORLD;
-        let turn = crowd.tick.wrapping_add(mix(viewer.0));
+        let turn = crowd.tick.wrapping_add(mix(u64::from(viewer.0)));
         is_stale && (is_small || turn.is_multiple_of(PLAN_INTERVAL))
     }
 

@@ -3,7 +3,6 @@ use bevy_ecs::message::Messages;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
@@ -17,14 +16,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 
 pub fn scene() -> TestScene {
-    let mut scene = TestScene::empty(Tables::new(TestBlocks::new().table));
-    let ids = EntityIdRange::starting_at(100).expect("the range fits");
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<CellEntityIds>()
-        .add(ids);
-    scene
+    TestScene::empty(Tables::new(TestBlocks::new().table))
 }
 
 pub fn spawn_pig(scene: &mut TestScene, uuid: u128) -> Entity {

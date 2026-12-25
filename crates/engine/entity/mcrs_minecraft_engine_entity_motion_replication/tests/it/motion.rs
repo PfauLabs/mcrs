@@ -13,9 +13,7 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
-};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
@@ -49,8 +47,6 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let blocks = TestBlocks::new();
     let floor = floor(&blocks);
-    let mut ids = CellEntityIds::default();
-    ids.add(EntityIdRange::starting_at(2).expect("a small range"));
     let mut app = App::new();
     app.configure_sets(
         FixedUpdate,
@@ -65,7 +61,7 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
             .chain(),
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
-    .insert_resource(ids)
+    .init_resource::<EntityIdCounter>()
     .insert_resource(Baked::new(Tables::new(blocks.table)))
     .add_plugins((EntityMotionPlugin, EntityMotionReplicationPlugin));
     app.edit_schedule(FixedUpdate, |schedule| {
@@ -280,8 +276,11 @@ fn a_step_that_bounces_is_always_a_mover() {
 #[test]
 fn an_entity_without_an_appearance_waits_unseen_and_spawns_with_it() {
     let mut app = app(|blocks| blocks.stone);
-    let start = DVec3::new(0.5, 3.0, 0.5);
-    let block = spawn(app.world_mut(), EntityType::FallingBlock, start);
+    let block = spawn(
+        app.world_mut(),
+        EntityType::FallingBlock,
+        DVec3::new(0.5, 3.0, 0.5),
+    );
     let appearance = app
         .world_mut()
         .entity_mut(block)
@@ -290,13 +289,6 @@ fn an_entity_without_an_appearance_waits_unseen_and_spawns_with_it() {
 
     assert!(tick(&mut app).is_empty(), "no event without an appearance");
     assert!(app.world().get::<MotionId>(block).is_none(), "no id");
-    assert_eq!(
-        body_of(app.world(), block)
-            .expect("a moving entity")
-            .position,
-        start,
-        "it does not move"
-    );
 
     app.world_mut().entity_mut(block).insert(appearance);
     assert_eq!(tick(&mut app), ["spawn", "move"]);

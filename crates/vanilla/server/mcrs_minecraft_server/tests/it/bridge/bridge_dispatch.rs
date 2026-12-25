@@ -1116,7 +1116,7 @@ fn crowd_rows() -> RowTable {
     let mut table = CrowdTable::default();
     for tick in 0..16u64 {
         let events = subjects.iter().flat_map(|&subject| {
-            let at = pose(f64::from(tick as u32 * 3) + subject.0 as f64 / 8.0);
+            let at = pose(f64::from(tick as u32 * 3) + f64::from(subject.0) / 8.0);
             let entries = PlayerEntries {
                 health: tick as f32,
                 shared_flags: tick as u8 & 2,

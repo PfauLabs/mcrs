@@ -230,7 +230,7 @@ mod tests {
     use mcrs_minecraft_engine_shared::GameProfile;
     use mcrs_minecraft_protocol::uuid::Uuid;
 
-    fn depart(world: &mut World, dim: Entity, session: u64) {
+    fn depart(world: &mut World, dim: Entity, session: u32) {
         world.spawn(Departing {
             dim,
             session: PlayerSession(session),
@@ -242,8 +242,8 @@ mod tests {
         });
     }
 
-    fn departing(world: &mut World) -> Vec<u64> {
-        let mut sessions: Vec<u64> = world
+    fn departing(world: &mut World) -> Vec<u32> {
+        let mut sessions: Vec<u32> = world
             .query::<&Departing>()
             .iter(world)
             .map(|departing| departing.session.0)
@@ -252,7 +252,7 @@ mod tests {
         sessions
     }
 
-    fn release(world: &mut World, dim: Entity, sessions: &[u64]) {
+    fn release(world: &mut World, dim: Entity, sessions: &[u32]) {
         world.write_message(DimDelivered {
             dim,
             client: ClientOutput {

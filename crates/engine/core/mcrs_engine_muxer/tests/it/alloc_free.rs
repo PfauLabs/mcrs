@@ -15,7 +15,7 @@ static GLOBAL: CountingAllocator = CountingAllocator;
 struct SilentCodec {
     range: Option<u32>,
     position: [f64; 3],
-    movers: u64,
+    movers: u32,
 }
 
 impl ReplicationCodec for SilentCodec {
@@ -82,7 +82,7 @@ fn deltas(tick: u64, tiles: &[TileKey], event: fn() -> EntityEvent<()>) -> TileD
                 tile,
                 events: (0..4)
                     .map(|subject| SubjectEvent {
-                        subject: EntityId(index as u64 * 16 + subject),
+                        subject: EntityId(index as u32 * 16 + subject),
                         event: event(),
                     })
                     .collect(),
@@ -126,10 +126,10 @@ fn a_warm_tick_of_moves_allocates_nothing_in_the_muxer() {
     );
 }
 
-fn allocations_of_hidden_crossings(viewers: u64) -> usize {
+fn allocations_of_hidden_crossings(viewers: u32) -> usize {
     let tiles = [TileKey::new(0, 0, 0), TileKey::new(1, 0, 0)];
     let mut muxer = muxer(None);
-    let event = |subject: u64, event| SubjectEvent {
+    let event = |subject: u32, event| SubjectEvent {
         subject: EntityId(subject),
         event,
     };
@@ -226,8 +226,8 @@ fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
     );
 }
 
-fn allocations_of_a_crowd(viewers: u64) -> usize {
-    const PLAYERS: u64 = 64;
+fn allocations_of_a_crowd(viewers: u32) -> usize {
+    const PLAYERS: u32 = 64;
     let tile = TileKey::new(0, 0, 0);
     let tick_of = |tick, event: fn() -> EntityEvent<()>| {
         let events = (0..PLAYERS)

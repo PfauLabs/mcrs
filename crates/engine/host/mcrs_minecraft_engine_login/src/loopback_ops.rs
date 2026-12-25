@@ -63,6 +63,7 @@ pub(crate) mod tests {
         app.insert_resource(LoginMode::Offline);
         app.add_plugins(LoginPlugin::default());
         app.init_resource::<PlayerSessionCounter>();
+        app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
         app.add_message::<OutboundPlayerPacket>();
         if let Some(profile) = profile {
             app.insert_resource(profile);

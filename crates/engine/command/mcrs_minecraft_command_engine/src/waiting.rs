@@ -160,11 +160,11 @@ mod tests {
     use bevy_ecs::entity::Entity;
     use bevy_ecs::message::MessageRegistry;
 
-    fn join(world: &mut World, session: u64) -> Entity {
+    fn join(world: &mut World, session: u32) -> Entity {
         world.spawn((Player, Owner(PlayerSession(session)))).id()
     }
 
-    fn queue_line(world: &mut World, session: u64) {
+    fn queue_line(world: &mut World, session: u32) {
         world.resource_mut::<Waiting>().later.push(QueuedLine {
             player: PlayerSession(session),
             line: "help".to_owned(),
@@ -172,7 +172,7 @@ mod tests {
         });
     }
 
-    fn announce_leave(world: &mut World, session: u64) {
+    fn announce_leave(world: &mut World, session: u32) {
         world.write_message(InboundPlayerDespawn {
             session: PlayerSession(session),
         });
@@ -186,7 +186,7 @@ mod tests {
         format!("{packets:?}")
     }
 
-    fn failures(sessions: &[u64]) -> String {
+    fn failures(sessions: &[u32]) -> String {
         let packets: Vec<OutboundPlayerPacket> = sessions
             .iter()
             .filter_map(|&session| failure_packet(PlayerSession(session)))

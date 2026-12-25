@@ -68,7 +68,6 @@ mod dimension {
 }
 mod mob {
     mod dead_targets;
-    mod entity_ids;
     mod entity_replication;
     mod item_summon;
     mod mob_ai;

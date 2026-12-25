@@ -1,13 +1,11 @@
 #![recursion_limit = "256"]
 
-mod assign_global_entity_id;
 mod autosave;
 mod dim;
 mod dim_cells;
 mod dim_opening;
 mod dim_tick;
 mod dimension_stats;
-mod entity_id_ranges;
 mod own_players;
 mod roster;
 mod sub_app_builder;

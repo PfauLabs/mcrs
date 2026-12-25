@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_block::BlockTablesPlugin;
 use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdRange,
+    Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdCounter,
 };
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -97,8 +97,6 @@ pub fn item_of(name: &str) -> Kind {
 pub fn app(settings: Settings) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let (blocks, items) = test_corpus();
-    let mut ids = CellEntityIds::default();
-    ids.add(EntityIdRange::starting_at(2).unwrap());
     let mut app = App::new();
     app.configure_sets(
         FixedUpdate,
@@ -114,7 +112,7 @@ pub fn app(settings: Settings) -> App {
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
     .configure_sets(FixedUpdate, BlockSimulationSet.before(BodySet::Requests))
-    .insert_resource(ids)
+    .init_resource::<EntityIdCounter>()
     .insert_resource(blocks.clone())
     .insert_resource(items.clone())
     .insert_resource(CurrentRegistries::new(test_registries().clone()))

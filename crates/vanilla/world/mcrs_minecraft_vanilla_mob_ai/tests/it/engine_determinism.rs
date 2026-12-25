@@ -61,7 +61,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 16_873_991_375_526_666_677;
+const SHORT_GOLDEN: u64 = 5_226_708_738_624_037_837;
 
 fn pig_goals(entity_type: EntityType) -> Option<PigGoals> {
     (entity_type == EntityType::Pig).then(PigGoals::default)
@@ -178,9 +178,7 @@ impl Run {
                 continue;
             };
             let key = EntityUuid::from_u128(u128::from(index));
-            let entity = world
-                .spawn((Age::new(0), MotionId(EntityId(u64::from(index)))))
-                .id();
+            let entity = world.spawn((Age::new(0), MotionId(EntityId(index)))).id();
             spawn_server_body(
                 world.commands().entity(entity),
                 key,

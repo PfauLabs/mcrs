@@ -718,7 +718,7 @@ mod tests {
         Muxer::new(TextCodec::default(), NonZeroU32::new(32).unwrap())
     }
 
-    fn view(center: TileKey, subject: Option<u64>) -> View {
+    fn view(center: TileKey, subject: Option<u32>) -> View {
         View {
             center,
             radius: 1,
@@ -726,7 +726,7 @@ mod tests {
         }
     }
 
-    fn event(subject: u64, event: EntityEvent<()>) -> SubjectEvent<()> {
+    fn event(subject: u32, event: EntityEvent<()>) -> SubjectEvent<()> {
         SubjectEvent {
             subject: EntityId(subject),
             event,
@@ -745,7 +745,7 @@ mod tests {
         vec![TileDelta { tile, events }]
     }
 
-    fn text(muxer: &mut Muxer<TextCodec>) -> BTreeMap<u64, String> {
+    fn text(muxer: &mut Muxer<TextCodec>) -> BTreeMap<u32, String> {
         let WorldOutput { batch, viewers } = muxer.take_output();
         let mut texts = BTreeMap::new();
         for output in viewers {
@@ -877,14 +877,14 @@ mod tests {
         assert_eq!(chunks, [chunks[0]; 3]);
     }
 
-    fn a_row_of(players: u64, muxer: &mut Muxer<TextCodec>) {
+    fn a_row_of(players: u32, muxer: &mut Muxer<TextCodec>) {
         let positions =
-            (1..=players).map(|subject| (EntityId(subject), [subject as f64, 0.0, 0.0]));
+            (1..=players).map(|subject| (EntityId(subject), [f64::from(subject), 0.0, 0.0]));
         muxer.codec_mut().positions.extend(positions);
         publish(muxer, 0, at(ORIGIN, spawns(players)));
     }
 
-    fn spawns(players: u64) -> Vec<SubjectEvent<()>> {
+    fn spawns(players: u32) -> Vec<SubjectEvent<()>> {
         (1..=players)
             .map(|subject| event(subject, EntityEvent::Spawn(())))
             .collect()
@@ -892,7 +892,7 @@ mod tests {
 
     #[test]
     fn a_viewer_with_a_backlog_gains_no_player_until_it_is_clear() {
-        const PLAYERS: u64 = 400;
+        const PLAYERS: u32 = 400;
         let mut muxer = muxer();
         muxer.subscribe(ViewerId(1), view(ORIGIN, None));
         muxer.receive(Some(ViewerId(1)));
@@ -911,7 +911,7 @@ mod tests {
 
     #[test]
     fn many_viewers_of_a_few_players_do_not_all_plan_in_each_tick() {
-        const PLAYERS: u64 = 40;
+        const PLAYERS: u32 = 40;
         const TURNS: u64 = 10;
         for (viewers, first_turn) in [(4, 4..=4), (2000, 100..=300)] {
             let mut muxer = muxer();
@@ -931,21 +931,21 @@ mod tests {
                     Vec::new()
                 };
                 muxer.publish(&TileDeltas { tick, tiles });
-                told.push(text(&mut muxer).len() as u64);
+                told.push(text(&mut muxer).len() as u32);
             }
 
-            assert_eq!(told.iter().sum::<u64>(), viewers, "{told:?}");
+            assert_eq!(told.iter().sum::<u32>(), viewers, "{told:?}");
             assert!(first_turn.contains(&told[0]), "{told:?}");
         }
     }
 
     #[test]
     fn a_viewer_sees_each_player_in_reach_at_the_full_rate() {
-        const PLAYERS: u64 = 400;
+        const PLAYERS: u32 = 400;
         let mut muxer = muxer();
         publish(&mut muxer, 0, at(ORIGIN, spawns(PLAYERS)));
         muxer.subscribe(ViewerId(1), view(ORIGIN, None));
-        let everybody: BTreeSet<u64> = (1..=PLAYERS).collect();
+        let everybody: BTreeSet<u32> = (1..=PLAYERS).collect();
         let first = text(&mut muxer).remove(&1).unwrap();
         assert_eq!(held_by(&first, "bundle "), everybody);
 
@@ -975,7 +975,7 @@ mod tests {
 
     #[test]
     fn hidden_subjects_take_no_place_of_the_visible_ones() {
-        const HIDDEN: u64 = 500;
+        const HIDDEN: u32 = 500;
         const NEXT: TileKey = TileKey::new(1, 0, 0);
         let mut muxer = muxer();
         muxer.subscribe(ViewerId(1), view(ORIGIN, None));
@@ -1127,7 +1127,7 @@ mod tests {
 
     const RANGE: u32 = 160;
 
-    fn spawn_ranged(muxer: &mut Muxer<TextCodec>, subject: u64, x: f64, z: f64) -> TileDelta<()> {
+    fn spawn_ranged(muxer: &mut Muxer<TextCodec>, subject: u32, x: f64, z: f64) -> TileDelta<()> {
         let codec = muxer.codec_mut();
         codec.ranges.insert(EntityId(subject), RANGE);
         codec.positions.insert(EntityId(subject), [x, 0.0, z]);
@@ -1137,7 +1137,7 @@ mod tests {
         }
     }
 
-    fn held_by(text: &str, token: &str) -> BTreeSet<u64> {
+    fn held_by(text: &str, token: &str) -> BTreeSet<u32> {
         text.split(';')
             .filter_map(|part| part.strip_prefix(token))
             .flat_map(|ids| ids.split(','))
@@ -1175,7 +1175,7 @@ mod tests {
         muxer.subscribe(ViewerId(1), view(ORIGIN, Some(1)));
         let bundles = held_by(&text(&mut muxer)[&1], "bundle ");
 
-        let ranged: BTreeSet<u64> = bundles.iter().copied().filter(|id| *id >= 1000).collect();
+        let ranged: BTreeSet<u32> = bundles.iter().copied().filter(|id| *id >= 1000).collect();
         assert!(
             expected.len() > 1000,
             "the scene puts more than 1,000 subjects in range"

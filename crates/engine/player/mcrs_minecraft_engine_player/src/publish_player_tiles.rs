@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 
 #[must_use]
 pub fn player_entity_id(session: PlayerSession) -> EntityId {
-    EntityId(u64::from(player_network_id(session) as u32))
+    EntityId(player_network_id(session).cast_unsigned())
 }
 
 fn pose(transform: &Transform) -> Pose {

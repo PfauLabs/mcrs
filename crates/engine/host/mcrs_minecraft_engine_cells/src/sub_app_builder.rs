@@ -5,11 +5,9 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
 use mcrs_engine_store::Backing;
-use tracing::{error, warn};
+use tracing::warn;
 
-use crate::assign_global_entity_id::assign_global_entity_id;
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
-use crate::entity_id_ranges::EntityIdRanges;
 use crate::own_players::{OwnPlayers, report_own_players};
 use mcrs_minecraft_assets::packs::{PackLayering, PackRoots};
 use mcrs_minecraft_block::definition::Blocks;
@@ -31,7 +29,7 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig, DimensionTypeId,
+    DimSpawnRequest, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
     HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
@@ -169,13 +167,7 @@ fn start_sub_app(host: &mut World, facts: &DimensionFacts) -> SubApp {
         sub_app.insert_resource(codecs.close_and_copy());
     }
     mcrs_minecraft_engine_registries::copy_registries(host, sub_app.world_mut());
-    let mut entity_ids = CellEntityIds::default();
-    if let Some(range) = host.get_resource_or_init::<EntityIdRanges>().grant() {
-        entity_ids.add(range);
-    } else {
-        error!("no global entity ids remain for a new dimension");
-    }
-    sub_app.insert_resource(entity_ids);
+    sub_app.init_resource::<EntityIdCounter>();
     if host.contains_resource::<ColumnTraceSender>() {
         sub_app.init_resource::<ColumnTraceLog>();
     }
@@ -217,7 +209,6 @@ fn add_engine_parts(
     sub_app.init_resource::<DimInbox>();
     register_cell_messages(sub_app);
     sub_app.init_resource::<mcrs_minecraft_engine_session::DimPlayerIndex>();
-    sub_app.add_observer(assign_global_entity_id);
     add_inbox_systems(sub_app);
     sub_app.add_plugins(DimensionPlugin);
     sub_app.init_resource::<bevy_ecs::reflect::AppTypeRegistry>();

@@ -93,7 +93,7 @@ fn track_collectors(
         };
         let dimensions = body.dimensions();
         let next = ItemCollector {
-            id: EntityId(u64::from(player_network_id(owner.0) as u32)),
+            id: EntityId(player_network_id(owner.0).cast_unsigned()),
             uuid: profile.map_or(0, |profile| profile.id.as_u128()),
             bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
             vehicle: None,

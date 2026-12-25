@@ -1149,7 +1149,7 @@ mod tests {
         let pointers = |loads: &[Bytes]| loads.iter().map(|load| load.as_ptr()).collect::<Vec<_>>();
 
         for age in 2..=VERSION_LIFE_TICKS {
-            let session = PlayerSession(age);
+            let session = PlayerSession(age as u32);
             look(&mut views, dim, session, 0);
             let later = loaded(&send(&mut views));
 
@@ -1319,8 +1319,8 @@ mod tests {
     fn views_that_arrive_together_act_as_views_that_arrive_one_by_one() {
         let mut world = EcsWorld::new();
         let dims = [world.spawn_empty().id(), world.spawn_empty().id()];
-        let roll = |tick: u64, session: u64, salt: u64| {
-            FxBuildHasher.hash_one((tick, session, salt)) >> 32
+        let roll = |tick: u64, session: u32, salt: u64| {
+            FxBuildHasher.hash_one((tick, u64::from(session), salt)) >> 32
         };
         let mut together = ColumnViews::default();
         let mut one_by_one = ColumnViews::default();

@@ -52,7 +52,7 @@ fn table() -> ItemTable {
     .table
 }
 
-fn app(table: ItemTable, players: u64) -> App {
+fn app(table: ItemTable, players: u32) -> App {
     let mut app = App::new();
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .insert_resource(table)

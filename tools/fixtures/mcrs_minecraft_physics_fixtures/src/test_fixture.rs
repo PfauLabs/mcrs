@@ -57,7 +57,7 @@ impl TestFixture {
 
     #[must_use]
     pub fn mob(index: u32, x: f64, z: f64) -> GridRow {
-        let id = EntityId(u64::from(index) + 1);
+        let id = EntityId(index + 1);
         GridRow {
             position: DVec3::new(x, 0.0, z),
             previous: DVec3::new(x, 0.0, z),

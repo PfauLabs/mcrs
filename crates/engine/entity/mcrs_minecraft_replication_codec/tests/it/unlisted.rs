@@ -33,11 +33,11 @@ fn profile(username: &str) -> PlayerProfile {
     }
 }
 
-fn uuid(raw: u64) -> Uuid {
+fn uuid(raw: u32) -> Uuid {
     Uuid::from_u128(u128::from(raw))
 }
 
-fn spawn(raw: u64, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<ReplicationData> {
+fn spawn(raw: u32, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<ReplicationData> {
     SubjectEvent {
         subject: EntityId(raw),
         event: EntityEvent::Spawn(
@@ -45,7 +45,7 @@ fn spawn(raw: u64, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<Replica
                 viewer: ViewerId(raw),
                 uuid: uuid(raw),
                 pose: Pose {
-                    position: DVec3::new(raw as f64, 64.0, 0.5),
+                    position: DVec3::new(f64::from(raw), 64.0, 0.5),
                     look: Look::default(),
                 },
                 spawn_profile,

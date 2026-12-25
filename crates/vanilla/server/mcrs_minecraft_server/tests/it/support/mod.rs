@@ -484,7 +484,7 @@ pub fn run_case<F: FnOnce()>(failed: &mut Vec<String>, check: F) {
     row(failed, std::any::type_name::<F>(), check);
 }
 
-pub const WATCHER: PlayerSession = PlayerSession(u64::MAX);
+pub const WATCHER: PlayerSession = PlayerSession(u32::MAX);
 
 pub fn hears(holder: PlayerSession, change: &ColumnChange) -> bool {
     let beside_the_event = || match change.audience {

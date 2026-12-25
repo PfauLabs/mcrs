@@ -111,7 +111,7 @@ fn an_idle_pig_starts_a_stroll_in_one_examination_of_sixty() {
 
 fn player(key: u128, position: DVec3) -> PlayerRow {
     PlayerRow {
-        player: EntityId(u64::try_from(key).unwrap_or(u64::MAX)),
+        player: EntityId(u32::try_from(key).unwrap_or(u32::MAX)),
         key: EntityUuid::from_u128(key << 64 | key),
         position,
         eye_height: 1.62,

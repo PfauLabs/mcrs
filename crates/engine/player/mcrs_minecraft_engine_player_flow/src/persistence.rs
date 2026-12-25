@@ -1193,7 +1193,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    fn saved(release: Option<u64>, ok: bool) -> SavedPlayer {
+    fn saved(release: Option<u32>, ok: bool) -> SavedPlayer {
         SavedPlayer {
             release: release.map(PlayerSession),
             saved: ok,
@@ -1219,7 +1219,7 @@ mod tests {
         app
     }
 
-    fn released(app: &mut App) -> Vec<u64> {
+    fn released(app: &mut App) -> Vec<u32> {
         let mut messages = app
             .world_mut()
             .resource_mut::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();

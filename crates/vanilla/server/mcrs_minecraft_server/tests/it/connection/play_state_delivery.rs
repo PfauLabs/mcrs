@@ -33,6 +33,7 @@ fn build_host_app() -> App {
     support::insert_registries(&mut app);
 
     app.init_resource::<PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_plugins(mcrs_minecraft_engine_cells::DimCellsPlugin);
     app.add_plugins(mcrs_minecraft_engine_bridge::DimInputsPlugin);
     app.add_message::<OutboundPlayerPacket>();
@@ -70,7 +71,7 @@ fn play_login_targets_host_anchor() {
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     app.world_mut()
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(

@@ -8,7 +8,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
-use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed};
 use mcrs_minecraft_engine_entity_motion::Still;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
@@ -26,8 +26,6 @@ use crate::assign_ids::Assigned;
 use crate::assign_ids::assign_ids;
 use crate::departures::Departures;
 use crate::departures::depart;
-use crate::hold_unseen::hold_unseen;
-use crate::hold_unseen::release_numbered;
 use crate::mob_news::MobNews;
 use crate::mob_news::take_mob_news;
 use crate::network_ids::NetworkIds;
@@ -39,6 +37,7 @@ use crate::publish_entity_data::{
 use crate::publish_mob_attributes::publish_mob_attributes;
 use crate::publish_motion::has_motion_work;
 use crate::publish_motion::publish_motion;
+use crate::start_unpublished::start_unpublished;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EntityMotionReplicationPlugin;
@@ -64,8 +63,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<TileEvents>();
         app.add_message::<AttributeChanged>();
         app.add_message::<Damaged>();
-        app.add_observer(hold_unseen);
-        app.add_observer(release_numbered);
+        app.add_observer(start_unpublished);
         app.add_observer(depart);
         app.add_observer(remember_network_id);
         app.add_observer(forget_network_id);
@@ -78,7 +76,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.add_systems(
             FixedUpdate,
             assign_ids
-                .run_if(resource_exists::<CellEntityIds>)
+                .run_if(resource_exists::<EntityIdCounter>)
                 .in_set(MotionRelease),
         );
         app.add_systems(

@@ -1106,7 +1106,7 @@ mod tests {
             ))
             .id();
         let distance = PlayerViewDistance::new(12, MaxViewDistance::default());
-        let join = |app: &mut App, session: u64| {
+        let join = |app: &mut App, session: u32| {
             app.world_mut()
                 .spawn((
                     Owner(PlayerSession(session)),

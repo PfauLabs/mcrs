@@ -104,7 +104,7 @@ pub(crate) fn advance_production<H: HeldColumns>(
 }
 
 #[derive(Debug, Default)]
-pub struct ForeignViews(BTreeMap<u64, ChunkTrackingView>);
+pub struct ForeignViews(BTreeMap<u32, ChunkTrackingView>);
 
 impl ForeignViews {
     pub fn apply(&mut self, view: PlayerView) -> bool {

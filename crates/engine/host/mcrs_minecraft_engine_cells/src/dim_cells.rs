@@ -32,7 +32,6 @@ use crate::dim_opening::Openings;
 use crate::dim_tick;
 use crate::dim_tick::{DimInput, DimOutput, DimWorld, TickDimensions, TickDimensionsSet};
 use crate::dimension_stats::{DimensionStats, Measure};
-use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
@@ -43,8 +42,8 @@ use mcrs_minecraft_engine_columns::{
     ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
     SaveRequest, WantKind,
 };
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
@@ -57,7 +56,6 @@ impl Plugin for DimCellsPlugin {
         app.add_plugins(PlayerPersistencePlugin);
         app.init_resource::<DimCells>();
         app.init_resource::<Openings>();
-        app.init_resource::<EntityIdRanges>();
         app.init_resource::<PlayerRoster>();
         app.init_resource::<RunningDimensions>();
         app.init_resource::<WallClockStart>();
@@ -810,7 +808,6 @@ impl<'h> Globals<'h> {
         unsent_from: Tick,
         routed: Option<RoutedInput>,
         players: Option<Vec<RosterRow>>,
-        entity_id_grant: Option<EntityIdRange>,
         save: Option<SaveRequest>,
         tick_timing: Option<TickTiming>,
     ) -> DimInput {
@@ -845,7 +842,6 @@ impl<'h> Globals<'h> {
             players,
             control,
             serverbound,
-            entity_id_grant,
             column_requests,
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
@@ -889,15 +885,11 @@ impl<'h> Globals<'h> {
         reason = "the routed input of the tick moves into the input of the cell of its dimension"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 pub fn tick_dimensions(world: &mut World) {
     let routed: Vec<RoutedInput> = world
         .get_resource_mut::<Messages<RoutedInput>>()
         .map(|mut messages| messages.drain().collect())
-        .unwrap_or_default();
-    let mut granted = world
-        .get_resource_mut::<EntityIdRanges>()
-        .map(|mut ranges| ranges.take_granted())
         .unwrap_or_default();
     let Some(cells) = world.get_resource::<DimCells>() else {
         return;
@@ -923,7 +915,6 @@ pub fn tick_dimensions(world: &mut World) {
         let seeing = roster.zip(host.get_resource::<OnlinePlayers>());
         cells.wake(split.keys().copied());
         cells.wake(roster.into_iter().flat_map(PlayerRoster::wanted_by));
-        cells.wake(granted.keys().copied());
         if globals.measure == Measure::TickAndLoad {
             cells.wake_all();
         }
@@ -938,7 +929,6 @@ pub fn tick_dimensions(world: &mut World) {
                 unsent_from,
                 input.map(|input| input.routed),
                 players,
-                granted.remove(&label),
                 save,
                 timing,
             )
@@ -1132,7 +1122,7 @@ mod tests {
             let globals = Globals::read(&host, cells.note_changes(&host));
             let tick = |cells: &mut DimCells| {
                 cells.tick(false, |_, unsent_from, save| {
-                    globals.input(unsent_from, None, None, None, save, None)
+                    globals.input(unsent_from, None, None, save, None)
                 });
                 cells.take_outputs();
             };

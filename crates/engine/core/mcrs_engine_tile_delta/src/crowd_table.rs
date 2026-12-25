@@ -36,7 +36,7 @@ impl Part {
 #[inline]
 #[must_use]
 pub fn is_update_due(subject: EntityId, tick: u64) -> bool {
-    tick.wrapping_add(mix(subject.0))
+    tick.wrapping_add(mix(u64::from(subject.0)))
         .is_multiple_of(UPDATE_INTERVAL)
 }
 
@@ -196,7 +196,7 @@ fn with_slack(len: usize) -> usize {
 
 #[inline]
 fn filter_slot(subject: EntityId) -> (usize, u64) {
-    let hash = mix(subject.0) >> 32;
+    let hash = mix(u64::from(subject.0)) >> 32;
     (
         (hash >> 6) as usize % FILTER_WORDS,
         1 << (hash & u64::from(u64::BITS - 1)),

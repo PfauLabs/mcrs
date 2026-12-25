@@ -39,6 +39,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::position_delta;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
 use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
@@ -305,7 +306,7 @@ fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
 
     let mobs = mob_entities(&mut server);
     assert_eq!(mobs.len(), 1, "one summon makes one mob");
-    let id = mobs[0].id.0 as i32;
+    let id = wire_id(mobs[0].id).0;
     let uuid = Uuid::from_u128(mobs[0].key.as_u128());
     assert_eq!(
         viewer.seen.get(..4),
@@ -366,7 +367,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     );
     viewer.receive(server.ticks(operator, 5));
     let pig = &mob_entities(&mut server)[0];
-    let (entity, id) = (pig.entity, pig.id.0 as i32);
+    let (entity, id) = (pig.entity, wire_id(pig.id).0);
     let attribute_updates = |viewer: &mut Viewer| -> Vec<Seen> {
         viewer
             .seen

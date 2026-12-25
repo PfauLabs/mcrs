@@ -238,7 +238,7 @@ pub fn join(
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     app.world_mut()
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
@@ -622,7 +622,7 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     let anchor = app
         .world_mut()
         .spawn((

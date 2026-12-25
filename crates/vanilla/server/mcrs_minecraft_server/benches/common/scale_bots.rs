@@ -182,7 +182,7 @@ fn spawn_bots(
                 .spawn((OutboundQueue::default(), ConnectionState::Game))
                 .id();
             let player = world.spawn_empty().id();
-            let session = world.resource_mut::<PlayerSessionCounter>().next();
+            let session = world.resource_mut::<PlayerSessionCounter>().next(|_| false);
             world.entity_mut(player).insert(SessionBundle::placed(
                 session,
                 SessionPlacement::new(Place::InDim(dim)),

@@ -521,7 +521,7 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
     let overworld = server.dim;
     let end = label_of(&server.app, "minecraft:the_end");
     let host = server.app.world_mut();
-    let session = host.resource_mut::<PlayerSessionCounter>().next();
+    let session = host.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = host
         .spawn((profile.clone(), SessionBundle::new(session)))
         .id();

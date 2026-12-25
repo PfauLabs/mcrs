@@ -7353,6 +7353,7 @@ dependencies = [
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
+ "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_ai",

@@ -179,9 +179,9 @@ dimension before the run stage can therefore run more than the sequence limit in
 ## Network ids
 
 A player takes its network id from its session (`player_network_id`). Thus it keeps the id in
-every dimension (DIM-CHG-001). Every other entity takes a `GlobalEntityId` from a range of
-even ids that the coordinator grants its world (`entity_ids`). Players take the odd ids, so the
-two kinds of id never meet.
+every dimension (DIM-CHG-001). Every other entity takes an even id from the `EntityIdCounter` of
+its world. Players take the odd ids, so the two kinds of id never meet. An even id names an
+entity only inside its world, because two worlds can give the same id.
 
 ## Stored values
 

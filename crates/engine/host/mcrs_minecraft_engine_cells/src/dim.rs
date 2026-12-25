@@ -13,7 +13,6 @@ use crate::dim_cells::{DimCells, DimTicked};
 use crate::dim_opening::{Openings, dimension_pool};
 use crate::dim_tick::DimOutput;
 use crate::dimension_stats::DimensionStats;
-use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::{CellPlayers, PlayerRoster};
 use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
@@ -36,11 +35,6 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
             && let Some(mut stats) = world.get_resource_mut::<DimensionStats>()
         {
             stats.record(label, sample);
-        }
-        if output.wants_entity_ids
-            && let Some(mut ranges) = world.get_resource_mut::<EntityIdRanges>()
-        {
-            ranges.answer(label);
         }
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
             let players = CellPlayers {

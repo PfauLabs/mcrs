@@ -74,7 +74,7 @@ fn player(app: &mut App, label: Entity, session: PlayerSession) -> Option<Entity
 
 fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joined {
     let host = app.world_mut();
-    let session = host.resource_mut::<PlayerSessionCounter>().next();
+    let session = host.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = host
         .spawn((profile.clone(), SessionBundle::new(session)))
         .id();

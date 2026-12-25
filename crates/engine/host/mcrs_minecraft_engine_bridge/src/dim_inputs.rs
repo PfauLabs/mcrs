@@ -71,7 +71,7 @@ pub(crate) fn dim_inputs_pending(inputs: Res<DimInputs>) -> bool {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ArrivalKey {
     arrival: Instant,
-    session: u64,
+    session: u32,
     index: usize,
 }
 
@@ -152,14 +152,14 @@ mod tests {
         let start = Instant::now();
         let mut packets: Vec<InboundPlayerPacket> = (0..600u16)
             .map(|seq| InboundPlayerPacket {
-                session: PlayerSession(u64::from(seq % 7)),
+                session: PlayerSession(u32::from(seq % 7)),
                 id: i32::from(seq),
                 data: Bytes::new(),
                 trigger: Trigger::of::<ServerboundKeepAlive>(),
                 arrival: start + Duration::from_millis(u64::from(seq) * 37 % 11),
             })
             .collect();
-        let order = |packets: &[InboundPlayerPacket]| -> Vec<(Instant, u64, i32)> {
+        let order = |packets: &[InboundPlayerPacket]| -> Vec<(Instant, u32, i32)> {
             packets
                 .iter()
                 .map(|packet| (packet.arrival, packet.session.0, packet.id))

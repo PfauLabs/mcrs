@@ -90,7 +90,7 @@ fn remove_holder(
 mod tests {
     use super::*;
 
-    fn held_by(viewers: impl Iterator<Item = u64>) -> HoldSet {
+    fn held_by(viewers: impl Iterator<Item = u32>) -> HoldSet {
         let mut holds = HoldSet::default();
         for viewer in viewers {
             for subject in [1, 2 + viewer % 3] {
@@ -102,7 +102,7 @@ mod tests {
 
     #[test]
     fn viewers_that_leave_together_leave_the_holds_of_the_others() {
-        let gone: [&[u64]; 5] = [
+        let gone: [&[u32]; 5] = [
             &[],
             &[5],
             &[9, 0, 4, 77],

@@ -126,7 +126,7 @@ impl TestScene {
                 orientation,
                 ..BodyStart::new(body)
             };
-            let id = EntityId(u64::from(index));
+            let id = EntityId(index);
             spawns.push((id, key, body.position, start, orientation, motion, steering));
         }
         spawns.sort_by_key(|(_, key, position, ..)| (TileKey::at(*position), *key));
@@ -501,7 +501,7 @@ impl TestScene {
             .into_iter()
             .map(|(index, position)| {
                 let key = EntityUuid::from_u128(u128::from(index));
-                let id = EntityId(u64::from(index));
+                let id = EntityId(index);
                 let pig = self.spawn_with_health(
                     id,
                     key,

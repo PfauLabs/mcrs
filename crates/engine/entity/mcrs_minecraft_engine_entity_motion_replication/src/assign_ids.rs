@@ -5,14 +5,16 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
+use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_replication::ReportedEntry;
 
 use crate::Appearance;
 use crate::SpawnOrder;
+use crate::network_ids::NetworkIds;
 use crate::subject::Subject;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
@@ -43,7 +45,8 @@ pub(crate) fn assign_ids(
         (Entity, &Body, Option<&Orientation>, Option<&SpawnOrder>),
         (With<Appearance>, Without<MotionId>),
     >,
-    mut ids: ResMut<CellEntityIds>,
+    mut ids: ResMut<EntityIdCounter>,
+    network_ids: Res<NetworkIds>,
     mut assigned: ResMut<Assigned>,
     mut batch: Local<Vec<Newcomer>>,
 ) {
@@ -60,10 +63,7 @@ pub(crate) fn assign_ids(
     batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.index));
     for newcomer in &batch {
         let entity = newcomer.entity;
-        let Some(id) = ids.allocate() else {
-            tracing::warn!(?entity, "the cell has no entity id left; the entity waits");
-            return;
-        };
+        let id = ids.allocate(|id| network_ids.is_live(id));
         commands
             .entity(entity)
             .try_insert(MotionId(id))

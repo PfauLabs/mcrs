@@ -11,7 +11,6 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
@@ -78,11 +77,6 @@ enum Seen {
 
 fn scene() -> TestScene {
     let mut scene = TestScene::new(1, 0, 0, 0);
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<CellEntityIds>()
-        .add(EntityIdRange::starting_at(FIRST_ID.0).expect("a small range"));
     scene.app.add_plugins(EntityMotionReplicationPlugin);
     scene.app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {
