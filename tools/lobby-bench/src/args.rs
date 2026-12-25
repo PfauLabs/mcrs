@@ -13,6 +13,8 @@ use mcrs_minecraft_lobby_scenario::{
 use mcrs_minecraft_lobby_server::{ServerArgs, serve};
 
 const LOOPBACK: &str = "127.0.0.1:0";
+const USAGE: &str =
+    "usage: lobby-bench run|server|compare|presets; see benchmarks/lobby-bench/README.md";
 
 struct Words<'a>(std::slice::Iter<'a, String>);
 
@@ -34,6 +36,10 @@ impl Words<'_> {
 }
 
 pub fn run(words: &[String]) -> anyhow::Result<()> {
+    if words.iter().any(|word| word == "--help" || word == "-h") {
+        println!("{USAGE}");
+        return Ok(());
+    }
     let mut words = Words(words.iter());
     match words.next() {
         Some("run") => run_all(&run_plan(words)?),
@@ -56,9 +62,7 @@ pub fn run(words: &[String]) -> anyhow::Result<()> {
             }
             Ok(())
         }
-        _ => bail!(
-            "usage: lobby-bench run|server|compare|presets; see benchmarks/lobby-bench/README.md"
-        ),
+        _ => bail!(USAGE),
     }
 }
 
