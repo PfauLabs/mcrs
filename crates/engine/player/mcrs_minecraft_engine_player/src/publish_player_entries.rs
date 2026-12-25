@@ -1,7 +1,7 @@
 use bevy_ecs::change_detection::{DetectChanges, Ref};
 use bevy_ecs::entity::{Entity, EntityHashSet};
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::query::{Added, Changed, Or, QueryData};
+use bevy_ecs::query::{Added, Changed, Or, QueryData, With};
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Local, Query, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
@@ -40,15 +40,18 @@ pub(crate) struct EntrySources {
     info: Option<Ref<'static, ClientInfo>>,
 }
 
-pub(crate) type EntrySourceChanged = Or<(
-    Changed<Pose>,
-    Changed<ShiftKey>,
-    Changed<PlayerSprinting>,
-    Changed<Health>,
-    Changed<Air>,
-    Added<Dying>,
-    Changed<ClientInfo>,
-)>;
+pub(crate) type EntrySourceChanged = (
+    With<Owner>,
+    Or<(
+        Changed<Pose>,
+        Changed<ShiftKey>,
+        Changed<PlayerSprinting>,
+        Changed<Health>,
+        Changed<Air>,
+        Added<Dying>,
+        Changed<ClientInfo>,
+    )>,
+);
 
 impl EntrySourcesItem<'_, '_> {
     #[must_use]
