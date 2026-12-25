@@ -486,10 +486,7 @@ impl Loader {
                         self.enqueue_around(pos, extent, store, focus);
                     }
                 }
-                &ColumnChange::Filled(at) => {
-                    self.sections_total += 1;
-                    tints.owe(ColumnPos::from(at));
-                }
+                ColumnChange::Filled(_) => self.sections_total += 1,
                 ColumnChange::Signed(_) => {}
                 &ColumnChange::Reblocked(at, state) => {
                     catalog.owe(state.number());
@@ -1672,15 +1669,6 @@ pub(crate) mod tests {
         app.update();
 
         assert_eq!(app.world().resource::<Loader>().columns, 1);
-
-        app.world_mut().resource_mut::<ColumnTints>().clear();
-        app.world_mut()
-            .write_message(ColumnChange::Filled(SectionPos::new(2, 0, 3)));
-        app.update();
-        assert!(
-            !app.world().resource::<ColumnTints>().idle(),
-            "a section that fills can raise the top of its column, so the column is tinted again"
-        );
     }
 
     #[test]
