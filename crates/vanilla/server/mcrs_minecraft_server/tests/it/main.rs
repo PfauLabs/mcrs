@@ -92,6 +92,7 @@ mod player {
 mod runtime {
     mod game_pause;
     mod host_subapp_handoff;
+    mod idle_dimension;
     mod run_server_loop_exit;
     mod schedule_ambiguity;
     mod shared_tables;

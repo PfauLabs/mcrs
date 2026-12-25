@@ -84,6 +84,7 @@ pub struct DimInput {
 
 #[derive(Default)]
 pub struct DimOutput {
+    pub(crate) idle: bool,
     pub(crate) client: ClientOutput,
     pub(crate) traces: Vec<TraceEvent>,
     pub(crate) departures: Vec<Departure>,
@@ -283,7 +284,10 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
 }
 
 fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
-    let mut output = DimOutput::default();
+    let mut output = DimOutput {
+        idle: ran_since.is_none(),
+        ..DimOutput::default()
+    };
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
     drain_into(world, &mut output.prepared);

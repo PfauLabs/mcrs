@@ -1,14 +1,15 @@
-use std::collections::BTreeMap;
 use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::pin::pin;
 
 use bevy_app::{App, Last, MainScheduleOrder, Plugin, SubApp};
+use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::world::World;
+use bevy_ecs::world::{Mut, World};
 use bevy_platform::cell::SyncCell;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
@@ -91,6 +92,8 @@ pub struct DimCells {
     retiring: BTreeMap<Entity, Retiring>,
     closing: Vec<ClosingStore>,
     cells: BTreeMap<CellId, Cell>,
+    awake: BTreeSet<CellId>,
+    shared: SharedChanges,
     tick: Tick,
     outputs: Vec<DimTicked>,
     wants: FxHashMap<(CellId, ColumnPos), GenerationAsk>,
@@ -173,6 +176,7 @@ struct HeldInput {
 
 struct Cell {
     label: Entity,
+    unsent_from: Tick,
     store_answers: Vec<ColumnStoreOutput>,
     generated: Vec<GenerationAnswer>,
 }
@@ -185,6 +189,8 @@ impl Default for DimCells {
             retiring: BTreeMap::new(),
             closing: Vec::new(),
             cells: BTreeMap::new(),
+            awake: BTreeSet::new(),
+            shared: SharedChanges::default(),
             tick: Tick::default(),
             outputs: Vec::new(),
             wants: FxHashMap::default(),
@@ -252,10 +258,12 @@ impl DimCells {
             cell,
             Cell {
                 label,
+                unsent_from: self.tick,
                 store_answers: Vec::new(),
                 generated: Vec::new(),
             },
         );
+        self.awake.insert(cell);
         self.dims
             .entry(label)
             .or_insert_with(|| Dim::new(store.into()))
@@ -307,6 +315,7 @@ impl DimCells {
             } = retiring.dim;
             for &cell in &cells {
                 self.cells.remove(&cell);
+                self.awake.remove(&cell);
                 self.wants.retain(|&(held, _), _| held != cell);
                 #[cfg(feature = "world-access")]
                 worlds.lent.remove(&cell);
@@ -505,10 +514,12 @@ impl DimCells {
         for asker in askers.iter().filter(|asker| **asker != last) {
             if let Some(cell) = self.cells.get_mut(asker) {
                 cell.generated.push(answer.clone());
+                self.awake.insert(*asker);
             }
         }
         if let Some(cell) = self.cells.get_mut(&last) {
             cell.generated.push(answer);
+            self.awake.insert(last);
         }
     }
 
@@ -562,15 +573,31 @@ impl DimCells {
                 }
                 if let Some(cell) = self.cells.get_mut(&answer.to) {
                     cell.store_answers.push(answer.output);
+                    self.awake.insert(answer.to);
                 }
             }
         }
     }
 
+    fn wake(&mut self, cells: impl IntoIterator<Item = CellId>) {
+        let known = &self.cells;
+        self.awake
+            .extend(cells.into_iter().filter(|cell| known.contains_key(cell)));
+    }
+
+    fn wake_all(&mut self) {
+        self.awake.extend(self.cells.keys());
+    }
+
+    fn note_changes(&mut self, host: &World) -> SharedChanges {
+        self.shared.note(host, self.tick);
+        self.shared
+    }
+
     fn tick(
         &mut self,
         autosave: bool,
-        mut input: impl FnMut(CellId, Option<SaveRequest>) -> DimInput,
+        mut input: impl FnMut(CellId, Tick, Option<SaveRequest>) -> DimInput,
     ) {
         self.settle_closing();
         let players_leave = self
@@ -585,16 +612,28 @@ impl DimCells {
             _ => autosave.then_some(SaveRequest::Dirty),
         };
         self.route_store_answers();
+        if request.is_some() {
+            self.wake_all();
+        }
+        let closing_cells = self
+            .retiring
+            .values()
+            .flat_map(|retiring| &retiring.dim.cells);
+        self.awake.extend(closing_cells);
         let worlds = self.worlds.get();
         #[cfg(feature = "world-access")]
-        for (_, lent) in mem::take(&mut worlds.lent) {
+        for (cell, lent) in mem::take(&mut worlds.lent) {
+            self.awake.insert(cell);
             worlds.cells.give_back(lent);
         }
         let cells = &mut self.cells;
         let retiring = &self.retiring;
-        let ticked = block_on(worlds.cells.tick(self.tick, |cell| {
-            let saves_last = cells
-                .get(&cell)
+        let tick = self.tick;
+        let next_tick = Tick(tick.0.wrapping_add(1));
+        let ticked = block_on(worlds.cells.tick(tick, &self.awake, |cell| {
+            let place = cells.get_mut(&cell);
+            let saves_last = place
+                .as_ref()
                 .and_then(|place| retiring.get(&place.label))
                 .is_some_and(|retiring| retiring.stage != RetireStage::Leaving);
             let save = if saves_last {
@@ -602,14 +641,16 @@ impl DimCells {
             } else {
                 request
             };
-            let mut input = input(cell, save);
-            if let Some(cell) = cells.get_mut(&cell) {
-                input.store_answers = mem::take(&mut cell.store_answers);
-                input.generated_answers = mem::take(&mut cell.generated);
-            }
+            let Some(place) = place else {
+                return input(cell, tick, save);
+            };
+            let mut input = input(cell, place.unsent_from, save);
+            place.unsent_from = next_tick;
+            input.store_answers = mem::take(&mut place.store_answers);
+            input.generated_answers = mem::take(&mut place.generated);
             input
         }));
-        self.tick = Tick(self.tick.0.wrapping_add(1));
+        self.tick = next_tick;
         let outputs = match ticked {
             Ok(outputs) => outputs,
             Err(error) => {
@@ -624,6 +665,9 @@ impl DimCells {
             };
         }
         for mut ticked in outputs {
+            if ticked.output.idle {
+                self.awake.remove(&ticked.cell);
+            }
             let Some(cell) = self.cells.get(&ticked.cell) else {
                 continue;
             };
@@ -746,28 +790,60 @@ fn lend(worlds: &mut Worlds, cell: CellId) {
     }
 }
 
-struct Globals {
+#[derive(Clone, Copy, Default)]
+struct SharedChanges {
+    clocks: Option<Tick>,
+    weather: Option<Tick>,
+    difficulty: Option<Tick>,
+    ops: Option<Tick>,
+    whitelist: Option<Tick>,
+    bans: Option<Tick>,
+    game_rules: Option<Tick>,
+    tick_state: Option<Tick>,
+    dimensions: Option<Tick>,
+    services_keys: Option<Tick>,
+}
+
+impl SharedChanges {
+    fn note(&mut self, host: &World, tick: Tick) {
+        note_change::<WorldClocks>(&mut self.clocks, host, tick);
+        note_change::<Weather>(&mut self.weather, host, tick);
+        note_change::<WorldDifficulty>(&mut self.difficulty, host, tick);
+        note_change::<OpList>(&mut self.ops, host, tick);
+        note_change::<Whitelist>(&mut self.whitelist, host, tick);
+        note_change::<BanList>(&mut self.bans, host, tick);
+        note_change::<GameRules>(&mut self.game_rules, host, tick);
+        note_change::<TickState>(&mut self.tick_state, host, tick);
+        note_change::<RunningDimensions>(&mut self.dimensions, host, tick);
+        note_change::<ServicesKeys>(&mut self.services_keys, host, tick);
+    }
+}
+
+fn note_change<R: Resource>(changed: &mut Option<Tick>, host: &World, tick: Tick) {
+    if host
+        .get_resource_ref::<R>()
+        .is_some_and(|resource| resource.is_changed())
+    {
+        *changed = Some(tick);
+    }
+}
+
+struct Globals<'h> {
+    host: &'h World,
+    changes: SharedChanges,
     game_time: GameTime,
     wall_clock: WallClock,
     pause: GamePause,
     birth_clock: BirthClock,
-    clocks: Option<WorldClocks>,
     advance_time: AdvanceTime,
-    weather: Option<Weather>,
-    difficulty: Option<WorldDifficulty>,
-    ops: Option<OpList>,
-    whitelist: Option<Whitelist>,
-    bans: Option<BanList>,
-    game_rules: Option<GameRules>,
-    tick_state: Option<TickState>,
-    dimensions: Option<RunningDimensions>,
-    services_keys: Option<ServicesKeys>,
     measure: Measure,
 }
 
-impl Globals {
-    fn read(host: &World) -> Self {
+impl<'h> Globals<'h> {
+    fn read(host: &'h World, changes: SharedChanges) -> Self {
         Self {
+            host,
+            changes,
             game_time: host.get_resource::<GameTime>().copied().unwrap_or_default(),
             wall_clock: host
                 .get_resource::<WallClockStart>()
@@ -782,20 +858,10 @@ impl Globals {
                 .get_resource::<BirthClock>()
                 .copied()
                 .unwrap_or_default(),
-            clocks: changed(host),
             advance_time: host
                 .get_resource::<AdvanceTime>()
                 .copied()
                 .unwrap_or_default(),
-            weather: changed(host),
-            difficulty: changed(host),
-            ops: changed(host),
-            whitelist: changed(host),
-            bans: changed(host),
-            game_rules: changed(host),
-            tick_state: changed(host),
-            dimensions: changed(host),
-            services_keys: changed(host),
             measure: host
                 .get_resource::<DimensionStats>()
                 .map_or(Measure::Nothing, DimensionStats::measure),
@@ -804,6 +870,7 @@ impl Globals {
 
     fn input(
         &self,
+        unsent_from: Tick,
         routed: Option<RoutedInput>,
         players: Option<Vec<RosterRow>>,
         entity_id_grant: Option<EntityIdRange>,
@@ -819,24 +886,25 @@ impl Globals {
             }) => (control, serverbound, column_requests),
             None => Default::default(),
         };
+        let changes = &self.changes;
         DimInput {
             save,
             game_time: self.game_time,
             wall_clock: self.wall_clock,
             pause: self.pause,
             birth_clock: self.birth_clock,
-            clocks: self.clocks.clone(),
+            clocks: self.unsent(changes.clocks, unsent_from),
             advance_time: self.advance_time,
-            weather: self.weather,
-            difficulty: self.difficulty,
-            ops: self.ops.clone(),
-            whitelist: self.whitelist.clone(),
-            bans: self.bans.clone(),
-            game_rules: self.game_rules.clone(),
-            tick_state: self.tick_state,
+            weather: self.unsent(changes.weather, unsent_from),
+            difficulty: self.unsent(changes.difficulty, unsent_from),
+            ops: self.unsent(changes.ops, unsent_from),
+            whitelist: self.unsent(changes.whitelist, unsent_from),
+            bans: self.unsent(changes.bans, unsent_from),
+            game_rules: self.unsent(changes.game_rules, unsent_from),
+            tick_state: self.unsent(changes.tick_state, unsent_from),
             tick_timing,
-            dimensions: self.dimensions.clone(),
-            services_keys: self.services_keys.clone(),
+            dimensions: self.unsent(changes.dimensions, unsent_from),
+            services_keys: self.unsent(changes.services_keys, unsent_from),
             players,
             control,
             serverbound,
@@ -847,12 +915,13 @@ impl Globals {
             measure: self.measure,
         }
     }
-}
 
-fn changed<R: Resource + Clone>(host: &World) -> Option<R> {
-    host.get_resource_ref::<R>()
-        .filter(bevy_ecs::change_detection::DetectChanges::is_changed)
-        .map(|resource| R::clone(&*resource))
+    fn unsent<R: Resource + Clone>(&self, changed: Option<Tick>, unsent_from: Tick) -> Option<R> {
+        changed
+            .filter(|&tick| tick >= unsent_from)
+            .and_then(|_| self.host.get_resource::<R>())
+            .cloned()
+    }
 }
 
 #[cfg_attr(
@@ -866,14 +935,14 @@ fn changed<R: Resource + Clone>(host: &World) -> Option<R> {
     mcrs_lint,
     expect(
         mcrs::ungated_system,
-        reason = "ticks every dimension cell once per host tick"
+        reason = "ticks each dimension cell that is awake once per host tick"
     )
 )]
 #[cfg_attr(
     mcrs_lint,
     expect(
         mcrs::blocking_in_system,
-        reason = "the cells tick in parallel on the task pool, and the host tick ends only after every cell has ticked"
+        reason = "the cells tick in parallel on the task pool, and the host tick ends only after every awake cell has ticked"
     )
 )]
 #[cfg_attr(
@@ -885,7 +954,6 @@ fn changed<R: Resource + Clone>(host: &World) -> Option<R> {
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
 pub fn tick_dimensions(world: &mut World) {
-    let globals = Globals::read(world);
     let routed: Vec<RoutedInput> = world
         .get_resource_mut::<Messages<RoutedInput>>()
         .map(|mut messages| messages.drain().collect())
@@ -928,14 +996,22 @@ pub fn tick_dimensions(world: &mut World) {
     let autosave = world
         .get_resource::<AutosaveCadence>()
         .is_some_and(AutosaveCadence::is_due);
-    if let Some(mut cells) = world.get_resource_mut::<DimCells>() {
-        cells.tick(autosave, |cell, save| {
+    world.try_resource_scope(|host, mut cells: Mut<DimCells>| {
+        let globals = Globals::read(host, cells.note_changes(host));
+        cells.wake(split.keys().copied());
+        cells.wake(players.keys().copied());
+        cells.wake(granted.keys().copied());
+        if globals.measure == Measure::TickAndLoad {
+            cells.wake_all();
+        }
+        cells.tick(autosave, |cell, unsent_from, save| {
             let input = split.remove(&cell);
             let timing = input
                 .as_ref()
                 .filter(|input| input.commands)
                 .and(tick_timing);
             globals.input(
+                unsent_from,
                 input.map(|input| input.routed),
                 players.remove(&cell),
                 granted.remove(&cell),
@@ -943,7 +1019,7 @@ pub fn tick_dimensions(world: &mut World) {
                 timing,
             )
         });
-    }
+    });
 }
 
 struct CellInput {
@@ -954,15 +1030,45 @@ struct CellInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy_ecs::message::MessageRegistry;
     use mcrs_engine_link::Placement;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
     use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+    use mcrs_minecraft_engine_bus::ColumnRequest;
     use mcrs_minecraft_engine_columns::{ColumnWant, GenerationPin};
     use mcrs_minecraft_engine_section::SectionStates;
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_voxel::BlockStateId;
+
+    #[test]
+    fn an_idle_dimension_gets_no_input_until_a_routed_input_wakes_it() {
+        let mut host = World::new();
+        let label = host.spawn_empty().id();
+        let mut cells = DimCells::default();
+        cells.add(label, SubApp::new(), Placement::Inline, Placement::Inline);
+        host.insert_resource(cells);
+        MessageRegistry::register_message::<RoutedInput>(&mut host);
+        let ticked = |host: &mut World| {
+            tick_dimensions(host);
+            host.resource_mut::<DimCells>().take_outputs().len()
+        };
+
+        let after_start: Vec<usize> = (0..4).map(|_| ticked(&mut host)).collect();
+        let mut routed = RoutedInput::new(label);
+        routed
+            .column_requests
+            .push(ColumnRequest::Drop(ColumnPos::new(0, 0)));
+        host.write_message(routed);
+        let after_input: Vec<usize> = (0..3).map(|_| ticked(&mut host)).collect();
+
+        assert_eq!(
+            (after_start, after_input),
+            (vec![1, 1, 0, 0], vec![1, 0, 0]),
+            "the start and one idle tick, then one tick for the routed input"
+        );
+    }
 
     #[test]
     fn a_new_disk_set_before_a_close_in_the_same_frame_waits_for_that_close() {
@@ -1066,9 +1172,11 @@ mod tests {
             let mut cells = DimCells::default();
             let (sub_app, _) = crate::dim_tick::tests::column_sub_app();
             let cell = cells.add(label, sub_app, Placement::Inline, Placement::Thread);
-            let globals = Globals::read(&host);
+            let globals = Globals::read(&host, cells.note_changes(&host));
             let tick = |cells: &mut DimCells| {
-                cells.tick(false, |_, save| globals.input(None, None, None, save, None));
+                cells.tick(false, |_, unsent_from, save| {
+                    globals.input(unsent_from, None, None, None, save, None)
+                });
                 cells.take_outputs();
             };
             tick(&mut cells);

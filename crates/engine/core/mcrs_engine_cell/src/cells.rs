@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_engine_link::{Link, StageHost};
 
@@ -71,26 +71,35 @@ impl<W: CellWorld> Cells<W> {
     pub async fn tick(
         &mut self,
         tick: Tick,
+        cells: &BTreeSet<CellId>,
         mut input: impl FnMut(CellId) -> W::Input,
     ) -> Result<Vec<CellOutput<W::Output>>, TickError> {
-        let lent = self
-            .cells
-            .iter()
-            .find(|(_, entry)| entry.whereabouts == Whereabouts::Lent);
-        if let Some((&cell, _)) = lent {
+        let lent = cells.iter().find(|cell| {
+            self.cells
+                .get(cell)
+                .is_some_and(|entry| entry.whereabouts == Whereabouts::Lent)
+        });
+        if let Some(&cell) = lent {
             return Err(TickError::Lent { cell });
         }
-        for (&cell, entry) in &mut self.cells {
-            entry.link.send(Command::Tick {
-                tick,
-                input: input(cell),
-            });
+        for &cell in cells {
+            if let Some(entry) = self.cells.get_mut(&cell) {
+                entry.link.send(Command::Tick {
+                    tick,
+                    input: input(cell),
+                });
+            }
         }
-        for entry in self.cells.values_mut() {
-            entry.link.answered().await;
+        for cell in cells {
+            if let Some(entry) = self.cells.get_mut(cell) {
+                entry.link.answered().await;
+            }
         }
-        let mut outputs = Vec::with_capacity(self.cells.len());
-        for (&cell, entry) in &mut self.cells {
+        let mut outputs = Vec::with_capacity(cells.len());
+        for &cell in cells {
+            let Some(entry) = self.cells.get_mut(&cell) else {
+                continue;
+            };
             for reply in entry.link.outputs() {
                 if let Reply::Ticked(output) = reply {
                     outputs.push(CellOutput { cell, output });
@@ -155,13 +164,14 @@ mod tests {
             let cell = cells.add(Sum { total: 0 }, placement);
             let mut lent = block_on(cells.lend(cell)).expect("the world is home");
             assert_eq!(
-                block_on(cells.tick(Tick(1), |_| 0)),
+                block_on(cells.tick(Tick(1), &BTreeSet::from([cell]), |_| 0)),
                 Err(TickError::Lent { cell })
             );
             lent.world_mut().total = 40;
             cells.give_back(lent);
 
-            let outputs = block_on(cells.tick(Tick(1), |_| 1)).expect("the world is back");
+            let outputs = block_on(cells.tick(Tick(1), &BTreeSet::from([cell]), |_| 1))
+                .expect("the world is back");
 
             assert_eq!(outputs, [CellOutput { cell, output: 42 }]);
         }
@@ -210,7 +220,8 @@ mod tests {
         );
 
         let input = |cell| if cell == first { 3 } else { 4 };
-        let outputs = block_on(cells.tick(Tick(0), input)).expect("no world is lent");
+        let outputs = block_on(cells.tick(Tick(0), &BTreeSet::from([second, first]), input))
+            .expect("no world is lent");
 
         assert_eq!(
             outputs,
@@ -242,8 +253,8 @@ mod tests {
     fn dropping_the_cells_stops_the_threads() {
         let (alive, gone) = mpsc::channel();
         let mut cells = Cells::new();
-        cells.add(Alive { _alive: alive }, Placement::Thread);
-        block_on(cells.tick(Tick(0), |_| ())).expect("no world is lent");
+        let cell = cells.add(Alive { _alive: alive }, Placement::Thread);
+        block_on(cells.tick(Tick(0), &BTreeSet::from([cell]), |_| ())).expect("no world is lent");
 
         drop(cells);
 
