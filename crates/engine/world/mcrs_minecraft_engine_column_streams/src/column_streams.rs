@@ -272,8 +272,6 @@ fn take_column_requests(
     }
 }
 
-const VERTICAL_VIEW_DISTANCE: u8 = 8;
-
 pub(crate) fn report_player_views(
     mut players: Populated<
         (
@@ -301,13 +299,10 @@ pub(crate) fn report_player_views(
         let Ok(type_config) = dims.get(in_dim.0) else {
             continue;
         };
-        let min_section_y = type_config.min_y >> SectionPos::BITS;
-        let view = ChunkTrackingView::with_y_bounds(
-            SectionPos::from(transform.translation),
+        let view = ChunkTrackingView::new(
+            ColumnPos::from(SectionPos::from(transform.translation)),
             distance.distance().saturating_add(VIEW_MARGIN),
-            VERTICAL_VIEW_DISTANCE + VIEW_MARGIN,
-            min_section_y,
-            min_section_y + type_config.section_count as i32 - 1,
+            type_config.section_count,
         );
         if !sent_view
             .map_unchanged(|sent| &mut sent.0)
@@ -895,9 +890,9 @@ mod tests {
             .id();
         app.world_mut()
             .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                SectionPos::new(LOADING_RINGS, 0, 0),
+                ColumnPos::new(LOADING_RINGS, 0),
                 4,
-                4,
+                16,
             ))));
         dim
     }
@@ -1038,9 +1033,9 @@ mod tests {
         ));
         app.world_mut()
             .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                SectionPos::new(40, 0, 0),
+                ColumnPos::new(40, 0),
                 2,
-                2,
+                16,
             ))));
 
         let mut sent = Vec::new();

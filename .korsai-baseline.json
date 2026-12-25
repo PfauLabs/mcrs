@@ -5633,16 +5633,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_session::chunk_view::ChunkTrackingView::contains",
-      "fingerprint": "8bbd70ed96a10fb1"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_session::chunk_view::ChunkTrackingView::new",
-      "fingerprint": "b6bca9db3b3b8a76"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_session::sessions::SessionPlacement::new",
       "fingerprint": "22ae1390346cedf8"
     },

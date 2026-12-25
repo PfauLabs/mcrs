@@ -241,16 +241,11 @@ impl PlayerColumns {
     }
 
     fn center(&self) -> ColumnPos {
-        ColumnPos::from(self.view.center)
+        self.view.center
     }
 
     fn raise_budget(&self) -> usize {
-        let rows = self
-            .view
-            .max_section_y
-            .saturating_sub(self.view.min_section_y)
-            .saturating_add(1);
-        let rows = usize::try_from(rows).unwrap_or(1).max(1);
+        let rows = usize::try_from(self.view.section_rows).unwrap_or(1).max(1);
         (MAX_SPAWNS_PER_TICK / rows).max(1)
     }
 }
@@ -734,14 +729,14 @@ mod tests {
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundLevelEvent,
     };
-    use mcrs_voxel::{BlockPos, SectionPos};
+    use mcrs_voxel::BlockPos;
 
     fn dim() -> Entity {
         EcsWorld::new().spawn_empty().id()
     }
 
     fn view_at(x: i32) -> ChunkTrackingView {
-        ChunkTrackingView::with_y_bounds(SectionPos::new(x, 0, 0), 1, 1, 0, 0)
+        ChunkTrackingView::new(ColumnPos::new(x, 0), 1, 1)
     }
 
     fn look(
