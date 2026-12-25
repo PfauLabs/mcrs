@@ -2788,11 +2788,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol_clientbound::chunk::ChunkSection::read",
-      "fingerprint": "af8e0de37aa652da"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_protocol_clientbound::chunk::LightChunk::ZERO",
       "fingerprint": "dbc8822f71114319"
     },

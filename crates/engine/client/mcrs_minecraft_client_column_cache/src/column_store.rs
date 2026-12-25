@@ -414,8 +414,6 @@ mod tests {
 
     fn stone_with(biomes: PalettedContainer<u8, { Biomes::SIZE }>) -> ChunkSection {
         ChunkSection {
-            non_empty_block_count: 1,
-            fluid_count: 0,
             blocks: PalettedContainer::Homogeneous(VoxelId(1)),
             biomes,
         }

@@ -6658,7 +6658,6 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_volume",
- "mcrs_minecraft_volume_paletted",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
  "tracing",

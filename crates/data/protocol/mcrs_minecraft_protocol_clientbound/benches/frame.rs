@@ -8,7 +8,9 @@ use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder, PacketEncoder, VarInt};
-use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, encode_section};
+use mcrs_minecraft_protocol_clientbound::chunk::{
+    CellKind, LightChunk, SectionDirectBits, encode_section,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLevelChunkWithLight, ClientboundMoveEntityPosRot, VecDelta,
 };
@@ -51,12 +53,19 @@ fn column_blob() -> anyhow::Result<Vec<u8>> {
             None => (1, 1),
         };
         encode_section(
-            section as u16 * 7,
-            0,
             &blocks(block_palette),
             &biomes(biome_palette),
-            direct_bits(BLOCK_STATE_COUNT),
-            direct_bits(BIOME_REGISTRY_LEN),
+            SectionDirectBits {
+                blocks: direct_bits(BLOCK_STATE_COUNT),
+                biomes: direct_bits(BIOME_REGISTRY_LEN),
+            },
+            |state| {
+                if state == VoxelId(0) {
+                    CellKind::Air
+                } else {
+                    CellKind::Block
+                }
+            },
             &mut data,
         )?;
     }

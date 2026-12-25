@@ -27,7 +27,7 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::chunk::LightData;
+use mcrs_minecraft_protocol_clientbound::chunk::{LightData, SectionDirectBits};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
@@ -35,7 +35,7 @@ use rustc_hash::FxHashMap;
 use std::num::NonZeroUsize;
 use tracing::warn;
 
-use crate::column_packet::{DirectBits, StoredLight, encode_stored_column};
+use crate::column_packet::{StoredLight, encode_stored_column, section_direct_bits};
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
 use crate::landed_columns::LandedColumns;
@@ -375,7 +375,7 @@ pub(crate) fn land_viewed_columns(
     mut changes: MessageWriter<ColumnChange>,
     mut taken: Local<Vec<ReadyColumn>>,
 ) {
-    let direct_bits = DirectBits::of(&blocks, &registries);
+    let direct_bits = section_direct_bits(&blocks, &registries);
     let (mut streams, loading, has_sky_light) = dims.into_inner();
     let light = stored_light(light_gated.is_some(), has_sky_light);
     for ViewedColumn {
@@ -623,7 +623,7 @@ const CHUNKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
 
 fn encode_ready(
     ready: &mut Vec<ReadyColumn>,
-    direct_bits: DirectBits,
+    direct_bits: SectionDirectBits,
     blocks: &Blocks,
     light: StoredLight,
     streams: &mut ColumnStreams,
@@ -690,7 +690,7 @@ fn publish_ready_columns(
     mut ready: Local<Vec<ColumnPos>>,
     mut taken: Local<Vec<ReadyColumn>>,
 ) {
-    let direct_bits = DirectBits::of(&blocks, &registries);
+    let direct_bits = section_direct_bits(&blocks, &registries);
     for (column_index, mut streams, has_sky_light) in &mut dims {
         let light = stored_light(light_gated.is_some(), has_sky_light);
         streams.take_ready(&mut ready);

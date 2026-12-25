@@ -282,36 +282,62 @@ impl mcrs_minecraft_protocol::Decode<'_> for ChunkBlockUpdateEntry {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct ChunkSection {
-    pub non_empty_block_count: u16,
-    pub fluid_count: u16,
     pub blocks: PalettedContainer<VoxelId, { Blocks::SIZE }>,
     pub biomes: PalettedContainer<u8, { Biomes::SIZE }>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CellKind {
+    Air,
+    Block,
+    WithFluid,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SectionDirectBits {
+    pub blocks: u32,
+    pub biomes: u32,
+}
+
 pub fn encode_section<B: SectionEntry<Section = Blocks> + Hash + Eq>(
-    non_empty_block_count: u16,
-    fluid_count: u16,
     blocks: &PalettedContainer<B, { Blocks::SIZE }>,
     biomes: &PalettedContainer<u8, { Biomes::SIZE }>,
-    block_direct_bits: u32,
-    biome_direct_bits: u32,
+    direct_bits: SectionDirectBits,
+    kind_of: impl Fn(B) -> CellKind,
     mut w: impl Write,
 ) -> Result<(), ContainerError> {
-    for count in [non_empty_block_count, fluid_count] {
+    let mut not_air = 0u16;
+    let mut fluid = 0u16;
+    let mut tally = |state, cells: u16| match kind_of(state) {
+        CellKind::Air => {}
+        CellKind::Block => not_air += cells,
+        CellKind::WithFluid => {
+            not_air += cells;
+            fluid += cells;
+        }
+    };
+    match blocks {
+        PalettedContainer::Homogeneous(state) => tally(*state, Blocks::ENTRY_COUNT as u16),
+        PalettedContainer::Heterogeneous(data) => {
+            for entry in data.entries() {
+                tally(entry.value, entry.count.get());
+            }
+        }
+    }
+    for count in [not_air, fluid] {
         w.write_all(&count.to_be_bytes())
             .map_err(|error| ContainerError::Write(error.kind()))?;
     }
-    encode_container(blocks, block_direct_bits, &mut w)?;
-    encode_container(biomes, biome_direct_bits, w)
+    encode_container(blocks, direct_bits.blocks, &mut w)?;
+    encode_container(biomes, direct_bits.biomes, w)
 }
 
 impl ChunkSection {
-    pub fn read(r: &mut &[u8], block_direct_bits: u32, biome_direct_bits: u32) -> Result<Self> {
+    fn read(r: &mut &[u8], direct_bits: SectionDirectBits) -> Result<Self> {
+        let [_not_air, _fluid] = <[u16; 2]>::decode(r)?;
         Ok(Self {
-            non_empty_block_count: u16::decode(r)?,
-            fluid_count: u16::decode(r)?,
-            blocks: decode_container(r, block_direct_bits)?,
-            biomes: decode_container(r, biome_direct_bits)?,
+            blocks: decode_container(r, direct_bits.blocks)?,
+            biomes: decode_container(r, direct_bits.biomes)?,
         })
     }
 }
@@ -323,12 +349,14 @@ impl ChunkData<'_> {
         block_state_count: usize,
         biome_registry_len: usize,
     ) -> Result<Vec<ChunkSection>> {
-        let block_direct_bits = direct_bits(block_state_count);
-        let biome_direct_bits = direct_bits(biome_registry_len);
+        let direct_bits = SectionDirectBits {
+            blocks: direct_bits(block_state_count),
+            biomes: direct_bits(biome_registry_len),
+        };
         let mut r = self.data;
         let sections = (0..section_count)
             .map(|index| {
-                ChunkSection::read(&mut r, block_direct_bits, biome_direct_bits)
+                ChunkSection::read(&mut r, direct_bits)
                     .with_context(|| format!("chunk section {index}"))
             })
             .collect::<Result<Vec<_>>>()?;

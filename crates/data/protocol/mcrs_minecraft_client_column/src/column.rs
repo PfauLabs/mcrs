@@ -112,7 +112,7 @@ impl Column {
             .map_err(ColumnDecodeError::Sections)?
             .into_iter()
             .map(|section| {
-                if section.non_empty_block_count == 0 {
+                if section.blocks == PalettedContainer::Homogeneous(VoxelId::from(AIR)) {
                     return Ok(None);
                 }
                 let state =

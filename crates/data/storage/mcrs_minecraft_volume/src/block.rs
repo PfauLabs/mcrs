@@ -138,15 +138,6 @@ impl<'a> Palette<'a> {
     {
         self.iter().any(|(state, _)| f(state))
     }
-
-    pub fn count<F>(&self, mut f: F) -> u16
-    where
-        F: FnMut(BlockStateId) -> bool,
-    {
-        self.iter()
-            .filter(|(state, _)| f(*state))
-            .fold(0u16, |sum, (_, count)| sum.saturating_add(count))
-    }
 }
 
 #[derive(Clone, Debug, Default)]
