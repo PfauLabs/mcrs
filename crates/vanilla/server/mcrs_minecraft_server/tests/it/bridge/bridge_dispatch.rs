@@ -1512,3 +1512,42 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
         }
     }
 }
+
+fn dispatched_own_packets(copy: impl Fn(&Bytes) -> Bytes) -> Dispatched {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let native = EndpointProfile::NATIVE.protocol();
+    let clients: Vec<_> = [769, 774, native, 769, 774, native]
+        .map(|protocol| spawn_playing_client(&mut world, &runtime, protocol))
+        .into();
+    let connections: Vec<Entity> = clients.iter().map(|&(connection, _)| connection).collect();
+    let packet = Bytes::from(hover_chat(&"long ".repeat(500)));
+    for &connection in &connections {
+        world.entity_mut(connection).insert(ConnectionState::Game);
+        let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
+        queue.push(OutboundPlayerPacket {
+            target: PacketTarget::AllPlayers,
+            data: PacketPayload::OwnEntityState(copy(&packet)),
+        });
+    }
+    dispatched(world, &runtime, &connections, clients)
+}
+
+#[test]
+fn one_packet_sent_to_each_player_apart_is_translated_once_for_each_version() {
+    let shared = dispatched_own_packets(Bytes::clone);
+    let apart = dispatched_own_packets(|packet| Bytes::copy_from_slice(packet));
+    let frames = |dispatched: &Dispatched| {
+        let telemetry = &dispatched.telemetry;
+        (
+            telemetry.shared_frames_total,
+            telemetry.framed_appends_total,
+        )
+    };
+    assert_eq!(frames(&shared), (3, 6));
+    assert_eq!(frames(&apart), (0, 0));
+    assert_eq!(shared.wires, apart.wires);
+}

@@ -795,10 +795,6 @@ fn write_queue(
                     chat_index.advance();
                 }
             }
-            QueuedPacket::Payload(PacketPayload::OwnEntityState(packet)) => {
-                telemetry.packets.count(PacketKind::Other);
-                append_encoded(entity, raw, packet, telemetry, frames, buffers);
-            }
             QueuedPacket::Payload(payload) => {
                 if matches!(
                     payload,

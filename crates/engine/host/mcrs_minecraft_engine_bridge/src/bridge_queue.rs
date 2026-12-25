@@ -117,11 +117,13 @@ impl From<PacketPayload> for QueuedPacket {
             | PacketPayload::Commands { packet, life } => {
                 Self::Encoded(EncodedPacket { kind, life, packet })
             }
-            PacketPayload::PlayerInfo(packet) => Self::Encoded(EncodedPacket {
-                kind,
-                life: PacketLife::Dispatch,
-                packet,
-            }),
+            PacketPayload::PlayerInfo(packet) | PacketPayload::OwnEntityState(packet) => {
+                Self::Encoded(EncodedPacket {
+                    kind,
+                    life: PacketLife::Dispatch,
+                    packet,
+                })
+            }
             PacketPayload::Replication(records) => Self::Records(records),
             PacketPayload::Crowd(picks) => Self::Crowd(picks),
             PacketPayload::Disconnect { cause, reason } => Self::Disconnect { cause, reason },
