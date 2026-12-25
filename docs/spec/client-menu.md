@@ -1678,7 +1678,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ### MENU-DEV-008: The range and the default of Render Distance
 
-- **Rule:** MENU-VAL-007, step 3; MENU-VAL-008, step 3; the edge case of MENU-DIST-004.
+- **Rule:** MENU-VAL-007, step 3; MENU-VAL-008, step 3; MENU-DIST-003, step 8; MENU-DIST-004.
 - **Reference:** the range is [2, 32], or [2, 16] with a small heap of the Java runtime. The
   default is 12. Each vanilla server clamps its server view distance to [2, 32]. The largest
   Simulation Distance is 32, or 16 with a small heap.
@@ -1700,8 +1700,11 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
      ends when the player leaves the server. After a change of dimension, the server computes `d`
      with the limit of the new dimension when the player has no limit.
   7. When `d` changes, the server sends `set_chunk_cache_radius` with the new `d` to that player.
-     The `login` carries `d` as its chunk radius. MENU-DIST-003, step 8, and MENU-DIST-004,
-     step 4, do not apply to a server of mcrs.
+     The `login` carries `d` as its chunk radius. MENU-DIST-003, step 8, does not apply to a
+     server of mcrs.
+  8. MENU-DIST-004 does not apply to the server of a local world of mcrs. That server does not
+     read Render Distance of the host. The host lowers and raises its own view with its
+     `client_information`, as each other player does.
 - **Reason:** mcrs sets the range, the default and the largest Simulation Distance itself. mcrs does not run in a Java runtime, so no condition on a heap applies.
 - **Visible to the client:** yes. The slider of mcrs goes to 96, and a new client starts with
   32. A vanilla server clamps the request of 96 to its own server view distance
@@ -1965,10 +1968,8 @@ Confidence: high.
     a moment of MENU-SAVE-001.
   - A server gets a value below `s` 600 ms after the last change of `o`, also after the close of
     the screen.
-  - In a local world, the server takes the stored `o` at the end of each tick (MENU-DIST-004).
-    Thus each player of that world gets `set_chunk_cache_radius` for the values that `o` has at
-    the ends of the ticks of a drag. A smaller `o` lowers `V`, and thus the view of the host, at
-    the next tick. Section 10, item 1, asks if this is correct.
+  - In a local world, a drag of the host changes only the view of the host (MENU-DEV-008,
+    step 8). The other players of that world get no packet for it.
 - **Test:** a differential test does not compare the images or the packets during a drag of
   Render Distance, and in the 600 ms after the last change of `o`. It compares the image and the
   view distance of the last `client_information` after that time. A conformance test of mcrs

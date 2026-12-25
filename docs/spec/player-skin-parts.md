@@ -56,7 +56,9 @@ Provenance: `source_suggested`. Kind: wire. Confidence: high.
   1. The selection of the configuration state applies from the join.
   2. A `client_information` in the play state replaces the selection. The server sends each changed
      entry in `set_entity_data` to each viewer and to the own player.
-  3. A viewer that starts to track the player receives each entry that is not at its default value
+  3. After a `login`, a respawn and a change of dimension, the server sends the two entries to the
+     own player, also at their default values (POSE-NET-003 of `player-pose.md`).
+  4. A viewer that starts to track the player receives each entry that is not at its default value
      (TRK-SPN-001 of `entity-tracking.md`).
 - **Postconditions:**
   - The own player sees its selection in the third-person view.

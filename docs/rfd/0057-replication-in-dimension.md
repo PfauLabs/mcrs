@@ -73,7 +73,7 @@ row says something else.
 | The fence of a target | None by epoch, after the removal of the placement epoch; `8de506f690` still has it. A packet reaches a player who is in the world. A `Disconnect` also reaches a player who is joining | `bridge.rs`, the match on `PacketTarget` |
 | Ids | Players take odd ids from the session. Other entities take even ids from a range that the host grants at the creation of a world and on request. `wire_id` truncates the id to 32 bits without a check | `network_id.rs`, `entity_ids.rs`, `sub_app_builder.rs`, `wire_id.rs` |
 | `MotionHold` | The server freezes an entity without an id. The client uses the same marker to keep an entity out of the motion step | `grep -rn MotionHold crates` |
-| View distance | `PlayerViewDistance` stores the request of the client, not clamped. No crate implements the property `entity-broadcast-range-percentage` | `chunk_view.rs`; `grep -rn broadcast crates` |
+| View distance | `PlayerViewDistance` holds the request of the client, clamped to `MaxViewDistance` of the player or of its dimension. No crate implements the property `entity-broadcast-range-percentage` | `chunk_view.rs`; `grep -rn broadcast crates` |
 
 Facts about the game enter this RFD as rules of the specifications. A model wrote them, so they
 describe the game and do not prove it. Before a step changes behaviour, an agent that did not
@@ -139,7 +139,7 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 | `HiddenBy` | a player | materialized derived state of the three components above | the hooks of these components | exists today; the engine reads it, because it cannot name the type `R`; the host gets each change of the listing through `DimOutput` |
 | placement epoch | a player | authoritative copy of a host fact, set once per arrival | the arrival of the player through `DimInput` | the epoch of the placement of the session in this world |
 | `HeldColumns` | a player | authoritative: what the client holds | the system that sends columns | a set of column positions |
-| view distance | a player | authoritative | the serverbound client settings | `PlayerViewDistance`, which exists |
+| view distance | a player | derived state of `ClientInfo` and `MaxViewDistance` | the system that computes it from both | `PlayerViewDistance`, which exists |
 
 The game keeps one last-sent state for each subject, not one for each pair. A new viewer gets
 the spawn bundle from the position base, and the update of the same tick moves it from there, as
@@ -152,8 +152,8 @@ into the component. The encode system reads only the component.
 ### One pairing system
 
 The pairing system applies TRK-RNG-001 and TRK-RNG-002 to every subject. Players, mobs and items
-use one rule. The range comes from the type table of the specification. The system clamps the
-view distance when it reads it, because `PlayerViewDistance` keeps the request. The percentage
+use one rule. The range comes from the type table of the specification. The system uses
+`PlayerViewDistance` as it is, because that value is already clamped. The percentage
 is a field of the replication plugin, 100 by default, and the server settings fill it
 (determination 12).
 
@@ -220,8 +220,8 @@ data.
   dimension world. The encode system reads them and sends each to the viewers of its subject. A
   hurt (DMG-NET-001) and a swing also go to the own player where the specification says so. A
   subject with no viewer still sends them.
-- **Own client.** The state of the own player for its own client keeps its separate path: pose
-  entries, own attributes, health. It writes `OutboundPlayerPacket` once, not also an
+- **Own client.** The state of the own player for its own client keeps its separate path:
+  entity data entries without the pose, own attributes, health. It writes `OutboundPlayerPacket` once, not also an
   intermediate form.
 
 **The order on one connection.** The author proposes this order for each viewer in a tick:
