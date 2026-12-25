@@ -56,7 +56,7 @@ request #1316.
 `EndpointProfile` in `mcrs_minecraft_protocol` (layer 2) has one row for each admitted protocol.
 A row holds the protocol number, the first and the last release name, the switch mode of the
 configuration phase, the key form of the login, and the ids of the two packets that start and
-finish the configuration. The release names come from a generated file. The rows are 775, 776, 777
+finish the configuration. The release names come from a generated file. The rows are 769 to 777
 and the native protocol. `EndpointProfile::NATIVE` is the native row. The table is closed and
 static: the features of the translation crates do not change it, and a new hop adds its row here.
 
@@ -105,11 +105,31 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
+  The cache also holds the translated blocks of the replication until the end of the dispatch.
+  RFD 59, "A broadcast on translated connections", says which results connections share.
+
 - **Prepared frames.** `append_prepared` queues a list of `PreparedPart`: a finished frame or records.
   Each frame is one part, because the frame hook reads one frame at a time. RFD 59, "The prepared
   configuration", states who makes them.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
+
+### Runs of broadcasts
+
+A burst of joins costs the main thread the fan-out of each broadcast to each recipient. Thus the
+bridge puts adjacent messages of one kind with the same recipients into one run. A run is one
+queue entry and one shared block of records. A kind is one variant of the payload.
+
+A run needs a broadcast to all players or to one dimension, with two or more recipients. It takes
+only adjacent messages, so the order does not change. It takes no more messages after its records
+reach 64 KiB.
+
+These kinds never travel in a run:
+
+- a disconnect, which ends the queue of a connection;
+- a column, a command tree and a player list packet, which arrive encoded;
+- the replication and the state of the own entity, which also arrive encoded;
+- a player chat message, which has a head for each connection.
 
 ### Frame hook
 
@@ -222,6 +242,18 @@ column enters the loaded area again, or when a player needs the column after all
   configuration phase.
 - The bridge sends a broadcast only to connections in play.
 
+The release of an ended connection is not work of the tick. A mass leave otherwise frees each send
+queue, translation session and inbound queue on the main thread.
+
+- The end of a connection moves the connection to its writer task. The writer task delivers the
+  queued packets, the disconnect packet included, and frees the state.
+- The writer task gives the last packets 30 s. After that time, it drops them.
+- When the writer task cannot take the connection, the caller frees it. This occurs on wasm,
+  which has no such hand-over, and when the writer task is gone.
+- When the reader task reports a lost socket, the bridge encodes and translates nothing more for
+  that connection. It drops the queue and counts the packets as undelivered. A queued disconnect
+  still ends the connection with its cause.
+
 ### Listener and login
 
 - `mcrs_minecraft_network_server` is generic over the selector: the intent, the listener, the
@@ -285,13 +317,12 @@ first.
 - The login machine and its two drivers can be more code than the observers. It stands until the
   login step shows the count of lines.
 - The reader, the writer queue and the writer task each hold a copy of the transform, so a
-  translated connection has three copies of the session state. A fact that one stage learns does
-  not reach the other stages, and no path exists for it. It stands until a rule needs such a fact;
-  then the bounded control channel carries it.
+  translated connection has three copies of the session state. It is answered: RFD 59, "Facts
+  between the copies of a transform", gives the paths for a fact.
 - A broadcast to many translated connections runs the rules once for each connection, and loses
-  the cache of shared frames, for each packet with no form. Today only the chunk packet has a form.
-  No measurement of this cost exists. It stands until the lobby measures it, as RFD 59 says in
-  "What would reopen this".
+  the cache of shared frames, for each packet with no form. A packet that reads the session has
+  no form. It stands until the lobby measures the cost, as RFD 59 says in "What would reopen
+  this".
 - Three trackers of the phase can disagree. Each derives from the same packets, and the login
   transcripts test the agreement. It stands.
 
@@ -304,3 +335,8 @@ first.
 - Issue #538: translate between the targeted protocol and 26.3 at the network edge.
 - Issue #1111: a server accept path without Bevy.
 - Issue #296: the proxy library.
+
+## Status
+
+2026-12-25: adds the runs of broadcasts and the release of an ended connection. Corrects the rows
+of `EndpointProfile` and two objections that the code no longer matches.

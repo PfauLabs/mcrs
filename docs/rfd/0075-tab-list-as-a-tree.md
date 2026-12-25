@@ -90,6 +90,10 @@ The other platforms do not give a model to copy:
 11. **The host sends the difference.** It computes the wanted table of a list, applies `OnlyFor`,
     `Hidden` and the header for each viewer, compares the result with what the client holds, and sends
     only the changes. Viewers of one list share the encoded packets.
+
+    The joiners of one output of a dimension enter in one step. A step for each joiner computes,
+    compares and sends the list once for each of them. The other viewers get all joiners in one
+    update. Joiners that follow the same list unchanged share the packets of one greeting.
 12. **One UUID has one row, and the entry of a player tells the truth.** A client holds the entry of
     each online player that is not hidden from it, listed or not. That entry carries the skin and the
     game mode that the client uses for the body and for itself. The first place of a player in a table

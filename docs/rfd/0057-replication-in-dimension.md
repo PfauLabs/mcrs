@@ -827,3 +827,13 @@ Rejected: none.
 - The design note that this RFD replaces. `docs/replication.md`.
 - Pull request #1277: a dimension is one world.
 - Issues #102, #155, #156, #157, #163, #784, #787.
+
+## Status
+
+2026-12-25: step 3 is not built, so the host `Muxer` still plans the viewers. Two rules bound that
+work until the step deletes it:
+
+- The planner reads only the tiles of a view that have subjects. An empty tile never gets a
+  subscription.
+- A change that leaves the subject set of a tile as it was plans no viewer of that tile. A hidden
+  subject that crosses a tile, hides or despawns is such a change.
