@@ -329,7 +329,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             .unzip();
         let writer = WriterTask {
             batches: Batches {
-                queued: outgoing_receiver,
+                queued: Some(outgoing_receiver),
                 rest,
                 left: None,
             },
@@ -428,6 +428,9 @@ fn spawn_reader<R, T>(
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(async move {
         read_until_closed(&mut reader, &mut frames, &mut incoming_sender, end).await;
+        drop(frames);
+        drop(incoming_sender);
+        drain(&mut reader).await;
     });
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
@@ -447,12 +450,15 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
         () = reader_loop(&mut *reader, frames, &mut *incoming_sender, end) => {}
         () = connection.closed() => {}
     }
-    drop(connection);
-    let drain = async {
+}
+
+#[cfg(not(target_family = "wasm"))]
+async fn drain<R: AsyncRead + Unpin>(reader: &mut R) {
+    let draining = async {
         let mut scratch = vec![0; READ_BUF_SIZE];
         while matches!(reader.read(&mut scratch).await, Ok(n) if n != 0) {}
     };
-    if tokio::time::timeout(CLOSE_TIMEOUT, drain).await.is_err() {
+    if tokio::time::timeout(CLOSE_TIMEOUT, draining).await.is_err() {
         tracing::debug!(
             "the peer kept sending after the connection closed; the read side was dropped"
         );
@@ -727,17 +733,25 @@ impl InboundState {
 }
 
 struct Batches {
-    queued: flume::Receiver<OutboundBatch>,
+    queued: Option<flume::Receiver<OutboundBatch>>,
     rest: oneshot::Receiver<VecDeque<OutboundBatch>>,
     left: Option<VecDeque<OutboundBatch>>,
 }
 
 impl Batches {
+    fn close(&mut self) {
+        self.queued = None;
+    }
+
     fn next(&mut self) -> Result<OutboundBatch, flume::TryRecvError> {
         if let Ok(left) = self.rest.try_recv() {
             self.left = Some(left);
         }
-        self.queued.try_recv().or_else(|_| match &mut self.left {
+        let queued = match &self.queued {
+            Some(queued) => queued.try_recv(),
+            None => Err(flume::TryRecvError::Disconnected),
+        };
+        queued.or_else(|_| match &mut self.left {
             Some(left) => left.pop_front().ok_or(flume::TryRecvError::Disconnected),
             None => Err(flume::TryRecvError::Empty),
         })
@@ -796,6 +810,8 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
         heartbeat,
     } = task;
     let written = write_batches(batches, writer, frames, signal, heartbeat, end).await;
+    batches.close();
+    *heartbeat = None;
     if let Err(reason) = written {
         end.send_replace(Some(reason));
         if reason.socket_lost() {
