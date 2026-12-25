@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile};
 use mcrs_minecraft_text::Text;
 
 use crate::dim_inputs::DimInputs;
-use crate::dispatch::{in_rounds, lane_count, share};
+use crate::dispatch::{ROUND, in_rounds, lane_count, share};
 use crate::session::HostAnchorRef;
 
 const PACKETS_PER_PASS: usize = 256;
@@ -101,16 +101,19 @@ pub fn bridge_inbound(
             anchor: anchor.copied(),
             outcomes: 0,
         });
-    in_rounds(visits, |round| {
+    in_rounds::<ROUND, _>(visits, |round| {
         let reader = Reader {
             sessions: &sessions,
             dispatcher: &dispatcher,
             rate_limit,
         };
-        let work = round.len().saturating_mul(READ_WORK);
-        share(pool, round, &mut lanes, work, |visit, lane| {
-            reader.visit(visit, &mut lane.outcomes);
-        });
+        share(
+            pool,
+            round,
+            &mut lanes,
+            |_| READ_WORK,
+            |visit, lane| reader.visit(visit, &mut lane.outcomes),
+        );
         let mut outcomes = lanes.iter_mut().flat_map(|lane| lane.outcomes.drain(..));
         for visit in round.iter_mut().flatten() {
             for outcome in outcomes.by_ref().take(visit.outcomes) {

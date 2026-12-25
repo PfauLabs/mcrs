@@ -1478,10 +1478,13 @@ impl<T: FrameTransform> RawConnection<T> {
         packet: &Bytes,
         life: PacketLife,
         recipients: &mut Recipients<T>,
-    ) {
-        if let Some(target) = self.frame_target(packet) {
+    ) -> bool {
+        let target = self.frame_target(packet);
+        let is_shared = target.is_some();
+        if let Some(target) = target {
             recipients.add(packet, SharedShape::Packet, life, target);
         }
+        is_shared
     }
 
     pub fn append_shared(
@@ -1527,10 +1530,13 @@ impl<T: FrameTransform> RawConnection<T> {
         self.frame_target(record_packets(run).next()?.ok()?)
     }
 
-    pub fn add_run_recipient(&self, run: &Bytes, recipients: &mut Recipients<T>) {
-        if let Some(target) = self.run_target(run) {
+    pub fn add_run_recipient(&self, run: &Bytes, recipients: &mut Recipients<T>) -> bool {
+        let target = self.run_target(run);
+        let is_shared = target.is_some();
+        if let Some(target) = target {
             recipients.add(run, SharedShape::Run, PacketLife::Dispatch, target);
         }
+        is_shared
     }
 
     pub fn append_run(

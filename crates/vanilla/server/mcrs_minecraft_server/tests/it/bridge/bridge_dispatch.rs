@@ -1288,6 +1288,60 @@ fn forms_made_on_the_pool_give_the_same_dispatch() {
     }
 }
 
+fn dispatched_uneven() -> Dispatched {
+    const BUSY: usize = 7;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let native = EndpointProfile::NATIVE.protocol();
+    let clients: Vec<_> = [769, 775, native]
+        .into_iter()
+        .cycle()
+        .take(BUSY * 6)
+        .map(|protocol| spawn_playing_client(&mut world, &runtime, protocol))
+        .collect();
+    let (left, peer) = spawn_playing_client(&mut world, &runtime, 769);
+    let connections: Vec<Entity> = clients
+        .iter()
+        .map(|&(connection, _)| connection)
+        .chain([left])
+        .collect();
+    let bundles = gained_by_each(connections.len());
+    for (at, (&connection, bundles)) in connections.iter().zip(bundles).enumerate() {
+        if at % BUSY == 0 {
+            for bundle in bundles.into_iter().take(GAINS as usize - at) {
+                let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
+                queue.push_queued(PacketPayload::Replication(vec![bundle]).into());
+                enqueue(&mut world, connection, 1);
+            }
+        } else if at % BUSY < 3 {
+            enqueue(&mut world, connection, 1);
+        }
+    }
+    let kicked = connections[BUSY * 2];
+    let mut queue = world.get_mut::<OutboundQueue>(kicked).unwrap();
+    queue.push(kick());
+    leave(&mut world, &runtime, left, peer);
+    dispatched(world, &runtime, &connections, clients)
+}
+
+#[test]
+fn a_few_busy_connections_between_idle_ones_give_the_same_dispatch_on_the_pool() {
+    let alone = dispatched_uneven();
+    ComputeTaskPool::get_or_init(|| -> TaskPool { TaskPoolBuilder::new().num_threads(4).build() });
+    let pooled = dispatched_uneven();
+
+    assert!(alone.wires.iter().any(|wire| wire.len() > 4096));
+    assert!(
+        pooled == alone,
+        "{:?}\n{:?}",
+        pooled.sessions,
+        alone.sessions
+    );
+}
+
 const GAINED: EntityId = EntityId(2);
 
 fn codec_after(events: Vec<Vec<PlayerData>>) -> EntityCodec {

@@ -120,10 +120,12 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   4. The write phase appends the queues of the connections. It reads the cache and does not change
      it. A packet without a frame goes to the writer task.
 
-  The main thread splits the listed connections into contiguous parts, one for each lane. A lane has
-  its own buffers, telemetry and list of writer tasks to wake. The main thread adds these in the
-  order of the lanes. It ends connections in the order of the list, after the lanes of a round of
-  1024 connections. Thus the result does not depend on the number of threads.
+  The main thread splits the listed connections into contiguous parts of equal work, one for each
+  lane. A lane has its own buffers, telemetry and list of writer tasks to wake. The main thread adds
+  these in the order of the lanes. It ends connections in the order of the list, after the lanes of
+  a round. Thus the result does not depend on the number of threads. A round has 1024 connections.
+  When the list is longer, a round has 8192 connections, because the main thread waits for the
+  slowest lane of each round. The slots of a round are on the stack, and a slot has 40 bytes.
 
   A lane holds the translated blocks of the replication until the end of the dispatch. The key is
   the address of the buffer. The codec thus gives the same buffer to all viewers that gain one
@@ -131,10 +133,22 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   number of lanes is thus the limit of the repeated work. A native viewer needs no translation.
 
   Small work stays on the main thread, because the start of pool threads costs 20 to 50
-  microseconds. A lane gets 256 units of work or more. A visit is two units. A write is one unit
-  for the connection, one for each queue entry or block, and one for each 16 picked rows. The frame
-  phase uses the pool for two or more frames with a cost of 32 KiB or more. The cost of a frame is
-  the size of its packets plus 64 bytes.
+  microseconds. The pool starts when each lane gets 256 units of work or more. One unit is
+  approximately 0.125 microseconds. A visit is two units. The visit phase counts the units of the
+  write phase for each connection:
+
+  - one for the connection, and one for each queue entry;
+  - one for each block of a native connection, and one for each 16 picked rows;
+  - for each packet that the connection translates itself, four units plus one for each 64 bytes.
+
+  The last item applies to each packet in a block of a translated connection, and to a packet with
+  no form. It also applies to a picked row of a session that does not share records. These weights
+  come from a profile with 5000 players: a spawn bundle costs 6 microseconds, and a translated row
+  costs 0.5 microseconds. The count does not know that a lane already holds a block, so a block
+  that many viewers share has too many units.
+
+  The frame phase uses the pool for two or more frames with a cost of 32 KiB or more. The cost of a
+  frame is the size of its packets plus 64 bytes.
 
   The dispatch of a tick visits only these connections:
 

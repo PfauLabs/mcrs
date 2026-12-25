@@ -1,6 +1,6 @@
 use std::mem;
 
-use bevy_ecs::change_detection::{DetectChanges, Mut, Ref};
+use bevy_ecs::change_detection::{DetectChanges, Ref};
 use bevy_ecs::entity::{Entity, EntityHashSet, EntityIndexSet};
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, ParamSet, Query, Res, ResMut};
@@ -16,13 +16,15 @@ use mcrs_minecraft_network::{
     SharedBlocks, TransformLoan, WriterWakes,
 };
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketLife};
-use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, RECORD_LENGTH_BYTES};
+use mcrs_minecraft_protocol::{
+    ConnectionState, Encode, EndpointProfile, Packet, RECORD_LENGTH_BYTES, record_packets,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
 use mcrs_minecraft_protocol_translation::Transform;
 use tracing::{trace, warn};
 
 use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, write_payload};
-use crate::bridge_queue::{OutboundQueue, QueuedPacket, payload_kind};
+use crate::bridge_queue::{EncodedPacket, OutboundQueue, QueuedPacket, payload_kind};
 use crate::crowd_batches::{CrowdBatches, RowDemand, RowDemands, RowForms, write_picks};
 
 type Writers<'w, 's> = Query<
@@ -48,11 +50,17 @@ type Connections<'w, 's> = Query<
 
 const TICKS_PER_SWEEP: u32 = 20;
 
-const ROUND: usize = 1024;
+pub(crate) const ROUND: usize = 1024;
+
+const LARGE_ROUND: usize = 8 * ROUND;
 
 const VISIT_WORK: usize = 2;
 
 const PICKS_PER_WORK: usize = 16;
+
+const TRANSLATED_PACKET_WORK: usize = 4;
+
+const TRANSLATED_BYTES_PER_WORK: usize = 64;
 
 const MIN_LANE_WORK: usize = 256;
 
@@ -199,6 +207,7 @@ pub struct DispatchBuffers {
     forms: FormLanes,
     rows: RowForms,
     gone: EntityHashSet,
+    works: Vec<usize>,
 }
 
 struct DispatchLane {
@@ -209,7 +218,6 @@ struct DispatchLane {
     written: BytesMut,
     telemetry: BridgeTelemetry,
     wakes: WriterWakes,
-    work: usize,
 }
 
 impl Default for DispatchLane {
@@ -222,7 +230,6 @@ impl Default for DispatchLane {
             written: BytesMut::new(),
             telemetry: BridgeTelemetry::default(),
             wakes: WriterWakes::on_this_thread(),
-            work: 0,
         }
     }
 }
@@ -236,9 +243,10 @@ struct Shared<'a> {
 
 struct Visit<'w> {
     entity: Entity,
-    queue: Mut<'w, OutboundQueue>,
-    conn: Mut<'w, ServerSideConnection>,
+    queue: &'w mut OutboundQueue,
+    conn: &'w mut ServerSideConnection,
     turn: Turn,
+    work: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -268,6 +276,7 @@ fn dispatch_listed(
         forms,
         rows,
         gone,
+        works,
     } = buffers;
     let pool = ComputeTaskPool::try_get().map(|pool| &**pool);
     let lane_count = lane_count(pool);
@@ -276,12 +285,11 @@ fn dispatch_listed(
     visit_rounds(
         players.reborrow(),
         listed,
-        |round| {
-            let work = round.len().saturating_mul(VISIT_WORK);
-            share(pool, round, lanes, work, prepare);
-        },
+        |round| share(pool, round, lanes, |visit| visit.work, prepare),
         |visit| {
-            if !settle_prepared(visit, commands.reborrow()) {
+            if settle_prepared(visit, commands.reborrow()) {
+                works.push(visit.work);
+            } else {
                 gone.insert(visit.entity);
             }
         },
@@ -290,28 +298,29 @@ fn dispatch_listed(
         listed.retain(|connection| !gone.contains(connection));
         gone.clear();
     }
-    let mut work = 0usize;
     for lane in lanes.iter_mut() {
         frames.count(&mut lane.recipients);
         rows.count(&mut lane.demands);
-        work = work.saturating_add(mem::take(&mut lane.work));
     }
     make_rows(players.reborrow(), rows, batches, pool);
     let made = forms.make(players.reborrow(), frames, pool, lane_count);
     telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(made);
 
-    let work_of_each = work / listed.len().max(1);
     let shared = Shared {
         frames,
         batches,
         rows,
     };
+    let mut works = works.drain(..);
     visit_rounds(
         players,
         listed,
         |round| {
-            let work = round.len().saturating_mul(work_of_each);
-            share(pool, round, lanes, work, |visit, lane| {
+            for (visit, work) in round.iter_mut().flatten().zip(works.by_ref()) {
+                visit.work = work;
+            }
+            let work_of = |visit: &Visit<'_>| visit.work;
+            share(pool, round, lanes, work_of, |visit, lane| {
                 write(visit, lane, shared);
             });
         },
@@ -339,21 +348,27 @@ fn visit_rounds(
     let connections = players.iter_many_unique_mut(listed).flatten();
     let visits = connections.map(|(entity, queue, conn)| Visit {
         entity,
-        queue,
-        conn,
+        queue: queue.into_inner(),
+        conn: conn.into_inner(),
         turn: Turn::Ready,
+        work: VISIT_WORK,
     });
-    in_rounds(visits, |round| {
+    let turn = |round: &mut [Option<Visit<'_>>]| {
         turn(round);
         round.iter_mut().flatten().for_each(&mut settle);
-    });
+    };
+    if listed.len() > ROUND {
+        in_rounds::<LARGE_ROUND, _>(visits, turn);
+    } else {
+        in_rounds::<ROUND, _>(visits, turn);
+    }
 }
 
-pub(crate) fn in_rounds<Visited>(
+pub(crate) fn in_rounds<const SLOTS: usize, Visited>(
     mut visits: impl Iterator<Item = Visited>,
     mut turn: impl FnMut(&mut [Option<Visited>]),
 ) {
-    let mut slots = [const { None }; ROUND];
+    let mut slots = [const { None }; SLOTS];
     loop {
         let mut filled = 0usize;
         for (slot, visit) in slots.iter_mut().zip(visits.by_ref()) {
@@ -376,15 +391,14 @@ pub(crate) fn share<Visited: Send, Lane: Send>(
     pool: Option<&TaskPool>,
     round: &mut [Option<Visited>],
     lanes: &mut [Lane],
-    work: usize,
+    work_of: impl Fn(&Visited) -> usize,
     turn: impl Fn(&mut Visited, &mut Lane) + Sync,
 ) {
-    let used = (work / MIN_LANE_WORK).clamp(1, lanes.len().max(1));
     let turn = &turn;
-    let chunks = round.chunks_mut(round.len().div_ceil(used).max(1));
+    let parts = equal_parts(round, lanes.len(), work_of);
     run_all(
         pool,
-        chunks.zip(lanes).map(|(visits, lane)| {
+        parts.zip(lanes).map(|(visits, lane)| {
             move || {
                 for visit in visits.iter_mut().flatten() {
                     turn(visit, lane);
@@ -392,6 +406,31 @@ pub(crate) fn share<Visited: Send, Lane: Send>(
             }
         }),
     );
+}
+
+fn equal_parts<Visited>(
+    mut rest: &mut [Option<Visited>],
+    lanes: usize,
+    work_of: impl Fn(&Visited) -> usize,
+) -> impl Iterator<Item = &mut [Option<Visited>]> {
+    let work_of = move |visit: &Option<Visited>| visit.as_ref().map_or(0, &work_of);
+    let mut left = rest.iter().map(&work_of).fold(0, usize::saturating_add);
+    let used = (left / MIN_LANE_WORK).clamp(1, lanes.max(1));
+    (1..=used).rev().map_while(move |lanes| {
+        let equal = left / lanes;
+        let mut taken = 0usize;
+        let mut len = 0usize;
+        for work in rest.iter().map(&work_of) {
+            let is_nearer = taken.saturating_add(work / 2) <= equal;
+            if lanes > 1 && len > 0 && !is_nearer {
+                break;
+            }
+            taken = taken.saturating_add(work);
+            len = len.saturating_add(1);
+        }
+        left = left.saturating_sub(taken);
+        rest.split_off_mut(..len).filter(|part| !part.is_empty())
+    })
 }
 
 fn run_all<Work: FnOnce() + Send>(pool: Option<&TaskPool>, lanes: impl Iterator<Item = Work>) {
@@ -477,6 +516,7 @@ fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane) {
         queue,
         conn,
         turn,
+        work,
     } = visit;
     if let Some(end) = conn.raw.end() {
         *turn = Turn::Ended(end);
@@ -500,14 +540,14 @@ fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane) {
     }
     let lender = entity.to_bits();
     lane.recipients.visit(lender);
-    let work = count_recipients(
+    *work = count_recipients(
         queue,
         &conn.raw,
         lender,
         &mut lane.recipients,
         &mut lane.demands,
-    );
-    lane.work = lane.work.saturating_add(work).saturating_add(1);
+    )
+    .saturating_add(1);
 }
 
 fn count_recipients(
@@ -517,12 +557,13 @@ fn count_recipients(
     recipients: &mut Recipients<Transform>,
     demands: &mut RowDemands,
 ) -> usize {
+    let translates = raw.profile() != EndpointProfile::NATIVE;
     let mut work = 0usize;
     for queued in queue.iter() {
-        let mut packets = 1;
-        match queued {
-            QueuedPacket::Encoded(encoded) => {
-                raw.add_shared_recipient(&encoded.packet, encoded.life, recipients);
+        let added = match queued {
+            QueuedPacket::Encoded(EncodedPacket { life, packet, .. }) => {
+                let is_shared = raw.add_shared_recipient(packet, *life, recipients);
+                (!is_shared).then(|| translation_work(1, packet.len()))
             }
             QueuedPacket::PlayerChat(body) => {
                 raw.add_headed_recipient(
@@ -531,14 +572,27 @@ fn count_recipients(
                     PacketLife::Dispatch,
                     recipients,
                 );
+                None
             }
-            QueuedPacket::Run(run) => raw.add_run_recipient(&run.records, recipients),
+            QueuedPacket::Run(run) => {
+                let is_shared = raw.add_run_recipient(&run.records, recipients);
+                (!is_shared).then(|| translation_work(run.count as usize, run.records.len()))
+            }
             QueuedPacket::Disconnect { .. } => break,
-            QueuedPacket::Records(blocks) => packets = blocks.len(),
+            QueuedPacket::Records(blocks) => {
+                let blocks_work = blocks.iter().map(|block| {
+                    if translates {
+                        translation_work(record_packets(block).count(), block.len())
+                    } else {
+                        1
+                    }
+                });
+                Some(blocks_work.fold(0, usize::saturating_add))
+            }
             QueuedPacket::Crowd(CrowdPicks { batch, picks }) => {
                 let picks = picks.len();
-                packets = 1 + picks / PICKS_PER_WORK;
-                if let Some(form) = raw.records_form() {
+                let form = raw.records_form();
+                if let Some(form) = form {
                     demands.add(RowDemand {
                         batch: *batch,
                         form,
@@ -546,12 +600,25 @@ fn count_recipients(
                         lender,
                     });
                 }
+                if translates && form.is_none() {
+                    Some(translation_work(picks, 0))
+                } else {
+                    Some(picks / PICKS_PER_WORK)
+                }
             }
-            QueuedPacket::Payload(_) => {}
-        }
-        work = work.saturating_add(packets);
+            QueuedPacket::Payload(_) => translates.then_some(TRANSLATED_PACKET_WORK),
+        };
+        work = work
+            .saturating_add(1)
+            .saturating_add(added.unwrap_or_default());
     }
     work
+}
+
+fn translation_work(packets: usize, bytes: usize) -> usize {
+    packets
+        .saturating_mul(TRANSLATED_PACKET_WORK)
+        .saturating_add(bytes / TRANSLATED_BYTES_PER_WORK)
 }
 
 fn settle_prepared(visit: &Visit<'_>, mut commands: Commands<'_, '_>) -> bool {
@@ -572,6 +639,7 @@ fn write(visit: &mut Visit<'_>, lane: &mut DispatchLane, shared: Shared<'_>) {
         queue,
         conn,
         turn,
+        ..
     } = visit;
     if !queue.is_empty() {
         let started = Instant::now();
