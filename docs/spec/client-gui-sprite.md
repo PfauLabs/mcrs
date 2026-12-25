@@ -79,8 +79,8 @@ armour is out of scope. The colour of an item icon before the glint is out of sc
 
 - **Inputs:** the sprite metadata of a GUI sprite. The file is optional.
 - **Behavior:**
-  1. When the file is absent, or it has no `gui` object, or `gui` has no `scaling`, the scaling
-     is `stretch`.
+  1. When the file is absent, or it has no field `gui`, or `gui` has no `scaling`, the scaling
+     is `stretch`. A `scaling` with the value `null` is an absent field.
   2. `scaling` is an object with the field `type`. The type selects the other fields:
 
 | `type` | Field | JSON type | Constraint | Default |
@@ -98,7 +98,8 @@ armour is out of scope. The colour of an item icon before the glint is out of sc
      - an object with the four integer fields `left`, `top`, `right` and `bottom`, each ≥ 0.
        All four fields are required.
   4. A `nine_slice` scaling must have `left + right < width` and `top + bottom < height`.
-  5. The client ignores a field that the table does not name.
+  5. RPL-DEF-003 of `resource-pack-layers.md` states how the client reads `null`, a number, a
+     repeated key and a field that the table does not name.
 - **Postconditions:** the `width` and the `height` of `tile` and `nine_slice` are the size of
   the sprite in GUI units. The size of the image in pixels does not change them.
 - **Example:**
@@ -115,7 +116,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 - **Behavior:** these errors stop the load of one GUI sprite:
   - the sprite metadata is not valid JSON;
   - the `gui` section breaks a rule of GSPR-META-001, for example an unknown `type`, a missing
-    required field, a value out of its range, or a border as wide as the sprite;
+    required field, a value out of its range, the value `null` for `gui`, or a border as wide as
+    the sprite;
   - the image cannot be read.
 - **Result:** the client reports the error with the name of the sprite. It does not load that
   sprite, so its name resolves to the missing sprite (GSPR-MISS-001). The other sprites and the
