@@ -19,7 +19,7 @@ struct TagBit<R> {
     bit: DamageTags,
 }
 
-const TAGS: [TagBit<DamageType>; 10] = [
+const TAGS: [TagBit<DamageType>; 11] = [
     TagBit {
         tag: damage_type_tag_keys::BYPASSES_ARMOR,
         bit: DamageTags::BYPASSES_ARMOR,
@@ -59,6 +59,10 @@ const TAGS: [TagBit<DamageType>; 10] = [
     TagBit {
         tag: damage_type_tag_keys::IS_FREEZING,
         bit: DamageTags::IS_FREEZING,
+    },
+    TagBit {
+        tag: damage_type_tag_keys::BYPASSES_ENCHANTMENTS,
+        bit: DamageTags::BYPASSES_ENCHANTMENTS,
     },
 ];
 

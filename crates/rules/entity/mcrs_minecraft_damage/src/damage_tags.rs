@@ -12,6 +12,7 @@ impl DamageTags {
     pub const BYPASSES_INVULNERABILITY: Self = Self(1 << 7);
     pub const IS_DROWNING: Self = Self(1 << 8);
     pub const IS_FREEZING: Self = Self(1 << 9);
+    pub const BYPASSES_ENCHANTMENTS: Self = Self(1 << 10);
 
     #[must_use]
     pub const fn empty() -> Self {

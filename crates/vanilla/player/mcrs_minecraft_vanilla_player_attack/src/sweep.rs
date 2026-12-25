@@ -9,6 +9,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::attack_knockback::{AttackHit, AttackKnockback, AttackKnockbacks};
 use crate::attack_target::{Target, Targets};
+use crate::weapon_enchantments::{Swing, Victim, WeaponEnchantments};
 
 const SWEEP_KNOCKBACK: f32 = 0.4;
 const SPEED_SCALE: f32 = 2.5;
@@ -19,7 +20,9 @@ pub(crate) struct Sweep<'a> {
     pub(crate) attacker: Entity,
     pub(crate) target: &'a Target,
     pub(crate) primary: HitKey,
-    pub(crate) hit: Hit,
+    pub(crate) amount: f32,
+    pub(crate) strength: f32,
+    pub(crate) swing: Swing<'a>,
     pub(crate) yaw: f32,
     pub(crate) from: DVec3,
     pub(crate) pvp: bool,
@@ -29,13 +32,24 @@ impl Sweep<'_> {
     pub(crate) fn queue(
         &self,
         targets: &Targets,
+        enchantments: &mut WeaponEnchantments,
         pending: &mut PendingHits,
         knockbacks: &mut AttackKnockbacks,
     ) {
+        let mut index = 0_u64;
         targets.living_in(self.target.bounds.inflate(GROWTH), |other| {
-            if self.takes(&other)
-                && let Some(key) = pending.push_follow_up(self.primary, other.hit, self.hit)
-            {
+            if !self.takes(&other) {
+                return;
+            }
+            index = index.wrapping_add(1);
+            let victim = Victim {
+                kind: other.kind,
+                position: other.hit.position,
+                index,
+            };
+            let amount = enchantments.damage(self.swing, victim, self.amount) * self.strength;
+            let hit = Hit::new(amount, self.swing.source);
+            if let Some(key) = pending.push_follow_up(self.primary, other.hit, hit) {
                 knockbacks.0.push(AttackKnockback {
                     key,
                     knockback: Knockback {
@@ -65,13 +79,9 @@ pub(crate) fn slow_enough(last_move: LastMove, attributes: &AttributeInstances) 
     last_move.horizontal_distance_sq() < limit * limit
 }
 
-pub(crate) fn sweep_amount(
-    attributes: &AttributeInstances,
-    base_amount: f32,
-    strength: f32,
-) -> f32 {
+pub(crate) fn sweep_amount(attributes: &AttributeInstances, base_amount: f32) -> f32 {
     let ratio = attributes
         .value(Attribute::SweepingDamageRatio)
         .unwrap_or(0.0) as f32;
-    (1.0 + ratio * base_amount) * strength
+    1.0 + ratio * base_amount
 }

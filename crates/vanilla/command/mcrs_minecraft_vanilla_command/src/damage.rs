@@ -8,8 +8,11 @@ use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument, Selecto
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
-use mcrs_minecraft_engine_damage::{CommandHits, Defences, Health, HitTarget, HurtTimers};
+use mcrs_minecraft_engine_damage::{
+    CommandHits, Defences, DefendedHit, Health, HitTarget, HurtTimers,
+};
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
@@ -100,6 +103,7 @@ fn harm(
     defences: Defences,
     types: Option<Res<DamageTypeRules>>,
     mut found: Local<SelectionBuffers>,
+    mut scratch: Local<PredicateScratch>,
 ) -> CommandResult {
     let Harm {
         target,
@@ -143,7 +147,17 @@ fn harm(
             health,
             timers,
             target_defences.gate,
-            || target_defences.defence(),
+            || {
+                target_defences.defence(
+                    DefendedHit {
+                        target,
+                        source: hit.source,
+                        tick: 0,
+                        sequence: 0,
+                    },
+                    &mut scratch,
+                )
+            },
             types,
             hit,
         );

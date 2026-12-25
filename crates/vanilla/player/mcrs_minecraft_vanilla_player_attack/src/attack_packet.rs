@@ -41,6 +41,7 @@ use crate::held_kind::{HeldStack, is_sword};
 use crate::ignores_attacks::ignores_attacks;
 use crate::surroundings::Surroundings;
 use crate::sweep::{Sweep, slow_enough, sweep_amount};
+use crate::weapon_enchantments::{Swing, Victim, WeaponEnchantments};
 use crate::{attack_amount, in_attack_reach};
 
 const FULL_STRENGTH: f32 = 0.9;
@@ -198,6 +199,7 @@ pub(crate) fn on_attack(
     rules: Option<Res<GameRules>>,
     registries: Option<Res<CurrentRegistries>>,
     clock: Res<BirthClock>,
+    mut enchantments: WeaponEnchantments,
     mut pending: ResMut<PendingHits>,
     mut knockbacks: ResMut<AttackKnockbacks>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
@@ -270,10 +272,24 @@ pub(crate) fn on_attack(
         },
         || is_sword(registries, held.kind(stacks.as_ref())),
     );
+    let swing = Swing {
+        stacks: stacks.as_ref(),
+        weapon: held.stack(),
+        attacker: uuid,
+        source,
+        tick: now,
+    };
+    let weapon_value = attributes.value(Attribute::AttackDamage).unwrap_or(0.0) as f32;
+    let victim = Victim {
+        kind: target.kind,
+        position: target.hit.position,
+        index: 0,
+    };
+    let bonus = strength * (enchantments.damage(swing, victim, weapon_value) - weapon_value);
     let primary = pending.push(
         target.hit,
         WriterKey::Entity { key: uuid },
-        Hit::new(base_amount * kind.multiplier(), source),
+        Hit::new(base_amount * kind.multiplier() + bonus, source),
         None,
     );
     knockbacks.0.push(AttackKnockback {
@@ -296,10 +312,12 @@ pub(crate) fn on_attack(
         attacker,
         target: &target,
         primary,
-        hit: Hit::new(sweep_amount(attributes, base_amount, strength), source),
+        amount: sweep_amount(attributes, base_amount),
+        strength,
+        swing,
         yaw: transform.rotation.yaw(),
         from: transform.translation,
         pvp,
     }
-    .queue(&targets, &mut pending, &mut knockbacks);
+    .queue(&targets, &mut enchantments, &mut pending, &mut knockbacks);
 }

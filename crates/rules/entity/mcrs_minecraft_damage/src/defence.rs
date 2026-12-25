@@ -4,6 +4,7 @@ pub struct Defence {
     pub armor: f32,
     pub toughness: f32,
     pub resistance: Option<u8>,
+    pub enchantment_protection: f32,
 }
 
 impl Defence {
@@ -13,6 +14,7 @@ impl Defence {
             armor,
             toughness,
             resistance,
+            enchantment_protection: 0.0,
         }
     }
 }

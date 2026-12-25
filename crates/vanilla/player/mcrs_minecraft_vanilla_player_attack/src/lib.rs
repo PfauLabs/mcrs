@@ -10,6 +10,7 @@ mod knock_back;
 mod player_attack_plugin;
 mod surroundings;
 mod sweep;
+mod weapon_enchantments;
 
 pub use attack_amount::attack_amount;
 pub use in_attack_reach::in_attack_reach;

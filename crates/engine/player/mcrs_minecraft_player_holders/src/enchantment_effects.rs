@@ -47,6 +47,9 @@ fn bake_without_fault(world: &mut World) -> bool {
         _ => None,
     };
     let (effects, issues) = bake_enchantment_effects(registries, sources);
+    for effect in effects.unsupported() {
+        tracing::warn!("{effect}");
+    }
     let faultless = match issues {
         Ok(issues) => {
             for issue in &issues {

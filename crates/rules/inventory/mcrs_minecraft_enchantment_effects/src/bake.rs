@@ -83,12 +83,17 @@ pub fn bake_enchantment_effects(
                     .flatten()
                     .filter_map(|conditional| bake_conditional(baker.as_mut(), conditional))
                     .collect(),
+                damage: Vec::new(),
+                damage_protection: Vec::new(),
                 attributes: file.effects.attributes.clone().unwrap_or_default(),
             }
         })
         .collect();
     (
-        EnchantmentEffects { by_enchantment },
+        EnchantmentEffects {
+            by_enchantment,
+            unsupported: Vec::new(),
+        },
         missing.map_or(Ok(issues), Err),
     )
 }
