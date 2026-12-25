@@ -5618,11 +5618,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_section::palette::non_air_block_count",
-      "fingerprint": "6a8613f07675e528"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_section::section::SectionIndex::is_empty",
       "fingerprint": "5e379855d0010f91"
     },

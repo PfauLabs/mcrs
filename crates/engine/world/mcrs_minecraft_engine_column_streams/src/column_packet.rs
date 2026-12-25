@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
@@ -60,12 +60,15 @@ pub(crate) fn encode_stored_column(
 ) -> Option<Bytes> {
     let mut data = Vec::with_capacity(16 * 1024);
     for section in &stored.sections {
-        let non_air = PalettedSection(&section.blocks.0.0)
-            .palette(&mut PaletteBuffer::default())
-            .count(|state| state != BlockStateId::AIR);
+        let container = PalettedSection(&section.blocks.0.0);
+        let mut buffer = PaletteBuffer::default();
+        let palette = container.palette(&mut buffer);
+        let non_air =
+            palette.count(|state| !blocks.state(state).flags.contains(BlockStateFlags::IS_AIR));
+        let fluid = palette.count(|state| blocks.state(state).fluid.is_some());
         if let Err(err) = encode_section(
             non_air,
-            0,
+            fluid,
             &section.blocks.0.0,
             &section.biomes.0,
             direct_bits.block,

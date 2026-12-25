@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine_section::non_air_block_count;
+use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
@@ -79,14 +79,9 @@ fn beta_sections_outside_noise_range_are_air() {
         let (blocks, _biomes) = result.as_ref().expect("the column generated this section");
 
         if !inside_range {
-            assert_eq!(
-                non_air_block_count(blocks),
-                0,
-                "section sy={} (Y {}..{}) is outside beta noise range [0,128) but contains {} non-air blocks",
-                sy,
-                section_min_y,
-                section_max_y,
-                non_air_block_count(blocks),
+            assert!(
+                blocks.0 == BlockPalette::default().0,
+                "section sy={sy} (Y {section_min_y}..{section_max_y}) is outside beta noise range [0,128) but contains non-air blocks",
             );
         }
     }
