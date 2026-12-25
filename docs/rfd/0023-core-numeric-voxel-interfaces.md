@@ -231,7 +231,7 @@ section is proposed. The coordinator decides each point. Determination 12 holds 
 |-|-|-|-|
 | `mcrs_minecraft_numeric` | `crates/base/math` | `Float`, `lerp`, `remap`, `remap_clamped`, `min_f32`, `max_f32`, `clamp_f32`, `pow_f32`, `floor_div`, `floor_mod` | `noise`, `enchantment` build with it and without `mcrs_minecraft_trig` |
 | `mcrs_minecraft_trig` | `crates/base/math` | `Sine`, `atan2`, `inverse_sqrt_estimate`, `wrap_degrees`, `wrap_degrees_f64`, `radians_from_degrees`, the two tables | `physics`, `mob_control` build with it and without `mcrs_minecraft_numeric` |
-| `mcrs_minecraft_core` | `crates/wire` | `Direction`, `Axis`, `DirectionSet`, `Rotation`, `Mirror`, `CardinalLight`, the version, `Versioned`, `Look`, `LookAnchor`, `HeightmapName`, `BlockStateNumber` | Lower part of the shapes. `mesh` and `simulation` build with it, without the two new crates |
+| `mcrs_minecraft_core` | `crates/wire` | `Direction`, `Axis`, `DirectionSet`, `Rotation`, `Mirror`, `CardinalLight`, the version, `Baked`, `Look`, `LookAnchor`, `HeightmapName`, `BlockStateNumber` | Lower part of the shapes. `mesh` and `simulation` build with it, without the two new crates |
 | `mcrs_minecraft_codec` | `crates/wire/core` | the content of `codec.rs`, and the wire `impl` blocks of its types | `text`, `profile` build with it and without `mcrs_minecraft_core` |
 | `mcrs_minecraft_voxel_shape` | `crates/wire/core` | `VoxelShape`, `ShapeRegistry`, `Aabb`, the face masks | Upper part (RFD 14, determination 13). It depends on the core crate for `Direction` |
 | `mcrs_voxel` | `crates/base/vocab` | today's positions, `RegionPos`, and `BoundingBox` after determination 12 | No cut. The users of the two types hold `mcrs_voxel` today |

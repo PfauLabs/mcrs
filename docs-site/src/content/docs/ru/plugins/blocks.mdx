@@ -58,13 +58,60 @@ import Example from '~/components/Example.astro';
 
 `VanillaBlocksPlugin` подключает правила блоков к симуляции блоков в каждом мире измерения. Когда игрок в режиме выживания ломает блок, правила разыгрывают таблицу лута этого блока, и предметы появляются как сущности предметов.[^pr768] Когда блок теряет опору, например цветок, из-под которого убрали землю, правила превращают его в воздух, и его предметы выпадают так же.[^pr774] Ломание в творческом режиме ничего не роняет, а выключенное игровое правило `minecraft:block_drops` отключает весь дроп.
 
-Дроп задается данными. Датапак, который меняет таблицу лута блока, меняет и то, что из блока выпадает, без правки кода. Таблицы читаются при сборке мира измерения, поэтому после изменения датапака сервер нужно перезапустить.[^316] Спецификации таблиц лута, условий и функций перечислены в строке "Лут и предикаты" на странице [Индекс спецификаций](/docs/ru/reference/specs/#файлы-по-доменам).
+Дроп задается данными. Датапак, который меняет таблицу лута блока, меняет и то, что из блока выпадает, без правки кода. Сервер собирает таблицы один раз при запуске, поэтому после изменения датапака его нужно перезапустить.[^316] Спецификации таблиц лута, условий и функций перечислены в строке "Лут и предикаты" на странице [Индекс спецификаций](/docs/ru/reference/specs/#файлы-по-доменам).
 
-В миры измерений правила попадают через ресурс `DimensionBlockRules`, в котором лежит одна функция:
+`VanillaBlocksPlugin` добавляет `BlockTablesPlugin` из `mcrs_minecraft_engine_block`. Этот плагин принимает `BlockBake` с двумя функциями: `rules` создает поведение, а `drops` - дроп и его данные лута:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
-Эта функция добавляет `BlockSimulationPlugin` с двумя значениями: поведением, то есть типом, который реализует `BlockBehaviour`, и дропом, то есть типом, который реализует `BlockDrops`. Ванильное поведение - `BlockSupport`, ванильный дроп - `VanillaBlockDrops`. Чтобы дроп был другим, отключите `VanillaBlocksPlugin` и вставьте свой `DimensionBlockRules`. Тогда оба значения выбирает ваша функция, и поведением можно оставить `BlockSupport`. Без правил мир измерения работает с инертными блоками: ничего не выпадает, а блок без опоры остается на месте. Выпавшие стеки уходят публичным сообщением `ItemDropped`: по нему плагин сущностей предметов создает сами сущности, а ваша система может его прочитать.
+Сервер вызывает обе функции один раз, когда приложение заканчивает сборку, и все миры измерений пользуются общим результатом. Добавляйте свой `BlockTablesPlugin` после плагина, который загружает реестры, например после `MinecraftServerPlugins`. Если ресурса с реестрами нет, сервер пишет ошибку в лог и останавливается.
+
+Поведение реализует `BlockBehaviour`, дроп - `BlockDrops`. Ванильное поведение - `SupportAndConnections` из `mcrs_minecraft_block_support`, ванильный дроп - `VanillaBlockDrops`. Один `BlockSupport` отвечает только за потерю опоры, поэтому он отклоняет любую установку блока. Чтобы заменить правила, отключите `VanillaBlocksPlugin` и добавьте свой `BlockTablesPlugin`. Этот пример оставляет ванильное поведение и ничего не роняет:
+
+```rust
+use bevy_app::PluginGroup;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_support::{
+    BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
+};
+use mcrs_minecraft_engine_block::{BakedDrops, BlockBake, BlockTablesPlugin};
+use mcrs_minecraft_engine_block_update::{BlockDrops, NoBlockLoot};
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
+
+struct NoDrops;
+
+impl BlockDrops for NoDrops {
+    type Loot = NoBlockLoot;
+}
+
+fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections {
+    let (support, _issues) = BlockSupport::bake(blocks, registries);
+    SupportAndConnections {
+        support,
+        connections: BlockConnections::bake(blocks, registries),
+        placing: BlockPlacing::bake(blocks),
+    }
+}
+
+fn bake_drops(_: &Blocks, _: &Registries, _: &ItemTable) -> BakedDrops<NoDrops> {
+    BakedDrops {
+        drops: NoDrops,
+        loot: NoBlockLoot,
+    }
+}
+
+app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlocksPlugin>())
+    .add_plugins(BlockTablesPlugin {
+        bake: BlockBake {
+            rules: bake_rules,
+            drops: bake_drops,
+        },
+    });
+```
+
+Чтобы предметы выпадали, напишите метод `drops` трейта `BlockDrops`. Выбрать правила блоков можно только через `BlockTablesPlugin`. Если ни один плагин их не выбрал, мир измерения работает с инертными блоками: ничего не выпадает, а блок без опоры остается на месте. Выпавшие стеки уходят публичным сообщением `ItemDropped`: по нему плагин сущностей предметов создает сами сущности, а ваша система может его прочитать.
 
 ## Предел цепочки обновлений соседей
 
@@ -72,7 +119,7 @@ import Example from '~/components/Example.astro';
 
 ## Падающие блоки: запрос и два набора проверки
 
-`VanillaFallingBlockPlugin` добавляет `FallingBlockPlugin` из `mcrs_minecraft_vanilla_falling_block` в каждый мир измерения. Падение начинается с публичного сообщения `FallRequest`, в котором указаны позиция блока и его состояние. Плагин превращает каждый запрос в сущность с `PendingFall`, и блок, который назван в нескольких запросах, дает один падающий блок. Затем плагин убирает блок из мира и делает сущность падающим блоком. Приземлившийся падающий блок получает `Landed` до того, как плагин поставит блок.[^pr798]
+`VanillaFallingBlockPlugin` добавляет `FallingBlockPlugin` из `mcrs_minecraft_vanilla_falling_block` в каждый мир измерения. Еще он добавляет в приложение `FallingBlockRulesPlugin`, который один раз собирает правила падающих блоков для всех миров измерений. Падение начинается с публичного сообщения `FallRequest`, в котором указаны позиция блока и его состояние. Плагин превращает каждый запрос в сущность с `PendingFall`, и блок, который назван в нескольких запросах, дает один падающий блок. Затем плагин убирает блок из мира и делает сущность падающим блоком. Приземлившийся падающий блок получает `Landed` до того, как плагин поставит блок.[^pr798]
 
 Между этими шагами стоят два публичных набора расписания `FixedUpdate`. Система в таком наборе меняет или отменяет начало падения или приземление:
 
@@ -85,7 +132,28 @@ import Example from '~/components/Example.astro';
 
 <Example file="crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Отмена начала падения и приземления" />
 
-Максимальный возраст - поле плагина. `FallingBlockPlugin` принимает `Settings` из `mcrs_minecraft_falling_block` в поле `settings`, а `Settings::new(max_age)` принимает возраст в тиках. Падающий блок старше этого возраста останавливается и может выронить свой блок предметом. По умолчанию возраст 600 тиков, а `None` снимает ограничение. У серверного `VanillaFallingBlockPlugin` полей нет, он берет значение по умолчанию. Хосту, которому нужен другой возраст, придется добавить `FallingBlockPlugin` самому вместо него и заполнить еще и поле `concrete_pairs`.
+Максимальный возраст - настройка `FallingBlockRulesPlugin`. Его поле `settings` принимает `Settings` из `mcrs_minecraft_falling_block`, а `Settings::new(max_age)` принимает возраст в тиках. Падающий блок старше этого возраста останавливается и может выронить свой блок предметом. По умолчанию возраст 600 тиков, а `None` снимает ограничение. У `FallingBlockPlugin` полей нет.
+
+У серверного `VanillaFallingBlockPlugin` полей тоже нет, он берет значение по умолчанию. Чтобы задать другой возраст, отключите его и добавьте оба плагина сами:
+
+```rust
+use std::num::NonZeroU32;
+
+use bevy_app::PluginGroup;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_falling_block::Settings;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaFallingBlockPlugin};
+use mcrs_minecraft_vanilla_falling_block::{FallingBlockPlugin, FallingBlockRulesPlugin};
+
+app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaFallingBlockPlugin>())
+    .add_plugins(FallingBlockRulesPlugin {
+        settings: Settings::new(NonZeroU32::new(1200)),
+        concrete_pairs,
+    })
+    .add_dimension_plugin(FallingBlockPlugin);
+```
+
+`concrete_pairs` - это `Vec<PackConcretePairs>`: он задает, в какой бетон превращается каждый цемент. Список сервера приватный, поэтому передайте свой. Движение сущностей дает `VanillaEntityPhysicsPlugin`, который остается в группе.
 
 Падающий блок - это движущаяся сущность. У нее есть компоненты плагина движения, например `Body`, и `EntityType`, по которому она получает строку движения, и один проход движения двигает ее вместе с другими неживыми сущностями, например предметами.[^pr797] Плагин падающих блоков добавляет этот вид теми же шагами, что и любой плагин со своим видом движущихся сущностей. Эти шаги перечислены в разделе 6.9 файла [docs/physics-architecture.md](https://github.com/PfauLabs/mcrs/blob/main/docs/physics-architecture.md).
 
@@ -95,7 +163,7 @@ import Example from '~/components/Example.astro';
 
 Плагин не может отклонить ломание, а установку может отклонить, только если заменит весь ванильный плагин установки. Публичные события ломания и установки блока, которые плагин сможет отменить, запланированы. После отмены движок отправлял бы клиенту то, что нужно для отката его предсказания, например возвращал бы блок. План задает направление, но ничего не обещает.[^283]
 
-Дать отдельному виду блоков собственное поведение плагин тоже не может. Мир измерения работает с одним набором правил блоков, тем, что ставит `DimensionBlockRules`, поэтому второй набор заменяет ванильные правила, а не дополняет их. Правило может ставить блоки и планировать тики, но не может запустить ничего за пределами блоков, например новую сущность. Поэтому `FallRequest` в сервере никто не отправляет, и песок, который игрок поставил над воздухом, сам не падает. План предлагает способ объединять правила нескольких плагинов и эффект, который правило сможет выпустить. Плагин падающих блоков превращал бы такой эффект в свой запрос.[^785]
+Дать отдельному виду блоков собственное поведение плагин тоже не может. Мир измерения работает с одним набором правил блоков, тем, что выбрал `BlockTablesPlugin`, поэтому второй набор заменяет ванильные правила, а не дополняет их. Правило может ставить блоки и планировать тики, но не может запустить ничего за пределами блоков, например новую сущность. Поэтому `FallRequest` в сервере никто не отправляет, и песок, который игрок поставил над воздухом, сам не падает. План предлагает способ объединять правила нескольких плагинов и эффект, который правило сможет выпустить. Плагин падающих блоков превращал бы такой эффект в свой запрос.[^785]
 
 Дальше: [Добавить команду](/docs/ru/plugins/commands/).
 

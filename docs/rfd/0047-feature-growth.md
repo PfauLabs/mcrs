@@ -109,7 +109,9 @@ this plugin. RFD 43, step 6, moves the plugin to `vanilla_worldgen_features`.
 - `BlockSimulationPlugin<B, D>` of `engine_block` takes one value `B` of the block contract. The
   server makes `B` in `vanilla_blocks.rs` of `mcrs_minecraft_server`: it bakes `BlockSupport`
   from `Blocks` and `CurrentRegistries` when the dimension world starts. The production
-  implementations of the contract are `BlockSupport` and the empty host `InertBlocks`.
+  implementations of the contract are `BlockSupport` and the empty host `InertBlocks`. Since
+  [RFD 6](0006-host-dimension-boundary.md), section "Baked tables", `BlockTablesPlugin` makes `B`
+  in the host, one time for all dimension worlds.
 - `random_step` of `simulation` runs the random ticks of each tile in parallel, over the
   volume `OverlaidVolume` of `overlay.rs`. A random pick whose `reach` does not fit its tile, or
   that leaves its tile, is undone. It runs again after the tiles, in one serial pass on the
@@ -198,6 +200,10 @@ no radius, no weight that the data pack also holds.
 
 The weights of the lists of GRO-TRE-001 are a part of the connection: the data pack has no
 weight for a tree of a sapling. They stay in the table.
+
+**Superseded in part.** [RFD 6](0006-host-dimension-boundary.md), section "Baked tables", moves
+the block bake to the host, one time for all dimension worlds. The three paragraphs on the bake
+below record the earlier plan of one bake in each dimension world.
 
 **The bake.** `Growth::bake(blocks, registries, templates)` runs where `BlockSupport::bake` runs
 today, one time when a dimension world starts. It makes one dense row for each block id. For

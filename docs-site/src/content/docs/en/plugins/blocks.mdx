@@ -106,13 +106,60 @@ After this set, the breaks of the tick are decided, so order your own system wit
 
 `VanillaBlocksPlugin` gives the block simulation of each dimension world its block rules. When a survival player breaks a block, the rules roll the loot table of that block, and the items appear as item entities.[^pr768] When a block loses its support, for example a flower whose ground is removed, the rules turn it into air and its items drop the same way.[^pr774] A creative break drops nothing, and the game rule `minecraft:block_drops` turned off stops all drops.
 
-The drops are data. A data pack that changes the loot table of a block changes what the block drops, without a code change. The tables are read when the dimension world is built, so a change to a data pack needs a restart of the server.[^316] The specifications of loot tables, conditions and functions are in the row "Loot and predicates" of the [Specification index](/docs/en/reference/specs/#files-by-domain).
+The drops are data. A data pack that changes the loot table of a block changes what the block drops, without a code change. The server bakes the tables once, at start, so a change to a data pack needs a restart of the server.[^316] The specifications of loot tables, conditions and functions are in the row "Loot and predicates" of the [Specification index](/docs/en/reference/specs/#files-by-domain).
 
-The rules reach the dimension worlds through the resource `DimensionBlockRules`, which holds one function:
+`VanillaBlocksPlugin` adds `BlockTablesPlugin` of `mcrs_minecraft_engine_block`. That plugin takes a `BlockBake` with two functions: `rules` makes the behaviour, and `drops` makes the drops and their loot data:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
-That function adds `BlockSimulationPlugin` with two values: the behaviour, a type that implements `BlockBehaviour`, and the drops, a type that implements `BlockDrops`. The vanilla behaviour is `BlockSupport`, and the vanilla drops are `VanillaBlockDrops`. To drop something else, disable `VanillaBlocksPlugin` and insert your own `DimensionBlockRules`. Your function then chooses both values, and it can keep `BlockSupport` as the behaviour. Without any rules, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
+The server calls both functions once, when the app finishes its build, and all dimension worlds share the result. Add your `BlockTablesPlugin` after the plugin that loads the registries, for example after `MinecraftServerPlugins`. If a registry resource is missing, the server logs an error and stops.
+
+The behaviour implements `BlockBehaviour`, and the drops implement `BlockDrops`. The vanilla behaviour is `SupportAndConnections` of `mcrs_minecraft_block_support`, and the vanilla drops are `VanillaBlockDrops`. `BlockSupport` alone handles only the loss of support, so it refuses every placement. To replace the rules, disable `VanillaBlocksPlugin` and add your own `BlockTablesPlugin`. This example keeps the vanilla behaviour and drops nothing:
+
+```rust
+use bevy_app::PluginGroup;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_support::{
+    BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
+};
+use mcrs_minecraft_engine_block::{BakedDrops, BlockBake, BlockTablesPlugin};
+use mcrs_minecraft_engine_block_update::{BlockDrops, NoBlockLoot};
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
+
+struct NoDrops;
+
+impl BlockDrops for NoDrops {
+    type Loot = NoBlockLoot;
+}
+
+fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections {
+    let (support, _issues) = BlockSupport::bake(blocks, registries);
+    SupportAndConnections {
+        support,
+        connections: BlockConnections::bake(blocks, registries),
+        placing: BlockPlacing::bake(blocks),
+    }
+}
+
+fn bake_drops(_: &Blocks, _: &Registries, _: &ItemTable) -> BakedDrops<NoDrops> {
+    BakedDrops {
+        drops: NoDrops,
+        loot: NoBlockLoot,
+    }
+}
+
+app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlocksPlugin>())
+    .add_plugins(BlockTablesPlugin {
+        bake: BlockBake {
+            rules: bake_rules,
+            drops: bake_drops,
+        },
+    });
+```
+
+To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is the only way to select the block rules. If no plugin selects them, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
 
 ## Bound the neighbour-update chain
 
@@ -120,7 +167,7 @@ That function adds `BlockSimulationPlugin` with two values: the behaviour, a typ
 
 ## Falling blocks: a request and two review sets
 
-`VanillaFallingBlockPlugin` adds `FallingBlockPlugin` from `mcrs_minecraft_vanilla_falling_block` to every dimension world. A fall starts with the public message `FallRequest`, which names a block position and its state. The plugin turns each request into an entity with `PendingFall`, and a block that several requests name gives one falling block. Next it takes the block out of the world and makes the entity a falling block. When the falling block lands, it gets `Landed` before the plugin places the block.[^pr798]
+`VanillaFallingBlockPlugin` adds `FallingBlockPlugin` from `mcrs_minecraft_vanilla_falling_block` to every dimension world. It also adds `FallingBlockRulesPlugin` to the app, which bakes the falling block rules once for all dimension worlds. A fall starts with the public message `FallRequest`, which names a block position and its state. The plugin turns each request into an entity with `PendingFall`, and a block that several requests name gives one falling block. Next it takes the block out of the world and makes the entity a falling block. When the falling block lands, it gets `Landed` before the plugin places the block.[^pr798]
 
 Two public sets of the `FixedUpdate` schedule sit between these steps. A system in a set changes or cancels a start or a landing:
 
@@ -133,7 +180,28 @@ A test of the plugin cancels both:
 
 <Example file="crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Cancel a start and a landing" />
 
-The maximum age is a field of the plugin. `FallingBlockPlugin` takes `Settings` from `mcrs_minecraft_falling_block` in its field `settings`, and `Settings::new(max_age)` takes the age in ticks. A falling block older than that stops and can drop its block as an item. The default is 600 ticks, and `None` turns the limit off. The server's `VanillaFallingBlockPlugin` has no field and uses the default, so a host that needs another age adds `FallingBlockPlugin` itself in place of it and fills its field `concrete_pairs` as well.
+The maximum age is a setting of `FallingBlockRulesPlugin`. Its field `settings` takes `Settings` from `mcrs_minecraft_falling_block`, and `Settings::new(max_age)` takes the age in ticks. A falling block older than that stops and can drop its block as an item. The default is 600 ticks, and `None` turns the limit off. `FallingBlockPlugin` has no field.
+
+The server's `VanillaFallingBlockPlugin` has no field and uses the default. For another age, disable it and add the two plugins yourself:
+
+```rust
+use std::num::NonZeroU32;
+
+use bevy_app::PluginGroup;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_falling_block::Settings;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaFallingBlockPlugin};
+use mcrs_minecraft_vanilla_falling_block::{FallingBlockPlugin, FallingBlockRulesPlugin};
+
+app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaFallingBlockPlugin>())
+    .add_plugins(FallingBlockRulesPlugin {
+        settings: Settings::new(NonZeroU32::new(1200)),
+        concrete_pairs,
+    })
+    .add_dimension_plugin(FallingBlockPlugin);
+```
+
+`concrete_pairs` is a `Vec<PackConcretePairs>`, which names the concrete that each concrete powder turns into. The list of the server is private, so you pass your own. The entity motion comes from `VanillaEntityPhysicsPlugin`, which stays in the group.
 
 A falling block is a moving entity. It has the owned components of the motion plugin, such as `Body`, and the `EntityType` that gives its motion row, and one motion pass moves it together with the other entities that are not living, such as items.[^pr797] The falling block plugin adds this kind with the steps that any plugin follows for its own kind of moving entity, and section 6.9 of [docs/physics-architecture.md](https://github.com/PfauLabs/mcrs/blob/main/docs/physics-architecture.md) lists those steps.
 
@@ -143,7 +211,7 @@ The connections of fences, panes, bars, walls and gates have a [specification](h
 
 A plugin cannot refuse a break, and it can refuse a placement only by replacing the whole vanilla placement plugin. Public block break and block place events that a plugin can cancel are planned. After a cancel, the engine would send the client what it needs to undo its prediction, for example the block back. The plan sets a direction without a promise.[^283]
 
-A plugin cannot give one kind of block its own behaviour either. A dimension world runs one set of block rules, the one that `DimensionBlockRules` installs, so a second set replaces the vanilla rules instead of joining them. A rule can set blocks and schedule ticks, but it cannot start anything outside the blocks, such as a new entity. For that reason no code in the server sends `FallRequest`, and sand that a player places over air does not fall by itself. The plan is a way to combine the rules of several plugins and an effect that a rule can emit, which the falling block plugin would turn into its request.[^785]
+A plugin cannot give one kind of block its own behaviour either. A dimension world runs one set of block rules, the one that `BlockTablesPlugin` selects, so a second set replaces the vanilla rules instead of joining them. A rule can set blocks and schedule ticks, but it cannot start anything outside the blocks, such as a new entity. For that reason no code in the server sends `FallRequest`, and sand that a player places over air does not fall by itself. The plan is a way to combine the rules of several plugins and an effect that a rule can emit, which the falling block plugin would turn into its request.[^785]
 
 Next: [Add a command](/docs/en/plugins/commands/).
 

@@ -18,8 +18,11 @@ The maintainer decided these points:
 - The placement plugin runs the steps that read no block when it handles the request.
 - The kernel completes the cascade of each write before the next write.
 - The overlay of pending writes serves the break systems only.
-- The engine block simulation plugin owns the bake of the block rules.
-- The bake stays per dimension.
+- The engine block simulation plugin owns the bake of the block rules (superseded, see below).
+- The bake stays per dimension (superseded, see below).
+
+[RFD 6](0006-host-dimension-boundary.md), section "Baked tables", supersedes the last two points.
+The host now bakes the tables once, and the dimensions share them.
 
 ## Problem
 
@@ -210,6 +213,10 @@ drops and events that come from its outcome.
 
 ### The engine owns the bake
 
+**Superseded** by [RFD 6](0006-host-dimension-boundary.md), section "Baked tables".
+`BlockTablesPlugin` now owns the bake, and `BlockSimulationPlugin` bakes nothing. The text below
+records the earlier decision and its reasons.
+
 `BlockSimulationPlugin` holds two `fn` pointers and inserts them as the `BlockBake` resource: one
 bakes the rules and one bakes the drops. The
 plugin bakes the rules and the drops. It bakes the rules again when the blocks or the registries
@@ -220,6 +227,9 @@ The bake, the rebuild and the derived tables are one materialization, so they ge
 callback is a `fn` pointer, as the rules of `CLAUDE.md` ask.
 
 ### The bake stays per dimension
+
+**Superseded** by [RFD 6](0006-host-dimension-boundary.md), section "Baked tables". The text
+below records the earlier decision and its reasons.
 
 Each dimension sub-app bakes its own rules. The baked rules are derived state with one owner in each
 world, as `FallingBlockRules` already are. `DimInput` stays without a type parameter.
@@ -263,13 +273,15 @@ is inert. A rebuild inserts the rules only when they differ from the stored rule
 - The kernel applies all writes first and all cascades after them. The game completes each request
   with its cascades. Two writes with a common neighbour then give a different end state.
 - One bake in the main app that the dimensions share: through a generic `DimInput`, through type
-  erasure, or through a shared pointer. See "The bake stays per dimension".
+  erasure, or through a shared pointer. See "The bake stays per dimension". RFD 6, section "Baked
+  tables", supersedes this rejection.
 
 ## What would reopen this
 
 - A measurement of the bake on the vanilla data, for each dimension of a large server, that shows a
   delay that a player sees at a registry reload or at the start of a dimension. The measurement names
-  its command and its numbers.
+  its command and its numbers. RFD 6, section "Baked tables", supersedes
+  this condition.
 - A decision on U15 that commands record their writes in the overlay.
 - A behaviour that needs the placed state before the kernel applies the write.
 - A shared arrival sequence for break requests and placement requests, with a break hook in the

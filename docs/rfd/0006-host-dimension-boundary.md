@@ -16,7 +16,8 @@ so the text can still change.
 
 This RFD supersedes two earlier texts. Issue #154 asks for a shared snapshot behind an `Arc`.
 Issue #1110 asks, as its step 0, for a design note under `docs/`. This page is that design
-note, and it replaces the `Arc` snapshot with a copy by version, as #566 requires.
+note, and it replaces the `Arc` snapshot with a copy by version, as #566 requires. The baked
+tables do not use a copy by version (section "Baked tables").
 
 ## Terms
 
@@ -51,7 +52,9 @@ cycle.
 
 ## What is known
 
-Each statement below is a read of the code at `origin/main`, commit `c7bdbad0b`.
+Each statement below is a read of the code at `origin/main`, commit `c7bdbad0b`. Section "Baked
+tables" changed the code later: `Versioned<T>` is deleted, and the registries do not cross the
+boundary.
 
 - `DimInput` and `DimOutput` in `crates/mcrs_minecraft_engine/src/dim_tick.rs` hold one
   `pub(crate)` field for each datum. The private struct `Globals` in `coordinator/dim_cells.rs`
@@ -187,8 +190,9 @@ A datum that changes on every tick, such as `GameTime`, is copied on every tick.
 correct for a small `Copy` value. A large datum that changes often pays one clone for each
 cell and each change. Section "What would reopen this" names the measurement that decides it.
 
-The agent proposes that `Shared<T>` replaces `Versioned<T>`. Two types for one concept are a
-second model. Step 4 of the migration deletes `Versioned<T>`.
+The agent proposed that `Shared<T>` replaces `Versioned<T>`, because two types for one concept are
+a second model. Section "Baked tables" supersedes this proposal: `Versioned<T>` is deleted, and the
+registries cross no tick boundary.
 
 The agent proposes that a `SharedSet` can save and load its data. The world state writer of
 the host calls it, so a datum of a consumer is part of an autosave. A datum states whether it
@@ -373,7 +377,7 @@ The project allows three open migrations. Step 1 starts when a place is free.
 | 1 | Create `mcrs_minecraft_engine_shared`, or use it if step 8 of RFD 7 made it. Move `GameTime` into it. Add `Dimensions` and move each reader to it. | #154 |
 | 2 | Create `mcrs_engine_shared` below `mcrs_minecraft_engine_world`. Split `DimWorlds<X>` from `DimCells`. Make `DimInput` and `DimOutput` generic. Move the clocks, the tick pace, the weather, the game rules and the three lists to `Shared<T>` and `Edit<T>`. Update section "Crossing a boundary" of `CLAUDE.md` and `docs/crates.md`. | #154, #1110 step 1 |
 | 3 | Create `mcrs_minecraft_vanilla_player`. Move the three lists, the login gate, the default game mode and the default operator level into it. The engine keeps a plugin point for the login gate. | #1110 step 2 |
-| 4 | Move the registry snapshot to `Shared<T>` by value. | #1112 step 7 |
+| 4 | Superseded by section "Baked tables": the registries do not cross the boundary. | #1112 step 7 |
 | 5 | Turn each report of a cell into a message with data. | none |
 | 6 | Write the four specifications of section "Prerequisites". | none |
 | 7 | Add `EntityParcel` and `RemovalCause`. Move the dimension change and the cell crossing of a player to the parcel and the session part. | none |
@@ -397,7 +401,7 @@ Each row below names an old type and the step that deletes it.
 | `edit_clock`, `edit_whitelist`, `edit_bans`, `edit_ops`, `edit_server` | One host system for each datum | step 2 |
 | `Whitelist`, `BanList`, `OpList` in the engine | One list type in the vanilla player crate | step 3 |
 | `DefaultGameMode`, `DefaultOpLevel` in the engine | Configuration of the vanilla player plugin | step 3 |
-| `Versioned<T>` | `Shared<T>` | step 4 |
+| `Versioned<T>` | `Baked<T>` for the baked tables | section "Baked tables" |
 | The flag `player_save_failed` of `DimOutput` | A message with the session and the error | step 5 |
 | `PlayerTransfer`, `Departure`, `CarriedPlayer`, `Crossing` | `EntityParcel` and the session part | step 7 |
 | `CaptureCause` | `RemovalCause` | step 7 |
@@ -462,8 +466,7 @@ discussion.
 
 ## Open questions
 
-1. Does `Shared<T>` replace `Versioned<T>`, as this page proposes, or do the registries keep a
-   type of their own until #1112 ends?
+1. Resolved: section "Baked tables" deletes `Versioned<T>`, and the registries need no `Shared<T>`.
 2. Who answers `Gone` for an `EntityRef` of another dimension? A cell knows only its own
    entities. The answer needs an index of UUIDs in the host, or a request to each dimension.
 3. The player roster reaches a cell as a field of the input, and each cell returns its rows.
@@ -544,34 +547,40 @@ falling block rules from the same registries. The bake cost 2.5 MiB and most of 
 a dimension.
 
 The maintainer decided that the host bakes each of these tables one time, and that the dimensions
-share the one immutable copy.
+share the one immutable copy. The maintainer chose the bake in `Plugin::finish`.
 
-The maintainer also decided that the registries do not change while a dimension is open. One world
-then owns the bake, and no version is necessary to compare a table with the registries.
+The reason is that the server installs its registries only once, in `Plugin::finish`. A bake that
+a change starts has no other change to wait for. It only left a window in which a dimension had no
+tables.
 
 These details follow:
 
+- `BlockTablesPlugin`, `PhysicsTablesPlugin` and `FallingBlockRulesPlugin` bake in their own
+  `finish`. Thus each comes after the plugin that loads the registries.
+- A missing resource of the registries is an error, and it stops the app.
 - A baked table is a `Baked<T>`, an `Arc` without a version. It replaces `Versioned<T>`.
-- The host holds `CurrentRegistries`, `Blocks`, `Items` and `ItemTable` as resources. A dimension
-  receives a copy of them when it is built. `DimInput` has no field for the registries.
-- The host bakes in `PreUpdate` when the registries change. A dimension opens between two ticks, so
-  the tables of the host are complete before a dimension opens.
-- A dimension receives the tables through `DimensionBuilders::share`. A plugin of a dimension
-  bakes no table from the registries.
-- A bake that fails removes the table, so a new dimension does not receive an old table.
-- `BlockTablesPlugin`, `PhysicsTablesPlugin` and `FallingBlockRulesPlugin` bake. They go into the
-  world that owns the registries. A world without a host adds them to itself, or inserts a
-  `Baked<T>`.
-- `BlockTablesPlugin` also selects the block simulation of each dimension. `DimCellsPlugin` adds
-  the inert tables when no other plugin selected the block rules before.
+- A dimension receives the tables through `DimensionBuilders::share` when it is built. It also
+  receives a copy of the registry resources. `DimInput` has no field for the registries.
+- The random tick table is its own `Baked<RandomTickTable>`.
+- `BlockSimulationPlugin` and `FallingBlockPlugin` are the dimension halves. They bake nothing.
+- `BlockTablesPlugin` is the only way to select the block rules. It inserts the closed
+  `DimensionBlockRules` after a successful bake.
+- `DimCellsPlugin` takes the inert rules in `cleanup` when no plugin selected rules.
+- The host refuses to open a dimension without baked block tables (`DimSpawnError::NoBlockRules`).
+- The tables do not change after `finish`.
+
+A reload of the data pack while the server runs must close the dimensions, bake again explicitly
+and open them. A reload that keeps the dimensions open would reopen this decision.
 
 These options were rejected:
 
+- **A bake in `PreUpdate`.** A dimension can open before the bake. A chained run condition can
+  also lose the change.
+- **A bake at the first open of a dimension.** It needs a new API, and it keeps old tables after a
+  new load of the registries.
+- **A deferred open.** A wait queue treats the symptom and not the cause.
 - **A version beside each table.** The host and the dimension then both bake, and a version tells
   which table is current. A counter for each value gave equal numbers to tables of different
   registries, and a second load of the registries kept the old tables.
 - **A comparison of change ticks.** Two owners stay, and a dimension that opens before the bake of
   the host keeps an old table.
-
-A reload of the data pack while the server runs must close the dimensions and open them again. A
-reload that keeps the dimensions open would reopen this decision.
