@@ -9,6 +9,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_bridge::{Latency, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_channel::OnlinePlayers;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -87,7 +88,11 @@ pub(crate) fn join(
         let joiners = joined
             .iter()
             .filter_map(|joined| new_player(world, dimension, joined, reports));
-        lists.join(joiners, &latency_in(world), own, packets);
+        let name_order = world
+            .get_resource::<OnlinePlayers>()
+            .into_iter()
+            .flat_map(|online| online.iter().map(|(uuid, _)| uuid));
+        lists.join(joiners, name_order, &latency_in(world), own, packets);
     });
 }
 

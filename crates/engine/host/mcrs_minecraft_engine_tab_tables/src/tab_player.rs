@@ -1,5 +1,3 @@
-use std::cmp::Ordering;
-
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -123,14 +121,6 @@ impl TabPlayer {
                 hat: self.state.hat,
             },
         }
-    }
-
-    pub(crate) fn compare_names(&self, other: &Self) -> Ordering {
-        let [name, other_name] = [&self.username, &other.username].map(|name| {
-            let name = name.collapse_to_string().unwrap_or_default();
-            name.chars().flat_map(char::to_lowercase)
-        });
-        name.cmp(other_name).then(self.uuid.cmp(&other.uuid))
     }
 
     pub(crate) fn is_hidden(&self) -> bool {

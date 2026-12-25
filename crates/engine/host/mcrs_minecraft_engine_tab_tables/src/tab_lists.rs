@@ -82,7 +82,6 @@ struct Work {
     frames: Vec<FrameMove>,
     entered: Vec<TabPlayer>,
     greeted: Vec<Uuid>,
-    places_after: Vec<usize>,
 }
 
 impl Work {
@@ -150,6 +149,7 @@ impl TabLists {
     pub fn join(
         &mut self,
         joiners: impl Iterator<Item = NewTabPlayer>,
+        name_order: impl Iterator<Item = Uuid>,
         latency: &impl Fn(Entity) -> i32,
         own: &mut Vec<OutboundPlayerPacket>,
         packets: &mut Vec<OutboundPlayerPacket>,
@@ -163,7 +163,7 @@ impl TabLists {
             entered.extend(TabPlayer::new(joiner, &mut self.texts));
         }
         if !entered.is_empty() {
-            self.admit(&mut entered, latency, own, packets);
+            self.admit(&mut entered, name_order, latency, own, packets);
         }
         self.work.entered = entered;
     }
@@ -171,6 +171,7 @@ impl TabLists {
     fn admit(
         &mut self,
         entered: &mut Vec<TabPlayer>,
+        name_order: impl Iterator<Item = Uuid>,
         latency: &impl Fn(Entity) -> i32,
         own: &mut Vec<OutboundPlayerPacket>,
         packets: &mut Vec<OutboundPlayerPacket>,
@@ -183,7 +184,7 @@ impl TabLists {
         }
         let mut greeted = mem::take(&mut self.work.greeted);
         greeted.extend(entered.iter().map(|player| player.uuid));
-        self.enter(entered);
+        self.enter(entered, name_order);
         self.recompute();
         self.greet(&greeted, latency, own);
         greeted.clear();
@@ -195,8 +196,7 @@ impl TabLists {
         self.send_frames(packets);
     }
 
-    fn enter(&mut self, entered: &mut Vec<TabPlayer>) {
-        place_names(&mut self.players, entered, &mut self.work.places_after);
+    fn enter(&mut self, entered: &mut Vec<TabPlayer>, name_order: impl Iterator<Item = Uuid>) {
         entered.sort_by_key(|player| player.uuid);
         entered.dedup_by(|later, kept| {
             let repeated = later.uuid == kept.uuid;
@@ -213,6 +213,7 @@ impl TabLists {
             .extend(entered.iter().map(|player| player.uuid));
         self.players.append(entered);
         self.players.sort_by_key(|player| player.uuid);
+        place_names(&mut self.players, name_order);
         for at in 0..self.players.len() {
             if self
                 .players
@@ -755,21 +756,24 @@ impl TabLists {
     }
 }
 
-fn place_names(players: &mut [TabPlayer], joiners: &mut [TabPlayer], after: &mut Vec<usize>) {
-    joiners.sort_by(TabPlayer::compare_names);
-    after.clear();
-    after.resize(joiners.len().saturating_add(1), 0);
-    for player in players {
-        let joined_before = joiners.partition_point(|joiner| joiner.compare_names(player).is_lt());
-        if let Some(after) = after.get_mut(joined_before) {
-            *after = player.name_place.saturating_add(1).max(*after);
-        }
-        player.name_place = player.name_place.saturating_add(joined_before);
+fn place_names(players: &mut [TabPlayer], name_order: impl Iterator<Item = Uuid>) {
+    for player in players.iter_mut() {
+        player.name_place = usize::MAX;
     }
-    let mut first_free = 0;
-    for ((rank, joiner), after) in joiners.iter_mut().enumerate().zip(after) {
-        first_free = first_free.max(*after);
-        joiner.name_place = first_free.saturating_add(rank);
+    let mut next = 0_usize;
+    for uuid in name_order {
+        if let Ok(at) = players.binary_search_by_key(&uuid, |player| player.uuid)
+            && let Some(player) = players.get_mut(at)
+        {
+            player.name_place = next;
+            next = next.saturating_add(1);
+        }
+    }
+    for player in players {
+        if player.name_place == usize::MAX {
+            player.name_place = next;
+            next = next.saturating_add(1);
+        }
     }
 }
 

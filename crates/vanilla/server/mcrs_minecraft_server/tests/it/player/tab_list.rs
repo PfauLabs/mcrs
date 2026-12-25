@@ -646,6 +646,34 @@ fn a_limit_keeps_the_first_players_that_each_viewer_can_see() {
     assert_eq!(watched.tables(), [others.clone(), of_near, others]);
 }
 
+#[test]
+fn the_names_order_the_rows_across_the_joins_and_a_leave() {
+    let mut watched = Watched::start();
+    let world = watched.lobby.server.app.world_mut();
+    let first_names = (TabPlayers::Everyone, TabLimit(2));
+    world.spawn((TabList, DefaultTabList, children![first_names]));
+    watched.tables();
+    let dim = watched.lobby.server.dim;
+    let admit = |watched: &mut Watched, batch: [(u128, &str); 3]| {
+        let anchors = batch.map(|(uuid, name)| {
+            let server = &mut watched.lobby.server;
+            server.admit(dim, Uuid::from_u128(uuid), name)
+        });
+        let [table, ..] = watched.tables();
+        (anchors, table)
+    };
+
+    let (_, first) = admit(&mut watched, [(30, "bob"), (20, "Abe"), (50, "zed")]);
+    assert_eq!(first, Table::of(&["Abe", "bob"]));
+    let (anchors, second) = admit(&mut watched, [(10, "abe"), (40, "ABE"), (60, "Cid")]);
+    assert_eq!(second, Table::of(&["Abe", "abe"]));
+
+    let packets = watched.lobby.disconnect(anchors[0]);
+    for client in [&mut watched.far, &mut watched.near, &mut watched.joined] {
+        assert_eq!(client.read(&packets), Table::of(&["ABE", "Abe"]));
+    }
+}
+
 fn list_packets(client: &Client, packets: &[OutboundPlayerPacket]) -> Vec<Bytes> {
     sent_to(client.session, packets.to_vec())
         .into_iter()
