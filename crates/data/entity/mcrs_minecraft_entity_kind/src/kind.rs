@@ -58,3 +58,5 @@ kind!(Interaction);
 kind!(ItemFrame);
 kind!(GlowItemFrame);
 kind!(ArmorStand: living);
+kind!(Arrow);
+kind!(Snowball);

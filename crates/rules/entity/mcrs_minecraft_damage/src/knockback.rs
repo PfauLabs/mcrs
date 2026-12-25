@@ -89,6 +89,13 @@ pub enum Footing {
     Air,
 }
 
+impl Footing {
+    #[must_use]
+    pub const fn of(on_ground: bool) -> Self {
+        if on_ground { Self::Ground } else { Self::Air }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

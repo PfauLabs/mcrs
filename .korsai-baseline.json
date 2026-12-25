@@ -218,11 +218,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_client_world::block_target::facing_against",
-      "fingerprint": "894b13ae7aaea1c6"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_edit_box::edit_box::EditBox::replace_selection",
       "fingerprint": "2a668f9b7b22fe21"
     },
@@ -1175,11 +1170,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_creative_report::group::Group::in_list",
       "fingerprint": "dc37435f76ed8c75"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_damage::knockback::knockback",
-      "fingerprint": "11668db4ec609144"
     },
     {
       "rule": "pub-without-workspace-user",

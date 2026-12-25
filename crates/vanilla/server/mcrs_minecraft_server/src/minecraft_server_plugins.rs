@@ -9,8 +9,10 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
+use mcrs_minecraft_engine_projectile::ProjectilePlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
+use mcrs_minecraft_vanilla_arrow::ArrowPlugin;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_chat::{
@@ -113,6 +115,8 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaBlockPlacePlugin)
             .add(VanillaSwingPlugin)
             .add(VanillaPlayerAttackPlugin)
+            .add(ProjectilePlugin)
+            .add(VanillaArrowPlugin)
             .add(GenerationPlugin)
             .add(self.world_gen)
             .add(StructuresPlugin)
@@ -187,6 +191,14 @@ pub struct VanillaPlayerAttackPlugin;
 impl Plugin for VanillaPlayerAttackPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(PlayerAttackPlugin);
+    }
+}
+
+pub struct VanillaArrowPlugin;
+
+impl Plugin for VanillaArrowPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_dimension_plugin(ArrowPlugin);
     }
 }
 

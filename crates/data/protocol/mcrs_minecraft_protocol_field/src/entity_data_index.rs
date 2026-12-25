@@ -44,6 +44,7 @@ pub const TEXT_DISPLAY_FLAGS: u8 = 27;
 pub const INTERACTION_WIDTH: u8 = 8;
 pub const INTERACTION_HEIGHT: u8 = 9;
 pub const INTERACTION_RESPONSE: u8 = 10;
+pub const ARROW_IN_GROUND: u8 = 10;
 pub const ITEM_FRAME_FRONT: u8 = 8;
 pub const ITEM_FRAME_ITEM: u8 = 9;
 pub const ITEM_FRAME_ROTATION: u8 = 10;

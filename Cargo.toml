@@ -133,6 +133,7 @@ mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
 mcrs_minecraft_session = { path = "crates/network/mcrs_minecraft_session" }
 mcrs_minecraft_network = { path = "crates/network/mcrs_minecraft_network", default-features = false }
 mcrs_minecraft_network_server = { path = "crates/network/mcrs_minecraft_network_server" }
+mcrs_minecraft_engine_projectile = { path = "crates/engine/entity/mcrs_minecraft_engine_projectile" }
 mcrs_minecraft_engine_world = { path = "crates/engine/world/mcrs_minecraft_engine_world" }
 mcrs_minecraft_engine_tick = { path = "crates/engine/world/mcrs_minecraft_engine_tick" }
 mcrs_minecraft_engine_dimension = { path = "crates/engine/world/mcrs_minecraft_engine_dimension" }
@@ -242,6 +243,7 @@ mcrs_minecraft_command_effects = { path = "crates/engine/command/mcrs_minecraft_
 mcrs_minecraft_command_engine = { path = "crates/engine/command/mcrs_minecraft_command_engine" }
 mcrs_minecraft_command_registry = { path = "crates/rules/command/mcrs_minecraft_command_registry" }
 mcrs_minecraft_command_tree = { path = "crates/data/protocol/mcrs_minecraft_command_tree" }
+mcrs_minecraft_vanilla_arrow = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_arrow" }
 mcrs_minecraft_vanilla_chat = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_chat" }
 mcrs_minecraft_chat_client = { path = "crates/rules/ui/mcrs_minecraft_chat_client" }
 mcrs_minecraft_chat_message = { path = "crates/rules/ui/mcrs_minecraft_chat_message" }
@@ -526,6 +528,7 @@ mcrs_minecraft_probe_trace = { path = "tools/mcrs_minecraft_probe_trace" }
 mcrs_minecraft_reports = { path = "tools/mcrs_minecraft_reports" }
 mcrs_minecraft_keys_generator = { path = "tools/mcrs_minecraft_keys_generator" }
 mcrs_minecraft_translation_generator = { path = "tools/mcrs_minecraft_translation_generator" }
+mcrs_minecraft_projectile = { path = "crates/rules/physics/mcrs_minecraft_projectile" }
 wtransport = "0.7.2"
 
 [workspace.lints.rust]

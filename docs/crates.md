@@ -402,6 +402,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
 - `mcrs_minecraft_path`: The node and the path that a mob follows
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
+- `mcrs_minecraft_projectile`: The flight of a projectile: the order of its move, its gravity and its drag, its rotation, and the test of a body on its path
 - `mcrs_minecraft_random_tick`: Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation
 - `mcrs_minecraft_server_ticking`: The tick rate state of a server as the server and a client hold it: the rate, the frozen flag, the steps that remain, the decision that the world runs, and the set of the world ticks
 - `mcrs_minecraft_swing`: Pure arm-swing cooldown window and status-effect duration scaling
@@ -478,6 +479,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_player_flow`: How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries
 - `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state
 - `mcrs_minecraft_engine_player_swing`: The swing of a player: the request, the cooldown and the plugin that applies it
+- `mcrs_minecraft_engine_projectile`: The projectiles of a dimension world: the launch, one parallel flight pass over blocks and bodies, the hit that a plugin can deny or claim, and the lifetime
 - `mcrs_minecraft_engine_registries`: The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
 - `mcrs_minecraft_engine_server`: The server assembly of the engine without vanilla behaviour: the core, the dimension worlds, the network plugin and the server loop
@@ -515,6 +517,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### vanilla
 
 - `mcrs_minecraft_vanilla_access`: The access lists of a dedicated server: the ban list and whitelist gate at login, their enforcement and files, and the commands ban, pardon, banlist, whitelist, op and deop
+- `mcrs_minecraft_vanilla_arrow`: The vanilla arrow: the damage and the knockback of its hit, the bounce off a target that rejects the hit, and the arrow that sticks in a block
 - `mcrs_minecraft_vanilla_attributes`: Vanilla sources of attribute modifiers on the players of a dimension world: the sprint state and creative mode
 - `mcrs_minecraft_vanilla_block_drops`: Vanilla block drops: the loot table of a broken block rolls into item stacks
 - `mcrs_minecraft_vanilla_block_place`: Vanilla block placing in the dimension worlds: a block item used on a block face places its block

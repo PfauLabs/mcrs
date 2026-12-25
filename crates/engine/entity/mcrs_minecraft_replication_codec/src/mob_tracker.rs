@@ -251,7 +251,8 @@ impl MobTracker {
         let rotated = (yaw, pitch) != (self.sent.yaw, self.sent.pitch);
         let only_on_change = self.update_interval == UpdateInterval::Never;
         let at_rest = (only_on_change
-            || matches!(self.client_motion, ClientMotion::Simulated(_))
+            || (self.sends_whole_moves()
+                || matches!(self.client_motion, ClientMotion::Simulated(_)))
                 && state.on_ground == self.sent.on_ground)
             && state.position == self.sent.position
             && !rotated;
@@ -306,6 +307,7 @@ impl MobTracker {
         } else {
             Resync::NotDue
         };
+        let whole = self.sends_whole_moves();
         let position_due = if self.update_interval == UpdateInterval::Never {
             state.position != self.sent.position
         } else {
@@ -313,8 +315,8 @@ impl MobTracker {
                 || count.is_multiple_of(POSITION_REFRESH)
         };
         let due = Due {
-            position: position_due,
-            rotation: (yaw, pitch) != (self.sent.yaw, self.sent.pitch),
+            position: whole || position_due,
+            rotation: whole || (yaw, pitch) != (self.sent.yaw, self.sent.pitch),
         };
         match MoveChoice::choose(resync, due, || self.delta(state.position)) {
             MoveChoice::Sync => self.sync(id, resync, bytes)?,
@@ -341,6 +343,13 @@ impl MobTracker {
             self.sent.pitch = pitch;
         }
         Ok(())
+    }
+
+    const fn sends_whole_moves(&self) -> bool {
+        matches!(
+            self.entity_type,
+            EntityType::Arrow | EntityType::SpectralArrow | EntityType::Trident
+        )
     }
 
     fn open_ticks(&self) -> u32 {
@@ -464,7 +473,9 @@ mod tests {
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
     use mcrs_minecraft_entity_kind::LivingKind;
-    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
+        ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,
+    };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
     use mcrs_minecraft_replication::record;
     use mcrs_minecraft_wire::Decode;
@@ -852,6 +863,45 @@ mod tests {
                 .map(|(tick, _)| tick)
                 .collect();
             assert_eq!(ticks, expected, "{case}");
+        }
+    }
+
+    #[test]
+    fn trk_upd_014_016_an_arrow_sends_its_rotation_with_each_move_and_nothing_at_rest() {
+        let at = |x: f64| MobState {
+            position: DVec3::new(x, -40.0, 4.5),
+            ..MobState::default()
+        };
+        let mut states: Vec<MobState> = (0..=20).map(|tick| at(f64::from(tick) * 0.1)).collect();
+        states.extend([at(2.0); 200]);
+        for (kind, turns) in [(EntityType::Arrow, true), (EntityType::Snowball, false)] {
+            let mut tracker = simulated(kind, at(-1.0));
+            let updates = updates(&mut tracker, &states);
+            let delta = |from, to| {
+                let encoded = position_delta::encode(at(from).position, at(to).position);
+                VecDelta::Linear(encoded.unwrap())
+            };
+            let expected = |delta| {
+                if turns {
+                    record(&ClientboundMoveEntityPosRot {
+                        entity_id: ID,
+                        delta,
+                        y_rot: ByteAngle::from_degrees(0.0),
+                        x_rot: ByteAngle::from_degrees(0.0),
+                        on_ground: false,
+                    })
+                    .unwrap()
+                } else {
+                    moved(delta, false)
+                }
+            };
+            assert_eq!(updates[0], (0, expected(delta(-1.0, 0.0))), "{kind:?}");
+            let last = if turns { 20 } else { 180 };
+            assert_eq!(
+                updates.last().map(|(tick, _)| *tick),
+                Some(last),
+                "{kind:?}"
+            );
         }
     }
 

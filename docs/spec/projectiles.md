@@ -63,6 +63,7 @@ Each rule has an ID with the prefix `PRJ`. The second part names the section.
 | `PRJ-BLK` | the hit of an arrow on a block, shake, despawn |
 | `PRJ-PCK` | pickup of an arrow |
 | `PRJ-NET` | the packets that a client sees |
+| `PRJ-LIB` | the launch and the hit for a user of the library |
 | `PRJ-SAV` | the saved form |
 
 ### 0.4 Scope
@@ -70,6 +71,9 @@ Each rule has an ID with the prefix `PRJ`. The second part names the section.
 This document states the arrow and the snowball that a player launches, and the arrow and the
 snowball as they exist in the world. These are out of scope:
 tridents, eggs and fireballs, and every other projectile type.
+
+Section 9 states what a user of the library sees of a projectile. Its rules have the label `design`,
+because the game has no such interface.
 
 ### 0.5 Artefacts cited
 
@@ -81,6 +85,11 @@ tridents, eggs and fireballs, and every other projectile type.
 - The data pack: the damage types `arrow` and `thrown`. Both have `exhaustion` 0.1 and `scaling`
   `when_caused_by_living_non_player`. Both are in the damage tag `is_projectile`. Neither is in
   `no_knockback`, `no_impact` or `bypasses_armor`.
+
+- `tools/vanilla-server/experiments/projectiles/`: the recordings of a server 26.4 for each rule of sections 2 to 6
+  and 8 with the label `source_suggested_black_box_confirmed`. `recordings/flight.txt` and `recordings/players.txt`
+  have the state of a projectile after each tick, and `recordings/packets.txt` has the packets of a viewer. The
+  confirmation covers only what a rule names as recorded.
 
 ## 1. Launch
 
@@ -168,7 +177,7 @@ multiplies a velocity component.
 | Water drag (f32, all axes) | 0.6 | 0.8 |
 | Box (width, height) | 0.5, 0.5 | 0.25, 0.25 |
 
-**PRJ-FLT-001** (`source_suggested`, client agreement, confidence: medium). An arrow does these
+**PRJ-FLT-001** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). An arrow does these
 steps in this order in each tick.
 
 1. If the arrow is inside the collision shape of its block, go to section 6 (PRJ-BLK-001).
@@ -187,7 +196,11 @@ that velocity. In water, a hit in this tick reads the velocity of step 3. The ar
 when the water state that the previous tick left says so. A hit that moves an arrow into the
 in-ground state sets its velocity to zero in step 7, and step 9 does not subtract gravity.
 
-**PRJ-FLT-002** (`source_suggested`, client agreement, confidence: medium). A snowball does these
+Recorded: the steps 2 to 4 and 6 to 9 in air and in water, for four ticks each. The kernel of mcrs gives the
+same position and velocity within 1.0E-12. Step 1 comes before the rotation and before the entity hits: an arrow
+that starts inside a stone block keeps its rotation, and it stops.
+
+**PRJ-FLT-002** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). A snowball does these
 steps in this order in each tick.
 
 1. Subtract the gravity from the `y` component of the velocity.
@@ -200,7 +213,7 @@ steps in this order in each tick.
 7. If there is a hit, apply it (section 5).
 
 The order of the gravity and the drag differs from that of the arrow. The snowball moves with the
-velocity after the gravity and the drag of its own tick.
+velocity after the gravity and the drag of its own tick. Recorded: the steps 1 to 5 in air and in water.
 
 **PRJ-FLT-003** (`source_suggested`, semantic, confidence: medium). Water does not stop a
 projectile. The segment test uses the collision shapes of blocks only. A fluid has no effect on
@@ -211,15 +224,16 @@ current does not push it.
 **PRJ-FLT-004** (`source_suggested`, semantic, confidence: medium). Rain or water clears the fire
 of an arrow in each tick.
 
-**PRJ-FLT-005** (`source_suggested`, semantic, confidence: medium). The gravity is 0 for a
+**PRJ-FLT-005** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The gravity is 0 for a
 projectile with the entity flag "no gravity".
 
-**PRJ-FLT-006** (`source_suggested`, client agreement, confidence: medium). The
+**PRJ-FLT-006** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). The
 rotation of a projectile follows its velocity. Let `v` be the velocity that the step of
 PRJ-FLT-001 (arrow, step 4) or PRJ-FLT-002 (snowball, step 5) uses. The target yaw is
 `atan2(vx, vz)` in degrees. The target pitch is `atan2(vy, sqrt(vx² + vz²))` in degrees. The new
 angle is `old + 0.2 × (target - old)`, where the target first moves by a multiple of 360 degrees
-to lie within 180 degrees of `old`. At the launch the rotation equals the target without the
+to lie within 180 degrees of `old`. A velocity of zero has the target yaw 0 and the target pitch 0, so an
+arrow that falls from rest first turns towards them. At the launch the rotation equals the target without the
 factor 0.2 (PRJ-LCH-003, step 5).
 
 ## 3. The hit test
@@ -251,6 +265,9 @@ an entity that it misses by less than the margin.
   a collider, and the hit point is the entry point of the larger box. The third way: the segment
   starts inside the exact box. The hit point is `P`.
 
+Recorded: an arrow that passes 0.25 beside a pig hits it at an age of more than 8 ticks, and misses it at an age
+of 1 tick.
+
 **PRJ-TST-003** (`source_suggested`, semantic, confidence: medium). A projectile can hit an
 entity when all these conditions are true:
 
@@ -263,7 +280,11 @@ entity when all these conditions are true:
    forbid it.
 4. For a piercing arrow: the entity is not in the pierce list (piercing is out of scope).
 
-**PRJ-TST-004** (`source_suggested`, semantic, confidence: medium). The left-owner flag of a
+Recorded: with `pvp` off, an arrow of a player flies through another player, and a snowball of that player hits
+it. Both fly through a spectator. An arrow hits an armor stand, a boat, a minecart, an end crystal, a primed TNT
+and a shulker. It flies through an interaction, an item display, an item, an experience orb and a marker.
+
+**PRJ-TST-004** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The left-owner flag of a
 projectile starts false. While it is false, a projectile cannot hit an entity of the owner group
 (PRJ-TST-003). The server updates the flag when it is false, at most one time in a tick. The flag becomes true when the box of the projectile meets no entity of the owner group. The
 box is made larger by the velocity and by 1 block on each side. An entity of the group counts
@@ -290,6 +311,8 @@ from the speed `s` of the arrow, as f32, at the hit (PRJ-FLT-001), and the base 
 
 For a fresh arrow of base damage 2.0, the amount is 6 at the speed 3.0 and 10 at most for a
 critical arrow. Modifiers of the base damage that come from the bow are out of scope.
+
+Recorded for an arrow that is not critical: 1 at the speed 0.4, 3 at 1.01, 5 at 2.3 and 6 at 3.0.
 
 **PRJ-ENT-003** (`source_suggested`, semantic, confidence: medium). The server does these steps
 in this order for the first entity that the arrow hits:
@@ -318,10 +341,12 @@ The arrow count is a value of the living entity that the client shows as arrows 
 the start of the wait. The wait starts again when the count is more than 0 and no wait is in
 progress.
 
-**PRJ-ENT-005** (`source_suggested`, semantic, confidence: medium). After a rejected hit, the
+**PRJ-ENT-005** (`source_suggested_black_box_confirmed`, semantic, confidence: high). After a rejected hit, the
 fire ticks of the target return to the value of PRJ-ENT-003, step 2. The arrow does not damage
 the target. Its velocity is multiplied by `-0.1` on each axis. Its yaw increases by a random
-value between 170 and 190 degrees. The owner does not change. The arrow stays in flight. Then the squared speed can be less than `1.0E-7`. If the pickup status
+value between 170 and 190 degrees. The owner does not change. The arrow stays in flight at the hit point. The steps 8 and 9
+of PRJ-FLT-001 still follow in the tick of the hit, with the water state that the steps before the hit used, so the next tick moves the arrow by
+`-0.1 × v × drag - gravity`. Then the squared speed can be less than `1.0E-7`. If the pickup status
 is `allowed`, the server creates an item entity with the arrow item at the arrow position
 (`item-entity.md`). The arrow is removed. If the status is another one, the server removes
 the arrow only. An arrow bounces in this way from a creative player, from a mob in its damage
@@ -330,7 +355,9 @@ shield that blocks) are out of scope.
 
 **PRJ-ENT-006** (`source_suggested`, semantic, confidence: medium). An accepted hit of a
 non-piercing arrow removes the arrow in the same tick, and no other entity takes that arrow. A
-rejected hit does not remove it (question 3 of section 11).
+rejected hit does not remove it. The arrow then takes the next entity of its path in the same tick, with the
+velocity after the bounce, and it can bounce again. Recorded: an arrow of the speed 10 that meets two pigs which
+take no damage stays at the first one and has the speed 0.1 before the drag. Section 13 states the deviation of mcrs.
 
 **PRJ-ENT-007** (`source_suggested`, semantic, confidence: medium). A full hit of an arrow on a
 living entity gives knockback. `entity-damage.md`, DMG-HIT-005 step 2, calls for this knockback
@@ -339,7 +366,7 @@ gives no knockback. A hit that is rejected gives none. Let `v` be the velocity o
 at the hit. Let `r` be the value of the attribute `knockback_resistance` of the target. The
 knockback does these steps:
 
-1. `power = 0.4 × (1 - r)`. If `power ≤ 0`, stop.
+1. `power = 0.4F × (1 - r)`, with `0.4F` widened to f64. If `power ≤ 0`, stop.
 2. Let `(dx, dz) = (−v.x, −v.z)`. While `dx² + dz² < 1.0E-5F`, set both to random values of the
    form `(u1 − u2) × 0.01`. `u1` and `u2` are uniform in the range from 0 to less than
    1.
@@ -386,7 +413,7 @@ projectile hit. Such reactions are out of scope.
 
 ## 6. The arrow hits a block, stays and despawns
 
-**PRJ-BLK-001** (`source_suggested`, semantic, confidence: high). An arrow that the segment of
+**PRJ-BLK-001** (`source_suggested_black_box_confirmed`, semantic, confidence: high). An arrow that the segment of
 PRJ-TST-001 stops at a block, and that no entity hit precedes, does these steps:
 
 1. Move the arrow to the hit point.
@@ -401,10 +428,11 @@ PRJ-TST-001 stops at a block, and that no entity hit precedes, does these steps:
 9. Remember the block state at the hit position.
 
 An arrow that is inside the collision shape of its own block at the start of a tick also gets the
-steps 3 and 5. This occurs when a block appears around the arrow. A block can also react to an
-arrow hit. Such reactions are out of scope.
+steps 3 and 5. This occurs when a block appears around the arrow. A position on a face of the shape is inside when it
+belongs to that block: an arrow at `x = 4.0` is inside the full block at 4, also when it moves away. A block can also react to an
+arrow hit. Such reactions are out of scope. The steps 1 to 3, 5, 6 and 9 are recorded.
 
-**PRJ-BLK-002** (`source_suggested`, semantic, confidence: high). An arrow in the in-ground state
+**PRJ-BLK-002** (`source_suggested_black_box_confirmed`, semantic, confidence: high). An arrow in the in-ground state
 does not move, does not use gravity and does not use drag. It leaves the in-ground state when
 both these conditions are true in a tick:
 
@@ -412,10 +440,14 @@ both these conditions are true in a tick:
 - no collider meets the box around the arrow position, made larger by 0.06 on each side.
 
 The arrow then does three things. It multiplies each velocity component by a separate random f32 in the range from 0 to less than 0.2. It clears the in-ground state. It resets the despawn counter. The velocity
-is zero, so the arrow falls from rest. An arrow also leaves the in-ground state and resets the
+is zero, so the arrow falls from rest. It does not fly in the tick in which it leaves the state: its first flight is
+in the next tick. An arrow also leaves the in-ground state and resets the
 despawn counter when another source moves it, for example a piston.
 
-**PRJ-BLK-003** (`source_suggested`, semantic, confidence: high). The shake counter is 0 for an
+When a user of the library starts the flight of such an arrow again, the arrow also leaves the in-ground state.
+The server then keeps the lifetime and the velocity of that user, and it does not touch the next hit of the arrow.
+
+**PRJ-BLK-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The shake counter is 0 for an
 arrow that flies. The hit of PRJ-BLK-001 sets it to 7. It decreases by 1 at the start of each tick
 until it is 0. The shake is an animation of the client that starts when the entity data
 `in_ground` of the arrow becomes true (PRJ-NET-005). The shake counter also limits the pickup
@@ -423,7 +455,8 @@ until it is 0. The shake is an animation of the client that starts when the enti
 
 The despawn counter increases by 1 in each tick in which the arrow is in the in-ground state. The
 server removes the arrow when the counter reaches 1200. The counter is 0 at each launch, and it is
-reset in the cases of PRJ-BLK-002. Thus an arrow in a block lives 1200 ticks, or 60 seconds.
+reset in the cases of PRJ-BLK-002. Thus an arrow in a block lives 1200 ticks, or 60 seconds. Recorded: the counter
+is 0 after the tick of the hit and 1199 after 1199 more ticks, and the arrow is gone after the next one.
 
 **PRJ-BLK-004** (`source_suggested`, semantic, confidence: medium). A save keeps the position,
 the in-ground state and the counters of an arrow (PRJ-SAV-001). A loaded arrow continues with
@@ -478,7 +511,7 @@ IEN-PCK-004:
 
 ## 8. Packets that a client sees
 
-**PRJ-NET-001** (`source_suggested`, wire, confidence: high). The spawn bundle of a projectile is
+**PRJ-NET-001** (`source_suggested_black_box_confirmed`, wire, confidence: high). The spawn bundle of a projectile is
 that of `entity-tracking.md`, TRK-SPN-001, with these values in `add_entity`:
 
 | Field | Value |
@@ -502,10 +535,11 @@ the index numbers that follow the data of the base entity (the indices 0 to 7):
 | arrow | 11 | VarInt | the colour of the effect. `-1` means no effect | -1 |
 | snowball | 8 | item stack | the displayed item, always `minecraft:snowball` count 1 | that stack |
 
-An entry whose value equals the default is not in the spawn bundle. A critical arrow therefore
+An entry whose value equals the default is not in the spawn bundle. A summoned snowball is an exception in the
+recording: its bundle has the entry 8. A critical arrow therefore
 has the entry 8 with value 1 in its bundle, and an ammo-free shot sets no entry.
 
-**PRJ-NET-003** (`source_suggested`, wire, confidence: high). The removal of a projectile sends
+**PRJ-NET-003** (`source_suggested_black_box_confirmed`, wire, confidence: high). The removal of a projectile sends
 `remove_entities` to its viewers (TRK-REM-001). A snowball sends `entity_event` with event 3
 before it (PRJ-SNW-003). An arrow that hits an entity or reaches 1200 ticks sends only
 `remove_entities`. A pickup sends `take_item_entity` first (PRJ-PCK-003).
@@ -514,7 +548,7 @@ before it (PRJ-SNW-003). An arrow that hits an entity or reaches 1200 ticks send
 the entry of the living entity data that shows the arrows that stick in the body. The server sends
 it in `set_entity_data` after each change.
 
-**PRJ-NET-005** (`source_suggested`, wire, confidence: medium). The tracker of a projectile has
+**PRJ-NET-005** (`source_suggested_black_box_confirmed`, wire, confidence: high). The tracker of a projectile has
 these values:
 
 | Type | Tracking range (chunks) | Update interval (ticks) | Sends the velocity |
@@ -537,7 +571,7 @@ The vanilla client moves a projectile by itself between two updates, with the gr
 of section 2. It uses the packets to correct the state. Thus a server must use the constants of
 section 2, or the client shows a visible jump at each update.
 
-**PRJ-NET-006** (`source_suggested`, wire, confidence: medium). A hit that an arrow gives to a
+**PRJ-NET-006** (`source_suggested_black_box_confirmed`, wire, confidence: high). A hit that an arrow gives to a
 player that the owner player shot sends `game_event` (play clientbound 40) to the owner. The
 packet has the event id 6 and the value 0. The vanilla client plays the high-pitch arrow hit sound for this event.
 The server sends no such packet when the target is the owner, or not a player, or when the arrow
@@ -559,9 +593,86 @@ with `sound` packets, at the position of the projectile:
 Here `r` is uniform in the range from 0 to less than 1. A snowball makes no hit sound (PRJ-SNW-004). The shot
 and throw sounds are in PRJ-LCH-007 and PRJ-LCH-008.
 
-**PRJ-NET-009** (`source_suggested`, wire, confidence: high). `entity_event` (play clientbound 35)
+**PRJ-NET-009** (`source_suggested_black_box_confirmed`, wire, confidence: high). `entity_event` (play clientbound 35)
 has the entity id as a 32-bit integer and the event as a byte. The event 3 on a snowball makes the
 client show 8 particles of the item of the snowball at its position, with no velocity.
+
+## 9. A projectile for a user of the library
+
+**PRJ-LIB-001** (`design`, semantic, confidence: high). A user of the library can launch a projectile
+with these values: the type, the start position, the velocity, the flight constants, the lifetime and,
+if the projectile has one, the owner. The constants of section 2 are the defaults. A type whose
+constants differ from the constants of the client shows a jump at each tracker update (PRJ-NET-005).
+The gravity 0 is an exception: the viewers get the flag "no gravity" (PRJ-FLT-005, the entity data
+entry 5 of `entity-tracking.md`) with the spawn, so the client does not lower the projectile. The type
+can be each type that is not living and that the server sends as an entity without a motion of its own, for
+example an item display. A client moves a display only from the packets, so it shows no gravity and no drag of its own.
+
+**PRJ-LIB-002** (`design`, semantic, confidence: high). A hit has a check, a claim and a report. Each of the three
+events has the projectile, the owner, the struck entity or the struck block with its face, the hit point and the
+velocity at the hit.
+
+1. A hit on an entity gives one check event. A user of the library can deny the hit there. One denial is enough,
+   and nothing lifts it. The projectile then flies on through that entity in the same tick: it takes the next
+   entity on its path of the tick, then the block, then the end of the path. A denied hit is no hit, so there is no
+   claim event and no hit event for it. A hit on a block gives no check event, because no projectile can fly
+   through a block. When an observer of the check removes the entity, the projectile flies on as after a denial.
+   When it removes the projectile, there is no claim event and no hit event.
+2. When nobody denied the hit, the server gives one claim event. A user of the library can claim the hit there. Only
+   the first claim succeeds, and the vanilla effect of the hit does not occur.
+3. The server gives one hit event with its state: open or claimed. The vanilla effect acts on an open hit. The
+   event also comes when an observer of the claim removes the projectile. The removal then follows the event.
+
+The projectile stops at the hit with the velocity zero. Only an arrow that a block stops moves back from the hit
+point (PRJ-BLK-001, step 2). It gives no more hits until a user of the library, or the vanilla effect, starts its
+flight again or removes it. The one who starts it again gives the velocity. The old velocity is gone at the hit, and
+a flight into the same block is a new hit in the next tick.
+
+**PRJ-LIB-003** (`design`, semantic, confidence: medium). A projectile hits each entity at most once in
+its life. A denied hit counts too, so a user of the library is asked one time for each entity. A projectile that flies again after a hit starts at the box of the struck entity, so the test of
+PRJ-TST-002 would give a new hit in each tick. The last struck entity alone is not enough: two entities
+whose boxes touch would take turns.
+
+**PRJ-LIB-004** (`design`, deviation, confidence: high). Each projectile has a lifetime in ticks, and the
+server removes it at the end. A lifetime of N ticks is N flights: the projectile moves in each of the N ticks, and
+the server removes it at the end of the last one, after the hit of that tick. That hit has its whole effect: the
+damage, the knockback and the sound for the owner. A lifetime of 0 gives no flight. The
+default is 1200 ticks from the launch. An arrow that sticks in a block starts the 1200 ticks of PRJ-BLK-003 again. A
+tick in which the projectile is stopped or waits (PRJ-LIB-006) counts too. A user of the library can remove a projectile, or all the
+projectiles of an owner, at each moment.
+
+**PRJ-LIB-005** (`design`, deviation, confidence: medium). A projectile moves at most 100 blocks in one
+tick. The server refuses a launch when the velocity or the position is not a finite number, and when a
+coordinate of the position is more than 30000000 from 0. It also refuses a launch when a drag is not a
+finite number, or when the gravity is not a number between -100 and 100. A velocity that is not a finite number does not
+start a stopped projectile. In flight, the projectile ignores it and keeps its last velocity. The viewers get no
+velocity above 100 blocks in a tick, and a drag above 1 does not make a projectile faster than that.
+
+**PRJ-LIB-006** (`design`, semantic, confidence: medium). A projectile that reaches a chunk that is not
+loaded stops at the border of that chunk and gives no hit. It continues when the chunk is loaded, with
+the same velocity.
+
+**PRJ-LIB-007** (`design`, deviation, confidence: high). The projectile keeps the UUID of its owner and the
+fact that the owner is a player from the launch on. The hit names both, also when the owner has left the
+dimension or is removed. The tests of PRJ-TST-003 and PRJ-TST-004 read these values and not the entity of
+the owner.
+
+**PRJ-LIB-008** (`design`, semantic, confidence: medium). The hits of one tick apply in the order of the
+UUIDs of the projectiles. When an earlier hit has removed the struck entity, the later hit gives no event, and
+its projectile flies on through that place in the same tick, as after a denial. When an earlier hit has removed the
+later projectile, its hit gives no event. When it has removed the owner, the later hit names the UUID of the owner
+and no entity.
+
+**PRJ-LIB-009** (`design`, wire, confidence: medium). A denied hit is not a change of the velocity. When a user of the library changes the velocity of a
+projectile, or starts its flight again, the next tick sends the position and the velocity at once. It does
+not wait for the next update of PRJ-NET-005. When both happen in one tick, the changed velocity wins over
+the velocity of the new start. A write of the velocity that the projectile already has is not a change.
+Thus a write of the zero velocity to a stopped projectile does not win. A change while the projectile is
+stopped has no effect, and the viewers do not see it. This includes the tick of the hit.
+
+**PRJ-LIB-010** (`design`, deviation, confidence: medium). A projectile hits only a mob that lives and a
+player. An entity without a motion of its own, such as a mob that a user of the library spawns as a still
+body, does not stop it.
 
 ## 10. The saved form
 
@@ -599,9 +710,7 @@ An unknown value of `pickup` is read as 0. The save also keeps the fields `Motio
    outside the search area. A player that hits the far end of a full move sees no difference in
    most cases. The question for the owner: must the area contain the whole segment? This document
    states the segment as the test (PRJ-TST-001).
-3. **A bounce followed by a second entity.** A rejected hit does not end the loop of an arrow in
-   its tick. The loop can hit the next entity with the new velocity. The question is whether that
-   second hit is intended.
+3. **A bounce followed by a second entity.** Resolved by a recording: PRJ-ENT-006 states it.
 4. **The world border.** An arrow that meets the world border face bounces back with the velocity
    factor `−0.1` and a random yaw turn. A snowball is removed. This document states neither of the
    two.
@@ -611,8 +720,8 @@ An unknown value of `pickup` is read as 0. The save also keeps the fields `Motio
 6. **A burning arrow and a fire-immune entity.** PRJ-ENT-003 sets the fire ticks of every
    entity, also of a fire-immune one. The result for the client (a flame on the entity) is not
    known.
-7. **The pickable non-living types.** PRJ-TST-003 uses "the player can aim at it". The list of
-   non-living types that an arrow hits is not known here.
+7. **The pickable non-living types.** PRJ-TST-003 names the types of the recording. The other types that are not
+   living are not known here.
 8. **The arrow item that Infinity gives.** The enchantment can make a tipped arrow not free. The
    rule is in the data of the enchantment, so PRJ-LCH-005 cannot decide it.
 9. **The ammo search order.** The order of PRJ-LCH-005 (the other hand, then the inventory) is
@@ -623,7 +732,43 @@ An unknown value of `pickup` is read as 0. The save also keeps the fields `Motio
 
 ## 13. Intentional deviations
 
-None. The owner has not decided to keep a defect of the reference for this domain.
+- **Rule**: PRJ-LIB-004.
+  - **Reference**: only an arrow in a block counts to 1200 ticks. A projectile in flight has no limit.
+  - **Reason**: a projectile that never lands, for example one without gravity, stays in the world for
+    ever.
+  - **Visible to the client**: yes. A projectile that flies for a minute disappears.
+  - **Bug reference**: none.
+  - **Test**: a differential test does not fly a projectile for 1200 ticks.
+- **Rule**: PRJ-LIB-005.
+  - **Reference**: not known.
+  - **Reason**: the cost of the hit test grows with the length of the segment.
+  - **Visible to the client**: only above a speed that no vanilla shot has.
+  - **Bug reference**: none.
+  - **Test**: a differential test uses a speed below 100.
+
+- **Rule**: PRJ-LIB-007.
+  - **Reference**: `source_suggested`: the test of PRJ-TST-003 reads the owner when it is present.
+  - **Reason**: a player that logs out must not make its projectiles hit players while PvP is off, and a
+    user of the library needs the author of a hit. The vanilla damage still follows PRJ-ENT-001: without the
+    entity of the owner, the arrow is the cause.
+  - **Visible to the client**: yes. An arrow of a player who has left passes the other players.
+  - **Bug reference**: none.
+  - **Test**: a differential test does not remove the owner during the flight.
+- **Rule**: PRJ-ENT-006.
+  - **Reference**: after a bounce, the arrow takes the next entity of its path in the same tick.
+  - **Reason**: the server applies the hits of a tick together, after the flight. The answer of the first target
+    comes too late for a second hit of the same flight.
+  - **Visible to the client**: only when two targets that reject the hit stand in the path of one tick. The arrow
+    then flies back with a tenth of its speed, and not on with a hundredth of it.
+  - **Bug reference**: none.
+  - **Test**: `tools/vanilla-server/experiments/projectiles/recordings/flight.txt`, case `two-rejects`.
+- **Rule**: PRJ-LIB-010.
+  - **Reference**: PRJ-TST-003 names types that are not living and that an arrow hits.
+  - **Reason**: the grid that the hit test reads holds only the bodies that the server moves and the
+    players.
+  - **Visible to the client**: yes. A projectile flies through a still body.
+  - **Bug reference**: none.
+  - **Test**: none.
 
 ## 14. Relation to other documents
 

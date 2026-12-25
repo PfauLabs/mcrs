@@ -1,0 +1,261 @@
+difficulty peaceful
+gamerule spawn_mobs false
+gamerule advance_time false
+gamerule advance_weather false
+gamerule natural_health_regeneration false
+JOIN
+gamemode survival Bot
+gamemode survival Obs
+tp Bot 0.5 -60 -20.5 0 0
+setblock 5 -61 10 minecraft:stone
+WAIT 2
+tick freeze
+WAIT 1
+say CASE arrow at a player, pvp on
+gamerule pvp true
+gamemode survival Obs
+effect give Obs minecraft:instant_health 1 10
+tp Obs 5.5 -60 10.5 0 0
+WAIT 0.6
+data get entity Obs Health
+summon arrow 2.5 -59 10.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Owner:[I;-1155928273,798308776,-1951547997,-315148217],LeftOwner:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+kill @e[type=arrow]
+say CASE arrow at a player, pvp off
+gamerule pvp false
+gamemode survival Obs
+effect give Obs minecraft:instant_health 1 10
+tp Obs 5.5 -60 10.5 0 0
+WAIT 0.6
+data get entity Obs Health
+summon arrow 2.5 -59 10.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Owner:[I;-1155928273,798308776,-1951547997,-315148217],LeftOwner:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+kill @e[type=arrow]
+say CASE snowball at a player, pvp off
+gamerule pvp false
+gamemode survival Obs
+effect give Obs minecraft:instant_health 1 10
+tp Obs 5.5 -60 10.5 0 0
+WAIT 0.6
+data get entity Obs Health
+summon snowball 2.5 -59 10.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Owner:[I;-1155928273,798308776,-1951547997,-315148217],LeftOwner:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+kill @e[type=snowball]
+say CASE snowball at a player, pvp on
+gamerule pvp true
+gamemode survival Obs
+effect give Obs minecraft:instant_health 1 10
+tp Obs 5.5 -60 10.5 0 0
+WAIT 0.6
+data get entity Obs Health
+summon snowball 2.5 -59 10.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Owner:[I;-1155928273,798308776,-1951547997,-315148217],LeftOwner:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+kill @e[type=snowball]
+say CASE arrow at a spectator
+gamerule pvp true
+gamemode spectator Obs
+effect give Obs minecraft:instant_health 1 10
+tp Obs 5.5 -60 10.5 0 0
+WAIT 0.6
+data get entity Obs Health
+summon arrow 2.5 -59 10.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Owner:[I;-1155928273,798308776,-1951547997,-315148217],LeftOwner:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+kill @e[type=arrow]
+say CASE snowball at a spectator
+gamerule pvp true
+gamemode spectator Obs
+effect give Obs minecraft:instant_health 1 10
+tp Obs 5.5 -60 10.5 0 0
+WAIT 0.6
+data get entity Obs Health
+summon snowball 2.5 -59 10.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Owner:[I;-1155928273,798308776,-1951547997,-315148217],LeftOwner:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity Obs Health
+kill @e[type=snowball]
+gamemode survival Obs
+tp Obs 0.5 -60 -24.5 0 0
+say CASE arrow order
+summon pig 7.5 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["q"]}
+summon pig 4.5 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"]}
+summon arrow 0.5 100.5 0.5 {Motion:[9.9d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=p,limit=1] Health
+data get entity @e[tag=q,limit=1] Health
+kill @e[type=pig]
+kill @e[type=arrow]
+say CASE owner of the arrow
+summon pig 0.5 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"],UUID:[I;1,2,3,4]}
+summon arrow 0.5 100.5 0.5 {Motion:[1.2d,0.0d,0.0d],NoGravity:1b,Owner:[I;1,2,3,4],Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+kill @e[type=pig]
+kill @e[type=arrow]
+say CASE owner of the snowball
+summon pig 0.5 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"],UUID:[I;1,2,3,4]}
+summon snowball 0.5 100.5 0.5 {Motion:[1.2d,0.0d,0.0d],NoGravity:1b,Owner:[I;1,2,3,4],Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+data get entity @e[tag=a,limit=1] LeftOwner
+kill @e[type=pig]
+kill @e[type=snowball]
+say CASE dying pig and the arrow
+summon pig 4.5 100 0.5 {NoAI:1b,NoGravity:1b,Health:0f,Tags:["p"]}
+tick step 2
+WAIT 0.4
+data get entity @e[tag=p,limit=1] DeathTime
+summon arrow 2.5 100.5 0.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+kill @e[type=pig]
+kill @e[type=arrow]
+say CASE dying pig and the snowball
+summon pig 4.5 100 0.5 {NoAI:1b,NoGravity:1b,Health:0f,Tags:["p"]}
+tick step 2
+WAIT 0.4
+data get entity @e[tag=p,limit=1] DeathTime
+summon snowball 2.5 100.5 0.5 {Motion:[3.0d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=a,limit=1] Pos
+data get entity @e[tag=a,limit=1] Motion
+kill @e[type=pig]
+kill @e[type=snowball]
+say CASE damage at 1.01, expected 3
+summon pig 3.0 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"]}
+summon arrow 2.4 100.5 0.5 {Motion:[1.01d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=p,limit=1] Health
+kill @e[type=pig]
+kill @e[type=arrow]
+say CASE damage at 2.3, expected 5
+summon pig 3.0 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"]}
+summon arrow 2.4 100.5 0.5 {Motion:[2.3d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=p,limit=1] Health
+kill @e[type=pig]
+kill @e[type=arrow]
+say CASE damage at 0.4, expected 1
+summon pig 3.0 100 0.5 {NoAI:1b,NoGravity:1b,Tags:["p"]}
+summon arrow 2.4 100.5 0.5 {Motion:[0.4d,0.0d,0.0d],NoGravity:1b,Tags:["a"]}
+tick step 1
+WAIT 0.35
+data get entity @e[tag=p,limit=1] Health
+kill @e[type=pig]
+kill @e[type=arrow]
+tick unfreeze
+WAIT 1
+setblock 6 -59 -10 minecraft:stone
+say CASE wire arrow
+summon arrow -8.5 -50 -10.5 {Motion:[0.4d,0.5d,0.0d]}
+WAIT 4
+kill @e[type=arrow]
+WAIT 1
+say CASE wire arrow without gravity
+summon arrow -8.5 -50 -10.5 {Motion:[0.1d,0.0d,0.0d],NoGravity:1b}
+WAIT 4
+kill @e[type=arrow]
+WAIT 1
+say CASE wire snowball
+summon snowball -8.5 -50 -10.5 {Motion:[0.4d,0.5d,0.0d]}
+WAIT 3
+kill @e[type=snowball]
+WAIT 1
+say CASE wire arrow in a block
+summon arrow 0.5 -58.5 -9.5 {Motion:[1.0d,0.0d,0.0d],NoGravity:1b}
+WAIT 5
+kill @e[type=arrow]
+WAIT 1
+say CASE end

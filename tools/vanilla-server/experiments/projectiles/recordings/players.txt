@@ -1,0 +1,73 @@
+
+arrow at a player, pvp on
+20.0f
+  1 tick(s) | gone | gone | 14.0f
+  1 tick(s) | gone | gone | 14.0f | gone
+
+arrow at a player, pvp off
+20.0f
+  1 tick(s) | [5.5d, -59.0d, 10.5d] | [2.9700000286102295d, 0.0d, 0.0d] | 20.0f
+  1 tick(s) | [8.47000002861023d, -59.0d, 10.5d] | [2.9403000566482547d, 0.0d, 0.0d] | 20.0f
+
+snowball at a player, pvp off
+20.0f
+  1 tick(s) | gone | gone | 20.0f
+  1 tick(s) | gone | gone | 20.0f | gone
+
+snowball at a player, pvp on
+20.0f
+  1 tick(s) | gone | gone | 20.0f
+  1 tick(s) | gone | gone | 20.0f | gone
+
+arrow at a spectator
+20.0f
+  1 tick(s) | [5.5d, -59.0d, 10.5d] | [2.9700000286102295d, 0.0d, 0.0d] | 20.0f
+  1 tick(s) | [8.47000002861023d, -59.0d, 10.5d] | [2.9403000566482547d, 0.0d, 0.0d] | 20.0f
+
+snowball at a spectator
+20.0f
+  1 tick(s) | [5.4700000286102295d, -59.0d, 10.5d] | [2.9700000286102295d, 0.0d, 0.0d] | 20.0f
+  1 tick(s) | [8.410300085258484d, -59.0d, 10.5d] | [2.9403000566482547d, 0.0d, 0.0d] | 20.0f
+
+arrow order
+  1 tick(s) | gone | 10.0f | gone
+
+owner of the arrow
+  1 tick(s) | [1.7d, 100.5d, 0.5d] | [1.1880000114440918d, 0.0d, 0.0d]
+  1 tick(s) | [2.888000011444092d, 100.5d, 0.5d] | [1.1761200226593018d, 0.0d, 0.0d]
+  1 tick(s) | [4.064120034103394d, 100.5d, 0.5d] | [1.1643588336490633d, 0.0d, 0.0d] | 1b
+  1 tick(s) | [5.228478867752457d, 100.5d, 0.5d] | [1.1527152564167638d, 0.0d, 0.0d] | 1b
+
+owner of the snowball
+  1 tick(s) | [1.6880000114440918d, 100.5d, 0.5d] | [1.1880000114440918d, 0.0d, 0.0d]
+  1 tick(s) | [2.8641200341033937d, 100.5d, 0.5d] | [1.1761200226593018d, 0.0d, 0.0d] | 1b
+  1 tick(s) | [4.028478867752457d, 100.5d, 0.5d] | [1.1643588336490633d, 0.0d, 0.0d] | 1b
+  1 tick(s) | [5.181194124169221d, 100.5d, 0.5d] | [1.1527152564167638d, 0.0d, 0.0d] | 1b | gone
+
+dying pig and the arrow
+  2 tick(s) | gone
+  1 tick(s) | [5.5d, 100.5d, 0.5d] | [2.9700000286102295d, 0.0d, 0.0d] | gone
+
+dying pig and the snowball
+  2 tick(s) | gone
+  1 tick(s) | [5.4700000286102295d, 100.5d, 0.5d] | [2.9700000286102295d, 0.0d, 0.0d] | gone
+
+damage at 1.01, expected 3
+  1 tick(s) | 7.0f | gone
+
+damage at 2.3, expected 5
+  1 tick(s) | 5.0f | gone
+
+damage at 0.4, expected 1
+  1 tick(s) | 9.0f | gone
+
+wire arrow
+
+wire arrow without gravity
+
+wire snowball
+gone
+
+wire arrow in a block
+
+end

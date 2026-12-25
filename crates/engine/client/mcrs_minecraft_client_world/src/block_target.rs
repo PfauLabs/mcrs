@@ -150,7 +150,7 @@ fn enter(eye: DVec3, direction: DVec3, min: DVec3, max: DVec3) -> Option<(f64, D
     if eye.cmpge(min).all() && eye.cmple(max).all() {
         return Some((
             0.0,
-            facing_against(direction, direction.abs().max_position()),
+            Direction::facing_against(direction, direction.abs().max_position()),
         ));
     }
     let mut t_enter = f64::NEG_INFINITY;
@@ -177,19 +177,8 @@ fn enter(eye: DVec3, direction: DVec3, min: DVec3, max: DVec3) -> Option<(f64, D
         }
         t_exit = t_exit.min(t_far);
     }
-    (t_enter >= 0.0 && t_enter <= t_exit).then(|| (t_enter, facing_against(direction, enter_axis)))
-}
-
-fn facing_against(direction: DVec3, axis: usize) -> Direction {
-    let positive = direction[axis] > 0.0;
-    match (axis, positive) {
-        (0, true) => Direction::West,
-        (0, false) => Direction::East,
-        (1, true) => Direction::Down,
-        (1, false) => Direction::Up,
-        (_, true) => Direction::North,
-        (_, false) => Direction::South,
-    }
+    (t_enter >= 0.0 && t_enter <= t_exit)
+        .then(|| (t_enter, Direction::facing_against(direction, enter_axis)))
 }
 
 #[cfg(test)]
