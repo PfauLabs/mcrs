@@ -179,8 +179,9 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
 - `Hide` takes a subject out of the world that the viewers see, and `Show` puts it back. The cell
   decides which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
   `HiddenBody<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
-  and the codec does not know it. A hidden player has no rank and does not count for the limit.
-  The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
+  and the codec writes no record of a player whose body the Muxer marked as gone. A
+  `Show` starts a new body, so its delta bases and its sent entries are those of its spawn bundle. A
+  hidden player has no rank and does not count for the limit. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
   its moves and its tile crossings, because a hidden player is also a viewer.
 - `Respawn` starts a new body with the same id. The subject stays in each shown set. Each holder gets the
   removal and then the spawn bundle in the same tick. A signal or a swing before the
@@ -219,7 +220,7 @@ pub trait ReplicationCodec: Send + 'static {
 }
 ```
 
-The record table lives for one tick. For each player, it holds these records:
+The record table lives for one tick. For each player that is not hidden, it holds these records:
 
 - one update for each band that is due;
 - the signals of the tick: swings, hurt, entity events;

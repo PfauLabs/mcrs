@@ -9,8 +9,8 @@ use crate::subject_attributes::SubjectAttributes;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_engine_tile_delta::{
-    CrowdTable, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta, ViewerBytes,
-    ViewerId,
+    Body, CrowdTable, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta,
+    ViewerBytes, ViewerId,
 };
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -79,6 +79,7 @@ struct Subject {
     entries: PlayerEntries,
     sent_entries: PlayerEntries,
     spawn_profile: SpawnProfile,
+    is_hidden: bool,
 }
 
 #[derive(Debug)]
@@ -106,10 +107,14 @@ impl Subject {
         if let Err(error) = self.attributes.write_unsent(id, bytes) {
             tracing::warn!("the attributes of a player did not encode: {error:#}");
         }
-        self.attributes.mark_sent();
         if let Err(error) = write_entries(id, self.entries, self.sent_entries, bytes) {
             tracing::warn!("the pose entries of a player did not encode: {error:#}");
         }
+        self.mark_sent();
+    }
+
+    fn mark_sent(&mut self) {
+        self.attributes.mark_sent();
         self.sent_entries = self.entries;
     }
 }
@@ -141,6 +146,7 @@ impl EntityCodec {
                 entries: spawn.entries,
                 sent_entries: spawn.entries,
                 spawn_profile: SpawnProfile::new(spawn.uuid, spawn.spawn_profile.as_ref()),
+                is_hidden: false,
             },
         );
     }
@@ -175,6 +181,16 @@ impl EntityCodec {
                 }
                 EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
                 EntityEvent::Despawn => self.despawn(subject),
+            }
+        }
+    }
+
+    fn hide_gone_bodies(&mut self, table: &CrowdTable) {
+        for &subject in table.changed_bodies() {
+            if table.body(subject) == Body::Gone
+                && let Some(state) = self.subjects.get_mut(&subject)
+            {
+                state.is_hidden = true;
             }
         }
     }
@@ -285,7 +301,7 @@ impl EntityCodec {
             moving, subjects, ..
         } = self;
         moving.retain(|&subject| {
-            let Some(state) = subjects.get_mut(&subject) else {
+            let Some(state) = subjects.get_mut(&subject).filter(|state| !state.is_hidden) else {
                 return false;
             };
             state.motion.write_due(subject, tick, table);
@@ -296,12 +312,16 @@ impl EntityCodec {
     fn write_signals(&mut self, table: &mut CrowdTable) {
         let mut signals = self.signals.iter_mut().peekable();
         while let Some(&(&SignalKey { subject, .. }, _)) = signals.peek() {
-            let is_player = self.subjects.contains_key(&subject);
+            let state = self.subjects.get(&subject);
+            if state.is_none_or(|state| state.is_hidden) {
+                while signals.next_if(|(key, _)| key.subject == subject).is_some() {}
+                continue;
+            }
             let start = self.ended_bodies.get(&subject).copied().unwrap_or(0);
             table.write(subject, Part::Signals, |bytes| {
                 while let Some((key, pending)) = signals.next_if(|(key, _)| key.subject == subject)
                 {
-                    if !is_player || key.order < start {
+                    if key.order < start {
                         continue;
                     }
                     if let Some(packet) = pending.packet(subject) {
@@ -319,6 +339,10 @@ impl EntityCodec {
             let Some(state) = self.subjects.get_mut(&subject) else {
                 continue;
             };
+            if state.is_hidden {
+                state.mark_sent();
+                continue;
+            }
             table.write(subject, Part::State, |bytes| {
                 state.write_change(wire_id(subject), bytes);
             });
@@ -387,11 +411,13 @@ impl ReplicationCodec for EntityCodec {
     fn start_body(&mut self, subject: EntityId) {
         if let Some(state) = self.subjects.get_mut(&subject) {
             state.motion.restart(self.tick);
+            state.is_hidden = false;
         }
     }
 
     fn write_news(&mut self, tick: u64, table: &mut CrowdTable) {
         self.tick = tick;
+        self.hide_gone_bodies(table);
         self.write_moves(tick, table);
         self.write_signals(table);
         self.write_state(table);
@@ -514,11 +540,13 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> ClientboundAddEntity 
 
 #[cfg(test)]
 mod tests {
+    use mcrs_engine_crowd::Band;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
-        ClientboundSetEntityData, ClientboundSwingAnimation, ClientboundTakeItemEntity,
+        ClientboundMoveEntityPos, ClientboundSetEntityData, ClientboundSwingAnimation,
+        ClientboundTakeItemEntity, VecDelta,
     };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
@@ -921,6 +949,89 @@ mod tests {
                 "{case}: no replay"
             );
         }
+    }
+
+    #[test]
+    fn a_hidden_player_makes_no_row_and_its_first_records_start_from_its_spawn() {
+        let mut codec = setup_player_codec();
+        let tile = TileKey::new(0, 0, 0);
+        let step = |x: f64| {
+            let pose = mcrs_minecraft_replication::Pose {
+                position: DVec3::new(x, 64.0, 0.5),
+                look: Look::default(),
+            };
+            EntityEvent::Move(PlayerData::Pose(pose).into())
+        };
+        let entries = |shared_flags| {
+            let entries = PlayerEntries {
+                shared_flags,
+                ..PlayerEntries::default()
+            };
+            EntityEvent::Data(PlayerData::Entries(entries).into())
+        };
+        let swing = || {
+            let recipients = Recipients::Observers;
+            swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event
+        };
+        let mut news = |tick, events: Vec<EntityEvent<ReplicationData>>, body| {
+            let events = events.into_iter().map(|event| SubjectEvent {
+                subject: PLAYER,
+                event,
+            });
+            let events = events.collect();
+            codec.apply(tick, &TileDelta { tile, events });
+            let mut table = CrowdTable::default();
+            match body {
+                Body::Same => {}
+                Body::Renewed => codec.start_body(PLAYER),
+                Body::Gone => table.change_body(PLAYER, Body::Gone),
+            }
+            codec.write_news(tick, &mut table);
+            finish_by_viewer(&mut codec, tick);
+            table
+        };
+        let updates = |table: &CrowdTable| {
+            Band::ALL
+                .map(Part::Update)
+                .into_iter()
+                .chain([Part::Signals, Part::State])
+                .filter(|&part| table.pick(PLAYER, part).is_some())
+                .count()
+        };
+        let gone = vec![step(1.0), swing(), EntityEvent::Hide];
+        assert_eq!(updates(&news(1, gone, Body::Gone)), 0);
+        for tick in 2..200 {
+            let hidden = news(
+                tick,
+                vec![step(tick as f64), swing(), entries(2)],
+                Body::Same,
+            );
+            assert!(hidden.is_empty(), "tick {tick}");
+        }
+        let back = vec![step(200.0), EntityEvent::Show];
+        assert_eq!(updates(&news(200, back, Body::Renewed)), 0);
+
+        let far_due = (201..)
+            .find(|&tick| Band::Far.is_due(PLAYER, tick))
+            .unwrap();
+        let shown = news(far_due, vec![step(200.5), entries(0)], Body::Same);
+        let id = wire_id(PLAYER);
+        let moved = record(&ClientboundMoveEntityPos {
+            entity_id: id,
+            delta: VecDelta::Linear([2048, 0, 0]),
+            on_ground: true,
+        })
+        .unwrap();
+        for band in Band::ALL {
+            assert_eq!(shown.part(PLAYER, Part::Update(band)), &moved[..]);
+        }
+        let mut stands = BytesMut::new();
+        let sneaked = PlayerEntries {
+            shared_flags: 2,
+            ..PlayerEntries::default()
+        };
+        write_entries(id, PlayerEntries::default(), sneaked, &mut stands).unwrap();
+        assert_eq!(shown.part(PLAYER, Part::State), &stands[..]);
     }
 
     #[test]
