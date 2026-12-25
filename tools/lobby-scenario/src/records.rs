@@ -43,6 +43,8 @@ pub struct EdgeLoad {
     pub shared_total: u64,
     pub awaited_columns: u64,
     pub queued_columns: u64,
+    #[serde(default)]
+    pub muxer_lag_ticks: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]

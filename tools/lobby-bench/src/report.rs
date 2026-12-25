@@ -63,6 +63,8 @@ pub(crate) struct Report {
     pub(crate) load: Load,
     pub(crate) phases: Vec<PhaseWindow>,
     pub(crate) invalid: Vec<String>,
+    #[serde(default)]
+    pub(crate) warnings: Vec<String>,
     pub(crate) lost_bots: BTreeMap<String, usize>,
     #[serde(default)]
     pub(crate) failed_attempts: BTreeMap<String, usize>,
@@ -112,7 +114,7 @@ fn counted<'a>(reasons: impl Iterator<Item = &'a String>) -> BTreeMap<String, us
     counts
 }
 
-const ROWS: [(&str, &str); 31] = [
+const ROWS: [(&str, &str); 33] = [
     ("online at the end", "online.end"),
     ("ticks started", "ticks"),
     ("TPS, worst 1 s", "tps_1s.min"),
@@ -137,6 +139,8 @@ const ROWS: [(&str, &str); 31] = [
     ("egress peak 1 s", "egress_mbit_1s.max"),
     ("queued packets max", "queued_packets.max"),
     ("unsent KB max", "unsent_kb.max"),
+    ("muxer lag ticks mean", "muxer_lag_ticks.mean"),
+    ("muxer lag ticks max", "muxer_lag_ticks.max"),
     ("players seen, mean", "shown_players.mean"),
     ("players seen, max", "shown_players.max"),
     ("server cores", "server_cores"),

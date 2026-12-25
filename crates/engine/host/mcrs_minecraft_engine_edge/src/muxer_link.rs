@@ -45,6 +45,7 @@ pub struct MuxerLink {
     link: Link<MuxerStage>,
     view_dims: FxHashMap<PlayerSession, Entity>,
     entities: EntityReplication,
+    lag_ticks: u32,
 }
 
 impl FromWorld for MuxerLink {
@@ -57,6 +58,7 @@ impl FromWorld for MuxerLink {
             link: Link::new_with_wake(MuxerStage::default(), placement, wake),
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
+            lag_ticks: 0,
         }
     }
 }
@@ -66,6 +68,11 @@ impl MuxerLink {
     #[must_use]
     pub fn inline_stage(&self) -> Option<&MuxerStage> {
         self.link.inline_stage()
+    }
+
+    #[must_use]
+    pub fn lag_ticks(&self) -> u32 {
+        self.lag_ticks
     }
 
     pub fn acknowledge_batch(&mut self, session: PlayerSession, desired_columns_per_tick: f32) {
@@ -81,6 +88,11 @@ impl MuxerLink {
 
     pub fn measure(&mut self) {
         self.link.send(MuxerCall::Measure);
+    }
+
+    fn send_tick(&mut self, blocked: FxHashSet<PlayerSession>) {
+        self.lag_ticks = self.lag_ticks.saturating_add(1);
+        self.link.send(MuxerCall::Send { blocked });
     }
 
     fn take_dim(&mut self, dim: Entity, columns: DimColumns) {
@@ -132,10 +144,7 @@ pub(crate) fn send(world: &mut World) {
                 .map(|(session, _)| *session),
         );
     }
-    world
-        .get_resource_or_init::<MuxerLink>()
-        .link
-        .send(MuxerCall::Send { blocked });
+    world.get_resource_or_init::<MuxerLink>().send_tick(blocked);
 }
 
 pub(crate) fn flush(world: &mut World) {
@@ -153,7 +162,10 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
             block_on(link.link.answered());
         }
         let mut packets = Vec::new();
-        for output in link.link.outputs() {
+        let MuxerLink {
+            link, lag_ticks, ..
+        } = &mut *link;
+        for output in link.outputs() {
             match output {
                 MuxerOutput::Packets(sent) => packets.extend(sent),
                 MuxerOutput::Requests(DimRequests { dim, requests }) => {
@@ -166,6 +178,7 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                     PacketPayload::Replication(chunks),
                 )),
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
+                MuxerOutput::TickSent => *lag_ticks = lag_ticks.saturating_sub(1),
             }
         }
         if !packets.is_empty() {

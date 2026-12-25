@@ -11,7 +11,7 @@ use tokio::runtime::Runtime;
 use crate::compare::medians;
 use crate::environment;
 use crate::launch::Launch;
-use crate::metrics::{Metrics, Sheet};
+use crate::metrics::{Metrics, Sheet, warnings};
 use crate::report::{Load, PhasePackets, Report, Series, table};
 use mcrs_minecraft_lobby_crowd::Bot;
 use mcrs_minecraft_lobby_crowd::{Crowd, Order};
@@ -60,6 +60,9 @@ pub(crate) fn run_all(plan: &RunPlan) -> anyhow::Result<()> {
         println!("{}", table(&report.metrics, &report.phases)?);
         for reason in &report.invalid {
             println!("INVALID: {reason}");
+        }
+        for warning in &report.warnings {
+            println!("WARNING: {warning}");
         }
         for (reason, count) in &report.lost_bots {
             println!("lost bots: {count} x {reason}");
@@ -153,6 +156,7 @@ fn run_once(plan: &RunPlan, out: &Path) -> anyhow::Result<Report> {
         started_unix,
         clock_error_us,
         invalid: faults(&metrics, &load, &series, &hello),
+        warnings: warnings(&series),
         load,
         phases: series.phases.clone(),
         lost_bots: series.lost(),

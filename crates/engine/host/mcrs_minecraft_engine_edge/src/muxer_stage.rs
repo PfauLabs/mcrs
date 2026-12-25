@@ -38,6 +38,7 @@ pub enum MuxerOutput {
     Requests(DimRequests),
     Entities(ViewerBytes),
     Stats(EdgeStats),
+    TickSent,
 }
 
 #[derive(Default)]
@@ -75,6 +76,7 @@ impl MuxerStage {
                 for requests in self.views.take_requests() {
                     step.emit(MuxerOutput::Requests(requests));
                 }
+                step.emit(MuxerOutput::TickSent);
             }
             MuxerCall::Flush => self.flush_outputs(step),
             MuxerCall::Measure => step.emit(MuxerOutput::Stats(self.views.stats())),

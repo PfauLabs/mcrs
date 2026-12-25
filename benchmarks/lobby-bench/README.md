@@ -214,6 +214,10 @@ needs 20 values and `.p99` needs 100. A `.over_N` metric counts the ticks above 
 
 - `queued_packets.max`, `unsent_kb.max`, `unsent_kb.max_one`, `awaited_columns.max`,
   `connections_behind.max` and `in_game.max`: the highest value at the end of an update.
+- `muxer_lag_ticks`: the ticks that the server sent to the Muxer and that the Muxer did not
+  answer, sampled at the end of each tick. It is a series. 0 means that the Muxer keeps up. A
+  value that grows means that one pass of the Muxer costs more than a tick. A run whose lag
+  still grows at the end of `steady` prints a `WARNING`. The warning does not make it invalid.
 - `framing_cpu_ms`: the CPU time of packet framing in the phase.
 - `server_packets.<kind>`: the packets of each kind that the server sent.
 - `server_cores`, `server_cpu_ms`, `server_rss_mb`, `server_private_mb`, `server_threads` and
@@ -290,7 +294,7 @@ records the cap of the generator machine. Compare runs only between machines wit
 
 | File | Content |
 | --- | --- |
-| `report.json` | The scenario, the environment, the load of the machine, the phases, the INVALID reasons, the lost bots, the failed attempts and all metrics. |
+| `report.json` | The scenario, the environment, the load of the machine, the phases, the INVALID reasons, the warnings, the lost bots, the failed attempts and all metrics. |
 | `server.json`, `server.log` | The settings and the log of a started server. |
 | `ticks.jsonl` | One row for each tick. |
 | `resources.jsonl`, `threads.jsonl` | Samples of the server process. |

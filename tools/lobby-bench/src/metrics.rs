@@ -1,12 +1,47 @@
 use std::collections::BTreeMap;
 
 use crate::report::Series;
-use mcrs_minecraft_lobby_scenario::{EdgeLoad, JoinKind, JoinRecord, PhaseWindow, TickRecord};
+use mcrs_minecraft_lobby_scenario::{
+    EdgeLoad, JoinKind, JoinRecord, Phase, PhaseWindow, TickRecord,
+};
 
 const TICK_US: f64 = 50_000.0;
 const WINDOW_US: u64 = 1_000_000;
 
 pub(crate) type Metrics = BTreeMap<String, f64>;
+
+const LEAST_LAG_GROWTH: f64 = 1.0;
+
+pub(crate) fn warnings(series: &Series) -> Vec<String> {
+    let steady = series.phases.iter();
+    let Some(window) = steady
+        .filter(|window| window.phase == Phase::Steady)
+        .next_back()
+    else {
+        return Vec::new();
+    };
+    let lag: Vec<f64> = series
+        .server
+        .ticks
+        .iter()
+        .filter(|tick| window.holds(tick.start_us))
+        .map(|tick| f64::from(tick.edge.muxer_lag_ticks))
+        .collect();
+    let quarter = lag.len() / 4;
+    if quarter == 0 {
+        return Vec::new();
+    }
+    let mut ends = lag
+        .rchunks_exact(quarter)
+        .map(|ticks| ticks.iter().sum::<f64>() / quarter as f64);
+    match (ends.next(), ends.next()) {
+        (Some(last), Some(before)) if last - before > LEAST_LAG_GROWTH => vec![format!(
+            "the Muxer lag still grew at the end of the steady phase: \
+             {before:.1} to {last:.1} ticks"
+        )],
+        _ => Vec::new(),
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Sheet {
@@ -166,6 +201,8 @@ impl Sheet {
             most(|edge| u64::from(edge.connections_behind)),
         );
         self.put(phase, "in_game.max", most(|edge| u64::from(edge.game)));
+        let lag = held.iter().map(|edge| f64::from(edge.muxer_lag_ticks));
+        self.spread(phase, "muxer_lag_ticks", lag.collect());
         let framing = last.framing_us_total.saturating_sub(first.framing_us_total);
         self.put(phase, "framing_cpu_ms", framing as f64 / 1e3);
         for (kind, name) in series.packet_kinds.iter().enumerate() {

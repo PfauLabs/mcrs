@@ -127,6 +127,9 @@ impl Recorder {
         }
         let end_us = self.clock.now();
         self.current.end_us = end_us;
+        if let Some(muxer) = world.get_resource::<MuxerLink>() {
+            self.current.edge.muxer_lag_ticks = muxer.lag_ticks();
+        }
         self.records.push(self.current);
         self.current = TickRecord {
             start_us: end_us,
