@@ -326,7 +326,7 @@ jobs:
           CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: ''
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends gcc-mingw-w64-x86-64
+          sudo apt-get install --yes --no-install-recommends g++-mingw-w64-x86-64
           rustup target add x86_64-pc-windows-gnu
           cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -p mcrs -p mcrs_minecraft_mcp -p mcrs_minecraft_client_control -p mcrs_minecraft_client --features mcrs_minecraft_client/control -- -D warnings
 
