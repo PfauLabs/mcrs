@@ -12,10 +12,11 @@ use mcrs_minecraft_protocol::table::Decoded;
 use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
-use mcrs_minecraft_protocol_field::{ByteAngle, position_delta};
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind, position_delta};
 use mcrs_minecraft_random::{Random, legacy::LegacyRandom};
 use mcrs_minecraft_replication::{
-    PlayerData, PlayerEntries, PlayerSpawn, Pose, ReplicationData, wire_id,
+    PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients, ReplicationData, wire_id,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use uuid::Uuid;
@@ -58,12 +59,28 @@ impl Seen {
     }
 }
 
+struct Entity {
+    position: DVec3,
+    yaw: ByteAngle,
+    pitch: ByteAngle,
+    shared_flags: u8,
+    swung: Option<i32>,
+    is_new: bool,
+}
+
 #[derive(Default)]
 struct Client {
-    entities: BTreeMap<i32, (DVec3, ByteAngle, ByteAngle)>,
+    entities: BTreeMap<i32, Entity>,
 }
 
 impl Client {
+    fn start_output(&mut self) {
+        for entity in self.entities.values_mut() {
+            entity.swung = None;
+            entity.is_new = false;
+        }
+    }
+
     fn receive(&mut self, records: &[u8]) {
         for packet in record_packets(records) {
             let mut packet = packet.unwrap();
@@ -79,9 +96,16 @@ impl Client {
         use ClientboundGamePacket as Packet;
         match packet {
             Packet::ClientboundAddEntity(add) => {
-                let entity = (add.pos, add.yaw, add.pitch);
+                let entity = Entity {
+                    position: add.pos,
+                    yaw: add.yaw,
+                    pitch: add.pitch,
+                    shared_flags: 0,
+                    swung: None,
+                    is_new: true,
+                };
                 let known = self.entities.insert(add.id.0, entity);
-                assert_eq!(known, None, "{} spawns twice", add.id.0);
+                assert!(known.is_none(), "{} spawns twice", add.id.0);
             }
             Packet::ClientboundRemoveEntities(remove) => {
                 for id in remove.entity_ids {
@@ -92,9 +116,21 @@ impl Client {
                 let PositionPath::Linear(position) = sync.position else {
                     panic!("a player moves in one step");
                 };
-                let yaw = ByteAngle::from_degrees(sync.look.yaw);
-                let pitch = ByteAngle::from_degrees(sync.look.pitch);
-                *self.entity(sync.entity_id) = (position, yaw, pitch);
+                let entity = self.entity(sync.entity_id);
+                entity.position = position;
+                entity.yaw = ByteAngle::from_degrees(sync.look.yaw);
+                entity.pitch = ByteAngle::from_degrees(sync.look.pitch);
+            }
+            Packet::ClientboundSetEntityData(data) => {
+                let entity = self.entity(data.entity_id);
+                for entry in data.metadata.0 {
+                    if let (0, MetaDataValue::Byte(flags)) = (entry.index, entry.value) {
+                        entity.shared_flags = flags as u8;
+                    }
+                }
+            }
+            Packet::ClientboundSwingAnimation(swing) => {
+                self.entity(swing.entity_id).swung = Some(swing.duration.0);
             }
             Packet::ClientboundMoveEntityPos(step) => self.step(step.entity_id, &step.delta),
             Packet::ClientboundMoveEntityPosRot(step) => {
@@ -108,7 +144,7 @@ impl Client {
         }
     }
 
-    fn entity(&mut self, id: VarInt) -> &mut (DVec3, ByteAngle, ByteAngle) {
+    fn entity(&mut self, id: VarInt) -> &mut Entity {
         self.entities
             .get_mut(&id.0)
             .unwrap_or_else(|| panic!("an update of {}, which the client does not have", id.0))
@@ -118,19 +154,21 @@ impl Client {
         let &VecDelta::Linear(delta) = delta else {
             panic!("a player moves in one step");
         };
-        let (position, ..) = self.entity(id);
-        *position = position_delta::decode(*position, delta);
+        let entity = self.entity(id);
+        entity.position = position_delta::decode(entity.position, delta);
     }
 
-    fn turn(&mut self, id: VarInt, to_yaw: ByteAngle, to_pitch: ByteAngle) {
-        let (_, yaw, pitch) = self.entity(id);
-        (*yaw, *pitch) = (to_yaw, to_pitch);
+    fn turn(&mut self, id: VarInt, yaw: ByteAngle, pitch: ByteAngle) {
+        let entity = self.entity(id);
+        (entity.yaw, entity.pitch) = (yaw, pitch);
     }
 }
 
 struct Player {
     pose: Pose,
     is_hidden: bool,
+    shared_flags: u8,
+    swung: Option<i32>,
 }
 
 struct World {
@@ -192,8 +230,13 @@ impl World {
         };
         let spawn = EntityEvent::Spawn(PlayerData::Spawn(spawn).into());
         self.event(TileKey::at(pose.position), subject, spawn);
-        let is_hidden = false;
-        self.players.insert(subject, Player { pose, is_hidden });
+        let player = Player {
+            pose,
+            is_hidden: false,
+            shared_flags: 0,
+            swung: None,
+        };
+        self.players.insert(subject, player);
         self.clients.insert(subject, Client::default());
         self.subscribers.insert(subject);
     }
@@ -224,14 +267,18 @@ impl World {
     }
 
     fn act(&mut self, subject: EntityId) {
-        let Player { pose, is_hidden } = self.players[&subject];
+        let &Player {
+            pose, is_hidden, ..
+        } = &self.players[&subject];
         if self.one_in(150) {
             let to = if is_hidden {
                 EntityEvent::Show
             } else {
                 EntityEvent::Hide
             };
-            self.players.get_mut(&subject).unwrap().is_hidden = !is_hidden;
+            let player = self.players.get_mut(&subject).unwrap();
+            player.is_hidden = !is_hidden;
+            player.swung = None;
             self.event(TileKey::at(pose.position), subject, to);
         }
         let respawns = self.one_in(200);
@@ -239,6 +286,7 @@ impl World {
             let position = self.anywhere();
             self.place(subject, Pose { position, ..pose });
             if respawns {
+                self.players.get_mut(&subject).unwrap().swung = None;
                 self.event(TileKey::at(position), subject, EntityEvent::Respawn);
             }
         } else if self.one_in(2) {
@@ -253,16 +301,54 @@ impl World {
             };
             let position = pose.position + step;
             self.place(subject, Pose { position, look });
+        } else if self.one_in(3) {
+            self.swing_and_sneak(subject);
         }
     }
 
-    fn step(&mut self) {
+    fn swing_and_sneak(&mut self, subject: EntityId) {
+        let tick = i32::try_from(self.tick).unwrap();
+        let shared_flags = if self.one_in(2) { 2 } else { 0 };
+        let player = self.players.get_mut(&subject).unwrap();
+        player.swung = Some(tick);
+        player.shared_flags = shared_flags;
+        let tile = TileKey::at(player.pose.position);
+        let swing = PlayerData::Swing {
+            hand: Hand::Main,
+            animation: SwingAnimationKind::Whack,
+            duration: tick,
+            recipients: Recipients::Observers,
+        };
+        let entries = PlayerData::Entries(PlayerEntries {
+            shared_flags,
+            ..PlayerEntries::default()
+        });
+        self.event(tile, subject, EntityEvent::Data(swing.into()));
+        self.event(tile, subject, EntityEvent::Data(entries.into()));
+    }
+
+    fn start_output(&mut self) {
+        for player in self.players.values_mut() {
+            player.swung = None;
+        }
+        for client in self.clients.values_mut() {
+            client.start_output();
+        }
+    }
+
+    fn step(&mut self, merged: u64) {
         let tiles = std::mem::take(&mut self.tiles)
             .into_iter()
             .map(|(tile, events)| TileDelta { tile, events })
             .collect();
         let tick = self.tick;
-        self.muxer.publish(&TileDeltas { tick, tiles });
+        self.tick += 1;
+        let deltas = TileDeltas { tick, tiles };
+        if merged == 1 {
+            self.muxer.publish(&deltas);
+        } else {
+            self.muxer.absorb(&deltas);
+        }
         for subject in std::mem::take(&mut self.left) {
             self.muxer.unsubscribe(ViewerId(subject.0));
         }
@@ -277,6 +363,9 @@ impl World {
             };
             self.muxer.subscribe(ViewerId(subject.0), view);
         }
+    }
+
+    fn deliver(&mut self) {
         let WorldOutput { batch, viewers } = self.muxer.take_output();
         for sent in viewers {
             let Some(client) = self.clients.get_mut(&EntityId(sent.viewer.0)) else {
@@ -293,7 +382,6 @@ impl World {
                 }
             }
         }
-        self.tick += 1;
     }
 
     fn assert_clients(&self, tick: u64, is_quiet: bool) {
@@ -306,13 +394,21 @@ impl World {
             let held: BTreeSet<i32> = shown.iter().map(|shown| wire_id(shown.subject).0).collect();
             let known: BTreeSet<i32> = client.entities.keys().copied().collect();
             assert_eq!(known, held, "tick {tick}: the entities of {viewer:?}");
+            for shown in shown {
+                let entity = &client.entities[&wire_id(shown.subject).0];
+                let player = &self.players[&shown.subject];
+                assert_eq!(entity.shared_flags, player.shared_flags, "tick {tick}");
+                if !entity.is_new {
+                    assert_eq!(entity.swung, player.swung, "tick {tick}: {shown:?}");
+                }
+            }
             let settled = shown
                 .iter()
                 .filter(|shown| is_quiet || shown.sent.is_due(shown.subject, tick));
             for shown in settled {
-                let (position, yaw, pitch) = client.entities[&wire_id(shown.subject).0];
+                let entity = &client.entities[&wire_id(shown.subject).0];
                 assert_eq!(
-                    Seen::new(position, yaw, pitch),
+                    Seen::new(entity.position, entity.yaw, entity.pitch),
                     Seen::of(&self.players[&shown.subject].pose),
                     "tick {tick}: {viewer:?} sees {shown:?}"
                 );
@@ -323,27 +419,37 @@ impl World {
 
 #[test]
 fn each_client_of_a_wild_crowd_shows_the_players_that_the_muxer_chose_where_they_stand() {
-    for (limits, ticks) in [(None, 240..480), (Some(LIMITS), 0..480)] {
-        run_a_wild_crowd(limits, ticks);
+    run_a_wild_crowd(None, 240..480, 1);
+    run_a_wild_crowd(Some(LIMITS), 0..480, 1);
+}
+
+#[test]
+fn each_client_shows_the_newest_state_when_each_output_merges_ticks() {
+    for merged in 2..=4 {
+        run_a_wild_crowd(Some(LIMITS), 240..480, merged);
     }
 }
 
-fn run_a_wild_crowd(limits: Option<Limits>, ticks: Range<u64>) {
-    let mut world = World::new(limits, ticks.start);
+fn run_a_wild_crowd(limits: Option<Limits>, outputs: Range<u64>, merged: u64) {
+    let mut world = World::new(limits, outputs.start);
     let mut next = 1;
-    for tick in ticks {
-        let is_quiet = tick % 120 >= 100;
-        let players: Vec<EntityId> = world.players.keys().copied().collect();
-        if tick == 0 || tick == 240 {
-            (next..next + 70).for_each(|subject| world.join(EntityId(subject)));
-            next += 70;
+    for output in outputs {
+        let is_quiet = output % 120 >= 100;
+        world.start_output();
+        for part in 0..merged {
+            let players: Vec<EntityId> = world.players.keys().copied().collect();
+            if part == 0 && (output == 0 || output == 240) {
+                (next..next + 70).for_each(|subject| world.join(EntityId(subject)));
+                next += 70;
+            }
+            if part == 0 && output == 360 {
+                (20..next - 20).for_each(|subject| world.leave(EntityId(subject)));
+            } else if !is_quiet {
+                players.into_iter().for_each(|subject| world.act(subject));
+            }
+            world.step(merged);
         }
-        if tick == 360 {
-            (20..next - 20).for_each(|subject| world.leave(EntityId(subject)));
-        } else if !is_quiet {
-            players.into_iter().for_each(|subject| world.act(subject));
-        }
-        world.step();
-        world.assert_clients(tick, tick % 120 >= 100 + SLOWEST_INTERVAL);
+        world.deliver();
+        world.assert_clients(output, output % 120 >= 100 + SLOWEST_INTERVAL);
     }
 }

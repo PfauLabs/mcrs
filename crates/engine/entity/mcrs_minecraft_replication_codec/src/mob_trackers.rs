@@ -41,6 +41,7 @@ struct Mob {
     spawn_data: VarInt,
     tracker: MobTracker,
     attributes: SubjectAttributes,
+    bounced_at: Option<u64>,
 }
 
 impl MobTrackers {
@@ -85,6 +86,7 @@ impl MobTrackers {
                     attribute_bases(spawn.entity_type),
                     Vec::new(),
                 ),
+                bounced_at: None,
             },
         );
     }
@@ -100,8 +102,12 @@ impl MobTrackers {
         self.behind.contains(&viewer)
     }
 
-    pub(crate) fn record(&mut self, subject: EntityId, state: MobState) {
+    pub(crate) fn record(&mut self, subject: EntityId, mut state: MobState, tick: u64) {
         if let Some(mob) = self.mobs.get_mut(&subject) {
+            if state.bounced {
+                mob.bounced_at = Some(tick);
+            }
+            state.bounced = mob.bounced_at == Some(tick);
             mob.tracker.record(state);
         }
     }
@@ -481,7 +487,7 @@ mod tests {
                     .mobs
                     .record_entries(MOB, &[reported(entry(8, 1), restart)]);
             }
-            world.mobs.record(MOB, at(x));
+            world.mobs.record(MOB, at(x), 1);
 
             let sent = sent.map(|packet| BTreeMap::from([(KEEPS_UP, vec![packet])]));
             assert_eq!(world.tick(1), sent.unwrap_or_default(), "{case}");
@@ -551,7 +557,9 @@ mod tests {
         world.mobs.set_backlog(BEHIND, Backlog::Behind);
         let mut moves = 0;
         for (step, now) in (1..=6).enumerate() {
-            world.mobs.record(MOB, at(0.5 + 0.2 * (step + 1) as f64));
+            world
+                .mobs
+                .record(MOB, at(0.5 + 0.2 * (step + 1) as f64), now);
             let owed = world.tick(now);
             assert!(!owed.contains_key(&BEHIND), "no move while behind");
             moves += owed.get(&KEEPS_UP).map_or(0, Vec::len);
@@ -574,7 +582,7 @@ mod tests {
         world.gain(BEHIND, 0);
         world.tick(0);
         world.mobs.set_backlog(BEHIND, Backlog::Behind);
-        world.mobs.record(MOB, at(2.5));
+        world.mobs.record(MOB, at(2.5), 3);
         world.tick(3);
 
         world.mobs.despawn(MOB);
@@ -594,7 +602,9 @@ mod tests {
         world.holds.remove(KEEPS_UP, MOB);
         world.mobs.lose(KEEPS_UP, MOB);
         for now in 1..10_u32 {
-            world.mobs.record(MOB, at(0.5 + f64::from(now)));
+            world
+                .mobs
+                .record(MOB, at(0.5 + f64::from(now)), u64::from(now));
             world.tick(u64::from(now));
         }
 

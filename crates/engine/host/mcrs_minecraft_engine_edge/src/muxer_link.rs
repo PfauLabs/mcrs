@@ -177,7 +177,7 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                 }
                 MuxerOutput::Entities(output) => hold_output(world, output, &mut packets),
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
-                MuxerOutput::TickSent => *lag_ticks = lag_ticks.saturating_sub(1),
+                MuxerOutput::TicksSent(sent) => *lag_ticks = lag_ticks.saturating_sub(sent),
             }
         }
         if !packets.is_empty() {

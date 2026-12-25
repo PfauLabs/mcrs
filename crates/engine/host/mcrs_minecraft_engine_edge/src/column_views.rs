@@ -45,6 +45,13 @@ pub struct ColumnViews {
     picked: Vec<Picked>,
     closed: SortedVec<ViewerId, Itself>,
     left: FxHashSet<DimColumn>,
+    changes: Vec<DimChange>,
+    acks: Vec<BlockActionAck>,
+}
+
+struct DimChange {
+    at: DimColumn,
+    change: ColumnChange,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -456,12 +463,7 @@ impl ColumnViews {
         self.feeds.publish(at, version.subscription, version.packet);
     }
 
-    fn take_change(
-        &mut self,
-        dim: Entity,
-        change: ColumnChange,
-        out: &mut Vec<OutboundPlayerPacket>,
-    ) {
+    fn take_change(&mut self, dim: Entity, change: ColumnChange) {
         let at = DimColumn {
             dim,
             column: change.column,
@@ -469,6 +471,31 @@ impl ColumnViews {
         if change.audience.is_logged() {
             self.change_stream(at, |stream| stream.log(&change, logged_bytes(&change)));
         }
+        self.changes.push(DimChange { at, change });
+    }
+
+    pub(crate) fn take_changes(&mut self, out: &mut Vec<OutboundPlayerPacket>) {
+        let mut changes = mem::take(&mut self.changes);
+        for DimChange { at, change } in changes.drain(..) {
+            self.send_change(at, change, out);
+        }
+        self.changes = changes;
+        out.extend(self.acks.drain(..).map(|ack| {
+            to(
+                ack.session,
+                PacketPayload::BlockChangedAck(ClientboundBlockChangedAck {
+                    sequence: VarInt(ack.sequence),
+                }),
+            )
+        }));
+    }
+
+    fn send_change(
+        &self,
+        at: DimColumn,
+        change: ColumnChange,
+        out: &mut Vec<OutboundPlayerPacket>,
+    ) {
         let Some(stream) = self.feeds.get(at) else {
             return;
         };
@@ -495,7 +522,6 @@ impl ColumnViews {
         dim: Entity,
         published: DimColumns,
         views_out: &mut Vec<OutboundPlayerPacket>,
-        changes_out: &mut Vec<OutboundPlayerPacket>,
     ) {
         let DimColumns {
             views,
@@ -517,16 +543,9 @@ impl ColumnViews {
             self.take_version(dim, version);
         }
         for change in changes {
-            self.take_change(dim, change, changes_out);
+            self.take_change(dim, change);
         }
-        changes_out.extend(acks.into_iter().map(|ack| {
-            to(
-                ack.session,
-                PacketPayload::BlockChangedAck(ClientboundBlockChangedAck {
-                    sequence: VarInt(ack.sequence),
-                }),
-            )
-        }));
+        self.acks.extend(acks);
     }
 
     pub fn send(
@@ -777,7 +796,6 @@ mod tests {
                 ..DimColumns::default()
             },
             &mut out,
-            &mut Vec::new(),
         );
         out
     }
@@ -794,7 +812,6 @@ mod tests {
 
     fn stand(views: &mut ColumnViews, dim: Entity, session: PlayerSession, position: DVec3) {
         let mut views_out = Vec::new();
-        let mut changes_out = Vec::new();
         views.take_dim(
             dim,
             DimColumns {
@@ -802,7 +819,6 @@ mod tests {
                 ..DimColumns::default()
             },
             &mut views_out,
-            &mut changes_out,
         );
     }
 
@@ -863,7 +879,8 @@ mod tests {
 
         publish(&mut views, dim, column, b"column");
         let mut out = Vec::new();
-        views.take_change(dim, block_change(column), &mut out);
+        views.take_change(dim, block_change(column));
+        views.take_changes(&mut out);
         assert!(out.is_empty(), "nobody holds the column yet");
 
         let sent: Vec<&str> = send(&mut views)
@@ -878,7 +895,8 @@ mod tests {
             .collect();
         assert_eq!(sent, ["start", "load", "change", "finish"]);
 
-        views.take_change(dim, block_change(column), &mut out);
+        views.take_change(dim, block_change(column));
+        views.take_changes(&mut out);
         assert!(
             matches!(&out[..], [packet] if matches!(&packet.target, PacketTarget::PlayerSet(set) if set.as_slice() == [session])),
             "a change after the send goes to the holder: {out:?}"
@@ -901,7 +919,8 @@ mod tests {
             audience: ColumnAudience::Newcomers,
             ..block_change(column)
         };
-        views.take_change(dim, silent, &mut out);
+        views.take_change(dim, silent);
+        views.take_changes(&mut out);
         assert!(out.is_empty(), "the holder hears nothing: {out:?}");
 
         look(&mut views, dim, newcomer, 0);
@@ -936,7 +955,8 @@ mod tests {
 
         publish(&mut views, dim, column, b"column");
         let mut out = Vec::new();
-        views.take_change(dim, event.clone(), &mut out);
+        views.take_change(dim, event.clone());
+        views.take_changes(&mut out);
         assert!(out.is_empty(), "nobody holds the column yet");
         let sent = send(&mut views);
         assert!(
@@ -947,7 +967,8 @@ mod tests {
         );
 
         stand(&mut views, dim, session, DVec3::new(0.0, 63.99, 0.0));
-        views.take_change(dim, event, &mut out);
+        views.take_change(dim, event);
+        views.take_changes(&mut out);
         assert!(
             matches!(&out[..], [packet] if matches!(packet.data, PacketPayload::BlockEvent(_))),
             "an event after the send goes to the holder: {out:?}"
@@ -981,7 +1002,8 @@ mod tests {
         for y in [74.0, 73.99] {
             stand(&mut views, dim, session, DVec3::new(2.0, y, 3.0));
             let mut out = Vec::new();
-            views.take_change(dim, event.clone(), &mut out);
+            views.take_change(dim, event.clone());
+            views.take_changes(&mut out);
             heard.push(out.len());
         }
         assert_eq!(
@@ -1030,8 +1052,8 @@ mod tests {
                 ..DimColumns::default()
             },
             &mut views_out,
-            &mut out,
         );
+        views.take_changes(&mut out);
 
         let sent: Vec<(&str, Vec<PlayerSession>)> = out
             .iter()

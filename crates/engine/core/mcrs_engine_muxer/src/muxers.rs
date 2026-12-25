@@ -81,6 +81,17 @@ impl<C: ReplicationCodec + Default> Muxers<C> {
         }
     }
 
+    pub fn merge(&mut self, input: MuxerInput<C>) {
+        match input {
+            MuxerInput::Publish { world, deltas } => {
+                if let Some(muxer) = self.worlds.get_mut(&world) {
+                    muxer.absorb(&deltas);
+                }
+            }
+            input => self.apply(input),
+        }
+    }
+
     pub fn take_output(&mut self) -> impl Iterator<Item = WorldOutput> + '_ {
         let outputs = self.worlds.values_mut().map(Muxer::take_output);
         outputs.filter(|output| !output.viewers.is_empty())

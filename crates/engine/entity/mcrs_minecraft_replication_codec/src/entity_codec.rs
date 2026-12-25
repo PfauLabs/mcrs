@@ -31,6 +31,8 @@ use std::collections::BTreeMap;
 use std::mem;
 use uuid::Uuid;
 
+const SIGNALS_OF_A_BODY: usize = 8;
+
 #[derive(Debug, Default)]
 pub struct EntityCodec {
     subjects: BTreeMap<EntityId, Subject>,
@@ -44,7 +46,14 @@ pub struct EntityCodec {
     moving: FxHashSet<EntityId>,
     restated: Vec<EntityId>,
     signals: BTreeMap<SignalKey, PendingSignal>,
-    ended_bodies: BTreeMap<EntityId, usize>,
+    next_signal: usize,
+    ended_bodies: BTreeMap<EntityId, BodyEnds>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BodyEnds {
+    first: usize,
+    last: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -168,6 +177,12 @@ impl EntityCodec {
     fn apply_events(&mut self, delta: &TileDelta<ReplicationData>) {
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
+            if matches!(
+                event,
+                EntityEvent::Hide | EntityEvent::Show | EntityEvent::Respawn | EntityEvent::Despawn
+            ) {
+                self.end_body(subject);
+            }
             match event {
                 EntityEvent::Spawn(data) | EntityEvent::Move(data) | EntityEvent::Data(data) => {
                     match data {
@@ -175,12 +190,11 @@ impl EntityCodec {
                         ReplicationData::Mob(report) => self.apply_mob(subject, report),
                     }
                 }
-                EntityEvent::Enter { .. } | EntityEvent::Leave { .. } | EntityEvent::Show => {}
-                EntityEvent::Hide | EntityEvent::Respawn => {
-                    self.ended_bodies
-                        .entry(subject)
-                        .or_insert(self.signals.len());
-                }
+                EntityEvent::Enter { .. }
+                | EntityEvent::Leave { .. }
+                | EntityEvent::Hide
+                | EntityEvent::Show
+                | EntityEvent::Respawn => {}
                 EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
                 EntityEvent::Despawn => self.despawn(subject),
             }
@@ -189,6 +203,21 @@ impl EntityCodec {
             self.holds.remove_viewers(&self.closed);
             self.closed.clear();
         }
+    }
+
+    fn end_body(&mut self, subject: EntityId) {
+        let end = self.next_signal;
+        self.ended_bodies
+            .entry(subject)
+            .and_modify(|ends| ends.last = end)
+            .or_insert(BodyEnds {
+                first: end,
+                last: end,
+            });
+    }
+
+    fn body_start(&self, subject: EntityId) -> usize {
+        self.ended_bodies.get(&subject).map_or(0, |ends| ends.last)
     }
 
     fn hide_gone_bodies(&mut self, table: &CrowdTable) {
@@ -247,7 +276,7 @@ impl EntityCodec {
     fn apply_mob(&mut self, subject: EntityId, report: &MobReport) {
         match report {
             MobReport::Spawn(spawn) => self.mobs.spawn(subject, spawn, self.tick),
-            MobReport::Move(state) => self.mobs.record(subject, *state),
+            MobReport::Move(state) => self.mobs.record(subject, *state, self.tick),
             MobReport::Stack(stack) => self.mobs.record_stack(subject, stack),
             MobReport::Entries(entries) => self.mobs.record_entries(subject, entries),
             MobReport::Attribute(attribute) => self.mobs.record_attribute(subject, attribute),
@@ -264,10 +293,12 @@ impl EntityCodec {
     }
 
     fn signal(&mut self, subject: EntityId, signal: MobSignal, recipients: Recipients) {
+        self.make_room(subject, signal);
         let key = SignalKey {
             subject,
-            order: self.signals.len(),
+            order: self.next_signal,
         };
+        self.next_signal = self.next_signal.wrapping_add(1);
         let pending = PendingSignal {
             signal,
             recipients,
@@ -276,13 +307,35 @@ impl EntityCodec {
         self.signals.insert(key, pending);
     }
 
+    fn make_room(&mut self, subject: EntityId, signal: MobSignal) {
+        let start = self.body_start(subject);
+        let of_body = SignalKey {
+            subject,
+            order: start,
+        }..=SignalKey {
+            subject,
+            order: usize::MAX,
+        };
+        let waiting = self.signals.range(of_body);
+        if waiting.clone().count() < SIGNALS_OF_A_BODY {
+            return;
+        }
+        let kind = mem::discriminant(&signal);
+        let mut same_kind =
+            waiting.filter(|(_, pending)| mem::discriminant(&pending.signal) == kind);
+        if let Some(oldest) = same_kind.next().map(|(&key, _)| key) {
+            self.signals.remove(&oldest);
+        }
+    }
+
     fn send_signals(&mut self) {
+        self.next_signal = 0;
         let ended_bodies = mem::take(&mut self.ended_bodies);
         for (SignalKey { subject, order }, mut pending) in mem::take(&mut self.signals) {
             let owner = self.subjects.get(&subject).map(|state| state.viewer);
             let of_last_body = ended_bodies
                 .get(&subject)
-                .is_some_and(|&start| order < start);
+                .is_some_and(|ends| order < ends.last);
             let holders = if of_last_body {
                 &[]
             } else {
@@ -323,7 +376,7 @@ impl EntityCodec {
                 while signals.next_if(|(key, _)| key.subject == subject).is_some() {}
                 continue;
             }
-            let start = self.ended_bodies.get(&subject).copied().unwrap_or(0);
+            let start = self.ended_bodies.get(&subject).map_or(0, |ends| ends.last);
             table.write(subject, Part::Signals, |bytes| {
                 while let Some((key, pending)) = signals.next_if(|(key, _)| key.subject == subject)
                 {
@@ -356,7 +409,7 @@ impl EntityCodec {
     }
 
     fn last_signals(&mut self, subject: EntityId) -> impl Iterator<Item = Bytes> {
-        let ended = self.ended_bodies.get(&subject).copied();
+        let ended = self.ended_bodies.get(&subject).map(|ends| ends.first);
         let last = self.signals.range_mut(
             SignalKey { subject, order: 0 }..SignalKey {
                 subject,
@@ -557,6 +610,7 @@ mod tests {
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
     use mcrs_minecraft_wire::Decode;
+    use std::iter;
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
@@ -879,7 +933,27 @@ mod tests {
         let (died, removed) = (packet(MobSignal::Died), packet(MobSignal::Removed));
         let drown = packet(MobSignal::Drown);
         let none = Bytes::new();
+        let kept = Bytes::from([&drown[..], &whack.repeat(7)].concat());
         let rows = [
+            (
+                "a crowd of swings keeps the newest ones and each other signal",
+                iter::once(signal(MobSignal::Drown))
+                    .chain(iter::repeat_n(swing(Recipients::Observers), 20))
+                    .collect(),
+                [&kept, &drown, &drown],
+            ),
+            (
+                "a body between two respawns sends nothing",
+                vec![
+                    signal(MobSignal::Died),
+                    EntityEvent::Respawn,
+                    signal(MobSignal::Drown),
+                    swing(Recipients::Observers),
+                    EntityEvent::Respawn,
+                    signal(MobSignal::Removed),
+                ],
+                [&removed, &died, &drown],
+            ),
             (
                 "a swing for observers",
                 vec![swing(Recipients::Observers)],

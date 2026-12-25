@@ -908,3 +908,8 @@ in the host until step 3 moves them. Two rules bound the work of the choice:
   earlier. Without limits, one plan gains each player in reach.
 - When no visible player changed its position, a viewer that stands still and has a full choice
   gets no plan.
+
+One rule bounds the delay of the host `Muxer`. When the ends of 2 or more ticks wait, one step applies
+all of them and sends one output with the newest state. Without this rule, a slow thread sends each old
+tick, and its delay grows without a bound. The bands count outputs, not ticks, so no band starves in
+an overload (`docs/replication.md`, section 7.12).

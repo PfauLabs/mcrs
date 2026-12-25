@@ -38,7 +38,7 @@ pub enum MuxerOutput {
     Requests(DimRequests),
     Entities(WorldOutput),
     Stats(EdgeStats),
-    TickSent,
+    TicksSent(u32),
 }
 
 #[derive(Default)]
@@ -46,6 +46,8 @@ pub struct MuxerStage {
     views: ColumnViews,
     entities: Muxers<EntityCodec>,
     calls: VecDeque<MuxerCall>,
+    waiting_ticks: u32,
+    is_tick_started: bool,
     views_out: Vec<OutboundPlayerPacket>,
     changes_out: Vec<OutboundPlayerPacket>,
 }
@@ -60,8 +62,7 @@ impl MuxerStage {
     fn apply(&mut self, call: MuxerCall, step: &mut Step<'_, Self>) {
         match call {
             MuxerCall::Dim { dim, columns } => {
-                self.views
-                    .take_dim(dim, columns, &mut self.views_out, &mut self.changes_out);
+                self.views.take_dim(dim, columns, &mut self.views_out);
             }
             MuxerCall::Acknowledge {
                 session,
@@ -71,12 +72,8 @@ impl MuxerStage {
                 .acknowledge_batch(session, desired_columns_per_tick),
             MuxerCall::CloseDim { dim } => self.views.close_dim(dim),
             MuxerCall::Send { blocked } => {
-                self.views.send(&blocked, &mut self.views_out);
-                self.flush_outputs(step);
-                for requests in self.views.take_requests() {
-                    step.emit(MuxerOutput::Requests(requests));
-                }
-                step.emit(MuxerOutput::TickSent);
+                self.waiting_ticks = self.waiting_ticks.saturating_sub(1);
+                self.send(&blocked, 1, step);
             }
             MuxerCall::Flush => self.flush_outputs(step),
             MuxerCall::Measure => step.emit(MuxerOutput::Stats(self.views.stats())),
@@ -84,7 +81,36 @@ impl MuxerStage {
         }
     }
 
+    fn send(&mut self, blocked: &FxHashSet<PlayerSession>, ticks: u32, step: &mut Step<'_, Self>) {
+        self.views.take_changes(&mut self.changes_out);
+        self.views.send(blocked, &mut self.views_out);
+        self.flush_outputs(step);
+        for requests in self.views.take_requests() {
+            step.emit(MuxerOutput::Requests(requests));
+        }
+        step.emit(MuxerOutput::TicksSent(ticks));
+    }
+
+    fn merge_waiting_ticks(&mut self, step: &mut Step<'_, Self>) {
+        let ticks = self.waiting_ticks;
+        while let Some(call) = self.calls.pop_front() {
+            match call {
+                MuxerCall::Send { blocked } => {
+                    self.waiting_ticks = self.waiting_ticks.saturating_sub(1);
+                    if self.waiting_ticks == 0 {
+                        self.send(&blocked, ticks, step);
+                        return;
+                    }
+                }
+                MuxerCall::Flush => {}
+                MuxerCall::Entities(input) => self.entities.merge(input),
+                call => self.apply(call, step),
+            }
+        }
+    }
+
     fn flush_outputs(&mut self, step: &mut Step<'_, Self>) {
+        self.views.take_changes(&mut self.changes_out);
         if !self.views_out.is_empty() {
             step.emit(MuxerOutput::Packets(mem::take(&mut self.views_out)));
         }
@@ -105,13 +131,21 @@ impl Stage for MuxerStage {
     type TaskOutput = ();
 
     fn receive(&mut self, call: Self::Input) {
+        if matches!(call, MuxerCall::Send { .. }) {
+            self.waiting_ticks = self.waiting_ticks.saturating_add(1);
+        }
         self.calls.push_back(call);
     }
 
     fn step(&mut self, step: &mut Step<'_, Self>) {
+        if self.waiting_ticks > 1 && !self.is_tick_started {
+            self.merge_waiting_ticks(step);
+            return;
+        }
         while let Some(call) = self.calls.pop_front() {
             let ends_tick = matches!(call, MuxerCall::Send { .. } | MuxerCall::Flush);
             self.apply(call, step);
+            self.is_tick_started = !ends_tick;
             if ends_tick {
                 break;
             }
@@ -135,7 +169,7 @@ mod tests {
     use mcrs_engine_link::{InlineEnd, Link, Placement};
     use mcrs_engine_muxer::{TileRadius, View};
     use mcrs_engine_tile_delta::{
-        EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, WorldId,
+        EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, ViewerPart, WorldId,
     };
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
@@ -306,6 +340,41 @@ mod tests {
         }
     }
 
+    fn look_at(dim: Entity, section: i32) -> MuxerCall {
+        MuxerCall::Dim {
+            dim,
+            columns: DimColumns {
+                views: vec![PlayerView {
+                    session: PlayerSession(2),
+                    view: Some(ChunkTrackingView::with_y_bounds(
+                        SectionPos::new(section, 0, 0),
+                        1,
+                        1,
+                        0,
+                        0,
+                    )),
+                }],
+                ..DimColumns::default()
+            },
+        }
+    }
+
+    fn send() -> MuxerCall {
+        MuxerCall::Send {
+            blocked: FxHashSet::default(),
+        }
+    }
+
+    fn sent_ticks(outputs: &[MuxerOutput]) -> Vec<u32> {
+        outputs
+            .iter()
+            .filter_map(|output| match output {
+                MuxerOutput::TicksSent(ticks) => Some(*ticks),
+                _ => None,
+            })
+            .collect()
+    }
+
     fn output_kinds(outputs: &[MuxerOutput]) -> Vec<&'static str> {
         outputs
             .iter()
@@ -344,29 +413,11 @@ mod tests {
 
         link.send(block_change(dim, column));
         link.send(swing_delta(1));
-        link.send(MuxerCall::Send {
-            blocked: FxHashSet::default(),
-        });
-        link.send(MuxerCall::Dim {
-            dim,
-            columns: DimColumns {
-                views: vec![PlayerView {
-                    session: PlayerSession(2),
-                    view: Some(ChunkTrackingView::with_y_bounds(
-                        SectionPos::new(10, 0, 10),
-                        1,
-                        1,
-                        0,
-                        0,
-                    )),
-                }],
-                ..DimColumns::default()
-            },
-        });
-        link.send(MuxerCall::Send {
-            blocked: FxHashSet::default(),
-        });
-        let outputs: Vec<MuxerOutput> = link.outputs().collect();
+        link.send(send());
+        let mut outputs: Vec<MuxerOutput> = link.outputs().collect();
+        link.send(look_at(dim, 10));
+        link.send(send());
+        outputs.extend(link.outputs());
         assert_eq!(
             output_kinds(&outputs),
             ["entities", "block_update", "chunk_unload"]
@@ -374,53 +425,96 @@ mod tests {
     }
 
     #[test]
-    fn waiting_ticks_step_one_by_one_and_leave_the_stage_idle_after_the_last() {
+    fn a_step_merges_the_waiting_ticks_and_then_applies_the_calls_after_them() {
         let dim = EcsWorld::new().spawn_empty().id();
-        let look_at = |section| MuxerCall::Dim {
-            dim,
-            columns: DimColumns {
-                views: vec![PlayerView {
-                    session: PlayerSession(2),
-                    view: Some(ChunkTrackingView::with_y_bounds(
-                        SectionPos::new(section, 0, 0),
-                        1,
-                        1,
-                        0,
-                        0,
-                    )),
-                }],
-                ..DimColumns::default()
-            },
-        };
-        let send = || MuxerCall::Send {
-            blocked: FxHashSet::default(),
-        };
         let mut stage = MuxerStage::default();
         for call in [
-            look_at(0),
+            look_at(dim, 0),
+            send(),
+            look_at(dim, 5),
+            send(),
+            look_at(dim, 9),
             send(),
             MuxerCall::Measure,
-            MuxerCall::Flush,
-            look_at(5),
-            send(),
         ] {
             stage.receive(call);
         }
 
         let mut end = InlineEnd::new();
-        let ticks = [(); 3].map(|()| {
+        let steps = [(); 2].map(|()| {
             let outputs: Vec<MuxerOutput> = end.step(&mut stage).collect();
-            (output_kinds(&outputs), stage.is_idle())
+            (
+                output_kinds(&outputs),
+                sent_ticks(&outputs),
+                stage.is_idle(),
+            )
         });
 
         assert_eq!(
-            ticks,
+            steps,
             [
-                (vec!["cache_center"], false),
-                (vec!["stats"], false),
-                (vec!["cache_center"], true),
+                (vec!["cache_center"], vec![3], false),
+                (vec!["stats"], vec![], true),
             ]
         );
+    }
+
+    fn entity_bytes(outputs: &[MuxerOutput]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for output in outputs {
+            let MuxerOutput::Entities(WorldOutput { batch, viewers }) = output else {
+                continue;
+            };
+            for sent in viewers {
+                match &sent.part {
+                    ViewerPart::Picks(picks) => {
+                        for &row in batch.picks(picks) {
+                            bytes.extend_from_slice(batch.table.row(row));
+                        }
+                    }
+                    ViewerPart::Chunks(chunks) => chunks
+                        .iter()
+                        .for_each(|chunk| bytes.extend_from_slice(chunk)),
+                }
+            }
+        }
+        bytes
+    }
+
+    #[test]
+    fn a_tick_that_a_step_applied_in_part_ends_before_the_ticks_after_it_merge() {
+        let (dim, column, mut link) = setup_muxer(Placement::Inline);
+        link.send(swing_delta(1));
+        link.send(send());
+        let one_swing = entity_bytes(&link.outputs().collect::<Vec<_>>());
+        assert!(!one_swing.is_empty());
+
+        link.send(swing_delta(2));
+        link.send(block_change(dim, column));
+        assert_eq!(link.outputs().count(), 0);
+
+        for call in [
+            send(),
+            swing_delta(3),
+            block_change(dim, column),
+            send(),
+            swing_delta(4),
+            look_at(dim, 10),
+            send(),
+        ] {
+            link.send(call);
+        }
+        let outputs: Vec<MuxerOutput> = link.outputs().collect();
+
+        assert_eq!(
+            (output_kinds(&outputs), sent_ticks(&outputs)),
+            (
+                vec!["entities", "block_update", "chunk_unload", "entities"],
+                vec![1, 2]
+            ),
+            "the viewer left the column before the merged output, so it gets no change of it"
+        );
+        assert_eq!(entity_bytes(&outputs), one_swing.repeat(3));
     }
 
     #[test]

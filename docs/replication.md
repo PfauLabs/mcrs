@@ -538,6 +538,30 @@ for entities that are not players carries the real flag.
 
 ## 7.12 A parallel Muxer
 
+When the Muxer thread is slower than the tick, the Muxer merges ticks:
+
+- A step merges when the ends of 2 or more ticks wait in its queue. One waiting tick is the normal
+  delay of the thread. The outputs of two waiting ticks leave the Muxer together, so the client
+  cannot show them apart. When a step already applied a part of the oldest tick, that tick ends
+  with its own output first.
+- A merged step applies all calls up to the end of the newest waiting tick. Then it plans, encodes
+  and sends one time. Thus the queue holds no complete tick from before the step.
+- A viewer that leaves a world in a merged step gets no output of the merged ticks of that world.
+  In a normal tick, it gets the output of its last tick.
+- One merged output holds one update of each player and mob, as in one tick. An update is one move
+  to the newest position, and an entry has its last value. Only signals and block changes add up.
+- Signals stay in order. When a body has 8 signals that wait, a new signal replaces the oldest
+  signal of the same kind. Thus a long merge can lose old swings, but never the last signal of a
+  kind.
+- No spawn, removal, view change or block change is lost. A block change goes only to the viewers
+  that hold the column at the end of the step.
+- The clock of the bands, the plans and the trackers counts outputs, not ticks. Merged ticks do not
+  advance it. A clock of ticks starves a band when the merge is constant: with 2 ticks in each
+  output, a player with an odd phase is never due.
+- In an overload of N ticks for each output, the client sees each player at 1/N of the rate of its
+  band. The refresh of the absolute position also comes N times later. The chunk rate of a viewer
+  falls in the same way, because its budget grows one time for each output.
+
 The Muxer runs on one thread. Its work in a tick has two parts:
 
 - The codec writes the record table. The cost is proportional to the players that changed.

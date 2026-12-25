@@ -37,6 +37,9 @@ pub struct Muxer<C> {
     tick: u64,
     ranges: BTreeMap<EntityId, u32>,
     range_bounds: Option<RangeBounds>,
+    tracked_bounds: Option<RangeBounds>,
+    is_unwritten: bool,
+    merged_ticks: u64,
     touches: Vec<TileTouch>,
     spare_touches: Vec<TileTouch>,
     departed: Vec<EntityId>,
@@ -128,6 +131,9 @@ impl<C: ReplicationCodec> Muxer<C> {
             tick: 0,
             ranges: BTreeMap::new(),
             range_bounds: None,
+            tracked_bounds: None,
+            is_unwritten: false,
+            merged_ticks: 0,
             touches: Vec::new(),
             spare_touches: Vec::new(),
             departed: Vec::new(),
@@ -149,22 +155,36 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     pub fn publish(&mut self, deltas: &TileDeltas<C::Data>) {
-        self.tick = deltas.tick;
-        self.table.clear();
-        let bounds = self.range_bounds;
+        self.absorb(deltas);
+        self.write();
+    }
+
+    pub(crate) fn absorb(&mut self, deltas: &TileDeltas<C::Data>) {
+        if self.is_unwritten {
+            self.merged_ticks = self.merged_ticks.wrapping_add(1);
+        } else {
+            self.table.clear();
+            self.is_unwritten = true;
+        }
+        self.tick = deltas.tick.wrapping_sub(self.merged_ticks);
         for delta in &deltas.tiles {
-            self.codec.apply(deltas.tick, delta);
+            self.codec.apply(self.tick, delta);
             self.take_in(delta);
         }
+    }
+
+    fn write(&mut self) {
+        self.is_unwritten = false;
         self.send_crowd();
-        let retrack = if self.range_bounds == bounds {
+        let retrack = if self.range_bounds == self.tracked_bounds {
             Retrack::Moved
         } else {
             Retrack::All
         };
+        self.tracked_bounds = self.range_bounds;
         self.track(retrack);
         let mut owed = mem::take(&mut self.owed);
-        self.codec.finish_tick(deltas.tick, &mut owed);
+        self.codec.finish_tick(self.tick, &mut owed);
         for ViewerBytes { viewer, mut chunks } in owed.drain(..) {
             match self.viewers.get_mut(&viewer) {
                 Some(state) => state.receive(&mut chunks),
@@ -182,6 +202,9 @@ impl<C: ReplicationCodec> Muxer<C> {
             .entry(viewer)
             .and_modify(|state| state.retarget(view))
             .or_insert_with(|| Viewer::new(view));
+        if self.is_unwritten {
+            return;
+        }
         self.send_choice(viewer);
         let mut settled = Settled::default();
         self.retrack(viewer, Retrack::Moved, &mut settled);
@@ -205,6 +228,9 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     pub fn take_output(&mut self) -> WorldOutput {
+        if self.is_unwritten {
+            self.write();
+        }
         let Self { viewers, loose, .. } = self;
         let mut outputs = mem::take(loose);
         outputs.reserve(self.outputs);
@@ -302,7 +328,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                 match passage {
                     Passage::Appears => {
                         stream.insert_ranged(subject, range);
-                        self.ranges.insert(subject, range);
+                        let is_known = self.ranges.insert(subject, range).is_some();
+                        if is_known && matches!(event, EntityEvent::Spawn(_)) {
+                            touch.renewed.push(subject);
+                        }
                         self.range_bounds = Some(match self.range_bounds {
                             Some(bounds) => RangeBounds {
                                 min: bounds.min.min(range),
@@ -422,9 +451,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                     continue;
                 }
                 for &subject in &touch.moved {
-                    let place = stream
-                        .range_of(subject)
-                        .map(|range| Place::new(reach, range));
+                    let Some(range) = stream.range_of(subject) else {
+                        continue;
+                    };
+                    let place = Some(Place::new(reach, range));
                     settled.record(viewer, state.track(&self.codec, subject, place));
                 }
             }
