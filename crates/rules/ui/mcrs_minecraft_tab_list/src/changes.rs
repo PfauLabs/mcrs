@@ -74,13 +74,6 @@ impl Changes {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Occasion {
-    #[default]
-    Change,
-    Measurement,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
     Keep,
@@ -90,7 +83,7 @@ pub(crate) enum Step {
 
 impl Step {
     pub(crate) fn between(
-        occasion: Occasion,
+        measured: &[Uuid],
         held: Option<&TabEntry>,
         wanted: Option<&TabEntry>,
     ) -> Self {
@@ -98,8 +91,8 @@ impl Step {
             (None, None) => Self::Keep,
             (Some(held), Some(wanted)) if held.same_profile(wanted) => {
                 let mut fields = Fields::between(held, wanted);
-                if occasion == Occasion::Measurement
-                    && matches!(wanted.look.latency, RowLatency::MeasuredOf(_))
+                if let RowLatency::MeasuredOf(player) = wanted.look.latency
+                    && measured.binary_search(&player).is_ok()
                 {
                     fields = fields.with(Field::Latency);
                 }

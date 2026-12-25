@@ -32,6 +32,7 @@ use crate::host_app::{self, sent_to};
 const PROFILE: u8 = 0x01;
 const GAME_MODE: u8 = 0x04;
 const LISTED: u8 = 0x08;
+const PING: u8 = 0x10;
 const NAME: u8 = 0x20;
 const ORDER: u8 = 0x40;
 
@@ -78,6 +79,7 @@ struct Entry {
     username: String,
     listed: bool,
     game_mode: GameMode,
+    ping: i32,
     name: Option<Text>,
     order: i32,
     textures: Option<String>,
@@ -161,6 +163,9 @@ impl Client {
             }
             if has(LISTED) {
                 entry.listed = new.listed;
+            }
+            if has(PING) {
+                entry.ping = new.ping;
             }
             if has(NAME) {
                 let name = new.display_name.as_ref();
@@ -601,6 +606,7 @@ fn a_skin_and_a_game_mode_of_the_tab_list_leave_the_entry_of_the_body() {
             username: String::new(),
             listed: true,
             game_mode: GameMode::Spectator,
+            ping: 0,
             name: Some(Text::text("Near")),
             order: 0,
             textures: Some("skin".to_owned()),
@@ -815,4 +821,60 @@ fn a_change_of_the_tree_moves_each_viewer_to_its_table() {
         change(&mut watched);
         assert_eq!(watched.tables(), expected, "{name}");
     }
+}
+
+#[test]
+fn the_latencies_of_a_crowd_go_out_over_the_period_and_a_late_client_gets_what_the_others_show() {
+    let mut watched = Watched::start();
+    let dim = watched.lobby.server.dim;
+    let first_measured = 0..20;
+    let unchanged = 80..100;
+    let crowd: Vec<(Uuid, Entity)> = (0..100)
+        .map(|number| {
+            let uuid = Uuid::from_u128(1000 + number);
+            let name = format!("Player{number}");
+            let anchor = watched.lobby.server.admit(dim, uuid, &name);
+            if !first_measured.contains(&number) {
+                watched.lobby.server.measure(anchor, 20);
+            }
+            (uuid, anchor)
+        })
+        .collect();
+    watched.tables();
+    for (number, &(_, anchor)) in (0..).zip(&crowd) {
+        let latency = if unchanged.contains(&number) { 20 } else { 40 };
+        watched.lobby.server.measure(anchor, latency);
+    }
+
+    let mut sent: Vec<(Uuid, i32)> = Vec::new();
+    for tick in 0..600 {
+        let packets = watched.lobby.server.ticks_all(1);
+        let client = &mut watched.joined;
+        client.read(&packets);
+        let rows = client
+            .touched
+            .iter()
+            .map(|uuid| (*uuid, client.entries[uuid].ping));
+        assert!(rows.len() <= 20, "{} rows in the tick {tick}", rows.len());
+        sent.extend(rows);
+    }
+    sent.sort_unstable();
+    let changed = crowd.iter().take(80);
+    let changed: Vec<(Uuid, i32)> = changed.map(|&(uuid, _)| (uuid, 40)).collect();
+    assert_eq!(sent, changed);
+
+    for &(_, anchor) in &crowd {
+        watched.lobby.server.measure(anchor, 900);
+    }
+    let late = watched
+        .lobby
+        .server
+        .admit(dim, Uuid::from_u128(5000), "Late");
+    let mut late = Client::new(watched.lobby.session(late));
+    let packets = watched.lobby.server.ticks_all(3);
+    late.read(&packets);
+    watched.joined.read(&packets);
+    assert_eq!(late.entries, watched.joined.entries);
+    let live = late.entries.values().filter(|entry| entry.ping == 900);
+    assert!(live.count() < 20, "the joiner gets the shown latencies");
 }

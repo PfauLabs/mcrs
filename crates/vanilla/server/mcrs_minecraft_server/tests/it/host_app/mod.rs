@@ -29,7 +29,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
-    BridgeFrames, DimInputs, DimInputsPlugin, DisconnectProtocolPlugin, HostAnchorRef,
+    BridgeFrames, DimInputs, DimInputsPlugin, DisconnectProtocolPlugin, HostAnchorRef, Latency,
     OutboundFlush, OutboundQueue, PendingConnections, SessionBundle, SessionConnection,
     run_pending_flush,
 };
@@ -385,6 +385,12 @@ impl PlayServer {
             view_distance: 2,
         };
         admit(&mut self.app, dim, &arrival)
+    }
+
+    pub fn measure(&mut self, anchor: Entity, latency: i32) {
+        let world = self.app.world_mut();
+        let connection = world.get::<SessionConnection>(anchor).unwrap().entity();
+        world.entity_mut(connection).insert(Latency(latency));
     }
 
     pub fn load(&mut self, anchor: Entity) {

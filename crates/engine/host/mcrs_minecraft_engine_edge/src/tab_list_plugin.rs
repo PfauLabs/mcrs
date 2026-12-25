@@ -1,13 +1,14 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Add;
 use bevy_ecs::message::{MessageWriter, Messages};
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Commands, Component, Local, Query, Res, ResMut};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::world::{Mut, World};
-use mcrs_minecraft_engine_bridge::{Latency, SessionConnection};
+use mcrs_minecraft_engine_bridge::{HostAnchorRef, Latency, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_channel::OnlinePlayers;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
@@ -25,8 +26,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformati
 use mcrs_minecraft_replication_codec::ListedProfile;
 use smallvec::SmallVec;
 
-const LATENCY_PERIOD_TICKS: u32 = 600;
-
 pub struct TabListPlugin;
 
 impl Plugin for TabListPlugin {
@@ -34,6 +33,7 @@ impl Plugin for TabListPlugin {
         app.add_plugins(TabTreePlugin);
         app.init_resource::<TabLists>();
         app.add_observer(leave);
+        app.add_observer(measure_first);
         app.add_observer(configure_hat);
         app.add_observer(play_hat);
         app.add_systems(
@@ -41,8 +41,8 @@ impl Plugin for TabListPlugin {
             (
                 receive_nodes.run_if(on_message::<OutboundTabNode>),
                 receive_views.run_if(views_changed),
+                measure_latency.run_if(any_with_component::<Latency>),
                 send_changes.run_if(lists_changed),
-                send_latency.run_if(latency_due),
             )
                 .chain()
                 .in_set(HostNoticeSystems::TabList),
@@ -92,7 +92,7 @@ pub(crate) fn join(
             .get_resource::<OnlinePlayers>()
             .into_iter()
             .flat_map(|online| online.iter().map(|(uuid, _)| uuid));
-        lists.join(joiners, name_order, &latency_in(world), own, packets);
+        lists.join(joiners, name_order, own, packets);
     });
 }
 
@@ -128,6 +128,9 @@ fn new_player(
         dimension,
         session_list: world.get::<ViewsList>(anchor).map(|views| views.0),
         hat: world.get::<HatShown>(connection).is_some_and(|hat| hat.0),
+        latency: world
+            .get::<Latency>(connection)
+            .map_or(0, |latency| latency.0),
         report: report.unwrap_or(OutboundTabPlayer {
             session: joined.session,
             game_mode: joined.game_mode,
@@ -147,11 +150,11 @@ pub(crate) fn change_players(
     if reports.is_empty() {
         return;
     }
-    with_lists(world, |world, lists| {
+    with_lists(world, |_, lists| {
         for report in reports {
             lists.change(dimension, report);
         }
-        lists.flush(&latency_in(world), packets);
+        lists.flush(packets);
     });
     write(world, packets);
 }
@@ -174,9 +177,7 @@ pub(crate) fn close_dimension(world: &mut World, dimension: Entity) {
 }
 
 pub(crate) fn finish(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
-    with_lists(world, |world, lists| {
-        lists.finish(&latency_in(world), packets);
-    });
+    with_lists(world, |_, lists| lists.finish(packets));
     write(world, packets);
 }
 
@@ -189,14 +190,6 @@ fn with_lists(world: &mut World, run: impl FnOnce(&World, &mut TabLists)) {
 fn write(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
     if !packets.is_empty() {
         world.write_message_batch(packets.drain(..));
-    }
-}
-
-fn latency_in(world: &World) -> impl Fn(Entity) -> i32 {
-    |connection| {
-        world
-            .get::<Latency>(connection)
-            .map_or(0, |latency| latency.0)
     }
 }
 
@@ -286,34 +279,28 @@ fn lists_changed(lists: Res<TabLists>) -> bool {
 }
 
 fn send_changes(
-    latencies: Query<&Latency>,
     mut lists: ResMut<TabLists>,
     mut packets: Local<Vec<OutboundPlayerPacket>>,
     mut writer: MessageWriter<OutboundPlayerPacket>,
 ) {
-    lists.flush(&latency_of(&latencies), &mut packets);
+    lists.flush(&mut packets);
     writer.write_batch(packets.drain(..));
 }
 
-fn latency_due(mut ticks: Local<u32>) -> bool {
-    *ticks = ticks.saturating_add(1);
-    let due = *ticks >= LATENCY_PERIOD_TICKS;
-    if due {
-        *ticks = 0;
+fn measure_first(
+    answer: On<Add<Latency>>,
+    anchors: Query<&HostAnchorRef>,
+    sessions: Query<&Session>,
+    mut lists: ResMut<TabLists>,
+) {
+    let session = anchors
+        .get(answer.entity)
+        .and_then(|anchor| sessions.get(anchor.0));
+    if let Ok(session) = session {
+        lists.measure_first(session.0);
     }
-    due
 }
 
-fn send_latency(
-    latencies: Query<&Latency>,
-    mut lists: ResMut<TabLists>,
-    mut packets: Local<Vec<OutboundPlayerPacket>>,
-    mut writer: MessageWriter<OutboundPlayerPacket>,
-) {
-    lists.measure(&latency_of(&latencies), &mut packets);
-    writer.write_batch(packets.drain(..));
-}
-
-fn latency_of(latencies: &Query<&Latency>) -> impl Fn(Entity) -> i32 {
-    |connection| latencies.get(connection).map_or(0, |latency| latency.0)
+fn measure_latency(latencies: Query<&Latency>, mut lists: ResMut<TabLists>) {
+    lists.measure(&|connection| latencies.get(connection).map_or(0, |latency| latency.0));
 }
