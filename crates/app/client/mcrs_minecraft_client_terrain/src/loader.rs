@@ -8,7 +8,6 @@ use mcrs_minecraft_client_column::{Column, Columns};
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnStage, TraceEvent};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
-use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 use crate::block_catalog::BlockCatalog;
@@ -182,7 +181,7 @@ impl Loader {
             self.land(mesh, slot, focus, drawn, trace_at);
         }
         self.landed = landed;
-        self.remesh_stale(store, focus, drawn);
+        self.remesh_stale(store, focus);
     }
 
     #[must_use]
@@ -266,41 +265,17 @@ impl Loader {
         self.sections.enqueue(at, focus.section());
     }
 
-    fn enqueue_around(
-        &mut self,
-        pos: ColumnPos,
-        extent: ColumnLayout,
-        store: &ColumnStore,
-        focus: &StreamFocus,
-    ) {
-        for dz in -1..=1 {
-            for dx in -1..=1 {
-                let column = ColumnPos::new(pos.x + dx, pos.z + dz);
-                if !self.surrounded(column, store) {
-                    continue;
-                }
-                for step in 0..extent.sections().get() {
-                    let at = [column.x, extent.min_section_y() + step as i32, column.z];
-                    if self.sections.resident(at).is_none() && self.meshable(at, store) {
-                        self.enqueue(at, focus);
-                    }
-                }
-            }
-        }
-    }
-
-    fn stale_columns_around(&mut self, pos: ColumnPos, store: &ColumnStore) {
+    fn refresh_around(&mut self, pos: ColumnPos, store: &ColumnStore, focus: &StreamFocus) {
         let Some(extent) = store.extent() else {
             return;
         };
         for column in pos.square(1) {
-            if !self.surrounded(column, store) {
-                continue;
-            }
             for step in 0..extent.sections().get() {
                 let at = [column.x, extent.min_section_y() + step as i32, column.z];
                 if self.sections.resident(at).is_some() || self.sections.is_meshing(at) {
                     self.stale.insert(at);
+                } else if self.meshable(at, store) {
+                    self.enqueue(at, focus);
                 }
             }
         }
@@ -328,19 +303,12 @@ impl Loader {
         }
     }
 
-    fn remesh_stale(
-        &mut self,
-        store: &ColumnStore,
-        focus: &StreamFocus,
-        drawn: &mut Messages<SectionDrawn>,
-    ) {
+    fn remesh_stale(&mut self, store: &ColumnStore, focus: &StreamFocus) {
         for at in std::mem::take(&mut self.stale) {
             if self.sections.is_meshing(at) {
                 self.stale.insert(at);
             } else if self.meshable(at, store) {
                 self.enqueue(at, focus);
-            } else {
-                self.evict(at, drawn);
             }
         }
     }
@@ -489,7 +457,6 @@ impl Loader {
         focus: &StreamFocus,
         drawn: &mut Messages<SectionDrawn>,
     ) {
-        let extent = store.extent();
         for change in changes {
             match change {
                 &ColumnChange::Departed(pos, ref column) => {
@@ -499,12 +466,9 @@ impl Loader {
                 &ColumnChange::Arrived(pos, ref column) => {
                     self.columns += 1;
                     self.count_sections(column, catalog);
-                    self.stale_columns_around(pos, store);
-                    if let Some(extent) = extent {
-                        self.enqueue_around(pos, extent, store, focus);
-                    }
+                    self.refresh_around(pos, store, focus);
                 }
-                &ColumnChange::Rebiomed(pos) => self.stale_columns_around(pos, store),
+                &ColumnChange::Rebiomed(pos) => self.refresh_around(pos, store, focus),
                 ColumnChange::Filled(_) => self.sections_total += 1,
                 ColumnChange::Signed(_) => {}
                 &ColumnChange::Reblocked(at, state) => {
@@ -992,6 +956,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_mesh_format::SectionDraw;
     use mcrs_minecraft_render_sprites::SpriteBudget;
+    use mcrs_minecraft_volume::ColumnLayout;
 
     pub(crate) const HYSTERESIS: f32 = super::HYSTERESIS;
 
@@ -1426,8 +1391,6 @@ pub(crate) mod tests {
     }
 
     fn relit_fixture(meshes: usize) -> (Loader, ColumnStore) {
-        use mcrs_minecraft_volume::ColumnLayout;
-
         let mut store = ColumnStore::default();
         store.enter(ColumnLayout::new(0, 1).expect("a column extent"));
         for x in -1..=1 {
@@ -1484,7 +1447,7 @@ pub(crate) mod tests {
 
         for _ in 0..2 {
             loader.stale.insert(relit);
-            loader.remesh_stale(&store, &StreamFocus::default(), &mut drawn);
+            loader.remesh_stale(&store, &StreamFocus::default());
             assert!(
                 loader.sections.work(relit) == Work::Queued,
                 "the section is meshed again"
@@ -1529,7 +1492,7 @@ pub(crate) mod tests {
         gpu.flush(&mut loader, |_| {});
 
         loader.stale.insert(relit);
-        loader.remesh_stale(&store, &StreamFocus::default(), &mut drawn);
+        loader.remesh_stale(&store, &StreamFocus::default());
         let new = land_mesh(&mut loader, relit, &mut drawn);
         gpu.flush(&mut loader, |_| {});
         assert_eq!(
@@ -1625,8 +1588,6 @@ pub(crate) mod tests {
     }
 
     fn a_column_taken_back_before_it_is_adopted_leaves_the_section_count_where_it_was() {
-        use mcrs_minecraft_volume::ColumnLayout;
-
         let mut loader = loader();
         let mut drawn = Messages::<SectionDrawn>::default();
         let mut store = ColumnStore::default();

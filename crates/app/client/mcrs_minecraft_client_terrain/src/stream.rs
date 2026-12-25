@@ -236,6 +236,7 @@ fn frame_start(time: &Time<Real>) -> Instant {
 fn derive_biome_tints(
     registries: Res<CurrentRegistries>,
     pack: Res<ActiveResourceSet>,
+    current: Option<ResMut<BiomeTints>>,
     mut commands: Commands,
 ) {
     if !registries.is_changed() {
@@ -245,7 +246,11 @@ fn derive_biome_tints(
         for failure in &failures {
             warn!("{failure}");
         }
-        commands.insert_resource(tints);
+        if let Some(mut current) = current {
+            current.set_if_neq(tints);
+        } else {
+            commands.insert_resource(tints);
+        }
     } else {
         error!("the session registries hold no biomes to tint columns by");
         commands.remove_resource::<BiomeTints>();

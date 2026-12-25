@@ -53,6 +53,7 @@ artefact of section 0.5. Section 8 states the experiments that made the artefact
 | `TINT-CHG` | the events that change a colour |
 | `TINT-TEST` | the worked examples |
 | `TINT-EXP` | the experiments |
+| `TINT-DEV` | the intentional deviations |
 
 ### 0.4 Scope
 
@@ -578,7 +579,14 @@ experiments. No experiment opens a window.
 
 ## 9. Intentional deviations
 
-None.
+### TINT-DEV-001: A chunk without all its neighbours keeps its last colours
+
+- **Rule:** TINT-CHG-001.
+- **Reference:** the rule has no exception for such a chunk.
+- **Behavior:** mcrs holds a chunk but does not hold one of its eight neighbours. That chunk keeps
+  its last colours until the neighbour arrives.
+- **Visible to the client:** yes, only in a chunk without all its neighbours.
+- **Test:** a differential test compares such a chunk only after its eight neighbours arrive.
 
 ## 10. Known vanilla quirks
 

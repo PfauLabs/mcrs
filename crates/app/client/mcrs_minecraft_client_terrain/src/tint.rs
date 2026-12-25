@@ -13,7 +13,7 @@ use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_mesh::{BiomeTint, Grass};
 use mcrs_minecraft_mesh_format::tint::WHITE;
 
-#[derive(Resource, Clone, Debug)]
+#[derive(Resource, Clone, PartialEq, Debug)]
 pub struct BiomeTints {
     table: Arc<[BiomeTint]>,
     plains: BiomeTint,
