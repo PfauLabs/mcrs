@@ -7,7 +7,8 @@ use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::game::{ClientboundKeepAlive, ServerboundKeepAlive};
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundAddEntity, ClientboundChunkBatchFinished, ClientboundCommandSuggestions,
+    ClientboundAddEntity, ClientboundChunkBatchFinished, ClientboundChunkCacheRadius,
+    ClientboundCommandSuggestions, ClientboundForgetLevelChunk, ClientboundLevelChunkWithLight,
     ClientboundLogin, ClientboundPing, ClientboundPlayerPosition, ClientboundRemoveEntities,
 };
 use mcrs_minecraft_protocol_field::player::MessageSignature;
@@ -32,13 +33,15 @@ pub(crate) struct Client {
     walk: Walk,
     is_placed: bool,
     pub players: BTreeSet<i32>,
+    pub columns: BTreeSet<(i32, i32)>,
+    pub view_radius: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Heard {
     Login { at: Instant },
     Placed { at: Instant },
-    Columns { at: Instant, count: u32 },
+    Columns { at: Instant },
     Suggestions { at: Instant, id: i32 },
     Nothing,
 }
@@ -51,6 +54,8 @@ impl Client {
             walk,
             is_placed: false,
             players: BTreeSet::new(),
+            columns: BTreeSet::new(),
+            view_radius: 0,
         }
     }
 
@@ -84,12 +89,19 @@ impl Client {
             self.is_placed = true;
             return Ok(Heard::Placed { at });
         } else if packet.id == ClientboundChunkBatchFinished::ID {
-            let finished = ClientboundChunkBatchFinished::decode(body)?;
             self.say(&ServerboundChunkBatchReceived {
                 desired_chunks_per_tick: COLUMNS_PER_TICK,
             })?;
-            let count = u32::try_from(finished.batch_size.0).context("a batch size below 0")?;
-            return Ok(Heard::Columns { at, count });
+            return Ok(Heard::Columns { at });
+        } else if packet.id == ClientboundLevelChunkWithLight::ID {
+            let x = i32::decode(body)?;
+            let z = i32::decode(body)?;
+            self.columns.insert((x, z));
+        } else if packet.id == ClientboundForgetLevelChunk::ID {
+            let gone = ClientboundForgetLevelChunk::decode(body)?;
+            self.columns.remove(&(gone.x, gone.z));
+        } else if packet.id == ClientboundChunkCacheRadius::ID {
+            self.view_radius = ClientboundChunkCacheRadius::decode(body)?.radius.0;
         } else if packet.id == ClientboundKeepAlive::ID {
             let payload = ClientboundKeepAlive::decode(body)?.0.payload;
             self.say(&ServerboundKeepAlive(KeepAlive { payload }))?;

@@ -29,6 +29,7 @@ const TICK: Duration = Duration::from_millis(50);
 const LOGIN_LIMIT: Duration = Duration::from_secs(30);
 const JOIN_ATTEMPTS: usize = 3;
 const REJOIN_DELAY: Duration = Duration::from_secs(1);
+const SPAWN_VIEW_DISTANCE: u8 = 2;
 
 struct Session {
     connection: RawConnection<Speech>,
@@ -88,6 +89,7 @@ impl Bot {
             configured_us: None,
             play_us: None,
             position_us: None,
+            spawn_us: None,
             loaded_us: None,
             columns: 0,
             failures: Vec::new(),
@@ -206,7 +208,7 @@ impl Bot {
         while let Some(packet) = client.receive()? {
             crowd.received(packet.id, packet.payload.len());
             let heard = client.answer(&packet)?;
-            if watch.hear(heard, crowd) {
+            if watch.hear(heard, client, crowd) {
                 client.loaded()?;
             }
             if let (Heard::Suggestions { at, id }, Some(prober)) = (heard, prober.as_deref_mut()) {
@@ -225,34 +227,41 @@ impl Bot {
 
 struct Watch {
     record: Option<JoinRecord>,
-    target: u32,
+    view_distance: u8,
 }
 
 impl Watch {
     fn new(record: JoinRecord, view_distance: u8) -> Self {
-        let side = u32::from(view_distance) * 2 + 1;
         Self {
             record: Some(record),
-            target: side * side,
+            view_distance,
         }
     }
 
-    fn hear(&mut self, heard: Heard, crowd: &Crowd) -> bool {
+    fn hear(&mut self, heard: Heard, client: &Client, crowd: &Crowd) -> bool {
         let Some(record) = &mut self.record else {
             return false;
         };
-        match heard {
-            Heard::Login { at } => record.play_us = Some(crowd.clock.at(at)),
+        let at = match heard {
+            Heard::Login { at } => {
+                record.play_us = Some(crowd.clock.at(at));
+                return false;
+            }
             Heard::Placed { at } => {
                 record.position_us.get_or_insert(crowd.clock.at(at));
+                at
             }
-            Heard::Columns { at, count } => {
-                record.columns += count;
-                if record.columns >= self.target {
-                    record.loaded_us = Some(crowd.clock.at(at));
-                }
-            }
-            Heard::Suggestions { .. } | Heard::Nothing => {}
+            Heard::Columns { at } => at,
+            Heard::Suggestions { .. } | Heard::Nothing => return false,
+        };
+        let held = client.columns.len();
+        record.columns = u32::try_from(held).unwrap_or(u32::MAX);
+        let spawn = square(self.view_distance.min(SPAWN_VIEW_DISTANCE));
+        if record.position_us.is_some() && held >= spawn {
+            record.spawn_us.get_or_insert(crowd.clock.at(at));
+        }
+        if held >= square(self.view_distance) && client.view_radius >= self.view_distance.into() {
+            record.loaded_us.get_or_insert(crowd.clock.at(at));
         }
         let is_done = record.loaded_us.is_some() && record.position_us.is_some();
         if is_done && let Some(record) = self.record.take() {
@@ -260,6 +269,11 @@ impl Watch {
         }
         is_done
     }
+}
+
+fn square(view_distance: u8) -> usize {
+    let side = usize::from(view_distance) * 2 + 1;
+    side * side
 }
 
 #[derive(Default)]

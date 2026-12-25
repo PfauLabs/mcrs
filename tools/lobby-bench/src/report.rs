@@ -136,13 +136,14 @@ const ROWS: [(&str, &str); 31] = [
     ("late bot ticks %", "late_bot_ticks_percent"),
 ];
 
-const JOIN_STAGES: [&str; 7] = [
+const JOIN_STAGES: [&str; 8] = [
     "start_lag_ms",
     "connected_ms",
     "login_ms",
     "configured_ms",
     "play_ms",
     "position_ms",
+    "spawn_ms",
     "loaded_ms",
 ];
 

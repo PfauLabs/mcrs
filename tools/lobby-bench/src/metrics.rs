@@ -285,6 +285,7 @@ impl Sheet {
             self.spread(phase, "configured_ms", stage(|row| row.configured_us));
             self.spread(phase, "play_ms", stage(|row| row.play_us));
             self.spread(phase, "position_ms", stage(|row| row.position_us));
+            self.spread(phase, "spawn_ms", stage(|row| row.spawn_us));
             self.spread(phase, "loaded_ms", stage(|row| row.loaded_us));
         }
     }

@@ -123,6 +123,7 @@ pub struct JoinRecord {
     pub configured_us: Option<u64>,
     pub play_us: Option<u64>,
     pub position_us: Option<u64>,
+    pub spawn_us: Option<u64>,
     pub loaded_us: Option<u64>,
     pub columns: u32,
     pub failures: Vec<String>,
