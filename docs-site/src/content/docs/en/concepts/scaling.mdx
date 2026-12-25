@@ -65,7 +65,7 @@ Work inside a dimension can already run in parallel, as [How a tick runs in para
 - Each dimension is one world. The worlds tick in lockstep, either inline or each on a thread. The fields `worlds` and `muxer` of `ServerCorePlugin` choose the placement, in `crates/engine/host/mcrs_minecraft_engine_server/src/server_core_plugin.rs`.
 - A muxer stage runs on a link from the host. The host talks to each dimension over a link, with one input and one output per tick.
 - The data layer serves cold columns, with generation and light stages on a thread. A world with a save keeps its cold columns in the Anvil region files of each dimension, and a world without one keeps them in memory.
-- By default, each viewer sees every player in tracking range, and gets the moves of all of them at the full rate, every 2 ticks. In a dimension with more than 128 players, the muxer checks who is in range every 10 ticks, and at once after a large move or a respawn.
+- Each viewer sees every player in tracking range, and gets the moves of all of them at the full rate, every 2 ticks. In a dimension with more than 128 players, the muxer checks who is in range every 10 ticks, and at once after a large move or a respawn.
 - The server has no limit of shown players. Each player in a crowd gets the moves of all the others, so the traffic grows with the square of their number.
 - Changes of pose, equipment and other metadata go to all viewers of a player at once, at any distance. The muxer encodes each of these records once for all the viewers that get it.
 - Mobs have their own path. It uses the tracking range of their type.
