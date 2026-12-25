@@ -792,13 +792,8 @@ fn player_file(
     player: Entity,
     cause: CaptureCause,
 ) -> Option<(PathBuf, Uuid, PlayerDat)> {
-    let target = file_target(world, player);
-    if target.is_none() && cause != CaptureCause::Leave {
-        return None;
-    }
-    let dat = save_player(world, player, cause);
-    let (save, uuid) = target?;
-    match dat {
+    let (save, uuid) = file_target(world, player)?;
+    match save_player(world, player, cause) {
         Ok(dat) => Some((save, uuid, dat)),
         Err(err) => {
             error!(%uuid, "player data not encoded: {err}");
