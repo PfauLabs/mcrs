@@ -58,9 +58,10 @@ impl OutboundBatch {
 
     fn encoded_len(&self) -> usize {
         self.parts.iter().fold(0, |total, part| match part {
-            OutboundPart::Packets(_) | OutboundPart::Shared(_) | OutboundPart::Headed(..) => {
-                total.saturating_add(part.len())
-            }
+            OutboundPart::Packets(_) => total.saturating_add(part.len()),
+            OutboundPart::Shared(_) | OutboundPart::Headed(..) => total
+                .saturating_add(part.len())
+                .saturating_add(RECORD_LENGTH_BYTES),
             _ => total,
         })
     }

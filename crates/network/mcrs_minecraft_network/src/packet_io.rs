@@ -753,6 +753,7 @@ struct Batches {
 impl Batches {
     fn close(&mut self) {
         self.queued = None;
+        self.left = None;
     }
 
     fn next(&mut self) -> Result<OutboundBatch, flume::TryRecvError> {
@@ -823,6 +824,7 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     } = task;
     let written = write_batches(batches, writer, frames, signal, heartbeat, end).await;
     batches.close();
+    frames.release_idle_buffers();
     *heartbeat = None;
     if let Err(reason) = written {
         end.send_replace(Some(reason));
