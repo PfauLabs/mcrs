@@ -1,4 +1,7 @@
-use bevy_ecs::system::{Local, Res, SystemParam};
+use bevy_ecs::{
+    entity::Entity,
+    system::{Local, Res, SystemParam},
+};
 use glam::DVec3;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::DamageSource;
@@ -13,8 +16,6 @@ use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource_id::Id;
 
-use bevy_ecs::entity::Entity;
-
 const ATTACK_DRAW: u64 = 3 << 32;
 
 #[derive(SystemParam)]
@@ -22,6 +23,7 @@ pub(crate) struct WeaponEnchantments<'w, 's> {
     effects: Option<Res<'w, Baked<EnchantmentEffects>>>,
     loot: Option<Res<'w, Baked<BakedLoot>>>,
     scratch: Local<'s, PredicateScratch>,
+    draws: Local<'s, u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -37,7 +39,6 @@ pub(crate) struct Swing<'a> {
 pub(crate) struct Victim {
     pub(crate) kind: EntityType,
     pub(crate) position: DVec3,
-    pub(crate) index: u64,
 }
 
 impl WeaponEnchantments<'_, '_> {
@@ -51,8 +52,9 @@ impl WeaponEnchantments<'_, '_> {
         let view = swing.stacks?.view(swing.weapon?)?;
         let weapon: Enchantments<'_> = view.get()?;
         let damage_type = Id::checked(u16::try_from(swing.source.damage_type).ok()?, usize::MAX)?;
+        *self.draws = self.draws.wrapping_add(1);
         let seed = KeyedStream::new(&swing.attacker, swing.tick)
-            .seed(ATTACK_DRAW.wrapping_add(victim.index));
+            .seed(ATTACK_DRAW.wrapping_add(*self.draws));
         Some(attack_damage(
             effects,
             &loot.named,

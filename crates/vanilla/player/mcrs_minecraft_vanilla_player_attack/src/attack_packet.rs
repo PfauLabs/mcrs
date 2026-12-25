@@ -175,11 +175,21 @@ fn reaches(attributes: &AttributeInstances, eye: DVec3, target: &Target) -> bool
         .is_some_and(|range| in_attack_reach(eye, target.bounds, range))
 }
 
-fn charge(attributes: &AttributeInstances, counter: AttackCounter, now: u64) -> Option<(f32, f32)> {
+struct Charge {
+    strength: f32,
+    attack_damage: f32,
+    base_amount: f32,
+}
+
+fn charge(attributes: &AttributeInstances, counter: AttackCounter, now: u64) -> Option<Charge> {
     let speed = attributes.value(Attribute::AttackSpeed)?;
     let damage = attributes.value(Attribute::AttackDamage)?;
     let strength = counter.strength(now, speed, HALF_TICK);
-    Some((strength, attack_amount(damage, strength).unwrap_or(0.0)))
+    Some(Charge {
+        strength,
+        attack_damage: damage as f32,
+        base_amount: attack_amount(damage, strength),
+    })
 }
 
 fn invalid_target(attacker: &Owner) -> OutboundPlayerPacket {
@@ -254,7 +264,12 @@ pub(crate) fn on_attack(
     if target.kind == EntityType::Player && !pvp {
         return;
     }
-    let Some((strength, base_amount)) = charge(attributes, previous, now) else {
+    let Some(Charge {
+        strength,
+        attack_damage,
+        base_amount,
+    }) = charge(attributes, previous, now)
+    else {
         return;
     };
     let registries = registries.as_deref();
@@ -279,13 +294,11 @@ pub(crate) fn on_attack(
         source,
         tick: now,
     };
-    let weapon_value = attributes.value(Attribute::AttackDamage).unwrap_or(0.0) as f32;
     let victim = Victim {
         kind: target.kind,
         position: target.hit.position,
-        index: 0,
     };
-    let bonus = strength * (enchantments.damage(swing, victim, weapon_value) - weapon_value);
+    let bonus = strength * (enchantments.damage(swing, victim, attack_damage) - attack_damage);
     let amount = base_amount * kind.multiplier() + bonus;
     if (base_amount <= 0.0 && bonus <= 0.0) || (target.kind == EntityType::Player && amount <= 0.0)
     {

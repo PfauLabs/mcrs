@@ -4,6 +4,7 @@ use bevy_app::Plugin;
 use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_enchantment_effects::EnchantmentBake;
 use mcrs_minecraft_enchantment_effects::EnchantmentEffects;
 use mcrs_minecraft_enchantment_effects::LootSources;
 use mcrs_minecraft_enchantment_effects::bake_enchantment_effects;
@@ -44,10 +45,20 @@ fn bake_without_fault(world: &mut World) -> bool {
             items,
             named: &loot.named,
         }),
-        _ => None,
+        _ => {
+            tracing::warn!(
+                "the blocks, the item table or the loot tables are missing; the effects with \
+                 requirements, and the damage and protection of enchantments, do not act"
+            );
+            None
+        }
     };
-    let (effects, issues) = bake_enchantment_effects(registries, sources);
-    for effect in effects.unsupported() {
+    let EnchantmentBake {
+        effects,
+        issues,
+        unsupported,
+    } = bake_enchantment_effects(registries, sources);
+    for effect in &unsupported {
         tracing::warn!("{effect}");
     }
     let faultless = match issues {

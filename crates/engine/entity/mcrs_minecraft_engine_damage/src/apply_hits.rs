@@ -126,7 +126,7 @@ struct Wearer<'a> {
     selected: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub struct DefendedHit {
     pub target: HitTarget,
     pub source: DamageSource,

@@ -12,22 +12,22 @@ use mcrs_minecraft_resource_id::Id;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EnchantmentEffects {
     pub(crate) by_enchantment: Vec<BakedEnchantment>,
-    pub(crate) unsupported: Vec<UnsupportedEffect>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnsupportedEffect {
     pub enchantment: ResourceLocationBuf,
     pub component: EnchantmentEffectComponentType,
+    pub position: usize,
 }
 
 impl fmt::Display for UnsupportedEffect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "enchantment {}, {:?}: the requirements read a fact that a hit does not give; \
-             the effect does not apply",
-            self.enchantment, self.component
+            "enchantment {}, {:?}, effect {}: the requirements read a fact that a hit does not \
+             give; the effect does not apply",
+            self.enchantment, self.component, self.position
         )
     }
 }
@@ -49,11 +49,6 @@ pub(crate) struct BakedConditional {
 }
 
 impl EnchantmentEffects {
-    #[must_use]
-    pub fn unsupported(&self) -> &[UnsupportedEffect] {
-        &self.unsupported
-    }
-
     #[must_use]
     pub fn any_has(
         &self,

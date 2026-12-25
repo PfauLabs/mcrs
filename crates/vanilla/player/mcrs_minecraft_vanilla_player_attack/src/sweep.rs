@@ -36,16 +36,13 @@ impl Sweep<'_> {
         pending: &mut PendingHits,
         knockbacks: &mut AttackKnockbacks,
     ) {
-        let mut index = 0_u64;
         targets.living_in(self.target.bounds.inflate(GROWTH), |other| {
             if !self.takes(&other) {
                 return;
             }
-            index = index.wrapping_add(1);
             let victim = Victim {
                 kind: other.kind,
                 position: other.hit.position,
-                index,
             };
             let amount = enchantments.damage(self.swing, victim, self.amount) * self.strength;
             if other.kind == EntityType::Player && amount <= 0.0 {

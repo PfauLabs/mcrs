@@ -44,16 +44,24 @@ impl fmt::Display for EnchantmentIssue {
 
 impl core::error::Error for EnchantmentIssue {}
 
+#[derive(Debug)]
+pub struct EnchantmentBake {
+    pub effects: EnchantmentEffects,
+    pub issues: Result<Vec<EnchantmentIssue>, LootRegistriesMissing>,
+    pub unsupported: Vec<UnsupportedEffect>,
+}
+
 pub fn bake_enchantment_effects(
     registries: &Registries,
     loot: Option<LootSources<'_>>,
-) -> (
-    EnchantmentEffects,
-    Result<Vec<EnchantmentIssue>, LootRegistriesMissing>,
-) {
+) -> EnchantmentBake {
     let mut issues = Vec::new();
     let Some(registry) = registries.registry::<EnchantmentFile>() else {
-        return (EnchantmentEffects::default(), Ok(issues));
+        return EnchantmentBake {
+            effects: EnchantmentEffects::default(),
+            issues: Ok(issues),
+            unsupported: Vec::new(),
+        };
     };
     let names = loot.map(|loot| RegistryNames::new(registries, loot.items));
     let (mut baker, missing) = match loot
@@ -92,10 +100,11 @@ pub fn bake_enchantment_effects(
                         named: loot.named,
                         entities: KnownEntities::VictimAndAttackers,
                     }),
-                    || {
+                    |position| {
                         unsupported.push(UnsupportedEffect {
                             enchantment: name.clone(),
                             component: EnchantmentEffectComponentType::Damage,
+                            position,
                         });
                     },
                 ),
@@ -106,10 +115,11 @@ pub fn bake_enchantment_effects(
                         named: loot.named,
                         entities: KnownEntities::Victim,
                     }),
-                    || {
+                    |position| {
                         unsupported.push(UnsupportedEffect {
                             enchantment: name.clone(),
                             component: EnchantmentEffectComponentType::DamageProtection,
+                            position,
                         });
                     },
                 ),
@@ -117,13 +127,11 @@ pub fn bake_enchantment_effects(
             }
         })
         .collect();
-    (
-        EnchantmentEffects {
-            by_enchantment,
-            unsupported,
-        },
-        missing.map_or(Ok(issues), Err),
-    )
+    EnchantmentBake {
+        effects: EnchantmentEffects { by_enchantment },
+        issues: missing.map_or(Ok(issues), Err),
+        unsupported,
+    }
 }
 
 fn check_requirements(
@@ -166,21 +174,22 @@ fn bake_hit_effects(
     mut baker: Option<&mut ConditionBaker<'_>>,
     conditionals: Option<&[ConditionalEffect<ValueEffect>]>,
     facts: Option<HitFacts<'_>>,
-    mut unsupported: impl FnMut(),
+    mut unsupported: impl FnMut(usize),
 ) -> Vec<BakedConditional> {
     conditionals
         .into_iter()
         .flatten()
-        .filter_map(|conditional| bake_conditional(baker.as_deref_mut(), conditional))
-        .filter(|baked| {
+        .enumerate()
+        .filter_map(|(position, conditional)| {
+            let baked = bake_conditional(baker.as_deref_mut(), conditional)?;
             let offered = baked
                 .requirements
                 .as_ref()
                 .is_none_or(|requirements| facts.is_some_and(|facts| facts.offers(requirements)));
             if !offered {
-                unsupported();
+                unsupported(position);
             }
-            offered
+            offered.then_some(baked)
         })
         .collect()
 }

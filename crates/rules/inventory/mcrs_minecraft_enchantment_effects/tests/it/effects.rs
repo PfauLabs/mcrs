@@ -5,8 +5,9 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
 use mcrs_minecraft_enchantment_effects::{
-    EffectInputs, EnchantedHit, EnchantmentEffects, LootSources, UnsupportedEffect, attack_damage,
-    bake_enchantment_effects, damage_protection, item_damage, stack_modifiers,
+    EffectInputs, EnchantedHit, EnchantmentBake, EnchantmentEffects, LootSources,
+    UnsupportedEffect, attack_damage, bake_enchantment_effects, damage_protection, item_damage,
+    stack_modifiers,
 };
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
@@ -54,6 +55,7 @@ const BAD_REQUIREMENTS: [(&str, &str, &str); 4] = [
 
 struct Baked {
     effects: EnchantmentEffects,
+    unsupported: Vec<UnsupportedEffect>,
     issues: Vec<String>,
     named: NamedEntries,
     enchantments: Vec<(&'static str, EnchantmentLevel)>,
@@ -83,7 +85,11 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
     let items = test_item_table();
     let (named, _) = bake_named_entries(definitions, &registries, items)
         .expect("the loot registries are declared");
-    let (effects, issues) = bake_enchantment_effects(
+    let EnchantmentBake {
+        effects,
+        issues,
+        unsupported,
+    } = bake_enchantment_effects(
         &registries,
         Some(LootSources {
             definitions,
@@ -132,6 +138,7 @@ static BAKED: LazyLock<Baked> = LazyLock::new(|| {
     .to_vec();
     Baked {
         effects,
+        unsupported,
         issues: issues
             .expect("the loot registries are declared")
             .iter()
@@ -264,10 +271,11 @@ fn hit_by(victim: EntityType, direct: EntityType, damage_type: &str) -> Enchante
 #[test]
 fn the_shipped_enchantments_change_a_hit_on_a_matching_victim_or_type() {
     assert_eq!(
-        BAKED.effects.unsupported(),
+        BAKED.unsupported,
         [UnsupportedEffect {
             enchantment: "t:key_set".parse().expect("an identifier"),
             component: EnchantmentEffectComponentType::Damage,
+            position: 0,
         }]
     );
     let weapon = |enchantment, victim, direct, added| Weapon {

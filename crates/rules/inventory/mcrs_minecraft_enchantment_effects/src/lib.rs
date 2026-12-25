@@ -12,7 +12,7 @@ mod value;
 
 pub use attack_damage::attack_damage;
 pub use attributes::stack_modifiers;
-pub use bake::{EnchantmentIssue, LootSources, bake_enchantment_effects};
+pub use bake::{EnchantmentBake, EnchantmentIssue, LootSources, bake_enchantment_effects};
 pub use damage_protection::damage_protection;
 pub use effect_inputs::EffectInputs;
 pub use enchanted_hit::EnchantedHit;
