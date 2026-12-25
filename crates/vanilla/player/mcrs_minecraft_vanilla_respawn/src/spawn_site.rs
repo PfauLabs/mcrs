@@ -4,7 +4,7 @@ use bevy_ecs::system::{Query, Res, SystemParam};
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
@@ -62,7 +62,7 @@ pub(crate) struct SpawnSite<'w, 's> {
     own: Option<Res<'w, DimensionLabel>>,
     default_mode: Option<Res<'w, DefaultGameMode>>,
     rules: Option<Res<'w, GameRules>>,
-    tables: Option<Res<'w, Versioned<Tables>>>,
+    tables: Option<Res<'w, Baked<Tables>>>,
     dimension: Query<
         'w,
         's,
@@ -210,9 +210,9 @@ impl SpawnSite<'_, '_> {
         let blocks = SpawnBlocks {
             world: BlockWorld {
                 blocks: &view,
-                table: &tables.value().collision,
+                table: &tables.collision,
             },
-            tables: tables.value(),
+            tables,
             min_y: config.min_y,
             max_y: config.max_y(),
         };

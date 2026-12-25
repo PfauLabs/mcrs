@@ -11,7 +11,7 @@ use mcrs_minecraft_command::{Lookup, LootCheck, LootDefinition, LootFault};
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
 use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets};
 use mcrs_minecraft_command_registry::RegistryLookup;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
@@ -83,7 +83,7 @@ pub struct VanillaWorld<'w, 's> {
     bans: Option<Res<'w, BanList>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     blocks: Option<Res<'w, Blocks>>,
-    loot: Option<Res<'w, Versioned<BakedLoot>>>,
+    loot: Option<Res<'w, Baked<BakedLoot>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     bodies: Query<'w, 's, BodyItem>,
     index: Option<Res<'w, MobIndex>>,
@@ -205,7 +205,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn loot(&self) -> Option<&BakedLoot> {
-        self.loot.as_deref().map(|loot| &**loot.value())
+        self.loot.as_deref().map(|loot| &**loot)
     }
 
     pub fn loot_checker(&self) -> Option<LootChecker<'_>> {

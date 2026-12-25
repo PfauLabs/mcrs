@@ -66,10 +66,9 @@ A dimension that closes gives its memory back. After 1000 dimensions closed, the
 
 ## Step 1: baked tables
 
-A baked table is immutable, has many readers and has one owner. The host already shares the
-registries this way: `Versioned<RegistrySnapshot>` holds an `Arc` and a version. RFD 71 allows
+A baked table is immutable, has many readers and has one owner. RFD 71 allows
 shared ownership of an immutable value that a `'static` task reads. A cell runs on its own
-thread, so its reads have the same need. The baked tables use the same `Versioned` type.
+thread, so its reads have the same need. `Baked<T>` in `mcrs_minecraft_core` holds the `Arc`.
 
 The rule for new code: a plugin of a dimension does not bake a table from the registries. The
 host bakes it, and the dimension receives it when it opens.

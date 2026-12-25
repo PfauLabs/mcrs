@@ -9,7 +9,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
@@ -92,7 +92,7 @@ pub(crate) fn think_mobs<A>(
     world: WorldView,
     time: Res<GameTime>,
     seed: Res<WorldSeed>,
-    tables: Res<Versioned<Tables>>,
+    tables: Res<Baked<Tables>>,
     players: Players,
     panic_causes: Res<AiPanicCauses<A>>,
     mut thinkers: Query<Thinker<A>>,
@@ -122,7 +122,7 @@ pub(crate) fn think_mobs<A>(
         tick: now,
         seed: *seed,
         players: AiPlayers(&players),
-        world: BlockGoalWorld::new(&blocks, &tables.value().collision),
+        world: BlockGoalWorld::new(&blocks, &tables.collision),
         sections: SightBlocks(&blocks),
         panic_causes: &panic_causes,
     };

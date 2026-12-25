@@ -38,7 +38,7 @@ use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
-use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -725,7 +725,7 @@ pub(crate) fn red(text: Text<Named>) -> Text<Named> {
 fn execute_conditions_test_players_predicates_blocks_and_block_entities() {
     let mut app = command_host(Limits::default());
     app.insert_resource(raining());
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins(VanillaBlocksPlugin::default());
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
     let (op, _) = server.join(OPERATOR, "Op");

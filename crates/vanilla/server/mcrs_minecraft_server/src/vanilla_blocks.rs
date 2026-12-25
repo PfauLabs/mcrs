@@ -1,11 +1,10 @@
-use bevy_app::{App, Plugin, SubApp};
+use bevy_app::{App, Plugin};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_engine_block::{
-    BakedDrops, BlockBake, BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules,
-    SharedBlockBakePlugin,
+    BakedDrops, BlockBake, BlockSimulationConfig, BlockTablesPlugin,
 };
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
@@ -15,14 +14,6 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
-
-pub const VANILLA_BAKE: BlockSimulationPlugin<SupportAndConnections, VanillaBlockDrops> =
-    BlockSimulationPlugin {
-        bake: BlockBake {
-            rules: bake_rules,
-            drops: bake_drops,
-        },
-    };
 
 pub struct VanillaBlocksPlugin {
     pub chain_limit: ChainLimit,
@@ -42,16 +33,14 @@ impl Plugin for VanillaBlocksPlugin {
             chain_limit: self.chain_limit,
             ..KernelConfig::default()
         }));
-        app.insert_resource(DimensionBlockRules(install_simulation));
-        app.add_plugins(SharedBlockBakePlugin {
-            bake: VANILLA_BAKE.bake,
+        app.add_plugins(BlockTablesPlugin {
+            bake: BlockBake {
+                rules: bake_rules,
+                drops: bake_drops,
+            },
         });
         add_loot_tables(&mut app.world_mut().get_resource_or_init::<RegistryAdditions>());
     }
-}
-
-fn install_simulation(sub_app: &mut SubApp) {
-    sub_app.add_plugins(VANILLA_BAKE);
 }
 
 fn bake_drops(

@@ -1,6 +1,5 @@
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use std::ops::ControlFlow;
-use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -192,7 +191,7 @@ impl ComponentsSide {
             )
                 .chain(),
         )
-        .insert_resource(Versioned::new(Arc::new(scene.tables)))
+        .insert_resource(Baked::new(scene.tables))
         .add_plugins(EntityMotionPlugin);
         let world = app.world_mut();
         let mut index = SectionIndex::new();

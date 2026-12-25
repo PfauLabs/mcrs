@@ -3,8 +3,6 @@ use crate::mob_index::forget_mob;
 use crate::mob_index::index_mob;
 use crate::mob_messages::MobSpawned;
 use crate::mob_messages::MobSwung;
-use crate::physics_tables::PhysicsTablesBuild;
-use crate::physics_tables::bake_physics_tables;
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
@@ -22,12 +20,6 @@ impl Plugin for MobPlugin {
         app.add_message::<MobSwung>();
         app.add_observer(index_mob);
         app.add_observer(forget_mob);
-        app.add_systems(
-            FixedUpdate,
-            bake_physics_tables()
-                .in_set(PhysicsTablesBuild)
-                .in_set(TickSet::DomainInput),
-        );
         app.configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project));
     }
 }

@@ -2,7 +2,6 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_registries::replace_registries;
 use mcrs_minecraft_engine_section::SectionIndex;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_item::Text;
@@ -13,8 +12,7 @@ use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries_with};
-use mcrs_minecraft_registry_load::RegistryAdditions;
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use super::block_place::{Placer, on_the_ground, placer_in, use_on};
@@ -136,47 +134,6 @@ fn wall_above_honey_block_and_e8_stacked_wall_with_post() {
     world.set(up + Direction::Up.normal(), torch, BlockUpdateFlags::ALL);
     assert_eq!(world.block_at(up), upper_post);
     assert_eq!(world.block_at(P), wall_tall_post);
-}
-
-fn nether_fences_are_wooden(additions: &mut RegistryAdditions) {
-    additions.files.insert(
-        "nether_fences",
-        "data/minecraft/tags/block/wooden_fences.json",
-        r#"{"values":["minecraft:nether_brick_fence"]}"#,
-    );
-    additions.embedded_packs.push("nether_fences".to_owned());
-}
-
-fn con_data_002_a_registry_reload_rebuilds_both_connection_tables() {
-    let (mut server, placer, ground, dimension) = fence_placer(on_the_ground);
-    let blocks = server.world().resource::<Blocks>();
-    let nether_fence = blocks
-        .default_state("minecraft:nether_brick_fence")
-        .unwrap();
-    let fence = blocks.default_state("minecraft:oak_fence").unwrap();
-    let entry = blocks.block("minecraft:oak_fence").unwrap();
-    let fence_east = entry
-        .with_text(entry.default_state_id, "east", "true")
-        .unwrap();
-    let target = ground + Direction::Up.normal();
-    let east = target + Direction::East.normal();
-    let rewrite = |server: &mut PlayServer, pos, new_state| {
-        write_block(server, dimension, pos, new_state, KEEP_SHAPE);
-        ticks(server, 2);
-    };
-
-    rewrite(&mut server, east, nether_fence);
-    server.queue(placer.anchor, &use_on(east, Direction::West, 1));
-    ticks(&mut server, 2);
-    assert_eq!(block_at(&mut server, dimension, target), fence);
-
-    rewrite(&mut server, target, BlockStateId::AIR);
-    let reg = test_registries_with(nether_fences_are_wooden);
-    replace_registries(server.world(), reg);
-    ticks(&mut server, 2);
-    server.queue(placer.anchor, &use_on(east, Direction::West, 2));
-    ticks(&mut server, 2);
-    assert_eq!(block_at(&mut server, dimension, target), fence_east);
 }
 
 fn plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_has_no_connection()
@@ -398,10 +355,6 @@ fn connections_on_place_and_change() {
     run_case(
         &mut failed,
         wall_above_honey_block_and_e8_stacked_wall_with_post,
-    );
-    run_case(
-        &mut failed,
-        con_data_002_a_registry_reload_rebuilds_both_connection_tables,
     );
     run_case(&mut failed, plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_has_no_connection);
     run_case(

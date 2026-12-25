@@ -18,7 +18,7 @@ use bevy_ecs::system::SystemParamItem;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_motion::BlockPass;
@@ -76,7 +76,7 @@ fn tiles_stirred(stirred: Res<StirredTiles>) -> bool {
 pub(crate) struct ServerBlocks<'w, 's> {
     dimension: Single<'w, 's, Entity, With<Dimension>>,
     world: WorldView<'w, 's>,
-    tables: If<Res<'w, Versioned<Tables>>>,
+    tables: If<Res<'w, Baked<Tables>>>,
 }
 
 impl BlockSource for ServerBlocks<'static, 'static> {
@@ -88,9 +88,9 @@ impl BlockSource for ServerBlocks<'static, 'static> {
         pass.run(
             &BlockWorld {
                 blocks: &blocks,
-                table: &tables.value().collision,
+                table: &tables.collision,
             },
-            tables.value(),
+            tables,
         );
     }
 }

@@ -6,7 +6,7 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use mcrs_minecraft_collision_query::{NoBodies, Scratch, Tables, View};
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -28,7 +28,7 @@ impl Plugin for PlayerPosePlugin {
         app.add_systems(
             FixedUpdate,
             select_player_poses
-                .run_if(resource_exists::<Versioned<Tables>>)
+                .run_if(resource_exists::<Baked<Tables>>)
                 .in_set(PoseSystems::Select),
         );
     }
@@ -37,7 +37,7 @@ impl Plugin for PlayerPosePlugin {
 fn select_player_poses(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
-    tables: Res<Versioned<Tables>>,
+    tables: Res<Baked<Tables>>,
     mut players: Query<
         (
             &Transform,
@@ -57,9 +57,9 @@ fn select_player_poses(
     };
     let block_world = BlockWorld {
         blocks: &blocks,
-        table: &tables.value().collision,
+        table: &tables.collision,
     };
-    let view = View::new(&block_world, &NoBodies, tables.value());
+    let view = View::new(&block_world, &NoBodies, &tables);
     for (transform, &ShiftKey(shift), &PlayerFlying(flight), mode, attributes, rules, mut pose) in
         &mut players
     {

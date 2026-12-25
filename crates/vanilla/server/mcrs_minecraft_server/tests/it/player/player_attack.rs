@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_environment::AdvanceTime;
@@ -1354,7 +1354,7 @@ fn a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep() {
 }
 
 fn add_items(app: &mut App) {
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins((VanillaItemEntityPlugin, InventoryPersistencePlugin));
 }
 

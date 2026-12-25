@@ -1,11 +1,9 @@
-use std::sync::Arc;
-
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_block_support::SupportAndConnections;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::{BlockDropRules, BlockRules};
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
@@ -34,7 +32,7 @@ impl TableAddresses {
 }
 
 fn address<T: Send + Sync + 'static>(world: &World) -> *const T {
-    Arc::as_ptr(world.resource::<Versioned<T>>().value())
+    std::ptr::from_ref(&**world.resource::<Baked<T>>())
 }
 
 fn open(app: &mut App, dimension: &str) -> Entity {

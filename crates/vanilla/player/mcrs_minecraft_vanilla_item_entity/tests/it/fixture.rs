@@ -1,5 +1,4 @@
-use mcrs_minecraft_core::Versioned;
-use std::sync::Arc;
+use mcrs_minecraft_core::Baked;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -97,7 +96,7 @@ pub fn app() -> App {
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
     .insert_resource(ids)
-    .insert_resource(Versioned::new(Arc::new(Tables::new(blocks.table))))
+    .insert_resource(Baked::new(Tables::new(blocks.table)))
     .init_resource::<BirthClock>()
     .insert_resource(*TABLE)
     .insert_resource(CurrentRegistries::new(test_registries().clone()))

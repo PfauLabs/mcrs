@@ -9,7 +9,7 @@ use bevy_ecs::system::Single;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_world::block_at;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
@@ -67,14 +67,14 @@ pub(crate) fn apply_landings(
     mut commands: Commands,
     landed: Query<(Entity, &Landed, &Falling, &EntityUuid, &Body)>,
     dimension: Single<Entity, With<Dimension>>,
-    rules: Res<Versioned<FallingBlockRules>>,
+    rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
     game_rules: Option<Res<GameRules>>,
     mut blocks: MessageWriter<BlockSetRequest>,
     mut changes: MessageWriter<ColumnChange>,
     mut kept: Local<Vec<Kept>>,
 ) {
-    let rules = &**rules.value();
+    let rules = &**rules;
     kept.clear();
     for (entity, Landed { target, .. }, _, key, _) in &landed {
         kept.push(Kept {

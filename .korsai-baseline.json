@@ -1233,11 +1233,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_block::block_simulation::InertBlocks",
-      "fingerprint": "757cb39d05bfbe2c"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_block::pending_writes::BlockWrites",
       "fingerprint": "48489344cafe4f08"
     },
@@ -3000,11 +2995,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_server::generator_order::GeneratorOrderPlugin",
       "fingerprint": "d74256ceab12654a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_server::vanilla_blocks::VANILLA_BAKE",
-      "fingerprint": "26b79a94555eb637"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -5105,11 +5095,6 @@
       "rule": "test-only-api",
       "key": "mcrs_minecraft_engine_edge::muxer_stage::MuxerStage::views",
       "fingerprint": "d5fc8d0aa35f1b76"
-    },
-    {
-      "rule": "test-only-api",
-      "key": "mcrs_minecraft_engine_registries::registry_snapshot::replace_registries",
-      "fingerprint": "5f6aab39285d86a9"
     },
     {
       "rule": "test-only-api",

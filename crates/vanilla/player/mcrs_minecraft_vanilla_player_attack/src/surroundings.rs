@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_query::{NoBodies, Tables, View};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_table::BlockWorld;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_tick::travel::climbable;
 use mcrs_minecraft_volume::BlockVolume;
@@ -15,7 +15,7 @@ use mcrs_minecraft_volume::BlockVolume;
 pub(crate) struct Surroundings<'w, 's> {
     world: WorldView<'w, 's>,
     definitions: Option<Res<'w, Blocks>>,
-    tables: Option<Res<'w, Versioned<Tables>>>,
+    tables: Option<Res<'w, Baked<Tables>>>,
 }
 
 impl Surroundings<'_, '_> {
@@ -32,9 +32,9 @@ impl Surroundings<'_, '_> {
             || self.tables.as_deref().is_some_and(|tables| {
                 let world = BlockWorld {
                     blocks: &blocks,
-                    table: &tables.value().collision,
+                    table: &tables.collision,
                 };
-                climbable(View::new(&world, &NoBodies, tables.value()), position).is_some()
+                climbable(View::new(&world, &NoBodies, tables), position).is_some()
             })
     }
 }

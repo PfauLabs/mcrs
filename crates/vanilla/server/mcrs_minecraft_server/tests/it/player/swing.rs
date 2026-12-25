@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -66,7 +66,7 @@ struct ObservedSwing {
 
 fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.insert_resource(CommandLimits(Limits::default()));
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));

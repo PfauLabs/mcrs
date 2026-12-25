@@ -18,7 +18,7 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use core::marker::PhantomData;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Orientation;
@@ -100,7 +100,7 @@ impl Plugin for MobAiSetPlugin {
                 .after(TickSet::ClientInput)
                 .after(DamageSet::Count)
                 .before(TickSet::Simulate)
-                .run_if(resource_exists::<Versioned<Tables>>)
+                .run_if(resource_exists::<Baked<Tables>>)
                 .run_if(tick_runs_normally)
                 .in_set(GameTickSystems),
         )

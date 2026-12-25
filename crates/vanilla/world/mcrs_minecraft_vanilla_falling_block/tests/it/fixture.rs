@@ -1,9 +1,8 @@
-use mcrs_minecraft_core::Versioned;
-use std::sync::Arc;
+use mcrs_minecraft_core::Baked;
 use std::sync::LazyLock;
 
 use bevy_app::App;
-use bevy_app::{FixedFirst, FixedUpdate};
+use bevy_app::{FixedFirst, FixedUpdate, PreUpdate};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
@@ -22,6 +21,8 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block::BlockTablesPlugin;
+use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
@@ -47,6 +48,7 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_regist
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
+use mcrs_minecraft_vanilla_falling_block::FallingBlockRulesPlugin;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::SectionBlocksMut;
@@ -117,7 +119,7 @@ pub fn app(settings: Settings) -> App {
     .insert_resource(blocks.clone())
     .insert_resource(items.clone())
     .insert_resource(CurrentRegistries::new(test_registries().clone()))
-    .insert_resource(Versioned::new(Arc::new(TABLES.clone())))
+    .insert_resource(Baked::new(TABLES.clone()))
     .init_resource::<GameTime>()
     .init_resource::<BirthClock>()
     .insert_resource(test_item_table())
@@ -126,8 +128,10 @@ pub fn app(settings: Settings) -> App {
         EntityMotionPlugin,
         EntityMotionReplicationPlugin,
         ItemEntityPlugin,
-        BlockSimulationPlugin::INERT,
-        FallingBlockPlugin {
+        BlockTablesPlugin::INERT,
+        BlockSimulationPlugin::<InertBlocks, InertBlocks>::default(),
+        FallingBlockPlugin,
+        FallingBlockRulesPlugin {
             settings,
             concrete_pairs: vec![PackConcretePairs {
                 pack: "mcrs".to_owned(),
@@ -157,6 +161,7 @@ pub fn app(settings: Settings) -> App {
         }
     }
     world.spawn((Dimension, DimensionTypeConfig::new(-64, 384), index));
+    app.world_mut().run_schedule(PreUpdate);
     app.world_mut().run_schedule(FixedFirst);
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {

@@ -24,7 +24,6 @@ use mcrs_minecraft_engine_entity::{
 };
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
-use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_section::{BlockEntity, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter, SessionAnchors};
@@ -316,7 +315,7 @@ fn an_inventory_crosses_a_dimension_change() {
     let mut app = host_app::make_host_app();
     app.add_plugins(InventoryPersistencePlugin)
         .add_plugins(ChatPlugin);
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     let mut server = PlayServer::start_in(
         app,
         &[

@@ -15,7 +15,7 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
-use mcrs_minecraft_engine_registries::{KnownPacks, install_item_table, install_registries};
+use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
@@ -321,7 +321,7 @@ pub fn add_placing_plugins(app: &mut App) {
 
 pub fn placing_app_with(table: ItemTable) -> App {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), table).unwrap();
+    app.insert_resource(table);
     add_placing_plugins(&mut app);
     app
 }

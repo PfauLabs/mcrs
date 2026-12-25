@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_registries"
-description = "The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world"
+description = "The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and copies them to each dimension world"
 version.workspace = true
 edition.workspace = true
 
@@ -58,6 +58,3 @@ tracing-subscriber = "0.3"
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_worldgen_key.workspace = true
-
-[features]
-test-support = []

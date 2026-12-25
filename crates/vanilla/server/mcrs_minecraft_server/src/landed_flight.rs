@@ -5,7 +5,7 @@ use bevy_ecs::prelude::{Local, On, Query, Res, Single, With};
 use mcrs_minecraft_collision_query::{NoBodies, Scratch, Tables, View};
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -30,7 +30,7 @@ fn stop_flight_near_ground(
     change: On<GameModeChanged>,
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
-    tables: Option<Res<Versioned<Tables>>>,
+    tables: Option<Res<Baked<Tables>>>,
     mut players: Query<
         (
             &Transform,
@@ -60,9 +60,9 @@ fn stop_flight_near_ground(
     };
     let block_world = BlockWorld {
         blocks: &blocks,
-        table: &tables.value().collision,
+        table: &tables.collision,
     };
-    let view = View::new(&block_world, &NoBodies, tables.value());
+    let view = View::new(&block_world, &NoBodies, &tables);
     let entity = QueryEntity {
         key: EntityUuid::default(),
         position: transform.translation,

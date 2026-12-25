@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_registries::{install_item_table, install_registries};
+use mcrs_minecraft_engine_registries::install_registries;
 use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -64,7 +64,7 @@ impl World {
             let items = test_corpus().1.clone();
             install_registries(app.world_mut(), loot_registries().clone(), blocks, items);
         }
-        install_item_table(app.world_mut(), test_item_table()).unwrap();
+        app.insert_resource(test_item_table());
         app.add_plugins((
             VanillaBlocksPlugin { chain_limit },
             VanillaEntityPhysicsPlugin,

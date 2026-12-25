@@ -9,12 +9,11 @@ use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::{Mut, World};
 use mcrs_engine_cell::{SubAppWorld, Tick};
-use mcrs_minecraft_core::{Versioned, WorldDifficulty};
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnTraceLog, HotTicket, LoadCentres, TraceEvent,
 };
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_profile_key::ServicesKeys;
@@ -71,7 +70,6 @@ pub struct DimInput {
     pub(crate) game_rules: Option<GameRules>,
     pub(crate) tick_state: Option<TickState>,
     pub(crate) tick_timing: Option<TickTiming>,
-    pub(crate) registries: Option<Versioned<RegistrySnapshot>>,
     pub(crate) dimensions: Option<RunningDimensions>,
     pub(crate) services_keys: Option<ServicesKeys>,
     pub(crate) players: Option<Vec<RosterRow>>,
@@ -246,9 +244,6 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     }
     if let Some(tick_timing) = input.tick_timing {
         world.insert_resource(tick_timing);
-    }
-    if let Some(registries) = input.registries {
-        mcrs_minecraft_engine_registries::apply_registries(world, registries);
     }
     if let Some(dimensions) = input.dimensions {
         world.insert_resource(dimensions);
@@ -468,7 +463,6 @@ pub(crate) mod tests {
             game_rules: None,
             tick_state: None,
             tick_timing: None,
-            registries: None,
             dimensions: None,
             services_keys: None,
             players: None,

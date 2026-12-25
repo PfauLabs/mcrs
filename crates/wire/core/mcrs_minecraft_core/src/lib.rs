@@ -1,10 +1,10 @@
+#[cfg(feature = "bevy")]
+pub mod baked;
 pub mod direction;
 pub mod heightmap;
 pub mod mirror;
 pub mod rotation;
 pub mod version;
-#[cfg(feature = "bevy")]
-pub mod versioned;
 
 mod block_state_number;
 mod cardinal_light;
@@ -15,6 +15,8 @@ mod look;
 mod look_anchor;
 mod slice;
 
+#[cfg(feature = "bevy")]
+pub use baked::Baked;
 pub use block_state_number::BlockStateNumber;
 pub use cardinal_light::CardinalLight;
 pub use cave_surface::CaveSurface;
@@ -28,5 +30,3 @@ pub use mirror::Mirror;
 pub use rotation::Rotation;
 pub use slice::put;
 pub use version::{CorpusVersionError, PackVersion, VERSION, Version, check_corpus_version};
-#[cfg(feature = "bevy")]
-pub use versioned::Versioned;

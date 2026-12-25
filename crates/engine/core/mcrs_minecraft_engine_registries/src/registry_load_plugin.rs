@@ -1,7 +1,7 @@
 use crate::asset_reader_packs::AssetReaderPacks;
+use crate::install_registries::install_registries;
 use crate::item_definitions::load_items;
 use crate::known_packs::{EnabledFeatures, KnownPacks};
-use crate::registry_snapshot::{install_item_table, install_registries};
 use crate::world_clock_plugin::WorldClockPlugin;
 use bevy_app::{App, AppExit, Plugin, PostStartup};
 use bevy_asset::AssetServer;
@@ -96,7 +96,7 @@ fn install(world: &mut World) -> Result<(), String> {
         mcrs_minecraft_block::definition::Blocks(definitions),
         mcrs_minecraft_item::Items(std::sync::Arc::new(items)),
     );
-    install_item_table(world, item_table).map_err(|error| error.to_string())?;
+    world.insert_resource(item_table);
     Ok(())
 }
 

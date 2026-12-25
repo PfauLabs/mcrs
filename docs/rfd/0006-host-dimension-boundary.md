@@ -546,18 +546,32 @@ a dimension.
 The maintainer decided that the host bakes each of these tables one time, and that the dimensions
 share the one immutable copy.
 
-The agent worked out these details:
+The maintainer also decided that the registries do not change while a dimension is open. One world
+then owns the bake, and no version is necessary to compare a table with the registries.
 
-- A baked table is a `Versioned<T>` with the version of the registry snapshot that it comes from.
-  The host bakes it again when the registries change.
-- A dimension receives the tables of the host when it is built, through
-  `DimensionBuilders::share`. It bakes nothing while the version of a table is the version of its
-  own snapshot.
-- When the registries change under an open dimension, that dimension bakes its own tables. Its
-  snapshot arrives through `DimInput`, and the types of the tables do not. The types `B` and `D`
-  of `BlockSimulationPlugin` come from the user, so a field of `DimInput` cannot name them.
-  Only `replace_registries` of the feature `test-support` changes the registries of a server
-  that runs.
-- A dimension without a host bakes its own tables with the same systems.
-- `BlockSimulationPlugin` alone bakes in each dimension. A host that also adds
-  `SharedBlockBakePlugin` with the same bake shares the tables.
+These details follow:
+
+- A baked table is a `Baked<T>`, an `Arc` without a version. It replaces `Versioned<T>`.
+- The host holds `CurrentRegistries`, `Blocks`, `Items` and `ItemTable` as resources. A dimension
+  receives a copy of them when it is built. `DimInput` has no field for the registries.
+- The host bakes in `PreUpdate` when the registries change. A dimension opens between two ticks, so
+  the tables of the host are complete before a dimension opens.
+- A dimension receives the tables through `DimensionBuilders::share`. A plugin of a dimension
+  bakes no table from the registries.
+- A bake that fails removes the table, so a new dimension does not receive an old table.
+- `BlockTablesPlugin`, `PhysicsTablesPlugin` and `FallingBlockRulesPlugin` bake. They go into the
+  world that owns the registries. A world without a host adds them to itself, or inserts a
+  `Baked<T>`.
+- `BlockTablesPlugin` also selects the block simulation of each dimension. `DimCellsPlugin` adds
+  the inert tables when no other plugin selected the block rules before.
+
+These options were rejected:
+
+- **A version beside each table.** The host and the dimension then both bake, and a version tells
+  which table is current. A counter for each value gave equal numbers to tables of different
+  registries, and a second load of the registries kept the old tables.
+- **A comparison of change ticks.** Two owners stay, and a dimension that opens before the bake of
+  the host keeps an old table.
+
+A reload of the data pack while the server runs must close the dimensions and open them again. A
+reload that keeps the dimensions open would reopen this decision.

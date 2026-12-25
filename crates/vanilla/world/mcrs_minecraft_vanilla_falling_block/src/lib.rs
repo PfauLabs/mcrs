@@ -10,6 +10,4 @@ mod falling_block_rules;
 
 pub use fall_request::FallRequest;
 pub use falling::{Falling, Landed, PendingFall};
-pub use falling_block_plugin::{
-    FallingBlockPlugin, FallingBlockSet, SharedFallingBlockRulesPlugin,
-};
+pub use falling_block_plugin::{FallingBlockPlugin, FallingBlockRulesPlugin, FallingBlockSet};

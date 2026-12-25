@@ -175,7 +175,7 @@ fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellConte
     {
         sub_app.insert_resource(codecs.close_and_copy());
     }
-    mcrs_minecraft_engine_registries::extract_registries(app.world(), sub_app.world_mut());
+    mcrs_minecraft_engine_registries::copy_registries(app.world(), sub_app.world_mut());
 
     sub_app.init_resource::<DimInbox>();
 

@@ -13,7 +13,7 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -31,7 +31,6 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
-use std::sync::Arc;
 
 fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
@@ -50,7 +49,7 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         )
             .chain(),
     )
-    .insert_resource(Versioned::new(Arc::new(Tables::new(blocks.table))))
+    .insert_resource(Baked::new(Tables::new(blocks.table)))
     .add_plugins(EntityMotionPlugin);
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {

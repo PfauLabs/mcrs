@@ -198,7 +198,7 @@ RFD 43 keeps `worldgen_fixtures` in `crates/` because "each is a normal dependen
 
 ## Out of scope
 
-- Test support in six other crates, each behind a feature `test-support` or `any(test, feature = "test-support")`: the inherent functions `corpus` and `shared_corpus` of `resource_set`, which step 4 still needs; `replace_registries` of `engine_registries`; `running` of the background writer of `engine_shared`; `BoxRegion` of `worldgen_feature`; `NoMoss` of `worldgen_tree_place`; and the feature of `client`, which step 5 removes. An inherent function of a type cannot move to another crate without a trait. Each needs its own issue.
+- Test support in five other crates, each behind a feature `test-support` or `any(test, feature = "test-support")`: the inherent functions `corpus` and `shared_corpus` of `resource_set`, which step 4 still needs; `running` of the background writer of `engine_shared`; `BoxRegion` of `worldgen_feature`; `NoMoss` of `worldgen_tree_place`; and the feature of `client`, which step 5 removes. An inherent function of a type cannot move to another crate without a trait. Each needs its own issue.
 - The modules `*_test_app` in `src/` of `gui_container`, `gui_in_world`, `gui_session` and `gui_worlds`. They are behind `#[cfg(test)]` and serve the unit tests of their own crate.
 - The move of `registry_fixtures`, `worldgen_fixtures` and `fixtures` to `tools/fixtures/`. After step 4, only fixture crates take the first two as a normal dependency.
 - `reencode` and `same_json` of `worldgen_fixtures`. They compare JSON values in memory and do not read a registry of the data pack. The author did not find a duplicate with `assert_vanilla_round_trip`.

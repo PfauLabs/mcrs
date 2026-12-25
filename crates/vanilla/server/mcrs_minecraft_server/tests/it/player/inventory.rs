@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, WorldSave};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
-use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_key::BirthSource;
@@ -86,7 +85,7 @@ const fn pick_up(slot: i16, button: u8) -> Sent {
 
 fn start(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins((
         DisconnectProtocolPlugin,
         VanillaEntityPhysicsPlugin,
