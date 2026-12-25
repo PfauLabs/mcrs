@@ -6,6 +6,7 @@ use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
 use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionStates};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
@@ -148,7 +149,7 @@ impl SimulatedSections for World {
     }
 }
 
-fn world(stone: BlockStateId, grass: BlockStateId, table: &RandomTickTable) -> World {
+fn world(stone: BlockStateId, grass: BlockStateId, table: &Baked<RandomTickTable>) -> World {
     let mut template = ChunkBlocks::new(SectionStates::homogeneous(stone));
     let mut blocks = PalettedSectionMut(&mut template.make_mut().0);
     for slot in 0..TICKING_PER_SECTION {
@@ -174,7 +175,7 @@ fn random_ticks(c: &mut Criterion) {
     else {
         return;
     };
-    let table = RandomTickTable::new([grass], |_| RandomTicks::BLOCK);
+    let table = Baked::new(RandomTickTable::new([grass], |_| RandomTicks::BLOCK));
     let mut world = world(stone, grass, &table);
     let behaviour = Counted::default();
     let config = KernelConfig::default();

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use mcrs_voxel::BlockStateId;
 
 bitflags::bitflags! {
@@ -12,7 +10,7 @@ bitflags::bitflags! {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RandomTickTable {
-    kinds: Arc<[RandomTicks]>,
+    kinds: Box<[RandomTicks]>,
 }
 
 impl RandomTickTable {

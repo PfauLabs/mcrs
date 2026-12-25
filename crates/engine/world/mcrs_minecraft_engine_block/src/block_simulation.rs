@@ -76,7 +76,6 @@ impl BlockDrops for InertBlocks {
 #[derive(Clone, Debug)]
 pub struct BlockRules<B> {
     behaviour: B,
-    random: RandomTickTable,
     footprints: Footprints,
 }
 
@@ -84,7 +83,6 @@ impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
     fn new(behaviour: B, definitions: &Blocks) -> Self {
         let states = || definitions.states();
         Self {
-            random: RandomTickTable::new(states(), |state| behaviour.random_ticks(state)),
             footprints: Footprints::new(states(), |state| behaviour.reach(state)),
             behaviour,
         }
@@ -172,6 +170,7 @@ where
         );
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
         builders.share::<Baked<BlockRules<B>>>();
+        builders.share::<Baked<RandomTickTable>>();
         builders.share::<Baked<BlockDropRules<D>>>();
         builders.share::<Baked<D::Loot>>();
     }
@@ -207,16 +206,19 @@ where
         app.add_systems(
             FixedUpdate,
             (
-                index_random_ticks::<B>.run_if(resource_exists_and_changed::<Baked<BlockRules<B>>>),
+                index_random_ticks.run_if(resource_exists_and_changed::<Baked<RandomTickTable>>),
                 drop_unrouted_requests.run_if(
                     on_message::<BlockSetRequest>
                         .or_eager(on_message::<BlockPlaceRequest>)
                         .and_then(not(resource_exists::<Blocks>
-                            .and_then(resource_exists::<Baked<BlockRules<B>>>))),
+                            .and_then(resource_exists::<Baked<BlockRules<B>>>)
+                            .and_then(resource_exists::<Baked<RandomTickTable>>))),
                 ),
                 drop_broken_blocks::<D>.run_if(on_message::<BlockBroken>),
                 run_block_simulation::<B, D>.run_if(
-                    resource_exists::<Blocks>.and_then(resource_exists::<Baked<BlockRules<B>>>),
+                    resource_exists::<Blocks>
+                        .and_then(resource_exists::<Baked<BlockRules<B>>>)
+                        .and_then(resource_exists::<Baked<RandomTickTable>>),
                 ),
                 remove_replaced_block_entities.run_if(on_message::<BlockPlaced>),
             )
@@ -255,6 +257,7 @@ struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> {
     simulation: ResMut<'w, BlockSimulation>,
     scheduled: ResMut<'w, ScheduledTicks>,
     rules: Res<'w, Baked<BlockRules<B>>>,
+    random_ticks: Res<'w, Baked<RandomTickTable>>,
     definitions: Res<'w, Blocks>,
     time: Res<'w, GameTime>,
     config: Res<'w, BlockSimulationConfig>,
@@ -512,7 +515,7 @@ fn run_block_simulation<B, D>(
                 columns: &scratch.random_listing.columns,
                 hits: &scratch.random_listing.hits,
                 speed,
-                table: &rules.random,
+                table: &kernel.random_ticks,
                 footprints: &rules.footprints,
                 seed,
             };
@@ -687,6 +690,9 @@ fn bake_block_rules<B, D>(
         return;
     };
     let rules = (bake.rules)(&blocks, registries.as_deref().map(|current| &**current));
+    commands.insert_resource(Baked::new(RandomTickTable::new(blocks.states(), |state| {
+        rules.random_ticks(state)
+    })));
     commands.insert_resource(Baked::new(BlockRules::new(rules, &blocks)));
 }
 
@@ -786,18 +792,11 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         reason = "the observers of simulation tickets and of section despawns write the index, so it must exist before any later command applies"
     )
 )]
-fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(world: &mut World) {
-    let Some(rules) = world.get_resource::<Baked<BlockRules<B>>>() else {
+fn index_random_ticks(world: &mut World) {
+    let Some(table) = world.get_resource::<Baked<RandomTickTable>>() else {
         return;
     };
-    let table = rules.random.clone();
-    if world
-        .get_resource::<RandomTickIndex>()
-        .is_some_and(|index| *index.table() == table)
-    {
-        return;
-    }
-    let mut index = RandomTickIndex::new(table);
+    let mut index = RandomTickIndex::new(table.clone());
     let mut dimensions = world.query::<(&SectionIndex, Option<&SectionSimulation>)>();
     for (section_index, simulation) in dimensions.iter(world) {
         for (pos, _, blocks) in section_index.with_blocks() {
