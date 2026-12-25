@@ -46,12 +46,7 @@ impl PartialEq for PlayerEntries {
 
 impl PlayerEntries {
     #[must_use]
-    pub fn for_own_player(&self) -> [MetadataEntry<'static>; 5] {
-        let [shared_flags, air, _pose, health, main_arm, skin_parts] = self.all();
-        [shared_flags, air, health, main_arm, skin_parts]
-    }
-
-    fn all(&self) -> [MetadataEntry<'static>; 6] {
+    pub fn changed_for_viewers(&self, sent: &Self) -> Vec<MetadataEntry<'static>> {
         let &Self {
             shared_flags,
             air,
@@ -61,39 +56,62 @@ impl PlayerEntries {
             skin_parts,
         } = self;
         [
-            MetadataEntry {
-                index: SHARED_FLAGS,
-                value: MetaDataValue::Byte(shared_flags.cast_signed()),
-            },
-            MetadataEntry {
-                index: AIR_SUPPLY,
-                value: MetaDataValue::VarInt(VarInt(i32::from(air.ticks()))),
-            },
-            MetadataEntry {
-                index: POSE,
-                value: MetaDataValue::Pose(pose),
-            },
-            MetadataEntry {
-                index: HEALTH,
-                value: MetaDataValue::Float(health),
-            },
-            MetadataEntry {
-                index: PLAYER_MAIN_ARM,
-                value: MetaDataValue::HumanoidArm(main_arm),
-            },
-            MetadataEntry {
-                index: PLAYER_SKIN_PARTS,
-                value: MetaDataValue::Byte(skin_parts.into_bits().cast_signed()),
-            },
+            (shared_flags != sent.shared_flags).then(|| shared_flags_entry(shared_flags)),
+            (air != sent.air).then(|| air_entry(air)),
+            (pose != sent.pose).then(|| pose_entry(pose)),
+            (health.to_bits() != sent.health.to_bits()).then(|| health_entry(health)),
+            (main_arm != sent.main_arm).then(|| main_arm_entry(main_arm)),
+            (skin_parts != sent.skin_parts).then(|| skin_parts_entry(skin_parts)),
         ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
+}
 
-    #[must_use]
-    pub fn changed_for_viewers(&self, sent: &Self) -> Vec<MetadataEntry<'static>> {
-        self.all()
-            .into_iter()
-            .zip(sent.all())
-            .filter_map(|(current, sent)| (current != sent).then_some(current))
-            .collect()
+#[must_use]
+pub fn shared_flags_entry(shared_flags: u8) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: SHARED_FLAGS,
+        value: MetaDataValue::Byte(shared_flags.cast_signed()),
+    }
+}
+
+#[must_use]
+pub fn air_entry(air: Air) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: AIR_SUPPLY,
+        value: MetaDataValue::VarInt(VarInt(i32::from(air.ticks()))),
+    }
+}
+
+fn pose_entry(pose: Pose) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: POSE,
+        value: MetaDataValue::Pose(pose),
+    }
+}
+
+#[must_use]
+pub fn health_entry(health: f32) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: HEALTH,
+        value: MetaDataValue::Float(health),
+    }
+}
+
+#[must_use]
+pub fn main_arm_entry(main_arm: MainArm) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: PLAYER_MAIN_ARM,
+        value: MetaDataValue::HumanoidArm(main_arm),
+    }
+}
+
+#[must_use]
+pub fn skin_parts_entry(skin_parts: DisplayedSkinParts) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: PLAYER_SKIN_PARTS,
+        value: MetaDataValue::Byte(skin_parts.into_bits().cast_signed()),
     }
 }

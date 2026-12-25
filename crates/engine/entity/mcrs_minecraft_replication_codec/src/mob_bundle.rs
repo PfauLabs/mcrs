@@ -4,14 +4,14 @@ use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    HEALTH, MOB_FLAG_LEFT_HANDED, MOB_FLAG_NO_AI, MOB_FLAGS, POSE,
+    MOB_FLAG_LEFT_HANDED, MOB_FLAG_NO_AI, MOB_FLAGS, POSE,
 };
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_replication::{MobState, ReportedEntry, record};
+use mcrs_minecraft_replication::{MobState, ReportedEntry, health_entry, record};
 use mcrs_voxel::BlockPos;
 
 const ITEM_STACK: u8 = 8;
@@ -176,13 +176,6 @@ pub(crate) fn pose_entry() -> MetadataEntry<'static> {
     MetadataEntry {
         index: POSE,
         value: MetaDataValue::Pose(Pose::Dying),
-    }
-}
-
-pub(crate) fn health_entry(health: f32) -> MetadataEntry<'static> {
-    MetadataEntry {
-        index: HEALTH,
-        value: MetaDataValue::Float(health),
     }
 }
 

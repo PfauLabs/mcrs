@@ -1,13 +1,15 @@
 use crate::despawn_inbound_player::despawn_inbound_player;
 use crate::pose_systems::PoseSystems;
-use crate::publish_player_entries::{publish_changed_entries, send_entered_entries};
+use crate::publish_player_entries::{
+    EntrySourceChanged, PublishPlayerEntries, publish_player_entries,
+};
 use crate::send_own_attributes::send_own_attributes;
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
-use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
@@ -63,7 +65,7 @@ impl Plugin for DimPlayerPlugin {
                     .in_set(TickSet::Simulate)
                     .in_set(GameTickSystems)
                     .before(MotionPass),
-                PoseSystems::Publish
+                PublishPlayerEntries
                     .in_set(TickSet::Project)
                     .after(DamageSet::Clamp)
                     .before(OwnAttributesSet),
@@ -77,12 +79,12 @@ impl Plugin for DimPlayerPlugin {
         );
         app.add_systems(
             FixedUpdate,
-            (
-                send_entered_entries.run_if(on_message::<PlayerEnteredWorld>),
-                publish_changed_entries,
-            )
-                .chain()
-                .in_set(PoseSystems::Publish),
+            publish_player_entries
+                .run_if(
+                    any_match_filter::<EntrySourceChanged>
+                        .or_else(on_message::<PlayerEnteredWorld>),
+                )
+                .in_set(PublishPlayerEntries),
         );
         app.add_systems(
             FixedPreUpdate,

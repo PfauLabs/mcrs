@@ -18,4 +18,5 @@ pub use player_respawned::PlayerRespawned;
 pub use player_signal::PlayerSignal;
 pub use player_tracker::PlayerTrackerPlugin;
 pub use pose_systems::PoseSystems;
+pub use publish_player_entries::PublishPlayerEntries;
 pub use replicated::{Replicated, Visibility};

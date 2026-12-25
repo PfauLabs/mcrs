@@ -2,7 +2,6 @@ use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Commands, DetectChanges, Entity, Populated, Query, Ref, ResMut, With};
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
-use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -53,7 +52,6 @@ pub fn publish_player_tiles(
             Option<&mut Replicated>,
             Option<&GameProfile>,
             Option<&Attributes>,
-            Option<&Dying>,
             EntrySources,
             Option<&HiddenBy>,
         ),
@@ -69,7 +67,6 @@ pub fn publish_player_tiles(
         replicated,
         profile,
         attributes,
-        dying,
         entry_sources,
         hidden_by,
     ) in &mut players
@@ -78,7 +75,10 @@ pub fn publish_player_tiles(
             continue;
         }
         let tile = TileKey::at(transform.translation);
-        let corpse_removed = dying.is_some_and(|dying| dying.state().corpse_removed());
+        let corpse_removed = entry_sources
+            .dying
+            .as_ref()
+            .is_some_and(|dying| dying.state().corpse_removed());
         let hidden = hidden_by.is_some_and(HiddenBy::hides_body);
         let visibility = visibility(hidden || corpse_removed);
         let sight = sight(hidden_by);
