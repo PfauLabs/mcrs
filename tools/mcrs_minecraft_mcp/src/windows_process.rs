@@ -21,6 +21,7 @@ use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
 use windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::Foundation::HANDLE_FLAG_INHERIT;
+use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Foundation::SetHandleInformation;
 use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
@@ -29,9 +30,19 @@ use windows_sys::Win32::Security::Authorization::SDDL_REVISION_1;
 use windows_sys::Win32::Security::PSECURITY_DESCRIPTOR;
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::Storage::FileSystem::CreateDirectoryW;
+use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_FIRST_PIPE_INSTANCE;
+use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_OUTBOUND;
+use windows_sys::Win32::System::Console::AttachConsole;
+use windows_sys::Win32::System::Console::CTRL_BREAK_EVENT;
+use windows_sys::Win32::System::Console::GenerateConsoleCtrlEvent;
+use windows_sys::Win32::System::Pipes::CreateNamedPipeW;
 use windows_sys::Win32::System::Pipes::PIPE_NOWAIT;
-use windows_sys::Win32::System::Pipes::SetNamedPipeHandleState;
+use windows_sys::Win32::System::Pipes::PIPE_READMODE_BYTE;
+use windows_sys::Win32::System::Pipes::PIPE_REJECT_REMOTE_CLIENTS;
+use windows_sys::Win32::System::Pipes::PIPE_TYPE_MESSAGE;
+use windows_sys::Win32::System::Threading::CREATE_NEW_PROCESS_GROUP;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+use windows_sys::Win32::System::Threading::DETACHED_PROCESS;
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 use windows_sys::Win32::System::Threading::GetProcessTimes;
 use windows_sys::Win32::System::Threading::OpenProcess;
@@ -46,6 +57,10 @@ use windows_sys::core::PCWSTR;
 use windows_sys::core::w;
 
 use crate::error::McpError;
+
+pub const INTERRUPT: &str = "--interrupt";
+
+const INPUT_BYTES: u32 = 64 * 1024;
 
 const RIGHTS_OF_A_PARENT: u32 = PROCESS_DUP_HANDLE
     | PROCESS_QUERY_LIMITED_INFORMATION
@@ -72,15 +87,23 @@ impl Process {
         }
     }
 
-    pub fn open_input(&self, _dir: &Path) -> io::Result<File> {
-        self.input()
+    pub fn send_line(&self, _dir: &Path, line: &str) -> io::Result<()> {
+        self.input()?.write_all(format!("{line}\n").as_bytes())
     }
 
-    pub fn ask_to_stop(&self, console_command: Option<&str>) -> io::Result<()> {
-        match console_command {
-            Some(line) => self.input()?.write_all(format!("{line}\n").as_bytes()),
-            None => self.kill(),
+    pub fn ask_to_stop(&self) -> io::Result<()> {
+        let pid_stays_taken = self.open()?;
+        let interrupt = Command::new(std::env::current_exe()?)
+            .arg(INTERRUPT)
+            .arg(self.pid.to_string())
+            .creation_flags(DETACHED_PROCESS)
+            .output()?;
+        drop(pid_stays_taken);
+        if interrupt.status.success() {
+            return Ok(());
         }
+        let cause = String::from_utf8_lossy(&interrupt.stderr);
+        Err(io::Error::other(cause.trim().to_owned()))
     }
 
     pub fn kill(&self) -> io::Result<()> {
@@ -129,6 +152,13 @@ impl Process {
     }
 }
 
+pub fn interrupt(pid: u32) -> io::Result<()> {
+    // SAFETY: the calls take plain integers and touch no memory of this process.
+    succeeded(unsafe { AttachConsole(pid) })?;
+    // SAFETY: as above.
+    succeeded(unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pid) })
+}
+
 pub fn create_private_dir(path: &Path) -> io::Result<()> {
     let path: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
@@ -165,14 +195,13 @@ pub fn watchdog(program: &Path, flag: &str) -> Command {
     command
 }
 
-pub fn spawn(mut command: Command, _dir: &Path) -> Result<(Child, Process), McpError> {
+pub fn spawn(mut command: Command, dir: &Path) -> Result<(Child, Process), McpError> {
     keep_own_streams();
-    let (reader, writer) = io::pipe().map_err(McpError::InputPipe)?;
+    let (reader, writer) = message_pipe(dir).map_err(McpError::InputPipe)?;
     set_inherited(writer.as_raw_handle(), true).map_err(McpError::InputPipe)?;
-    refuse_when_full(writer.as_raw_handle()).map_err(McpError::InputPipe)?;
     let mut child = command
         .stdin(reader)
-        .creation_flags(CREATE_NO_WINDOW)
+        .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
         .spawn()
         .map_err(|source| McpError::Spawn {
             program: PathBuf::from(command.get_program()),
@@ -209,12 +238,29 @@ fn set_inherited(handle: RawHandle, inherited: bool) -> io::Result<()> {
     succeeded(unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, flag) })
 }
 
-fn refuse_when_full(pipe: RawHandle) -> io::Result<()> {
-    let mode = PIPE_NOWAIT;
-    // SAFETY: the pipe is open, and the mode outlives the call.
-    succeeded(unsafe {
-        SetNamedPipeHandleState(pipe, &raw const mode, std::ptr::null(), std::ptr::null())
-    })
+fn message_pipe(dir: &Path) -> io::Result<(File, File)> {
+    let run = dir.file_name().unwrap_or_default().to_string_lossy();
+    let name = format!(r"\\.\pipe\mcrs_minecraft_mcp-{}-{run}", std::process::id());
+    let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    // SAFETY: the name ends with a zero and outlives the call.
+    let writer = unsafe {
+        CreateNamedPipeW(
+            wide.as_ptr(),
+            PIPE_ACCESS_OUTBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+            PIPE_TYPE_MESSAGE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            1,
+            INPUT_BYTES,
+            0,
+            0,
+            std::ptr::null(),
+        )
+    };
+    if writer == INVALID_HANDLE_VALUE {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the call above made this handle, and nothing else owns it.
+    let writer = unsafe { File::from_raw_handle(writer) };
+    Ok((File::open(name)?, writer))
 }
 
 fn succeeded(result: BOOL) -> io::Result<()> {

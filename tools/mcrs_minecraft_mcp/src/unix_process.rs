@@ -2,6 +2,8 @@ use std::fs::DirBuilder;
 use std::fs::File;
 use std::fs::OpenOptions;
 use std::io;
+use std::io::Write;
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::process::CommandExt;
@@ -25,23 +27,38 @@ pub struct Process {
 
 impl Process {
     pub fn alive(&self, dir: &Path) -> bool {
-        self.open_input(dir).is_ok()
+        input(dir).is_ok()
     }
 
-    pub fn open_input(&self, dir: &Path) -> io::Result<File> {
-        OpenOptions::new()
-            .write(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open(dir.join("stdin"))
+    pub fn send_line(&self, dir: &Path, line: &str) -> io::Result<()> {
+        let mut input = input(dir)?;
+        let line = format!("{line}\n");
+        // SAFETY: the FIFO is open, and the call touches no memory of this process.
+        let limit = unsafe { libc::fpathconf(input.as_raw_fd(), libc::_PC_PIPE_BUF) };
+        let limit = usize::try_from(limit).map_err(|_| io::Error::last_os_error())?;
+        if line.len() > limit {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("a line has at most {limit} bytes with its end"),
+            ));
+        }
+        input.write_all(line.as_bytes())
     }
 
-    pub fn ask_to_stop(&self, _console_command: Option<&str>) -> io::Result<()> {
+    pub fn ask_to_stop(&self) -> io::Result<()> {
         signal_group(self.pid, libc::SIGTERM)
     }
 
     pub fn kill(&self) -> io::Result<()> {
         signal_group(self.pid, libc::SIGKILL)
     }
+}
+
+fn input(dir: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(dir.join("stdin"))
 }
 
 pub fn create_private_dir(path: &Path) -> io::Result<()> {

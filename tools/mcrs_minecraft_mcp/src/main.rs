@@ -50,6 +50,22 @@ fn main() -> ExitCode {
         handle::stop_when_input_ends();
         return ExitCode::SUCCESS;
     }
+    #[cfg(windows)]
+    if let [word, pid] = args.as_slice()
+        && word == windows_process::INTERRUPT
+    {
+        let sent = pid
+            .parse()
+            .map_err(std::io::Error::other)
+            .and_then(windows_process::interrupt);
+        return match sent {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let Some(tool) = args.first() else {
         let mut supervisor = match Supervisor::serving(workdir) {
             Ok(supervisor) => supervisor,

@@ -22,6 +22,9 @@ session unless `"force":true`.
 Every tool that touches a checkout takes `workdir`, the absolute path of the worktree.
 The default is the directory where the binary started.
 
+A server listens on 127.0.0.1 only, because it does not check accounts. To let another machine join,
+pass `"env":{"MCRS_BIND_ADDRESS":"0.0.0.0"}` to `server_start`. This does not apply to `kind=vanilla`.
+
 ## Tools
 
 `mcrs_minecraft_mcp help` lists the tools and what each one does. An MCP client reads their
@@ -105,11 +108,12 @@ plugin only for `--control`.
   started and that inherited its input counts too, and `stop` ends the whole process group.
   On Windows a child is its process id with its creation time.
 - `command` writes to the console of the server through a FIFO in the run directory, on
-  Windows through a pipe that the server process holds. A full pipe is an error, not a wait. It
-  returns the console answers that appear within `window_ms` (2000) after each command.
-- `stop` sends `SIGTERM`, then `SIGKILL` after 10 s. On Windows it sends the console command
-  `stop` to a server and ends the process after 10 s; it ends a client at once.
-  A server that does not take the command ends at once, and the reply gives the cause.
+  Windows through a message pipe that the server process holds. The console gets the whole line or
+  nothing: a full pipe is an error, not a wait. On Unix a line longer than `PIPE_BUF` (512 bytes on
+  macOS, 4096 on Linux) is an error too. `command` returns the console answers that appear within
+  `window_ms` (2000) after each command.
+- `stop` sends `SIGTERM`, on Windows `CTRL_BREAK`, and ends the process after 60 s.
+  A process that does not take the signal ends at once, and the reply gives the cause.
   `stop` removes `handle.json` after the process ends.
 - `client_start` starts the client off screen by default: it sets `MCRS_OFFSCREEN=1280x720`,
   opens no window and takes no keyboard or mouse. `offscreen` sets another size,

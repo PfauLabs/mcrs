@@ -21,6 +21,8 @@ pub const WATCHDOG: &str = "--watchdog";
 
 const LOG: &str = "log.txt";
 
+const STOP_GRACE: Duration = Duration::from_secs(60);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -35,13 +37,6 @@ impl Kind {
             Self::Server => "s",
             Self::Vanilla => "v",
             Self::Client => "c",
-        }
-    }
-
-    fn stop_command(self) -> Option<&'static str> {
-        match self {
-            Self::Server | Self::Vanilla => Some("stop"),
-            Self::Client => None,
         }
     }
 }
@@ -160,8 +155,7 @@ impl Handle {
             });
         }
         self.process
-            .open_input(&self.dir())
-            .and_then(|mut input| input.write_all(format!("{line}\n").as_bytes()))
+            .send_line(&self.dir(), line)
             .map_err(|source| McpError::NoInput {
                 id: self.id.clone(),
                 source,
@@ -181,8 +175,8 @@ impl Handle {
         if !self.alive() {
             return Ok("had exited".to_owned());
         }
-        let asked = self.process.ask_to_stop(self.kind.stop_command());
-        if asked.is_ok() && wait_until_dead(self, Duration::from_secs(10)) {
+        let asked = self.process.ask_to_stop();
+        if asked.is_ok() && wait_until_dead(self, STOP_GRACE) {
             return Ok("stopped".to_owned());
         }
         let killed = self.process.kill();

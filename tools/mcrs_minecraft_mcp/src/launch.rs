@@ -94,6 +94,7 @@ pub fn server(
     let port = free_port().map_err(McpError::PortProbe)?;
     let mut env = vec![
         asset_root(workdir),
+        ("MCRS_BIND_ADDRESS".to_owned(), "127.0.0.1".to_owned()),
         ("MCRS_PORT".to_owned(), port.to_string()),
         ("MCRS_ONLINE_MODE".to_owned(), "off".to_owned()),
     ];
