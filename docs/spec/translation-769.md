@@ -87,6 +87,9 @@ and the environment of each run. A rule cites an experiment by its name.
 - **Client injection, page** and **client injection, type:** a 1.21.4 client joins a 1.21.4 server
   through an injector. The injector sends one packet and one `ping` for each marker. The client
   passes a case when it answers the ping.
+- **Far teleport:** a 1.21.4 client and a 26.4 client join a server of mcrs with the flat preset. An
+  agent in the 1.21.4 client prints the position of the other player in each client tick. The
+  console sends `tp` for the two players 24 times.
 
 ### 0.4 ID prefixes
 
@@ -255,7 +258,8 @@ Confidence: medium.
   TR769-ENT-004, and the third in TR769-ITEM-003. The up hop needs none of them.
 - **Writer copy:** it keeps the entity types (TR769-ENT-001) and one held orb (TR769-PLAY-007). It
   keeps the flags and the saddle of each saddle mob (TR769-ENT-006). It keeps the block offset of
-  each minecart (TR769-ENT-005).
+  each minecart (TR769-ENT-005). It keeps the last position of each entity, and the values of each
+  second packet that did not go out yet (TR769-ENT-007).
 - **Reader copy:** it keeps one container id for the cursor (TR769-SB-002).
 
 Provenance: `design`. Reason: the hop removes the two variant registries from the output, so no
@@ -922,6 +926,30 @@ and that value is not the default of the type. Kind: wire. Confidence: medium.
 
 Provenance: `black_box_confirmed` (summon values) for the forms, `design` for the change. Reason: a
 player sees and uses the saddle only by this value. Kind: wire. Confidence: high.
+
+### TR769-ENT-007: Position of an entity after a far move
+
+- **Observer:** a player.
+- **Difference:** after an `entity_position_sync` over a large distance, a 1.21.4 client can show
+  the entity at its old position, or between the old and the new position. The picture stays wrong
+  until the next packet with a position of this entity.
+- **Experiment, far teleport:** two players stand side by side and do not move. The console
+  teleports both to a place 100 blocks away, the viewer 0 to 2 ticks after the other. The viewer
+  has 1.21.4. In 2 of 24 runs, the viewer shows the other player at the new position for one tick,
+  then half of the way back, and then at the old position. The picture is the same 6.5 seconds
+  later. A second `entity_position_sync` with the same position corrects the picture in both runs.
+- **Behavior:** when the client got an `entity_position_sync` that moves an entity more than 8
+  blocks on one axis, it must get the same position of this entity one more time. The second packet
+  comes 5 to 20 ticks after the first one.
+- **No second packet:** the client gets no second packet when one of these events comes first:
+  - another packet with a position or a relative move of the entity;
+  - the removal of the entity.
+- **Other values:** the second packet does not change the rotation or the motion that the client
+  has from later packets.
+
+Provenance: `design`. Reason: experiment, far teleport. The wrong picture is complete 2 ticks after
+the first packet, so the second one comes later than that. A move of 8 blocks or less has the form
+of a relative move. Kind: semantic. Confidence: medium.
 
 ---
 
