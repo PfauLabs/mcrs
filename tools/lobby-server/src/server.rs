@@ -96,6 +96,9 @@ fn build(args: &ServerArgs) -> App {
     plugins.worlds.world = setup.world.clone().map(WorldFolder::Save);
     plugins.worlds.preset.clone_from(&setup.preset);
     plugins.worlds.seed = setup.world_seed;
+    if let Some(shown) = setup.shown_limit {
+        plugins.worlds.crowd_limits.shown = shown.get();
+    }
     plugins.worlds.level_entropy = Some(setup.world_seed);
     plugins.respawn.residency = SpawnResidency::Resident;
     plugins.network = ServerNetworkPlugin {
