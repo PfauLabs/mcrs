@@ -1,5 +1,5 @@
 use crate::break_session::{ActiveDig, BreakSession, Crack, DelayedBreak};
-use crate::dig_rate::{dig_rate, harvests};
+use crate::digger::{Digger, main_hand_entity};
 use crate::diggers::Diggers;
 use crate::pending_writes::BlockWrites;
 use crate::use_item_on_request::UseItemOnRequest;
@@ -19,11 +19,12 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
 use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnAudience, ColumnChange, DisconnectCause, OutboundPlayerPacket,
+    BlockActionAck, ColumnAudience, ColumnChange, DisconnectCause, GameTime, OutboundPlayerPacket,
     PacketPayload, disconnect, to,
 };
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
@@ -32,15 +33,18 @@ use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{DimensionView, WorldView};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockDestruction, ClientboundBlockUpdate, ClientboundLevelEvent,
 };
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_volume::{Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
@@ -305,9 +309,10 @@ pub(crate) fn break_block(
 }
 
 pub(crate) fn harvest(
-    definitions: &BlockDefinitions,
     hit: &Hit,
     replaced: &[Replaced],
+    digger: &Digger<'_, '_, '_>,
+    tool: Option<ItemStack>,
     player: Entity,
 ) -> Option<BlockBroken> {
     let left = replaced.iter().find(|part| part.pos == hit.pos)?.new;
@@ -320,7 +325,8 @@ pub(crate) fn harvest(
         state: hit.state,
         left,
         other,
-        harvests: harvests(definitions, hit.state),
+        harvests: digger.harvests(hit.state),
+        tool,
         breaker: player,
     })
 }
@@ -339,32 +345,58 @@ pub(crate) fn break_requested_block(
         &Transform,
         &ClientOnGround,
         &mut BreakSession,
+        Option<&Slots>,
+        Option<&Selected>,
     )>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
+    registries: Option<Res<CurrentRegistries>>,
+    stacks: Option<Stacks>,
     mut blocks: BlockWrites,
     mut broken_blocks: MessageWriter<BlockBroken>,
     mut diggers: ResMut<Diggers>,
+    time: Res<GameTime>,
 ) {
     let Some(definitions) = definitions else {
         return;
     };
     let request = requested.event();
-    let Ok((&Owner(session), mode, body, dimension, transform, &on_ground, mut digging)) =
-        players.get_mut(request.entity)
+    let Ok((
+        &Owner(session),
+        mode,
+        body,
+        dimension,
+        transform,
+        &on_ground,
+        mut digging,
+        slots,
+        selected,
+    )) = players.get_mut(request.entity)
     else {
         return;
     };
-    let pos = request.block_pos;
+    let tags = registries
+        .as_deref()
+        .and_then(|registries| registries.tags::<Block>());
     let dimensions = body.dimensions();
-    let eye = dimensions.eye(transform.translation);
+    let digger = Digger {
+        blocks: &definitions,
+        tags: tags.as_ref(),
+        stacks: stacks.as_ref(),
+        main_hand: main_hand_entity(slots, selected),
+        attributes: body.attributes,
+        eye: dimensions.eye(transform.translation),
+        body_width: dimensions.width,
+        on_ground,
+    };
+    let pos = request.block_pos;
     let limit = reach(body.attributes.map(Attributes::instances));
-    if !limit.is_some_and(|limit| in_reach(eye, pos, limit)) {
+    if !limit.is_some_and(|limit| in_reach(digger.eye, pos, limit)) {
         let aborts = request.action == PlayerAction::AbortDestroyBlock;
         if mode.0 == GameMode::Survival && aborts && digging.dig.is_some() {
-            remove_cracks(&mut changes, session, digging.dig.take(), pos);
+            remove_cracks(&mut changes, session, digging.end_dig(*time), pos);
         }
         return;
     }
@@ -380,7 +412,7 @@ pub(crate) fn break_requested_block(
         (_, PlayerAction::StartDestroyBlock)
         | (GameMode::Survival, PlayerAction::StopDestroyBlock) => {}
         (GameMode::Creative | GameMode::Survival, PlayerAction::AbortDestroyBlock) => {
-            remove_cracks(&mut changes, session, digging.dig.take(), pos);
+            remove_cracks(&mut changes, session, digging.end_dig(*time), pos);
             return;
         }
         (GameMode::Survival, PlayerAction::ChangeDestroyDirection) => {
@@ -411,14 +443,7 @@ pub(crate) fn break_requested_block(
                 .state(old_state)
                 .flags
                 .contains(BlockStateFlags::IS_AIR);
-            let rate = dig_rate(
-                &definitions,
-                &view,
-                old_state,
-                eye,
-                dimensions.width,
-                on_ground,
-            );
+            let rate = digger.rate(&view, old_state);
             if request.action == PlayerAction::StartDestroyBlock {
                 if air || rate < 1.0 {
                     if let Some(replaced) = digging.dig
@@ -437,32 +462,35 @@ pub(crate) fn break_requested_block(
                         face: request.face,
                     });
                     changes.write(destruction(session, pos, sent_stage.cast_signed()));
-                    if !diggers.0.contains(&request.entity) {
-                        diggers.0.push(request.entity);
-                    }
+                    diggers.add(request.entity);
                     return;
                 }
             } else {
-                let Some(dig) = digging.dig.filter(|dig| dig.crack.pos == pos && !air) else {
+                let Some(crack) = digging.crack_at(pos, rate, *time).filter(|_| !air) else {
                     return;
                 };
-                match dig.crack.dig.finish(rate) {
+                match crack.dig.finish(rate) {
                     Finish::Break => {
-                        digging.dig = None;
+                        digging.end_at(pos, *time);
                         changes.write(destruction(session, pos, DESTRUCTION_NONE));
                     }
                     Finish::DelayedBreak if digging.delayed.is_none() => {
-                        digging.dig = None;
+                        digging.end_at(pos, *time);
                         digging.delayed = Some(DelayedBreak {
-                            crack: dig.crack,
+                            crack,
                             state: old_state,
                         });
+                        diggers.add(request.entity);
                         return;
                     }
                     Finish::DelayedBreak | Finish::Stay => return,
                 }
             }
         }
+    }
+    if digger.refuses_break(mode.0) {
+        packets.write(to(session, block_state(pos, old_state)));
+        return;
     }
     if !inside {
         changes.write(observed(pos, break_event(pos, old_state), Some(session)));
@@ -483,7 +511,13 @@ pub(crate) fn break_requested_block(
         &mut blocks,
     );
     if mode.0 == GameMode::Survival {
-        broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, request.entity));
+        broken_blocks.write_batch(harvest(
+            &hit,
+            &replaced,
+            &digger,
+            digger.tool(),
+            request.entity,
+        ));
     }
 }
 

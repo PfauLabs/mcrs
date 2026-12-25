@@ -71,7 +71,7 @@ fn reader(
     request: Res<WriteRequest>,
     holders: Query<&Slots>,
     all_entities: Query<Entity>,
-    mut stacks: Stacks,
+    stacks: Stacks,
     mut result: ResMut<ReadResult>,
 ) {
     result.ran = true;

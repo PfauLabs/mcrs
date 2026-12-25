@@ -5,7 +5,7 @@ mod block_simulation;
 mod block_update;
 mod break_session;
 mod cell_volume;
-mod dig_rate;
+mod digger;
 mod diggers;
 mod pending_writes;
 mod random_tick_speed;

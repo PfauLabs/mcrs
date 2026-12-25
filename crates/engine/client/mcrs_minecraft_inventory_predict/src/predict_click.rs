@@ -128,7 +128,7 @@ fn plan_click(
     >,
     menus: Query<(&MenuLayout, &MenuParts, Option<&RemoteMenu>)>,
     holders: Query<&Slots>,
-    mut stacks: Stacks,
+    stacks: Stacks,
     source: Option<Res<ClickSource>>,
     mut clicks: MenuClicks,
     names: StackNames,

@@ -1,0 +1,12 @@
+gamerule block_drops false
+gamerule spawn_mobs false
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+summon minecraft:pig 0.5 101 -1.5 {NoAI:1b,Invulnerable:1b}
+JOIN
+op Recorder
+gamemode survival Recorder
+clear Recorder
+tp Recorder 0.5 101 0.5 0 0
+tp Obs -4.5 101 0.5

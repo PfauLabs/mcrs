@@ -51,7 +51,7 @@ impl Stacks<'_, '_> {
     }
 
     #[must_use]
-    pub fn to_value(&mut self, stack: Entity) -> Option<ItemStack> {
+    pub fn to_value(&self, stack: Entity) -> Option<ItemStack> {
         let (kind, count, patch) = self.stacks.get(stack).ok()?;
         Some(value_of(*kind, *count, patch, &self.table))
     }

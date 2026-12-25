@@ -4,6 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_math::{DVec3, IVec3};
+use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
@@ -15,7 +16,8 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_host::WorldClockHostPlugin;
+use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
@@ -24,22 +26,29 @@ use mcrs_minecraft_engine_section::{
     BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
+use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundPlayerAction, ServerboundSetCarriedItem,
+};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_registry_fixtures::test_item_table;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
@@ -62,7 +71,10 @@ pub(super) struct Breaker {
     pub(super) dimension: Entity,
 }
 
-fn start(app: App) -> PlayServer {
+fn start(mut app: App) -> PlayServer {
+    app.init_resource::<WorldClocks>();
+    app.add_plugins(WorldClockHostPlugin);
+    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     let mut server = PlayServer::start(app, &[], 0);
     let dim = server.dim;
     let sub_app = host_app::sub_app(&mut server.app, dim);
@@ -1241,6 +1253,37 @@ fn brk_srv_009_a_delayed_break_ends_when_its_block_changes() {
     assert_eq!(answer.watcher, Vec::<String>::new());
 }
 
+#[test]
+fn brk_srv_018_a_finish_with_no_start_counts_from_the_end_of_the_last_dig() {
+    for (last, wait, broken) in [
+        (PlayerAction::AbortDestroyBlock, 12, true),
+        (PlayerAction::AbortDestroyBlock, 3, false),
+        (PlayerAction::StopDestroyBlock, 12, true),
+        (PlayerAction::StopDestroyBlock, 3, false),
+    ] {
+        let mut server = server();
+        let dirt = default_state(&mut server, DIRT);
+        let breaker = digger_at(&mut server, dirt, NEAR);
+        dig_to(&mut server, &breaker, NEAR, 12);
+        step(&mut server, &breaker, &action(last, NEAR, 0));
+        place(&mut server, &breaker, NEAR, dirt);
+        let waited = ticks(&mut server, wait);
+        assert_eq!(cracks(&waited), [], "{last:?}, {wait} ticks");
+
+        let mut out = step(&mut server, &breaker, &finish_action(NEAR));
+        let at_once = answers(&out, &breaker, NEAR).breaker;
+        out.extend(ticks(&mut server, 16));
+
+        let case = format!("{last:?}, {wait} ticks");
+        let update = "block_update 0".to_owned();
+        assert_eq!(at_once.contains(&update), broken, "{case}");
+        assert!(
+            answers(&out, &breaker, NEAR).breaker.contains(&update),
+            "{case}: an early finish breaks the block later"
+        );
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum RefusedFinish {
     NoDig,
@@ -1550,6 +1593,144 @@ fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
     assert_eq!(item_entities(&mut server), []);
+}
+
+#[test]
+fn brk_srv_003_held_tool_matches_authoritative_survival_dig_rate() {
+    let mut tool_server = looting_server();
+    let stone = default_state(&mut tool_server, STONE);
+    let breaker = digger_at(&mut tool_server, stone, NEAR);
+    let player = tool_server.player(breaker.anchor);
+    let pickaxe = ItemStack::new(
+        Kind(Item::WoodenPickaxe.id().number()),
+        Count::new(1).unwrap(),
+    );
+    let world = tool_server.world();
+    world
+        .entity_mut(player)
+        .insert((Slots::new(9), Selected(0)));
+    world.commands().spawn_stack(pickaxe).put_at(player, 0);
+    world.flush();
+    dig_to(&mut tool_server, &breaker, NEAR, 22);
+    let out = send(&mut tool_server, &breaker, &finish_action(NEAR));
+    let answer = answers(&out, &breaker, NEAR);
+    assert_eq!(
+        answer.breaker,
+        ["block_update 0", "ack 11"],
+        "wooden pickaxe must break stone immediately at tick 22"
+    );
+    assert_eq!(
+        answer.watcher,
+        [
+            crack(&breaker, -1),
+            format!("level_event 2001 {}", stone.number()),
+            "block_update 0".to_owned(),
+        ]
+    );
+
+    let mut bare_server = looting_server();
+    let stone = default_state(&mut bare_server, STONE);
+    let bare = digger_at(&mut bare_server, stone, NEAR);
+    dig_to(&mut bare_server, &bare, NEAR, 22);
+    let out = send(&mut bare_server, &bare, &finish_action(NEAR));
+    let answer = answers(&out, &bare, NEAR);
+    assert_eq!(
+        answer.breaker,
+        ["ack 11"],
+        "bare hand must not break stone at tick 22"
+    );
+    assert_eq!(answer.watcher, Vec::<String>::new());
+}
+
+#[test]
+fn brk_srv_003_silk_touch_pickaxe_drops_stone_instead_of_cobblestone() {
+    let table = test_item_table();
+    let names = RegistryNames::new(test_registries(), &table);
+    let saved = parse_compound(
+        r#"{id:"minecraft:wooden_pickaxe",count:1,components:{"minecraft:enchantments":{"minecraft:silk_touch":1}}}"#,
+    )
+    .unwrap();
+    let silk = ItemStack::normalize(read_saved(&saved, &names).unwrap(), &table);
+    let plain = ItemStack::new(
+        Kind(Item::WoodenPickaxe.id().number()),
+        Count::new(1).unwrap(),
+    );
+
+    for (pickaxe, expected) in [(silk, Item::Stone), (plain, Item::Cobblestone)] {
+        let mut srv = looting_server();
+        let stone = default_state(&mut srv, STONE);
+        let breaker = digger_at(&mut srv, stone, NEAR);
+        let player = srv.player(breaker.anchor);
+        let world = srv.world();
+        world
+            .entity_mut(player)
+            .insert((Slots::new(9), Selected(0)));
+        world.commands().spawn_stack(pickaxe).put_at(player, 0);
+        world.flush();
+        dig_to(&mut srv, &breaker, NEAR, 22);
+        send(&mut srv, &breaker, &finish_action(NEAR));
+        assert_eq!(item_entities(&mut srv), one(expected));
+    }
+}
+
+#[test]
+fn brk_srv_003_delayed_break_with_silk_touch_drops_stone() {
+    let table = test_item_table();
+    let names = RegistryNames::new(test_registries(), &table);
+    let saved = parse_compound(
+        r#"{id:"minecraft:wooden_pickaxe",count:1,components:{"minecraft:enchantments":{"minecraft:silk_touch":1}}}"#,
+    )
+    .unwrap();
+    let silk = ItemStack::normalize(read_saved(&saved, &names).unwrap(), &table);
+    let mut srv = looting_server();
+    let stone = default_state(&mut srv, STONE);
+    let breaker = digger_at(&mut srv, stone, NEAR);
+    let player = srv.player(breaker.anchor);
+    let world = srv.world();
+    world
+        .entity_mut(player)
+        .insert((Slots::new(9), Selected(0)));
+    world.commands().spawn_stack(silk).put_at(player, 0);
+    world.flush();
+    dig_to(&mut srv, &breaker, NEAR, 10);
+    send(&mut srv, &breaker, &finish_action(NEAR));
+    ticks(&mut srv, 20);
+    assert_eq!(item_entities(&mut srv), one(Item::Stone));
+}
+
+#[test]
+fn brk_ref_002_an_item_that_refuses_the_break_keeps_the_block() {
+    for (mode, item, refused) in [
+        (GameMode::Creative, Item::DiamondSword, true),
+        (GameMode::Creative, Item::DebugStick, true),
+        (GameMode::Creative, Item::WoodenPickaxe, false),
+        (GameMode::Survival, Item::DiamondSword, false),
+        (GameMode::Survival, Item::DebugStick, true),
+    ] {
+        let mut server = looting_server();
+        let grass = default_state(&mut server, "minecraft:short_grass");
+        let breaker = breaker_at(&mut server, mode, grass, NEAR);
+        let player = server.player(breaker.anchor);
+        let world = server.world();
+        world
+            .entity_mut(player)
+            .insert((Slots::new(9), Selected(1)));
+        let stack = ItemStack::new(Kind(item.id().number()), Count::new(1).unwrap());
+        world.commands().spawn_stack(stack).put_at(player, 0);
+        world.flush();
+
+        server.queue(breaker.anchor, &ServerboundSetCarriedItem { slot: 0 });
+        let out = send(&mut server, &breaker, &start_action(NEAR, 5));
+
+        let left = if refused { grass.number() } else { 0 };
+        let answer = answers(&out, &breaker, NEAR);
+        assert_eq!(
+            answer.breaker,
+            [format!("block_update {left}"), "ack 5".to_owned()],
+            "{item:?} in {mode:?}"
+        );
+        assert_eq!(answer.watcher.is_empty(), refused, "{item:?} in {mode:?}");
+    }
 }
 
 #[test]

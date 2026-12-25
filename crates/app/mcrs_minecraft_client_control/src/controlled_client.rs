@@ -348,7 +348,7 @@ impl ControlledClient<'_, '_> {
         let attack = AttackInput {
             presses: u32::from(button == Button::Click),
             down: button != Button::Up,
-            screen_open: false,
+            ..AttackInput::default()
         };
         if let Some(scripted) = self.scripted.as_mut() {
             let pressed = ScriptedInput {

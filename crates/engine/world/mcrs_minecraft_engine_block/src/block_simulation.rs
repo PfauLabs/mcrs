@@ -738,7 +738,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         let broken = DroppingBlock {
             at: harvest.at,
             state: harvest.state,
-            tool: None,
+            tool: harvest.tool.clone(),
             breaker: Some(harvest.breaker),
             tick,
             world_seed,

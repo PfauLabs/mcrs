@@ -34,6 +34,8 @@ reactions of blocks.
 - **Abort action**, **finish action**, **face change action**: an action with the value 2, 3 and 1.
 - **Dig**: the record that a start action makes in survival mode (BRK-SRV-001). A dig has a
   position, a face and a start tick. A player has at most one dig.
+- **Dig end**: the position of a dig that ended, and the server tick in which it ended (BRK-SRV-018).
+  A player has at most one dig end.
 - **Tick count**: the number of server ticks that started after the server handled the start action
   of the dig. The first tick after the start has the tick count 1.
 - **Rate**: the progress of one tick for a block, a player and the inputs of one tick (BRK-PRG-002).
@@ -42,7 +44,8 @@ reactions of blocks.
 - **Stage**: `floor(progress × 10)`.
 - **Harvest**: the player can harvest a block when the block does not need the correct tool for
   drops, or when the main-hand item is a correct tool for the block (BRK-PRG-003).
-- **Survival break**: a break that a dig, or a start action with a rate of 1 or more, causes.
+- **Survival break**: a break that a dig, a dig end, or a start action with a rate of 1 or more
+  causes.
 - **Main-hand item**: the item stack in the selected hotbar slot.
 - **Turn**, **request order**, **handling**: as `block-placing.md`, section 0.1, defines them. Only the
   known defect of section 8.2 uses the term handling.
@@ -54,6 +57,7 @@ reactions of blocks.
   with an experiment on a vanilla server.
 - `source_suggested`: taken from the reference implementation, with no experiment result. Section 10
   attaches an experiment.
+- `design`: a choice of mcrs. The rule states the reason.
 - `unresolved`: not decided. Section 9 collects these items.
 
 All the results come from one vanilla server and scripted clients on one machine. A rule that rests
@@ -180,17 +184,19 @@ nothing where the table states it.
 For the position above the height limit, the state id in the packet is 18655, and not 0.
 
 **BRK-REF-002** (`source_suggested_black_box_confirmed`, semantic). The item in the selected hotbar slot
-refuses a break in two cases:
+refuses a break in creative mode in two cases:
 
 - The `minecraft:tool` component of the item has `can_destroy_blocks_in_creative` set to false.
 - The item is the debug stick.
+
+BRK-SRV-017 states these items in survival mode.
 
 All swords, the trident and the mace have this component value. An axe, a hoe, shears, a
 spear, a pickaxe, a stick and an empty hand do not refuse a break. Only the selected hotbar slot counts.
 The other hotbar slots and the off hand have no effect.
 
-For an operator of level 2 or higher, the debug stick also selects a block property and sends a
-message. This document does not state that behaviour.
+In creative mode, for an operator of level 2 or higher, the debug stick also selects a block property
+and sends a message. This document does not state that behaviour.
 
 **BRK-REF-003** (`black_box_confirmed`, semantic). A command block, a structure block and a jigsaw
 block refuse a break when the player is not an operator. An operator breaks them. In a
@@ -451,8 +457,8 @@ acknowledgement with the sequence of the request. The vanilla client sends the s
 (CBK-SRV-006). Each observer gets `block_destruction` with the progress 255 at the position of the
 request. When the dig has another position, the observer first gets the same packet for the position
 of the dig, and the dig ends too. With no dig, the breaker gets the acknowledgement, and the observer
-gets the packet for the position of the request. Section 8, entry D2, records
-a packet that the reference also sends with no dig.
+gets the packet for the position of the request. An abort action that ends a dig leaves a dig end
+(BRK-SRV-018). Section 8, entry D2, records a packet that the reference also sends with no dig.
 
 **BRK-SRV-007** (`black_box_confirmed`, semantic). A face change action changes the face of the dig.
 The position of the request has no effect. The breaker gets one acknowledgement. The progress does not
@@ -473,11 +479,12 @@ state id of the old block, `add_entity` for each drop, and then `block_update`.
 
 **BRK-SRV-009** (`source_suggested`, semantic). A finish action at the position of the dig, with a
 progress less than 0.7, does not break the block. The breaker gets one acknowledgement and no block
-state. The dig changes to a delayed break with the same position and the same start tick. In each
-tick, the server does steps 1 and 2 of BRK-SRV-004 for the delayed break. At a progress of 1 or more,
-the block breaks with the packets of BRK-SRV-008, without the acknowledgement. The observer gets no
-`block_destruction` with the progress 255 for this break. The stage of step 2 is then 10 or more, and
-the vanilla client removes the crack for it (CBK-DST-002).
+state. The dig changes to a delayed break with the same position and the same start tick. The dig
+thus ends and leaves a dig end at the tick of the finish action (BRK-SRV-018). In each tick, the
+server does steps 1 and 2 of BRK-SRV-004 for the delayed break. At a progress of 1 or more, the
+block breaks with the packets of BRK-SRV-008, without the acknowledgement. The observer gets no
+`block_destruction` with the progress 255 for this break. The stage of step 2 is then 10 or more,
+and the vanilla client removes the crack for it (CBK-DST-002).
 
 When the state of the block at the position changes, the delayed break ends. A player has at most one
 delayed break. While it exists, a finish action with a progress less than 0.7 gets only the
@@ -488,8 +495,8 @@ the reference behaviour. See experiment E45.
 **BRK-SRV-010** (`black_box_confirmed`, semantic). In each of these cases, a finish action gets only
 one acknowledgement, and the block stays:
 
-- The player has no dig. Section 8, entry D2, records a case where the reference
-  breaks the block.
+- The player has no dig, and the position of the request is not the position of a dig end. BRK-SRV-018
+  states a finish action at the position of a dig end.
 - The position of the request is not the position of the dig. The dig continues.
 - The request is out of reach (BRK-SRV-012). The dig continues.
 
@@ -507,8 +514,8 @@ acknowledgement, and the observer gets nothing. The limit applies to the finish 
 **BRK-SRV-013** (`black_box_confirmed`, semantic). When the block at the position of a dig becomes
 air, the dig ends in the next tick. Each observer of BRK-SRV-004 gets `block_destruction` with the
 progress 255. The breaker gets nothing more. When the block becomes another state that is not air,
-the dig continues, and the rate of each later tick uses the new state. Section 8,
-entry D2, records what a later finish action does in the reference.
+the dig continues, and the rate of each later tick uses the new state. The dig leaves a dig end, so
+BRK-SRV-018 states what a later finish action does.
 
 **BRK-SRV-014** (`source_suggested`, semantic). A start action on air, in reach, starts a dig at the
 position. The breaker gets one acknowledgement. Each observer of BRK-SRV-004 gets
@@ -527,6 +534,69 @@ exists. The observer gets the packets of BRK-SRV-006. With no dig, an abort acti
 only the acknowledgement, and the observer gets nothing. The vanilla client sends such an abort
 action when the player moves away from the block. See experiment E61.
 
+**BRK-SRV-017** (`source_suggested`, semantic). In survival mode, the server does not read
+`can_destroy_blocks_in_creative`. A sword, a trident and a mace thus break blocks. The debug stick
+refuses each survival break, but it does not refuse the dig. The speed of the debug stick is 1. The
+server gives these results with the debug stick as the main-hand item:
+
+| Event | Breaker | Observer |
+|-------|---------|----------|
+| A start action with a rate less than 1 | as in BRK-SRV-001: the dig starts | as in BRK-SRV-001 |
+| A start action with a rate of 1 or more | `block_update` with the current state, then the acknowledgement | gets nothing |
+| A finish action at the position of the dig, with a progress of 0.7 or more | `block_update` with the current state, then the acknowledgement | `block_destruction` with the progress 255 |
+| A finish action with a progress less than 0.7 | as in BRK-SRV-009: the acknowledgement only | as in BRK-SRV-009 |
+| A delayed break with a progress of 1 or more | gets nothing | the stage of BRK-SRV-009, 10 or more |
+
+These statements also apply:
+
+- A start action with a rate of 1 or more starts no dig, and does not end a dig at another position.
+- A finish action with a progress of 0.7 or more ends the dig.
+- A delayed break ends at a progress of 1 or more.
+- In each case, the block stays. Nothing drops, no exhaustion occurs, and nobody gets
+  `level_event` with type 2001.
+
+The debug stick selects no block property in survival mode, also for an operator.
+
+**BRK-SRV-018** (`design`, deviation). A dig leaves a dig end each time that it ends, whatever ends it.
+Examples are a finish action that breaks the block or makes a delayed break, an abort action, air at the
+position, and a change of the game mode or a death that ends the dig. The tick of the dig end is the
+tick in which the dig ends.
+
+In survival mode, the server accepts a finish action in reach at the position of the dig end, when the
+breaker has no dig. The server handles it as a finish action on a dig with the dig end as its start
+tick. The progress is `rate × (t + 1)`. `rate` is the rate at the finish action, and `t` is the number
+of server ticks from the dig end to the finish action.
+
+| Case | Result |
+|------|--------|
+| The position holds air | Only the acknowledgement |
+| The rate is 0 | Only the acknowledgement, as in BRK-SRV-011 |
+| The progress is 0.7 or more | The block breaks as in BRK-SRV-008. |
+| The progress is less than 0.7 | The delayed break of BRK-SRV-009, with this progress and with the tick of the dig end as its start tick. While another delayed break exists: only the acknowledgement. |
+
+A finish action at the dig end that breaks the block or makes a delayed break leaves a new dig end at its
+own tick. The debug stick refuses these breaks, as BRK-SRV-017 states for a dig.
+
+Without a dig and without a delayed break, the server does not do the steps of BRK-SRV-004. Thus an
+observer sees no crack before the finish action, and nobody gets `level_event` with type 2019 or
+2020. The vanilla client can send such a finish action again and again at one position, and each one
+gets this result.
+
+Only these events remove the dig end:
+
+- a start action that starts a dig, also when it replaces a dig (BRK-SRV-003, BRK-SRV-015);
+- a change of the dimension of the breaker;
+- the end of the connection of the breaker.
+
+A start action that breaks a block at once (BRK-SRV-002) leaves no dig end, and does not change a dig end
+that exists. The death and the respawn of the breaker in the same dimension do not change the dig end.
+
+Reason: the vanilla client continues a hold at the position of its last break with no start action.
+A refusal puts the block back while the player holds the attack input. The client adds the progress
+for the new block after the end of the old dig. Thus the ticks from that end are the ticks that
+count. The client also keeps the position after a respawn, so the dig end stays after a death.
+Section 8, entry D2, records the reference behaviour.
+
 ### 7.3 Progress
 
 **BRK-PRG-001** (`source_suggested`, client agreement). The progress at the tick count `c` is the
@@ -535,7 +605,7 @@ is the start action. Each rate uses the inputs of its own tick. The vanilla clie
 each tick in the same way (CBK-SRV-002, CBK-SRV-003). The reference server calculates a product
 instead. Section 8, entry D4, records the difference.
 
-For a finish action, the progress is the progress of the last tick before the request. Thus the
+For a finish action on a dig, the progress is the progress of the last tick before the request. Thus the
 first tick after the start has the progress `2 × rate`.
 
 **BRK-PRG-002** (`black_box_confirmed`, semantic). The rate is `S / H / F`:
@@ -597,7 +667,8 @@ earlier ticks.
 **BRK-DMG-001** (`black_box_confirmed`, semantic). After a survival break of a block with a hardness
 that is not 0, the main-hand item takes damage. The amount is the value of `damage_per_block` in the
 `minecraft:tool` component of the item. An item with no such component takes no damage. The damage
-does not need a harvest. A block with a hardness of 0 causes no damage.
+does not need a harvest. A block with a hardness of 0 causes no damage. BRK-DMG-005 states an exception
+for shears. The hardness is that of the block state at the hit position before the break.
 
 **BRK-DMG-002** (`black_box_confirmed`, semantic). When the damage of the item becomes equal to its
 maximum damage or more, the item breaks, and the main-hand slot becomes empty. The breaker and each
@@ -607,6 +678,25 @@ no sound packet: the vanilla client plays the sound for the status 47.
 
 **BRK-DMG-003** (`source_suggested_black_box_confirmed`, semantic). When the item has the Unbreaking
 enchantment of level `n`, each point of damage of BRK-DMG-001 applies with the chance `1 / (n + 1)`.
+
+**BRK-DMG-004** (`source_suggested`, semantic). The damage of BRK-DMG-001 applies one time for each
+survival break. The survival break can come from a start action (BRK-SRV-002), a finish action
+(BRK-SRV-008) or a delayed break (BRK-SRV-009). These rules also apply:
+
+- The item is the main-hand item at the time of the break. For a delayed break, this can be another
+  item than at the finish action.
+- For a block with two parts, only the hit part causes damage. A block that breaks because its support
+  is gone causes no damage.
+- An item that cannot take damage (`item-stack.md`, STK-DMG-001) does not change. An example is an
+  item with the component `minecraft:unbreakable`.
+- The harvest (BRK-PRG-003) and the loot table use the item as it was before the damage
+  (`block-loot.md`, LOOT-SRC-004). Thus a break in which the item breaks still gives the full drops and
+  the experience, with the enchantments of the item.
+- A break that the server refuses causes no damage.
+
+**BRK-DMG-005** (`source_suggested`, semantic). The item `minecraft:shears` also takes the damage of
+BRK-DMG-001 from a block with a hardness of 0, for example short grass. A block in the block tag
+`minecraft:fire` causes no damage to shears.
 
 ### 7.6 Drops and exhaustion
 
@@ -680,14 +770,25 @@ break, as BDR-ORD-001 of `block-drops.md` states. See experiment E63.
 
 **D2.**
 
-- **Rule**: BRK-SRV-010.
-- **Reference**: the reference keeps the position and the start tick of a dig after the dig ends. A
-  finish action at that position with no new start uses them. The progress since the old start is
-  large, so a new block at that position breaks at once, with drops and tool damage. This also
-  occurs after the dig ends by an abort action at another position or because the block became air. An abort action with no dig also sends `block_destruction` with the progress 255 for
-  the kept position.
-- **Visible to the client**: yes. A finish action with no start breaks the block.
-- **Test**: a differential test must not send a finish action without a start action.
+- **Rule**: BRK-SRV-018, BRK-SRV-010 and BRK-SRV-006.
+- **Reference**: the reference keeps the position and the start tick of the last dig after that dig ends.
+  A finish action at that position with no new start action breaks the block, with drops and tool damage.
+  The progress counts from the start of the old dig, and not from its end. Thus a new block at the
+  position can break at once. A start action that breaks another block at once sets the start tick, but
+  not the position. A change of the dimension keeps both values, and a respawn removes them. An abort
+  action with no dig also sends `block_destruction` with the progress 255 for the kept position.
+- **Reason**: the ticks of the old dig are no work on the new block. The ticks from its end are enough
+  for the vanilla client, which starts from a progress of 0 after the end. The client keeps its progress
+  only when another block breaks at once (`client-block-breaking.md`, entry CD2). The old dig then ends in
+  the tick of that start action, so both servers count from the same tick.
+- **Visible to the client**: yes, rarely. After a respawn, the vanilla client can continue a hold at the
+  position of its last break with no start action. The reference refuses the finish action, and the block
+  comes back. In mcrs, the block breaks. A client that sends a finish action too early gets a delayed
+  break, and not a break at once.
+- **Bug reference**: none.
+- **Test**: a differential test that sends a finish action with no start action must send it at a tick
+  with a progress of 0.7 or more in BRK-SRV-018. The block then breaks on both servers. The test must not
+  respawn or change the dimension between the end of the dig and the finish action.
 
 **D3.**
 

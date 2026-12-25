@@ -234,7 +234,7 @@ pub fn slot_stack(world: &mut World, holder: Entity, index: usize) -> Option<Ite
     let slots = world.get::<Slots>(holder).expect("a holder has slots");
     let stack = slots.iter().nth(index).flatten()?;
     world
-        .run_system_once(move |mut stacks: Stacks| stacks.to_value(stack))
+        .run_system_once(move |stacks: Stacks| stacks.to_value(stack))
         .expect("the stack reads")
 }
 

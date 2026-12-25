@@ -36,7 +36,7 @@ fn apply_close(
     world: &World,
     players: Query<(&Slots, &Selected, &PlayerHolders)>,
     holder_slots: Query<&Slots>,
-    mut stacks: Stacks,
+    stacks: Stacks,
     table: Res<ItemTable>,
     mut commands: Commands,
 ) {

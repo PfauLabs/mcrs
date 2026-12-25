@@ -1,0 +1,47 @@
+auto 200
+0 none 0 0
+chat 10 /setblock 0 102 2 minecraft:dirt
+20 attack 0 0
+28 attack 0 -60
+36 attack 0 0
+chat 65 /execute if block 0 102 2 minecraft:air run say a broken
+70 none
+chat 80 /setblock 0 102 2 minecraft:dirt
+90 attack 0 0
+chat 115 /setblock 0 102 2 minecraft:dirt
+chat 150 /setblock 0 102 2 minecraft:dirt
+chat 185 /execute if block 0 102 2 minecraft:air run say b broken
+190 none
+chat 200 /setblock 0 102 2 minecraft:dirt
+210 attack 0 0
+218 none
+224 attack 0 0
+chat 255 /execute if block 0 102 2 minecraft:air run say c broken
+260 none
+chat 270 /setblock 0 102 2 minecraft:dirt
+280 attack 0 0
+288 attack 180 30
+296 attack 0 0
+chat 325 /execute if block 0 102 2 minecraft:air run say a with a pig broken
+330 none
+chat 340 /item replace entity @s weapon.mainhand with minecraft:wooden_pickaxe
+chat 345 /setblock 0 102 2 minecraft:stone
+350 attack 0 0
+362 attack 0 -60
+370 attack 0 0
+chat 405 /execute if block 0 102 2 minecraft:air run say a with a pickaxe broken
+410 none
+chat 420 /setblock 0 102 2 minecraft:stone
+430 attack 0 0
+chat 465 /setblock 0 102 2 minecraft:stone
+chat 505 /execute if block 0 102 2 minecraft:air run say b with a pickaxe broken
+510 none
+chat 520 /item replace entity @s weapon.mainhand with minecraft:air
+chat 525 /setblock 0 102 2 minecraft:dirt
+chat 527 /setblock 2 102 1 minecraft:slime_block
+540 attack 0 0
+548 attack -63 0
+549 attack 0 0
+chat 595 /execute if block 0 102 2 minecraft:air run say d broken
+600 none
+620 leave

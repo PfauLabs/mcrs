@@ -75,7 +75,7 @@ fn project_slot_icons(
     mut changes: MessageReader<SlotChanged>,
     holders: Query<&Slots>,
     mut icons: Query<&mut SlotIcon>,
-    mut stacks: Stacks,
+    stacks: Stacks,
     mut dirty: Local<Vec<Entity>>,
     mut commands: Commands,
 ) {

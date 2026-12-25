@@ -12,7 +12,7 @@ sources:
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/loopback_ops.rs
-  - crates/engine/world/mcrs_minecraft_engine_block/src/dig_rate.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/digger.rs
   - src/main.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/world_options.rs
   - issue:82
@@ -73,7 +73,7 @@ Use a vanilla client of the same snapshot, {fact('snapshot')}. The server announ
 
 - Write in chat.
 - Run commands from the server console, which reads standard input: `/gamemode`, `/tp`, `/summon pig`, `/time`, `/fill`. To run them from the client you need operator rights. Joining from the same machine does not give them, so after you join, type `op <your name>` in the console, or list the player in `ops.json` in the working directory of the server and restart it, because the server reads the file only at start.[^pr933] [Who becomes an operator](/docs/en/server/connections/#who-becomes-an-operator) explains the rules.
-- Place and break blocks. The default game mode is creative. You can also dig in survival mode, but a tool is no faster than an empty hand yet. A broken block drops items that you can pick up.
+- Place and break blocks. The default game mode is creative. You can also dig in survival mode, and the right tool is faster than an empty hand. Tools do not wear out yet. A broken block drops items that you can pick up.
 - Fly around the generated world and spawn mobs with `/summon`: pigs, cows, sheep, chickens, zombified piglins and wardens.
 - Hit living entities. Basic attacks include attack strength, baseline reach checks and server knockback; [Status](/docs/en/start/status/) lists the remaining combat limits.[^1106]
 

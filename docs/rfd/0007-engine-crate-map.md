@@ -178,7 +178,7 @@ exposes them to a test of the facade.
 
 **`mcrs_minecraft_engine_block`** (13 modules): `advance_digs`, `block_break`,
 `block_break_plugin`, `block_mail`,
-`block_simulation`, `block_update`, `break_session`, `cell_volume`, `dig_rate`, `diggers`,
+`block_simulation`, `block_update`, `break_session`, `cell_volume`, `digger`, `diggers`,
 `random_tick_speed`, `use_item_on_request`, `world_kinds`.
 Cut 6 made `block_mail`.
 

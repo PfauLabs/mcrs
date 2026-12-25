@@ -1,4 +1,4 @@
-use crate::advance_digs::{advance_digs, any_digger};
+use crate::advance_digs::{DelayedHarvest, advance_digs, any_digger, harvest_delayed_breaks};
 use crate::block_break::{
     BlockActionRequest, break_requested_block, handle_player_action, send_acks,
 };
@@ -25,6 +25,7 @@ impl Plugin for BlockBreakPlugin {
         app.add_message::<UseItemOnRequest>();
         app.add_message::<BlockActionAck>();
         app.add_message::<BlockBroken>();
+        app.add_message::<DelayedHarvest>();
         app.add_observer(handle_player_action);
         app.add_observer(break_requested_block);
         app.add_observer(handle_use_item_on);
@@ -34,7 +35,12 @@ impl Plugin for BlockBreakPlugin {
         }
         app.add_systems(
             FixedUpdate,
-            advance_digs.run_if(any_digger).in_set(TickSet::ClientInput),
+            (
+                advance_digs.run_if(any_digger),
+                harvest_delayed_breaks.run_if(on_message::<DelayedHarvest>),
+            )
+                .chain()
+                .in_set(TickSet::ClientInput),
         );
         app.add_systems(
             FixedPostUpdate,

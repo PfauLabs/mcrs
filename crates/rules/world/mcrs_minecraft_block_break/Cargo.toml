@@ -10,3 +10,10 @@ doctest = false
 
 [lints]
 workspace = true
+
+[dependencies]
+mcrs_minecraft_attribute_key = { workspace = true, optional = true }
+mcrs_minecraft_entity_attribute = { workspace = true, optional = true }
+
+[features]
+attributes = ["dep:mcrs_minecraft_attribute_key", "dep:mcrs_minecraft_entity_attribute"]

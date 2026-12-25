@@ -390,6 +390,6 @@ fn spawn_copy(world: &mut World, original: Entity, count: u8) -> Option<Entity> 
     Some(copy)
 }
 
-fn value_of(In(stack): In<Entity>, mut stacks: Stacks) -> Option<ItemStack> {
+fn value_of(In(stack): In<Entity>, stacks: Stacks) -> Option<ItemStack> {
     stacks.to_value(stack)
 }

@@ -134,6 +134,7 @@ fn read_attack_input(
         presses,
         down: !screen_open && buttons.pressed(MouseButton::Left),
         screen_open,
+        screen_opened: screen_open || input.screen_opened,
     });
 }
 

@@ -38,7 +38,7 @@ struct Sent(Vec<ItemStack>);
 fn wear(
     mut commands: Commands,
     table: Res<ItemTable>,
-    mut stacks: Stacks,
+    stacks: Stacks,
     tools: Query<(Entity, &Kind, &Count, &Patch)>,
 ) {
     for (stack, kind, count, patch) in &tools {
@@ -71,7 +71,7 @@ fn sign(mut commands: Commands, stacks: Stacks, held: Query<Entity, With<Held>>)
     }
 }
 
-fn send_slots(mut stacks: Stacks, changed: Query<Entity, Changed<Count>>, mut sent: ResMut<Sent>) {
+fn send_slots(stacks: Stacks, changed: Query<Entity, Changed<Count>>, mut sent: ResMut<Sent>) {
     for stack in &changed {
         sent.0.extend(stacks.to_value(stack));
     }

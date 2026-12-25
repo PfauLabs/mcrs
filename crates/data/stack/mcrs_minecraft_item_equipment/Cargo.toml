@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_item_equipment"
-description = "The slot of a worn item and the views of its equippable and piercing weapon components"
+description = "The slot of a worn item and the views of its equippable, piercing weapon and tool components"
 version.workspace = true
 edition.workspace = true
 
@@ -12,8 +12,11 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 serde.workspace = true

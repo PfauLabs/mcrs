@@ -13,6 +13,14 @@ impl Dig {
         }
     }
 
+    #[must_use]
+    pub fn after(rate: f32, ticks: u32) -> Self {
+        Self {
+            ticks,
+            progress: rate * (ticks as f32 + 1.0),
+        }
+    }
+
     pub fn advance(&mut self, rate: f32) {
         self.ticks = self.ticks.wrapping_add(1);
         self.progress += rate;

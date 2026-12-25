@@ -69,3 +69,84 @@ fn brk_srv_002_a_hardness_of_zero_breaks_on_the_start_with_each_item() {
         assert!(got >= 1.0, "{miner:?}: the rate {got} starts a dig");
     }
 }
+
+#[test]
+fn cbk_srv_003_attributes_effects_and_invalid_inputs_follow_the_rate_order() {
+    struct Case {
+        name: &'static str,
+        hardness: f32,
+        miner: Miner,
+        expected: f32,
+    }
+    let cases = [
+        Case {
+            name: "efficiency ignored when item_speed is 1.0",
+            hardness: 1.5,
+            miner: Miner {
+                mining_efficiency: 26.0,
+                ..EMPTY_HAND
+            },
+            expected: 1.0 / 1.5 / 100.0,
+        },
+        Case {
+            name: "efficiency added when item_speed exceeds 1.0",
+            hardness: 1.5,
+            miner: Miner {
+                mining_efficiency: 5.0,
+                ..WOODEN_PICKAXE
+            },
+            expected: 7.0 / 1.5 / 30.0,
+        },
+        Case {
+            name: "block_break_speed and submerged_mining_speed attributes apply",
+            hardness: 1.5,
+            miner: Miner {
+                block_break_speed: 2.5,
+                submerged_mining_speed: 0.5,
+                eyes_in_water: true,
+                on_ground: false,
+                ..WOODEN_PICKAXE
+            },
+            expected: (2.0 * 2.5 * 0.5 / 5.0) / 1.5 / 30.0,
+        },
+        Case {
+            name: "NaN hardness gives zero",
+            hardness: f32::NAN,
+            miner: WOODEN_PICKAXE,
+            expected: 0.0,
+        },
+        Case {
+            name: "negative hardness gives zero",
+            hardness: -2.0,
+            miner: WOODEN_PICKAXE,
+            expected: 0.0,
+        },
+        Case {
+            name: "negative speed gives zero",
+            hardness: 1.5,
+            miner: Miner {
+                block_break_speed: -1.0,
+                ..WOODEN_PICKAXE
+            },
+            expected: 0.0,
+        },
+        Case {
+            name: "infinite speed breaks instantly",
+            hardness: 1.5,
+            miner: Miner {
+                block_break_speed: f32::INFINITY,
+                ..WOODEN_PICKAXE
+            },
+            expected: 1.0,
+        },
+    ];
+    for case in cases {
+        let got = rate(case.hardness, &case.miner);
+        assert!(
+            (got - case.expected).abs() < 1.0e-6,
+            "{}: got {got}, expected {}",
+            case.name,
+            case.expected
+        );
+    }
+}

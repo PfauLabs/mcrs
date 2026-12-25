@@ -58,9 +58,10 @@ and refers to its rules by their IDs.
 
 The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of `README.md`,
 section "Semantics, not accidents". Each rule states its label and its kind. All rules in this
-document have the label `source_suggested`, except CBK-INP-008 and those of section 10.5.
-CBK-INP-008 has the label `source_suggested_black_box_confirmed`. The rules of section 10.5 have the
-label `design`.
+document have the label `source_suggested`, except CBK-INP-008, CBK-INP-013, the last paragraph of
+CBK-SRV-002 and those of section 10.5.
+CBK-INP-008 has the label `source_suggested_black_box_confirmed`. CBK-INP-013, the last paragraph of
+CBK-SRV-002 and the rules of section 10.5 have the label `design`.
 
 ### 0.3 ID prefixes
 
@@ -180,8 +181,18 @@ nearest point of the block cube.
 **CBK-INP-001** (`source_suggested`, semantic). The client knows the game mode of the player from
 `login`, `respawn` and the `game_event` that changes the game mode. When the game mode changes, the
 client sets the creative flag: on in creative mode, off in the other modes. A `player_abilities`
-packet also sets the creative flag. The rules of section 3 apply when the creative flag is on. The
-game mode alone selects the rules for adventure mode, spectator mode and the miss cooldown.
+packet also sets the creative flag. Thus the creative flag and the game mode can disagree. This table
+gives the rules for a press and a hold on a block target:
+
+| Game mode | Creative flag on | Creative flag off |
+|-----------|------------------|-------------------|
+| Creative or survival | section 3 | section 8 |
+| Adventure, and the main-hand item accepts the block (CBK-INP-009) | section 3 | section 8 |
+| Adventure, and the main-hand item does not accept the block | CBK-INP-009, CBK-INP-013 | CBK-INP-009, CBK-INP-013 |
+| Spectator | CBK-INP-008, CBK-INP-013 | CBK-INP-008, CBK-INP-013 |
+
+In creative mode with the creative flag off, the client needs no `minecraft:can_break` component. The
+game mode alone, and not the creative flag, selects the rule for the miss cooldown (CBK-INP-007).
 
 ### 2.2 When the client handles the input
 
@@ -196,7 +207,8 @@ order:
 6. Move the player, and send the movement packets.
 
 Thus the `player_action` packet of a tick leaves the client before the movement packet of the same
-tick. The client does steps 3 to 5 only when no screen and no overlay is open.
+tick. The client does steps 3 to 5 only when no screen and no overlay is open. CBK-INP-012 states what
+occurs to a break when a screen or an overlay opens.
 
 **CBK-INP-003** (`source_suggested`, semantic). While the player uses an item, for example to eat or
 to draw a bow, the client discards each press. The hold has no effect.
@@ -222,7 +234,7 @@ nothing.
    stop.
 7. If the target is an entity target, attack the entity. This document does not state the attack.
 8. If the target is a block target, and the block at the position is not air, start the break.
-   Section 3 states it for the creative flag, and section 8 for survival mode.
+   CBK-INP-001 selects section 3 or section 8.
 9. If the target is a miss, or a block target at a position that holds air, start the miss
    cooldown of CBK-INP-007.
 10. Swing the arm of the main hand, and send `punch`.
@@ -242,21 +254,61 @@ conditions are true:
 - The attack input is down.
 - No press in this tick broke at once.
 
-When the hold applies, the miss cooldown is 0, the player does not use an item, and the main-hand
-item has no component `minecraft:piercing_weapon`:
+The client does the steps for the hold when all of these conditions are true:
+
+- The hold applies, and the miss cooldown is 0.
+- The player does not use an item.
+- The main-hand item has no component `minecraft:piercing_weapon`.
+
+These are the steps for the hold:
 
 1. If the target is a block target at a position that is not air, continue the break. Section 3
    and section 8 state it. When the continuation returns "swing", swing the arm and send `punch`.
 2. If the target is a block target at a position that holds air, do nothing.
 3. If the target is an entity target or a miss, stop the break (CBK-SRV-006).
 
-When the hold does not apply, the client sets the miss cooldown to 0. It then stops the break
-(CBK-SRV-006), if the miss cooldown and the item allow it.
+When the hold does not apply, the client sets the miss cooldown to 0. Thus the miss cooldown never
+delays the stop of a release. The client then stops the break (CBK-SRV-006) in the same tick, when
+both of these conditions are true:
+
+- The player does not use an item.
+- The main-hand item has no component `minecraft:piercing_weapon`.
+
+When one of these conditions is false, the client does nothing for the break, with the attack input
+up or down. The break stays, its progress does not change, and the client sends nothing. A stab does
+not end the break. The client tests the conditions again in each tick. In the first tick in which
+both are true, the state of the input at that tick decides:
+
+- The hold does not apply: the client stops the break.
+- The hold applies: the client does the steps for the hold.
+
+For example, the player selects a spear during a break and releases the attack input. The client
+sends the action 2 only after the player selects an item that is not a piercing weapon.
+
+When the hold applies and the miss cooldown is more than 0, the client does not continue the break
+and does not stop it. This occurs after a press on a miss while a break exists, because the press
+comes before the hold in the tick. While the player holds the input, the client does the steps for
+the hold again in the tenth tick after the tick of the press. A release stops the break in its tick.
 
 **CBK-INP-007** (`source_suggested`, semantic). In survival mode and in adventure mode, a press on a
-miss sets the miss cooldown to 10 ticks. In creative mode, a press on a miss does not set it. When a
-screen opens, the client sets the miss cooldown to 10000. Thus after a screen closes, the attack
-input has no effect until the player releases it.
+miss sets the miss cooldown to 10 ticks. In creative mode, a press on a miss does not set it, with
+each value of the creative flag. When a screen opens, the client sets the miss cooldown to 10000. Thus
+after a screen closes, the attack input has no effect until the player releases it.
+
+**CBK-INP-012** (`source_suggested`, semantic). When a screen opens and no other screen is open, the
+client does these steps at once, and not in a later tick:
+
+1. Stop the break (CBK-SRV-006). The client does this also while the player uses an item, and with
+   a piercing weapon in the main hand.
+2. Set the attack input to up, and discard each press that it did not handle.
+
+Thus no break exists while a screen is open, and the client sends nothing for the attack input until
+the screen closes.
+
+An overlay, for example the load overlay of the resource packs, does not stop the break. While the
+overlay is open, the client sends nothing for the break. The break progress, the break delay and the
+miss cooldown do not change. In the first tick without the overlay, CBK-INP-006 continues or
+stops the break.
 
 ### 2.4 Adventure mode and spectator mode
 
@@ -264,7 +316,8 @@ input has no effect until the player releases it.
 one `spectator_action`. The packet has one field, a VarInt. On an entity target, the value is the
 entity id plus 1. On a block target and on a miss, the value is 0. Thus the server gets the entity
 id when it subtracts 1 from a value that is not 0. A press in spectator mode sends no
-`player_action` and no `punch`, and the client does not swing the arm. The hold sends nothing.
+`player_action` and no `punch`, and the client does not swing the arm. The hold sends nothing. A break
+from before the change to spectator mode is an exception (CBK-INP-013).
 Experiment X20 confirms the packets. The swing of the arm has no packet, so X20 does not show it.
 Each entity in the world of the vanilla client comes from the server with a network id. Thus each
 entity target of the vanilla client has a network id, and the reference has no other case. A client
@@ -276,15 +329,31 @@ the server does with the packet.
 **CBK-INP-009** (`source_suggested`, semantic). In adventure mode, the client does not start a break
 and sends no `player_action`. A press on a block still swings the arm and sends `punch`. One
 exception applies: the main-hand item has the component `minecraft:can_break`, and its predicate
-accepts the block. The client then breaks the block as in survival mode (section 8).
+accepts the block. The client then breaks the block, and the creative flag selects section 3 or
+section 8 (CBK-INP-001).
 
-**CBK-INP-010** (`source_suggested`, semantic). The client does not start a break at a position
+**CBK-INP-013** (`design`, deviation). In adventure mode and in spectator mode, the game mode decides on
+the hold as it decides on the press. The creative flag has no effect on this. For a block target, these
+rules apply:
+
+- In adventure mode, with a main-hand item that does not accept the block: when the break delay is
+  more than 0, decrease it by 1. Then swing the arm and send `punch`. With a break delay of 0, do
+  nothing.
+- In spectator mode, do nothing.
+
+The hold does not start or continue a break in these cases. A break from before a change of the game
+mode or of the target stays, and its progress does not change, until CBK-SRV-006 ends it. For an
+entity target or a miss, the hold stops the break in each game mode (CBK-INP-006). Reason: the
+game mode does not allow the break, and the server refuses it. Section 13, entry CD1, records the
+reference behaviour.
+
+**CBK-INP-011** (`source_suggested`, semantic). The client does not start a break at a position
 outside the world border. It sends no `player_action` for that position. A press still swings the
 arm and sends `punch`.
 
 ## 3. Creative mode
 
-The rules of this section apply when the creative flag is on.
+The rules of this section apply when the creative flag is on and CBK-INP-001 selects this section.
 
 **CBK-CRE-001** (`source_suggested`, semantic). A press on a block target starts the break at once.
 The client does these steps in this order:
@@ -331,10 +400,12 @@ break, and a waterlogged block that becomes water.
 The table assumes that the hold applies to a block in each tick after the press.
 
 **CBK-CRE-005** (`source_suggested`, semantic). In creative mode, the client sends only the start
-action for a block. It does not send the actions 1, 2 or 3 for a break that starts in creative mode.
+action for a block. It does not send the actions 1, 2 or 3 for a break that starts in creative mode. A
+survival break that exists when the creative flag changes to on is not such a break (CBK-SRV-009).
 
-**CBK-CRE-006** (`source_suggested`, semantic). An attack on an entity in creative mode sets the
-break delay to 5.
+**CBK-CRE-006** (`source_suggested`, semantic). An attack on an entity sets the break delay to 5 when
+the creative flag is on. With the creative flag off, the attack does not change the break delay. The
+game mode has no effect.
 
 **CBK-CRE-007** (`source_suggested`, semantic). Two presses in one tick on the same block act as
 follows. The first press breaks the block at once. The second press uses the same target, but the
@@ -407,13 +478,19 @@ conditions are true:
 - The game mode is not spectator. In adventure mode, the main-hand item has a
   `minecraft:can_break` component that accepts the block.
 - The main-hand item allows the break. With the creative flag on, an item refuses the break when its
-  `minecraft:tool` component has `can_destroy_blocks_in_creative` set to false. The debug stick
-  always refuses the break. These are the items of BRK-REF-002.
+  `minecraft:tool` component has `can_destroy_blocks_in_creative` set to false. With the creative flag
+  off, this value has no effect. The debug stick refuses the break with each value of the creative
+  flag. These are the items of BRK-REF-002.
 - The block is not an operator block, or the player can use operator blocks. The player can
   use them when the creative flag is on and the operator level is 2 or more. The client knows the
   operator level from the `entity_event` with the status 24 to 28 for the player. The status 24
   gives level 0, and the status 28 gives level 4.
 - The block at the position is not air.
+
+Only the local break does not occur. The client sends the start action and the finish action as for
+each other item. For example, with the debug stick in survival mode, the break progress grows. The
+client sends the action 3 at the end, and the block stays. The answers of the server are in
+BRK-SRV-017.
 
 **CBK-PRD-002** (`source_suggested`, semantic). In the local break, the client does these steps in
 this order:
@@ -532,12 +609,15 @@ terrain particles, shows no particle.
 
 ## 8. Survival mode
 
-The rules of this section apply when the creative flag is off, in survival mode, and in adventure
-mode with an accepted `minecraft:can_break` component.
+The rules of this section apply when the creative flag is off, in these game modes:
+
+- survival mode;
+- creative mode;
+- adventure mode, when the `minecraft:can_break` component of the main-hand item accepts the block.
 
 **CBK-SRV-001** (`source_suggested`, semantic). The client keeps one break at a time. A break has a
-block position, a face, the main-hand item at its start and the break progress. A press on a block
-target, or a hold on a block target that is not the current break, starts a break:
+block position, a face, the main-hand item at its start and the break progress. A press or a hold on a
+block target that is not the current break starts a break:
 
 1. If a break exists, and its position or its item is different, send `player_action` with the
    action 2. The position is that of the old break, and the face is the new face.
@@ -552,10 +632,21 @@ target, or a hold on a block target that is not the current break, starts a brea
 The start does not change the break delay. The delay keeps its value from before the start. It is
 5 after a break that finished, and it counts down in the hold (CBK-SRV-002, step 1).
 
-A break is the same as the current break when the position is equal, and the main-hand item has the
-same item and the same components.
+A block target is the current break when a break exists at its position, and the main-hand item has the
+same item and the same components as at the start. The count of the item and the face have no effect.
 
-**CBK-SRV-002** (`source_suggested`, semantic). When the hold applies to a block target that is not
+A press on the current break changes nothing in the break and sends no `player_action`. The player can
+do this with a release and a press between two ticks. The press swings the arm and sends `punch`. The
+hold then applies in the same tick, and continues the break with its progress.
+
+When the main-hand item is different, a press or a hold on the same position starts a new break with
+the steps above. The client sends the action 2 and then the action 0 for that position, and the break
+progress starts again from 0. A change of only one component, for example the damage, has the same
+result. A hold does this only when the break delay is 0. After a break ends, a press or a hold on its
+position starts a new break also with the same item (CBK-SRV-002).
+
+**CBK-SRV-002** (`source_suggested`, and `design` for a hold after the end of a break; semantic, and
+deviation for that part). When the hold applies to a block target that is not
 air, the client continues the break:
 
 1. If the break delay is more than 0, decrease it by 1, and return "swing".
@@ -572,9 +663,11 @@ than 0, the hold decreases the delay in that tick, and the break progress stays 
 runs out. Thus after a break that finished, a press on another block sends the action 0 at once,
 and the break progress starts to grow 5 ticks later.
 
-The client keeps the position and the item of the last break after the break ends. A hold on that
-position with that item continues the old break, and does not start a new break. Section 11, item
-CU6, records this.
+After a break ends, the client keeps nothing of it. A break ends when it finishes (CBK-SRV-005), when it
+stops (CBK-SRV-006) and when a start at another position or with another item replaces it (CBK-SRV-001).
+Thus a hold on the position of the old break starts a new break with the action 0 and the break progress 0,
+as for each other position. The tick of this start adds no progress. Reason: the server and the other players see each break from its
+start. Section 13, entry CD2, records the reference behaviour.
 
 **CBK-SRV-003** (`source_suggested`, semantic). The break progress of one tick is `S / H / F`:
 
@@ -611,12 +704,26 @@ the position of the break, the new face and the sequence 0. It makes no predicti
 
 **CBK-SRV-006** (`source_suggested`, wire). To stop a break, the client sends `player_action` with
 the action 2, the position of the break, the face 0 and the sequence 0. It removes its own crack
-stage and ends the break. Without a break, the stop does nothing. The client stops the break in these
-cases:
+stage, sets the break progress to 0 and ends the break. The break delay does not change. Without a
+break, the stop does nothing. The client stops the break in these cases:
 
-- The player releases the attack input.
-- The target becomes a miss or an entity target while the player holds the input.
+- The hold does not apply, for example after a release, and the conditions of CBK-INP-006 are true.
+- The target is a miss or an entity target while the hold applies, and the conditions of CBK-INP-006
+  are true.
+- A screen opens (CBK-INP-012).
 - The client receives `player_position`.
+- The client receives `respawn`, for the same dimension or for another dimension. The action 2 names
+  the position in the old world.
+
+In the last three cases, the client stops the break at once. It does this also while the player uses
+an item, and with a piercing weapon in the main hand. The list of these cases is complete. A break
+also ends without this stop in these cases:
+
+- The break finishes (CBK-SRV-005), or the local break occurs at the start (CBK-SRV-001).
+- Another break replaces it (CBK-SRV-001). The action 2 then has the new face.
+- The client leaves the world for the configuration state or a new `login`, or the connection closes.
+  The client sends no `player_action` for the break. The next world starts with no break and with the
+  break delay 0.
 
 **CBK-SRV-007** (`source_suggested`, semantic). The client shows its own crack stage without a packet
 from the server. The stage is `floor(progress × 10)` when the break progress is more than 0. With a
@@ -629,6 +736,18 @@ BRK-SRV-004). The type is 2020 when
 the number of ticks since the start is a multiple of 4, and otherwise 2019. The data is the face.
 The type 2020 plays the hit sound of CBK-EFF-004 and shows a particle. The type 2019 only shows a
 particle. The client plays the hit sound during the break only from these packets.
+
+**CBK-SRV-009** (`source_suggested`, semantic). A change of the game mode or of the creative flag does
+not stop the break. The client sends nothing for the change. The change does not set the break
+progress, the break delay or the miss cooldown. From the next tick, CBK-INP-001 selects the rules for
+the new values:
+
+- The creative flag is on, and the hold is on a block: section 3 applies. When the break delay is
+  0, the client sends a start action and tries the local break in that tick. The survival break stays,
+  and its progress does not change, until a case of CBK-SRV-006 ends it. The client then sends the
+  action 2 for it.
+- The creative flag is off, and the game mode allows the break: the break continues with its progress.
+- The game mode does not allow the break: CBK-INP-013 applies.
 
 ## 9. The crack stages of other players
 
@@ -801,12 +920,6 @@ client changes no light, and the meshes of the world become complete.
   newer chunk. This can be a defect of the reference. No experiment shows it yet.
 - **CU3**: the entity test of the ray, and the effect of the component `minecraft:attack_range` on
   the target. CBK-TGT-009 states only the order of a block hit and an entity hit.
-- **CU6**: a survival hold on a block that comes back after a finish. The server can refuse the
-  finish and send the old block again. The vanilla client then adds progress to the old break, and
-  later sends the action 3 with no action 0 before it. This can be a defect of the reference.
-  `block-breaking.md` states that such a finish gets only the acknowledgement (BRK-SRV-010), and
-  entry D2 records that the reference can break the block.
-
 - **CU7**: the light of a new chunk. Its blocks apply at once, and its light applies from the
   queue of CBK-LGT-007, in the same frame or later. The client can show the new blocks with no light
   for some frames. No experiment shows how long.
@@ -842,3 +955,42 @@ and the server. The proxy logs each packet with the time, and it can hold or cha
 | X18 | Let the proxy send 50 `light_update` packets in one burst. Count the frames until the last one shows. | CBK-LGT-007 |
 | X19 | Record the screen at a high frame rate while you break a block next to a torch, with each value of `options.prioritizeChunkUpdates`. Compare the frame of the block with the frame of the light. | CBK-LGT-011, CBK-LGT-012 |
 | X20 | In spectator mode, press the attack input on stone, on the sky and on a pig with the entity id 1. Hold each press for 3 ticks. The input is `tools/vanilla-server/experiments/client-block-breaking/spectator-input.txt`. Each press sends one `spectator_action`. Its value is 0 on stone, 0 on the sky and 2 on the pig. The client sends no `player_action` and no `punch`. | CBK-INP-008 |
+| X21 | In survival mode, hold the attack input on dirt, on a position that has only air behind it. Release it before the end, and press again. Set a new block at the position after the break, and hold on. Repeat with a wooden pickaxe on stone. The inputs are `resume-input.txt` and `resume-commands.txt` in the directory of X20. After the release and the press, the client sends the actions 0, 2, 0 and 3. With the pickaxe, the break damages the item, and the client sends 0 and 3 for each block. Entry CD2 states the results of a hold with the same item. | CBK-SRV-001, CBK-SRV-005, CBK-SRV-006 |
+
+## 13. Intentional deviations
+
+**CD1.**
+
+- **Rule**: CBK-INP-013.
+- **Reference**: the reference tests the game mode for a press and for the start of a survival break.
+  It does not test the game mode for each step of a hold. With the creative flag on, a hold in adventure mode or in spectator
+  mode sends a start action every 6 ticks. The local break of these actions does not occur. After a
+  change from survival mode to one of these modes, a hold on the block of the break continues it. The
+  crack grows, and the client sends the action 3. The server refuses it, and the block stays.
+- **Reason**: the game mode does not allow the break, so the hold must not show progress.
+- **Visible to the client**: yes. The player sees no crack that grows and no arm swing.
+- **Bug reference**: none.
+- **Test**: a differential test must not hold the attack input on a block during a change of the game
+  mode. It must not set the creative flag in adventure mode or in spectator mode.
+
+**CD2.**
+
+- **Rule**: CBK-SRV-002, last paragraph.
+- **Reference**: the reference keeps the position and the main-hand item of the last break after the break
+  ends. A hold on that position with the same item continues the old break from the progress 0, with no
+  action 0. Experiment X21 shows these sequences:
+  - The target changes from the block to the sky or to a pig, and back: the actions 0, 2 and 3.
+  - A new block appears at the position after the break: the actions 0, 3, 1 and 3, and then 1 and 3 for
+    each new block. The action 1 names the same face.
+  - The target changes to a block that breaks at once, and back in the next tick: the actions 0 and 2, an
+    action 0 for the other block, and then 3. The break keeps the progress from before the change.
+
+  The vanilla server breaks the block on each of these actions 3. The other players see no crack during
+  such a break.
+- **Reason**: a server that needs a start action accepts the break, and the other players see the crack.
+- **Visible to the client**: yes. The client sends one more action 0 for each block of a hold on one
+  position, and the break takes about one more tick. After a block that breaks at once, the break starts
+  again from the progress 0.
+- **Bug reference**: none.
+- **Test**: a differential test must not compare the actions of a hold that comes back to the position of
+  the last break. With a release and a press before the new break, the actions are the same.

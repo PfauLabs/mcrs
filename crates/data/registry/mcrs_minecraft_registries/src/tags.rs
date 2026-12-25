@@ -118,6 +118,16 @@ impl<R> Tags<R> {
         self.table.id(key.into().location())
     }
 
+    fn tag_at(&self, index: usize) -> Option<TagId<R>> {
+        self.table.tag(index)?.members.as_ref()?;
+        TagId::checked(u16::try_from(index).ok()?, self.table.len())
+    }
+
+    #[must_use]
+    pub fn contains_at(&self, index: usize, id: Id<R>) -> bool {
+        self.tag_at(index).is_some_and(|tag| self.contains(tag, id))
+    }
+
     pub fn name(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf> {
         self.table.tag(tag.index()).map(|tag| &tag.name)
     }
