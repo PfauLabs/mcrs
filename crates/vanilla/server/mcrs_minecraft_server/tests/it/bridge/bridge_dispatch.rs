@@ -12,15 +12,29 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
-use mcrs_minecraft_protocol::frame::{PacketFrame, PacketLife};
+use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_network::{
+    FrameBuffers, Inbound, Peer, RawConnection, SharedAppend, SharedFrames,
+};
+use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::frame::{PacketFrame, PacketLife, TransformSelector};
+use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::LoginCompression;
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, Encode};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
+use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
+use std::io;
+use std::sync::mpsc;
+use tokio::io::AsyncReadExt;
+use tokio::net::{TcpListener, TcpStream};
 
 fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     let column = ColumnPos::new(0, 0);
@@ -407,4 +421,262 @@ fn the_packets_of_a_tick_go_out_in_the_order_written() {
 
     run_dispatch(&mut world);
     assert!(rx.try_recv().is_err(), "an empty tick sends nothing");
+}
+
+const BLOCK_POTENT_SULFUR: i32 = 1100;
+
+fn system_chat(nbt: &[Vec<u8>]) -> Vec<u8> {
+    let mut packet = Vec::new();
+    VarInt(play_clientbound::SYSTEM_CHAT)
+        .encode(&mut packet)
+        .unwrap();
+    packet.extend(nbt.concat());
+    packet.push(0);
+    packet
+}
+
+fn string_field(name: &str, value: &str) -> Vec<u8> {
+    let text = |text: &str| [&(text.len() as u16).to_be_bytes(), text.as_bytes()].concat();
+    [vec![8], text(name), text(value)].concat()
+}
+
+fn plain_chat(line: &str) -> Vec<u8> {
+    system_chat(&[vec![10], string_field("text", line), vec![0]])
+}
+
+fn hover_chat(name: &str) -> Vec<u8> {
+    system_chat(&[
+        vec![10],
+        string_field("text", name),
+        vec![10, 0, 11],
+        b"hover_event".to_vec(),
+        string_field("action", "show_entity"),
+        string_field("id", "minecraft:player"),
+        string_field("name", name),
+        string_field("uuid", "00000000-0000-0000-0000-000000000001"),
+        vec![0, 0],
+    ])
+}
+
+fn block_event(block: i32) -> Vec<u8> {
+    let mut packet = Vec::new();
+    ClientboundBlockEvent {
+        pos: mcrs_voxel::BlockPos::new(1, 64, 2),
+        action: 1,
+        param: 2,
+        block: VarInt(block),
+    }
+    .encode_with_id(&mut packet)
+    .unwrap();
+    packet
+}
+
+#[derive(Clone)]
+struct Lines(mpsc::Sender<Vec<u8>>);
+
+impl io::Write for Lines {
+    fn write(&mut self, line: &[u8]) -> io::Result<usize> {
+        self.0.send(line.to_vec()).map_err(io::Error::other)?;
+        Ok(line.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn session_end_log(connection: RawConnection<Transform>) -> String {
+    let (sender, lines) = mpsc::channel();
+    let lines_of = Lines(sender);
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .without_time()
+        .with_writer(move || lines_of.clone())
+        .finish();
+    tracing::subscriber::with_default(subscriber, || drop(connection));
+    String::from_utf8(lines.try_iter().flatten().collect()).unwrap()
+}
+
+#[derive(PartialEq, Debug)]
+struct Received {
+    wire: Vec<u8>,
+    tally: String,
+}
+
+const RUN_PROTOCOLS: [Option<i32>; 7] = [
+    Some(769),
+    Some(769),
+    Some(774),
+    Some(774),
+    Some(775),
+    Some(775),
+    None,
+];
+
+async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<SharedAppend>) {
+    let threshold = CompressionThreshold(64);
+    let mut buffers = FrameBuffers::default();
+    let mut connections = Vec::new();
+    for protocol in RUN_PROTOCOLS {
+        let profile = protocol.map_or(EndpointProfile::NATIVE, |protocol| {
+            EndpointProfile::of(protocol).unwrap()
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let peer = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (stream, remote) = listener.accept().await.unwrap();
+        let mut connection = PacketIo::new(stream).into_raw_connection(
+            Peer::Known(remote),
+            profile,
+            Inbound::FromClient,
+            Selector::default().select(profile).unwrap(),
+            None,
+            None,
+        );
+        connection.announce_compression(threshold);
+        connection.finish_login(
+            GameProfile {
+                id: Uuid::nil(),
+                username: Bounded("Steve"),
+                properties: Cow::default(),
+            },
+            Uuid::nil(),
+        );
+        connection.login_acknowledged();
+        connection
+            .append(&ClientboundFinishConfiguration, &mut buffers)
+            .unwrap();
+        connections.push((connection, peer));
+    }
+
+    let packets: Vec<Bytes> = packets.iter().cloned().map(Bytes::from).collect();
+    let mut run = BytesMut::new();
+    for packet in &packets {
+        run.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
+        run.extend_from_slice(packet);
+    }
+    let run = run.freeze();
+    let mut frames = SharedFrames::<Transform>::default();
+    for (connection, _) in &connections {
+        if as_run {
+            connection.add_run_recipient(&run, &mut frames);
+        } else {
+            for packet in &packets {
+                connection.add_shared_recipient(packet, PacketLife::Dispatch, &mut frames);
+            }
+        }
+    }
+    let mut appends = Vec::new();
+    for (connection, _) in &mut connections {
+        if as_run {
+            let append = connection.append_run(run.clone(), &mut frames, &mut buffers);
+            appends.push(append.unwrap());
+        } else {
+            for packet in &packets {
+                connection
+                    .append_shared(packet.clone(), &mut frames, &mut buffers)
+                    .unwrap();
+            }
+        }
+        connection.flush().unwrap();
+    }
+
+    let mut received = Vec::new();
+    for (connection, mut peer) in connections {
+        let tally = session_end_log(connection);
+        let mut wire = Vec::new();
+        peer.read_to_end(&mut wire).await.unwrap();
+        received.push(Received { wire, tally });
+    }
+    (received, appends)
+}
+
+fn last_body(wire: &[u8]) -> Vec<u8> {
+    let mut decoder = PacketDecoder::new();
+    decoder.queue_bytes(BytesMut::from(wire));
+    let mut compression = CompressionThreshold::default();
+    let mut body = Vec::new();
+    while let Some(frame) = decoder.try_next_packet(compression).unwrap() {
+        if frame.id == LoginCompression::ID && compression == CompressionThreshold::default() {
+            compression = CompressionThreshold(64);
+        }
+        body = frame.body.to_vec();
+    }
+    body
+}
+
+fn holds(bytes: &[u8], needle: &[u8]) -> bool {
+    bytes.windows(needle.len()).any(|window| window == needle)
+}
+
+#[test]
+fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
+    use SharedAppend::{FrameMade as Made, FrameReused as Reused, Unframed};
+
+    struct Case {
+        name: &'static str,
+        packets: Vec<Vec<u8>>,
+        appends: [SharedAppend; 7],
+        dropped: u64,
+        hover_key_of_769: Option<&'static str>,
+    }
+    let shared = [Made, Reused, Made, Reused, Made, Reused, Unframed];
+    let alone = [Unframed; 7];
+    let cases = [
+        Case {
+            name: "chat that no hop rewrites",
+            packets: vec![plain_chat("first"), plain_chat(&"long ".repeat(40))],
+            appends: shared,
+            dropped: 0,
+            hover_key_of_769: None,
+        },
+        Case {
+            name: "chat with a hover",
+            packets: vec![hover_chat("Bob"), plain_chat("then"), hover_chat("Alice")],
+            appends: shared,
+            dropped: 0,
+            hover_key_of_769: Some("hoverEvent"),
+        },
+        Case {
+            name: "block events of which the older hops drop some",
+            packets: vec![
+                block_event(1),
+                block_event(BLOCK_POTENT_SULFUR),
+                block_event(2),
+            ],
+            appends: alone,
+            dropped: 1,
+            hover_key_of_769: None,
+        },
+        Case {
+            name: "block events that the older hops drop whole",
+            packets: vec![block_event(BLOCK_POTENT_SULFUR); 2],
+            appends: alone,
+            dropped: 2,
+            hover_key_of_769: None,
+        },
+    ];
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    for case in cases {
+        let (one_at_a_time, _) = runtime.block_on(received(&case.packets, false));
+        let (as_run, appends) = runtime.block_on(received(&case.packets, true));
+
+        assert_eq!(as_run, one_at_a_time, "{}", case.name);
+        assert_eq!(appends, case.appends, "{}", case.name);
+        for (received, protocol) in as_run.iter().zip(RUN_PROTOCOLS) {
+            let dropped = format!("dropped={} ", case.dropped);
+            assert_eq!(
+                received.tally.contains(&dropped),
+                protocol.is_some(),
+                "{} {protocol:?}: {}",
+                case.name,
+                received.tally
+            );
+        }
+        if let Some(key) = case.hover_key_of_769 {
+            let body = last_body(&as_run[0].wire);
+            assert!(holds(&body, key.as_bytes()), "{}", case.name);
+        }
+    }
 }
