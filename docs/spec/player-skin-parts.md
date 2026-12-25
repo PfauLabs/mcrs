@@ -62,7 +62,10 @@ Provenance: `source_suggested`. Kind: wire. Confidence: high.
   - The own player sees its selection in the third-person view.
   - A respawn and a change of dimension keep the selection. The client of the own player shows the
     selection after each of them.
-- **Edge cases:** a `client_information` with the same selection sends no entry.
+- **Edge cases:**
+  - A `client_information` that is equal to the last one sends no entry.
+  - A `client_information` that changes only another option can send the two entries again to the
+    own player, with the same values. The client shows no difference.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 
