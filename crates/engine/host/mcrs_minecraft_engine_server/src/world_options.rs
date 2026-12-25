@@ -112,23 +112,37 @@ fn dimension_list(
     seed: &mut WorldSeed,
     stated_mode: Option<GameMode>,
 ) -> Result<BakedWorld, WorldOpenError> {
-    let (saved, structures, level) = match source {
-        Some(source) => {
-            let opened = open_world(source, save, registries, new_world, host, stated_mode)?;
-            seed.0 = opened.seed.cast_unsigned();
-            (
-                Some(opened.dimensions),
-                opened.structures,
-                Some(opened.level),
+    if let (Some(WorldSource(read)), Some(WorldSave(written))) = (source, save)
+        && read != written
+    {
+        return Err(WorldOpenError::TwoFolders {
+            read: read.clone(),
+            written: written.clone(),
+        });
+    }
+    let opened = source
+        .map(|source| {
+            open_world(
+                source,
+                save.is_some(),
+                registries,
+                new_world,
+                host,
+                stated_mode,
             )
-        }
-        None => (None, new_world.structures, None),
-    };
+        })
+        .transpose()?;
+    let structures = opened
+        .as_ref()
+        .map_or(new_world.structures, OpenedWorld::structures);
     let preset = new_world.preset;
     let (source, list) = if let Some(given) = new_world.dimensions {
         ("plugin".to_owned(), bake_list(given, registries))
-    } else if let Some(saved) = saved {
-        ("save".to_owned(), bake(&saved, registries))
+    } else if let Some(opened) = &opened {
+        (
+            "save".to_owned(),
+            bake(&opened.settings.dimensions, registries),
+        )
     } else {
         (
             preset.to_owned(),
@@ -141,11 +155,17 @@ fn dimension_list(
             entry.structures = StructureGeneration::Off;
         }
     }
+    if let Some(opened) = &opened {
+        if let Some(save) = save {
+            persist_world(save, registries, opened)?;
+        }
+        seed.0 = opened.settings.seed.cast_unsigned();
+    }
     Ok(BakedWorld {
         source,
         list,
         structures,
-        level,
+        level: opened.map(|opened| opened.level),
     })
 }
 
@@ -173,15 +193,25 @@ struct NewWorld<'a> {
 }
 
 struct OpenedWorld {
-    seed: i64,
-    dimensions: Dimensions,
-    structures: StructureGeneration,
+    settings: WorldGenSettings,
+    new_settings: bool,
     level: LevelDat,
+    changed_level: bool,
+}
+
+impl OpenedWorld {
+    fn structures(&self) -> StructureGeneration {
+        if self.settings.generate_structures {
+            StructureGeneration::On
+        } else {
+            StructureGeneration::Off
+        }
+    }
 }
 
 fn open_world(
     WorldSource(dir): &WorldSource,
-    save: Option<&WorldSave>,
+    can_create: bool,
     registries: &Registries,
     new_world: &NewWorld,
     host: Option<Uuid>,
@@ -190,7 +220,7 @@ fn open_world(
     let level = match read_level_data_version(dir) {
         Ok(Some(found)) if found == VERSION.world_version => Some(read_level_dat_or_backup(dir)?),
         Ok(found) => return Err(version_error(dir, found)),
-        Err(SaveError::Missing { .. }) if save.is_some() => None,
+        Err(SaveError::Missing { .. }) if can_create => None,
         Err(error) => return Err(error.into()),
     };
     let (settings, new_settings) = match read_world_gen_settings(dir, registries) {
@@ -221,22 +251,10 @@ fn open_world(
         level.initialized = true;
     }
     level.singleplayer_uuid = host.or(level.singleplayer_uuid);
-    if let Some(save) = save {
-        persist_world(
-            save,
-            registries,
-            new_settings.then_some(&settings),
-            (read.as_ref() != Some(&level)).then_some(&level),
-        )?;
-    }
     Ok(OpenedWorld {
-        seed: settings.seed,
-        dimensions: settings.dimensions,
-        structures: if settings.generate_structures {
-            StructureGeneration::On
-        } else {
-            StructureGeneration::Off
-        },
+        settings,
+        new_settings,
+        changed_level: read.as_ref() != Some(&level),
         level,
     })
 }
@@ -244,15 +262,14 @@ fn open_world(
 fn persist_world(
     WorldSave(dir): &WorldSave,
     registries: &Registries,
-    new_settings: Option<&WorldGenSettings>,
-    changed_level: Option<&LevelDat>,
+    opened: &OpenedWorld,
 ) -> Result<(), SaveError> {
     restore_level_dat_backup(dir)?;
-    if let Some(settings) = new_settings {
-        write_world_gen_settings(dir, settings, registries)?;
+    if opened.new_settings {
+        write_world_gen_settings(dir, &opened.settings, registries)?;
     }
-    if let Some(level) = changed_level {
-        write_level_dat(dir, level)?;
+    if opened.changed_level {
+        write_level_dat(dir, &opened.level)?;
     }
     Ok(())
 }
@@ -297,19 +314,20 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::test_registries;
     use std::path::PathBuf;
 
-    fn open(dir: &Path) -> Result<OpenedWorld, WorldOpenError> {
+    fn open(dir: &Path) -> Result<BakedWorld, WorldOpenError> {
         let new_world = NewWorld {
             dimensions: None,
             preset: "normal",
             seed: 42,
             structures: StructureGeneration::On,
         };
-        open_world(
-            &WorldSource(dir.to_owned()),
-            Some(&WorldSave(dir.to_owned())),
+        dimension_list(
             test_registries(),
+            Some(&WorldSource(dir.to_owned())),
+            Some(&WorldSave(dir.to_owned())),
             &new_world,
             None,
+            &mut WorldSeed(42),
             None,
         )
     }

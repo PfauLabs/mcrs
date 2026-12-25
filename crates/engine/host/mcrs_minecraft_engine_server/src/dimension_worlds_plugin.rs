@@ -77,21 +77,26 @@ impl Plugin for DimensionWorldsPlugin {
         app.insert_resource(PluginStructures(self.structures));
         if let Some(folder) = &self.world {
             let (WorldFolder::Save(dir) | WorldFolder::ReadOnly(dir)) = folder;
-            let handed_in = app.world().get_resource::<WorldLock>().is_some_and(|lock| {
-                lock.0.dir() == dir
-                    && (lock.0.is_exclusive() || matches!(folder, WorldFolder::ReadOnly(_)))
-            });
-            let taken = match folder {
-                _ if handed_in => Ok(None),
-                WorldFolder::Save(dir) => SaveLock::take(dir).map(Some),
-                WorldFolder::ReadOnly(dir) => SaveLock::share(dir).inspect(|lock| {
-                    if lock.is_none() {
-                        tracing::warn!(
-                            "{}: no session.lock, so nothing stops a writer of this world",
-                            dir.display()
-                        );
-                    }
-                }),
+            let handed_in = app
+                .world()
+                .get_resource::<WorldLock>()
+                .filter(|lock| lock.0.dir() == dir);
+            let taken = match (folder, handed_in) {
+                (WorldFolder::Save(dir), Some(lock)) if !lock.0.is_exclusive() => {
+                    Err(WorldOpenError::SharedLock { dir: dir.clone() })
+                }
+                (_, Some(_)) => Ok(None),
+                (WorldFolder::Save(dir), None) => SaveLock::take(dir).map(Some).map_err(lock_error),
+                (WorldFolder::ReadOnly(dir), None) => SaveLock::share(dir)
+                    .inspect(|lock| {
+                        if lock.is_none() {
+                            tracing::warn!(
+                                "{}: no session.lock, so nothing stops a writer of this world",
+                                dir.display()
+                            );
+                        }
+                    })
+                    .map_err(lock_error),
             };
             match taken {
                 Ok(lock) => {
@@ -104,10 +109,6 @@ impl Plugin for DimensionWorldsPlugin {
                     }
                 }
                 Err(error) => {
-                    let error = match error {
-                        SaveError::Locked { dir } => WorldOpenError::Locked { dir },
-                        error => WorldOpenError::Save(error),
-                    };
                     fail_start(app.world_mut().commands(), error);
                     app.world_mut().flush();
                 }
@@ -136,5 +137,12 @@ impl Plugin for DimensionWorldsPlugin {
         app.add_systems(PreStartup, bake_dimensions);
         app.add_plugins(HeightmapPredicatesPlugin);
         app.add_plugins(EnginePlugin);
+    }
+}
+
+fn lock_error(error: SaveError) -> WorldOpenError {
+    match error {
+        SaveError::Locked { dir } => WorldOpenError::Locked { dir },
+        error => WorldOpenError::Save(error),
     }
 }

@@ -309,7 +309,8 @@ and the kind of lock; semantic for the rest. Confidence: medium.
    writes another file of it. It tries the lock with no wait. When it holds the lock, it writes the
    content of SAVE-LOCK-001. When the host gives the server a lock that the host holds on that save
    directory, the server keeps that lock and takes no second lock. Steps 4 and 5 then apply to the
-   given lock.
+   given lock. When the given lock is a shared lock, the server does not start. The start returns
+   an error of its own type that names the save directory, and `session.lock` does not change.
 2. When another process holds the lock, the server does not start. It changes no file of the save
    directory, and `session.lock` keeps its content and its modification time. The start returns an
    error of its own type. A caller can tell this error from another I/O error, and the error names
@@ -524,9 +525,9 @@ server does:
    the server renames a file.
 2. When the check and the read succeed, the server opens the world from that level, as
    SAVE-NEW-003, rows 1 and 2, state. When the world opens, the server renames `level.dat_old` to
-   `level.dat` before it writes another file. When the read or the check of the generation
-   settings fails, `level.dat_old` keeps its name. A failure after the rename does not restore the
-   name.
+   `level.dat` before it writes another file. The read of the generation settings and the check of
+   the dimension list occur before the rename. When one of them fails, the server changes no file
+   of the save directory. A failure after the rename does not restore the name.
 3. When the read fails, the server does not start. The start returns an error that names
    `level.dat_old`. The server changes no file of the save directory.
 4. When the check fails, the server does not start. The start returns the error of
@@ -1941,7 +1942,8 @@ region file. A flush request completes with no record write. A generated column 
 with new light are also kept in memory (SAVE-COLUMN-005). No limit applies to this memory.
 
 **Damage.** The server makes no quarantine copy. A damaged column gets an unreadable answer
-(SAVE-QUARANTINE-002), and the world does not generate a replacement.
+(SAVE-QUARANTINE-002), and the world does not generate a replacement. Each message of the data
+layer about the column holds its damage. The pause of SAVE-QUARANTINE-001 does not apply.
 
 **Close.** When a dimension closes, its changes are lost. A dimension that opens again with the same
 dimension key gets the columns of the region files.

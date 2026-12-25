@@ -46,4 +46,12 @@ pub enum WorldOpenError {
     Dimensions(String),
     #[error("{dir}: the host state has a save directory but no level.dat that the world open read")]
     LevelNotOpened { dir: PathBuf },
+    #[error(
+        "the host reads the world from {read} and writes it to {written}, the two must be one folder"
+    )]
+    TwoFolders { read: PathBuf, written: PathBuf },
+    #[error(
+        "{dir}: the host holds a shared lock, a world that the server writes needs an exclusive lock"
+    )]
+    SharedLock { dir: PathBuf },
 }

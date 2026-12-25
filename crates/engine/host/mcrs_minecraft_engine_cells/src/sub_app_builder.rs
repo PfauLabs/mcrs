@@ -441,6 +441,8 @@ pub enum DimSpawnError {
     NoColumnExtent,
     #[error("the dimension key leaves the world save")]
     DimensionOutsideSave,
+    #[error("the world is read from one folder and written to another")]
+    TwoFolders,
 }
 
 fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
@@ -573,6 +575,9 @@ fn column_disk(
     let Some(save) = world.get_resource::<WorldSave>() else {
         return Ok(Backing::ReadOnly(disk));
     };
+    if save.0 != source.0 {
+        return Err(DimSpawnError::TwoFolders);
+    }
     if let Some(quarantine) = quarantine_dir(&save.0, &request.dimension) {
         disk = disk.with_quarantine(quarantine);
     }
