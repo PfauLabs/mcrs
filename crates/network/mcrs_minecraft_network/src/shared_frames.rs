@@ -14,12 +14,15 @@ const LENDERS: usize = 16;
 
 const LONE_BYTES_PER_DISPATCH: usize = 512 * 1024;
 const KEPT_CHECKS_PER_DISPATCH: usize = 64;
+const IDLE_DISPATCHES: u32 = 1200;
+const MIN_LONE_BYTES_KEPT: usize = 1024;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct SharedFrames<T: FrameTransform = Identity> {
     packets: FxHashMap<PacketKey, SharedPacket<T>>,
     dispatched: Vec<PacketKey>,
     kept: VecDeque<PacketKey>,
+    turn: u32,
 }
 
 #[derive(Default)]
@@ -79,7 +82,21 @@ struct SharedPacket<T: FrameTransform> {
     shape: SharedShape,
     life: PacketLife,
     kept: bool,
+    used: u32,
     forms: Vec<FormFrame<T>>,
+}
+
+impl<T: FrameTransform> SharedPacket<T> {
+    fn is_over(&self, turn: u32) -> bool {
+        let is_idle = || turn.wrapping_sub(self.used) > IDLE_DISPATCHES;
+        self.packet.is_unique() || (self.life == PacketLife::Dispatch && is_idle())
+    }
+
+    fn is_worth_keeping(&self) -> bool {
+        self.life == PacketLife::Held
+            || self.packet.len() >= MIN_LONE_BYTES_KEPT
+            || self.forms.iter().any(|form| form.recipients > 1)
+    }
 }
 
 struct FormFrame<T: FrameTransform> {
@@ -150,6 +167,7 @@ impl<T: FrameTransform> Default for SharedFrames<T> {
             packets: FxHashMap::default(),
             dispatched: Vec::new(),
             kept: VecDeque::new(),
+            turn: 0,
         }
     }
 }
@@ -172,13 +190,16 @@ impl<T: FrameTransform> SharedFrames<T> {
             ..
         } = counted;
         let key = PacketKey::of(&packet);
+        let turn = self.turn;
         let entry = self.packets.entry(key).or_insert_with(|| SharedPacket {
             packet,
             shape,
             life,
             kept: false,
+            used: turn,
             forms: Vec::new(),
         });
+        entry.used = turn;
         if entry
             .forms
             .iter()
@@ -236,7 +257,7 @@ impl<T: FrameTransform> SharedFrames<T> {
             let Some(key) = self.kept.pop_front() else {
                 break;
             };
-            if self.remove_unowned(key) {
+            if self.remove_over(key) {
                 continue;
             }
             self.kept.push_back(key);
@@ -245,7 +266,7 @@ impl<T: FrameTransform> SharedFrames<T> {
             let Some(entry) = self.packets.get_mut(&key) else {
                 continue;
             };
-            if entry.life == PacketLife::Dispatch {
+            if !entry.kept && !entry.is_worth_keeping() {
                 self.packets.remove(&key);
                 continue;
             }
@@ -255,22 +276,24 @@ impl<T: FrameTransform> SharedFrames<T> {
                     form.made = None;
                 }
             }
-            if mem::replace(&mut entry.kept, true) || self.remove_unowned(key) {
+            if mem::replace(&mut entry.kept, true) || self.remove_over(key) {
                 continue;
             }
             self.kept.push_back(key);
         }
+        self.turn = self.turn.wrapping_add(1);
     }
 
-    fn remove_unowned(&mut self, key: PacketKey) -> bool {
-        let unowned = self
+    fn remove_over(&mut self, key: PacketKey) -> bool {
+        let turn = self.turn;
+        let is_over = self
             .packets
             .get(&key)
-            .is_none_or(|entry| entry.packet.is_unique());
-        if unowned {
+            .is_none_or(|entry| entry.is_over(turn));
+        if is_over {
             self.packets.remove(&key);
         }
-        unowned
+        is_over
     }
 
     pub(crate) fn find(
@@ -547,5 +570,45 @@ mod tests {
         drop(packet);
         frames.end_dispatch();
         assert!(frames.packets.is_empty());
+    }
+
+    #[test]
+    fn a_dispatch_entry_lives_while_its_sender_holds_and_repeats_the_packet() {
+        #[derive(Debug)]
+        enum End {
+            SenderDrops,
+            NoRecipient,
+        }
+        for end in [End::SenderDrops, End::NoRecipient] {
+            let packet = Bytes::from(vec![7; 1000]);
+            let mut frames = SharedFrames::<Identity>::default();
+            for _ in 0..2 {
+                count(&mut frames, &packet, PacketLife::Dispatch, COMPRESSED);
+            }
+            let made = Ok(MadeForm::Frames(FoundFrame {
+                frames: Bytes::new(),
+                id: 7,
+                count: 1,
+                change: (),
+            }));
+            frames.hold(&packet, &COMPRESSED, made);
+            for _ in 0..3 {
+                frames.end_dispatch();
+                count(&mut frames, &packet, PacketLife::Dispatch, COMPRESSED);
+                assert_eq!(frames.wanted().count(), 0, "{end:?}");
+            }
+            let owned = match end {
+                End::SenderDrops => {
+                    drop(packet);
+                    None
+                }
+                End::NoRecipient => Some(packet),
+            };
+            let dispatches = owned.as_ref().map_or(1, |_| IDLE_DISPATCHES + 2);
+            for _ in 0..dispatches {
+                frames.end_dispatch();
+            }
+            assert!(frames.is_empty(), "{end:?}");
+        }
     }
 }
