@@ -61,10 +61,11 @@ impl<W: CellWorld> Cells<W> {
     pub fn remove(&mut self, cell: Entity) -> impl Future<Output = Option<W>> + Send + use<W> {
         let removed = self
             .cells
-            .extract_if(.., |(held, _)| *held == cell)
+            .extract_if(.., |(held, entry)| {
+                *held == cell && entry.whereabouts == Whereabouts::Home
+            })
             .map(|(_, entry)| entry)
-            .next()
-            .filter(|entry| entry.whereabouts == Whereabouts::Home);
+            .next();
         async move {
             let mut entry = removed?;
             entry.link.send(Command::Stop);

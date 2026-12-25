@@ -295,7 +295,9 @@ impl DimCells {
             self.awake.remove(&label);
             self.wants.retain(|&(held, _), _| held != label);
             #[cfg(feature = "world-access")]
-            worlds.lent.remove(&label);
+            if let Some(lent) = worlds.lent.remove(&label) {
+                worlds.cells.give_back(lent);
+            }
             let world = worlds.cells.remove(label);
             match pool {
                 Some(pool) => pool.spawn(async move { drop(world.await) }).detach(),
