@@ -75,15 +75,17 @@ pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
             None => None,
         };
         let payload = match &player_body {
-            Some((body, uuid, unsigned_content)) => PacketPayload::PlayerChat(UnsignedPlayerChat {
-                sender: *uuid,
-                content: body.text.clone(),
-                timestamp: body.timestamp,
-                unsigned_content: unsigned_content.clone(),
-                chat_type: delivery.chat_type,
-                sender_name: sender_name.clone(),
-                target_name,
-            }),
+            Some((body, uuid, unsigned_content)) => {
+                PacketPayload::PlayerChat(Box::new(UnsignedPlayerChat {
+                    sender: *uuid,
+                    content: body.text.clone(),
+                    timestamp: body.timestamp,
+                    unsigned_content: unsigned_content.clone(),
+                    chat_type: delivery.chat_type,
+                    sender_name: sender_name.clone(),
+                    target_name,
+                }))
+            }
             None => PacketPayload::DisguisedChat(ClientboundDisguisedChat {
                 message: content.clone(),
                 chat_type: delivery.chat_type,

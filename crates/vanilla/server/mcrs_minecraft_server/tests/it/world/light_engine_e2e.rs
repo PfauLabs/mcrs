@@ -267,10 +267,10 @@ fn a_torch_sends_one_delta_carrying_only_the_rows_it_changed() {
     assert_eq!(captured.len(), 1, "one change for one column");
     let packet = &captured[0];
     assert_eq!(packet.column, ColumnPos::new(0, 0));
-    let PacketPayload::LightUpdate(ClientboundLightUpdate { x, z, light_data }) = &packet.payload
-    else {
+    let PacketPayload::LightUpdate(update) = &packet.payload else {
         unreachable!("filtered above");
     };
+    let ClientboundLightUpdate { x, z, light_data } = &**update;
     assert_eq!((x.0, z.0), (0, 0));
 
     let rows = unpack_light_data(light_data.clone(), WIRE_ROWS).expect("the delta decodes");

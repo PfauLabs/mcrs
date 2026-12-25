@@ -1,5 +1,6 @@
 use crate::disconnect_cause::DisconnectCause;
 use crate::player_chat::UnsignedPlayerChat;
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
@@ -47,7 +48,7 @@ pub enum PacketTarget {
     SinglePlayer(PlayerSession),
     AllInDim(Entity),
     AllPlayers,
-    PlayerSet(SmallVec<[PlayerSession; 8]>),
+    PlayerSet(SmallVec<[PlayerSession; 2]>),
 }
 
 pub fn to(session: PlayerSession, data: PacketPayload) -> OutboundPlayerPacket {
@@ -105,7 +106,7 @@ pub fn to_target(target: PacketTarget, data: PacketPayload) -> OutboundPlayerPac
 
 #[derive(Clone, Debug)]
 pub enum PacketPayload {
-    LightUpdate(ClientboundLightUpdate<'static>),
+    LightUpdate(Box<ClientboundLightUpdate<'static>>),
     BlockUpdate(ClientboundBlockUpdate),
     SectionBlocksUpdate(ClientboundSectionBlocksUpdate<'static>),
     BlockEntityData(ClientboundBlockEntityData),
@@ -128,8 +129,8 @@ pub enum PacketPayload {
     Replication(Vec<Bytes>),
     Crowd(CrowdPicks),
     EntityPosSync(ClientboundEntityPositionSync),
-    PlayerLogin(ClientboundLogin),
-    Respawn(ClientboundRespawn),
+    PlayerLogin(Box<ClientboundLogin>),
+    Respawn(Box<ClientboundRespawn>),
     OpLevelEntityEvent(ClientboundEntityEvent),
     SetChunkCacheCenter(ClientboundSetChunkCacheCenter),
     SetChunkCacheRadius(ClientboundChunkCacheRadius),
@@ -140,7 +141,7 @@ pub enum PacketPayload {
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
     SystemChat(ClientboundSystemChatPacket<'static>),
-    PlayerChat(UnsignedPlayerChat),
+    PlayerChat(Box<UnsignedPlayerChat>),
     DisguisedChat(ClientboundDisguisedChat<'static>),
     GameEvent(ClientboundGameEvent),
     Commands {

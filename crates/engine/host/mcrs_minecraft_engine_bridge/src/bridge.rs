@@ -362,7 +362,7 @@ where
     W::Error: From<mcrs_minecraft_protocol::Error>,
 {
     match data {
-        PacketPayload::LightUpdate(p) => sink.write_packet_fallible(&p),
+        PacketPayload::LightUpdate(p) => sink.write_packet_fallible(&*p),
         PacketPayload::BlockUpdate(p) => sink.write_packet_fallible(&p),
         PacketPayload::SectionBlocksUpdate(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockEntityData(p) => sink.write_packet_fallible(&p),
@@ -390,8 +390,8 @@ where
         .into()),
         PacketPayload::ChunkBatchStart(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchFinished(p) => sink.write_packet_fallible(&p),
-        PacketPayload::PlayerLogin(p) => sink.write_packet_fallible(&p),
-        PacketPayload::Respawn(p) => sink.write_packet_fallible(&p),
+        PacketPayload::PlayerLogin(p) => sink.write_packet_fallible(&*p),
+        PacketPayload::Respawn(p) => sink.write_packet_fallible(&*p),
         PacketPayload::OpLevelEntityEvent(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetChunkCacheCenter(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetChunkCacheRadius(p) => sink.write_packet_fallible(&p),

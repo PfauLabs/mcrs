@@ -23,7 +23,7 @@ use crate::tab_player::{NewTabPlayer, RowState, TabPlayer, player_of};
 use crate::tab_rows::{Rows, frame_packet, push};
 use crate::tab_texts::{Frame, TabTexts};
 
-type Takers = SmallVec<[PlayerSession; 8]>;
+type Takers = SmallVec<[PlayerSession; 2]>;
 
 const MAX_EXACT_LATENCIES: usize = 256;
 const IN_DIMENSION: TabSource = TabSource::Set(TabPlayers::Dimension);

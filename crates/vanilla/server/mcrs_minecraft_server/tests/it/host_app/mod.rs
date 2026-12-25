@@ -269,7 +269,7 @@ pub fn join(
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()
         .find_map(|packet| match packet.data {
-            PacketPayload::PlayerLogin(login) => Some(login),
+            PacketPayload::PlayerLogin(login) => Some(*login),
             _ => None,
         })
         .expect("a login is sent")

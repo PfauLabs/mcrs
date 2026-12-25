@@ -348,11 +348,11 @@ fn light_change(
 ) -> ColumnChange {
     ColumnChange {
         column,
-        payload: PacketPayload::LightUpdate(ClientboundLightUpdate {
+        payload: PacketPayload::LightUpdate(Box::new(ClientboundLightUpdate {
             x: VarInt(column.x),
             z: VarInt(column.z),
             light_data,
-        }),
+        })),
         audience,
     }
 }

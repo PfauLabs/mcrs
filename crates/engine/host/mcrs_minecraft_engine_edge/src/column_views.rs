@@ -500,7 +500,7 @@ impl ColumnViews {
             return;
         };
         let players = &self.players;
-        let recipients: SmallVec<[PlayerSession; 8]> = stream
+        let recipients: SmallVec<[PlayerSession; 2]> = stream
             .holders()
             .map(|holder| PlayerSession(holder.0))
             .filter(|&session| {
