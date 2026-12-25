@@ -11833,6 +11833,7 @@ dependencies = [
  "bevy_state",
  "bevy_tasks",
  "bevy_time",
+ "bevy_utils",
  "bytes",
  "criterion",
  "flume",
