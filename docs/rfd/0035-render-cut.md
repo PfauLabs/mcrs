@@ -12,6 +12,9 @@ one of the six crates, move one of their files, or add a file to one of the new 
 
 Names in this RFD drop the prefix `mcrs_minecraft_`. This RFD holds no code.
 
+RFD 81 supersedes each statement here about the tint map, `create_tints`, `stage_tint_square` and
+`tint_size`: the mesher computes the tint, and `render_sprites` holds no tint map.
+
 ## Problem
 
 The baseline `.deslop-please.allow` holds one line for each of the six crates. The limit of RFD 14

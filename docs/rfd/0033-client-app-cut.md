@@ -12,6 +12,8 @@ you move a file of one of these crates. Names in this RFD drop the prefix `mcrs_
 This RFD holds no code. It applies RFD 14 and RFD 26. It changes RFD 5 in the points that
 section "The changes to RFD 5" lists.
 
+RFD 81 supersedes the module `column_tints` of `client_terrain`: it does not exist.
+
 ## Problem
 
 The seven crates hold 347 entries in seven `src/` directories. The limit of RFD 14 is 15 for
