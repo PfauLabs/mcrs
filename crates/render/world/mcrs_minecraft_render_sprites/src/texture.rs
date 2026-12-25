@@ -4,12 +4,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
-use mcrs_minecraft_mesh_format::tint::BIOME_TINTS;
-
 use crate::sprite_upload::AtlasUpdate;
-use crate::words::Staged;
-
-const TINT_LAYERS: u32 = BIOME_TINTS.len() as u32;
 
 pub struct AtlasSlot {
     pub texture: Texture,
@@ -25,8 +20,6 @@ const MAX_SPARE_TEXELS: u32 = 1 << 24;
 const MAX_STAGED_BYTES: u64 = 1 << 26;
 
 const ROW_ALIGNMENT: u32 = 256;
-
-const TEXEL_BYTES: NonZero<u32> = NonZero::new(4).unwrap();
 
 fn roomy(size: u32, needed: u32) -> u32 {
     let layers = |texels: u32| texels.checked_div(size.saturating_mul(size)).unwrap_or(0);
@@ -251,7 +244,7 @@ impl AtlasWriter<'_> {
     }
 }
 
-pub(crate) fn array_view(texture: &Texture) -> TextureView {
+fn array_view(texture: &Texture) -> TextureView {
     texture.create_view(&TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
         ..default()
@@ -268,32 +261,6 @@ pub(crate) fn atlas_sampler(device: &RenderDevice) -> Sampler {
         mipmap_filter: MipmapFilterMode::Linear,
         ..default()
     })
-}
-
-pub(crate) fn create_tints([width, height]: [u32; 2], device: &RenderDevice) -> (Texture, Sampler) {
-    let texture = device.create_texture(&TextureDescriptor {
-        label: Some("terrain tints"),
-        size: Extent3d {
-            width,
-            height,
-            depth_or_array_layers: TINT_LAYERS,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    let sampler = device.create_sampler(&SamplerDescriptor {
-        label: Some("terrain tints"),
-        address_mode_u: AddressMode::Repeat,
-        address_mode_v: AddressMode::Repeat,
-        mag_filter: FilterMode::Linear,
-        min_filter: FilterMode::Linear,
-        ..default()
-    });
-    (texture, sampler)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -316,80 +283,3 @@ impl std::fmt::Display for TooManyLayers {
 }
 
 impl std::error::Error for TooManyLayers {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShortTints {
-    pub len: usize,
-    pub layer: u32,
-}
-
-impl std::fmt::Display for ShortTints {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{} bytes of tints hold no whole layer of {} bytes",
-            self.len, self.layer
-        )
-    }
-}
-
-impl std::error::Error for ShortTints {}
-
-pub fn stage_tint_square(
-    tints: &Texture,
-    origin: [u32; 2],
-    size: NonZero<u32>,
-    data: &[u8],
-    staged: &mut Staged,
-) -> Result<(), ShortTints> {
-    let row = size.saturating_mul(TEXEL_BYTES);
-    let layer_len = row.saturating_mul(size);
-    let size = size.get();
-    let pitch = pitch(size);
-    let image = pitch as usize * size as usize;
-    let count = (data.len() / layer_len.get() as usize).min(TINT_LAYERS as usize);
-    let layers = data.chunks(layer_len.get() as usize).take(count);
-    let Some(bytes) = BufferSize::new((image * count) as u64) else {
-        return Err(ShortTints {
-            len: data.len(),
-            layer: layer_len.get(),
-        });
-    };
-    let (buffer, offset) = staged.texels.place(bytes.get(), staged.device);
-    let mut view = staged
-        .belt
-        .write_buffer(staged.encoder, buffer, offset, bytes);
-    for (layer, src) in layers.enumerate() {
-        for (y, src) in src.chunks(row.get() as usize).enumerate() {
-            let at = layer * image + y * pitch as usize;
-            view.slice(at..at + row.get() as usize).copy_from_slice(src);
-        }
-    }
-    drop(view);
-    staged.encoder.copy_buffer_to_texture(
-        TexelCopyBufferInfo {
-            buffer,
-            layout: TexelCopyBufferLayout {
-                offset,
-                bytes_per_row: Some(pitch),
-                rows_per_image: Some(size),
-            },
-        },
-        TexelCopyTextureInfo {
-            texture: tints,
-            mip_level: 0,
-            origin: Origin3d {
-                x: origin[0],
-                y: origin[1],
-                z: 0,
-            },
-            aspect: TextureAspect::All,
-        },
-        Extent3d {
-            width: size,
-            height: size,
-            depth_or_array_layers: count as u32,
-        },
-    );
-    Ok(())
-}

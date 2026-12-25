@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::num::NonZero;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -14,14 +13,9 @@ use crate::budget::TerrainBudget;
 use crate::stats::FrameCounts;
 use crate::terrain::{FrameParams, Terrain, WorldView};
 use mcrs_minecraft_render_deferred::Lightmap;
-use mcrs_minecraft_render_sprites::{SpriteUpload, Sprites, Staged, Staging, stage_tint_square};
+use mcrs_minecraft_render_sprites::{SpriteUpload, Sprites, Staged, Staging};
 
 pub enum Upload {
-    Tints {
-        origin: [u32; 2],
-        size: NonZero<u32>,
-        data: Vec<u8>,
-    },
     Sprites(SpriteUpload),
     Geometry(Placement),
 }
@@ -29,7 +23,6 @@ pub enum Upload {
 impl Upload {
     fn bytes(&self) -> usize {
         match self {
-            Self::Tints { data, .. } => data.len(),
             Self::Sprites(upload) => {
                 let texels: usize = upload
                     .atlases
@@ -152,16 +145,6 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
             Some(pending) => pending,
             None => match uploads.pop() {
                 None => break,
-                Some(Upload::Tints { origin, size, data }) => {
-                    let _writing = info_span!("upload tints").entered();
-                    if let Err(short) =
-                        stage_tint_square(&sprites.tints, origin, size, &data, &mut staged)
-                    {
-                        error!(?origin, "{short}");
-                    }
-                    budget = budget.saturating_sub(data.len());
-                    continue;
-                }
                 Some(Upload::Sprites(upload)) => {
                     let _adding = info_span!("upload sprites").entered();
                     let (spent, rebound) = match sprites.update(&upload, device, &mut staged) {

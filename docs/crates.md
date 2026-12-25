@@ -583,7 +583,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_render_layout`: The generated GPU records of the world passes and the shader library that the world shaders import
 - `mcrs_minecraft_render_panorama`: The title screen panorama pass: the spinning cube map and its blur
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
-- `mcrs_minecraft_render_sprites`: The terrain sprite atlases, the tint map, the sprite animations, the GPU word array and the upload staging
+- `mcrs_minecraft_render_sprites`: The terrain sprite atlases, the sprite animations, the GPU word array and the upload staging
 - `mcrs_minecraft_render_terrain`: The terrain store: the geometry arenas, the uploads, the section cull pass and the draw list
 
 ### Other

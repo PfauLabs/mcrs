@@ -726,10 +726,7 @@ mod tests {
     #[test]
     fn a_section_waits_while_the_upload_backlog_passes_four_frames_of_budget() {
         let budget = Budget {
-            sprites: SpriteBudget {
-                upload: 16,
-                ..budget().sprites
-            },
+            sprites: SpriteBudget { upload: 16 },
             ..budget()
         };
         let mut app = stream_app(budget, ONE_AT_A_TIME);

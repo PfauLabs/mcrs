@@ -970,9 +970,6 @@ pub(crate) mod tests {
     use mcrs_minecraft_mesh_format::SectionDraw;
     use mcrs_minecraft_render_sprites::SpriteBudget;
 
-    pub(crate) const TINT_SIZE: [std::num::NonZero<u32>; 2] =
-        [std::num::NonZero::new(512).unwrap(); 2];
-
     pub(crate) const HYSTERESIS: f32 = super::HYSTERESIS;
 
     pub(crate) fn budget() -> Budget {
@@ -983,10 +980,7 @@ pub(crate) mod tests {
             groups: 1 << 12,
             sections: 1 << 8,
             upload_time: Duration::ZERO,
-            sprites: SpriteBudget {
-                tint_size: TINT_SIZE,
-                upload: 0,
-            },
+            sprites: SpriteBudget { upload: 0 },
         }
     }
 
@@ -1092,7 +1086,7 @@ pub(crate) mod tests {
         std::iter::from_fn(|| uploads.pop())
             .filter_map(|upload| match upload {
                 Upload::Geometry(placement) => Some(placement),
-                _ => None,
+                Upload::Sprites(_) => None,
             })
             .collect()
     }
@@ -1263,10 +1257,7 @@ pub(crate) mod tests {
             groups: 1 << 13,
             sections: 1 << 10,
             upload_time: Duration::ZERO,
-            sprites: SpriteBudget {
-                tint_size: TINT_SIZE,
-                upload: 0,
-            },
+            sprites: SpriteBudget { upload: 0 },
         });
         let mut drawn = Messages::<SectionDrawn>::default();
 
@@ -1404,10 +1395,7 @@ pub(crate) mod tests {
             groups: 1 << 12,
             sections: 1 << 8,
             upload_time: Duration::ZERO,
-            sprites: SpriteBudget {
-                tint_size: TINT_SIZE,
-                upload: 0,
-            },
+            sprites: SpriteBudget { upload: 0 },
         });
         (loader, store)
     }
@@ -1734,10 +1722,7 @@ pub(crate) mod tests {
                 groups: 1 << 12,
                 sections: 1 << 13,
                 upload_time: Duration::ZERO,
-                sprites: SpriteBudget {
-                    tint_size: TINT_SIZE,
-                    upload: 0,
-                },
+                sprites: SpriteBudget { upload: 0 },
             });
             let mut drawn = Messages::<SectionDrawn>::default();
 
