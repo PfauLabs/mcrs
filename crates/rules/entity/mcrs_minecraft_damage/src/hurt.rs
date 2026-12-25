@@ -10,6 +10,7 @@ const ARMOR_LIMIT: f32 = 20.0;
 const REDUCTION_SCALE: f32 = 25.0;
 const RESISTANCE_LEVELS: i32 = 25;
 const RESISTANCE_STEP: i32 = 5;
+const PROTECTION_LIMIT: f32 = 20.0;
 
 pub fn hurt(
     health: &mut HealthState,
@@ -109,6 +110,11 @@ fn reduce(damage: f32, defence: &Defence, tags: DamageTags) -> f32 {
         let share = RESISTANCE_LEVELS - (i32::from(amplifier) + 1) * RESISTANCE_STEP;
         damage = (damage * share as f32 / REDUCTION_SCALE).max(0.0);
     }
+    let bypass = DamageTags::BYPASSES_EFFECTS.union(DamageTags::BYPASSES_ENCHANTMENTS);
+    let protection = defence.enchantment_protection;
+    if !tags.intersects(bypass) && damage > 0.0 && protection > 0.0 {
+        damage *= 1.0 - protection.min(PROTECTION_LIMIT) / REDUCTION_SCALE;
+    }
     damage
 }
 
@@ -136,6 +142,7 @@ mod tests {
     const IN_FIRE: u32 = 3;
     const ALWAYS: u32 = 4;
     const KILL: u32 = 5;
+    const SONIC_BOOM: u32 = 6;
 
     fn types() -> DamageTypeRules {
         DamageTypeRules::new([
@@ -145,6 +152,7 @@ mod tests {
             DamageTags::IS_FIRE,
             DamageTags::BYPASSES_COOLDOWN,
             DamageTags::BYPASSES_INVULNERABILITY,
+            DamageTags::BYPASSES_ENCHANTMENTS,
         ])
     }
 
@@ -331,7 +339,7 @@ mod tests {
         health: f32,
     }
 
-    fn reduction_cases() -> [Case; 8] {
+    fn reduction_cases() -> [Case; 14] {
         let armor = |armor| Defence {
             armor,
             ..Defence::default()
@@ -339,6 +347,19 @@ mod tests {
         let resistance = |amplifier| Defence {
             resistance: Some(amplifier),
             ..Defence::default()
+        };
+        let protection = |enchantment_protection| Defence {
+            enchantment_protection,
+            ..Defence::default()
+        };
+        let protected = |name, total, left| Case {
+            name,
+            defence: protection(total),
+            absorption: 0.0,
+            hit: hit(1.0, GENERIC),
+            armor: 1.0 - left,
+            absorbed: 0.0,
+            health: left,
         };
         [
             Case {
@@ -411,6 +432,32 @@ mod tests {
                 hit: hit(1.0, GENERIC),
                 armor: 1.0 - 0.94,
                 absorbed: 0.94,
+                health: 0.0,
+            },
+            protected("protection 1", 1.0, 0.96),
+            protected("protection 6 and 6", 12.0, 0.52),
+            protected("protection over the limit", 30.0, 0.199_999_99),
+            protected("a negative protection", -5.0, 1.0),
+            Case {
+                name: "a type that bypasses enchantments",
+                defence: protection(20.0),
+                absorption: 0.0,
+                hit: hit(5.0, SONIC_BOOM),
+                armor: 0.0,
+                absorbed: 0.0,
+                health: 5.0,
+            },
+            Case {
+                name: "protection comes after armor and before absorption",
+                defence: Defence {
+                    armor: 2.0,
+                    enchantment_protection: 16.0,
+                    ..Defence::default()
+                },
+                absorption: 3.0,
+                hit: hit(1.0, GENERIC),
+                armor: 1.0 - 0.94 * 0.36,
+                absorbed: 0.94 * 0.36,
                 health: 0.0,
             },
         ]
