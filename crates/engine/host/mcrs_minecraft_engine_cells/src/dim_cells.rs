@@ -10,23 +10,19 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use bevy_platform::cell::SyncCell;
-use bevy_tasks::AsyncComputeTaskPool;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
 use mcrs_engine_cell::{CellId, Cells, Tick};
 use mcrs_engine_link::Placement;
 use mcrs_engine_store::{
-    BatchRecord, ChunkVersion, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
-    MemoryDisk, Reading, RecordDecision, RecordSize, VersionedChunk,
+    Backing, ChunkVersion, SharedStore, StoreInput, StoreOutput, VersionedChunk,
 };
-use mcrs_engine_store::{SharedStore, StoreInput, StoreOutput};
-use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_core::{Versioned, WorldDifficulty};
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
-use mcrs_minecraft_region_disk::{DecodedColumn, RegionDisk, RegionDiskError};
-use mcrs_voxel::{ColumnPos, RegionPos};
+use mcrs_minecraft_region_disk::RegionDisk;
+use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
 use crate::autosave::AutosaveCadence;
@@ -112,7 +108,7 @@ pub struct ReportedView {
 
 struct ClosingStore {
     label: Entity,
-    store: SharedStore<ColumnDisk, CellId>,
+    store: SharedStore<RegionDisk, CellId>,
     pending: Option<PendingDisk>,
 }
 
@@ -126,7 +122,7 @@ impl ClosingStore {
 }
 
 impl PendingDisk {
-    fn into_store(self) -> SharedStore<ColumnDisk, CellId> {
+    fn into_store(self) -> SharedStore<RegionDisk, CellId> {
         let mut store = SharedStore::new(self.disk, Placement::Thread);
         for HeldInput { from, input } in self.held {
             store.send(from, input);
@@ -154,173 +150,18 @@ pub(crate) struct Retired {
 
 struct Dim {
     cells: Vec<CellId>,
-    store: SharedStore<ColumnDisk, CellId>,
+    store: SharedStore<RegionDisk, CellId>,
     pending: Option<PendingDisk>,
 }
 
 struct PendingDisk {
-    disk: ColumnDisk,
+    disk: Backing<RegionDisk>,
     held: Vec<HeldInput>,
 }
 
 struct HeldInput {
     from: CellId,
     input: ColumnStoreInput,
-}
-
-pub(crate) enum ColumnDisk {
-    Memory(MemoryDisk<ColumnPos, StoredColumn, RegionDiskError>),
-    Region(Box<RegionDisk>),
-}
-
-pub(crate) enum ColumnRecord {
-    Memory(Box<StoredColumn>),
-    Region(<RegionDisk as DiskStore>::Encoded),
-}
-
-impl DiskStore for ColumnDisk {
-    type Key = ColumnPos;
-    type Chunk = StoredColumn;
-    type Encoded = ColumnRecord;
-    type Decoded = DecodedColumn;
-    type Error = RegionDiskError;
-    type Region = RegionPos;
-
-    fn region_of(key: ColumnPos) -> RegionPos {
-        RegionPos::from(key)
-    }
-
-    fn read(
-        &mut self,
-        key: ColumnPos,
-        begin: impl FnOnce() -> DecodeEnd<Self>,
-    ) -> Reading<StoredColumn, RegionDiskError> {
-        match self {
-            Self::Memory(disk) => Reading::Done(Ok(disk.read_chunk(key))),
-            Self::Region(disk) => {
-                let Some(pool) = AsyncComputeTaskPool::try_get() else {
-                    return Reading::Done(disk.read_column(key));
-                };
-                let record = match disk.stored_record(key) {
-                    Ok(Some(record)) => record,
-                    Ok(None) => return Reading::Done(Ok(DiskRead::Missing)),
-                    Err(error) => return Reading::Done(Err(error)),
-                };
-                let decoder = disk.decoder();
-                let end = begin();
-                pool.spawn(async move { end.finish(decoder.decode(key, &record)) })
-                    .detach();
-                Reading::Started
-            }
-        }
-    }
-
-    fn finish_read(
-        &mut self,
-        key: ColumnPos,
-        decoded: DecodedColumn,
-    ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
-        match self {
-            Self::Memory(_) => Err(RegionDiskError::OtherDisk),
-            Self::Region(disk) => disk.finish_read(key, decoded),
-        }
-    }
-
-    fn record_decision(
-        &self,
-        key: ColumnPos,
-        chunk: &VersionedChunk<StoredColumn>,
-    ) -> RecordDecision {
-        match self {
-            Self::Memory(disk) => disk.record_decision(key, chunk),
-            Self::Region(disk) => disk.record_decision(key, chunk),
-        }
-    }
-
-    fn encode(
-        &mut self,
-        key: ColumnPos,
-        chunk: &StoredColumn,
-        begin: impl FnOnce() -> EncodeEnd<Self>,
-    ) -> Encoding<ColumnRecord, RegionDiskError> {
-        match self {
-            Self::Memory(_) => Encoding::Done(Ok(ColumnRecord::Memory(Box::new(chunk.clone())))),
-            Self::Region(disk) => {
-                let encoder = disk.encoder();
-                let Some(pool) = AsyncComputeTaskPool::try_get() else {
-                    return Encoding::Done(encoder.encode(key, chunk).map(ColumnRecord::Region));
-                };
-                let chunk = chunk.clone();
-                let end = begin();
-                pool.spawn(async move {
-                    end.finish(encoder.encode(key, &chunk).map(ColumnRecord::Region));
-                })
-                .detach();
-                Encoding::Started
-            }
-        }
-    }
-
-    fn record_size(&self, encoded: &ColumnRecord) -> RecordSize {
-        match (self, encoded) {
-            (Self::Memory(disk), ColumnRecord::Memory(chunk)) => disk.record_size(chunk),
-            (Self::Region(disk), ColumnRecord::Region(payload)) => disk.record_size(payload),
-            (Self::Memory(_), ColumnRecord::Region(_))
-            | (Self::Region(_), ColumnRecord::Memory(_)) => RecordSize::Alone,
-        }
-    }
-
-    fn write_batch<'a>(
-        &mut self,
-        records: impl IntoIterator<Item = BatchRecord<'a, ColumnPos, ColumnRecord>, IntoIter: Clone>,
-    ) -> Result<(), RegionDiskError> {
-        let records = records.into_iter();
-        let total = records.clone().count();
-        match self {
-            Self::Memory(disk) => {
-                let memory = records.filter_map(|record| match record.encoded {
-                    ColumnRecord::Memory(chunk) => Some(BatchRecord {
-                        key: record.key,
-                        version: record.version,
-                        encoded: &**chunk,
-                    }),
-                    ColumnRecord::Region(_) => None,
-                });
-                if memory.clone().count() != total {
-                    return Err(RegionDiskError::OtherDisk);
-                }
-                disk.write_batch(memory)
-            }
-            Self::Region(disk) => {
-                let region = records.filter_map(|record| match record.encoded {
-                    ColumnRecord::Region(payload) => Some(BatchRecord {
-                        key: record.key,
-                        version: record.version,
-                        encoded: payload,
-                    }),
-                    ColumnRecord::Memory(_) => None,
-                });
-                if region.clone().count() != total {
-                    return Err(RegionDiskError::OtherDisk);
-                }
-                disk.write_batch(region)
-            }
-        }
-    }
-
-    fn begin_flush(&mut self) {
-        match self {
-            Self::Memory(disk) => disk.begin_flush(),
-            Self::Region(disk) => disk.begin_flush(),
-        }
-    }
-
-    fn force_next(&mut self) -> ForceOutcome<RegionDiskError> {
-        match self {
-            Self::Memory(disk) => disk.force_next(),
-            Self::Region(disk) => disk.force_next(),
-        }
-    }
 }
 
 struct Cell {
@@ -351,7 +192,7 @@ impl Dim {
     fn new() -> Self {
         Self {
             cells: Vec::new(),
-            store: SharedStore::new(ColumnDisk::Memory(MemoryDisk::new()), Placement::Thread),
+            store: SharedStore::new(Backing::None, Placement::Thread),
             pending: None,
         }
     }
@@ -410,7 +251,7 @@ impl DimCells {
         cell
     }
 
-    pub(crate) fn set_disk(&mut self, label: Entity, disk: ColumnDisk) {
+    pub(crate) fn set_disk(&mut self, label: Entity, disk: Backing<RegionDisk>) {
         if let Some(dim) = self.dims.get_mut(&label) {
             dim.pending = Some(PendingDisk {
                 disk,
@@ -1099,7 +940,7 @@ struct CellInput {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
-    use mcrs_minecraft_anvil::StoredSection;
+    use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
     use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_columns::{ColumnWant, GenerationPin};
@@ -1116,7 +957,7 @@ mod tests {
         cells.add(closed, SubApp::new(), Placement::Inline);
         cells.add(opened, SubApp::new(), Placement::Inline);
 
-        cells.set_disk(opened, ColumnDisk::Memory(MemoryDisk::new()));
+        cells.set_disk(opened, Backing::None);
         assert!(cells.remove(closed), "the closed dimension had an entry");
         cells.settle_closing();
         assert!(
@@ -1132,7 +973,7 @@ mod tests {
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
         cells.add(opened, SubApp::new(), Placement::Inline);
-        let mut store = SharedStore::new(ColumnDisk::Memory(MemoryDisk::new()), Placement::Inline);
+        let mut store = SharedStore::new(Backing::None, Placement::Inline);
         store.request_flush();
         cells.closing.push(ClosingStore {
             label: closed,
@@ -1140,7 +981,7 @@ mod tests {
             pending: None,
         });
 
-        cells.set_disk(opened, ColumnDisk::Memory(MemoryDisk::new()));
+        cells.set_disk(opened, Backing::None);
         assert_eq!(cells.closing.len(), 1, "set_disk waited for the flush");
         assert!(
             cells.dims[&opened].pending.is_some(),
@@ -1161,7 +1002,7 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
         let cell = cells.add(closed, SubApp::new(), Placement::Inline);
-        cells.set_disk(closed, ColumnDisk::Memory(MemoryDisk::new()));
+        cells.set_disk(closed, Backing::None);
         let key = ColumnPos::new(1, 0);
         let Some(dim) = cells.dims.get_mut(&closed) else {
             panic!("the closed dimension has no entry");
@@ -1272,7 +1113,7 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
         let cell = cells.add(closed, SubApp::new(), Placement::Inline);
-        cells.set_disk(closed, ColumnDisk::Memory(MemoryDisk::new()));
+        cells.set_disk(closed, Backing::None);
         let key = ColumnPos::new(1, 0);
         let Some(dim) = cells.dims.get_mut(&closed) else {
             panic!("the closed dimension has no entry");
@@ -1315,14 +1156,14 @@ mod tests {
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
         let cell = cells.add(opened, SubApp::new(), Placement::Inline);
-        let mut store = SharedStore::new(ColumnDisk::Memory(MemoryDisk::new()), Placement::Inline);
+        let mut store = SharedStore::new(Backing::None, Placement::Inline);
         store.request_flush();
         cells.closing.push(ClosingStore {
             label: closed,
             store,
             pending: None,
         });
-        cells.set_disk(opened, ColumnDisk::Memory(MemoryDisk::new()));
+        cells.set_disk(opened, Backing::None);
 
         let asked = [
             (cell, ColumnPos::new(1, 0)),
@@ -1383,7 +1224,7 @@ mod tests {
                 panic!("{name}: the dimension has no entry");
             };
             dim.pending = Some(PendingDisk {
-                disk: ColumnDisk::Memory(MemoryDisk::new()),
+                disk: Backing::None,
                 held: Vec::new(),
             });
             let key = ColumnPos::new(3, 4);

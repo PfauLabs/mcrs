@@ -558,11 +558,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_engine_store::versioned_chunk::keep_latest",
-      "fingerprint": "c6cf918d5b55e6fb"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_anvil::palette::Properties::is_empty",
       "fingerprint": "46f294c512f26555"
     },

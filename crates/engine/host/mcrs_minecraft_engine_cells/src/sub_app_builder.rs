@@ -8,12 +8,12 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
 use mcrs_engine_link::Placement;
-use mcrs_engine_store::MemoryDisk;
+use mcrs_engine_store::Backing;
 use tracing::{error, warn};
 
 use crate::assign_global_entity_id::assign_global_entity_id;
 use crate::dim::DimSubAppHandle;
-use crate::dim_cells::{ColumnDisk, DimCells};
+use crate::dim_cells::DimCells;
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::own_players::{OwnPlayers, report_own_players};
@@ -543,9 +543,9 @@ fn column_disk(
     world: &World,
     request: &DimSpawnRequest,
     layout: ColumnLayout,
-) -> Result<ColumnDisk, DimSpawnError> {
+) -> Result<Backing<RegionDisk>, DimSpawnError> {
     let Some(save) = world.get_resource::<WorldSave>() else {
-        return Ok(ColumnDisk::Memory(MemoryDisk::new()));
+        return Ok(Backing::None);
     };
     let blocks = world
         .get_resource::<Blocks>()
@@ -572,7 +572,7 @@ fn column_disk(
     if let Some(quarantine) = quarantine_dir(&save.0, &request.dimension) {
         disk = disk.with_quarantine(quarantine);
     }
-    Ok(ColumnDisk::Region(Box::new(disk)))
+    Ok(Backing::ReadWrite(disk))
 }
 
 pub fn drain_dim_spawn_queue(app: &mut App) {

@@ -11230,6 +11230,7 @@ dependencies = [
 name = "mcrs_minecraft_region_disk"
 version = "0.6.0"
 dependencies = [
+ "bevy_tasks",
  "mcrs_atomic_file",
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",

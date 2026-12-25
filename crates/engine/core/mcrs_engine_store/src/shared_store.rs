@@ -5,6 +5,7 @@ use std::mem;
 use mcrs_engine_link::{Link, Placement};
 use rustc_hash::FxHashMap;
 
+use crate::backing::Backing;
 use crate::disk_store::DiskStore;
 use crate::store_messages::{StoreAnswer, StoreInput};
 use crate::store_stage::{StageOutput, StoreStage};
@@ -23,9 +24,9 @@ struct Askers<R> {
 }
 
 impl<D: DiskStore, R: Copy> SharedStore<D, R> {
-    pub fn new(disk: D, placement: Placement) -> Self {
+    pub fn new(backing: Backing<D>, placement: Placement) -> Self {
         Self {
-            link: Link::new(StoreStage::new(disk), placement),
+            link: Link::new(StoreStage::new(backing), placement),
             askers: FxHashMap::default(),
             ready: VecDeque::new(),
             flushes_owed: 0,
@@ -93,17 +94,54 @@ impl<D: DiskStore, R: Copy> SharedStore<D, R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MemoryDisk;
     use crate::disk_store::{BatchRecord, DecodeEnd, DiskRead, EncodeEnd, Encoding, Reading};
     use crate::store_messages::StoreOutput;
     use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
     use std::convert::Infallible;
 
+    struct Broken;
+    impl DiskStore for Broken {
+        type Key = u32;
+        type Chunk = &'static str;
+        type Encoded = &'static str;
+        type Decoded = Infallible;
+        type Error = std::io::Error;
+        type Region = ();
+        fn region_of(_: u32) {}
+        fn read(
+            &mut self,
+            _: u32,
+            _: impl FnOnce() -> DecodeEnd<Self>,
+        ) -> Reading<&'static str, Self::Error> {
+            Reading::Done(Ok(DiskRead::Missing))
+        }
+        fn finish_read(
+            &mut self,
+            _: u32,
+            decoded: Infallible,
+        ) -> Result<DiskRead<&'static str>, Self::Error> {
+            match decoded {}
+        }
+        fn encode(
+            &mut self,
+            _: u32,
+            chunk: &&'static str,
+            _: impl FnOnce() -> EncodeEnd<Self>,
+        ) -> Encoding<&'static str, Self::Error> {
+            Encoding::Done(Ok(chunk))
+        }
+        fn write_batch<'a>(
+            &mut self,
+            _: impl IntoIterator<Item = BatchRecord<'a, u32, &'static str>, IntoIter: Clone>,
+        ) -> Result<(), Self::Error> {
+            Err(std::io::Error::other("full"))
+        }
+    }
+
     #[test]
     fn each_answer_goes_to_the_part_that_asked() {
         for placement in [Placement::Inline, Placement::Thread] {
-            let mut store: SharedStore<MemoryDisk<u32, &'static str>, char> =
-                SharedStore::new(MemoryDisk::new(), placement);
+            let mut store: SharedStore<Broken, char> = SharedStore::new(Backing::None, placement);
             let written = VersionedChunk {
                 version: ChunkVersion(1),
                 chunk: "written by b",
@@ -147,46 +185,9 @@ mod tests {
 
     #[test]
     fn a_flush_reports_failure_and_leaves_the_askers_in_order() {
-        struct Broken;
-        impl DiskStore for Broken {
-            type Key = u32;
-            type Chunk = &'static str;
-            type Encoded = &'static str;
-            type Decoded = Infallible;
-            type Error = std::io::Error;
-            type Region = ();
-            fn region_of(_: u32) {}
-            fn read(
-                &mut self,
-                _: u32,
-                _: impl FnOnce() -> DecodeEnd<Self>,
-            ) -> Reading<&'static str, Self::Error> {
-                Reading::Done(Ok(DiskRead::Missing))
-            }
-            fn finish_read(
-                &mut self,
-                _: u32,
-                decoded: Infallible,
-            ) -> Result<DiskRead<&'static str>, Self::Error> {
-                match decoded {}
-            }
-            fn encode(
-                &mut self,
-                _: u32,
-                chunk: &&'static str,
-                _: impl FnOnce() -> EncodeEnd<Self>,
-            ) -> Encoding<&'static str, Self::Error> {
-                Encoding::Done(Ok(chunk))
-            }
-            fn write_batch<'a>(
-                &mut self,
-                _: impl IntoIterator<Item = BatchRecord<'a, u32, &'static str>, IntoIter: Clone>,
-            ) -> Result<(), Self::Error> {
-                Err(std::io::Error::other("full"))
-            }
-        }
         for placement in [Placement::Inline, Placement::Thread] {
-            let mut store: SharedStore<Broken, char> = SharedStore::new(Broken, placement);
+            let mut store: SharedStore<Broken, char> =
+                SharedStore::new(Backing::ReadWrite(Broken), placement);
             store.send(
                 'a',
                 StoreInput::Put {
@@ -265,7 +266,8 @@ mod tests {
                 open: Vec::new(),
                 keys: 3,
             };
-            let mut store: SharedStore<LastKeyFirst, char> = SharedStore::new(disk, placement);
+            let mut store: SharedStore<LastKeyFirst, char> =
+                SharedStore::new(Backing::ReadWrite(disk), placement);
             for (from, key) in [('a', 1), ('b', 1), ('c', 2), ('d', 3)] {
                 store.send(from, StoreInput::Get { key });
             }
@@ -296,9 +298,9 @@ mod tests {
     }
 
     #[test]
-    fn a_flush_of_a_memory_store_succeeds() {
-        let mut store: SharedStore<MemoryDisk<u32, &'static str>, char> =
-            SharedStore::new(MemoryDisk::new(), Placement::Inline);
+    fn a_flush_of_a_store_with_no_disk_succeeds() {
+        let mut store: SharedStore<Broken, char> =
+            SharedStore::new(Backing::None, Placement::Inline);
         store.request_flush();
         assert!(bevy_tasks::block_on(store.flushed()));
     }

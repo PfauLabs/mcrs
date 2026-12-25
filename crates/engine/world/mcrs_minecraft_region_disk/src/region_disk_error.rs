@@ -2,7 +2,7 @@ use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_region_file::{RegionError, RegionErrorKind};
 use mcrs_voxel::RegionPos;
 
-use crate::column_damage::RegionDamage;
+use crate::column_damage::{ColumnDamage, RegionDamage};
 use crate::quarantine::CopyFailure;
 
 #[derive(Debug, thiserror::Error)]
@@ -13,6 +13,8 @@ pub enum RegionDiskError {
     Region(#[from] RegionErrorKind),
     #[error(transparent)]
     Chunk(#[from] ChunkError),
+    #[error(transparent)]
+    Damage(ColumnDamage),
     #[error("section Y {0} does not fit the save")]
     SectionY(i32),
     #[error("the registries hold no biomes")]
@@ -27,8 +29,6 @@ pub enum RegionDiskError {
     UnknownBiome(u8),
     #[error("block entity {0} cannot be written")]
     BlockEntity(#[from] mcrs_minecraft_nbt::Error),
-    #[error("the record was encoded for another disk")]
-    OtherDisk,
     #[error("a full column lacks one of its four heightmaps")]
     MissingHeightmaps,
     #[error(

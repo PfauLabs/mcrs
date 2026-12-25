@@ -15,7 +15,7 @@ use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_region_file::{MethodRecovery, RegionError, RegionErrorKind, StoredRecord};
+use mcrs_minecraft_region_file::{RecordRead, RegionError, RegionErrorKind, StoredRecord};
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
@@ -28,58 +28,31 @@ use crate::column_damage::ColumnDamage;
 const SECTIONS_PER_COLUMN: i32 = 16;
 
 #[derive(Clone)]
-pub struct ColumnDecoder {
+pub(crate) struct ColumnDecoder {
     pub(crate) layout: ColumnLayout,
     pub(crate) blocks: Blocks,
     pub(crate) registries: Registries,
 }
 
-pub struct DecodedColumn(pub(crate) Result<Option<SavedRecord>, DecodeFailure>);
-
-pub(crate) struct SavedRecord {
-    pub(crate) full: Option<StoredColumn>,
-    pub(crate) recovery: Option<MethodRecovery>,
-}
-
-pub(crate) enum DecodeFailure {
-    Access(RegionDiskError),
-    Damage(ColumnDamage),
-}
-
-impl From<RegionError> for DecodeFailure {
-    fn from(RegionError { path, kind }: RegionError) -> Self {
-        RegionError {
+pub(crate) fn decode_error(RegionError { path, kind }: RegionError<ChunkError>) -> RegionDiskError {
+    match kind {
+        RegionErrorKind::Io(source) => RegionError {
             path,
-            kind: kind.widen::<ChunkError>(),
+            kind: RegionErrorKind::Io(source),
         }
-        .into()
-    }
-}
-
-impl From<RegionError<ChunkError>> for DecodeFailure {
-    fn from(RegionError { path, kind }: RegionError<ChunkError>) -> Self {
-        match kind {
-            RegionErrorKind::Io(source) => {
-                let kind = RegionErrorKind::Io(source);
-                Self::Access(RegionError { path, kind }.into())
-            }
-            damage => Self::Damage(ColumnDamage::Record(damage)),
-        }
+        .into(),
+        damage => RegionDiskError::Damage(ColumnDamage::Record(damage)),
     }
 }
 
 impl ColumnDecoder {
-    pub fn decode(&self, key: ColumnPos, record: &StoredRecord) -> DecodedColumn {
-        DecodedColumn(self.saved_record(key, record))
-    }
-
-    fn saved_record(
+    pub(crate) fn decode(
         &self,
         key: ColumnPos,
         record: &StoredRecord,
-    ) -> Result<Option<SavedRecord>, DecodeFailure> {
+    ) -> Result<Option<RecordRead<Option<StoredColumn>>>, RegionDiskError> {
         let Some(biomes) = self.registries.registry::<BiomeFile>() else {
-            return Err(DecodeFailure::Access(RegionDiskError::NoBiomes));
+            return Err(RegionDiskError::NoBiomes);
         };
         let absent_biome = biomes
             .by_name(rl!("minecraft:plains"))
@@ -94,16 +67,16 @@ impl ColumnDecoder {
             let mut blocks = CorpusBlockStates(&self.blocks);
             let mut biomes = RegistryBiomes(biomes);
             parse_chunk_in_slot(key, nbt, &mut blocks, &mut biomes, is_structure)
-        })?;
-        let Some(read) = read else {
+        });
+        let Some(read) = read.map_err(decode_error)? else {
             return Ok(None);
         };
-        let full = (read.value.status == ChunkStatus::Full)
+        let value = (read.value.status == ChunkStatus::Full)
             .then(|| stored(read.value, self.layout, &self.blocks, absent_biome))
             .transpose()
-            .map_err(|error| DecodeFailure::Damage(ColumnDamage::Content(Box::new(error))))?;
-        Ok(Some(SavedRecord {
-            full,
+            .map_err(|error| RegionDiskError::Damage(ColumnDamage::Content(Box::new(error))))?;
+        Ok(Some(RecordRead {
+            value,
             recovery: read.recovery,
         }))
     }
