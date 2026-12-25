@@ -38,8 +38,8 @@ The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of 
 section "Semantics, not accidents". The observer of each rule is a player who looks at the image,
 or a screenshot of the image.
 
-No artefact of the game shows a blended colour. Section 8 states the experiments that confirm the
-rules.
+`source_suggested_black_box_confirmed` marks a rule that comes from the reference and agrees with an
+artefact of section 0.5. Section 8 states the experiments that made the artefacts.
 
 ### 0.3 ID prefixes
 
@@ -69,7 +69,20 @@ Out of scope, one line for each:
 
 ### 0.5 Artefacts cited
 
-The paths are paths in the pinned client jar:
+The game made these files in the experiments of section 8. A rule cites them by file name:
+
+| File | Content |
+|------|---------|
+| `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/biome_tint.json` | the colours that the client computes without a world: blocks, biomes, swamp noise and blends |
+| `docs/spec/fixtures/biome-tint/biome_border.tints.json` | the faces of blocks and water across the border of TINT-TEST-001, the change of a block, and the image over the view |
+| `docs/spec/fixtures/biome-tint/biome_heights.tints.json` | the faces of plants, leaves and water across a border between two heights |
+| `docs/spec/fixtures/biome-tint/biome_swamp.tints.json` | the faces of grass and water across the border of TINT-TEST-004 |
+| `docs/spec/fixtures/biome-tint/biome_changes.tints.json` | the faces of a row of grass after each event of TINT-CHG-001 |
+| `docs/spec/fixtures/biome-tint/biome_presets.tints.json` | the radius of each graphics preset |
+
+`tools/vanilla-oracle/README.md` states the keys of these files.
+
+These paths are paths in the pinned client jar:
 
 - `data/minecraft/worldgen/biome/*.json`: the fields `temperature`, `downfall` and `effects`;
 - `assets/minecraft/models/block/*.json` and `assets/minecraft/blockstates/*.json`: the tint
@@ -110,8 +123,8 @@ The paths are paths in the pinned client jar:
   table does not list these blocks, so their tint colour is white.
 - **Fluids:** TINT-WAT-001 states the tint of water. Lava has the tint colour white.
 
-Provenance: `source_suggested`; `black_box_confirmed` for the tint indices of the models. Kind:
-semantic. Confidence: medium. Experiment: TINT-EXP-01.
+Provenance: `source_suggested_black_box_confirmed`. Artefacts: `biome_tint.json`,
+`biome_border.tints.json`. Kind: semantic. Confidence: high.
 
 ### TINT-BLK-002: Colours from a block state
 
@@ -132,7 +145,8 @@ semantic. Confidence: medium. Experiment: TINT-EXP-01.
 
 - **Postconditions:** no biome and no neighbour block changes these colours.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-01.
+Provenance: `source_suggested_black_box_confirmed`. Artefact: `biome_tint.json`. Kind: semantic.
+Confidence: high.
 
 ---
 
@@ -152,7 +166,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   - Each block of a tall `sugar_cane` has its own tint position.
 - **Edge cases:** step 2 does not read the block at `y − 1`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-02.
+Provenance: `source_suggested_black_box_confirmed`. Artefacts: `biome_tint.json`,
+`biome_border.tints.json`, `biome_heights.tints.json`. Kind: semantic. Confidence: high.
 
 ---
 
@@ -179,7 +194,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   - The mean is on the channel bytes. The client does not convert them to linear light.
   - The blend square can cross the edge of a section or of a chunk. The edge has no effect.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-02.
+Provenance: `source_suggested_black_box_confirmed`. Artefacts: `biome_tint.json`,
+`biome_border.tints.json`, `biome_swamp.tints.json`. Kind: semantic. Confidence: high.
 
 ### TINT-BLD-002: Radius
 
@@ -191,8 +207,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Presets:** the graphics presets set the radius. Fast sets 1, Fancy sets 2 and Fabulous sets 2.
 - **Layers:** the same radius applies to the four biome layers.
 
-Provenance: `source_suggested`; `black_box_confirmed` for the texts. Kind: semantic. Confidence:
-medium. Experiment: TINT-EXP-03.
+Provenance: `source_suggested_black_box_confirmed`; `black_box_confirmed` for the texts. Artefacts:
+`biome_tint.json`, `biome_border.tints.json`, `biome_presets.tints.json`. Kind: semantic.
+Confidence: high.
 
 ### TINT-BLD-003: Biome of a sample
 
@@ -210,7 +227,8 @@ medium. Experiment: TINT-EXP-03.
   never use step 2.
 - **Postconditions:** a section without blocks still has stored biomes. A sample in it reads them.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-03.
+Provenance: `source_suggested_black_box_confirmed`. Artefacts: `biome_tint.json`,
+`biome_changes.tints.json`. Kind: semantic. Confidence: high.
 
 ---
 
@@ -252,8 +270,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 | `dark_forest` | 76, 112 | `507A32` | `59AE30` | `7B5334` | `3F76E4` |
 | `swamp` | 50, 71 | TINT-COL-002 | `6A7039` | `7B5334` | `617B64` |
 
-Provenance: `source_suggested`; `black_box_confirmed` for the fields and the pixels of the
-artefacts. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-01.
+Provenance: `source_suggested_black_box_confirmed`; `black_box_confirmed` for the fields and the
+pixels. Artefact: `biome_tint.json`. Kind: semantic. Confidence: high.
 
 ### TINT-COL-002: Grass modifiers
 
@@ -275,8 +293,8 @@ artefacts. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-01.
 - **Example:** the colormap gives `79C05A` for `dark_forest`. The channels are 121, 192 and 90. The
   grass colour is `507A32`, with the channels 80, 122 and 50.
 
-Provenance: `source_suggested`; `black_box_confirmed` for the modifier of each biome. Kind:
-semantic. Confidence: medium. Experiment: TINT-EXP-01.
+Provenance: `source_suggested_black_box_confirmed`; `black_box_confirmed` for the modifier of each
+biome. Artefact: `biome_tint.json`. Kind: semantic. Confidence: high.
 
 ### TINT-COL-003: Swamp noise
 
@@ -320,7 +338,8 @@ semantic. Confidence: medium. Experiment: TINT-EXP-01.
 | `(100, −200)` | `0.322750` | `6A7039` |
 | `(−1000, 1000)` | `0.249472` | `6A7039` |
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-01.
+Provenance: `source_suggested_black_box_confirmed`. Artefact: `biome_tint.json`. Kind: semantic.
+Confidence: high.
 
 ---
 
@@ -339,7 +358,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   - Two water cells of one column at different heights can have different colours.
   - The tint colour has no alpha. The transparency of water comes only from its textures.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-02.
+Provenance: `source_suggested_black_box_confirmed`. Artefacts: `biome_border.tints.json`,
+`biome_heights.tints.json`. Kind: semantic. Confidence: high.
 
 ### TINT-WAT-002: Overlays of water
 
@@ -351,8 +371,10 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   1. A side face with the overlay texture has the tint colour of TINT-WAT-001. The tint position is
      the water cell, not the cell of the glass.
   2. The image over the view has no biome tint. The biome of the camera does not change its colour.
+     The three channels of its colour are equal.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-02.
+Provenance: `source_suggested_black_box_confirmed`. Artefact: `biome_border.tints.json`. Kind:
+semantic. Confidence: high.
 
 ---
 
@@ -370,7 +392,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 | a reload of the resource packs ends | each block and fluid, because a colormap or a model can change |
 | the player uses the chord F3 + A | each block and fluid (`client-debug-keys.md`, CDBG-CHD-001) |
 
-- **Packet for a chunk that is not held:** the packet `chunks_biomes` has no effect on such a chunk.
+- **Packet for a chunk that is not held:** the client must not use the biomes that the packet
+  `chunks_biomes` has for such a chunk. The columns of the chunk follow TINT-BLD-003. The packet can
+  cause a new computation of the colours of the neighbour chunks.
 - **Reach:** the change of the biome of one block changes no colour at more than 7 columns along `x`
   or `z`. It changes no colour at another height, except the upper half of a plant one block above
   it. At the lowest block of the world, TINT-BLD-003 also applies.
@@ -380,8 +404,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Time:** the client can show the change in different sections at different frames. A parity test
   must not compare the frames before the last section has the new colours.
 
-Provenance: `source_suggested`. Kind: semantic; unspecified for the time and for the colours after a
-removal. Confidence: medium. Experiment: TINT-EXP-03.
+Provenance: `source_suggested_black_box_confirmed`. Artefacts: `biome_changes.tints.json`,
+`biome_border.tints.json`. Kind: semantic; unspecified for the time and for the colours after a
+removal. Confidence: high.
 
 ### TINT-CHG-002: Change of a block
 
@@ -395,7 +420,8 @@ removal. Confidence: medium. Experiment: TINT-EXP-03.
 - **Postconditions:** a player who puts a block next to grass sees no change of tint colour in the
   grass. The shade and the light of the grass can change.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: TINT-EXP-03.
+Provenance: `source_suggested_black_box_confirmed`. Artefact: `biome_border.tints.json`. Kind:
+semantic. Confidence: high.
 
 ---
 
@@ -494,45 +520,61 @@ unless the example states otherwise. A test compares each colour exactly.
 
 ## 8. Experiments
 
+`tools/vanilla-oracle/README.md`, sections "Biome tint" and "Client frames", states how to run the
+experiments. No experiment opens a window.
+
 ### TINT-EXP-01: Colours without a world
 
-- **Confirms:** TINT-BLK-001, TINT-BLK-002, TINT-COL-001 to TINT-COL-003.
-- **Setup:** use the class path of `tools/vanilla-oracle`, with the vanilla data pack and the
-  vanilla resource pack. No server and no client window run.
+- **Confirms:** TINT-BLK-001, TINT-BLK-002, TINT-POS-001, TINT-BLD-001 to TINT-BLD-003,
+  TINT-COL-001 to TINT-COL-003.
+- **Setup:** the task `dumpBiomeTint` runs the colour code, the options and the chunk storage of the
+  client. It uses the vanilla data pack and the vanilla resource pack. No server and no window run.
+  The chunks hold biomes that the task selects.
 - **Steps:**
-  1. For each block state with a face that has a tint index, record the tint colour of each tint
-     index in a uniform `plains`.
-  2. Repeat step 1 in a uniform `cherry_grove`. Compare the two results to find the biome layer.
+  1. Record the tint colour of each tinted block state and each tint index at the radius 0. Use a
+     world of `plains`, a world of `cherry_grove`, and a world with a border at `y` = 64.
+  2. Record the default and the accepted values of the option.
   3. For each biome, record the four biome colours at the column `(0, 0)`.
-  4. For `swamp`, record the grass and the noise at each column with `cx` and `cz` from −200 to 199,
-     and at the columns of TINT-COL-003.
+  4. For `swamp`, record the noise and the grass on a grid with the step 7, and at the columns of
+     TINT-COL-003.
+  5. Record the blended colours of TINT-TEST-001 to TINT-TEST-005.
+  6. Record the blended colours at the heights next to the lowest and the highest block of the
+     world.
+- **Result:** `biome_tint.json`.
 
 ### TINT-EXP-02: Colours of a border in the client
 
-- **Confirms:** TINT-POS-001, TINT-BLD-001, TINT-WAT-001, TINT-WAT-002.
-- **Setup:** make a flat world. Use `fillbiome` to make the biomes of TINT-TEST-001, TINT-TEST-003
-  and TINT-TEST-004.
+- **Confirms:** TINT-BLK-001, TINT-POS-001, TINT-BLD-001, TINT-WAT-001, TINT-WAT-002, TINT-CHG-002.
+- **Setup:** the scenes `biome_border`, `biome_heights` and `biome_swamp` of
+  `tools/scenes-biome-tint/`. `fillbiome` makes the biomes in a flat world.
 - **Steps:**
-  1. Put a row of `grass_block`, a row of `oak_leaves` and a row of water across each border.
-  2. Put a `tall_grass` across the height border.
-  3. Put glass against a side of the water at the border.
-  4. Record the tint colour of each face that the client puts in the mesh of the section.
-  5. Repeat step 4 with the radius 0 and with the radius 7.
-  6. Put the camera in the water of each biome. Compare the image over the view.
+  1. Put a row of `grass_block`, of `oak_leaves` and of water across the border. Put glass against
+     one side of the water.
+  2. Put a `tall_grass`, a `sugar_cane`, leaves and two cells of water across the border between two
+     heights.
+  3. Record the tint colour of each face that the client puts in the mesh of a section.
+  4. Repeat step 3 with the radius 0 and with the radius 7.
+  5. Change the blocks next to the grass, and repeat step 3.
+  6. Put the camera in the water of each biome. Record the colour of the image over the view.
+- **Result:** `biome_border.tints.json`, `biome_heights.tints.json` and `biome_swamp.tints.json`.
 
 ### TINT-EXP-03: Changes in the client
 
-- **Confirms:** TINT-BLD-002, TINT-BLD-003, TINT-CHG-001, TINT-CHG-002.
+- **Confirms:** TINT-BLD-002, TINT-BLD-003, TINT-CHG-001.
+- **Setup:** the scenes `biome_changes` and `biome_presets` of `tools/scenes-biome-tint/`.
 - **Steps:**
-  1. Join the world of TINT-EXP-02. Record the tint colours next to a chunk border.
-  2. Break a block next to the border. Record the tint colours again. They are equal to those of
-     step 1.
-  3. Change the biome of one chunk with `fillbiome`. Record the tint colours in this chunk and in
-     the neighbour chunks.
-  4. Change the option "Biome Blend". Record the tint colours.
-  5. Add a resource pack with another `grass.png`, and reload the packs. Record the tint colours.
-  6. Open the video settings of a new installation. Read the default value and the two ends of the
-     option.
+  1. Put a row of `grass_block` across a chunk border. Record the tint colours after each step
+     below.
+  2. Change the biome of one chunk with `fillbiome`.
+  3. Send this chunk again with another biome.
+  4. Use the chord F3 + A.
+  5. Remove the chunk from the client. Then change its biome with `fillbiome`, and then send it
+     again.
+  6. Add a resource pack with another `grass.png`, and then remove the pack.
+  7. Move the camera to chunks that the client does not hold. For the first image of each section,
+     record if the client holds the eight chunks around it.
+  8. Select each graphics preset. Record the radius and the tint colours.
+- **Result:** `biome_changes.tints.json` and `biome_presets.tints.json`.
 
 ## 9. Intentional deviations
 
