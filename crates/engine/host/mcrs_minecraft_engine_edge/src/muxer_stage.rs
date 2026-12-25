@@ -108,7 +108,11 @@ impl Stage for MuxerStage {
 
     fn step(&mut self, step: &mut Step<'_, Self>) {
         while let Some(call) = self.calls.pop_front() {
+            let ends_tick = matches!(call, MuxerCall::Send { .. } | MuxerCall::Flush);
             self.apply(call, step);
+            if ends_tick {
+                break;
+            }
         }
     }
 
@@ -126,7 +130,7 @@ mod tests {
     use bevy_math::DVec3;
     use bevy_tasks::block_on;
     use bytes::Bytes;
-    use mcrs_engine_link::{Link, Placement};
+    use mcrs_engine_link::{InlineEnd, Link, Placement};
     use mcrs_engine_muxer::{TileRadius, View};
     use mcrs_engine_tile_delta::{
         EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, WorldId,
@@ -304,6 +308,7 @@ mod tests {
             .iter()
             .filter_map(|out| match out {
                 MuxerOutput::Entities(_) => Some("entities"),
+                MuxerOutput::Stats(_) => Some("stats"),
                 MuxerOutput::Packets(packets)
                     if packets
                         .iter()
@@ -362,6 +367,56 @@ mod tests {
         assert_eq!(
             output_kinds(&outputs),
             ["entities", "block_update", "chunk_unload"]
+        );
+    }
+
+    #[test]
+    fn waiting_ticks_step_one_by_one_and_leave_the_stage_idle_after_the_last() {
+        let dim = EcsWorld::new().spawn_empty().id();
+        let look_at = |section| MuxerCall::Dim {
+            dim,
+            columns: DimColumns {
+                views: vec![PlayerView {
+                    session: PlayerSession(2),
+                    view: Some(ChunkTrackingView::with_y_bounds(
+                        SectionPos::new(section, 0, 0),
+                        1,
+                        1,
+                        0,
+                        0,
+                    )),
+                }],
+                ..DimColumns::default()
+            },
+        };
+        let send = || MuxerCall::Send {
+            blocked: FxHashSet::default(),
+        };
+        let mut stage = MuxerStage::default();
+        for call in [
+            look_at(0),
+            send(),
+            MuxerCall::Measure,
+            MuxerCall::Flush,
+            look_at(5),
+            send(),
+        ] {
+            stage.receive(call);
+        }
+
+        let mut end = InlineEnd::new();
+        let ticks = [(); 3].map(|()| {
+            let outputs: Vec<MuxerOutput> = end.step(&mut stage).collect();
+            (output_kinds(&outputs), stage.is_idle())
+        });
+
+        assert_eq!(
+            ticks,
+            [
+                (vec!["cache_center"], false),
+                (vec!["stats"], false),
+                (vec!["cache_center"], true),
+            ]
         );
     }
 
