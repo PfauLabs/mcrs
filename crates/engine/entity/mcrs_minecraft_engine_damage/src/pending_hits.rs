@@ -31,14 +31,8 @@ impl Default for CommandHits {
 }
 
 impl CommandHits {
-    pub fn push(
-        &mut self,
-        target: HitTarget,
-        writer: WriterKey,
-        hit: Hit,
-        origin: HitOrigin,
-    ) -> HitKey {
-        self.0.push(target, writer, hit, origin, None)
+    pub fn push(&mut self, target: HitTarget, writer: WriterKey, hit: Hit) -> HitKey {
+        self.0.push(target, writer, hit, HitOrigin::Other, None)
     }
 }
 

@@ -91,6 +91,10 @@ The maintainer accepted these points on 2026-12-25.
 - A plugin cannot change only the protection. It changes the hit.
 - An enchantment of a data pack whose protection depends on the weather, the place or the state of an
   entity does not protect. The server names it in the log.
+- The equipment of the victim is read when the hits of the tick are reported, and not at the attack. A
+  change of the equipment later in the same tick counts. The protection does the same.
+- The answer gives no knockback and no exhaustion yet, although ENCH-ACT-002 states both. Only the
+  attack of a player gives them now. They come with the knockback and the exhaustion of all damage.
 - The answers to the hits of a sweep apply after all its hits, and not between them.
 - With a `random_chance` in the requirements of a protection, the preview of `/damage` and the hit can
   differ, because each takes its own draw.

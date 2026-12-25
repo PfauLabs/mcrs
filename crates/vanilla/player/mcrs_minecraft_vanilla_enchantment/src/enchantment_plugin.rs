@@ -93,7 +93,7 @@ impl Plugin for DimensionEnchantmentPlugin {
                         .in_set(TickSet::WorldWrite)
                         .after(wear_tools)
                         .after(EnchantmentSet::Run)
-                        .before(DamageSet::PlayerTick),
+                        .before(DamageSet::Collect),
                 ),
             );
     }

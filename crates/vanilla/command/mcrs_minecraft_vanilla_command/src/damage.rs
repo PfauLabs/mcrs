@@ -9,7 +9,7 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
 use mcrs_minecraft_engine_damage::{
-    CommandHits, Defences, DefendedHit, Health, HitOrigin, HitTarget, HurtTimers,
+    CommandHits, Defences, DefendedHit, Health, HitTarget, HurtTimers,
 };
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_predicate::PredicateScratch;
@@ -33,12 +33,7 @@ pub(crate) fn apply(worlds: &mut Worlds, HitMob { target, hit }: HitMob) {
         tracing::debug!(?target, "a command hit finds no hit queue; it does nothing");
         return;
     };
-    hits.push(
-        target,
-        WriterKey::Command { sequence: 0 },
-        hit,
-        HitOrigin::Other,
-    );
+    hits.push(target, WriterKey::Command { sequence: 0 }, hit);
 }
 
 struct Harm<'a> {

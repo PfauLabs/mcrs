@@ -3,20 +3,19 @@ use bevy_ecs::system::{Query, ResMut};
 use mcrs_minecraft_damage::{DamageSource, Hit};
 use mcrs_minecraft_enchantment_effects::PostAttackAction;
 use mcrs_minecraft_engine_damage::{HitOrigin, HitTarget, PendingHits};
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob_effect::{EffectAction, EffectEdit};
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::{Effect, EffectDuration, EffectFlags};
 
 use crate::pending_actions::PendingActions;
+use crate::place::Place;
 use crate::tool_wear::PendingWear;
 
 pub(crate) fn run_actions(
     mut pending: ResMut<PendingActions>,
     owners: Query<(&EntityUuid, Option<&PlayerGameMode>)>,
-    targets: Query<(&EntityUuid, Option<&Transform>, Option<&Body>)>,
+    targets: Query<(&EntityUuid, Place)>,
     mut hits: ResMut<PendingHits>,
     mut wear: ResMut<PendingWear>,
     mut edits: MessageWriter<EffectEdit>,
@@ -30,13 +29,10 @@ pub(crate) fn run_actions(
                 let Ok((&owner, mode)) = owners.get(queued.owner) else {
                     continue;
                 };
-                let Ok((&key, transform, body)) = targets.get(queued.target) else {
+                let Ok((&key, place)) = targets.get(queued.target) else {
                     continue;
                 };
-                let Some(position) = transform
-                    .map(|transform| transform.translation)
-                    .or_else(|| body.map(|body| body.state().position))
-                else {
+                let Some(position) = place.position() else {
                     continue;
                 };
                 let mut source = DamageSource::of(u32::from(damage_type.number()));

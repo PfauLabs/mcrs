@@ -4,7 +4,6 @@ use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_enchantment_effects::PostAttackAction;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_engine_damage::HitKey;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_resource_id::Id;
 
@@ -22,7 +21,6 @@ pub struct EnchantmentAction {
     pub stack: Entity,
     pub slot: EquipmentSlot,
     pub target: Entity,
-    pub hit: HitKey,
     pub action: PostAttackAction,
 }
 

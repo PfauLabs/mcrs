@@ -1,6 +1,7 @@
 mod enchantment_plugin;
 mod equipment_attributes;
 mod pending_actions;
+mod place;
 mod react;
 mod run_actions;
 mod tool_wear;

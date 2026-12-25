@@ -8,10 +8,8 @@ use mcrs_minecraft_enchantment_effects::{
     EnchantedHit, EnchantmentEffects, PostAttackHolder, PostAttackStack, post_attack,
 };
 use mcrs_minecraft_enchantment_file::EffectSide;
-use mcrs_minecraft_engine_damage::{Damaged, HitOrigin};
+use mcrs_minecraft_engine_damage::{Damaged, HitOrigin, damage_type_of};
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -24,9 +22,9 @@ use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_resource_id::Id;
 
 use crate::pending_actions::{EnchantmentAction, PendingActions};
+use crate::place::Place;
 
 const REACT_DRAW: u64 = 4 << 32;
 
@@ -38,8 +36,7 @@ pub(crate) struct Combatants<'w, 's> {
         (
             &'static EntityType,
             &'static EntityUuid,
-            Option<&'static Transform>,
-            Option<&'static Body>,
+            Place,
             Option<&'static Slots>,
             Option<&'static Selected>,
         ),
@@ -56,10 +53,8 @@ struct Combatant<'a> {
 
 impl Combatants<'_, '_> {
     fn get(&self, entity: Entity) -> Option<Combatant<'_>> {
-        let (&kind, &uuid, transform, body, slots, selected) = self.entities.get(entity).ok()?;
-        let position = transform
-            .map(|transform| transform.translation)
-            .or_else(|| body.map(|body| body.state().position))?;
+        let (&kind, &uuid, place, slots, selected) = self.entities.get(entity).ok()?;
+        let position = place.position()?;
         Some(Combatant {
             kind,
             uuid,
@@ -94,10 +89,7 @@ pub(crate) fn react(
         let Some(victim) = combatants.get(hit.target) else {
             continue;
         };
-        let Some(damage_type) = u16::try_from(hit.source.damage_type)
-            .ok()
-            .and_then(|raw| Id::checked(raw, usize::MAX))
-        else {
+        let Some(damage_type) = damage_type_of(&hit.source) else {
             continue;
         };
         let attacking = combatants.get(attacker);
@@ -146,7 +138,6 @@ pub(crate) fn react(
                                 stack,
                                 slot,
                                 target,
-                                hit: hit.hit,
                                 action,
                             });
                         }

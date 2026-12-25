@@ -2,6 +2,7 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_dimension::GameRules;
@@ -13,6 +14,7 @@ use mcrs_minecraft_entity_type_key::entity_type_tag_keys;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{Registered, ResourceKey, TagKey};
+use mcrs_minecraft_resource_id::Id;
 
 struct TagBit<R> {
     tag: TagKey<'static, R>,
@@ -83,6 +85,11 @@ pub(crate) fn switched_off(rules: &GameRules) -> DamageTags {
         .into_iter()
         .filter(|&(rule, _)| !rules.is_on(rule))
         .fold(DamageTags::empty(), |tags, (_, tag)| tags.union(tag))
+}
+
+#[must_use]
+pub fn damage_type_of(source: &DamageSource) -> Option<Id<DamageType>> {
+    Id::checked(u16::try_from(source.damage_type).ok()?, usize::MAX)
 }
 
 #[must_use]
