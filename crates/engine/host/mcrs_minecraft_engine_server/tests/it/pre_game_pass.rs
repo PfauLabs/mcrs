@@ -61,7 +61,10 @@ fn without_a_tick<T: Send + 'static>(
     runtime.block_on(client).unwrap()
 }
 
-async fn logged_in(address: SocketAddr, name: &str) -> Result<PacketIo<TcpStream>, String> {
+pub(crate) async fn logged_in(
+    address: SocketAddr,
+    name: &str,
+) -> Result<PacketIo<TcpStream>, String> {
     let mut io = PacketIo::connect(address).await.unwrap();
     let request = Join {
         server_address: address.ip().to_string(),

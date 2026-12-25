@@ -1639,6 +1639,8 @@ order of the steps, the wait and the entry to PLAY.
 - **Behavior:** the results `accepted` and `downloaded` of a `resource_pack` answer are not final.
   Each other result is final. When the server requires the pack and the client declines it, the
   server sends `disconnect` with `multiplayer.requiredTexturePrompt.disconnect`.
+- **Extension:** step 4 can offer more than one pack, and a plugin decides what a refusal means.
+  `resource-pack-offer.md`, RPO-CFG-001, RPO-CFG-002 and RPO-DEV-001, states this step for mcrs.
 - **Behavior:** the server can start the spawn preparation before the end of steps 1 to 4. No
   observer can see this start, so its time has the kind unspecified. The server sends
   `finish_configuration` only after the end of all the steps 1 to 5.
@@ -1647,7 +1649,8 @@ order of the steps, the wait and the entry to PLAY.
 - **Behavior:** the server sends `keep_alive` in each step before step 6 (LOGIN-JOIN-005).
 
 Provenance: `source_suggested_black_box_confirmed` for the order: experiments LOGIN-JOIN-E1 and
-LOGIN-JOIN-E2. `source_suggested` for `server_links` and for the disconnect of step 4. Kind: wire.
+LOGIN-JOIN-E2. The same for the disconnect of step 4: `resource-pack-offer.md`, RPO-E2.
+`source_suggested` for `server_links`. Kind: wire.
 Confidence: high.
 
 ### LOGIN-JOIN-002: Spawn preparation
@@ -1709,7 +1712,8 @@ a column. Kind: semantic. Confidence: medium.
 - **Observer:** the vanilla client, through the first packets of PLAY. The client makes its world
   from `login`, and no packet of PLAY before `login` has a world.
 - **Behavior:** the entry has these steps:
-  1. When all the steps before it have ended, the server sends `finish_configuration`.
+  1. When all the steps before it have ended and the connection has no hold (LOGIN-JOIN-010), the
+     server sends `finish_configuration`.
   2. The server sends no other packet until the client answers with `finish_configuration`. This
      includes `keep_alive`.
   3. The server does the checks of LOGIN-JOIN-006.
@@ -1822,6 +1826,8 @@ LOGIN-JOIN-E6. `source_suggested` for row 4. `design` for the player limit
 
 - **Edge cases:** an unreadable player file is not a failure. It gives the default player
   (`persistence.md`, SAVE-PLAYER-001).
+- **Edge cases:** the second and the third row do not apply to a `resource_pack` answer
+  (`resource-pack-offer.md`, RPO-CFG-004).
 
 Provenance: `source_suggested_black_box_confirmed` for the second row: experiment LOGIN-JOIN-E8.
 `design` for the third row: the client reads PLAY packets after it receives `finish_configuration`,
@@ -1865,6 +1871,30 @@ Kind: semantic. Confidence: high.
 Provenance: `source_suggested`. `registry.md`, REG-NET-001, states the repeat of the registry
 packets. Kind: semantic. Confidence: medium. The game has no command in a release that starts this
 return, so section 14 has no experiment for it.
+
+### LOGIN-JOIN-010: A hold before the entry
+
+- **Observer:** the client, through the time of `finish_configuration`, and a plugin.
+- **Extension:** the vanilla server has no hold. A plugin is code of a user of the library that runs
+  in the server.
+- **Behavior:** a plugin can put a hold on a connection. The server sends no `finish_configuration`
+  while the connection has a hold.
+- **Behavior:** a connection can have many holds, of one plugin or of more. The end of one hold does
+  not end another hold. No packet of the client ends a hold.
+- **Behavior:** step 4 of LOGIN-JOIN-001 does not end while the connection has a hold. A plugin can
+  thus offer a resource pack during its wait (`resource-pack-offer.md`, RPO-CFG-005).
+- **Behavior:** a plugin can put a hold at each moment before `finish_configuration`, also at the
+  checks of LOGIN-SEQ-002 and in the spawn preparation. A hold in the spawn preparation does not open step 4 again.
+- **Behavior:** when a plugin ends the last hold and puts a new one in the same tick, the connection
+  stays in CONFIGURATION.
+- **Edge cases:** a hold after `finish_configuration` does not change the entry.
+- **Edge cases:** a hold has no time limit. `keep_alive` runs during the wait (LOGIN-JOIN-005). A
+  plugin that wants a limit closes the connection or ends the hold.
+- **Edge cases:** when the connection closes, its holds end. A hold on a connection that is already
+  closed ends at once.
+
+Provenance: `design`. Reason: a plugin can need data before the player enters, for example a profile
+of a database or the answer to a question. Kind: semantic. Confidence: high.
 
 ---
 

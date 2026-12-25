@@ -53,6 +53,8 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "recipe_book_settings" => ClientboundRecipeBookSettings,
         "remove_entities" => ClientboundRemoveEntities,
         "remove_mob_effect" => ClientboundRemoveMobEffect,
+        "resource_pack_pop" => ClientboundResourcePackPop,
+        "resource_pack_push" => ClientboundResourcePackPush,
         "respawn" => ClientboundRespawn,
         "rotate_head" => ClientboundRotateHead,
         "section_blocks_update" => ClientboundSectionBlocksUpdate<'a>,

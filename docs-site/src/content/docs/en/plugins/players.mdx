@@ -9,6 +9,7 @@ stability: stable
 tracking: [1072]
 sources:
   - crates/engine/host/mcrs_minecraft_engine_connection/src/server_side_connection_event.rs
+  - crates/engine/host/mcrs_minecraft_engine_connection/src/entry_hold.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
   - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
@@ -163,7 +164,7 @@ For health, damage filters, death messages and respawn requests, see [Handle dam
 
 ## Observe a login, a join and a leave
 
-The module `server_side_connection_event` of `mcrs_minecraft_engine_connection` holds four events, named after the events of SpongeAPI. They run in the host app, not in a dimension world, so add the observer with `app.add_observer(...)` on the server app.
+The module `server_side_connection_event` of `mcrs_minecraft_engine_connection` holds the events of a connection. `Auth`, `Login`, `Join` and `Leave` have the names of SpongeAPI. `OfferResourcePacks`, `ResourcePackAnswered` and `ResourcePackNotOffered` are in [Offer a resource pack](#offer-a-resource-pack). They run in the host app, not in a dimension world, so add the observer with `app.add_observer(...)` on the server app.
 
 | Event | When | What an observer can change |
 |---|---|---|
@@ -191,6 +192,196 @@ The engine writes no chat line itself. `JoinAnnouncerPlugin` and `LeaveAnnouncer
 `message` holds the vanilla line. Set it to `None` and nobody gets a line, the server console included. The console prints the line for `AllPlayers`, and for a `PlayerSet` or a `SinglePlayer` that names `PlayerSession::SERVER`. So `SinglePlayer(PlayerSession::SERVER)` keeps the line in the console only. No `audience` delivers the join line to the joining player, because that player is not in the world yet. To turn off all join lines, disable the plugin with `disable::<JoinAnnouncerPlugin>()` on the plugin group, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
 
 The ban list and the whitelist of `AccessPlugin` are observers of `Auth` and `Login`. Bevy gives observers no order, so a plugin cannot reliably lift the refusal of another plugin.
+
+## Keep a player out of the world until data is ready
+
+While an entity with the component `HoldsEntry(connection)` exists, the server keeps the connection in the configuration. Use it when a player needs data before the entry, for example a profile from a database. Put your own component on the same entity, and despawn the entity when the data is there:
+
+```rust
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_connection::HoldsEntry;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
+
+#[derive(Component)]
+struct ProfileLoad;
+
+fn load_profile(auth: On<Auth>, mut commands: Commands) {
+    commands.spawn((ProfileLoad, HoldsEntry(auth.entity)));
+}
+
+fn profile_loaded(load: Entity, commands: &mut Commands) {
+    commands.entity(load).despawn();
+}
+```
+
+Each plugin spawns its own entity, so the holds of two plugins do not meet: the player enters after the last one ends. When the connection closes, the server despawns its holds, and it despawns at once a hold that a plugin spawns for a connection that is already closed. Do not put `HoldsEntry` on an entity that must live longer.
+
+`Auth` is the first event where a hold is possible with a known profile, and `OfferResourcePacks` is a later one. `Login` is too late, because the configuration has ended there. A hold has no time limit. For a limit, end the hold or kick the connection yourself.
+
+## Offer a resource pack
+
+The engine offers no resource pack itself, and it never disconnects a player for an answer. Both choices belong to a plugin. Three more events of `server_side_connection_event` run on the entity of the connection in the host app:
+
+| Event | When | What an observer does |
+|---|---|---|
+| `OfferResourcePacks` | in the configuration, once for a connection, after the registries | pushes a `ResourcePackOffer` into `packs` for each pack |
+| `ResourcePackAnswered` | at each answer of the client, in the configuration and in the game | reads the `id` of the pack, the `status` and the `state` of the connection |
+| `ResourcePackNotOffered` | for each pack that the engine does not send | reads the `id` and the `reason`: `Invalid`, `SameId` or `NoOpenStep` |
+
+```rust
+use bevy_ecs::observer::On;
+use bevy_ecs::system::{Commands, Query};
+use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{
+    OfferResourcePacks, ResourcePackAnswered,
+};
+use mcrs_minecraft_protocol::common::{ResourcePackPush, ResourcePackStatus};
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_text::Text;
+
+const PACK: Uuid = Uuid::from_u128(0x5e_a5_0a);
+
+fn offer(mut offer: On<OfferResourcePacks>) {
+    offer.packs.push(
+        ResourcePackPush {
+            id: PACK,
+            url: "https://example.com/pack.zip".to_owned(),
+            hash: String::new().into(),
+            required: true,
+            prompt: Some(Text::text("This server uses its own textures")),
+        }
+        .into(),
+    );
+}
+
+fn refuse(
+    answer: On<ResourcePackAnswered>,
+    mut connections: Query<&mut ServerSideConnection>,
+    mut commands: Commands,
+) {
+    if answer.id == PACK
+        && answer.status == ResourcePackStatus::Declined
+        && let Ok(mut connection) = connections.get_mut(answer.entity)
+    {
+        connection.kick(
+            commands.entity(answer.entity),
+            DisconnectCause::RefusedByPlugin,
+            Text::text("The pack is required"),
+        );
+    }
+}
+```
+
+The player enters the world only after a final answer for each pack. `Accepted` and `Downloaded` are not final, and `ResourcePackStatus::is_final` tells them apart. The wait has no time limit. An observer of `ResourcePackAnswered` runs before the answer can end the step, so a player that it kicks never enters the world.
+
+One pack can give more than one final answer. The vanilla client sends `SuccessfullyLoaded` again for each pack in use each time it loads its packs, for example after a push or a pop of another pack. An observer that acts once for a player must remember that it did.
+
+A `ResourcePackPush` becomes an offer of priority 0 with `into()`. The packs go out from the lowest priority to the highest, and packs of one priority in the order of their ids. Of two offers with one id, the engine sends the one with the higher priority.
+
+### Offer a pack later
+
+`ResourcePackCommandsExt` of `mcrs_minecraft_engine_login` offers a pack to one connection, in the configuration and in the game. This example [holds the player](#keep-a-player-out-of-the-world-until-data-is-ready) until a database gives the address, and offers a second address when the download fails:
+
+```rust
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_connection::HoldsEntry;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{
+    OfferResourcePacks, ResourcePackAnswered,
+};
+use mcrs_minecraft_engine_login::ResourcePackCommandsExt;
+use mcrs_minecraft_protocol::common::{ResourcePackPush, ResourcePackStatus};
+use mcrs_minecraft_protocol::uuid::Uuid;
+
+const PACK: Uuid = Uuid::from_u128(0x5e_a5_0a);
+const MIRROR: Uuid = Uuid::from_u128(0x5e_a5_0b);
+
+#[derive(Component)]
+struct AddressLookup;
+
+fn pack(id: Uuid, url: &str) -> ResourcePackPush {
+    ResourcePackPush {
+        id,
+        url: url.to_owned(),
+        hash: String::new().into(),
+        required: true,
+        prompt: None,
+    }
+}
+
+fn look_up_address(offer: On<OfferResourcePacks>, mut commands: Commands) {
+    commands.spawn((AddressLookup, HoldsEntry(offer.entity)));
+}
+
+fn address_found(
+    lookup: Entity,
+    &HoldsEntry(connection): &HoldsEntry,
+    url: Option<&str>,
+    commands: &mut Commands,
+) {
+    if let Some(url) = url {
+        commands
+            .entity(connection)
+            .offer_resource_pack(pack(PACK, url));
+    }
+    commands.entity(lookup).despawn();
+}
+
+fn offer_mirror(answer: On<ResourcePackAnswered>, mut commands: Commands) {
+    if answer.id == PACK && answer.status == ResourcePackStatus::FailedDownload {
+        commands
+            .entity(answer.entity)
+            .offer_resource_pack(pack(MIRROR, "https://mirror.example.com/pack.zip"));
+    }
+}
+```
+
+Without the hold, the step can end before the plugin has the pack. The offer then gives `ResourcePackNotOffered` with `NoOpenStep`. End the hold in the same system that offers the pack: from then on, the pack itself keeps the player in the configuration until its final answer.
+
+To send the pack after the step ended, read `PlayerEnteredWorld` in the dimension world and write `PacketPayload::ResourcePackPush`, in the same way as [the text of the player list](#set-the-header-and-the-footer-of-the-player-list). An observer of `Join` is too early, because the player is not in the world yet: `offer_resource_pack` gives `NoOpenStep` again. An observer of `ResourcePackNotOffered` that offers another pack must check the `reason`. With `NoOpenStep`, the new offer fails too and raises the event again, without end.
+
+### Change the packs in the game
+
+`offer_resource_pack` also works in the game, and the server does not wait for the answer. To remove a pack, send `PacketPayload::ResourcePackPop` of `mcrs_minecraft_engine_bus`. A pop with `id: None` removes each pack, and the vanilla client sends no answer for a removed pack. `ResourcePackAnswered` names the connection, and its `HostAnchorRef` leads to the session that `to` takes:
+
+```rust
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_bridge::HostAnchorRef;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_connection::server_side_connection_event::ResourcePackAnswered;
+use mcrs_minecraft_engine_session::Session;
+use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::common::ResourcePackPop;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundResourcePackPop;
+
+fn remove_the_others(
+    answer: On<ResourcePackAnswered>,
+    connections: Query<&HostAnchorRef>,
+    sessions: Query<&Session>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+) {
+    if answer.state == ConnectionState::Game
+        && answer.status.is_final()
+        && let Ok(&HostAnchorRef(anchor)) = connections.get(answer.entity)
+        && let Ok(&Session(session)) = sessions.get(anchor)
+    {
+        let pop = ClientboundResourcePackPop(ResourcePackPop { id: None });
+        packets.write(to(session, PacketPayload::ResourcePackPop(pop)));
+    }
+}
+```
+
+`to` reaches only a player who is in the world, see [Send a message to a player](#send-a-message-to-a-player). For more players, use `to_target` with `AllPlayers`, `AllInDim` or `PlayerSet`. `ResourcePackAnswered` fires only in the host app. In a dimension world, observe `Received<ServerboundResourcePack>`, which carries the player entity.
+
+The client of mcrs does not answer an offer yet, so it stays in the configuration on a server that offers a pack. The rules are in `docs/spec/resource-pack-offer.md`.
 
 ## Send a message to a player
 

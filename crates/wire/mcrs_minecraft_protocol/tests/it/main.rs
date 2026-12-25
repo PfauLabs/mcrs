@@ -7,6 +7,7 @@ mod handshake_and_payloads;
 mod identifier_rows;
 mod identifier_wire;
 mod registry_data;
+mod resource_packs;
 
 fn encoded(value: &impl mcrs_minecraft_protocol::Encode) -> Vec<u8> {
     let mut out = Vec::new();

@@ -2788,11 +2788,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol::configuration::ServerboundResourcePack",
-      "fingerprint": "03fbbebebc8d6239"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_protocol::login::ServerboundCookieResponse",
       "fingerprint": "9649feee9f3206d0"
     },

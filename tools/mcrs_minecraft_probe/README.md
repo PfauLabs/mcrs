@@ -32,6 +32,7 @@ A scenario is a JSON file in `scenarios/`.
 | `observe.animate` | `true` records the `animate` packets of each step; the default is `false` |
 | `observe.packet_order` | `true` allows steps with `packet_order: true` to record tracked packet arrival order; the default is `false` |
 | `observe.chat` | `true` records system chat messages received by non-sender clients during `command` steps; the default is `false` |
+| `resource_packs` | optional map of client name to the answer of that client to each pack that the server offers, in the configuration and in the game: `load`, `decline`, `fail` or `silent`; a client with no entry is `silent` |
 | `steps` | the steps, each with an `id`, one action, and optional fields (`packet_order`, `replies_as_json`, `deviation`, `read_player_bans`, `read_player_file`) |
 
 | Action | Effect |
@@ -89,6 +90,11 @@ The status of a player action is one of `start_destroy_block`, `change_destroy_d
 The probe does not respawn a client, and it records no health packet and no combat packet. Thus a
 scenario must prevent the death of its players, for example with `difficulty peaceful` as its
 first command.
+
+The answer `load` sends `accepted`, `downloaded` and `successfully_loaded`. The answer `decline` sends
+`declined`. The answer `fail` sends `accepted` and `failed_download`. The probe never downloads a pack.
+A server waits in the configuration for the answer to an offer, so the `join` of a `silent` client
+fails after 60 seconds.
 
 A step with `"read_player_bans": true` adds the player ban file after the step to the trace.
 A step with `"read_player_file": { "client": "<name>", "fields": [...] }` adds the named top-level

@@ -29,6 +29,8 @@ mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_registries.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_connection.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_server.workspace = true
 mcrs_minecraft_vanilla_access.workspace = true
 mcrs_minecraft_vanilla_light.workspace = true

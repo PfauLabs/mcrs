@@ -1,5 +1,6 @@
 mod connection;
 mod ended;
+mod entry_hold;
 mod event_loop;
 mod inbound_rate;
 mod login_mode;
@@ -12,6 +13,7 @@ mod telemetry;
 mod tick_wake;
 
 pub use connection::{ConnectionBuffers, ServerSideConnection};
+pub use entry_hold::{EntryHolds, HoldsEntry};
 pub use event_loop::run_event_loop;
 pub use inbound_rate::{InboundPacketRate, InboundRateLimit};
 pub use login_mode::LoginMode;

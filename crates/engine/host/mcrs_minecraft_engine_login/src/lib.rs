@@ -18,6 +18,6 @@ mod status;
 
 pub use has_joined_stage::HasJoinedCall;
 pub use loopback_ops::ServerProfile;
-pub use session_state::{ConfigurationStep, LoginState};
+pub use session_state::{ConfigurationStep, LoginState, PendingPacks, ResourcePackCommandsExt};
 pub use shutdown::{ShutdownPlugin, ShutdownSignal};
 pub use status::StatusPlugin;
