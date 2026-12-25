@@ -999,36 +999,45 @@ mod tests {
                 [&none, &removed, &none],
             ),
         ];
-        for (case, events, [signals, last_signals, own]) in rows {
-            let mut codec = setup_player_codec();
-            let table = publish_player(&mut codec, 1, &events);
-            let mut sent = finish_by_viewer(&mut codec, 1);
-            assert_eq!(
-                [
-                    table.part(PLAYER, Part::Signals),
-                    table.part(PLAYER, Part::LastSignals),
-                    &sent.remove(&SUBJECT_VIEWER).unwrap_or_default().concat(),
-                ],
-                [&signals[..], &last_signals[..], &own[..]],
-                "{case}"
-            );
-            assert_eq!(sent, BTreeMap::new(), "{case}: only the player itself");
-            let removal = record(&ClientboundRemoveEntities {
-                entity_ids: vec![wire_id(PLAYER)],
-            });
-            assert_eq!(table.part(PLAYER, Part::Removal), &removal.unwrap()[..]);
-            if let Some(spawn) = table.spawn(PLAYER) {
-                assert!(
-                    !spawn.windows(whack.len()).any(|bytes| bytes == whack),
-                    "{case}: SWG-DST-002"
-                );
-            }
-            let next = publish_player(&mut codec, 2, &[]);
+        for (case, events, expected) in rows {
+            check_signals(case, &events, expected, &whack);
+        }
+    }
+
+    fn check_signals(
+        case: &str,
+        events: &[EntityEvent<ReplicationData>],
+        [signals, last_signals, own]: [&Bytes; 3],
+        whack: &Bytes,
+    ) {
+        let mut codec = setup_player_codec();
+        let table = publish_player(&mut codec, 1, events);
+        let mut sent = finish_by_viewer(&mut codec, 1);
+        assert_eq!(
+            [
+                table.part(PLAYER, Part::Signals),
+                table.part(PLAYER, Part::LastSignals),
+                &sent.remove(&SUBJECT_VIEWER).unwrap_or_default().concat(),
+            ],
+            [&signals[..], &last_signals[..], &own[..]],
+            "{case}"
+        );
+        assert_eq!(sent, BTreeMap::new(), "{case}: only the player itself");
+        let removal = record(&ClientboundRemoveEntities {
+            entity_ids: vec![wire_id(PLAYER)],
+        });
+        assert_eq!(table.part(PLAYER, Part::Removal), &removal.unwrap()[..]);
+        if let Some(spawn) = table.spawn(PLAYER) {
             assert!(
-                next.part(PLAYER, Part::Signals).is_empty(),
-                "{case}: no replay"
+                !spawn.windows(whack.len()).any(|bytes| bytes == &whack[..]),
+                "{case}: SWG-DST-002"
             );
         }
+        let next = publish_player(&mut codec, 2, &[]);
+        assert!(
+            next.part(PLAYER, Part::Signals).is_empty(),
+            "{case}: no replay"
+        );
     }
 
     #[test]

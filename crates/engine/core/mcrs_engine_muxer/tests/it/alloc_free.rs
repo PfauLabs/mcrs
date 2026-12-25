@@ -61,13 +61,15 @@ impl ReplicationCodec for SilentCodec {
     }
 }
 
+const TILE_WIDTH: NonZeroU32 = NonZeroU32::MIN.saturating_add(31);
+
 fn muxer(range: Option<u32>) -> Muxer<SilentCodec> {
     let codec = SilentCodec {
         range,
         position: [0.0; 3],
         movers: 0,
     };
-    Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"))
+    Muxer::new(codec, TILE_WIDTH)
 }
 
 fn deltas(tick: u64, tiles: &[TileKey], event: fn() -> EntityEvent<()>) -> TileDeltas<()> {
@@ -153,8 +155,11 @@ fn allocations_of_hidden_crossings(viewers: u64) -> usize {
     }
     let crossings: Vec<TileDeltas<()>> = (1..9)
         .map(|tick| {
-            let from = tiles[(tick as usize + 1) % 2];
-            let to = tiles[tick as usize % 2];
+            let (from, to) = if tick % 2 == 0 {
+                (tiles[1], tiles[0])
+            } else {
+                (tiles[0], tiles[1])
+            };
             let crossing = |tile, next: fn(TileKey, TileKey) -> EntityEvent<()>| TileDelta {
                 tile,
                 events: (40..60)
@@ -241,7 +246,7 @@ fn allocations_of_a_crowd(viewers: u64) -> usize {
         position: [0.0; 3],
         movers: PLAYERS,
     };
-    let mut muxer = Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"));
+    let mut muxer = Muxer::new(codec, TILE_WIDTH);
     muxer.publish(&tick_of(0, || EntityEvent::Spawn(())));
     for viewer in 0..viewers {
         let view = View {

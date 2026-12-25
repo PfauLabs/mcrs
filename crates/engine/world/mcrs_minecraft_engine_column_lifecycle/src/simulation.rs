@@ -404,6 +404,11 @@ mod tests {
         let mut simulation = SectionSimulation::default();
         let mut areas: [Option<SimulationArea>; 3] = [None; 3];
 
+        let positions: Vec<SectionPos> = (-10..=10)
+            .flat_map(|z| (-10..=10).map(move |x| (x, z)))
+            .flat_map(|(x, z)| (-8..=8).map(move |y| SectionPos::new(x, y, z)))
+            .collect();
+
         for step in 0..200 {
             let slot = next(3) as usize;
             let area = (next(5) != 0).then(|| SimulationArea {
@@ -429,22 +434,19 @@ mod tests {
             let mut expected = Vec::new();
             for (ticking, ring) in [(Ticking::Block, 1), (Ticking::Entity, 0)] {
                 for change in [Change::Stopped, Change::Started] {
-                    for z in -10..=10 {
-                        for x in -10..=10 {
-                            for y in -8..=8 {
-                                let pos = SectionPos::new(x, y, z);
+                    expected.extend(
+                        positions
+                            .iter()
+                            .filter(|&&pos| {
                                 let was = covered(&before, pos, ring);
                                 let is = covered(&areas, pos, ring);
-                                let changed = match change {
+                                match change {
                                     Change::Stopped => was && !is,
                                     Change::Started => !was && is,
-                                };
-                                if changed {
-                                    expected.push((pos, ticking, change));
                                 }
-                            }
-                        }
-                    }
+                            })
+                            .map(|&pos| (pos, ticking, change)),
+                    );
                 }
             }
             assert_eq!(events, expected, "step {step}");
