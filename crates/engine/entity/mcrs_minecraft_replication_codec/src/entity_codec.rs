@@ -14,6 +14,7 @@ use mcrs_engine_tile_delta::{
 };
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -35,6 +36,7 @@ pub struct EntityCodec {
     subjects: BTreeMap<EntityId, Subject>,
     owners: BTreeMap<ViewerId, EntityId>,
     holds: HoldSet,
+    closed: SortedVec<ViewerId, Itself>,
     tick: u64,
     delimiter: Option<Bytes>,
     delivery: Delivery,
@@ -159,7 +161,7 @@ impl EntityCodec {
         if self.owners.get(&viewer) == Some(&subject) {
             self.owners.remove(&viewer);
             self.delivery.remember(viewer);
-            self.holds.remove_viewer(viewer);
+            self.closed.insert(viewer, OnEqual::Keep);
         }
     }
 
@@ -182,6 +184,10 @@ impl EntityCodec {
                 EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
                 EntityEvent::Despawn => self.despawn(subject),
             }
+        }
+        if !self.closed.is_empty() {
+            self.holds.remove_viewers(&self.closed);
+            self.closed.clear();
         }
     }
 
