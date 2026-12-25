@@ -1,14 +1,15 @@
 use bytes::Bytes;
 
 use mcrs_engine_tile_delta::ViewerId;
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 
 const MAX_LOGGED_CHANGES: usize = 256;
 const MAX_KEPT_CHANGES: usize = 32;
 
 #[derive(Clone, Debug)]
 pub struct ChunkStream<C> {
-    waiting: Vec<ViewerId>,
-    holders: Vec<ViewerId>,
+    waiting: SortedVec<ViewerId, Itself>,
+    holders: SortedVec<ViewerId, Itself>,
     version: Option<StreamVersion<C>>,
     asked: Asked,
 }
@@ -16,8 +17,8 @@ pub struct ChunkStream<C> {
 impl<C> Default for ChunkStream<C> {
     fn default() -> Self {
         Self {
-            waiting: Vec::new(),
-            holders: Vec::new(),
+            waiting: SortedVec::new(),
+            holders: SortedVec::new(),
             version: None,
             asked: Asked::No,
         }
@@ -88,7 +89,7 @@ impl<C> ChunkStream<C> {
     }
 
     pub fn wait(&mut self, viewer: ViewerId) -> StreamNeed {
-        self.waiting.push(viewer);
+        self.waiting.insert(viewer, OnEqual::Keep);
         self.ask()
     }
 
@@ -101,14 +102,14 @@ impl<C> ChunkStream<C> {
     }
 
     pub fn leave(&mut self, viewer: ViewerId) -> StreamNeed {
-        self.waiting.retain(|waiting| *waiting != viewer);
-        self.holders.retain(|holder| *holder != viewer);
+        self.waiting.remove(&viewer);
+        self.holders.remove(&viewer);
         self.settle()
     }
 
     pub fn hold(&mut self, viewer: ViewerId) {
-        self.waiting.retain(|waiting| *waiting != viewer);
-        self.holders.push(viewer);
+        self.waiting.remove(&viewer);
+        self.holders.insert(viewer, OnEqual::Keep);
         let _ = self.settle();
     }
 
