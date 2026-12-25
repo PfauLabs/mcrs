@@ -226,7 +226,6 @@ mod tests {
         link.send(MuxerCall::Entities(MuxerInput::Open {
             world: world_id,
             tile_width: NonZeroU32::new(16).expect("nonzero width"),
-            limits: None,
         }));
         link.send(MuxerCall::Dim {
             dim,

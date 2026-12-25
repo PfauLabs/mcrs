@@ -5,10 +5,10 @@ use std::num::NonZeroU32;
 use bytes::Bytes;
 
 use crate::crowd_view::{Crowd, CrowdView, Pace};
+use crate::shown_set::Viewpoint;
 use crate::tile_reach;
 use crate::tile_reach::{Place, Point, TileReach};
 use crate::view::View;
-use mcrs_engine_crowd::{Chooser, Viewpoint};
 use mcrs_engine_tile_delta::{CrowdTable, Hold, Part, ReplicationCodec, ViewerId, ViewerPart};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
@@ -107,10 +107,9 @@ impl Viewer {
         codec: &C,
         tile_width: NonZeroU32,
         crowd: Crowd<'_>,
-        chooser: &mut Chooser,
     ) {
         self.crowd.settle_bodies(crowd.table);
-        self.choose(viewer, codec, tile_width, crowd, chooser);
+        self.choose(viewer, codec, tile_width, crowd);
     }
 
     pub(crate) fn choose_again<C: ReplicationCodec>(
@@ -119,10 +118,9 @@ impl Viewer {
         codec: &C,
         tile_width: NonZeroU32,
         crowd: Crowd<'_>,
-        chooser: &mut Chooser,
     ) {
         self.crowd.forget_changes();
-        self.choose(viewer, codec, tile_width, crowd, chooser);
+        self.choose(viewer, codec, tile_width, crowd);
     }
 
     fn choose<C: ReplicationCodec>(
@@ -131,7 +129,6 @@ impl Viewer {
         codec: &C,
         tile_width: NonZeroU32,
         crowd: Crowd<'_>,
-        chooser: &mut Chooser,
     ) {
         let viewpoint = self.viewpoint(codec, tile_width);
         let pace = if codec.is_behind(viewer) {
@@ -139,8 +136,7 @@ impl Viewer {
         } else {
             Pace::Normal
         };
-        self.crowd
-            .plan_if_due(viewer, crowd, viewpoint, pace, chooser);
+        self.crowd.plan_if_due(viewer, crowd, viewpoint, pace);
     }
 
     pub(crate) fn write_changes<C: ReplicationCodec>(&self, codec: &mut C, table: &mut CrowdTable) {
@@ -157,7 +153,7 @@ impl Viewer {
     }
 
     #[cfg(test)]
-    pub(crate) fn shown(&self) -> &mcrs_engine_crowd::ShownSet {
+    pub(crate) fn shown(&self) -> &[EntityId] {
         self.crowd.shown()
     }
 

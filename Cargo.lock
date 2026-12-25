@@ -4406,18 +4406,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_engine_crowd"
-version = "0.6.0"
-dependencies = [
- "bevy_ecs",
- "hashbrown 0.16.1",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_numeric",
- "mcrs_minecraft_random",
- "mcrs_test_alloc",
-]
-
-[[package]]
 name = "mcrs_engine_link"
 version = "0.6.0"
 dependencies = [
@@ -4433,7 +4421,7 @@ version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
- "mcrs_engine_crowd",
+ "hashbrown 0.16.1",
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_key",
@@ -4464,7 +4452,6 @@ version = "0.6.0"
 dependencies = [
  "bytes",
  "hashbrown 0.16.1",
- "mcrs_engine_crowd",
  "mcrs_minecraft_entity_key",
 ]
 
@@ -6832,7 +6819,6 @@ dependencies = [
  "bevy_math",
  "bevy_tasks",
  "bytes",
- "mcrs_engine_crowd",
  "mcrs_engine_link",
  "mcrs_engine_muxer",
  "mcrs_engine_tile_delta",
@@ -7710,7 +7696,6 @@ dependencies = [
  "bevy_math",
  "bevy_state",
  "bevy_tasks",
- "mcrs_engine_crowd",
  "mcrs_engine_link",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_client_jar",
@@ -11720,7 +11705,6 @@ version = "0.6.0"
 dependencies = [
  "bytes",
  "glam",
- "mcrs_engine_crowd",
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_core",
@@ -11870,7 +11854,6 @@ dependencies = [
  "mcrs_command_graph",
  "mcrs_command_reader",
  "mcrs_command_syntax",
- "mcrs_engine_crowd",
  "mcrs_engine_link",
  "mcrs_engine_store",
  "mcrs_engine_tile_delta",

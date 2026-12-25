@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 use std::mem;
 use std::num::NonZeroU32;
 
+use crate::crowd_grid::CrowdGrid;
 use crate::crowd_view::Crowd;
 use crate::tile_reach::{MAX_RANGE, Place, TileReach};
 use crate::tile_stream::TileStream;
 use crate::view::View;
 use crate::viewer::{HoldChange, Viewer};
-use mcrs_engine_crowd::{Chooser, CrowdGrid, Limits};
 use mcrs_engine_tile_delta::{
     Body, CrowdTable, EntityEvent, Hold, ReplicationCodec, SubjectEvent, TileDelta, TileDeltas,
     ViewerBytes, ViewerId, ViewerOutput, ViewerPart, WorldOutput,
@@ -24,11 +24,9 @@ pub struct Muxer<C> {
     viewers: BTreeMap<ViewerId, Viewer>,
     loose: Vec<ViewerOutput>,
     owed: Vec<ViewerBytes>,
-    limits: Option<Limits>,
     grid: CrowdGrid,
     revision: u64,
     table: CrowdTable,
-    chooser: Chooser,
     started: Vec<EntityId>,
     picks: Vec<u32>,
     outputs: usize,
@@ -109,7 +107,7 @@ impl Settled {
 
 impl<C: ReplicationCodec> Muxer<C> {
     #[must_use]
-    pub fn new(codec: C, tile_width: NonZeroU32, limits: Option<Limits>) -> Self {
+    pub fn new(codec: C, tile_width: NonZeroU32) -> Self {
         Self {
             codec,
             tile_width,
@@ -118,11 +116,9 @@ impl<C: ReplicationCodec> Muxer<C> {
             viewers: BTreeMap::new(),
             loose: Vec::new(),
             owed: Vec::new(),
-            limits,
             grid: CrowdGrid::default(),
             revision: 0,
             table: CrowdTable::default(),
-            chooser: Chooser::default(),
             started: Vec::new(),
             picks: Vec::new(),
             outputs: 0,
@@ -141,7 +137,7 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     #[cfg(test)]
-    pub(crate) fn shown(&self, viewer: ViewerId) -> &mcrs_engine_crowd::ShownSet {
+    pub(crate) fn shown(&self, viewer: ViewerId) -> &[EntityId] {
         self.viewers[&viewer].shown()
     }
 
@@ -253,19 +249,12 @@ impl<C: ReplicationCodec> Muxer<C> {
         let crowd = Crowd {
             grid: &self.grid,
             table: &self.table,
-            limits: self.limits,
             viewers: self.viewers.len(),
             revision: self.revision,
             tick: self.tick,
         };
         for (&viewer, state) in &mut self.viewers {
-            state.plan(
-                viewer,
-                &self.codec,
-                self.tile_width,
-                crowd,
-                &mut self.chooser,
-            );
+            state.plan(viewer, &self.codec, self.tile_width, crowd);
         }
         for state in self.viewers.values() {
             state.write_changes(&mut self.codec, &mut self.table);
@@ -283,18 +272,11 @@ impl<C: ReplicationCodec> Muxer<C> {
         let crowd = Crowd {
             grid: &self.grid,
             table: &self.table,
-            limits: self.limits,
             viewers,
             revision: self.revision,
             tick: self.tick,
         };
-        state.choose_again(
-            viewer,
-            &self.codec,
-            self.tile_width,
-            crowd,
-            &mut self.chooser,
-        );
+        state.choose_again(viewer, &self.codec, self.tile_width, crowd);
         state.write_changes(&mut self.codec, &mut self.table);
         state.assemble_changes(&self.table, &mut self.picks);
     }
@@ -637,14 +619,13 @@ mod tests {
 
     use super::*;
     use bytes::Bytes;
-    use mcrs_engine_crowd::Band;
-    use mcrs_engine_tile_delta::Part;
+    use mcrs_engine_tile_delta::{Part, is_update_due};
 
     use crate::view::TileRadius;
 
     #[derive(Default)]
     struct TextCodec {
-        moved: BTreeMap<Band, BTreeSet<EntityId>>,
+        moved: BTreeSet<EntityId>,
         owed: Vec<ViewerBytes>,
         ranges: BTreeMap<EntityId, u32>,
         positions: BTreeMap<EntityId, [f64; 3]>,
@@ -659,9 +640,7 @@ mod tests {
             for SubjectEvent { subject, event } in &delta.events {
                 match event {
                     EntityEvent::Move(()) => {
-                        for band in Band::ALL {
-                            self.moved.entry(band).or_default().insert(*subject);
-                        }
+                        self.moved.insert(*subject);
                     }
                     EntityEvent::Spawn(()) => {
                         let center = [delta.tile.x, delta.tile.y, delta.tile.z];
@@ -675,18 +654,17 @@ mod tests {
         }
 
         fn start_body(&mut self, subject: EntityId) {
-            for moved in self.moved.values_mut() {
-                moved.remove(&subject);
-            }
+            self.moved.remove(&subject);
         }
 
         fn write_news(&mut self, tick: u64, table: &mut CrowdTable) {
-            for (&band, moved) in &mut self.moved {
-                for subject in moved.extract_if(.., |subject| band.is_due(*subject, tick)) {
-                    table.write(subject, Part::Update(band), |bytes| {
-                        bytes.extend_from_slice(format!("move {};", subject.0).as_bytes());
-                    });
-                }
+            for subject in self
+                .moved
+                .extract_if(.., |subject| is_update_due(*subject, tick))
+            {
+                table.write(subject, Part::Update, |bytes| {
+                    bytes.extend_from_slice(format!("move {};", subject.0).as_bytes());
+                });
             }
         }
 
@@ -739,11 +717,7 @@ mod tests {
     const FAR_CENTER: [f64; 3] = [336.0, 16.0, 16.0];
 
     fn muxer() -> Muxer<TextCodec> {
-        muxer_with(None)
-    }
-
-    fn muxer_with(limits: Option<Limits>) -> Muxer<TextCodec> {
-        Muxer::new(TextCodec::default(), NonZeroU32::new(32).unwrap(), limits)
+        Muxer::new(TextCodec::default(), NonZeroU32::new(32).unwrap())
     }
 
     fn view(center: TileKey, subject: Option<u64>) -> View {
@@ -905,11 +879,6 @@ mod tests {
         assert_eq!(chunks, [chunks[0]; 3]);
     }
 
-    const SMALL: Limits = Limits {
-        shown: 20,
-        full_rate: 8,
-    };
-
     fn a_row_of(players: u64, muxer: &mut Muxer<TextCodec>) {
         let positions =
             (1..=players).map(|subject| (EntityId(subject), [subject as f64, 0.0, 0.0]));
@@ -924,44 +893,22 @@ mod tests {
     }
 
     #[test]
-    fn a_viewer_in_a_dense_crowd_sees_the_nearest_players() {
-        let mut muxer = muxer_with(Some(SMALL));
-        a_row_of(60, &mut muxer);
-        muxer.codec_mut().positions.insert(EntityId(100), [0.0; 3]);
-        muxer.subscribe(ViewerId(1), view(ORIGIN, Some(100)));
-        assert_eq!(
-            held_by(&text(&mut muxer)[&1], "bundle "),
-            (1..=20).collect()
-        );
-
-        let far_end = [61.0, 0.0, 0.0];
-        muxer.codec_mut().positions.insert(EntityId(100), far_end);
-        for tick in 2..20 {
+    fn a_viewer_with_a_backlog_gains_no_player_until_it_is_clear() {
+        const PLAYERS: u64 = 400;
+        let mut muxer = muxer();
+        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
+        muxer.receive(Some(ViewerId(1)));
+        publish(&mut muxer, 0, at(ORIGIN, spawns(PLAYERS)));
+        for tick in 1..6 {
             publish(&mut muxer, 2 * tick, Vec::new());
         }
+        assert_eq!(text(&mut muxer), BTreeMap::new());
+
+        muxer.receive(None);
+        publish(&mut muxer, 12, Vec::new());
+        publish(&mut muxer, 14, Vec::new());
         let sent = text(&mut muxer).remove(&1).unwrap();
-        assert_eq!(held_by(&sent, "remove "), (1..=20).collect());
-        assert_eq!(held_by(&sent, "bundle "), (41..=60).collect());
-    }
-
-    #[test]
-    fn a_viewer_with_a_backlog_gains_no_player_until_it_is_clear() {
-        for (limits, players) in [(None, 400), (Some(Limits::default()), 5)] {
-            let mut muxer = muxer_with(limits);
-            muxer.subscribe(ViewerId(1), view(ORIGIN, None));
-            muxer.receive(Some(ViewerId(1)));
-            publish(&mut muxer, 0, at(ORIGIN, spawns(players)));
-            for tick in 1..6 {
-                publish(&mut muxer, 2 * tick, Vec::new());
-            }
-            assert_eq!(text(&mut muxer), BTreeMap::new());
-
-            muxer.receive(None);
-            publish(&mut muxer, 12, Vec::new());
-            publish(&mut muxer, 14, Vec::new());
-            let sent = text(&mut muxer).remove(&1).unwrap();
-            assert_eq!(held_by(&sent, "bundle "), (1..=players).collect());
-        }
+        assert_eq!(held_by(&sent, "bundle "), (1..=PLAYERS).collect());
     }
 
     #[test]
@@ -995,7 +942,7 @@ mod tests {
     }
 
     #[test]
-    fn a_viewer_without_limits_sees_each_player_in_reach_at_the_full_rate() {
+    fn a_viewer_sees_each_player_in_reach_at_the_full_rate() {
         const PLAYERS: u64 = 400;
         let mut muxer = muxer();
         publish(&mut muxer, 0, at(ORIGIN, spawns(PLAYERS)));
@@ -1093,7 +1040,7 @@ mod tests {
     #[test]
     fn a_respawn_renews_a_shown_player_once_and_shows_no_other() {
         const NEXT: TileKey = TileKey::new(1, 0, 0);
-        let mut muxer = muxer_with(Some(SMALL));
+        let mut muxer = muxer();
         a_row_of(60, &mut muxer);
         muxer.codec_mut().positions.insert(EntityId(100), [0.0; 3]);
         muxer.subscribe(ViewerId(1), view(ORIGIN, Some(100)));
@@ -1202,13 +1149,7 @@ mod tests {
 
     #[test]
     fn a_viewer_holds_each_ranged_subject_within_its_range_whatever_the_crowd() {
-        for (limits, shown) in [(None, 299), (Some(Limits::default()), 64)] {
-            check_ranged_subjects_in_a_crowd(limits, shown);
-        }
-    }
-
-    fn check_ranged_subjects_in_a_crowd(limits: Option<Limits>, shown: usize) {
-        let mut muxer = muxer_with(limits);
+        let mut muxer = muxer();
         muxer
             .codec_mut()
             .positions
@@ -1251,8 +1192,8 @@ mod tests {
         );
         assert_eq!(
             bundles.len() - ranged.len(),
-            shown,
-            "the players of the first plan with {limits:?}"
+            299,
+            "the players of the first plan"
         );
     }
 

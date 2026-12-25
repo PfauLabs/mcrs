@@ -1273,8 +1273,9 @@ fn a_crowd_table_cut_between_the_lanes_gives_the_bytes_and_the_counters_of_the_w
         }
         table.push(|bytes| bytes.extend_from_slice(row));
     }
-    let rows = table.rows().len();
-    assert!((1..LANES).all(|lane| (rows * lane / LANES).is_multiple_of(16)));
+    while !table.rows().len().is_multiple_of(16 * LANES) {
+        push_chat(&mut table);
+    }
 
     let of_each = dispatched_crowd(&ONE_VERSION, table.clone(), false);
     let degraded = of_each

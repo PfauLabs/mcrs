@@ -1,5 +1,4 @@
-use mcrs_engine_crowd::Band;
-use mcrs_engine_tile_delta::{CrowdTable, Part};
+use mcrs_engine_tile_delta::{CrowdTable, Part, is_update_due};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_replication::{Pose, wire_id};
 
@@ -9,20 +8,15 @@ use crate::move_choice::{Resync, SYNC_INTERVAL_TICKS};
 #[derive(Clone, Debug)]
 pub(crate) struct Motion {
     latest: Pose,
-    near: DeltaBase,
-    middle: DeltaBase,
-    far: DeltaBase,
+    base: DeltaBase,
     synced: u64,
 }
 
 impl Motion {
     pub(crate) fn new(pose: &Pose, tick: u64) -> Self {
-        let base = DeltaBase::new(pose);
         Self {
             latest: *pose,
-            near: base,
-            middle: base,
-            far: base,
+            base: DeltaBase::new(pose),
             synced: tick,
         }
     }
@@ -32,7 +26,7 @@ impl Motion {
     }
 
     pub(crate) fn spawn_base(&self) -> &DeltaBase {
-        &self.near
+        &self.base
     }
 
     pub(crate) fn record(&mut self, pose: &Pose) {
@@ -44,32 +38,26 @@ impl Motion {
     }
 
     pub(crate) fn is_settled(&self) -> bool {
-        let latest = DeltaBase::new(&self.latest);
-        [self.near, self.middle, self.far] == [latest; 3]
+        self.base == DeltaBase::new(&self.latest)
     }
 
     pub(crate) fn write_due(&mut self, subject: EntityId, tick: u64, table: &mut CrowdTable) {
-        if self.is_settled() {
+        if self.is_settled() || !is_update_due(subject, tick) {
             return;
         }
-        let is_sync_due = Band::Far.is_due(subject, tick)
-            && tick.wrapping_sub(self.synced) >= SYNC_INTERVAL_TICKS;
-        let resync = if is_sync_due {
+        let resync = if tick.wrapping_sub(self.synced) >= SYNC_INTERVAL_TICKS {
             self.synced = tick;
             Resync::Due
         } else {
             Resync::NotDue
         };
-        let bases = [&mut self.near, &mut self.middle, &mut self.far];
-        for (band, base) in Band::ALL.into_iter().zip(bases) {
-            if !band.is_due(subject, tick) {
-                continue;
+        table.write(subject, Part::Update, |bytes| {
+            if let Err(error) = self
+                .base
+                .advance(wire_id(subject), &self.latest, resync, bytes)
+            {
+                tracing::warn!("a move of a player did not encode: {error:#}");
             }
-            table.write(subject, Part::Update(band), |bytes| {
-                if let Err(error) = base.advance(wire_id(subject), &self.latest, resync, bytes) {
-                    tracing::warn!("a move of a player did not encode: {error:#}");
-                }
-            });
-        }
+        });
     }
 }

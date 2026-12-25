@@ -2,18 +2,19 @@ use std::mem;
 
 use bytes::{Bytes, BytesMut};
 use hashbrown::HashMap;
-use mcrs_engine_crowd::Band;
 use mcrs_minecraft_entity_key::{EntityId, mix};
 
 use crate::row_batch::{RowBatch, RowTable};
 
-const PARTS: usize = 7;
+const PARTS: usize = 5;
 
 const FILTER_WORDS: usize = 64;
 
+const UPDATE_INTERVAL: u64 = 2;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
-    Update(Band),
+    Update,
     Signals,
     State,
     LastSignals,
@@ -23,15 +24,20 @@ pub enum Part {
 impl Part {
     const fn index(self) -> usize {
         match self {
-            Self::Update(Band::Near) => 0,
-            Self::Update(Band::Middle) => 1,
-            Self::Update(Band::Far) => 2,
-            Self::Signals => 3,
-            Self::State => 4,
-            Self::LastSignals => 5,
-            Self::Removal => 6,
+            Self::Update => 0,
+            Self::Signals => 1,
+            Self::State => 2,
+            Self::LastSignals => 3,
+            Self::Removal => 4,
         }
     }
+}
+
+#[inline]
+#[must_use]
+pub fn is_update_due(subject: EntityId, tick: u64) -> bool {
+    tick.wrapping_add(mix(subject.0))
+        .is_multiple_of(UPDATE_INTERVAL)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

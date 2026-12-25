@@ -3,7 +3,6 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Query, ResMut, Resource};
 use bevy_ecs::world::{FromWorld, Mut, World};
 use bevy_tasks::block_on;
-use mcrs_engine_crowd::Limits;
 use mcrs_engine_link::{Link, Placement};
 use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -54,12 +53,11 @@ impl FromWorld for MuxerLink {
         let placement = world
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
-        let limits = world.get_resource::<Limits>().copied();
         let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
         Self {
             link: Link::new_with_wake(MuxerStage::default(), placement, wake),
             view_dims: FxHashMap::default(),
-            entities: EntityReplication::new(limits),
+            entities: EntityReplication::new(),
             lag_ticks: 0,
         }
     }

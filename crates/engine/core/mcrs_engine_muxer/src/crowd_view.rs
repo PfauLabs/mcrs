@@ -1,27 +1,22 @@
 use bytes::Bytes;
-use mcrs_engine_crowd::{Chooser, CrowdGrid, Limits, ShownSet, Viewpoint};
-use mcrs_engine_tile_delta::{Body, CrowdTable, Part, ViewerId};
+use mcrs_engine_tile_delta::{Body, CrowdTable, Part, ViewerId, is_update_due};
 use mcrs_minecraft_entity_key::{EntityId, mix};
+
+use crate::crowd_grid::CrowdGrid;
+use crate::shown_set::{ShownSet, Viewpoint};
 
 const SMALL_WORLD: usize = 128 * 128;
 
 const PLAN_INTERVAL: u64 = 10;
 
-const FILL_INTERVAL: u64 = 2;
+const CATCH_UP_INTERVAL: u64 = 2;
 
 const REPLAN_DISTANCE: f64 = 8.0;
-
-const FIRST_GAINS: usize = 64;
-
-const FILL_GAINS: usize = 8;
-
-const STEADY_GAINS: usize = 2;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Crowd<'a> {
     pub(crate) grid: &'a CrowdGrid,
     pub(crate) table: &'a CrowdTable,
-    pub(crate) limits: Option<Limits>,
     pub(crate) viewers: usize,
     pub(crate) revision: u64,
     pub(crate) tick: u64,
@@ -46,14 +41,7 @@ struct Plan {
     tick: u64,
     revision: u64,
     viewpoint: Viewpoint,
-    rest: Rest,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Rest {
-    Nobody,
-    Some,
-    Many,
+    pace: Pace,
 }
 
 impl Plan {
@@ -66,8 +54,8 @@ impl Plan {
 
 impl CrowdView {
     #[cfg(test)]
-    pub(crate) fn shown(&self) -> &ShownSet {
-        &self.shown
+    pub(crate) fn shown(&self) -> &[EntityId] {
+        self.shown.as_slice()
     }
 
     pub(crate) fn dropped(&self) -> &[EntityId] {
@@ -96,7 +84,7 @@ impl CrowdView {
             for &subject in changed {
                 match table.body(subject) {
                     Body::Gone if shown.remove(subject) => dropped.push(subject),
-                    Body::Renewed if shown.restart(subject) => gained.push(subject),
+                    Body::Renewed if shown.contains(subject) => gained.push(subject),
                     Body::Same | Body::Gone | Body::Renewed => {}
                 }
             }
@@ -117,9 +105,6 @@ impl CrowdView {
                     }
                 }
             });
-            for &subject in gained.iter() {
-                shown.restart(subject);
-            }
         }
         dropped.extend_from_slice(gained);
     }
@@ -130,72 +115,33 @@ impl CrowdView {
         crowd: Crowd<'_>,
         viewpoint: Viewpoint,
         pace: Pace,
-        chooser: &mut Chooser,
     ) {
         if !self.is_due(viewer, crowd, viewpoint, pace) {
             return;
         }
-        let rest = match crowd.limits {
-            Some(limits) => self.show_nearest(crowd, limits, viewpoint, pace, chooser),
-            None => self.show_all(crowd, viewpoint, pace, chooser),
-        };
-        for &subject in chooser.dropped() {
-            match self.gained.iter().position(|&gained| gained == subject) {
+        let Self {
+            shown,
+            dropped,
+            gained,
+            ..
+        } = self;
+        shown.drop_out_of_reach(crowd.grid, viewpoint, |subject| {
+            match gained.iter().position(|&renewed| renewed == subject) {
                 Some(renewed) => {
-                    self.gained.swap_remove(renewed);
+                    gained.swap_remove(renewed);
                 }
-                None => self.dropped.push(subject),
+                None => dropped.push(subject),
             }
+        });
+        if pace == Pace::Normal {
+            shown.gain_in_reach(crowd.grid, viewpoint, gained);
         }
-        self.gained
-            .extend(chooser.gained().iter().map(|shown| shown.subject));
         self.last = Some(Plan {
             tick: crowd.tick,
             revision: crowd.revision,
             viewpoint,
-            rest,
+            pace,
         });
-    }
-
-    fn show_nearest(
-        &mut self,
-        crowd: Crowd<'_>,
-        limits: Limits,
-        viewpoint: Viewpoint,
-        pace: Pace,
-        chooser: &mut Chooser,
-    ) -> Rest {
-        let max_gains = match pace {
-            Pace::Behind => 0,
-            Pace::Normal => self.max_gains(crowd.tick, viewpoint),
-        };
-        chooser.choose(crowd.grid, viewpoint, limits, max_gains, &mut self.shown);
-        if chooser.gained().len() < max_gains {
-            Rest::Nobody
-        } else if self.is_filling(viewpoint) {
-            Rest::Many
-        } else {
-            Rest::Some
-        }
-    }
-
-    fn show_all(
-        &mut self,
-        crowd: Crowd<'_>,
-        viewpoint: Viewpoint,
-        pace: Pace,
-        chooser: &mut Chooser,
-    ) -> Rest {
-        match pace {
-            Pace::Behind => {
-                chooser.keep_all(crowd.grid, viewpoint, &mut self.shown);
-                Rest::Many
-            }
-            Pace::Normal => {
-                chooser.choose_all(crowd.grid, viewpoint, &mut self.shown);
-                Rest::Nobody
-            }
-        }
     }
 
     fn is_due(&self, viewer: ViewerId, crowd: Crowd<'_>, viewpoint: Viewpoint, pace: Pace) -> bool {
@@ -210,36 +156,18 @@ impl CrowdView {
         if last.is_elsewhere(viewpoint) || is_respawned() {
             return true;
         }
-        if last.rest == Rest::Many
+        if last.pace == Pace::Behind
             && pace == Pace::Normal
-            && crowd.tick.wrapping_sub(last.tick) >= FILL_INTERVAL
+            && crowd.tick.wrapping_sub(last.tick) >= CATCH_UP_INTERVAL
         {
             return true;
         }
-        let is_stale = last.rest != Rest::Nobody
+        let is_stale = last.pace == Pace::Behind
             || crowd.revision != last.revision
             || viewpoint != last.viewpoint;
         let is_small = crowd.viewers.saturating_mul(crowd.grid.len()) <= SMALL_WORLD;
         let turn = crowd.tick.wrapping_add(mix(viewer.0));
         is_stale && (is_small || turn.is_multiple_of(PLAN_INTERVAL))
-    }
-
-    fn max_gains(&self, tick: u64, viewpoint: Viewpoint) -> usize {
-        let Some(last) = self.last else {
-            return FIRST_GAINS;
-        };
-        let each_tick = if self.is_filling(viewpoint) {
-            FILL_GAINS
-        } else {
-            STEADY_GAINS
-        };
-        let ticks = tick.wrapping_sub(last.tick).clamp(1, PLAN_INTERVAL);
-        each_tick.saturating_mul(ticks as usize)
-    }
-
-    fn is_filling(&self, viewpoint: Viewpoint) -> bool {
-        self.last
-            .is_none_or(|last| last.rest == Rest::Many || last.is_elsewhere(viewpoint))
     }
 
     pub(crate) fn append_news(&mut self, table: &CrowdTable, tick: u64, picks: &mut Vec<u32>) {
@@ -252,26 +180,26 @@ impl CrowdView {
         }
         self.gained.sort_unstable();
         let mut gained = self.gained.iter().peekable();
-        self.shown.advance(tick, |subject, band| {
+        for &subject in self.shown.as_slice() {
             if gained.next_if_eq(&&subject).is_some() {
-                return;
+                continue;
             }
-            let is_due = band.is_due(subject, tick);
+            let is_due = is_update_due(subject, tick);
             let is_told = table.may_have_news(subject);
             if !is_due && !is_told {
-                return;
+                continue;
             }
             let Some(row) = table.row(subject) else {
-                return;
+                continue;
             };
             if is_due {
-                picks.extend(row.part(Part::Update(band)));
+                picks.extend(row.part(Part::Update));
             }
             if is_told {
                 picks.extend(row.part(Part::Signals));
                 picks.extend(row.part(Part::State));
             }
-        });
+        }
     }
 
     pub(crate) fn append_removals(&self, table: &CrowdTable, picks: &mut Vec<u32>) {

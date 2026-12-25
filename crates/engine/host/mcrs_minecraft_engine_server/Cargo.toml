@@ -16,7 +16,6 @@ mcrs_minecraft_region_file.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_profile_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_session.workspace = true
-mcrs_engine_crowd.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_minecraft_save.workspace = true
 rand.workspace = true

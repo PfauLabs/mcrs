@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use glam::DVec3;
-use mcrs_engine_crowd::{Band, Limits};
 use mcrs_engine_tile_delta::{
     EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, ViewerPart, WorldOutput,
+    is_update_due,
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TILE_WIDTH, TileKey};
@@ -19,19 +19,17 @@ use mcrs_minecraft_replication::{
     PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients, ReplicationData, wire_id,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
+use mcrs_test_alloc::{CountingAllocator, allocations};
 use uuid::Uuid;
 
+use crate::crowd_grid::CrowdGrid;
 use crate::muxer::Muxer;
+use crate::shown_set::{ShownSet, Viewpoint};
 use crate::view::{TileRadius, View};
-
-const LIMITS: Limits = Limits {
-    shown: 40,
-    full_rate: 12,
-};
 
 const RADIUS: TileRadius = TileRadius::new(2, 0, 2);
 
-const SLOWEST_INTERVAL: u64 = 8;
+const UPDATE_INTERVAL: u64 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -172,7 +170,6 @@ struct Player {
 }
 
 struct World {
-    limits: Option<Limits>,
     muxer: Muxer<EntityCodec>,
     players: BTreeMap<EntityId, Player>,
     clients: BTreeMap<EntityId, Client>,
@@ -184,10 +181,9 @@ struct World {
 }
 
 impl World {
-    fn new(limits: Option<Limits>, tick: u64) -> Self {
+    fn new(tick: u64) -> Self {
         Self {
-            limits,
-            muxer: Muxer::new(EntityCodec::default(), TILE_WIDTH, limits),
+            muxer: Muxer::new(EntityCodec::default(), TILE_WIDTH),
             players: BTreeMap::new(),
             clients: BTreeMap::new(),
             tiles: BTreeMap::new(),
@@ -386,31 +382,27 @@ impl World {
 
     fn assert_clients(&self, tick: u64, is_quiet: bool) {
         for (viewer, client) in &self.clients {
-            let shown = self.muxer.shown(ViewerId(viewer.0)).as_slice();
-            match self.limits {
-                Some(limits) => assert!(shown.len() <= limits.shown),
-                None => assert!(shown.iter().all(|shown| shown.sent == Band::Near)),
-            }
-            let held: BTreeSet<i32> = shown.iter().map(|shown| wire_id(shown.subject).0).collect();
+            let shown = self.muxer.shown(ViewerId(viewer.0));
+            let held: BTreeSet<i32> = shown.iter().map(|&subject| wire_id(subject).0).collect();
             let known: BTreeSet<i32> = client.entities.keys().copied().collect();
             assert_eq!(known, held, "tick {tick}: the entities of {viewer:?}");
-            for shown in shown {
-                let entity = &client.entities[&wire_id(shown.subject).0];
-                let player = &self.players[&shown.subject];
+            for &subject in shown {
+                let entity = &client.entities[&wire_id(subject).0];
+                let player = &self.players[&subject];
                 assert_eq!(entity.shared_flags, player.shared_flags, "tick {tick}");
                 if !entity.is_new {
-                    assert_eq!(entity.swung, player.swung, "tick {tick}: {shown:?}");
+                    assert_eq!(entity.swung, player.swung, "tick {tick}: {subject:?}");
                 }
             }
             let settled = shown
                 .iter()
-                .filter(|shown| is_quiet || shown.sent.is_due(shown.subject, tick));
-            for shown in settled {
-                let entity = &client.entities[&wire_id(shown.subject).0];
+                .filter(|&&subject| is_quiet || is_update_due(subject, tick));
+            for &subject in settled {
+                let entity = &client.entities[&wire_id(subject).0];
                 assert_eq!(
                     Seen::new(entity.position, entity.yaw, entity.pitch),
-                    Seen::of(&self.players[&shown.subject].pose),
-                    "tick {tick}: {viewer:?} sees {shown:?}"
+                    Seen::of(&self.players[&subject].pose),
+                    "tick {tick}: {viewer:?} sees {subject:?}"
                 );
             }
         }
@@ -419,19 +411,18 @@ impl World {
 
 #[test]
 fn each_client_of_a_wild_crowd_shows_the_players_that_the_muxer_chose_where_they_stand() {
-    run_a_wild_crowd(None, 240..480, 1);
-    run_a_wild_crowd(Some(LIMITS), 0..480, 1);
+    run_a_wild_crowd(240..480, 1);
 }
 
 #[test]
 fn each_client_shows_the_newest_state_when_each_output_merges_ticks() {
     for merged in 2..=4 {
-        run_a_wild_crowd(Some(LIMITS), 240..480, merged);
+        run_a_wild_crowd(240..480, merged);
     }
 }
 
-fn run_a_wild_crowd(limits: Option<Limits>, outputs: Range<u64>, merged: u64) {
-    let mut world = World::new(limits, outputs.start);
+fn run_a_wild_crowd(outputs: Range<u64>, merged: u64) {
+    let mut world = World::new(outputs.start);
     let mut next = 1;
     for output in outputs {
         let is_quiet = output % 120 >= 100;
@@ -450,6 +441,123 @@ fn run_a_wild_crowd(limits: Option<Limits>, outputs: Range<u64>, merged: u64) {
             world.step(merged);
         }
         world.deliver();
-        world.assert_clients(output, output % 120 >= 100 + SLOWEST_INTERVAL);
+        world.assert_clients(output, output % 120 >= 100 + UPDATE_INTERVAL);
     }
+}
+
+#[global_allocator]
+static GLOBAL: CountingAllocator = CountingAllocator;
+
+struct Scatter {
+    random: LegacyRandom,
+    players: BTreeMap<EntityId, [f64; 3]>,
+    grid: CrowdGrid,
+    shown: ShownSet,
+    viewpoint: Viewpoint,
+}
+
+impl Scatter {
+    fn put(&mut self, subject: EntityId, [x, y, z]: [f64; 3], spread: f64) {
+        let mut axis = |value: f64| value + (self.random.next_f64() * 2.0 - 1.0) * spread;
+        let position = [axis(x), y, axis(z)];
+        self.players.insert(subject, position);
+        self.grid.place(subject, position);
+    }
+
+    fn check(&mut self) {
+        let mut gained = Vec::new();
+        self.shown
+            .drop_out_of_reach(&self.grid, self.viewpoint, |_| {});
+        self.shown
+            .gain_in_reach(&self.grid, self.viewpoint, &mut gained);
+        let [from_x, _, from_z] = self.viewpoint.position;
+        let reach = f64::from(self.viewpoint.reach);
+        for (&subject, &[x, _, z]) in &self.players {
+            let distance = (x - from_x).hypot(z - from_z);
+            let is_shown = self.shown.contains(subject);
+            if Some(subject) == self.viewpoint.own || distance > reach + 8.0 {
+                assert!(!is_shown, "{subject:?} at {distance}");
+            } else if distance <= reach {
+                assert!(is_shown, "{subject:?} at {distance}");
+            }
+        }
+        let shown = self.shown.as_slice();
+        assert!(
+            shown
+                .iter()
+                .all(|subject| self.players.contains_key(subject))
+        );
+    }
+}
+
+#[test]
+fn each_step_of_a_scattered_crowd_shows_what_a_full_filter_shows() {
+    let spawn = [-3.0, 70.0, 5.0];
+    for (players, spread, reach) in [(1500, 30.0, 24), (200, 300.0, 16), (40, 4.0, 128)] {
+        let mut scatter = Scatter {
+            random: LegacyRandom::new(1),
+            players: BTreeMap::new(),
+            grid: CrowdGrid::default(),
+            shown: ShownSet::default(),
+            viewpoint: Viewpoint {
+                position: spawn,
+                own: Some(EntityId(0)),
+                reach,
+            },
+        };
+        (0..players).for_each(|id| scatter.put(EntityId(id), spawn, spread));
+        for step in 0..30 {
+            for (subject, position) in scatter.players.clone() {
+                scatter.put(subject, position, 3.0);
+            }
+            scatter.viewpoint.position = if step % 10 == 9 {
+                [5000.0, 70.0, -5000.0]
+            } else {
+                spawn
+            };
+            scatter.check();
+        }
+        for id in (0..players).step_by(3).map(EntityId) {
+            scatter.players.remove(&id);
+            assert!(scatter.grid.remove(id));
+            scatter.shown.remove(id);
+        }
+        scatter.check();
+    }
+}
+
+#[test]
+fn a_warm_move_of_the_crowd_and_of_the_viewer_allocates_nothing() {
+    let mut grid = CrowdGrid::default();
+    let mut shown = ShownSet::default();
+    let mut gained = Vec::with_capacity(5000);
+    for id in 0..2500 {
+        let (x, z) = (id % 50, id / 50);
+        grid.place(EntityId(id), [x as f64, 64.0, z as f64]);
+    }
+    let mut round = || {
+        let mut turnover = 0;
+        for x in [10.0, 40.0] {
+            grid.place(EntityId(0), [x, 64.0, 25.0]);
+            let viewpoint = Viewpoint {
+                position: [x, 64.0, 25.0],
+                own: Some(EntityId(0)),
+                reach: 24,
+            };
+            gained.clear();
+            shown.drop_out_of_reach(&grid, viewpoint, |_| turnover += 1);
+            shown.gain_in_reach(&grid, viewpoint, &mut gained);
+            turnover += gained.len();
+        }
+        turnover
+    };
+    round();
+    round();
+
+    let before = allocations();
+    let turnover = round();
+    let spent = allocations() - before;
+
+    assert!(turnover > 0, "the warm round must gain and drop subjects");
+    assert_eq!(spent, 0);
 }

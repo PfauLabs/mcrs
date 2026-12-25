@@ -20,7 +20,7 @@ architecture can make. It does not prescribe the code.
 - **Tick**, **entity**, **living entity**, **position**, **velocity**, **box**, **dimensions**,
   **on-ground flag**, **server-simulated entity**: as `entity-physics.md`, section 0.1, defines
   them.
-- **Viewer**, **subject**, **tile**, **band**, **delta base**, **spawn bundle**: as `replication.md`,
+- **Viewer**, **subject**, **tile**, **delta base**, **spawn bundle**: as `replication.md`,
   section 1, defines them.
 - **Mob**: a server-simulated living entity that is not a player and not an armor stand, for
   example a zombified piglin.
@@ -459,8 +459,7 @@ when a player moves to another section or joins. A server can check the conditio
 time. These are valid choices:
 
 - The server pairs at the granularity of tiles (REPL §7.2). A subject whose tile has a nearest
-  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`,
-  except when the optional limit of shown players of REPL §7.4 stops it.
+  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`.
 - The server must end a pairing at the granularity of tiles when the nearest point of the tile of
   the subject is more than `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL
   §7.4.
@@ -769,8 +768,8 @@ packet equals the current packed head yaw. A subject that is not living has the 
 
 **TRK-UPD-009** (`source_suggested`, semantic, confidence: medium). A living subject that is not a
 player has one tracker, which all viewers share. The updates of section 7 go to each
-viewer that holds the subject, in the tick of the update. The bands of `replication.md` §7.4 do
-not apply to such a subject. Section 7.1 states the subjects that the client
+viewer that holds the subject, in the tick of the update. The update interval of a player in
+`replication.md` §7.3 does not apply to such a subject. Section 7.1 states the subjects that the client
 simulates, with the deviation TRK-DEV-006. The reason is TRK-CLI-001: the
 client plays all steps of a path in the update interval, so a slower rate makes the mob move in
 jumps.
@@ -1023,26 +1022,22 @@ an entity that its own player controls.
 - **Visible to the client:** yes, only in the difficulty `peaceful`. The server has no difficulty
   state, so `summon` of a zombified piglin always makes it. The step comes back with the difficulty.
 
-### TRK-DEV-004: Pairing by distance, with an optional limit of shown players
+### TRK-DEV-004: Pairing by distance
 
 - **Rule:** TRK-RNG-002 to TRK-RNG-004.
-- **Provenance:** `design`, an owner decision of 2026-12-25 for the limit and the bands.
+- **Provenance:** `design`, an owner decision of 2026-12-25.
 - **Reference:** a viewer sees a subject at a horizontal distance of `R` or less, with `R` of
   TRK-RNG-001, and only after its client has the column of the subject.
 - **G1, players:** a viewer sees a player at a horizontal distance of 128 blocks or less, and keeps
-  it up to 136 blocks. Each player has the update interval of 2 ticks. By default, the server has no
-  limit of shown players.
-- **G1, players, with the limits that an operator can turn on:** at the recommended values, a viewer
-  shows at most 300 players, the nearest ones. When more than 128 players are in reach, the rank of a
-  player gives its update interval: 2, 4 or 8 ticks (REPL §7.4).
+  it up to 136 blocks. Each player has the update interval of 2 ticks. The server has no limit of shown
+  players.
 - **G1, other subjects:** a viewer holds a subject inside the range of its type (REPL §7.4,
   "Subjects with a tracking range").
 - **G1, all subjects:** the server does not use the view distance of the viewer or the column of the
   subject.
 - **Visible to the client:** yes. When the product of the viewers and the players that are not hidden
-  is more than 128 × 128, a new player can appear up to 10 ticks late. With limits, a viewer in a crowd does not see the far players, and a far player moves
-  in larger steps. A client with a view distance of less than 8 sees subjects in columns that it
-  does not have (U2).
+  is more than 128 × 128, a new player can appear up to 10 ticks late. A client with a view distance
+  of less than 8 sees subjects in columns that it does not have (U2).
 
 ### TRK-DEV-005: Only the types of the type table
 
@@ -1077,10 +1072,9 @@ an entity that its own player controls.
 - **Reference:** each update sends `update_attributes` before `rotate_head`, as TRK-UPD-002 orders.
 - **This server:** for a player subject, `update_attributes` comes after the `rotate_head` of the
   same tick. A mob subject follows TRK-UPD-002 as written.
-- **Reason:** the move and the head turn of a player subject go out together in the update of its
-  band. That update does not occur in each tick. A change of an attribute instance goes
-  to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
-  to the next update of the band.
+- **Reason:** the move and the head turn of a player subject go out together in its update.
+  That update does not occur in each tick. A change of an attribute instance goes to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
+  to the next update of the player.
 - **Visible to the client:** no. The two packets change independent state of the client, so the
   result on the client is the same.
 

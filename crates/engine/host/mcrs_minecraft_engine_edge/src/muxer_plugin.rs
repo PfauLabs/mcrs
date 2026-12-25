@@ -1,6 +1,5 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use mcrs_engine_crowd::Limits;
 use mcrs_minecraft_engine_bridge::{BridgePlugin, OutboundFlush, dispatch_encode};
 use mcrs_minecraft_engine_packet_events::Triggers;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, PlayTable};
@@ -17,16 +16,11 @@ pub const GAME_SERVERBOUND: PlayTable = PlayTable::new(
 );
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct MuxerPlugin {
-    pub limits: Option<Limits>,
-}
+pub struct MuxerPlugin;
 
 impl Plugin for MuxerPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(BridgePlugin);
-        if let Some(limits) = self.limits {
-            app.insert_resource(limits);
-        }
         app.init_resource::<PlayerSessionCounter>();
         app.init_resource::<SessionAnchors>();
         app.add_plugins(TabListPlugin);

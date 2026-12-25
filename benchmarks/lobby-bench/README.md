@@ -92,7 +92,6 @@ apply in the order that you give them.
 | --- | --- | --- |
 | `--visible <n>` | all | The number of players that are shown. See "Visibility". |
 | `--visible-turn <seconds>` | never | How often the shown players change. |
-| `--shown-limit <n>` | no limits | The most players that one viewer sees, the nearest first. It turns on `DimensionWorldsPlugin::crowd_limits` with this `shown` and the default `full_rate`. Then far players also update less often. The report has it as `server.shown_limit`, only when you give the option. |
 | `--listed <n>` | all | The number of players in the tab list. |
 | `--full-views <per second>` | off | The rate of the queue of full views. See below. |
 | `--compression <bytes>` | 256 | The compression threshold. |
@@ -363,5 +362,4 @@ player that leaves makes room for another. `--visible-turn` changes the whole se
 interval. The set is the same for every viewer. It is not the K players nearest to each viewer.
 The other players are hidden bodies. They still cost the server their own join and movement.
 
-By default, the engine gives each viewer all players in its tracking range. `--shown-limit` limits a
-viewer to its nearest players. It applies to the players that `--visible` leaves in view.
+The engine gives each viewer all players in its tracking range.

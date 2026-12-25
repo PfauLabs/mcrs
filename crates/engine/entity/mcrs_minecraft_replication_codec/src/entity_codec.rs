@@ -599,7 +599,7 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> ClientboundAddEntity 
 
 #[cfg(test)]
 mod tests {
-    use mcrs_engine_crowd::Band;
+    use mcrs_engine_tile_delta::is_update_due;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
@@ -1071,10 +1071,8 @@ mod tests {
             table
         };
         let updates = |table: &CrowdTable| {
-            Band::ALL
-                .map(Part::Update)
+            [Part::Update, Part::Signals, Part::State]
                 .into_iter()
-                .chain([Part::Signals, Part::State])
                 .filter(|&part| table.pick(PLAYER, part).is_some())
                 .count()
         };
@@ -1091,10 +1089,8 @@ mod tests {
         let back = vec![step(200.0), EntityEvent::Show];
         assert_eq!(updates(&news(200, back, Body::Renewed)), 0);
 
-        let far_due = (201..)
-            .find(|&tick| Band::Far.is_due(PLAYER, tick))
-            .unwrap();
-        let shown = news(far_due, vec![step(200.5), entries(0)], Body::Same);
+        let due = (201..).find(|&tick| is_update_due(PLAYER, tick)).unwrap();
+        let shown = news(due, vec![step(200.5), entries(0)], Body::Same);
         let id = wire_id(PLAYER);
         let moved = record(&ClientboundMoveEntityPos {
             entity_id: id,
@@ -1102,9 +1098,7 @@ mod tests {
             on_ground: true,
         })
         .unwrap();
-        for band in Band::ALL {
-            assert_eq!(shown.part(PLAYER, Part::Update(band)), &moved[..]);
-        }
+        assert_eq!(shown.part(PLAYER, Part::Update), &moved[..]);
         let mut stands = BytesMut::new();
         let sneaked = PlayerEntries {
             shared_flags: 2,

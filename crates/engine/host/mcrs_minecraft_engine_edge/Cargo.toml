@@ -19,7 +19,6 @@ mcrs_minecraft_text.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_voxel.workspace = true
 bevy_tasks.workspace = true
-mcrs_engine_crowd = { workspace = true, features = ["bevy"] }
 mcrs_engine_link.workspace = true
 mcrs_engine_muxer.workspace = true
 mcrs_engine_tile_delta.workspace = true

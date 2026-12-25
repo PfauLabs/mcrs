@@ -145,9 +145,7 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 
 The game keeps one last-sent state for each subject, not one for each pair. A new viewer gets
 the spawn bundle from the position base, and the update of the same tick moves it from there, as
-TRK-SPN-002 states. A player is the exception: it has one base for each band (section "A limit
-and bands for players"). The bases of two bands are equal in each tick in which both are due, so a
-viewer changes its band without an absolute position.
+TRK-SPN-002 states.
 
 The entity data entries are the extension point for types. The engine has no vanilla behaviour,
 so it cannot know an item stack or a block state. A vanilla crate writes the entries of its type
@@ -156,8 +154,7 @@ into the component. The encode system reads only the component.
 ### One pairing system
 
 The pairing system applies TRK-RNG-001 and TRK-RNG-002 to every subject. Players, mobs and items
-use one rule for the range. The section "A limit and bands for players" adds an optional
-limit for players. The range comes from the type table of the specification. The system clamps the
+use one rule for the range. The range comes from the type table of the specification. The system clamps the
 view distance when it reads it, because `PlayerViewDistance` keeps the request. The percentage
 is a field of the replication plugin, 100 by default, and the server settings fill it
 (determination 12).
@@ -206,55 +203,23 @@ pairing needs columns and changes only.
   distance in the same tick is not missed: its own re-check drops each viewer entity that no
   longer exists.
 
-### A limit and bands for players
+### A limit and bands for players (superseded)
 
-By default, a viewer shows each player in its tracking range at the full rate, as in the game. The
-limit and the bands are an opt-in of the operator. The maintainer chose this on 2026-12-25
-(determination 4). The reason is that the default follows the game, and a server does not hide a
-player unless its operator asks for that.
+A viewer shows each player in its tracking range at the full rate, as in the game. An operator could
+turn on a limit of shown players and three slower update rates for far players. That was an
+experiment, and the maintainer removed it. The reason is its cost: an extra crate and three update
+rates for an option that was off by default.
 
-The reason for the option is a measurement of a crowd lobby. With 192 shown players at 2,500
-players, the server sent 382 Mbit/s. At 5,000 players in one place, the host `Muxer` of that time
+The measurement that started the experiment stays true. With 192 shown players at 2,500 players in a
+crowd lobby, the server sent 382 Mbit/s. At 5,000 players in one place, the host `Muxer` of that time
 needed 59 to 95 ms for one tick and fell behind without a bound.
 
-The traffic grows with the square of the players in view. The recommendation is thus to
-turn the limits on for a hub with hundreds of players in view. With the recommended values
-of `Limits::default()`, these rules apply:
+The host `Muxer` chooses the players today (`docs/replication.md`, sections 7.3 and 7.4). These parts
+stay valid when replication moves into the dimension world:
 
-- **Limit.** A viewer shows at most 300 players. The nearest 40% of the limit are always among them,
-  up to the bound on the gains of one plan.
-- **A stable set.** A shown player stays until it leaves the reach, until it goes, or until the set
-  is full and a player of the nearest 40% needs its place. Then the farthest shown player goes.
-- **Bands.** When more than 128 players are in reach, the rank of a player by distance gives its
-  update interval: 2 ticks for the first 32 ranks, 4 ticks for the next 64, 8 ticks for the rest.
-- **Small counts keep the full rate.** With at most 128 players in reach, each player is shown at
-  the interval of 2 ticks.
-- **Settings.** `Limits` holds both numbers. The plugin field `crowd_limits` is an `Option<Limits>`
-  with the default `None`. The operator sets it in code. No environment variable sets it.
-- **Scope.** The limit and the bands apply only to players. A mob, an item and a falling block
-  follow TRK-RNG-001 and TRK-RNG-002 without a limit.
-
-An older rule admitted a player at a rank below 80% of the limit and dropped it at the limit. A
-measurement of 5,000 walking players with the limit 200 showed the defect. The band between the two
-ranks was narrower than the way that a player walks between two plans. Each viewer gained and lost
-5.4 players in each tick, and a player stayed shown for 26 ticks. The spawns and the removals were
-63% of the traffic. The mean set had 142 players, so each viewer tried to fill its set and got five
-times the normal count of plans.
-
-A model of 5,000 players that walk at 4.3 blocks per second gives the share of 40%. In a disc with a
-radius of 60 blocks, a viewer with the limit 200 gains 1.0 to 1.3 players in each tick at 40%, 1.1 to
-1.5 at 50%, and 1.5 to 1.8 at 70%. The lower value is for walkers that turn each second, the higher
-value for walkers that turn each 3 seconds. In a disc of 20 blocks, the model gives the measured 5.3
-gains for the older rule. There, the new rule reaches its bound of 2 gains in each tick.
-
-The host `Muxer` does this today (`docs/replication.md`, sections 7.3 and 7.4). These parts stay
-valid when replication moves into the dimension world:
-
-- the grid of the positions and the choice of the nearest players, in the crate
-  `mcrs_engine_crowd`, which has no Bevy and no host type;
-- the bands, their nested intervals and the phase of each player;
-- the record table of a tick, with one record for each player and due band;
-- the rule that the bases of all bands advance also when no viewer uses the band.
+- the grid of the positions and the choice of the players in reach;
+- the phase of each player and its update interval of 2 ticks;
+- the record table of a tick, with one update record for each player that is due.
 
 The shown set of a viewer then becomes a component of the viewer. For players, it replaces
 `Viewers` of the subject: the encode system copies the records of the shown set for each viewer.
@@ -272,7 +237,7 @@ last-sent state. The functions take `&` data and a caller's buffer. They hold no
 data.
 
 - **Encode once.** The update of a subject is encoded once and goes to all its viewers. The
-  update of a player is encoded once for each due band. The
+  update of a player is encoded once in a tick in which it is due. The
   spawn bundle of a subject is encoded once in a tick, from the position base, and goes to all
   its new viewers. The bundle of an unlisted player starts with its profile-only entry
   (PLIST-UNL-003).
@@ -550,8 +515,8 @@ goes:
 
 - the terms viewer, subject, tile, tier, delta base and spawn bundle get their own definitions;
 - the even ids of the section on ids follow the allocation of this RFD;
-- TRK-RNG-003 loses the choice of pairing by tiles and keeps the optional limit of shown players;
-- the update of a player subject keeps the bands, with their own definition;
+- TRK-RNG-003 loses the choice of pairing by tiles and keeps no limit of shown players;
+- the update of a player subject keeps its update interval of 2 ticks;
 - the row on the ground flag of a player subject names the codec of this RFD;
 - TRK-DEV-006 goes (section "A subject at rest").
 
@@ -602,7 +567,7 @@ records each difference from the list in the pull request.
    - in `mcrs_minecraft_replication`: `ReplicationData`, `PlayerData` and `MobReport`;
    - in `mcrs_minecraft_replication_codec`: `EntityCodec`, `HoldSet`, `Delivery`,
      `MobTrackers` with its throttle state, `PlayerInput` and `Backlog`; the tracker step stays as a
-     function over the last-sent component, and the bases of the bands move into that component;
+     function over the last-sent component, and the delta base of a player moves into that component;
    - in the host: `EntityReplication`, the Muxer plugin, the backlog, `TileDeltaLog`, the entity
      part of `MuxerStage` and `MuxerLink`, `ClientOutput.tiles`, the stamp of `DimOutput` packets,
      `PacketPayload::Replication`, `QueuedPacket::Records` and `append_deferred`;
@@ -612,8 +577,7 @@ records each difference from the list in the pull request.
 
    After this step, no entity uses the first model. The pull request carries the bench with many
    moving players in one dimension, before and after, and the counting-allocator test of the
-   batch. Behaviour: the range is capped by the view distance; the nearest players in range up to
-   the limit, each at the rate of its band; a slow client no longer loses moves; a subject at rest refreshes as the game does;
+   batch. Behaviour: the range is capped by the view distance; each player in range, at the full rate; a slow client no longer loses moves; a subject at rest refreshes as the game does;
    hidden and respawned players by PLD-DTH-002 and PLD-NET-005. Rules: TRK-RNG-001, TRK-RNG-002
    without the column condition, TRK-SPN-001, TRK-SPN-002, TRK-UPD-001 to TRK-UPD-017,
    IEN-NET-004, PLD-DTH-002, PLD-NET-005, DMG-NET-003, DMG-NET-004, and a new rule for the update
@@ -635,14 +599,13 @@ needs step 4 and the column pipeline.
 
 ## What is dropped
 
-The maintainer dropped these behaviours from the default. The limit of shown players and the bands
-stay as an option (determination 4). Each dropped behaviour can come back later as an
+The maintainer dropped these behaviours. Each dropped behaviour can come back later as an
 optional plugin, after a measurement shows the need and the maintainer chooses it by the
 procedure of RFD 2. Below the limit of such a plugin, the result must equal the game.
 
-- Distance tiers of tiles, their keyframes and their stepped paths. The bands by rank replace them.
-- The layers by rank inside a tile. The rank of each viewer replaces them, and the limit of shown
-  players replaces the cap.
+- Distance tiers of tiles, their keyframes and their stepped paths.
+- The layers by rank inside a tile, and their cap.
+- The limit of shown players and the slower update rates by rank.
 - The byte budget per viewer and its accumulator.
 - The pairing of players by a square of tiles.
 - The throttle of a slow connection that drops mob moves and resends state later.
@@ -661,9 +624,8 @@ by distance, density control, edges as processes, a parallel Muxer.
 - **#155 closes.** Its premise of a subscription by chunk in the edge core is superseded. Its
   goal remains: a broadcast is encoded once and framed once. The encode system and
   `SharedFrames` meet it. The pull request of step 3 shows the counter test.
-- **#156 is reframed.** The measurement that its issue asks for exists for a crowd lobby. The answer
-  is the opt-in limit of shown players and the opt-in bands. A budget by bytes stays a possible
-  plugin.
+- **#156 is reframed.** The measurement that its issue asks for exists for a crowd lobby. A limit
+  of shown players or a budget by bytes stays a possible plugin.
 - **Affected:** #784 (the tracker without the engine: the packet functions are that API), #157
   (the measurement of player info), #163 (the edge as a process: the host keeps framing and
   encryption), #787 (the order of block packets with entity packets: both now come from the
@@ -694,10 +656,8 @@ by distance, density control, edges as processes, a parallel Muxer.
 - **Tick cost.** Pairing and encoding now run inside the tick of a dimension. The work follows
   change and due refreshes, but a crowd that moves at once costs time in that tick. The bench of
   step 3 measures it.
-- **Bandwidth in a crowd.** When the operator turns them on, the limit and the bands bound the moves
-  of players for each viewer. Without them, the moves grow with the square of the players in view.
-  They do not bound the bytes of mobs or of signals. No byte budget answers a connection that is
-  slower than that bound.
+- **Bandwidth in a crowd.** The moves of players grow with the square of the players in view. No
+  byte budget answers a connection that is slower than that traffic.
 - **No backpressure.** Today the deferred lane drains only when the socket has room, and the
   throttle sheds mob moves. After step 3, the queue of a slow client grows. The writer task
   ends it when the socket does not take one batch in 30 s. The bridge ends it when the unsent
@@ -721,10 +681,8 @@ The maintainer accepted these points on 2026-12-16.
    and the off-tick stage go.
 4. The defaults are those of the game: the tracking range of TRK-RNG-001, which is the range of
    the type within the view distance. No budget, square of 4 tiles, throttle, list of the 80
-   nearest or latency of 60 seconds. On 2026-12-25 the maintainer added an option for players: an
-   operator can limit the shown players and slow the updates of the far ones. The option is off by
-   default, because the default follows the game. The section "A limit and bands for players" gives
-   the numbers and the measurement that is the reason for the option.
+   nearest or latency of 60 seconds. The option to limit the shown players is removed (section "A
+   limit and bands for players").
 5. The host owns the connections, the sessions, the latency and the tab list. `DimOutput`
    feeds it.
 6. The held columns of a client are a player component in its dimension world.
@@ -771,7 +729,7 @@ The maintainer accepted these points of the review on 2026-12-16.
 
 - A bench of step 3 where pairing and encoding of a crowd in one dimension exceed the tick
   budget of that dimension.
-- A measurement where the bytes per viewer of a realistic crowd, with the limit and the bands,
+- A measurement where the bytes per viewer of a realistic crowd
   exceed what a client connection carries. That result is the case for the plugin of #156, not for a return of the host model.
 - A measurement where the memory of stalled connections without backpressure is a problem
   before the kick.
@@ -899,17 +857,15 @@ Rejected: none.
 ## Status
 
 2026-12-25: step 3 is not built, so the host `Muxer` still chooses what each viewer receives. It
-follows determination 4 for players: the optional limit, the optional bands and the record table are
-in the host until step 3 moves them. Two rules bound the work of the choice:
+follows determination 4 for players: the record table is in the host until step 3 moves it. Two rules bound the work of the choice:
 
 - When the product of the viewers and the players that are not hidden is more than 128 × 128, a viewer
   gets a plan at its turn, one tick in ten. A new viewer and a viewer that moved more than 8 blocks
-  get it earlier. With limits, a viewer that fills its set after a join or a long move also gets it
-  earlier. Without limits, one plan gains each player in reach.
+  get it earlier. One plan gains each player in reach.
 - When no visible player changed its position, a viewer that stands still and has a full choice
   gets no plan.
 
 One rule bounds the delay of the host `Muxer`. When the ends of 2 or more ticks wait, one step applies
 all of them and sends one output with the newest state. Without this rule, a slow thread sends each old
-tick, and its delay grows without a bound. The bands count outputs, not ticks, so no band starves in
-an overload (`docs/replication.md`, section 7.12).
+tick, and its delay grows without a bound. The update interval counts outputs, not ticks, so no player
+starves in an overload (`docs/replication.md`, section 7.12).

@@ -34,24 +34,13 @@ Tile stream
     The snapshot of a tile and the tile deltas after the snapshot, in tick order.
 
 Shown set
-    The players in the visible set of one viewer, each with its band.
-
-Limit
-    The maximum number of players in a shown set. This document calls it K. By default, there is no
-    limit.
-
-Rank
-    The position of a player in the list of the players in reach, nearest first. The viewer has its
-    own ranks.
-
-Band
-    A rate of updates. A band sends the move of a player every n ticks.
+    The players in the visible set of one viewer.
 
 Phase
     The offset of a player in the update interval. A hash of its id gives the phase.
 
 Delta base
-    The last position that a band sent for a player. A relative move starts from it.
+    The last position that the codec sent for a player. A relative move starts from it.
 
 Record table
     The bytes that the players produced in one tick, as numbered rows, and the row numbers of each
@@ -94,14 +83,14 @@ The Minecraft protocol adds four costs:
 - The client shows a player only after it has the profile entry of that player.
 
 The table gives estimates from a model of packet sizes, not measurements. The model assumes that
-70% of the players move, a view distance of 10, a session of 30 minutes and K = 200.
+70% of the players move, a view distance of 10 and a session of 30 minutes.
 
-| Case | Reference: per viewer / total | This design: per viewer / total |
-|---|---|---|
-| each viewer sees 50 players | 41.5 KB/s / 415 MB/s | 2.4 KB/s / 24 MB/s |
-| each viewer sees 200 players | 71 KB/s / 714 MB/s | 9.5 KB/s / 95 MB/s |
-| each viewer sees 1,000 players | 231 KB/s / 2.3 GB/s | 23 KB/s / 229 MB/s |
-| all 10,000 players in one place | 1.9 MB/s / 19.3 GB/s | 32–51 KB/s / 315–512 MB/s |
+| Case | Reference: per viewer / total |
+|---|---|
+| each viewer sees 50 players | 41.5 KB/s / 415 MB/s |
+| each viewer sees 200 players | 71 KB/s / 714 MB/s |
+| each viewer sees 1,000 players | 231 KB/s / 2.3 GB/s |
+| all 10,000 players in one place | 1.9 MB/s / 19.3 GB/s |
 
 Even with 50 visible players, the player list of the reference server costs about 30 KB/s for
 each viewer. This traffic does not depend on the visible set.
@@ -112,7 +101,8 @@ Two limits do not change with any design:
 - The draw cost on the client. The client draws each player that the server spawns. Near 1,000
   visible players, the frame rate of the client falls before the network fails.
 
-Thus the server must limit the visible set.
+Thus only a smaller visible set bounds these costs. The server shows each player in reach (section 7.4).
+A plugin can hide players.
 
 ---
 
@@ -121,17 +111,15 @@ Thus the server must limit the visible set.
 1. The Muxer decides what each viewer receives. The tick never reads the Muxer.
 2. The work of the Muxer in a tick is proportional to the changes and the subscriptions. It is
    not proportional to subjects × viewers.
-3. The Muxer encodes the move of each player one time for each band that is due. All viewers that
-   show the player in that band receive the same bytes.
+3. The Muxer encodes the move of each player one time in each tick in which its update is due. All
+   viewers that show the player receive the same bytes.
 4. Only the choice of the players, the picks, the copy of the picked rows, the encryption and the
    socket write occur once for each connection. The translation of a row to an older version occurs
    once for each version.
-5. A limit and the bands bound the bytes for each viewer.
-6. A subject that does not change costs zero bytes.
-7. Entity replication has the policy `semantic` (sharding document, section 2). Each subject in
-   the track radius reaches the viewer when the limit allows it. The update rate can differ from
-   the reference. The limit, the bands, the impostors and time dilation are
-   `intentional_deviation`.
+5. A subject that does not change costs zero bytes.
+6. Entity replication has the policy `semantic` (sharding document, section 2). Each subject in
+   the track radius reaches the viewer. The update rate can differ from the reference. The
+   impostors and time dilation are `intentional_deviation`.
 
 ---
 
@@ -147,12 +135,12 @@ that has no rule.
 | C2 | The client does not create a player entity without the profile entry of that UUID. It logs a warning. | The host sends the profile entry before the spawn (section 7.5). For an unlisted player, the codec sends the profile-only entry in the same bundle, before the spawn. |
 | C3 | The client draws a player whose profile entry is not listed. | An unlisted player has a profile-only entry that the client does not list. The host sends a full entry only for a listed player (section 7.5). |
 | C4 | The player list shows a maximum of 80 entries. | None. The host sends the entry of each listed online player and the own entry of the receiver (section 7.5). |
-| C5 | The client interpolates each move over a fixed number of client ticks. A path of steps with tick offsets keeps the motion continuous. With one step each 4 ticks, the subject does not stop. With one step each 10 ticks, it stops about half of the time. | The bands stay at 8 ticks or less, and each update is one linear move. |
+| C5 | The client interpolates each move over a fixed number of client ticks. A path of steps with tick offsets keeps the motion continuous. With one step each 4 ticks, the subject does not stop. With one step each 10 ticks, it stops about half of the time. | An update of a player occurs each 2 ticks, and each update is one linear move. |
 | C6 | A relative move changes each axis by a maximum of about 8 blocks for each step. A larger change needs an absolute position sync. | The codec sends the absolute position when a delta overflows. |
-| C7 | The client draws players up to some hundreds of blocks. Only the server decides which players a client shows. | The limit K is the only limit of the draw cost. |
+| C7 | The client draws players up to some hundreds of blocks. Only the server decides which players a client shows. | No limit of the draw cost exists in the engine. |
 | C8 | The client applies all packets of a bundle in one client tick. A bundle holds a maximum of 4,096 packets. | Spawn bundles are atomic. |
 | C9 | A spawn with an id that the client knows replaces the entity. | A spawn bundle can repeat without a remove. |
-| C10 | The client turns the head of an entity over a short fixed time. At a low rate, the head turns in jumps. | A slow band sends the head rotation only in its updates. |
+| C10 | The client turns the head of an entity over a short fixed time. At a low rate, the head turns in jumps. | A player sends the head rotation only in its updates. |
 | C11 | The ticking state packet changes the tick rate of the client. | Time dilation (section 7.9). This assumption has no confirmation. |
 | C12 | The protocol compresses each packet alone. Packets below the threshold go without compression. | Compression gives nothing for moves. It matters for chunks. |
 
@@ -180,8 +168,7 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   decides which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
   `HiddenBody<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
   and the codec writes no record of a player whose body the Muxer marked as gone. A
-  `Show` starts a new body, so its delta bases and its sent entries are those of its spawn bundle. A
-  hidden player has no rank and does not count for the limit. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
+  `Show` starts a new body, so its delta base and its sent entries are those of its spawn bundle. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
   its moves and its tile crossings, because a hidden player is also a viewer.
 - `Respawn` starts a new body with the same id. The subject stays in each shown set. Each holder gets the
   removal and then the spawn bundle in the same tick. A signal or a swing before the
@@ -222,7 +209,7 @@ pub trait ReplicationCodec: Send + 'static {
 
 The record table lives for one tick. For each player that is not hidden, it holds these records:
 
-- one update for each band that is due;
+- the update, when it is due;
 - the signals of the tick: swings, hurt, entity events;
 - the changed entity data entries and attributes;
 - the signals of a body that ended, one removal and one spawn bundle.
@@ -230,46 +217,29 @@ The record table lives for one tick. For each player that is not hidden, it hold
 The codec writes each record one time. The Muxer asks for a removal or a spawn bundle only when a
 viewer needs it.
 
-Rules for the delta bases of a player:
+Rules for the delta base of a player:
 
-- Each band has its own base. The codec writes the update of each due band, also when no viewer
-  uses that band. Thus the bases of two bands are equal in each tick in which both are due.
+- A player has one delta base.
+- An update of a player is due when `(tick + phase) mod 2 = 0`. The codec and the Muxer use the
+  one rule of `mcrs_engine_tile_delta`.
 - An update is one linear move from the base, or the absolute position when the move overflows
   (C6).
-- After 100 ticks, the codec sends the absolute position again. It waits for a tick in which band 2
-  is due. Then all bands are due, and all bands get the absolute position.
-- A player at rest writes nothing when its three bases hold its last position.
-- The spawn bundle carries the base of band 0. That base is at most 1 tick old.
+- After 100 ticks, the codec sends the absolute position again. It waits for a tick in which the
+  update is due.
+- A player at rest writes nothing when its base holds its last position.
+- The spawn bundle carries the base. That base is at most 1 tick old.
 
 The Muxer compresses each chunk version one time. All connections send the same compressed frame.
 
-## 7.4 Interest: the nearest players and their bands
+## 7.4 Interest: the players in reach
 
 The Muxer keeps one shown set for each viewer. It is the only record of the players that the client
-of the viewer holds. The crate `mcrs_engine_crowd` chooses the players, and it does not know
-Minecraft.
+of the viewer holds.
 
 A player is in reach at a horizontal distance of 128 blocks or less. A shown player stays in reach
-for 8 more blocks. By default, the viewer shows each player in reach, and each player is in band 0.
+for 8 more blocks. A viewer shows each player in reach, at the full rate.
 
-An operator can turn on limits. The plugin of the edge takes `Option<Limits>`, and the default is
-`None`. The type `Limits` has two values:
-
-| Value | `Limits::default()` | Meaning |
-|---|---|---|
-| `shown` | 300 | the limit K of a shown set |
-| `full_rate` | 128 | the count of players in reach up to which each player is in band 0 |
-
-With limits, the count of players in reach matters. When at most `full_rate` players are in reach,
-each shown player is in band 0. When more are in reach, the rank gives the band:
-
-| Band | Rank | One move every | Updates per second |
-|---|---|---|---|
-| 0 | 0 to 31 | 2 ticks | 10 |
-| 1 | 32 to 95 | 4 ticks | 5 |
-| 2 | 96 and more | 8 ticks | 2.5 |
-
-Rules for the plans, with and without limits:
+Rules for the plans:
 
 - The Muxer plans one tenth of the viewers in each tick. A hash of the viewer gives its turn.
 - The Muxer plans a viewer at once when it is new, when it respawned, or when it moved more than 8
@@ -280,43 +250,12 @@ Rules for the plans, with and without limits:
 - A plan does not run when no player and no viewpoint changed since the last plan.
 - A viewer whose connection is behind gains no player.
 
-Rules for the choice without limits:
+Rules for the choice:
 
 - One plan gains each player in reach that the viewer does not show. A viewer whose connection was
   behind gets such a plan within 2 ticks after the connection is clear.
-- A plan calculates no rank. It looks up each shown player in the grid. Then it visits the cells in
-  reach.
-
-Rules for the choice with limits:
-
-- The distance of a rank includes the height. The id of the player breaks a tie.
-- Each border of a rank has a hysteresis of one eighth of the border.
-- A shown player stays shown until it leaves the reach and its margin, until it goes, or until the
-  set is full and a nearer player needs its place. Its rank alone never drops it.
-- The nearest part of a set is the first 0.4 × K ranks. A player of the nearest part must be shown.
-  When the set is full, the farthest shown player gives its place to that player.
-- When the set has free places, the nearest players that are not shown take them.
-- A shown player with a rank of K or more has no exact rank. It gets the band of the rank after the
-  last ranked player.
-- A viewer fills its set after it joined, after it moved more than 8 blocks since its last plan, and
-  after its reach changed. The state ends when a plan finds fewer players to add than it can gain. It
-  does not start again when players leave the set.
-- A viewer that fills its set gets a plan each 2 ticks.
-- The first plan of a viewer gains at most 64 players. A later plan gains at most 8 players for each
-  tick since the last plan while the viewer fills its set, and at most 2 after that. The nearest
-  players come first.
-
-After each plan of a viewer that is not behind, the nearest part is shown, up to the bound on the
-gains of one plan. RFD 57 gives the reason for these rules and the measured churn.
-
-Rules for the bands:
-
-- A band is due for a player when `(tick + phase) mod n = 0`. The intervals 2, 4 and 8 are nested,
-  so a slow band is due only in a tick in which each faster band is due.
-- A player changes its band on the client in a tick in which both bands are due. The bases of the
-  two bands are equal in that tick, so the change needs no absolute position.
-- A new player starts in band 0, because its spawn bundle has the base of band 0. It changes to the
-  band of its rank at the next tick in which both bands are due.
+- A plan looks up each shown player in the grid. Then it visits the cells in reach. It does not visit
+  more cells than the occupied ones.
 
 The Muxer writes the bytes of one viewer in this order:
 
@@ -333,26 +272,22 @@ the list or a list of shared buffers. The bridge translates the table and copies
 "Batches of rows").
 
 A player gets no update in the tick of its spawn. Signals and changed entries reach each viewer that
-shows the player in the tick of the change, in each band.
+shows the player in the tick of the change.
 
 A player that leaves, hides or changes its world goes out of the grid and out of each shown set in
 the same tick. The Muxer has no index from a player to its viewers. When few bodies changed, it
 looks for each of them in each set. When many changed, it walks each set one time.
 
-A subject that is near a viewer can have a rank above 31 in a dense crowd. Its positions then
-reach the viewer each 4 or 8 ticks. A reader of MVC-UNC-007 must use the positions that the band
-of the viewer sent. No code reads them today.
-
-The numbers come from a measurement of a crowd lobby. With 192 shown players at 2,500 players, the
-server sent 382 Mbit/s. At 5,000 players, the Muxer of the older design took longer than a tick and
-fell behind.
+A traffic of this choice grows with the square of the players in one place. With 192 shown players at
+2,500 players, a crowd lobby sent 382 Mbit/s. At 5,000 players, the Muxer of an older design took
+longer than a tick and fell behind.
 
 ### Subjects with a tracking range
 
-The limit and the bands apply only to players. A mob has the tracking range
+A mob has the tracking range
 of its type (`entity-tracking.md`, TRK-RNG-001). A viewer holds each mob within that range on X
 and Z, and the codec sends each update of the mob to each viewer that holds it (TRK-UPD-009).
-The Muxer keeps the mobs apart from the grid of the players, so a mob does not count for K.
+The Muxer keeps the mobs apart from the grid of the players.
 
 The Muxer judges a mob again only in these cases:
 
@@ -381,8 +316,8 @@ login and a disconnect fence the lanes: the deferred bytes go before them. The w
 task ends a connection when the socket does not take one batch in 30 s. The bridge kicks a
 connection when 256 MiB wait.
 
-No limit applies to mobs. TRK-RNG-003 lets the limit stop only a pairing of a player.
-In a pen of 50,000 pigs, the vanilla server pairs about 27,000 pigs with a viewer at the fence,
+No limit applies to the shown subjects. In a pen of 50,000 pigs, the vanilla server pairs about
+27,000 pigs with a viewer at the fence,
 and the client must show the same set.
 
 ## 7.5 Profile entries and the player list
@@ -439,8 +374,7 @@ The implementation today has these limits:
 
 ## 7.7 Spawn bundles
 
-A player gets the full spawn bundle in each band: spawn, data, attributes, equipment, passengers.
-The limit on the gains of a plan bounds the bytes of the bundles (section 7.4).
+A player gets the full spawn bundle: spawn, data, attributes, equipment, passengers.
 
 ## 7.8 Edges
 
@@ -449,9 +383,9 @@ The PROXY protocol v2 keeps the address of the client.
 
 - Each edge subscribes to the union of the tiles that its viewers need.
 - A cell sends each tile delta to each edge that subscribes: O(active tiles × M).
-- An edge encodes O(changed players × bands) records, and translates them one time for each client
-  version in use. It copies O(local viewers × K) records.
-- No term is N². The density hits the limit K, not N.
+- An edge encodes O(changed players) records, and translates them one time for each client
+  version in use. It copies O(local viewers × shown players) records.
+- The copy term grows with the square of the players in one place.
 - The Coordinator keeps the map from session to edge to owner cell. The edge sends the input of a
   player to the owner cell. The input applies at the start of the next tick of that cell.
 - Random placement of connections makes each edge subscribe to almost all active tiles. This is
@@ -470,13 +404,10 @@ Encryption runs on the edge, in the writer of each connection:
 
 When 2,000 players or more stand in one place, the Muxer uses these controls in this order:
 
-1. **The bands.** This control and the limit K are opt-in (section 7.4). Above `full_rate` players
-   in reach, the ranks set the rates.
-2. **The limit K.** The viewer shows only the nearest players.
-3. **Impostors.** This control is optional and is `intentional_deviation`. One cheap entity for
+1. **Impostors.** This control is optional and is `intentional_deviation`. One cheap entity for
    each tile shows the number of hidden players, for example a text display "+1,870". Its id comes
    from a reserved range. The Muxer encodes it one time.
-4. **Time dilation.** This is the last guard. A cell ticks slower in wall time, and bytes per
+2. **Time dilation.** This is the last guard. A cell ticks slower in wall time, and bytes per
    second fall with the tick rate. The logical tick does not use wall time, so the world stays
    deterministic.
 
@@ -490,7 +421,7 @@ Limits of time dilation:
 - Tile deltas are a pure output of the tick. The world hash of
   `crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs` includes them.
 - The Muxer gives the tick only player input and tickets. Entity interest is not a ticket.
-- The choice of a viewer is a pure function of the grid, the viewpoint, the limits and the shown set.
+- The choice of a viewer is a pure function of the grid, the viewpoint and the shown set.
   Its bytes are a pure function of the record table and the shown set. A later step can split the
   viewers over threads.
 - A client model decodes the bytes of a viewer with `mcrs_minecraft_client_world`. It checks
@@ -509,7 +440,7 @@ them: between two steps the client runs its own simulation, and each step is a j
 
 The rule for these categories follows `entity-tracking.md`, section 7.1:
 
-- They use no path of steps and no band. An update sends the linear path: a relative move or
+- They use no path of steps. An update sends the linear path: a relative move or
   `entity_position_sync` (TRK-UPD-003). It sends `set_entity_motion` only by TRK-UPD-007: when the
   type tracks velocity or the subject has the "needs sync" mark, and the velocity changed by a
   squared distance of more than `1.0E-7`.
@@ -555,18 +486,17 @@ When the Muxer thread is slower than the tick, the Muxer merges ticks:
   kind.
 - No spawn, removal, view change or block change is lost. A block change goes only to the viewers
   that hold the column at the end of the step.
-- The clock of the bands, the plans and the trackers counts outputs, not ticks. Merged ticks do not
-  advance it. A clock of ticks starves a band when the merge is constant: with 2 ticks in each
+- The clock of the player updates, the plans and the trackers counts outputs, not ticks. Merged
+  ticks do not advance it. A clock of ticks starves a player when the merge is constant: with 2 ticks in each
   output, a player with an odd phase is never due.
-- In an overload of N ticks for each output, the client sees each player at 1/N of the rate of its
-  band. The refresh of the absolute position also comes N times later. The chunk rate of a viewer
-  falls in the same way, because its budget grows one time for each output.
+- In an overload of N ticks for each output, the client sees each player at 1/N of its rate. The refresh of the absolute position
+  also comes N times later. The chunk rate of a viewer falls in the same way, because its budget grows one time for each output.
 
 The Muxer runs on one thread. Its work in a tick has two parts:
 
 - The codec writes the record table. The cost is proportional to the players that changed.
 - For each viewer, the Muxer plans the shown set, walks it and picks the due rows. The cost is
-  proportional to viewers × K.
+  proportional to viewers × shown players.
 
 The second part reads the grid and the table and writes the viewer and the list of picks. With one
 list for each thread, no thread writes the data of another thread. Thus it can run on several

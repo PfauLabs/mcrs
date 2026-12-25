@@ -433,9 +433,8 @@ Use the crate that owns the item. Do not write a second copy.
 ### engine
 
 - `mcrs_engine_cell`: Worlds that tick in lockstep: owned input in, owned output out, each world placed inline or on a thread of its own
-- `mcrs_engine_crowd`: The part of a crowd that one viewer sees: a grid of subject positions, the set of the nearest subjects with hysteresis, and the update band of each
 - `mcrs_engine_link`: The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline, on a thread of its own or on a shared pool
-- `mcrs_engine_muxer`: Fans the changes of a world out to its viewers: the nearest players of a crowd, tile streams for the other entities, version streams for chunks, and bytes encoded once and shared
+- `mcrs_engine_muxer`: Fans the changes of a world out to its viewers: the players of a crowd in reach, tile streams for the other entities, version streams for chunks, and bytes encoded once and shared
 - `mcrs_engine_store`: The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link
 - `mcrs_engine_tile_delta`: The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, the records of a crowd in one tick and the bytes of a viewer
 - `mcrs_minecraft_engine_access`: The ban list and the whitelist of the server, their files and the messages that edit and enforce them
@@ -503,7 +502,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### replication
 
 - `mcrs_minecraft_replication`: The values of Minecraft entity replication that a dimension writes for the edge: player and mob reports, signals, spawn looks, attribute states, poses and the record encoder
-- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for the moves of each update band, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends
+- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for the moves of players, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends
 
 ### Other
 

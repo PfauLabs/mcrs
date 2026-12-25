@@ -181,7 +181,6 @@ fn scenario_option(
         }
         "--visible" => scenario.server.visible_players = Some(words.value(option)?),
         "--visible-turn" => scenario.server.visible_turn_seconds = Some(words.value(option)?),
-        "--shown-limit" => scenario.server.shown_limit = Some(words.value(option)?),
         "--listed" => scenario.server.listed_players = Some(words.value(option)?),
         "--full-views" => {
             scenario.server.full_views_per_second = Some(words.value(option)?);

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_engine_muxer"
-description = "Fans the changes of a world out to its viewers: the nearest players of a crowd, tile streams for the other entities, version streams for chunks, and bytes encoded once and shared"
+description = "Fans the changes of a world out to its viewers: the players of a crowd in reach, tile streams for the other entities, version streams for chunks, and bytes encoded once and shared"
 version.workspace = true
 edition.workspace = true
 
@@ -11,11 +11,11 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_engine_crowd.workspace = true
 mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_numeric.workspace = true
 bytes.workspace = true
+hashbrown.workspace = true
 
 [dev-dependencies]
 glam = { workspace = true, features = ["std"] }

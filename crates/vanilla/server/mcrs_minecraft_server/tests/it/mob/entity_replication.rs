@@ -1,6 +1,5 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
-use mcrs_engine_crowd::Limits;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::PacketPayload;
@@ -18,7 +17,7 @@ use crate::host_app::{self, PlayServer, sent_to};
 use crate::mock_connection;
 use crate::packet_viewer::PacketViewer;
 
-const SLOWEST_UPDATE_TICKS: usize = 8;
+const SETTLE_TICKS: usize = 8;
 
 const FILL_TICKS: usize = 40;
 
@@ -153,19 +152,11 @@ impl Scene {
     }
 
     fn crowd(players: usize, viewers: usize) -> Self {
-        Self::crowd_with(players, viewers, Placement::Inline, None)
+        Self::crowd_with(players, viewers, Placement::Inline)
     }
 
-    fn crowd_with(
-        players: usize,
-        viewers: usize,
-        muxer: Placement,
-        limits: Option<Limits>,
-    ) -> Self {
+    fn crowd_with(players: usize, viewers: usize, muxer: Placement) -> Self {
         let mut app = host_app::make_host_app();
-        if let Some(limits) = limits {
-            app.insert_resource(limits);
-        }
         app.insert_resource(MuxerPlacement(muxer));
         let mut server = PlayServer::start(app, &[], 0);
         let uuids: Vec<Uuid> = (0..players).map(|_| Uuid::new_v4()).collect();
@@ -226,15 +217,6 @@ impl Scene {
             .translation = translation;
     }
 
-    fn position(&mut self, index: usize) -> DVec3 {
-        let player = self.server.player(self.anchors[index]);
-        self.server
-            .world()
-            .get::<Transform>(player)
-            .unwrap()
-            .translation
-    }
-
     fn place_second(&mut self, translation: DVec3) {
         self.place(1, translation);
         self.tick(1);
@@ -242,19 +224,6 @@ impl Scene {
 
     fn first_sees_second_at(&self) -> Option<DVec3> {
         self.viewers[0].client.position_of(self.uuids[1])
-    }
-
-    fn shown_at(&self, at: &[DVec3]) -> usize {
-        let client = &self.viewers[0].client;
-        self.uuids
-            .iter()
-            .zip(at)
-            .filter(|(uuid, at)| {
-                client
-                    .position_of(**uuid)
-                    .is_some_and(|seen| seen.distance(**at) < 1e-3)
-            })
-            .count()
     }
 }
 
@@ -266,7 +235,7 @@ fn a_player_that_walks_away_moves_on_the_client_and_is_removed_out_of_range() {
 }
 
 fn walk_away(muxer: Placement) {
-    let mut scene = Scene::crowd_with(2, 2, muxer, None);
+    let mut scene = Scene::crowd_with(2, 2, muxer);
     assert!(
         scene.viewers[1]
             .client
@@ -279,7 +248,7 @@ fn walk_away(muxer: Placement) {
     for step in 1..=20 {
         let target = start + DVec3::new(2.3 * f64::from(step), 0.0, 0.0);
         scene.place_second(target);
-        scene.tick(SLOWEST_UPDATE_TICKS - 1);
+        scene.tick(SETTLE_TICKS - 1);
         let seen = scene.first_sees_second_at().unwrap();
         assert!(
             seen.distance(target) < 1e-3,
@@ -288,7 +257,7 @@ fn walk_away(muxer: Placement) {
     }
     let jumped = start + DVec3::new(60.0, 0.0, 0.0);
     scene.place_second(jumped);
-    scene.tick(SLOWEST_UPDATE_TICKS - 1);
+    scene.tick(SETTLE_TICKS - 1);
     assert!(
         scene.first_sees_second_at().unwrap().distance(jumped) < 1e-3,
         "a jump of more than 8 blocks lands where the server has the walker"
@@ -300,12 +269,7 @@ fn walk_away(muxer: Placement) {
 }
 
 #[test]
-fn a_crowd_is_listed_with_no_cap_and_shown_up_to_the_limit() {
-    a_crowd_lists_every_player_and_costs_nothing_once_it_stands_still();
-    a_crowd_past_the_limit_shows_at_most_the_limit_and_moves_each_player_it_shows();
-}
-
-fn a_crowd_lists_every_player_and_costs_nothing_once_it_stands_still() {
+fn a_crowd_is_listed_with_no_cap_and_costs_nothing_once_it_stands_still() {
     let players = 90;
     let mut scene = Scene::crowd(players, 1);
     scene.tick(FILL_TICKS);
@@ -318,7 +282,7 @@ fn a_crowd_lists_every_player_and_costs_nothing_once_it_stands_still() {
     );
 
     let settled = scene.viewers[0].received_bytes;
-    scene.tick(4 * SLOWEST_UPDATE_TICKS);
+    scene.tick(4 * SETTLE_TICKS);
     assert_eq!(
         scene.viewers[0].received_bytes - settled,
         0,
@@ -336,51 +300,4 @@ fn a_player_that_disconnects_leaves_the_player_list_of_its_viewers() {
 
     assert!(!scene.viewers[0].client.profiles.contains(&scene.uuids[1]));
     assert_eq!(scene.first_sees_second_at(), None);
-}
-
-fn a_crowd_past_the_limit_shows_at_most_the_limit_and_moves_each_player_it_shows() {
-    let limits = Limits::default();
-    let limit = limits.shown;
-    let players = limit + 20;
-    let mut scene = Scene::crowd_with(players, 1, Placement::Inline, Some(limits));
-    let origin = scene.position(0);
-    for index in 1..players {
-        let tile = (index % 7) as f64 - 3.0;
-        scene.place(index, origin + DVec3::new(32.0 * tile, 0.0, 0.0));
-    }
-    scene.tick(FILL_TICKS);
-    let shown = scene.viewers[0].client.entities.len();
-    assert!(
-        (limit * 4 / 5..=limit).contains(&shown),
-        "the client shows {shown} of {players} players"
-    );
-
-    let start: Vec<DVec3> = (0..players).map(|index| scene.position(index)).collect();
-    for step in 1..=SLOWEST_UPDATE_TICKS {
-        for (index, start) in start.iter().enumerate().skip(1) {
-            scene.place(index, *start + DVec3::new(0.0, 0.0, 0.25 * step as f64));
-        }
-        scene.tick(1);
-    }
-    assert_eq!(
-        scene.shown_at(&start),
-        0,
-        "every player that the client shows moved"
-    );
-
-    let exact = |scene: &mut Scene| {
-        let at: Vec<DVec3> = (0..players).map(|index| scene.position(index)).collect();
-        scene.shown_at(&at)
-    };
-    scene.tick(2);
-    assert!(
-        exact(&mut scene) >= 31,
-        "the nearest band shows its players where they are within 2 ticks"
-    );
-    scene.tick(SLOWEST_UPDATE_TICKS);
-    assert_eq!(
-        exact(&mut scene),
-        scene.viewers[0].client.entities.len(),
-        "each band shows its players where they stopped"
-    );
 }
