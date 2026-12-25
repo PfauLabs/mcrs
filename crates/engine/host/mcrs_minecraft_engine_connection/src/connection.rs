@@ -2,6 +2,7 @@ use crate::ended::{Ended, cause_of, count_end};
 use crate::{InboundPacketRate, InboundRateLimit, PreGame};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
+use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
@@ -33,7 +34,10 @@ impl ServerSideConnection {
     }
 
     pub fn end(&self, mut connection: EntityCommands, cause: DisconnectCause) {
-        connection.try_insert_if_new(Ended(cause)).try_despawn();
+        connection
+            .try_insert_if_new(Ended(cause))
+            .queue_silenced(release)
+            .try_despawn();
     }
 
     pub fn receive(
@@ -94,11 +98,8 @@ impl ServerSideConnection {
             }
             ConnectionState::Handshaking | ConnectionState::Status => return,
         };
-        match written {
-            Ok(()) => {
-                self.raw.send_written();
-            }
-            Err(error) => warn!("a disconnect could not be sent: {error}"),
+        if let Err(error) = written {
+            warn!("a disconnect could not be sent: {error}");
         }
     }
 
@@ -111,5 +112,11 @@ impl ServerSideConnection {
             DisconnectCause::MalformedPacket,
             malformed.reason(),
         );
+    }
+}
+
+fn release(mut connection: EntityWorldMut) {
+    if let Some(ServerSideConnection { raw }) = connection.take() {
+        raw.release();
     }
 }

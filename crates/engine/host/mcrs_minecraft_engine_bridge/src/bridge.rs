@@ -484,14 +484,20 @@ fn dispatch_listed(
     wakes: &mut WriterWakes,
 ) {
     listed.retain(|&entity| {
-        let Ok((entity, queue, mut conn)) = players.get_mut(entity) else {
+        let Ok((entity, mut queue, mut conn)) = players.get_mut(entity) else {
             return false;
         };
-        let writable = ready_to_write(entity, &mut conn, commands.reborrow(), wakes);
-        if writable {
-            count_recipients(&queue, &conn.raw, frames);
+        if !ready_to_write(entity, &mut conn, commands.reborrow(), wakes) {
+            return false;
         }
-        writable
+        if conn.raw.peer_left() {
+            if let Some(cause) = drop_queue(&mut queue, telemetry) {
+                conn.end(commands.entity(entity), cause);
+            }
+            return false;
+        }
+        count_recipients(&queue, &conn.raw, frames);
+        true
     });
     for &entity in listed.iter() {
         let Ok((entity, mut queue, mut conn)) = players.get_mut(entity) else {
@@ -567,6 +573,21 @@ fn ready_to_write(
         return false;
     }
     true
+}
+
+fn drop_queue(
+    queue: &mut OutboundQueue,
+    telemetry: &mut BridgeTelemetry,
+) -> Option<DisconnectCause> {
+    for packet in queue.packets.drain(..) {
+        if let QueuedPacket::Disconnect { cause, .. } = packet {
+            return Some(cause);
+        }
+        telemetry.outbound_undelivered_total = telemetry
+            .outbound_undelivered_total
+            .saturating_add(packet.count() as u64);
+    }
+    None
 }
 
 const PACKETS_KEPT_WHILE_IDLE: usize = 32;

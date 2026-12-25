@@ -29,6 +29,7 @@ use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
+use mcrs_minecraft_text::Text;
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
@@ -485,7 +486,7 @@ impl io::Write for Lines {
     }
 }
 
-fn session_end_log(connection: RawConnection<Transform>) -> String {
+fn log_of(work: impl FnOnce()) -> String {
     let (sender, lines) = mpsc::channel();
     let lines_of = Lines(sender);
     let subscriber = tracing_subscriber::fmt()
@@ -493,7 +494,7 @@ fn session_end_log(connection: RawConnection<Transform>) -> String {
         .without_time()
         .with_writer(move || lines_of.clone())
         .finish();
-    tracing::subscriber::with_default(subscriber, || drop(connection));
+    tracing::subscriber::with_default(subscriber, work);
     String::from_utf8(lines.try_iter().flatten().collect()).unwrap()
 }
 
@@ -513,41 +514,49 @@ const RUN_PROTOCOLS: [Option<i32>; 7] = [
     None,
 ];
 
+async fn playing_client(
+    profile: &'static EndpointProfile,
+) -> (RawConnection<Transform>, TcpStream) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let peer = TcpStream::connect(listener.local_addr().unwrap())
+        .await
+        .unwrap();
+    let (stream, remote) = listener.accept().await.unwrap();
+    let mut connection = PacketIo::new(stream).into_raw_connection(
+        Peer::Known(remote),
+        profile,
+        Inbound::FromClient,
+        Selector::default().select(profile).unwrap(),
+        None,
+        None,
+    );
+    connection.announce_compression(CompressionThreshold(64));
+    connection.finish_login(
+        GameProfile {
+            id: Uuid::nil(),
+            username: Bounded("Steve"),
+            properties: Cow::default(),
+        },
+        Uuid::nil(),
+    );
+    connection.login_acknowledged();
+    connection
+        .append(
+            &ClientboundFinishConfiguration,
+            &mut FrameBuffers::default(),
+        )
+        .unwrap();
+    (connection, peer)
+}
+
 async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<SharedAppend>) {
-    let threshold = CompressionThreshold(64);
     let mut buffers = FrameBuffers::default();
     let mut connections = Vec::new();
     for protocol in RUN_PROTOCOLS {
         let profile = protocol.map_or(EndpointProfile::NATIVE, |protocol| {
             EndpointProfile::of(protocol).unwrap()
         });
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let peer = TcpStream::connect(listener.local_addr().unwrap())
-            .await
-            .unwrap();
-        let (stream, remote) = listener.accept().await.unwrap();
-        let mut connection = PacketIo::new(stream).into_raw_connection(
-            Peer::Known(remote),
-            profile,
-            Inbound::FromClient,
-            Selector::default().select(profile).unwrap(),
-            None,
-            None,
-        );
-        connection.announce_compression(threshold);
-        connection.finish_login(
-            GameProfile {
-                id: Uuid::nil(),
-                username: Bounded("Steve"),
-                properties: Cow::default(),
-            },
-            Uuid::nil(),
-        );
-        connection.login_acknowledged();
-        connection
-            .append(&ClientboundFinishConfiguration, &mut buffers)
-            .unwrap();
-        connections.push((connection, peer));
+        connections.push(playing_client(profile).await);
     }
 
     let packets: Vec<Bytes> = packets.iter().cloned().map(Bytes::from).collect();
@@ -584,7 +593,7 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
 
     let mut received = Vec::new();
     for (connection, mut peer) in connections {
-        let tally = session_end_log(connection);
+        let tally = log_of(|| drop(connection));
         let mut wire = Vec::new();
         peer.read_to_end(&mut wire).await.unwrap();
         received.push(Received { wire, tally });
@@ -679,4 +688,102 @@ fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
             assert!(holds(&body, key.as_bytes()), "{}", case.name);
         }
     }
+}
+
+fn spawn_playing_client(
+    world: &mut World,
+    runtime: &tokio::runtime::Runtime,
+    protocol: i32,
+) -> (Entity, TcpStream) {
+    let profile = EndpointProfile::of(protocol).unwrap();
+    let (raw, peer) = runtime.block_on(playing_client(profile));
+    let connection = world
+        .spawn((
+            ServerSideConnection { raw: Box::new(raw) },
+            OutboundQueue::default(),
+        ))
+        .id();
+    (connection, peer)
+}
+
+fn kick() -> OutboundPlayerPacket {
+    OutboundPlayerPacket {
+        target: PacketTarget::AllPlayers,
+        data: PacketPayload::Disconnect {
+            cause: DisconnectCause::Kicked,
+            reason: Text::text("Goodbye."),
+        },
+    }
+}
+
+fn ends(world: &World) -> Vec<(DisconnectCause, u64)> {
+    world
+        .resource::<BridgeTelemetry>()
+        .disconnects
+        .iter()
+        .filter(|&(_, count)| count > 0)
+        .collect()
+}
+
+const SESSION_ENDED: &str = "translated session ended";
+
+#[test]
+fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
+    enqueue(&mut world, connection, 3);
+    let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
+    queue.push(kick());
+
+    let on_the_tick = log_of(|| {
+        run_dispatch(&mut world);
+        world.flush();
+    });
+    let mut wire = Vec::new();
+    let on_the_writer = log_of(|| {
+        runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+    });
+
+    assert!(world.get_entity(connection).is_err());
+    assert_eq!(ends(&world), [(DisconnectCause::Kicked, 1)]);
+    assert!(!on_the_tick.contains(SESSION_ENDED), "{on_the_tick}");
+    assert!(on_the_writer.contains(SESSION_ENDED), "{on_the_writer}");
+    assert!(holds(&last_body(&wire), b"Goodbye."));
+}
+
+#[test]
+fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    for kicked in [false, true] {
+        let (connection, peer) = spawn_playing_client(&mut world, &runtime, 769);
+        drop(peer);
+        runtime.block_on(async {
+            let mut connection = world.get_mut::<ServerSideConnection>(connection).unwrap();
+            while !connection.raw.peer_left() {
+                tokio::task::yield_now().await;
+            }
+        });
+        enqueue(&mut world, connection, 3);
+        if kicked {
+            let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
+            queue.push(kick());
+        }
+
+        run_dispatch(&mut world);
+        world.flush();
+
+        let telemetry = world.resource::<BridgeTelemetry>();
+        assert_eq!(telemetry.encode_calls_total, 0);
+        assert_eq!(telemetry.shared_appends_total, 0);
+        assert_eq!(world.get_entity(connection).is_err(), kicked);
+    }
+    assert_eq!(ends(&world), [(DisconnectCause::Kicked, 1)]);
 }
