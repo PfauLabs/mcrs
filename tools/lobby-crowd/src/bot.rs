@@ -1,0 +1,291 @@
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::Context;
+use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_network::identity;
+use mcrs_minecraft_network::join::{
+    Configuration, Join, LoggedIn, OnlineLogin, VanillaPack, client_information, log_in,
+};
+use mcrs_minecraft_network::packet_io::{Inbound, PacketIo, Peer};
+use mcrs_minecraft_protocol::common::{Brand, ServerboundPayload};
+use mcrs_minecraft_protocol::configuration::{
+    ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
+};
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, ConnectionState, VarInt, WritePacket};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
+use tokio::time::MissedTickBehavior;
+
+use crate::crowd::{Crowd, Order};
+use crate::play::{Client, Heard};
+use crate::schedule::{Dice, Stream};
+use crate::speech::Speech;
+use crate::walk::Walk;
+use mcrs_minecraft_lobby_scenario::micros;
+use mcrs_minecraft_lobby_scenario::{JoinKind, JoinRecord, Probe};
+
+const TICK: Duration = Duration::from_millis(50);
+const LOGIN_LIMIT: Duration = Duration::from_secs(30);
+const JOIN_ATTEMPTS: usize = 3;
+const REJOIN_DELAY: Duration = Duration::from_secs(1);
+
+struct Session {
+    connection: RawConnection<Speech>,
+    record: JoinRecord,
+}
+
+#[derive(Clone)]
+pub struct Bot {
+    pub crowd: Arc<Crowd>,
+    pub number: usize,
+    pub turn: usize,
+}
+
+impl Bot {
+    pub async fn live(mut self, scheduled: Instant, kind: JoinKind) {
+        let mut scheduled = scheduled;
+        let mut kind = kind;
+        loop {
+            tokio::time::sleep_until(scheduled.into()).await;
+            let Some(session) = self.join(scheduled, kind).await else {
+                self.crowd
+                    .lost(self.number, "the bot gave up its join".to_owned());
+                return;
+            };
+            self.crowd.set_online(self.number, true);
+            let ended = self.play(session).await;
+            self.crowd.set_online(self.number, false);
+            match ended {
+                Ok(Order::Rejoin) => {}
+                Ok(Order::Leave | Order::Stay) => return,
+                Err(error) => {
+                    self.crowd.lost(self.number, format!("{error:#}"));
+                    return;
+                }
+            }
+            scheduled = Instant::now() + REJOIN_DELAY;
+            kind = JoinKind::Rejoin;
+            self.turn += 1;
+        }
+    }
+
+    fn dice(&self, stream: Stream) -> Dice {
+        let index = self.number + self.turn * self.crowd.scenario.most_players();
+        Dice::new(self.crowd.scenario.seed, stream, index)
+    }
+
+    async fn join(&self, scheduled: Instant, kind: JoinKind) -> Option<Session> {
+        let clock = self.crowd.clock;
+        let mut record = JoinRecord {
+            bot: self.number,
+            protocol: self.crowd.protocol(self.number),
+            kind,
+            scheduled_us: clock.at(scheduled),
+            started_us: clock.now(),
+            connected_us: None,
+            login_us: None,
+            configured_us: None,
+            play_us: None,
+            position_us: None,
+            loaded_us: None,
+            columns: 0,
+            failures: Vec::new(),
+        };
+        for _ in 0..JOIN_ATTEMPTS {
+            let attempt = tokio::time::timeout(LOGIN_LIMIT, self.connect(&mut record));
+            let failure = match attempt.await {
+                Ok(Ok(connection)) => return Some(Session { connection, record }),
+                Ok(Err(error)) => format!("{error:#}"),
+                Err(_) => "the login took too long".to_owned(),
+            };
+            record.failures.push(failure);
+            tokio::time::sleep(REJOIN_DELAY).await;
+        }
+        self.crowd.joined(record);
+        None
+    }
+
+    async fn connect(&self, record: &mut JoinRecord) -> anyhow::Result<RawConnection<Speech>> {
+        let crowd = &self.crowd;
+        let clock = crowd.clock;
+        let speech = Speech::of(record.protocol)?;
+        let stream = crowd
+            .link()
+            .connect(crowd.address, self.dice(Stream::Jitter))
+            .await
+            .context("connect")?;
+        record.connected_us = Some(clock.now());
+        let mut io = PacketIo::new(stream);
+        let join = Join {
+            server_address: crowd.address.ip().to_string(),
+            server_port: crowd.address.port(),
+            remote_addr: crowd.address,
+            username: format!("b{:04x}_{}", std::process::id() & 0xffff, self.number),
+            profile_id: Uuid::nil(),
+            protocol_version: record.protocol,
+            view_distance: crowd.scenario.crowd.view_distance,
+            holds_vanilla_pack: true,
+            online: OnlineLogin::default(),
+        };
+        let LoggedIn { endpoint, .. } = log_in(&mut io, &join).await.context("login")?;
+        record.login_us = Some(clock.now());
+        io.write_packet(&ServerboundCustomPayload::from(ServerboundPayload::Brand(
+            Brand {
+                brand: identity::BRAND,
+            },
+        )));
+        io.write_packet(&ServerboundClientInformation(client_information(
+            join.view_distance,
+        )));
+        io.flush().await?;
+        let mut collected = Configuration::default();
+        loop {
+            let (id, body) = io.recv_frame().await.context("configuration")?;
+            let id = speech.native_id(ConnectionState::Configuration, id);
+            let finished = collected
+                .read(id, &body, VanillaPack::Held, &mut io)
+                .context("configuration")?;
+            if finished.is_some() {
+                break;
+            }
+            io.flush().await?;
+        }
+        io.write_packet(&ServerboundFinishConfiguration);
+        io.flush().await?;
+        record.configured_us = Some(clock.now());
+        Ok(io.into_raw_connection(
+            Peer::Known(crowd.address),
+            endpoint,
+            Inbound::FromServer,
+            speech,
+            None,
+            None,
+        ))
+    }
+
+    async fn play(&self, session: Session) -> anyhow::Result<Order> {
+        let crowd = &self.crowd;
+        let settings = &crowd.scenario.crowd;
+        let walk = Walk::new(settings, self.dice(Stream::Behaviour));
+        let mut client = Client::new(session.connection, walk);
+        let mut watch = Watch::new(session.record, settings.view_distance);
+        let probes = self.number < settings.observers && self.turn == 0;
+        let mut prober = probes.then(Prober::default);
+        let mut ticks = tokio::time::interval(TICK);
+        ticks.set_missed_tick_behavior(MissedTickBehavior::Burst);
+        let ended = loop {
+            let scheduled = ticks.tick().await.into_std();
+            crowd.ticked(micros(scheduled.elapsed()));
+            let order = crowd.take_order(self.number);
+            if order != Order::Stay {
+                break Ok(order);
+            }
+            if let Err(error) = self.turn(&mut client, &mut watch, prober.as_mut(), scheduled) {
+                break Err(error);
+            }
+        };
+        if let Some(prober) = prober {
+            crowd.probed(prober.sent);
+        }
+        if let Some(mut record) = watch.record.take() {
+            record.failures.push("the session ended first".to_owned());
+            crowd.joined(record);
+        }
+        ended
+    }
+
+    fn turn(
+        &self,
+        client: &mut Client,
+        watch: &mut Watch,
+        mut prober: Option<&mut Prober>,
+        scheduled: Instant,
+    ) -> anyhow::Result<()> {
+        let crowd = &self.crowd;
+        while let Some(packet) = client.receive()? {
+            crowd.received(packet.id, packet.payload.len());
+            let heard = client.answer(&packet)?;
+            if watch.hear(heard, crowd) {
+                client.loaded()?;
+            }
+            if let (Heard::Suggestions { at, id }, Some(prober)) = (heard, prober.as_deref_mut()) {
+                prober.answer(id, crowd.clock.at(at));
+            }
+        }
+        crowd.sees(self.number, client.players.len());
+        if let Some(prober) = prober
+            && client.is_placed()
+        {
+            prober.ask(client, crowd.clock.at(scheduled))?;
+        }
+        client.end_tick(&crowd.scenario.crowd)
+    }
+}
+
+struct Watch {
+    record: Option<JoinRecord>,
+    target: u32,
+}
+
+impl Watch {
+    fn new(record: JoinRecord, view_distance: u8) -> Self {
+        let side = u32::from(view_distance) * 2 + 1;
+        Self {
+            record: Some(record),
+            target: side * side,
+        }
+    }
+
+    fn hear(&mut self, heard: Heard, crowd: &Crowd) -> bool {
+        let Some(record) = &mut self.record else {
+            return false;
+        };
+        match heard {
+            Heard::Login { at } => record.play_us = Some(crowd.clock.at(at)),
+            Heard::Placed { at } => {
+                record.position_us.get_or_insert(crowd.clock.at(at));
+            }
+            Heard::Columns { at, count } => {
+                record.columns += count;
+                if record.columns >= self.target {
+                    record.loaded_us = Some(crowd.clock.at(at));
+                }
+            }
+            Heard::Suggestions { .. } | Heard::Nothing => {}
+        }
+        let is_done = record.loaded_us.is_some() && record.position_us.is_some();
+        if is_done && let Some(record) = self.record.take() {
+            crowd.joined(record);
+        }
+        is_done
+    }
+}
+
+#[derive(Default)]
+struct Prober {
+    sent: Vec<Probe>,
+    answered: usize,
+}
+
+impl Prober {
+    fn ask(&mut self, client: &mut Client, scheduled_us: u64) -> anyhow::Result<()> {
+        self.sent.push(Probe {
+            scheduled_us,
+            answered_us: 0,
+        });
+        client.say(&ServerboundCommandSuggestion {
+            id: VarInt(i32::try_from(self.sent.len())?),
+            text: Bounded("/"),
+        })
+    }
+
+    fn answer(&mut self, id: i32, at_us: u64) {
+        let upto = usize::try_from(id).unwrap_or(0).min(self.sent.len());
+        let unanswered = self.sent.iter_mut().take(upto).skip(self.answered);
+        for probe in unanswered {
+            probe.answered_us = at_us;
+        }
+        self.answered = self.answered.max(upto);
+    }
+}

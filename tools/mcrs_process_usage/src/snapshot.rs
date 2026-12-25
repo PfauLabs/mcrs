@@ -2,14 +2,10 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::core_ticks::CoreTicks;
-use crate::process_usage::ProcessUsage;
-use crate::round;
+use crate::platform::{core_ticks, name, pids, process};
 use serde::Serialize;
 
-#[cfg(target_os = "macos")]
-use crate::os_macos as platform;
-
-pub(crate) struct Snapshot {
+pub struct Snapshot {
     at: Instant,
     cores: Vec<CoreTicks>,
     processes: HashMap<i32, u64>,
@@ -35,7 +31,7 @@ pub struct OtherProcess {
 const TOP_OTHERS: usize = 6;
 
 #[must_use]
-pub(crate) fn snapshot() -> Snapshot {
+pub fn snapshot() -> Snapshot {
     let processes = pids()
         .into_iter()
         .filter_map(|pid| Some((pid, process(pid)?.cpu_nanos)))
@@ -48,7 +44,7 @@ pub(crate) fn snapshot() -> Snapshot {
 }
 
 #[must_use]
-pub(crate) fn cpu_between(
+pub fn cpu_between(
     start: &Snapshot,
     end: &Snapshot,
     server_pid: i32,
@@ -104,52 +100,6 @@ pub(crate) fn cpu_between(
     }
 }
 
-#[cfg(target_os = "macos")]
-pub(crate) fn process(pid: i32) -> Option<ProcessUsage> {
-    platform::process(pid)
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn load_average() -> [f64; 3] {
-    platform::load_average()
-}
-
-#[cfg(target_os = "macos")]
-fn core_ticks() -> Vec<CoreTicks> {
-    platform::core_ticks()
-}
-
-#[cfg(target_os = "macos")]
-fn pids() -> Vec<i32> {
-    platform::pids()
-}
-
-#[cfg(target_os = "macos")]
-fn name(pid: i32) -> String {
-    platform::name(pid)
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn process(_pid: i32) -> Option<ProcessUsage> {
-    None
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn load_average() -> [f64; 3] {
-    [0.0; 3]
-}
-
-#[cfg(not(target_os = "macos"))]
-fn core_ticks() -> Vec<CoreTicks> {
-    Vec::new()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn pids() -> Vec<i32> {
-    Vec::new()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn name(_pid: i32) -> String {
-    String::new()
+fn round(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
 }

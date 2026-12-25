@@ -10,7 +10,7 @@ use crate::bench::adapter::Target;
 use crate::bench::phase::Phase;
 use crate::bench::scene::Area;
 use crate::bench::watcher::{PigSnapshot, TimeSample};
-use crate::os::CpuReport;
+use mcrs_process_usage::CpuReport;
 
 const MOVED_BLOCKS: f64 = 0.1;
 const DISPLACED_BLOCKS: f64 = 0.5;

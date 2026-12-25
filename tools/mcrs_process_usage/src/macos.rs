@@ -7,7 +7,7 @@ use std::ffi::c_void;
 use std::mem::{MaybeUninit, size_of};
 
 use crate::core_ticks::CoreTicks;
-use crate::process_usage::ProcessUsage;
+use crate::process_usage::{ProcessUsage, ThreadUsage};
 
 pub(crate) fn core_ticks() -> Vec<CoreTicks> {
     let mut count: libc::natural_t = 0;
@@ -51,7 +51,7 @@ pub(crate) fn core_ticks() -> Vec<CoreTicks> {
     cores
 }
 
-pub(crate) fn process(pid: i32) -> Option<ProcessUsage> {
+pub fn process(pid: i32) -> Option<ProcessUsage> {
     let mut info = MaybeUninit::<libc::rusage_info_v2>::zeroed();
     // SAFETY: `info` is a buffer of the size the V2 flavour writes.
     let status = unsafe {
@@ -66,12 +66,89 @@ pub(crate) fn process(pid: i32) -> Option<ProcessUsage> {
     }
     // SAFETY: the call succeeded, so the kernel filled the buffer.
     let info = unsafe { info.assume_init() };
-    let (numer, denom) = timebase();
-    let nanos = |ticks: u64| (u128::from(ticks) * u128::from(numer) / u128::from(denom)) as u64;
+    let clock = timebase();
     Some(ProcessUsage {
-        cpu_nanos: nanos(info.ri_user_time) + nanos(info.ri_system_time),
+        cpu_nanos: nanos(info.ri_user_time.saturating_add(info.ri_system_time), clock),
         rss_bytes: info.ri_resident_size,
+        private_bytes: info.ri_phys_footprint,
     })
+}
+
+fn nanos(ticks: u64, (numer, denom): (u32, u32)) -> u64 {
+    let scaled = u128::from(ticks) * u128::from(numer) / u128::from(denom);
+    u64::try_from(scaled).unwrap_or(u64::MAX)
+}
+
+const PROC_PIDLISTTHREADS: i32 = 6;
+const PROC_PIDTHREADINFO: i32 = 5;
+const MOST_THREADS: usize = 1024;
+
+pub fn threads(pid: i32) -> Vec<ThreadUsage> {
+    let mut ids = vec![0u64; MOST_THREADS];
+    let bytes = i32::try_from(ids.len() * size_of::<u64>()).unwrap_or(i32::MAX);
+    // SAFETY: the buffer holds `bytes` bytes.
+    let filled = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            PROC_PIDLISTTHREADS,
+            0,
+            ids.as_mut_ptr().cast::<c_void>(),
+            bytes,
+        )
+    };
+    ids.truncate(usize::try_from(filled).unwrap_or(0) / size_of::<u64>());
+    ids.into_iter().filter_map(|id| thread(pid, id)).collect()
+}
+
+fn thread(pid: i32, id: u64) -> Option<ThreadUsage> {
+    let mut info = MaybeUninit::<libc::proc_threadinfo>::zeroed();
+    let size = i32::try_from(size_of::<libc::proc_threadinfo>()).ok()?;
+    // SAFETY: `info` is a buffer of `size` bytes, the size of the flavour.
+    let filled = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            PROC_PIDTHREADINFO,
+            id,
+            info.as_mut_ptr().cast::<c_void>(),
+            size,
+        )
+    };
+    if filled != size {
+        return None;
+    }
+    // SAFETY: the kernel filled the whole buffer.
+    let info = unsafe { info.assume_init() };
+    let name: Vec<u8> = info
+        .pth_name
+        .iter()
+        .take_while(|&&byte| byte != 0)
+        .map(|&byte| byte as u8)
+        .collect();
+    Some(ThreadUsage {
+        id,
+        name: String::from_utf8_lossy(&name).into_owned(),
+        cpu_nanos: nanos(
+            info.pth_user_time.saturating_add(info.pth_system_time),
+            timebase(),
+        ),
+    })
+}
+
+pub fn open_files(pid: i32) -> Option<usize> {
+    let mut list = vec![0u8; descriptor_bytes(pid, &mut [])?];
+    Some(descriptor_bytes(pid, &mut list)? / size_of::<libc::proc_fdinfo>())
+}
+
+fn descriptor_bytes(pid: i32, list: &mut [u8]) -> Option<usize> {
+    let room = i32::try_from(list.len()).ok()?;
+    let start = if list.is_empty() {
+        std::ptr::null_mut()
+    } else {
+        list.as_mut_ptr().cast::<c_void>()
+    };
+    // SAFETY: `start` is null, which asks for the size, or points at `room` bytes.
+    let bytes = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, start, room) };
+    usize::try_from(bytes).ok().filter(|&bytes| bytes > 0)
 }
 
 fn timebase() -> (u32, u32) {
@@ -102,7 +179,7 @@ pub(crate) fn name(pid: i32) -> String {
     String::from_utf8_lossy(buffer.get(..length).unwrap_or_default()).into_owned()
 }
 
-pub(crate) fn load_average() -> [f64; 3] {
+pub fn load_average() -> [f64; 3] {
     let mut load = [0.0f64; 3];
     // SAFETY: the buffer holds three doubles.
     let filled = unsafe { libc::getloadavg(load.as_mut_ptr(), 3) };

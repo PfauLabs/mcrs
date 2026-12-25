@@ -9772,6 +9772,93 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_lobby_bench"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "mcrs_minecraft_lobby_crowd",
+ "mcrs_minecraft_lobby_scenario",
+ "mcrs_minecraft_lobby_server",
+ "mcrs_process_usage",
+ "mcrs_test_alloc",
+ "serde",
+ "serde_json",
+ "tikv-jemallocator",
+ "tokio",
+]
+
+[[package]]
+name = "mcrs_minecraft_lobby_crowd"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "bevy_math",
+ "bytes",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_lobby_scenario",
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_protocol_serverbound",
+ "mcrs_process_usage",
+ "rand_core 0.10.0",
+ "rand_xoshiro",
+ "tokio",
+]
+
+[[package]]
+name = "mcrs_minecraft_lobby_scenario"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_protocol",
+ "mcrs_process_usage",
+ "mcrs_test_alloc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_lobby_server"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "bevy_app",
+ "bevy_ecs",
+ "mcrs_metrics",
+ "mcrs_minecraft_engine_bridge",
+ "mcrs_minecraft_engine_cells",
+ "mcrs_minecraft_engine_column_lifecycle",
+ "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_edge",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_login",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_engine_world",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_lobby_scenario",
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_network_server",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_server",
+ "mcrs_minecraft_vanilla_chat",
+ "mcrs_minecraft_vanilla_mob_ai",
+ "mcrs_minecraft_vanilla_respawn",
+ "mcrs_test_alloc",
+ "rustc-hash 2.1.1",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+ "tracing-tracy",
+]
+
+[[package]]
 name = "mcrs_minecraft_location_predicate"
 version = "0.6.0"
 dependencies = [
@@ -10095,13 +10182,13 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "glam",
- "libc",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_network",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
+ "mcrs_process_usage",
  "serde",
  "serde_json",
  "tokio",
@@ -14102,6 +14189,14 @@ dependencies = [
  "rand_xoshiro",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mcrs_process_usage"
+version = "0.6.0"
+dependencies = [
+ "libc",
+ "serde",
 ]
 
 [[package]]
