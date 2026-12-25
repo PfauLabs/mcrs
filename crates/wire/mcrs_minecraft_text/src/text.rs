@@ -8,7 +8,6 @@ use std::str::FromStr;
 use mcrs_minecraft_codec::{ArgbInt, IntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::encode_wire_bytes;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result, wire_as_named};
@@ -335,11 +334,8 @@ where
 wire_as_named!(impl<I: TextTypes> Text<I>);
 
 impl<I: TextSerde> Encode for Text<I> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        let mut bytes = Vec::new();
-        encode_wire_bytes(self, &mut bytes).map_err(Error::other)?;
-        w.write_all(&bytes)?;
-        Ok(())
+    fn encode(&self, w: impl Write) -> Result<()> {
+        mcrs_minecraft_nbt_serde::encode_wire(self, w)
     }
 }
 
