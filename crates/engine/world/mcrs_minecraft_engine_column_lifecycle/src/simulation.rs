@@ -26,7 +26,7 @@ impl Default for SimulationDistance {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SimulationArea {
     pub center: SectionPos,
     pub horizontal: u8,
@@ -103,6 +103,7 @@ impl SectionBox {
 
 #[derive(Component, Debug, Default)]
 pub struct SectionSimulation {
+    held: Coverage<SimulationArea>,
     block_ticking: Coverage<SectionPos>,
     entity_ticking: Coverage<SectionPos>,
 }
@@ -147,6 +148,18 @@ impl SectionSimulation {
         section_y: &RangeInclusive<i32>,
         mut changed: impl FnMut(SectionPos, Ticking, Change),
     ) {
+        if old == new {
+            return;
+        }
+        let mut emptied = None;
+        self.held.lower(
+            old,
+            |area| emptied = Some(area),
+            |area| tracing::error!(?area, "lowered a simulated area that was never raised"),
+        );
+        let mut entered = None;
+        self.held.raise(new, |area| entered = Some(area));
+        let (old, new) = (emptied, entered);
         shift_coverage(
             &mut self.block_ticking,
             old.map(|area| area.widened().within(section_y)),
@@ -412,6 +425,36 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn players_of_one_area_change_the_coverage_once() {
+        let area = |x| SimulationArea {
+            center: SectionPos::new(x, 0, 0),
+            horizontal: 2,
+            vertical: 0,
+        };
+        let (crowd, next) = (area(0), area(1));
+        let cases = [
+            (None, Some(crowd), 7 * 7 * 3 + 5 * 5),
+            (None, Some(crowd), 0),
+            (None, Some(crowd), 0),
+            (Some(crowd), Some(next), 7 * 3 + 5),
+            (Some(crowd), Some(next), 0),
+            (Some(crowd), Some(next), 7 * 3 + 5),
+            (Some(next), None, 0),
+            (Some(next), None, 0),
+            (Some(next), None, 7 * 7 * 3 + 5 * 5),
+        ];
+        let mut simulation = SectionSimulation::default();
+        for (step, (old, new, expected)) in cases.into_iter().enumerate() {
+            let mut changes = 0;
+            simulation.shift(old, new, &(-4..=4), |_, _, _| changes += 1);
+            assert_eq!(changes, expected, "step {step}");
+        }
+        assert!(simulation.held.iter().next().is_none());
+        assert!(simulation.block_ticking.iter().next().is_none());
+        assert!(simulation.entity_ticking.iter().next().is_none());
     }
 
     fn markers(app: &App, section: SectionPos, dim: Entity) -> (bool, bool) {
