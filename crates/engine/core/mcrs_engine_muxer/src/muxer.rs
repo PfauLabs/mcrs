@@ -82,7 +82,7 @@ enum Passage {
 
 struct Membership {
     tile: TileKey,
-    before: Vec<EntityId>,
+    before: Option<Vec<EntityId>>,
     crossed: Vec<EntityId>,
     renewed: Vec<EntityId>,
 }
@@ -161,6 +161,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             self.codec.apply(deltas.tick, delta);
             memberships.extend(self.take_in(delta));
         }
+        memberships.retain_mut(|membership| self.keep_changed(membership));
         let mut settled = Settled::default();
         for membership in &memberships {
             self.settle(membership, &mut settled);
@@ -331,8 +332,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                     stream.insert(subject);
                 }
                 Passage::Vanishes => {
-                    before.get_or_insert_with(|| stream.subjects.to_vec());
-                    stream.remove(subject);
+                    if stream.rank(subject).is_some() {
+                        before.get_or_insert_with(|| stream.subjects.to_vec());
+                        stream.remove(subject);
+                    }
                 }
                 Passage::Renews => {
                     before.get_or_insert_with(|| stream.subjects.to_vec());
@@ -353,12 +356,40 @@ impl<C: ReplicationCodec> Muxer<C> {
         }
         crossed.sort_unstable();
         crossed.dedup();
-        Some(Membership {
+        (!crossed.is_empty()).then_some(Membership {
             tile,
-            before: before?,
+            before,
             crossed,
             renewed,
         })
+    }
+
+    fn keep_changed(&mut self, membership: &mut Membership) -> bool {
+        let Membership {
+            tile,
+            before,
+            crossed,
+            renewed,
+        } = membership;
+        let stream = self.tiles.get(tile);
+        crossed.retain(|&subject| {
+            let was = before
+                .as_ref()
+                .is_some_and(|before| before.binary_search(&subject).is_ok());
+            let stands =
+                before.is_some() && stream.is_some_and(|stream| stream.rank(subject).is_some());
+            let shown_elsewhere = || {
+                self.homes
+                    .get(&subject)
+                    .is_some_and(|home| home.tile != *tile && !home.hidden)
+            };
+            was != stands || shown_elsewhere()
+        });
+        let changed = !crossed.is_empty() || !renewed.is_empty();
+        if !changed {
+            self.forget_if_empty(*tile);
+        }
+        changed
     }
 
     fn track(&mut self, retrack: Retrack) {
@@ -490,11 +521,12 @@ impl<C: ReplicationCodec> Muxer<C> {
             return;
         };
         let after = &stream.subjects;
-        let shifted: [Vec<EntityId>; LAYERS - 1] = [0, 1]
-            .map(|layer| prefix_difference(&membership.before, after, layer_ranks(layer).end));
+        let before = membership.before.as_deref().unwrap_or(after);
+        let shifted: [Vec<EntityId>; LAYERS - 1] =
+            [0, 1].map(|layer| prefix_difference(before, after, layer_ranks(layer).end));
         for subject in shifted.iter().flatten() {
-            let stayed = membership.before.binary_search(subject).is_ok()
-                && after.binary_search(subject).is_ok();
+            let stayed =
+                before.binary_search(subject).is_ok() && after.binary_search(subject).is_ok();
             if stayed {
                 self.codec.refresh(*subject);
             }

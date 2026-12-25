@@ -12,11 +12,14 @@ use mcrs_test_alloc::{CountingAllocator, allocations};
 #[global_allocator]
 static GLOBAL: CountingAllocator = CountingAllocator;
 
-struct SilentCodec;
+struct SilentCodec {
+    range: Option<u32>,
+    position: [f64; 3],
+}
 
 impl ReplicationCodec for SilentCodec {
     type Data = ();
-    type Input = ();
+    type Input = [f64; 3];
 
     fn apply(&mut self, _tick: u64, _delta: &TileDelta<()>) {}
 
@@ -39,15 +42,25 @@ impl ReplicationCodec for SilentCodec {
 
     fn finish_tick(&mut self, _tick: u64, _out: &mut Vec<ViewerBytes>) {}
 
-    fn receive(&mut self, (): ()) {}
+    fn receive(&mut self, position: [f64; 3]) {
+        self.position = position;
+    }
 
     fn tracking_range(&self, _subject: EntityId) -> Option<u32> {
-        Some(48)
+        self.range
     }
 
     fn position(&self, _subject: EntityId) -> Option<[f64; 3]> {
-        Some([0.0; 3])
+        Some(self.position)
     }
+}
+
+fn muxer(range: Option<u32>) -> Muxer<SilentCodec> {
+    let codec = SilentCodec {
+        range,
+        position: [0.0; 3],
+    };
+    Muxer::new(codec, NonZeroU32::new(32).expect("a tile width"))
 }
 
 fn deltas(tick: u64, tiles: &[TileKey], event: fn() -> EntityEvent<()>) -> TileDeltas<()> {
@@ -72,7 +85,7 @@ fn deltas(tick: u64, tiles: &[TileKey], event: fn() -> EntityEvent<()>) -> TileD
 #[test]
 fn a_warm_tick_of_moves_allocates_nothing_in_the_muxer() {
     let tiles = [TileKey::new(0, 0, 0), TileKey::new(1, 0, 0)];
-    let mut muxer = Muxer::new(SilentCodec, NonZeroU32::new(32).expect("a tile width"));
+    let mut muxer = muxer(Some(48));
     muxer.subscribe(
         ViewerId(1),
         View {
@@ -101,5 +114,72 @@ fn a_warm_tick_of_moves_allocates_nothing_in_the_muxer() {
         allocations() - before,
         0,
         "a moves-only tick reuses its buffers"
+    );
+}
+
+fn allocations_of_hidden_crossings(viewers: u64) -> usize {
+    let tiles = [TileKey::new(0, 0, 0), TileKey::new(1, 0, 0)];
+    let mut muxer = muxer(None);
+    let event = |subject: u64, event| SubjectEvent {
+        subject: EntityId(subject),
+        event,
+    };
+    let spawns = (0..60).flat_map(|subject| {
+        let hides = subject >= 40;
+        std::iter::once(event(subject, EntityEvent::Spawn(())))
+            .chain(hides.then(|| event(subject, EntityEvent::Hide)))
+    });
+    muxer.publish(&TileDeltas {
+        tick: 0,
+        tiles: vec![TileDelta {
+            tile: tiles[0],
+            events: spawns.collect(),
+        }],
+    });
+    for viewer in 0..viewers {
+        let view = View {
+            center: tiles[0],
+            radius: TileRadius::new(4, 0, 4),
+            subject: Some(EntityId(viewer)),
+        };
+        muxer.subscribe(ViewerId(viewer), view);
+    }
+    let crossings: Vec<TileDeltas<()>> = (1..9)
+        .map(|tick| {
+            let from = tiles[(tick as usize + 1) % 2];
+            let to = tiles[tick as usize % 2];
+            let crossing = |tile, next: fn(TileKey, TileKey) -> EntityEvent<()>| TileDelta {
+                tile,
+                events: (40..60)
+                    .map(|subject| event(subject, next(from, to)))
+                    .collect(),
+            };
+            TileDeltas {
+                tick,
+                tiles: vec![
+                    crossing(from, |_, to| EntityEvent::Leave { to }),
+                    crossing(to, |from, _| EntityEvent::Enter { from }),
+                ],
+            }
+        })
+        .collect();
+    let (warm, measured) = crossings.split_at(4);
+    for tick in warm {
+        muxer.publish(tick);
+        muxer.take_output().for_each(drop);
+    }
+    let before = allocations();
+    for tick in measured {
+        muxer.publish(tick);
+        muxer.take_output().for_each(drop);
+    }
+    allocations() - before
+}
+
+#[test]
+fn a_hidden_subject_that_crosses_tiles_costs_the_same_for_any_number_of_viewers() {
+    assert_eq!(
+        allocations_of_hidden_crossings(40),
+        allocations_of_hidden_crossings(1)
     );
 }
